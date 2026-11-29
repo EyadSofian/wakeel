@@ -101,7 +101,7 @@ function setup(
     },
     random: () => 0.5,
   };
-  return { llm: createLlm(deps), events, sleeps, calls };
+  return { llm: createLlm(deps), deps, events, sleeps, calls };
 }
 
 const request = {
@@ -168,6 +168,59 @@ describe("stream", () => {
     expect(s.sleeps).toEqual([500, 1_000]);
     expect(result).toMatchObject({ text: "من الاحتياطي", model: "backup" });
     expect(s.events.map((e) => e.model)).toEqual(["backup"]);
+  });
+
+  describe("a provider stream that goes silent", () => {
+    /** Timers the test fires by hand, so nothing waits on real time. */
+    function manualTimers() {
+      const pending = new Map<number, { fn: () => void; ms: number }>();
+      let id = 0;
+      return {
+        timers: {
+          setTimeout: (fn: () => void, ms: number) => {
+            pending.set(++id, { fn, ms });
+            return id;
+          },
+          clearTimeout: (h: unknown) => {
+            pending.delete(h as number);
+          },
+        },
+        /** Fires every timer still pending (the provider said nothing for that long). */
+        fire: () => {
+          for (const [key, t] of [...pending]) {
+            pending.delete(key);
+            t.fn();
+          }
+        },
+        delays: () => [...pending.values()].map((t) => t.ms),
+      };
+    }
+    const silent = () => ({ stream: new ReadableStream({ start() {} }) });
+    const waitFor = async (cond: () => boolean) => {
+      for (let i = 0; i < 1_000 && !cond(); i++) await new Promise((r) => setImmediate(r));
+    };
+
+    test("is abandoned after 30 s without any data and retried at once, before any text was shown", async () => {
+      const t = manualTimers();
+      let attempts = 0;
+      const s = setup({ main: () => (++attempts === 1 ? silent() : streamOf(["تمام"])) });
+      const llm = createLlm({ ...s.deps, timers: t.timers });
+      const handle = llm.stream(request);
+      await waitFor(() => t.delays().length > 0);
+      expect(t.delays()).toEqual([30_000]);
+      t.fire();
+      const result = await handle.result;
+      expect(attempts).toBe(2);
+      expect(result.text).toBe("تمام");
+    });
+
+    test("a reply that keeps writing is never cut, however long it takes", async () => {
+      const t = manualTimers();
+      const s = setup({ main: () => streamOf(Array.from({ length: 200 }, () => "كلمة ")) });
+      const llm = createLlm({ ...s.deps, timers: t.timers });
+      const result = await llm.stream(request).result;
+      expect(result.text).toBe("كلمة ".repeat(200));
+    });
   });
 
   test("when every model is unavailable the call fails with model_unavailable", async () => {

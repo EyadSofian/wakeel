@@ -396,6 +396,43 @@ export const CASES: ParserCase[] = [
     recovered: true,
   },
   {
+    // ADR-063: the most common rejection in the Engosoft pilot (35 of 125 iterations): a whole answer
+    // with its exit, missing only the `:::say text` line above it.
+    name: "an answer without its :::say line before an exit is recovered when conversational",
+    input: lines(
+      "**أعلى بوست تفاعلاً:** شهادة CFM",
+      "",
+      "| البوست | التفاعلات |",
+      "|---|---:|",
+      "| CFM | 1,615 |",
+      ":::exit listen",
+      ":::end",
+    ),
+    says: [text("**أعلى بوست تفاعلاً:** شهادة CFM\n\n| البوست | التفاعلات |\n|---|---:|\n| CFM | 1,615 |")],
+    exit: LISTEN,
+    recovered: true,
+  },
+  {
+    name: "an answer without its :::say line before a named exit is recovered",
+    input: lines("Your order 5678 is on its way.", ':::exit order_found {"orderId": "5678"}'),
+    says: [text("Your order 5678 is on its way.")],
+    exit: { kind: "exit", exitId: exitId("orderFound"), name: "order_found", data: { orderId: "5678" } },
+    recovered: true,
+  },
+  {
+    name: "text before an exit is still a protocol error when not conversational",
+    ctx: { conversational: false },
+    input: lines("Done.", ":::exit done"),
+    issue: "text_before_directive",
+    issueLine: 1,
+  },
+  {
+    name: "text before a run is still a protocol error",
+    input: lines("Let me look that up.", ":::run", "return 1"),
+    issue: "text_before_directive",
+    issueLine: 1,
+  },
+  {
     name: "plain text is a protocol error when not conversational",
     ctx: { conversational: false },
     input: "Your order shipped.",

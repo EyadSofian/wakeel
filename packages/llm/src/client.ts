@@ -116,6 +116,25 @@ export interface LlmDeps {
   retries?: number;
   /** Tenant-defined endpoints must use egress. The default transport accepts only fixed providers. */
   rerankFetch?(request: RerankHttpRequest): Promise<{ status: number; body: unknown }>;
+  /** Timers for the silent-stream watchdog; tests pass ones they fire by hand. */
+  timers?: { setTimeout(fn: () => void, ms: number): unknown; clearTimeout(handle: unknown): void };
+}
+
+/**
+ * A provider stream that sends nothing at all (no text, no reasoning, no metadata) for this long is
+ * abandoned and retried. It is not a limit on writing: every part the provider sends resets it, so a
+ * long reply is never cut. Without it a frozen connection waited out Node's 300 s body timeout
+ * (seen in the Engosoft pilot: calls of 303 s and 905 s that wrote about 100 tokens). The slowest
+ * healthy short call in that pilot took 8.8 s end to end.
+ */
+export const STREAM_SILENCE_MS = 30_000;
+
+/** The provider went silent mid-call; retried like a network failure while no text has been shown. */
+class StreamSilentError extends Error {
+  constructor() {
+    super(`the provider sent nothing for ${STREAM_SILENCE_MS / 1000} s`);
+    this.name = "StreamSilentError";
+  }
 }
 
 export interface RerankHttpRequest {
@@ -149,6 +168,10 @@ export function createLlm(deps: LlmDeps): LlmClient {
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const random = deps.random ?? Math.random;
   const retries = deps.retries ?? 2;
+  const timers = deps.timers ?? {
+    setTimeout: (fn: () => void, ms: number) => setTimeout(fn, ms),
+    clearTimeout: (handle: unknown) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+  };
 
   async function credential(workspaceId: string, provider: ModelEntry["provider"]): Promise<Credential> {
     const own = await deps.credentials.workspaceKey(workspaceId, provider);
@@ -234,10 +257,9 @@ export function createLlm(deps: LlmDeps): LlmClient {
         context: request.context,
         tenantUrl: tei,
       };
-      let response: { status: number; body: unknown };
-      try {
-        if (deps.rerankFetch) response = await deps.rerankFetch(http);
-        else {
+      const send = async (): Promise<{ status: number; body: unknown }> => {
+        try {
+          if (deps.rerankFetch) return await deps.rerankFetch(http);
           if (http.tenantUrl) throw new AppError("fetch_blocked");
           const res = await fetch(http.url, {
             method: "POST",
@@ -245,12 +267,30 @@ export function createLlm(deps: LlmDeps): LlmClient {
             body: JSON.stringify(http.body),
             signal: AbortSignal.timeout(15_000),
           });
-          response = { status: res.status, body: await res.json() };
+          return { status: res.status, body: await res.json() };
+        } catch (error) {
+          if (error instanceof AppError) throw error;
+          throw new AppError("model_unavailable", { model: model.id });
         }
-      } catch (error) {
-        if (error instanceof AppError) throw error;
-        throw new AppError("model_unavailable", { model: model.id });
+      };
+      // §7: retries with jittered backoff on 429, 5xx and an unreachable reranker. A refused address
+      // or a rejected key is final. A reranker busy under load used to fail the whole search.
+      let response: { status: number; body: unknown } | undefined;
+      for (let n = 0; n <= retries; n++) {
+        let busy = false;
+        try {
+          response = await send();
+          busy = response.status === 429 || response.status >= 500;
+        } catch (error) {
+          if (!(error instanceof AppError && error.code === "model_unavailable")) throw error;
+          busy = true;
+        }
+        if (!busy) break;
+        deps.onError?.(model.provider);
+        response = undefined;
+        if (n < retries) await sleep(Math.round(BASE_BACKOFF_MS * 2 ** n * (0.8 + random() * 0.4)));
       }
+      if (!response) throw new AppError("model_unavailable", { model: model.id });
       if (response.status === 401 || response.status === 403)
         throw new AppError("model_auth_failed", { provider: model.provider });
       if (response.status !== 200) throw new AppError("model_unavailable", { model: model.id });
@@ -303,6 +343,23 @@ export function createLlm(deps: LlmDeps): LlmClient {
 
       const result = withFallback(request.model, async (model) => {
         const cred = await credential(request.context.workspaceId, model.provider);
+        // The silent-stream watchdog: re-armed on every part, it cancels the request when it fires.
+        const silence = new AbortController();
+        let rejectSilent: (error: unknown) => void = () => {};
+        const silent = new Promise<never>((_, reject) => {
+          rejectSilent = reject;
+        });
+        silent.catch(() => undefined);
+        let watchdog: unknown;
+        const rearm = () => {
+          if (watchdog !== undefined) timers.clearTimeout(watchdog);
+          watchdog = timers.setTimeout(() => {
+            const error = new StreamSilentError();
+            rejectSilent(error);
+            silence.abort(error);
+          }, STREAM_SILENCE_MS);
+        };
+        const abortSignal = request.signal ? AbortSignal.any([request.signal, silence.signal]) : silence.signal;
         const run = streamText({
           // The SDK otherwise logs raw provider exceptions, which may carry secrets or prompt text.
           // fullStream below still delivers the failure to our problem/trace boundary.
@@ -317,13 +374,14 @@ export function createLlm(deps: LlmDeps): LlmClient {
             ? { temperature: request.temperature }
             : {}),
           ...(request.maxOutputTokens ? { maxOutputTokens: request.maxOutputTokens } : {}),
-          ...(request.signal ? { abortSignal: request.signal } : {}),
+          abortSignal,
         });
         const parts = run.fullStream[Symbol.asyncIterator]();
         let started = false;
         try {
           for (;;) {
-            const next = await parts.next();
+            rearm();
+            const next = await Promise.race([parts.next(), silent]);
             if (next.done) break;
             const part = next.value;
             if (part.type === "error") throw part.error;
@@ -335,7 +393,9 @@ export function createLlm(deps: LlmDeps): LlmClient {
         } catch (error) {
           // Text already reached the caller: another attempt would repeat it, so the call ends here.
           if (started) throw new AppError("model_unavailable", { model: model.id }, { cause: error });
-          throw error;
+          throw silence.signal.aborted && !request.signal?.aborted ? new StreamSilentError() : error;
+        } finally {
+          if (watchdog !== undefined) timers.clearTimeout(watchdog);
         }
         const usage = toTokenUsage(await run.usage);
         const cost = await record("llm_tokens", request, model, cred.source, usage);
@@ -436,6 +496,7 @@ function withSource(key: Omit<Credential, "source"> | string, source: Credential
 }
 
 function isRetryable(error: unknown): boolean {
+  if (error instanceof StreamSilentError) return true;
   if (APICallError.isInstance(error)) return error.isRetryable;
   // Network failures before any response (connection reset, DNS) are worth another try.
   return error instanceof TypeError;

@@ -85,7 +85,7 @@ describe("feedback for the next iteration", () => {
   });
 
   test("no note about sent messages when none were sent", () => {
-    const fb = feedbackFor(read(["Sure!\n:::exit listen"]).result);
+    const fb = feedbackFor(read(["Sure!\n:::run\nreturn 1"]).result);
     expect(fb?.text).not.toContain("already sent");
   });
 });
