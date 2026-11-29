@@ -21,6 +21,10 @@ import { useCallback, useRef, useState } from "react";
 import { DemoProblem, type Outgoing, sendMessage } from "./api";
 
 const STORAGE_KEY = "wakeel-demo-ids";
+const SLOW_TURN = {
+  title: "تأخر الرد أكثر من المعتاد",
+  fix: "أعد إرسال رسالتك، أو ابدأ محادثة جديدة.",
+};
 
 type Ids = { conversationId: string; userId: string };
 
@@ -66,8 +70,9 @@ export function App({ title }: { title: string }) {
       );
       try {
         await sendMessage(ids, message, (event) => setTranscript((t) => applyEvent(t, event)));
-        // A stream that closed without turn.completed (the 55 s limit) leaves the turn open; stop the dots.
-        setTranscript((t) => (t.running ? { ...t, running: false, typing: false } : t));
+        // A stream that closed without turn.completed (the server's follow-up limit passed) leaves the
+        // turn open; say so rather than stopping the dots in silence.
+        setTranscript((t) => (t.running ? requestFailed(t, SLOW_TURN) : t));
       } catch (error) {
         const problem = error instanceof DemoProblem ? error.problem : { title: "حدث خطأ غير متوقع" };
         setTranscript((t) => requestFailed(t, problem));
