@@ -91,8 +91,8 @@ export function App({ title }: { title: string }) {
   const items = transcript.items.map((entry) => ({
     key: entry.key,
     side:
-      entry.kind === "message"
-        ? entry.direction === "in"
+      entry.kind === "message" || entry.kind === "partial"
+        ? entry.kind === "message" && entry.direction === "in"
           ? ("user" as const)
           : ("bot" as const)
         : ("system" as const),
@@ -168,6 +168,17 @@ function Entry({
           citations={entry.citations}
           onAction={onAction}
           disabled={!entry.live}
+        />
+      );
+    case "partial":
+      // Text still being written (ADR-062): drawn as the bot's bubble; the final message replaces it.
+      return (
+        <MessageBubble
+          direction="out"
+          payload={{ type: "text", text: entry.text, format: "markdown" }}
+          citations={[]}
+          onAction={onAction}
+          disabled
         />
       );
     case "error":

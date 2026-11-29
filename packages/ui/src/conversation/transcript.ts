@@ -26,7 +26,12 @@ export type TranscriptEntry =
   | { kind: "ended"; key: string; reason: string }
   | { kind: "footer"; key: string; durationMs: number; status: string; turnId: string | undefined }
   /** The request itself failed (network, validation, permission): the API's problem document. */
-  | { kind: "problem"; key: string; title: string; fix: string };
+  | { kind: "problem"; key: string; title: string; fix: string }
+  /**
+   * A bot text message still being written (ADR-062). Rendered like a bot text bubble; the final
+   * `message.created` takes its place. `key` is the delta's `<turnId>:<iteration>:<index>`.
+   */
+  | { kind: "partial"; key: string; text: string };
 
 export interface Transcript {
   items: TranscriptEntry[];
@@ -84,11 +89,15 @@ export function requestFailed(t: Transcript, problem: { title: string; fix?: str
     running: false,
     typing: false,
     items: [
-      ...t.items,
+      ...withoutPartials(t.items),
       { kind: "problem", key: `problem-${counter}`, title: problem.title, fix: problem.fix ?? "Try again." },
     ],
   };
 }
+
+const withoutPartials = (items: TranscriptEntry[]) => items.filter((i) => i.kind !== "partial");
+/** `<turnId>:<iteration>` of a delta key: one model reply. */
+const attemptOf = (key: string) => key.slice(0, key.lastIndexOf(":"));
 
 /** One Bridge event from the turn's stream. */
 export function applyEvent(t: Transcript, event: BridgeEvent): Transcript {
@@ -98,16 +107,36 @@ export function applyEvent(t: Transcript, event: BridgeEvent): Transcript {
   switch (event.type) {
     case "typing":
       return { ...next, typing: event.data.state === "on" && t.running };
-    case "message.created": {
-      const m = event.data.message;
-      const items = t.items.map((i) => (i.kind === "message" && i.live ? { ...i, live: false } : i));
+    case "message.delta": {
+      if (!t.running) return next;
+      const { key, text } = event.data;
+      // A new model reply (the previous one was rejected and retried) replaces the old partial text.
+      const items = t.items.filter((i) => i.kind !== "partial" || attemptOf(i.key) === attemptOf(key));
+      const at = items.findIndex((i) => i.kind === "partial" && i.key === key);
+      const entry: TranscriptEntry = { kind: "partial", key, text };
       return {
         ...next,
         typing: false,
-        items: [
-          ...items,
-          { kind: "message", key: m.id, direction: "out", payload: m.payload, citations: m.citations, live: true },
-        ],
+        items: at === -1 ? [...items, entry] : items.map((i, n) => (n === at ? entry : i)),
+      };
+    }
+    case "message.created": {
+      const m = event.data.message;
+      const items = t.items.map((i) => (i.kind === "message" && i.live ? { ...i, live: false } : i));
+      const entry: TranscriptEntry = {
+        kind: "message",
+        key: m.id,
+        direction: "out",
+        payload: m.payload,
+        citations: m.citations,
+        live: true,
+      };
+      // The oldest partial bubble is this message being written: the final text takes its place.
+      const at = items.findIndex((i) => i.kind === "partial");
+      return {
+        ...next,
+        typing: false,
+        items: at === -1 ? [...items, entry] : items.map((i, n) => (n === at ? entry : i)),
       };
     }
     case "error": {
@@ -136,7 +165,7 @@ export function applyEvent(t: Transcript, event: BridgeEvent): Transcript {
         running: false,
         typing: false,
         items: [
-          ...t.items,
+          ...withoutPartials(t.items),
           {
             kind: "footer",
             key: event.id,

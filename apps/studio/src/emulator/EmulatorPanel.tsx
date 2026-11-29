@@ -50,7 +50,14 @@ export function EmulatorPanel({ onShowInspector }: { onShowInspector: () => void
     () =>
       transcript.items.map((entry) => ({
         key: entry.key,
-        side: entry.kind === "message" ? (entry.direction === "in" ? "user" : "bot") : "system",
+        side:
+          entry.kind === "partial"
+            ? "bot"
+            : entry.kind === "message"
+              ? entry.direction === "in"
+                ? "user"
+                : "bot"
+              : "system",
         node: (
           <Entry
             entry={entry}
@@ -165,6 +172,17 @@ function Entry({
           citations={entry.citations}
           onAction={onAction}
           disabled={!entry.live}
+        />
+      );
+    case "partial":
+      // Text still being written (ADR-062): drawn as the bot's bubble; the final message replaces it.
+      return (
+        <MessageBubble
+          direction="out"
+          payload={{ type: "text", text: entry.text, format: "markdown" }}
+          citations={[]}
+          onAction={onAction}
+          disabled
         />
       );
     case "error":
