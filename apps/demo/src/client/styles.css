@@ -10,4 +10,42 @@ html,
 body,
 #root {
   height: 100%;
+  background-color: var(--bg-surface);
+}
+
+/* The visible height, without the browser's toolbars; the keyboard resizes it (index.html). */
+@supports (height: 100dvh) {
+  #root {
+    height: 100dvh;
+  }
+}
+
+/*
+ * The demo is read on phones, mostly in Arabic. Studio's 14 px reading size is too small there, and
+ * iOS zooms the page into any text field under 16 px. Inside the chat, message and box text take
+ * the title size and the small size takes the body size; every value is still a token.
+ */
+.demo-chat {
+  --font-size-content: var(--font-size-title);
+  --line-height-content: var(--line-height-heading);
+  --font-size-small: var(--font-size-body);
+  --line-height-small: var(--line-height-body);
+}
+
+/* Clear the notch and the home bar (viewport-fit=cover in index.html). */
+.demo-safe-top {
+  padding-top: env(safe-area-inset-top);
+}
+.demo-safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Words beside an icon that fit only on a wider screen; the icon keeps its aria-label on a phone. */
+.demo-wide-only {
+  display: none;
+}
+@media (min-width: 40rem) {
+  .demo-wide-only {
+    display: inline;
+  }
 }

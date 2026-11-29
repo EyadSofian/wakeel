@@ -20,10 +20,13 @@ export function TranscriptList({
   footer,
   label,
   empty,
+  newMessagesLabel = "New messages",
 }: {
   items: TranscriptItem[];
   footer?: ReactNode;
   label: string;
+  /** The chip that jumps back to the newest message; the Arabic demo page names it in Arabic. */
+  newMessagesLabel?: string;
   /** Shown while there is nothing yet. The list stays mounted, so the first message still enters. */
   empty?: ReactNode;
 }) {
@@ -116,7 +119,7 @@ export function TranscriptList({
           className="absolute inset-x-0 bottom-4 mx-auto flex h-control-sm w-fit items-center gap-2 rounded-full border border-hairline bg-surface px-5 text-small font-medium text-primary wk-glass wk-press"
         >
           <ArrowDown className="size-icon-sm" strokeWidth={1.75} aria-hidden="true" />
-          New messages
+          {newMessagesLabel}
         </button>
       ) : null}
     </div>

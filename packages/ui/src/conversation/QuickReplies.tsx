@@ -10,10 +10,13 @@ export function QuickReplies({
   options,
   onPick,
   disabled = false,
+  size = "sm",
 }: {
   options: readonly Option[];
   onPick: ((option: Option) => void) | undefined;
   disabled?: boolean;
+  /** `lg` for a phone: a comfortable tap target on the customer-facing chat page. */
+  size?: "sm" | "lg";
 }) {
   const tokens = useMotionTokens();
   const usable = !disabled && onPick !== undefined;
@@ -32,7 +35,9 @@ export function QuickReplies({
           type="button"
           disabled={!usable}
           onClick={() => onPick?.(o)}
-          className="inline-flex h-control-sm items-center rounded-full border border-accent-border bg-surface px-5 text-small font-medium text-accent-text transition-colors hover:bg-accent-subtle focus-visible:outline-2 focus-visible:outline-accent disabled:border-hairline disabled:text-tertiary disabled:hover:bg-surface"
+          className={`inline-flex items-center rounded-full border border-accent-border bg-surface px-5 font-medium ${
+            size === "lg" ? "h-control-lg text-body" : "h-control-sm text-small"
+          } text-accent-text transition-colors hover:bg-accent-subtle focus-visible:outline-2 focus-visible:outline-accent disabled:border-hairline disabled:text-tertiary disabled:hover:bg-surface`}
         >
           <span dir="auto">{o.label}</span>
         </button>
