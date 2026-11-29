@@ -342,6 +342,37 @@ describe("across iterations", () => {
     expect(r.memory.feedback.map((f) => f.kind)).toEqual(["protocol_error"]);
   });
 
+  test("results of earlier iterations in the same turn stay visible, within a budget (ADR-063)", async () => {
+    // The pilot: searching Revit, then AutoCAD, then Revit again, because each search hid the last one.
+    const s = setup(
+      [`${M}run\nreturn await tools.searchKnowledge("AutoCAD")\n${M}end`],
+      [{ ok: true, returned: true, value: { course: "AutoCAD" }, patches: {} }],
+    );
+    const r = await s.autonomy.step(
+      s.input({ iteration: 1, memo: {}, feedback: [{ kind: "run_result", text: '{"course":"Revit"}' }] }),
+    );
+    expect(r.memory.feedback.map((f) => f.text)).toEqual(['{"course":"Revit"}', '{"course":"AutoCAD"}']);
+  });
+
+  test("the oldest results go first when the turn's results pass the budget", async () => {
+    const big = (n: number) => ({ kind: "run_result" as const, text: `${n}`.padEnd(12_000, "x") });
+    const s = setup([`${M}run\nreturn 1\n${M}end`], [{ ok: true, returned: true, value: "new", patches: {} }]);
+    const r = await s.autonomy.step(s.input({ iteration: 1, memo: {}, feedback: [big(1), big(2), big(3)] }));
+    expect(r.memory.feedback.map((f) => f.text.slice(0, 1))).toEqual(["2", "3", '"']);
+    expect(r.memory.feedback.reduce((n, f) => n + f.text.length, 0)).toBeLessThanOrEqual(36_000);
+  });
+
+  test("a new message from the user starts without the previous turn's results", async () => {
+    const s = setup([`${M}run\nreturn 1\n${M}end`], [{ ok: true, returned: true, value: 2, patches: {} }]);
+    const r = await s.autonomy.step(
+      s.input(
+        { iteration: 2, memo: {}, feedback: [{ kind: "run_result", text: "old turn" }] },
+        { resume: { kind: "message", event: { text: "سؤال جديد" } } },
+      ),
+    );
+    expect(r.memory.feedback.map((f) => f.text)).toEqual(["2"]);
+  });
+
   test("the iteration limit fails the node with autonomy_loop_exceeded", async () => {
     const s = setup([]);
     await expect(s.autonomy.step(s.input({ iteration: 3, memo: {}, feedback: [] }))).rejects.toMatchObject({

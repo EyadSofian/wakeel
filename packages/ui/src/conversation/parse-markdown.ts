@@ -1,6 +1,7 @@
 /**
  * The markdown subset bot text may use (message.ts `format: "markdown"`): paragraphs, line breaks,
- * `-`/`*` and `1.` lists, **bold**, *italic* or _italic_, `code`, [links](https://…) and bare URLs.
+ * `-`/`*` and `1.` lists, pipe tables, **bold**, *italic* or _italic_, `code`, [links](https://…) and
+ * bare URLs.
  * It parses to a small tree that `Markdown.tsx` renders as React elements, so nothing is ever set
  * as HTML (CLAUDE.md §6) and markup in the text stays text. Links are kept only for http, https,
  * mailto and tel; anything else stays as the characters that were written.
@@ -13,7 +14,13 @@ export type MdInline =
   | { t: "em"; c: MdInline[] }
   | { t: "link"; href: string; c: MdInline[] };
 
-export type MdBlock = { t: "p"; c: MdInline[] } | { t: "ul"; items: MdInline[][] } | { t: "ol"; items: MdInline[][] };
+export type MdAlign = "left" | "center" | "right" | null;
+export type MdBlock =
+  | { t: "p"; c: MdInline[] }
+  | { t: "ul"; items: MdInline[][] }
+  | { t: "ol"; items: MdInline[][] }
+  /** A pipe table: models write them for figures (reports, price comparisons). */
+  | { t: "table"; head: MdInline[][]; align: MdAlign[]; rows: MdInline[][][] };
 
 const BULLET = /^[-*] +/;
 const NUMBERED = /^\d{1,3}[.)] +/;
@@ -21,10 +28,62 @@ const SAFE_HREF = /^(https?:\/\/|mailto:|tel:)/i;
 /** A bare URL: up to whitespace, minus trailing punctuation that usually ends a sentence. */
 const BARE_URL = /^https?:\/\/[^\s<>]+[^\s<>.,;:!?)\]،؛؟]/;
 
+const TABLE_ROW = /^\s*\|.*\|\s*$/;
+const TABLE_SEPARATOR = /^\s*\|(\s*:?-{1,}:?\s*\|)+\s*$/;
+
+/** Splits `| a | b |` into its trimmed cells. */
+function cells(line: string): string[] {
+  return line
+    .trim()
+    .replace(/^\|/, "")
+    .replace(/\|$/, "")
+    .split("|")
+    .map((c) => c.trim());
+}
+
+function alignOf(cell: string): MdAlign {
+  const left = cell.startsWith(":"),
+    right = cell.endsWith(":");
+  return left && right ? "center" : right ? "right" : left ? "left" : null;
+}
+
+/** A table starting at `lines[at]`: a header row, a separator row, then rows. Undefined if not one. */
+function table(lines: string[], at: number): { block: MdBlock; end: number } | undefined {
+  const header = lines[at],
+    separator = lines[at + 1];
+  if (!header || !separator || !TABLE_ROW.test(header) || !TABLE_SEPARATOR.test(separator)) return undefined;
+  const head = cells(header);
+  let end = at + 2;
+  const rows: MdInline[][][] = [];
+  while (end < lines.length && TABLE_ROW.test(lines[end] as string)) {
+    const row = cells(lines[end] as string);
+    rows.push(head.map((_, i) => (row[i] === undefined ? [] : inline(row[i] as string))));
+    end++;
+  }
+  return {
+    block: {
+      t: "table",
+      head: head.map((c) => inline(c)),
+      align: cells(separator).map(alignOf).slice(0, head.length),
+      rows,
+    },
+    end,
+  };
+}
+
 export function parseMarkdown(text: string): MdBlock[] {
   const blocks: MdBlock[] = [];
   for (const chunk of text.replace(/\r\n?/g, "\n").split(/\n{2,}/)) {
     const lines = chunk.split("\n");
+    const start = lines.findIndex((_, i) => table(lines, i) !== undefined);
+    if (start !== -1) {
+      // Text before the table, the table, then whatever follows it in the same chunk.
+      if (start > 0) blocks.push(...parseMarkdown(lines.slice(0, start).join("\n")));
+      const found = table(lines, start) as { block: MdBlock; end: number };
+      blocks.push(found.block);
+      if (found.end < lines.length) blocks.push(...parseMarkdown(lines.slice(found.end).join("\n")));
+      continue;
+    }
     if (lines.every((l) => BULLET.test(l)))
       blocks.push({ t: "ul", items: lines.map((l) => inline(l.replace(BULLET, ""))) });
     else if (lines.every((l) => NUMBERED.test(l)))

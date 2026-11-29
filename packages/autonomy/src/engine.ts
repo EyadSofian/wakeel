@@ -227,6 +227,25 @@ export interface AutonomyDeps {
 const CITATION_TOKEN = /\s*\[\[c\d+\]\]/g;
 const OPEN_CITATION = /\s*\[(?:\[(?:c\d*(?:\])?)?)?$/;
 
+/**
+ * The tool results of earlier iterations of the same turn kept in the model's view (ADR-063), about
+ * three full results. Without them the model saw only its last result and searched the same things
+ * again (the Engosoft pilot: Revit, AutoCAD, Revit … until the turn timed out).
+ */
+export const TURN_RESULTS_MAX_CHARS = 36_000;
+
+/** The newest earlier results that fit beside this iteration's feedback, oldest first. */
+function carried(earlier: AutonomyMemory["feedback"], now: AutonomyMemory["feedback"]): AutonomyMemory["feedback"] {
+  let room = TURN_RESULTS_MAX_CHARS - now.reduce((n, f) => n + f.text.length, 0);
+  const kept: AutonomyMemory["feedback"] = [];
+  for (const item of [...earlier].reverse()) {
+    if (item.text.length > room) break;
+    room -= item.text.length;
+    kept.unshift(item);
+  }
+  return kept;
+}
+
 /** Feedback text is trimmed to this many characters: enough to act on, cheap to send again. */
 export const FEEDBACK_MAX_CHARS = 4_000;
 /**
@@ -249,7 +268,11 @@ export function createAutonomy(deps: AutonomyDeps): { step(input: AutonomyStepIn
       ) as AutonomyMemory;
       // A user's reply after `listen`, or a submitted tool result, starts the node's next turn with a
       // fresh iteration budget (ADR-035 §5).
-      if (input.resume?.kind === "message") memory.iteration = 0;
+      if (input.resume?.kind === "message") {
+        memory.iteration = 0;
+        // A new question starts from the transcript, not from the last turn's tool results.
+        memory.feedback = [];
+      }
       resumeTool(memory, input.resume);
       if (memory.iteration >= node.maxIterations)
         throw new AppError("autonomy_loop_exceeded", { node: node.name, limit: node.maxIterations });
@@ -389,7 +412,12 @@ export function createAutonomy(deps: AutonomyDeps): { step(input: AutonomyStepIn
         });
       for (const message of searchWarnings) logs.push({ level: "warn", message });
 
-      const iterate = (extra: Partial<AutonomyStepResult> = {}): AutonomyStepResult => ({
+      const iterate = (extra: Partial<AutonomyStepResult> = {}): AutonomyStepResult => {
+        // The data this turn has gathered stays in view, newest last, within a budget (ADR-063).
+        memory.feedback = [...carried(answering, memory.feedback), ...memory.feedback];
+        return iterated(extra);
+      };
+      const iterated = (extra: Partial<AutonomyStepResult>): AutonomyStepResult => ({
         outcome: { type: "next" },
         ...(messages.length > 0 ? { messages } : {}),
         ...(logs.length > 0 ? { logs } : {}),
@@ -402,7 +430,7 @@ export function createAutonomy(deps: AutonomyDeps): { step(input: AutonomyStepIn
       const issue = feedbackFor(result);
       if (issue) {
         // Without the tool result it was answering, the model calls the same tool again (ADR-063).
-        memory.feedback.push(...answering, issue);
+        memory.feedback.push(issue);
         trace.status = issue.kind === "exit_invalid" ? "exit_invalid" : "protocol_error";
         trace.result = issue.text;
         return iterate();
