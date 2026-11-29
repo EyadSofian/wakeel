@@ -29,11 +29,18 @@ export interface AgentOptions {
   mcpTools: readonly McpToolSnapshot[];
   model?: string;
   utility?: string;
+  /** The Main workflow id of an existing bot, so its documents can be replaced in place. */
+  mainWorkflowId?: string;
+  /**
+   * Search before each reply (ADR-055). Off for a platform without it: the instructions tell the
+   * model to search first either way.
+   */
+  autoSearch?: boolean;
 }
 
 export function buildAgent(options: AgentOptions): BotExport {
   const id = {
-    main: newElementId("wf"),
+    main: options.mainWorkflowId ?? newElementId("wf"),
     start: newElementId("node"),
     agent: newElementId("node"),
     cards: newElementId("node"),
@@ -153,7 +160,7 @@ export function buildAgent(options: AgentOptions): BotExport {
             temperature: 0.2,
             messageTypes: ["text", "choice"],
             busyMessage: "لحظة، بخلّص طلبك اللي فات.",
-            autoSearch: { toolId: id.kbTool, rewrite: true },
+            ...(options.autoSearch === false ? {} : { autoSearch: { toolId: id.kbTool, rewrite: true } }),
           },
           {
             id: id.cards,
@@ -194,6 +201,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { values } = parseArgs({
     options: {
       kb: { type: "string" },
+      "main-workflow": { type: "string" },
+      "no-auto-search": { type: "boolean", default: false },
       table: { type: "string" },
       model: { type: "string" },
       utility: { type: "string" },
@@ -208,6 +217,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     mcpTools: (JSON.parse(readFileSync(new URL("mcp-tools.json", priv), "utf8")) as { tools: McpToolSnapshot[] }).tools,
     ...(values.model ? { model: values.model } : {}),
     ...(values.utility ? { utility: values.utility } : {}),
+    ...(values["main-workflow"] ? { mainWorkflowId: values["main-workflow"] } : {}),
+    autoSearch: !values["no-auto-search"],
   });
   const issues = validateDefinition(exported.definition, {});
   for (const i of issues) console.error(`${i.severity} ${i.code} ${i.path ?? ""} ${i.message}`);
