@@ -35,7 +35,18 @@ export interface DemoDeps {
   staticDir: string;
   fetch: typeof fetch;
   log: (level: "info" | "warn" | "error", message: string, meta?: Record<string, unknown>) => void;
+  /** Waits between follow-up polls; tests pass one that does not sleep on real time. */
+  sleep?: (ms: number) => Promise<void>;
 }
+
+/**
+ * The Bridge ends an SSE hold after `waitSecondsMax` (55 s) even when the turn is still running, and
+ * a slow turn's reply then lands after the stream closed. The page would show nothing, so the server
+ * polls the turn (`GET /v1/bridge/turns/:id`) and streams the events it had not sent yet.
+ */
+const FOLLOW_UP_POLL_MS = 2_000;
+const FOLLOW_UP_MAX_MS = 180_000;
+const realSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 const MIME: Record<string, string> = {
   ".js": "text/javascript; charset=utf-8",
@@ -57,7 +68,7 @@ export const SECURITY_HEADERS: Record<string, string> = {
   "x-content-type-options": "nosniff",
   "cache-control": "no-store",
   "content-security-policy":
-    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https: data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https: data:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
 };
 
 function sameToken(a: string, b: string): boolean {
@@ -196,6 +207,79 @@ async function onMessage(deps: DemoDeps, req: IncomingMessage, res: ServerRespon
     "x-accel-buffering": "no",
   });
   const stream = Readable.fromWeb(upstream.body as never);
-  req.on("close", () => stream.destroy());
-  stream.pipe(res);
+  let gone = false;
+  res.on("close", () => {
+    gone = true;
+    stream.destroy();
+  });
+
+  // Frames pass through as they arrive; each one's id, type and turn are noted for the follow-up.
+  const seen = new Set<string>();
+  let turnId: string | undefined;
+  let completed = false;
+  const note = (data: string) => {
+    try {
+      const event = JSON.parse(data) as { id?: unknown; type?: unknown; turnId?: unknown };
+      if (typeof event.id === "string") seen.add(event.id);
+      if (typeof event.turnId === "string") turnId = event.turnId;
+      if (event.type === "turn.completed") completed = true;
+    } catch {
+      // Not every frame carries JSON; it still passes through.
+    }
+  };
+  let buffer = "";
+  try {
+    for await (const chunk of stream) {
+      buffer += Buffer.isBuffer(chunk) ? chunk.toString("utf8") : String(chunk);
+      let end = buffer.indexOf("\n\n");
+      while (end !== -1) {
+        const frame = buffer.slice(0, end + 2);
+        buffer = buffer.slice(end + 2);
+        for (const line of frame.split("\n")) if (line.startsWith("data:")) note(line.slice(5).trim());
+        res.write(frame);
+        end = buffer.indexOf("\n\n");
+      }
+    }
+  } catch (error) {
+    if (!gone)
+      deps.log("warn", "The Bridge stream broke", { error: error instanceof Error ? error.message : String(error) });
+  }
+  if (buffer && !gone) res.write(buffer);
+
+  if (!completed && turnId && !gone) await followTurn(deps, res, turnId, seen, () => gone);
+  res.end();
+}
+
+/** Polls a turn the Bridge stopped streaming and writes its unsent events, until it ends or the limit passes. */
+async function followTurn(
+  deps: DemoDeps,
+  res: ServerResponse,
+  turnId: string,
+  seen: Set<string>,
+  gone: () => boolean,
+): Promise<void> {
+  const sleep = deps.sleep ?? realSleep;
+  const started = Date.now();
+  while (!gone() && Date.now() - started < FOLLOW_UP_MAX_MS) {
+    let turn: { status?: unknown; events?: unknown } | undefined;
+    try {
+      const reply = await deps.fetch(`${deps.config.apiUrl}/v1/bridge/turns/${encodeURIComponent(turnId)}`, {
+        headers: { authorization: `Bearer ${deps.config.bridgeKey}`, accept: "application/json" },
+      });
+      if (reply.ok) turn = (await reply.json()) as typeof turn;
+      else deps.log("warn", "The Bridge refused a turn follow-up", { status: reply.status });
+    } catch (error) {
+      deps.log("warn", "A turn follow-up failed", { error: error instanceof Error ? error.message : String(error) });
+    }
+    for (const event of Array.isArray(turn?.events) ? turn.events : []) {
+      const { id, type } = (event ?? {}) as { id?: unknown; type?: unknown };
+      if (typeof id !== "string" || typeof type !== "string" || seen.has(id)) continue;
+      seen.add(id);
+      res.write(`event: ${type}\ndata: ${JSON.stringify(event)}\n\n`);
+    }
+    if (turn && turn.status !== "running") return;
+    // A comment line keeps proxies from closing a quiet connection; the page's parser skips it.
+    res.write(": waiting\n\n");
+    await sleep(FOLLOW_UP_POLL_MS);
+  }
 }

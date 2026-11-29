@@ -47,6 +47,7 @@ async function start(upstream?: (url: string, init: RequestInit) => Response) {
       return upstream ? upstream(url, init) : new Response(sse, { headers: { "content-type": "text/event-stream" } });
     }) as typeof fetch,
     log: () => {},
+    sleep: async () => {},
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   close = () => server.close();
@@ -142,6 +143,42 @@ describe("messages", () => {
     const third = await post(body);
     expect(third.status).toBe(429);
     expect((await third.json()).code).toBe("rate_limited");
+  });
+
+  test("when the Bridge's hold runs out mid-turn, the rest of the turn is fetched and streamed once", async () => {
+    // The Bridge ends an SSE hold after 55 s; a slow turn's reply lands after the stream closed.
+    const typing = { id: "evt_t", type: "typing", turnId: "turn_1", ephemeral: true, data: { state: "on" } };
+    const created = { id: "evt_m", type: "message.created", turnId: "turn_1", data: {} };
+    const completed = { id: "evt_c", type: "turn.completed", turnId: "turn_1", data: {} };
+    const polls = [
+      { turnId: "turn_1", status: "running", messages: [], events: [] },
+      { turnId: "turn_1", status: "completed", messages: [], events: [created, completed] },
+    ];
+    const { post, calls } = await start((url) => {
+      if (url.endsWith("/messages")) {
+        return new Response(`event: typing\ndata: ${JSON.stringify(typing)}\n\n`, {
+          headers: { "content-type": "text/event-stream" },
+        });
+      }
+      return Response.json(polls.shift() ?? { ...completed, status: "completed", events: [] });
+    });
+    const res = await post({ ...ids, message: { type: "text", text: "hi" } });
+    const text = await res.text();
+    expect(text.match(/"evt_m"/g)).toHaveLength(1);
+    expect(text).toContain("event: turn.completed");
+    const followUps = calls.slice(1);
+    expect(followUps.map((c) => c.url)).toEqual([
+      "http://bridge.test/v1/bridge/turns/turn_1",
+      "http://bridge.test/v1/bridge/turns/turn_1",
+    ]);
+    const headers = (followUps[0]?.init.headers ?? {}) as Record<string, string>;
+    expect(headers["authorization"]).toBe("Bearer wk_bridge_secret");
+  });
+
+  test("a turn the Bridge streamed to the end is not fetched again", async () => {
+    const { post, calls } = await start();
+    await (await post({ ...ids, message: { type: "text", text: "hi" } })).text();
+    expect(calls).toHaveLength(1);
   });
 
   test("the Bridge's problem passes through without the key", async () => {
