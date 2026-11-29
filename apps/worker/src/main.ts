@@ -152,7 +152,15 @@ if (config) {
     enqueueWebhook: webhooks.now,
     autonomy: (turn, code, knowledge, tables) =>
       autonomyPort(
-        { db, llm, runPort, logger, ...(knowledge ? { knowledge } : {}), ...(tables ? { tables } : {}) },
+        {
+          db,
+          llm,
+          runPort,
+          logger,
+          publish: (channel, message) => publisher.publish(channel, message).then(() => undefined),
+          ...(knowledge ? { knowledge } : {}),
+          ...(tables ? { tables } : {}),
+        },
         turn,
         code,
       ),

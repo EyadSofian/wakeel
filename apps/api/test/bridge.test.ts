@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { RedisContainer, type StartedRedisContainer } from "@testcontainers/redis";
 import { generateKey } from "@wakeel/auth";
+import { conversationDeltasChannel, deltaMessage } from "@wakeel/bridge";
 import {
   Accepted,
   BridgeConversation,
@@ -55,6 +56,8 @@ let autoWork = false;
 let sleeps: number[] = [];
 /** One turn for each unprocessed event, the way apps/worker commits it (stand-in-worker.ts). */
 let work: (conversationId: string) => Promise<void>;
+/** Runs before the stand-in worker picks up an enqueued conversation (the worker's model writing). */
+let beforeWork: ((conversationId: string) => Promise<void>) | undefined;
 
 const BUILT = ["sendMessage", "sendEvent", "updateUser", "getConversation", "listMessages", "getTurn"] as const;
 
@@ -72,7 +75,8 @@ beforeAll(async () => {
       signals: new Signals(subscriber),
       enqueueTurn: async (conversationId) => {
         jobs.push(conversationId);
-        if (autoWork) setImmediate(() => void work(conversationId));
+        if (autoWork)
+          setImmediate(() => void (beforeWork?.(conversationId) ?? Promise.resolve()).then(() => work(conversationId)));
       },
       // With the stand-in worker on, only the turn-done signal may end a wait: a sleep that never
       // ends makes a lost signal fail the test. With it off, the wait times out at once.
@@ -97,6 +101,7 @@ afterAll(async () => {
 
 beforeEach(() => {
   autoWork = false;
+  beforeWork = undefined;
   jobs.length = 0;
   sleeps = [];
 });
@@ -481,6 +486,56 @@ describe("SSE", () => {
       });
     expect(frames.map((f) => f.type)).toEqual(["typing", "message.created", "turn.completed"]);
     expect(frames[0]?.data.ephemeral).toBe(true);
+  });
+
+  test("partial reply text streams as message.delta for this turn only and never reaches the outbox (ADR-062)", async () => {
+    autoWork = true;
+    beforeWork = async (conversationId) => {
+      const [inbound] = await superuserQuery(
+        pg.urls,
+        "select payload->>'turnId' as turn_id from inbound_events where conversation_id = $1 and processed_at is null",
+        [conversationId],
+      );
+      const turnId = String(inbound?.["turn_id"]);
+      const channel = conversationDeltasChannel(conversationId);
+      await publisher.publish(channel, deltaMessage({ turnId, key: `${turnId}:1:0`, index: 0, text: "كورس" }));
+      await publisher.publish(channel, "not json");
+      await publisher.publish(channel, deltaMessage({ turnId: newId("turn"), key: "other:1:0", index: 0, text: "x" }));
+      await publisher.publish(
+        channel,
+        deltaMessage({ turnId, key: `${turnId}:1:0`, index: 0, text: "كورس Primavera P6 فيه 3 مستويات" }),
+      );
+    };
+    const conv = ext();
+    const res = await send(shared.a.key, conv, hello("بكام البريمافيرا؟"), "", { accept: "text/event-stream" });
+    const frames = res.body
+      .trim()
+      .split("\n\n")
+      .map((f) => {
+        const [eventLine, dataLine] = f.split("\n");
+        return {
+          type: eventLine?.slice("event: ".length),
+          data: BridgeEvent.parse(JSON.parse(dataLine?.slice("data: ".length) ?? "")),
+        };
+      });
+    expect(frames.map((f) => f.type)).toEqual([
+      "message.delta",
+      "message.delta",
+      "typing",
+      "message.created",
+      "turn.completed",
+    ]);
+    const deltas = frames.filter((f) => f.data.type === "message.delta").map((f) => f.data);
+    expect(deltas.map((d) => (d.type === "message.delta" ? d.data.text : ""))).toEqual([
+      "كورس",
+      "كورس Primavera P6 فيه 3 مستويات",
+    ]);
+    expect(deltas.every((d) => d.ephemeral && d.seq === undefined && d.conversation.externalId === conv)).toBe(true);
+    const stored = await superuserQuery(
+      pg.urls,
+      "select count(*)::int as n from outbox_events where type = 'message.delta'",
+    );
+    expect(stored[0]?.["n"]).toBe(0);
   });
 });
 

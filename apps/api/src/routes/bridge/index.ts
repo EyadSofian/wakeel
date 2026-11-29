@@ -1,8 +1,12 @@
 import {
+  conversationDeltasChannel,
+  type EnvelopeContext,
   externalMessageKey,
+  parseDeltaMessage,
   requestFingerprint,
   sseFrame,
   toBridgeEvent,
+  toDeltaEvent,
   toMessage,
   type WebhookSender,
 } from "@wakeel/bridge";
@@ -390,6 +394,27 @@ async function stream(
   let finished = false;
   let wake: () => void = () => {};
   const stop = await deps.signals.listen(`conversation-events:${event.conversationId}`, () => wake());
+  // Partial reply text (ADR-062): written as it arrives, only for this request's turn. The envelope
+  // is read before subscribing, so every delta published after the subscription can be written.
+  const envelope: EnvelopeContext | undefined = await deps.db.withWorkspace(ctx.workspaceId, async (tx) => {
+    const conv = await getBridgeConversation(tx, event.conversationId);
+    const user = conv ? await getEndUserById(tx, conv.endUserId) : undefined;
+    return conv && user
+      ? {
+          connectionId: ctx.connection.id,
+          botId: ctx.connection.botId,
+          conversation: { id: conv.id, externalId: conv.externalId },
+          user: { id: user.id, externalId: user.externalId },
+        }
+      : undefined;
+  });
+  let currentTurn = accepted.turnId;
+  const stopDeltas = await deps.signals.listen(conversationDeltasChannel(event.conversationId), (raw) => {
+    if (finished || res.destroyed || !envelope) return;
+    const delta = parseDeltaMessage(raw);
+    if (!delta || delta.turnId !== currentTurn) return;
+    res.write(sseFrame("message.delta", toDeltaEvent(delta, envelope, deps.now())));
+  });
   const deadline = Date.now() + seconds * 1000;
   try {
     if (!event.processedAt) await deps.enqueueTurn(event.conversationId);
@@ -401,8 +426,9 @@ async function stream(
         const user = conv ? await getEndUserById(tx, conv.endUserId) : undefined;
         const outbox = await outboxOfTurn(tx, event.conversationId, turnId, { ephemeral: true });
         const spans = withSpans ? await listTurnSpans(tx, turnId) : [];
-        return { outbox, conv, user, spans };
+        return { outbox, conv, user, spans, turnId };
       });
+      currentTurn = rows.turnId;
       // A span is sent when it appears and again whenever it changes (an open node or turn closing).
       for (const span of rows.spans) {
         const version = `${span.status}:${span.durationMs}:${JSON.stringify(span.attrs)}`;
@@ -433,6 +459,7 @@ async function stream(
     }
   } finally {
     await stop();
+    await stopDeltas();
     res.end();
   }
 }
