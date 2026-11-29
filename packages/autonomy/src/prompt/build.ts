@@ -139,9 +139,25 @@ function finalBlock(input: PromptInput): string {
     readable.length > 0 ? dataBlock("variables", readable.join("\n")) : "No variables are available to you.",
     `Now: ${input.now}. Step ${input.iteration} of ${input.node.maxIterations}.`,
     ...input.feedback.map((f) => dataBlock(`feedback:${f.kind}`, f.text)),
+    ...lastStep(input),
     `Respond with directives and finish with ${M}end.`,
   ];
   return parts.join("\n\n");
+}
+
+/**
+ * The remaining-iterations line of part 5 (§6.4) made explicit on the last step. "Step 12 of 12"
+ * alone did not stop the model: in the Engosoft pilot a lead-count question ran out of steps and the
+ * user got `autonomy_loop_exceeded` with nothing from what the earlier steps had found.
+ */
+function lastStep(input: PromptInput): string[] {
+  if (input.iteration < input.node.maxIterations) return [];
+  return [
+    `This is your last step: a ${M}run block now ends the turn with an error. ` +
+      (input.node.conversational
+        ? `Reply to the user now with what you have, say plainly what you could not get, and ${M}exit listen.`
+        : "Leave through an exit now with what you have."),
+  ];
 }
 
 /**
