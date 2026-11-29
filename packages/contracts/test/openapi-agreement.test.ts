@@ -61,6 +61,7 @@ const PAIRS: [api: string, zod: z.ZodType][] = [
   ["Citation", c.Citation],
   ["Message", c.Message],
   ["MessageCreatedEvent", c.MessageCreatedEvent],
+  ["MessageDeltaEvent", c.MessageDeltaEvent],
   ["TypingEvent", c.TypingEvent],
   ["HandoffRequestedEvent", c.HandoffRequestedEvent],
   ["ConversationEndedEvent", c.ConversationEndedEvent],
@@ -84,7 +85,7 @@ describe("OpenAPI and zod agree", () => {
   test("every message and event type in zod has an OpenAPI schema", () => {
     const union = (name: string) => apiShape(name) as Extract<Shape, { kind: "union" }>;
     expect(union("BotMessage").discriminators).toEqual([...c.BOT_MESSAGE_TYPES].sort());
-    expect(union("BridgeEvent").discriminators).toEqual([...c.BRIDGE_EVENT_TYPES].sort());
+    expect(union("BridgeEvent").discriminators).toEqual([...c.BRIDGE_EVENT_TYPES, ...c.SSE_ONLY_EVENT_TYPES].sort());
   });
 
   test("subscribable events are exactly the bridge event types", () => {

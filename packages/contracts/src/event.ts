@@ -109,6 +109,23 @@ export const TypingEvent = z.object({
   data: z.object({ state: z.enum(["on", "off"]) }),
 });
 
+/**
+ * Part of a text message the bot is still writing (ADR-062). SSE only: never stored, never sent to
+ * a webhook, always `ephemeral`. `text` is the whole message so far, so a client only replaces; the
+ * `message.created` that follows is the validated final text.
+ */
+export const MessageDeltaEvent = z.object({
+  ...envelope,
+  type: z.literal("message.delta"),
+  data: z.object({
+    /** The message being written: `<turnId>:<iteration>:<index>`. */
+    key: z.string().min(1).max(200),
+    /** Its position among the messages of this model reply. */
+    index: z.number().int().nonnegative(),
+    text: z.string().max(16_000),
+  }),
+});
+
 export const HandoffRequestedEvent = z.object({
   ...envelope,
   type: z.literal("handoff.requested"),
@@ -153,6 +170,7 @@ export const ErrorEvent = z.object({
 
 export const BridgeEvent = z.discriminatedUnion("type", [
   MessageCreatedEvent,
+  MessageDeltaEvent,
   TypingEvent,
   HandoffRequestedEvent,
   ConversationEndedEvent,
@@ -162,7 +180,11 @@ export const BridgeEvent = z.discriminatedUnion("type", [
 export type BridgeEvent = z.infer<typeof BridgeEvent>;
 export type BridgeEventType = BridgeEvent["type"];
 
-export const BRIDGE_EVENT_TYPES: readonly BridgeEventType[] = [
+/** Event types sent over SSE only: never stored, never subscribable for a webhook (ADR-062). */
+export const SSE_ONLY_EVENT_TYPES = ["message.delta"] as const satisfies readonly BridgeEventType[];
+
+/** The event types a webhook can subscribe to. `message.delta` is SSE only (ADR-062). */
+export const BRIDGE_EVENT_TYPES: readonly Exclude<BridgeEventType, "message.delta">[] = [
   "message.created",
   "typing",
   "handoff.requested",

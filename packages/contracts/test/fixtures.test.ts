@@ -43,7 +43,7 @@ describe("smoke fixtures parse", () => {
   test("bridge events", () => {
     const events = loadFixture("bridge-events.json") as unknown[];
     const types = events.map((e) => BridgeEvent.parse(e).type);
-    expect(types).toEqual(["message.created", "handoff.requested", "typing"]);
+    expect(types).toEqual(["message.created", "handoff.requested", "typing", "message.delta"]);
   });
 
   test("conversation state", () => {
@@ -257,6 +257,9 @@ describe("bridge event rejects", () => {
     ],
     ["a timestamp without an offset", (d) => ({ ...d[0], createdAt: "2026-11-13T09:00:01" })],
     ["an unknown typing state", (d) => ({ ...d[2], data: { state: "maybe" } })],
+    ["a delta without its message key", (d) => ({ ...d[3], data: { index: 0, text: "كورس" } })],
+    ["a delta with a negative index", (d) => ({ ...d[3], data: { ...d[3].data, index: -1 } })],
+    ["a delta longer than any message", (d) => ({ ...d[3], data: { ...d[3].data, text: "ا".repeat(16_001) } })],
     [
       "a citation index of 0",
       (d) => {
