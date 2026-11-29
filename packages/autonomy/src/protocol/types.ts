@@ -100,6 +100,12 @@ export interface ResponseReader {
   push(chunk: string): ProtocolEvent[];
   /** Closes the reply. `finishReason` defaults to `"stop"`. */
   end(finishReason?: FinishReason): { events: ProtocolEvent[]; result: ProtocolResult };
+  /**
+   * The text message being written right now, for display while the model writes (ADR-062):
+   * `index` is its position among this reply's messages. Undefined outside a text `:::say` body,
+   * after an issue and once the reader ended. Not validated: the `say` event that follows is.
+   */
+  partial(): { index: number; text: string } | undefined;
 }
 
 /**

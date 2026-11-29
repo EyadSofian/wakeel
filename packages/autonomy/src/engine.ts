@@ -215,7 +215,17 @@ export interface AutonomyDeps {
   knowledge?: AutonomyKnowledge;
   /** Milliseconds since the epoch, for the trace's timings. Tests pass a fake clock. */
   now?(): number;
+  /**
+   * The text message the model is writing, each time it grows (ADR-062). `key` is
+   * `<turnId>:<iteration>:<index>`; `text` is the whole message so far, citation tokens removed.
+   * For display only: the validated message still comes back in the step result.
+   */
+  partial?(p: { key: string; index: number; text: string }): void;
 }
+
+/** Citation tokens, and a token still being written at the end, never reach the user (§6.5). */
+const CITATION_TOKEN = /\s*\[\[c\d+\]\]/g;
+const OPEN_CITATION = /\s*\[(?:\[(?:c\d*(?:\])?)?)?$/;
 
 /** Feedback text is trimmed to this many characters: enough to act on, cheap to send again. */
 export const FEEDBACK_MAX_CHARS = 4_000;
@@ -310,9 +320,18 @@ export function createAutonomy(deps: AutonomyDeps): { step(input: AutonomyStepIn
       });
       const reader = protocol.createReader(contextFromNode(node));
       let response = "";
+      let lastPartial = "";
       for await (const chunk of handle.textStream) {
         response += chunk;
         reader.push(chunk);
+        if (!deps.partial) continue;
+        const p = reader.partial();
+        if (!p) continue;
+        const text = p.text.replace(CITATION_TOKEN, "").replace(OPEN_CITATION, "");
+        const key = `${input.turnId}:${memory.iteration}:${p.index}`;
+        if (text === "" || `${key}\n${text}` === lastPartial) continue;
+        lastPartial = `${key}\n${text}`;
+        deps.partial({ key, index: p.index, text });
       }
       const answered = await handle.result;
       const { finishReason } = answered;

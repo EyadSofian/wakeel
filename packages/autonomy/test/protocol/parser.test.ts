@@ -150,6 +150,55 @@ describe("streaming", () => {
   });
 });
 
+describe("partial text (ADR-062)", () => {
+  test("the text of the say being written grows with each chunk, Arabic and English mixed", () => {
+    const reader = protocolV1.createReader(CTX);
+    expect(reader.partial()).toBeUndefined();
+    reader.push(":::say text\n");
+    expect(reader.partial()).toEqual({ index: 0, text: "" });
+    reader.push("كورس Primavera");
+    expect(reader.partial()).toEqual({ index: 0, text: "كورس Primavera" });
+    reader.push(" P6\nفيه 3 مستويات");
+    expect(reader.partial()).toEqual({ index: 0, text: "كورس Primavera P6\nفيه 3 مستويات" });
+  });
+
+  test("the index moves to the next say once the first is complete", () => {
+    const reader = protocolV1.createReader(CTX);
+    reader.push(":::say text\nأهلاً\n:::say text\nإزيك");
+    expect(reader.partial()).toEqual({ index: 1, text: "إزيك" });
+  });
+
+  test("a line that may become a directive is held back", () => {
+    const reader = protocolV1.createReader(CTX);
+    reader.push(":::say text\nHi\n:");
+    expect(reader.partial()).toEqual({ index: 0, text: "Hi" });
+    reader.push("::ru");
+    expect(reader.partial()).toEqual({ index: 0, text: "Hi" });
+  });
+
+  test("only text messages stream: no partial for code, exits or other message types", () => {
+    const run = protocolV1.createReader(CTX);
+    run.push(":::run\nconst secret = 1;\n");
+    expect(run.partial()).toBeUndefined();
+    const choice = protocolV1.createReader(CTX);
+    choice.push(':::say choice {"options":[{"label":"A","value":"a"}]}\nPick');
+    expect(choice.partial()).toBeUndefined();
+    const exit = protocolV1.createReader(CTX);
+    exit.push(":::exit listen\n");
+    expect(exit.partial()).toBeUndefined();
+  });
+
+  test("nothing streams after an issue or once the reader ended", () => {
+    const reader = protocolV1.createReader(CTX);
+    reader.push(":::say text\nHi\n:::bogus\n");
+    expect(reader.partial()).toBeUndefined();
+    const ended = protocolV1.createReader(CTX);
+    ended.push(":::say text\nHi");
+    ended.end();
+    expect(ended.partial()).toBeUndefined();
+  });
+});
+
 describe("protocol v1 constants", () => {
   test("the marker is defined once and the stop sequence is derived from it", () => {
     expect(PROTOCOL_MARK).toBe(":::");
