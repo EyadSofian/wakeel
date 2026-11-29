@@ -17,6 +17,7 @@ The error then feeds a loop. The feedback for the next iteration holds only the 
 ## Decision
 
 - **Recovery.** In a `conversational` node, text before the first directive *when that directive is `:::exit`* is read as one `:::say text` message, followed by the exit. The reply is flagged `protocol_recovered` in the trace, as the §6.2 recovery already is. Text before `:::say` or `:::run`, and any text before a directive in a non-conversational node, stay `text_before_directive`: text before code is the model thinking aloud and is not for the user.
+- **Streaming (ADR-062).** In a conversational node, text before any directive streams as message 0 while it is written, since it is most likely such an answer. If `:::run` follows instead, the reply is rejected and the client drops that partial text with the attempt.
 - **The turn's results stay in view.** Within one turn, each iteration's feedback keeps the `run_result` and `tool_resumed` items of earlier iterations, newest last, as long as they fit in `TURN_RESULTS_MAX_CHARS` (36,000 characters, about three full results); the oldest go first. This holds after a rejected reply too. Errors are not carried forward. A new user message starts with empty feedback, and leaving the node (an exit) clears it as before. Added after the first production run of this ADR: with only the last result visible, the model searched "Revit", then "AutoCAD", then "Revit" again, twelve times, until the turn timed out.
 
 ## Consequences

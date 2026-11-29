@@ -74,11 +74,19 @@ class V1Reader implements ResponseReader {
   }
 
   partial(): { index: number; text: string } | undefined {
-    const block = this.block;
-    if (this.closed || this.done() || block?.kind !== "say" || block.header.type !== "text") return undefined;
+    if (this.closed || this.done()) return undefined;
     // A line that may still turn into a directive (":", ":::ru") is held back until it is known.
     const tail = this.pending;
     const held = tail.startsWith(PROTOCOL_MARK) || PROTOCOL_MARK.startsWith(tail);
+    const block = this.block;
+    // ADR-063: in a conversational node, text before any directive is most likely an answer whose
+    // `:::say text` line was left out; it streams as message 0. If `:::run` follows instead, the
+    // reply is rejected and the client drops the partial text with the attempt.
+    if (!this.seenDirective && !block && this.ctx.conversational) {
+      const text = bodyText([...this.preamble.map((p) => p.text), ...(held ? [] : [tail])]);
+      return text === "" ? undefined : { index: 0, text };
+    }
+    if (block?.kind !== "say" || block.header.type !== "text") return undefined;
     return { index: this.messages.length, text: bodyText(held ? block.body : [...block.body, tail]) };
   }
 
