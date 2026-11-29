@@ -140,7 +140,12 @@ export function rerankThroughEgress(options: { egressUrl: string; egressToken: s
       }),
       signal: AbortSignal.timeout(12_000),
     });
-    if (response.status !== 200) throw new AppError("fetch_blocked");
+    if (response.status !== 200) {
+      // Only egress's refusal is a refusal; a reranker that did not answer is retried by the client.
+      const problem: unknown = await response.json().catch(() => undefined);
+      const code = problem && typeof problem === "object" && "code" in problem ? problem.code : undefined;
+      throw new AppError(code === "fetch_blocked" ? "fetch_blocked" : "model_unavailable");
+    }
     const raw: unknown = await response.json();
     if (
       !raw ||
