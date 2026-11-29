@@ -62,5 +62,22 @@
     "user": { "id": "eu_01m7a256m0wvf791beejhptbe5", "externalId": "contact:88" },
     "ephemeral": true,
     "data": { "state": "on" }
+  },
+  {
+    "id": "evt_01m7a256m0d3qt4x9yq2w8k5rz",
+    "apiVersion": "2026-11-01",
+    "type": "message.delta",
+    "createdAt": "2026-11-13T09:00:00.900Z",
+    "connectionId": "conn_01m7a256m055cb8h12kk2gmcpd",
+    "botId": "bot_01m7a256m0a13warwhczsjhx9g",
+    "conversation": { "id": "conv_01m7a256m04g9xyrpss87k6qf9", "externalId": "chatwoot:4512" },
+    "user": { "id": "eu_01m7a256m0wvf791beejhptbe5", "externalId": "contact:88" },
+    "turnId": "turn_01m7a256m0a8whvs28j0cdzm8d",
+    "ephemeral": true,
+    "data": {
+      "key": "turn_01m7a256m0a8whvs28j0cdzm8d:0:0",
+      "index": 0,
+      "text": "كورس Primavera P6 فيه 3 مستويات، والمحاضرة الأولى"
+    }
   }
 ]

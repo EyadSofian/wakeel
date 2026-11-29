@@ -29,7 +29,7 @@ type Block =
 class V1Reader implements ResponseReader {
   private readonly ctx: ProtocolContext;
   /** The current, incomplete line. */
-  private partial = "";
+  private pending = "";
   private lineNo = 0;
   private block: Block | undefined;
   /** Lines before the first directive: blank, or the whole reply when it has no directives. */
@@ -51,26 +51,35 @@ class V1Reader implements ResponseReader {
   push(chunk: string): ProtocolEvent[] {
     if (this.closed) throw new Error("The reply reader has ended; create a new one for the next reply.");
     if (this.done()) return [];
-    this.partial += chunk;
-    let newline = this.partial.indexOf("\n");
+    this.pending += chunk;
+    let newline = this.pending.indexOf("\n");
     while (newline !== -1 && !this.done()) {
-      const line = this.partial.slice(0, newline);
-      this.partial = this.partial.slice(newline + 1);
+      const line = this.pending.slice(0, newline);
+      this.pending = this.pending.slice(newline + 1);
       this.onLine(line);
-      newline = this.partial.indexOf("\n");
+      newline = this.pending.indexOf("\n");
     }
-    if (this.done()) this.partial = "";
-    else if (this.block?.kind === "say" && startsDirective(this.partial)) this.closeBlock();
+    if (this.done()) this.pending = "";
+    else if (this.block?.kind === "say" && startsDirective(this.pending)) this.closeBlock();
     return this.take();
   }
 
   end(finishReason: FinishReason = "stop"): { events: ProtocolEvent[]; result: ProtocolResult } {
     if (this.closed) throw new Error("The reply reader has already ended.");
     this.closed = true;
-    if (!this.done() && this.partial !== "") this.onLine(this.partial);
-    this.partial = "";
+    if (!this.done() && this.pending !== "") this.onLine(this.pending);
+    this.pending = "";
     if (!this.issue) this.finish(finishReason);
     return { events: this.take(), result: this.result() };
+  }
+
+  partial(): { index: number; text: string } | undefined {
+    const block = this.block;
+    if (this.closed || this.done() || block?.kind !== "say" || block.header.type !== "text") return undefined;
+    // A line that may still turn into a directive (":", ":::ru") is held back until it is known.
+    const tail = this.pending;
+    const held = tail.startsWith(PROTOCOL_MARK) || PROTOCOL_MARK.startsWith(tail);
+    return { index: this.messages.length, text: bodyText(held ? block.body : [...block.body, tail]) };
   }
 
   private finish(finishReason: FinishReason): void {

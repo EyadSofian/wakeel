@@ -61,7 +61,11 @@ const node = AutonomousNode.parse({
 
 const M = ":::";
 
-function setup(replies: string[], runs: RunOutcome[] = []) {
+function setup(
+  replies: string[],
+  runs: RunOutcome[] = [],
+  partial?: (p: { key: string; index: number; text: string }) => void,
+) {
   const llm = new FakeLlm();
   for (const r of replies) llm.scriptText(r);
   const codeCalls: { source: string; scopes: Record<string, unknown> }[] = [];
@@ -82,6 +86,7 @@ function setup(replies: string[], runs: RunOutcome[] = []) {
       transcript: [{ direction: "in", payload: { type: "text", text: "طلبي 5678 فين؟" } }],
       now: "2026-11-14T10:00:00.000Z",
     }),
+    ...(partial ? { partial } : {}),
   });
   const input = (memory?: AutonomyMemory, extra: Partial<AutonomyStepInput> = {}): AutonomyStepInput => ({
     node,
@@ -263,6 +268,46 @@ describe("one iteration", () => {
     expect(r.messages?.[0]).toMatchObject({ type: "text", text: "طلبك اتشحن امبارح." });
     expect(r.outcome).toMatchObject({ type: "wait" });
     expect(r.logs).toEqual([{ level: "warn", message: "protocol_recovered: the reply had no directives" }]);
+  });
+});
+
+describe("partial text while the model writes (ADR-062)", () => {
+  test("a text say streams as it grows, keyed by turn, iteration and index, without directives or citation tokens", async () => {
+    const seen: { key: string; index: number; text: string }[] = [];
+    const s = setup(
+      [
+        `${M}say text\nكورس Primavera P6 [[c1]] فيه 3 مستويات\n${M}say text\nتحب أبعتلك السعر؟\n${M}exit listen\n${M}end`,
+      ],
+      [],
+      (p) => seen.push(p),
+    );
+    const r = await s.autonomy.step(s.input());
+    expect(r.messages).toHaveLength(2);
+    expect(seen.length).toBeGreaterThan(2);
+    const first = seen.filter((p) => p.index === 0);
+    const second = seen.filter((p) => p.index === 1);
+    expect(first.every((p) => p.key === "turn_01m7a256m0a13warwhczsjhx9b:1:0")).toBe(true);
+    expect(second.every((p) => p.key === "turn_01m7a256m0a13warwhczsjhx9b:1:1")).toBe(true);
+    expect(first.at(-1)?.text).toBe("كورس Primavera P6 فيه 3 مستويات");
+    expect(second.at(-1)?.text).toBe("تحب أبعتلك السعر؟");
+    for (const p of seen) {
+      expect(p.text).not.toContain(":::");
+      expect(p.text).not.toContain("[[");
+      expect(p.text).not.toBe("");
+    }
+    // The same text is not sent twice in a row.
+    for (let i = 1; i < seen.length; i++) expect(seen[i]).not.toEqual(seen[i - 1]);
+  });
+
+  test("code and exits never stream", async () => {
+    const seen: unknown[] = [];
+    const s = setup(
+      [`${M}run\nreturn await tools.lookupOrder({ orderNumber: "5678" })\n${M}end`],
+      [{ ok: true, returned: true, value: { status: "shipped" }, patches: {} }],
+      (p) => seen.push(p),
+    );
+    await s.autonomy.step(s.input());
+    expect(seen).toEqual([]);
   });
 });
 

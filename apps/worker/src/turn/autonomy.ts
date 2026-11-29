@@ -24,6 +24,7 @@ import type { AiPort, AutonomyPort, CodePort, KnowledgePort, TablePort } from "@
 import { type LlmClient, registry } from "@wakeel/llm";
 import type { AutonomyRunPort, BuilderTool } from "@wakeel/sandbox-client";
 import type { Logger } from "@wakeel/telemetry";
+import { createDeltaPublisher, type DeltaPublisher } from "./deltas";
 import { modelId } from "./handoff-summary";
 
 /**
@@ -65,6 +66,8 @@ export interface AutonomyWiring {
   runPort: AutonomyRunPort;
   logger: Logger;
   now?: () => number;
+  /** Redis publish, for the partial reply text (ADR-062). Without it nothing streams. */
+  publish?: (channel: string, message: string) => Promise<void>;
 }
 
 /**
@@ -302,6 +305,9 @@ export function autonomyPort(w: AutonomyWiring, turn: AutonomyTurn, code: CodePo
     },
   };
 
+  // Partial reply text streams to SSE listeners (ADR-062); nobody watches an eval run.
+  const streams = turn.mode === "eval" ? undefined : w.publish;
+  let deltas: DeltaPublisher | undefined;
   const autonomy = createAutonomy({
     model: (input) => ({
       stream: (r) => {
@@ -351,8 +357,27 @@ export function autonomyPort(w: AutonomyWiring, turn: AutonomyTurn, code: CodePo
     context,
     now,
     ...(knowledge ? { knowledge } : {}),
+    ...(streams ? { partial: (p: { key: string; index: number; text: string }) => deltas?.partial(p) } : {}),
   });
-  return { step: (input) => autonomy.step(input as never) as never };
+  return {
+    step: async (input) => {
+      deltas = streams
+        ? createDeltaPublisher({
+            conversationId: turn.conversationId,
+            turnId: turn.turnId,
+            publish: streams,
+            clock: { now, setTimeout, clearTimeout },
+            onError: (err) => w.logger.warn({ err }, "partial text publish failed"),
+          })
+        : undefined;
+      try {
+        return (await autonomy.step(input as never)) as never;
+      } finally {
+        deltas?.close();
+        deltas = undefined;
+      }
+    },
+  };
 }
 
 /**

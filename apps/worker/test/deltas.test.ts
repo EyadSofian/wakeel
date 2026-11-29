@@ -1,0 +1,75 @@
+import { parseDeltaMessage } from "@wakeel/bridge";
+import { FakeClock } from "@wakeel/testing";
+import { describe, expect, test } from "vitest";
+import { createDeltaPublisher } from "../src/turn/deltas";
+
+/** ADR-062: partial text goes out at most every 250 ms per message, and the latest text always goes. */
+
+function setup() {
+  const clock = new FakeClock();
+  const sent: { channel: string; text: string; key: string }[] = [];
+  const publisher = createDeltaPublisher({
+    conversationId: "conv_1",
+    turnId: "turn_1",
+    publish: async (channel, message) => {
+      const d = parseDeltaMessage(message);
+      if (d) sent.push({ channel, text: d.text, key: d.key });
+    },
+    clock,
+    onError: () => {},
+  });
+  return { clock, sent, publisher };
+}
+
+describe("delta publisher", () => {
+  test("the first text goes at once, then at most one per 250 ms, ending with the latest", async () => {
+    const { clock, sent, publisher } = setup();
+    publisher.partial({ key: "turn_1:1:0", index: 0, text: "كورس" });
+    publisher.partial({ key: "turn_1:1:0", index: 0, text: "كورس Primavera" });
+    publisher.partial({ key: "turn_1:1:0", index: 0, text: "كورس Primavera P6" });
+    expect(sent.map((s) => s.text)).toEqual(["كورس"]);
+    await clock.advance(250);
+    expect(sent.map((s) => s.text)).toEqual(["كورس", "كورس Primavera P6"]);
+    expect(sent.every((s) => s.channel === "conversation-deltas:conv_1")).toBe(true);
+  });
+
+  test("a new message flushes the previous one's latest text first", async () => {
+    const { sent, publisher } = setup();
+    publisher.partial({ key: "turn_1:1:0", index: 0, text: "أهلاً" });
+    publisher.partial({ key: "turn_1:1:0", index: 0, text: "أهلاً بيك" });
+    publisher.partial({ key: "turn_1:1:1", index: 1, text: "تحب" });
+    expect(sent.map((s) => [s.key, s.text])).toEqual([
+      ["turn_1:1:0", "أهلاً"],
+      ["turn_1:1:0", "أهلاً بيك"],
+      ["turn_1:1:1", "تحب"],
+    ]);
+  });
+
+  test("close sends what is pending and stops the timer", async () => {
+    const { clock, sent, publisher } = setup();
+    publisher.partial({ key: "turn_1:1:0", index: 0, text: "a" });
+    publisher.partial({ key: "turn_1:1:0", index: 0, text: "ab" });
+    publisher.close();
+    expect(sent.map((s) => s.text)).toEqual(["a", "ab"]);
+    expect(clock.pending()).toBe(0);
+    publisher.partial({ key: "turn_1:1:0", index: 0, text: "abc" });
+    expect(sent).toHaveLength(2);
+  });
+
+  test("a failed publish is reported, not thrown", async () => {
+    const clock = new FakeClock();
+    const errors: unknown[] = [];
+    const publisher = createDeltaPublisher({
+      conversationId: "conv_1",
+      turnId: "turn_1",
+      publish: async () => {
+        throw new Error("redis down");
+      },
+      clock,
+      onError: (err) => errors.push(err),
+    });
+    expect(() => publisher.partial({ key: "turn_1:1:0", index: 0, text: "x" })).not.toThrow();
+    await clock.advance(0);
+    expect(errors).toHaveLength(1);
+  });
+});

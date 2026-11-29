@@ -6,17 +6,20 @@ import type { Redis } from "ioredis";
  */
 export class Signals {
   readonly #sub: Redis;
-  readonly #handlers = new Map<string, Set<() => void>>();
+  readonly #handlers = new Map<string, Set<(message: string) => void>>();
 
   constructor(subscriber: Redis) {
     this.#sub = subscriber;
-    this.#sub.on("message", (channel: string) => {
-      for (const handler of this.#handlers.get(channel) ?? []) handler();
+    this.#sub.on("message", (channel: string, message: string) => {
+      for (const handler of this.#handlers.get(channel) ?? []) handler(message);
     });
   }
 
-  /** Calls `handler` for each message on `channel` until the returned function is called. */
-  async listen(channel: string, handler: () => void): Promise<() => Promise<void>> {
+  /**
+   * Calls `handler` for each message on `channel` until the returned function is called. Most
+   * channels are bare wake-ups; `conversation-deltas:<id>` carries the partial text (ADR-062).
+   */
+  async listen(channel: string, handler: (message: string) => void): Promise<() => Promise<void>> {
     let set = this.#handlers.get(channel);
     if (!set) {
       set = new Set();

@@ -875,6 +875,23 @@ components:
               required: [message]
               properties:
                 message: { $ref: "#/components/schemas/Message" }
+    MessageDeltaEvent:
+      description: >-
+        Part of a text message the bot is still writing (ADR-062). Sent over SSE only, always
+        ephemeral, never to a webhook. `text` is the whole message so far; the `message.created`
+        that follows replaces it.
+      allOf:
+        - $ref: "#/components/schemas/EventEnvelope"
+        - type: object
+          properties:
+            type: { const: message.delta }
+            data:
+              type: object
+              required: [key, index, text]
+              properties:
+                key: { type: string, minLength: 1, maxLength: 200 }
+                index: { type: integer, minimum: 0 }
+                text: { type: string, maxLength: 16000 }
     TypingEvent:
       allOf:
         - $ref: "#/components/schemas/EventEnvelope"
@@ -941,6 +958,7 @@ components:
     BridgeEvent:
       oneOf:
         - $ref: "#/components/schemas/MessageCreatedEvent"
+        - $ref: "#/components/schemas/MessageDeltaEvent"
         - $ref: "#/components/schemas/TypingEvent"
         - $ref: "#/components/schemas/HandoffRequestedEvent"
         - $ref: "#/components/schemas/ConversationEndedEvent"

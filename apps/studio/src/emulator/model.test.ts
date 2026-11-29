@@ -1,7 +1,15 @@
 import { API_VERSION, type BridgeEvent, type EmulatorStateResponse } from "@wakeel/contracts";
 import { RTL_FIXTURES } from "@wakeel/testing";
 import { describe, expect, test } from "vitest";
-import { applyEvent, changedVariables, emptyTranscript, startTurn, type Transcript, userMessage } from "./model";
+import {
+  applyEvent,
+  changedVariables,
+  emptyTranscript,
+  requestFailed,
+  startTurn,
+  type Transcript,
+  userMessage,
+} from "./model";
 import { SseParser } from "./sse";
 
 const envelope = (seq: number | undefined, turnId = "turn_01m7a256m0a13warwhczsjhx9t") => ({
@@ -145,6 +153,72 @@ describe("the emulator transcript", () => {
     const t = run([botText(2, text)], startTurn(userMessage(emptyTranscript(), text)));
     const texts = t.items.flatMap((i) => (i.kind === "message" && "text" in i.payload ? [i.payload.text] : []));
     expect(texts).toEqual([text, text]);
+  });
+});
+
+describe("partial reply text (ADR-062)", () => {
+  const TURN = "turn_01m7a256m0a13warwhczsjhx9t";
+  let n = 0;
+  const delta = (key: string, index: number, text: string): BridgeEvent => ({
+    ...envelope(undefined),
+    id: `evt_01m7a256m0a13warwhczsj${String(++n).padStart(3, "0")}`,
+    type: "message.delta",
+    data: { key: `${TURN}:${key}`, index, text },
+  });
+  const running = () => startTurn(userMessage(emptyTranscript(), "بكام البريمافيرا؟"));
+  const shown = (t: Transcript) =>
+    t.items
+      .filter((i) => !(i.kind === "message" && i.direction === "in"))
+      .map((i) =>
+        i.kind === "partial"
+          ? `partial:${i.text}`
+          : i.kind === "message"
+            ? `message:${(i.payload as { text?: string }).text}`
+            : i.kind,
+      );
+
+  test("a partial bubble grows in place, hides the typing dots, and the final message takes its place", () => {
+    let t = applyEvent(running(), {
+      ...envelope(undefined),
+      id: "evt_01m7a256m0a13warwhczsjx001",
+      type: "typing",
+      data: { state: "on" },
+    });
+    t = applyEvent(t, delta("1:0", 0, "كورس"));
+    t = applyEvent(t, delta("1:0", 0, "كورس Primavera P6"));
+    expect(shown(t)).toEqual(["partial:كورس Primavera P6"]);
+    expect(t.typing).toBe(false);
+    t = applyEvent(t, botText(3, "كورس Primavera P6 فيه 3 مستويات"));
+    expect(shown(t)).toEqual(["message:كورس Primavera P6 فيه 3 مستويات"]);
+  });
+
+  test("two messages: each final message replaces its own partial in order", () => {
+    let t = running();
+    t = applyEvent(t, delta("1:0", 0, "أهلاً"));
+    t = applyEvent(t, delta("1:1", 1, "تحب"));
+    t = applyEvent(t, botText(3, "أهلاً بيك"));
+    expect(shown(t)).toEqual(["message:أهلاً بيك", "partial:تحب"]);
+    t = applyEvent(t, botText(4, "تحب أبعتلك السعر؟"));
+    expect(shown(t)).toEqual(["message:أهلاً بيك", "message:تحب أبعتلك السعر؟"]);
+  });
+
+  test("a new attempt drops the previous attempt's partial text", () => {
+    let t = running();
+    t = applyEvent(t, delta("1:0", 0, "نص اترفض"));
+    t = applyEvent(t, delta("2:0", 0, "النص الصح"));
+    expect(shown(t)).toEqual(["partial:النص الصح"]);
+  });
+
+  test("leftover partial text is removed when the turn completes or the request fails", () => {
+    const done = applyEvent(applyEvent(running(), delta("1:0", 0, "نص")), completed("failed"));
+    expect(done.items.some((i) => i.kind === "partial")).toBe(false);
+    const failed = requestFailed(applyEvent(running(), delta("1:0", 0, "نص")), { title: "x" });
+    expect(failed.items.some((i) => i.kind === "partial")).toBe(false);
+  });
+
+  test("a delta after the turn ended is ignored", () => {
+    const t = applyEvent(applyEvent(running(), completed()), delta("1:0", 0, "متأخر"));
+    expect(t.items.some((i) => i.kind === "partial")).toBe(false);
   });
 });
 
