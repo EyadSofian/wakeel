@@ -174,6 +174,25 @@ describe("automatic search", () => {
     expect(s.prompt().user).not.toContain('<data source="knowledge">');
   });
 
+  test("a message that enters the node again, with a memo kept from an earlier visit, is searched", async () => {
+    // The engine gives a fresh visit iteration 0 and keeps only memo (turn.ts #freshAutonomy).
+    const s = setup();
+    await s.autonomy.step(s.input({ memory: { iteration: 0, memo: { lang: "ar" }, feedback: [] } }));
+    expect(s.searches).toEqual([{ query: "بكام دورة التكييف المركزي؟", kbIds: [KB], topK: 3 }]);
+    expect(s.prompt().user).toContain("سعر دورة التكييف المركزي 5,000 جنيه");
+  });
+
+  test("a workflow tool's return to the node does not search again", async () => {
+    const s = setup();
+    const memory: AutonomyMemory = {
+      iteration: 2,
+      memo: {},
+      feedback: [{ kind: "tool_resumed", text: JSON.stringify({ toolCallId: "c1", outputs: {} }) }],
+    };
+    await s.autonomy.step(s.input({ memory }));
+    expect(s.searches).toEqual([]);
+  });
+
   test("a turn started by a trigger, not a message, does not search", async () => {
     const s = setup();
     await s.autonomy.step(s.input({ scopes: { event: { kind: "timeout", text: "" }, conversation: {}, user: {} } }));

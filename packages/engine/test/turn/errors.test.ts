@@ -1,4 +1,4 @@
-import { AppError, newId } from "@wakeel/contracts";
+import { AppError, newElementId, newId } from "@wakeel/contracts";
 import { describe, expect, test } from "vitest";
 import {
   capture,
@@ -238,6 +238,69 @@ describe("failure ports", () => {
     const { commits } = await run({ def: definition({ workflows: [main] }), h, executors: s.executors });
     expect(s.ran()).toEqual([fallbackCard]);
     expect(failures(commits)).toMatchObject([{ code: "autonomy_loop_exceeded", handledBy: "port" }]);
+  });
+});
+
+/**
+ * Architecture §6.3, ADR-035 §5: the iteration budget belongs to one visit of the node. The Engosoft
+ * pilot's conversation failed with autonomy_loop_exceeded on every message after one turn timed out:
+ * the stored memory still said 12 of 12, so the next message failed before calling the model.
+ */
+describe("an autonomous node entered again starts a fresh budget", () => {
+  function agentBot() {
+    const start = nodeId();
+    const agent = nodeId();
+    const main = workflow({
+      nodes: [
+        { id: start, type: "start", name: "Start" },
+        { id: agent, type: "autonomous", name: "Agent", instructions: "ساعد" },
+      ],
+      edges: [edge(start, "next", agent)],
+    });
+    return { def: definition({ workflows: [main] }), key: `${main.id}:${agent}`, agent };
+  }
+
+  test("after a failed turn, the next message reaches the node with iteration 0 and the memo kept", async () => {
+    const bot = agentBot();
+    const h = harness({
+      autonomy: () => ({
+        outcome: { type: "wait", wait: { kind: "listen", nodeId: bot.agent, since: "2026-11-13T09:00:00.000Z" } },
+      }),
+    });
+    const stuck = state({
+      autonomy: {
+        [bot.key]: {
+          iteration: 12,
+          memo: { lang: "ar" },
+          feedback: [{ kind: "run_error", text: "old" }],
+        },
+      },
+    });
+    await run({ def: bot.def, h, state: stuck, event: message("كام lead جالنا امبارح؟") });
+    expect(h.autonomyCalls).toHaveLength(1);
+    expect(h.autonomyCalls[0]?.memory).toEqual({ iteration: 0, memo: { lang: "ar" }, feedback: [] });
+  });
+
+  test("a stored pending tool and last turn's search are dropped on a fresh entry", async () => {
+    const bot = agentBot();
+    const h = harness({
+      autonomy: () => ({
+        outcome: { type: "wait", wait: { kind: "listen", nodeId: bot.agent, since: "2026-11-13T09:00:00.000Z" } },
+      }),
+    });
+    const stuck = state({
+      autonomy: {
+        [bot.key]: {
+          iteration: 3,
+          memo: {},
+          feedback: [],
+          pendingTool: { toolId: newElementId("tool"), toolCallId: "call-1", name: "x", input: {} },
+          knowledge: { turnId: newId("turn"), query: "q", passages: [] },
+        },
+      },
+    });
+    await run({ def: bot.def, h, state: stuck });
+    expect(h.autonomyCalls[0]?.memory).toEqual({ iteration: 0, memo: {}, feedback: [] });
   });
 });
 
