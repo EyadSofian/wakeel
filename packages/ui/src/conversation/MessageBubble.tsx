@@ -1,6 +1,6 @@
 import type { BotMessagePayload, Citation, Option, UserMessagePayload } from "@wakeel/contracts";
 import { ExternalLink, FileText, MapPin, MousePointerClick } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { createContext, type ReactNode, useContext, useState } from "react";
 import { Button } from "../components/Button";
 import { Select } from "../components/Field";
 import { Markdown } from "./Markdown";
@@ -17,32 +17,56 @@ export interface MessageBubbleProps {
   onAction?: (action: BubbleAction) => void;
   /** Buttons of an earlier turn stay visible but cannot be used again. */
   disabled?: boolean;
+  /**
+   * `studio` boxes both sides (the emulator). `chat` is the customer-facing page (ADR-061): the bot's
+   * text runs the full column width unboxed, so tables and long answers fit a phone, and only the
+   * user's messages sit in bubbles.
+   */
+  variant?: "studio" | "chat";
 }
+
+const Look = createContext<"studio" | "chat">("studio");
 
 /**
  * One message in a transcript (design system §4 Conversation, §5.3). The user's bubbles sit on the
  * end side, the bot's on the start side; text inside follows its own first strong character
  * (`dir="auto"`, §7), so Arabic in an English Studio still reads right to left.
  */
-export function MessageBubble({ direction, payload, citations = [], onAction, disabled }: MessageBubbleProps) {
+export function MessageBubble({
+  direction,
+  payload,
+  citations = [],
+  onAction,
+  disabled,
+  variant = "studio",
+}: MessageBubbleProps) {
   const user = direction === "in";
   const act = disabled ? undefined : onAction;
   return (
-    <div className={`flex w-full flex-col gap-3 ${user ? "items-end" : "items-start"}`}>
-      <Body payload={payload} user={user} onAction={act} disabled={disabled === true} />
-      {citations.length > 0 ? <Citations citations={citations} /> : null}
-    </div>
+    <Look.Provider value={variant}>
+      <div className={`flex w-full flex-col gap-3 ${user ? "items-end" : "items-start"}`}>
+        <Body payload={payload} user={user} onAction={act} disabled={disabled === true} />
+        {citations.length > 0 ? <Citations citations={citations} /> : null}
+      </div>
+    </Look.Provider>
   );
 }
 
+const BUBBLE = {
+  studio: {
+    user: "max-w-4/5 rounded-lg bg-accent-subtle px-5 py-4 text-primary",
+    bot: "max-w-4/5 rounded-lg border border-hairline bg-surface px-5 py-4 text-primary",
+  },
+  chat: {
+    user: "max-w-4/5 rounded-xl rounded-se-xs bg-accent-subtle px-6 py-4 text-primary",
+    bot: "w-full text-primary",
+  },
+} as const;
+
 function Bubble({ user, children }: { user: boolean; children: ReactNode }) {
+  const look = useContext(Look);
   return (
-    <div
-      dir="auto"
-      className={`max-w-4/5 rounded-lg px-5 py-4 text-content ${
-        user ? "bg-accent-subtle text-primary" : "border border-hairline bg-surface text-primary"
-      }`}
-    >
+    <div dir="auto" className={`text-content ${BUBBLE[look][user ? "user" : "bot"]}`}>
       {children}
     </div>
   );
@@ -59,6 +83,7 @@ function Body({
   onAction: ((a: BubbleAction) => void) | undefined;
   disabled: boolean;
 }) {
+  const look = useContext(Look);
   const pick = (o: Option) => onAction?.({ type: "postback", value: o.value, label: o.label });
   switch (payload.type) {
     case "text":
@@ -144,7 +169,12 @@ function Body({
           <Bubble user={user}>
             <Markdown text={payload.text} />
           </Bubble>
-          <QuickReplies options={payload.options} onPick={onAction ? pick : undefined} disabled={disabled} />
+          <QuickReplies
+            options={payload.options}
+            onPick={onAction ? pick : undefined}
+            disabled={disabled}
+            size={look === "chat" ? "lg" : "sm"}
+          />
         </>
       );
     case "dropdown":
