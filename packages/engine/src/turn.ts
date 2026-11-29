@@ -740,6 +740,7 @@ class TurnRun {
   }
 
   #countVisit(workflowId: string, nodeId: string): void {
+    this.#freshAutonomy(workflowId, nodeId);
     const key = `${workflowId}|${nodeId}`;
     const visits = (this.#visits.get(key) ?? 0) + 1;
     this.#visits.set(key, visits);
@@ -750,6 +751,20 @@ class TurnRun {
         nodeId,
       });
     }
+  }
+
+  /**
+   * Arriving at an autonomous node starts a new visit with a fresh iteration budget (§6.3; ADR-035 §5).
+   * Only `memo` outlives the visit. Without this, a visit that failed, timed out or left through an
+   * exit kept its count, and every later message failed with autonomy_loop_exceeded before the model
+   * was called (the Engosoft pilot). A workflow tool's return does not arrive here, so it keeps the
+   * budget it started with.
+   */
+  #freshAutonomy(workflowId: string, nodeId: string): void {
+    const key = `${workflowId}:${nodeId}`;
+    const memory = this.#state.autonomy[key];
+    if (!memory || this.#index.node(workflowId, nodeId)?.type !== "autonomous") return;
+    this.#state.autonomy[key] = { iteration: 0, memo: memory.memo, feedback: [] };
   }
 
   #call(outcome: Extract<StepOutcome, { type: "call" }>, location: StepLocation, from: "card" | "autonomy"): void {

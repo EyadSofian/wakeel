@@ -274,6 +274,9 @@ export function createAutonomy(deps: AutonomyDeps): { step(input: AutonomyStepIn
         memory.feedback = [];
       }
       resumeTool(memory, input.resume);
+      // A fresh visit: the engine resets the budget on entry and keeps only memo, so a node entered
+      // again is recognised by its empty budget, not by having no memory at all.
+      const freshVisit = input.resume === undefined && memory.iteration === 0 && memory.feedback.length === 0;
       if (memory.iteration >= node.maxIterations)
         throw new AppError("autonomy_loop_exceeded", { node: node.name, limit: node.maxIterations });
       memory.iteration += 1;
@@ -287,7 +290,7 @@ export function createAutonomy(deps: AutonomyDeps): { step(input: AutonomyStepIn
       let retrievalCitations = input.retrievalCitations;
       const searchWarnings: string[] = [];
       let autoSearch: AutoSearchTrace | undefined;
-      const startsTurn = input.resume?.kind === "message" || (input.memory === undefined && input.resume === undefined);
+      const startsTurn = input.resume?.kind === "message" || freshVisit;
       const asked =
         startsTurn && node.autoSearch
           ? searchableMessage(input.resume?.kind === "message" ? input.resume.event : input.scopes.event)
