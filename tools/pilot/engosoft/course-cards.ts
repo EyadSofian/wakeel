@@ -9,8 +9,18 @@ import type { Market } from "./catalog";
 export const CURRENCY_LABELS: Record<string, string> = { EGP: "جنيه", SAR: "ريال", AED: "درهم", USD: "دولار" };
 export const MARKET_CODES: readonly Market[] = ["EG", "SA", "AE", "INTL"];
 
+/**
+ * The course picture engosoft.com shows on a course page: the product id is the number that ends the
+ * page URL (`…-1112`). Only engosoft.com pages; anything else has no picture.
+ */
+export function courseImageUrl(pageUrl: string): string | undefined {
+  const m = /^https:\/\/engosoft\.com\/shop\/[^?#]*-(\d+)\/?$/.exec(pageUrl);
+  return m ? "https://engosoft.com/web/image/product.template/" + m[1] + "/image_512" : undefined;
+}
+
 /** Kept as a string so the same source runs in the sandbox (no imports there) and in tests. */
-export const COURSE_CARDS_SOURCE = `const data = (event.exit && event.exit.data) || {};
+export const COURSE_CARDS_SOURCE = `const courseImageUrl = ${courseImageUrl.toString()};
+const data = (event.exit && event.exit.data) || {};
 const MARKETS = ${JSON.stringify(MARKET_CODES)};
 const CURRENCY = ${JSON.stringify(CURRENCY_LABELS)};
 const market = MARKETS.includes(data.market) ? data.market : MARKETS.includes(conversation.market) ? conversation.market : "";
@@ -38,9 +48,11 @@ for (const code of codes) {
     if (next) line += " · أقرب دفعة " + day(next.start);
     lines.push(line);
   }
+  const imageUrl = courseImageUrl(String(row.url));
   cards.push({
     title: String(row.nameAr).slice(0, 120),
     subtitle: lines.join("\\n").slice(0, 300),
+    ...(imageUrl ? { imageUrl } : {}),
     actions: [{ type: "url", label: "صفحة الدورة والتسجيل", value: row.url }],
   });
 }

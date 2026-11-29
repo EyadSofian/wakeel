@@ -1,7 +1,7 @@
 /**
  * The markdown subset bot text may use (message.ts `format: "markdown"`): paragraphs, line breaks,
- * `-`/`*` and `1.` lists, pipe tables, **bold**, *italic* or _italic_, `code`, [links](https://…) and
- * bare URLs.
+ * `-`/`*` and `1.` lists, pipe tables, **bold**, *italic* or _italic_, `code`, [links](https://…),
+ * https images ![alt](https://…) and bare URLs.
  * It parses to a small tree that `Markdown.tsx` renders as React elements, so nothing is ever set
  * as HTML (CLAUDE.md §6) and markup in the text stays text. Links are kept only for http, https,
  * mailto and tel; anything else stays as the characters that were written.
@@ -12,7 +12,9 @@ export type MdInline =
   | { t: "br" }
   | { t: "strong"; c: MdInline[] }
   | { t: "em"; c: MdInline[] }
-  | { t: "link"; href: string; c: MdInline[] };
+  | { t: "link"; href: string; c: MdInline[] }
+  /** Only https images: a course picture, a post thumbnail. Anything else stays as written. */
+  | { t: "img"; src: string; alt: string };
 
 export type MdAlign = "left" | "center" | "right" | null;
 export type MdBlock =
@@ -69,6 +71,20 @@ function table(lines: string[], at: number): { block: MdBlock; end: number } | u
     },
     end,
   };
+}
+
+/**
+ * Text the model is still writing (ADR-062), without a half-written table row or image at its end:
+ * those would flash as raw pipes and URLs until the line completes.
+ */
+export function settledText(text: string): string {
+  const lines = text.split("\n");
+  const last = lines.at(-1) ?? "";
+  if (/^\s*\|/.test(last) && !/\|\s*$/.test(last)) lines.pop();
+  return lines
+    .join("\n")
+    .replace(/\s*!\[[^\]\n]*(\]\([^)\s]*)?$/, "")
+    .trimEnd();
 }
 
 export function parseMarkdown(text: string): MdBlock[] {
@@ -134,6 +150,15 @@ function inline(source: string): MdInline[] {
         flush();
         out.push({ t: "em", c: inline(source.slice(i + 1, end)) });
         i = end + 1;
+        continue;
+      }
+    }
+    if (ch === "!" && source[i + 1] === "[") {
+      const image = /^!\[([^\]\n]*)\]\((https:\/\/[^)\s]+)\)/.exec(rest);
+      if (image) {
+        flush();
+        out.push({ t: "img", src: image[2] as string, alt: image[1] as string });
+        i += image[0].length;
         continue;
       }
     }

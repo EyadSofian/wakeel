@@ -1,6 +1,6 @@
 import { RTL_FIXTURES } from "@wakeel/testing";
 import { describe, expect, test } from "vitest";
-import { type MdBlock, type MdInline, parseMarkdown } from "../src/conversation/parse-markdown";
+import { type MdBlock, type MdInline, parseMarkdown, settledText } from "../src/conversation/parse-markdown";
 import { motionTokens, typing } from "../src/motion";
 
 /**
@@ -8,6 +8,42 @@ import { motionTokens, typing } from "../src/motion";
  * elements; nothing is ever passed to dangerouslySetInnerHTML (CLAUDE.md §6), so markup in the text
  * stays text.
  */
+describe("settledText (text still being written, ADR-062)", () => {
+  test.each([
+    ["| a | b |\n|---|---|\n| 1 | 2 |\n| ![](https://x.te", "| a | b |\n|---|---|\n| 1 | 2 |"],
+    ["شوف الصورة ![كورس](https://engosoft.com/web/ima", "شوف الصورة"],
+    ["شوف الصورة ![كور", "شوف الصورة"],
+    ["كورس **Primavera** فيه 3 مستويات", "كورس **Primavera** فيه 3 مستويات"],
+    ["| a | b |\n|---|---|\n| 1 | 2 |", "| a | b |\n|---|---|\n| 1 | 2 |"],
+  ])("%j shows as %j", (partial, shown) => {
+    expect(settledText(partial)).toBe(shown);
+  });
+});
+
+describe("parseMarkdown images", () => {
+  test("an https image becomes an image node; its alt text is kept", () => {
+    expect(parseMarkdown("![كورس بريمافيرا](https://engosoft.com/web/image/product.template/1112/image_512)")).toEqual([
+      {
+        t: "p",
+        c: [{ t: "img", src: "https://engosoft.com/web/image/product.template/1112/image_512", alt: "كورس بريمافيرا" }],
+      },
+    ]);
+  });
+
+  test("an image inside a table cell works, so a table can show thumbnails", () => {
+    const [table] = parseMarkdown("| صورة | الكورس |\n|---|---|\n| ![](https://x.test/a.png) | HVAC |");
+    expect(table).toMatchObject({ rows: [[[{ t: "img", src: "https://x.test/a.png", alt: "" }], [{ v: "HVAC" }]]] });
+  });
+
+  test.each(["![x](http://x.test/a.png)", "![x](javascript:alert(1))", "![x](data:image/png;base64,AAAA)"])(
+    "a non-https image stays text: %s",
+    (md) => {
+      expect(parseMarkdown(md)[0]).toMatchObject({ t: "p" });
+      expect(JSON.stringify(parseMarkdown(md))).not.toContain('"img"');
+    },
+  );
+});
+
 describe("parseMarkdown tables", () => {
   test("a pipe table with a separator row becomes a table; cells keep inline markdown, Arabic and English", () => {
     const md =

@@ -1,12 +1,11 @@
 import {
   applyEvent,
-  Button,
   Composer,
-  EmptyState,
   emptyTranscript,
   HandoffBanner,
   MessageBubble,
   requestFailed,
+  settledText,
   startTurn,
   type Transcript,
   type TranscriptEntry,
@@ -16,11 +15,18 @@ import {
   userMessage,
   userPostback,
 } from "@wakeel/ui";
-import { RotateCcw } from "lucide-react";
-import { useCallback, useRef, useState } from "react";
+import { Bot, RotateCcw } from "lucide-react";
+import { type ReactNode, useCallback, useRef, useState } from "react";
 import { DemoProblem, type Outgoing, sendMessage } from "./api";
 
 const STORAGE_KEY = "wakeel-demo-ids";
+/** Starters on the welcome screen: one per thing the bot does (prices, courses, figures, marketing). */
+const SUGGESTIONS = [
+  "بكام كورس البريمافيرا؟ أنا من مصر",
+  "قارن لي بين كورس Revit وكورس AutoCAD",
+  "كام lead جالنا امبارح؟",
+  "إيه أكتر البوستات تفاعلاً الشهر ده؟",
+];
 const SLOW_TURN = {
   title: "تأخر الرد أكثر من المعتاد",
   fix: "أعد إرسال رسالتك، أو ابدأ محادثة جديدة.",
@@ -88,7 +94,16 @@ export function App({ title }: { title: string }) {
     setTranscript(emptyTranscript());
   };
 
-  const items = transcript.items.map((entry) => ({
+  const send = (action: Parameters<NonNullable<Parameters<typeof MessageBubble>[0]["onAction"]>>[0]) =>
+    void run(
+      action.type === "say"
+        ? { type: "text", text: action.text }
+        : { type: "postback", value: action.value, label: action.label },
+    );
+  const isBot = (e: TranscriptEntry | undefined) =>
+    e !== undefined && (e.kind === "partial" || (e.kind === "message" && e.direction === "out"));
+
+  const items = transcript.items.map((entry, i) => ({
     key: entry.key,
     side:
       entry.kind === "message" || entry.kind === "partial"
@@ -96,54 +111,114 @@ export function App({ title }: { title: string }) {
           ? ("user" as const)
           : ("bot" as const)
         : ("system" as const),
-    node: (
-      <Entry
-        entry={entry}
-        onAction={(action) =>
-          void run(
-            action.type === "say"
-              ? { type: "text", text: action.text }
-              : { type: "postback", value: action.value, label: action.label },
-          )
-        }
-      />
+    node: isBot(entry) ? (
+      // The avatar and name mark where the assistant starts speaking; follow-ups line up under it.
+      <BotRow first={!isBot(transcript.items[i - 1])}>
+        <Entry entry={entry} onAction={send} />
+      </BotRow>
+    ) : (
+      <Entry entry={entry} onAction={send} />
     ),
   }));
 
   return (
-    <main className="mx-auto flex h-full w-full max-w-3xl flex-col bg-surface">
-      <header className="flex items-center justify-between gap-4 border-b border-hairline px-6 py-4">
-        <div className="flex min-w-0 flex-col">
-          <h1 dir="auto" className="truncate text-title text-primary">
-            {title}
-          </h1>
-          <p className="text-small text-secondary">نسخة تجريبية للاختبار الداخلي</p>
+    <div className="flex h-full flex-col bg-canvas">
+      <header className="z-10 border-b border-hairline wk-glass-bar">
+        <div className="mx-auto flex max-w-chat-column items-center justify-between gap-4 px-5 py-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <Avatar />
+            <div className="flex min-w-0 flex-col">
+              <h1 dir="auto" className="truncate text-body font-medium text-primary">
+                {title}
+              </h1>
+              <p className="flex items-center gap-2 text-micro text-secondary">
+                <span className="size-status-dot rounded-full bg-success" aria-hidden="true" />
+                متاح الآن · نسخة تجريبية للاختبار الداخلي
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={restart}
+            className="inline-flex h-control-sm shrink-0 items-center gap-2 rounded-full border border-hairline bg-surface px-4 text-small font-medium text-primary wk-press hover:bg-subtle"
+          >
+            <RotateCcw className="size-icon-sm" strokeWidth={1.75} aria-hidden="true" />
+            محادثة جديدة
+          </button>
         </div>
-        <Button
-          size="compact"
-          onClick={restart}
-          icon={<RotateCcw className="size-icon-sm" strokeWidth={1.75} aria-hidden="true" />}
-        >
-          محادثة جديدة
-        </Button>
       </header>
-      <TranscriptList
-        label="المحادثة"
-        items={items}
-        footer={transcript.running && !answered(transcript.items) ? <TypingIndicator label="يكتب…" /> : null}
-        empty={
-          <EmptyState
-            title="اسأل عن أي دورة أو باقة"
-            detail="مثلاً: بكام كورس البريمافيرا؟ أو: عدد الليدز النهارده كام؟"
-          />
-        }
-      />
+      <main className="mx-auto flex min-h-0 w-full max-w-chat-column flex-1 flex-col">
+        <TranscriptList
+          label="المحادثة"
+          items={items}
+          footer={
+            transcript.running && !answered(transcript.items) ? (
+              <BotRow first={!isBot(transcript.items.at(-1))}>
+                <TypingIndicator label="يكتب…" />
+              </BotRow>
+            ) : null
+          }
+          empty={<Welcome title={title} onPick={(text) => void run({ type: "text", text })} />}
+        />
+      </main>
       <Composer
+        variant="floating"
         onSend={(text) => void run({ type: "text", text })}
         placeholder="اكتب رسالتك…"
         label="رسالة إلى المساعد"
       />
-    </main>
+    </div>
+  );
+}
+
+function Avatar({ large = false }: { large?: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`flex shrink-0 items-center justify-center rounded-full border border-accent-border bg-accent-subtle text-accent-text ${
+        large ? "size-tile-lg" : "size-control"
+      }`}
+    >
+      <Bot className={large ? "size-icon-lg" : "size-icon"} strokeWidth={1.75} />
+    </span>
+  );
+}
+
+function BotRow({ first, children }: { first: boolean; children: ReactNode }) {
+  return (
+    <div className="flex items-start gap-3">
+      {first ? <Avatar /> : <span className="w-control shrink-0" aria-hidden="true" />}
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        {first ? <span className="text-micro text-tertiary">المساعد</span> : null}
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function Welcome({ title, onPick }: { title: string; onPick: (text: string) => void }) {
+  return (
+    <div className="flex flex-col items-center gap-6 px-5 py-10 text-center">
+      <Avatar large />
+      <div className="flex flex-col gap-2">
+        <p dir="auto" className="text-heading text-primary">
+          أهلاً، أنا {title}
+        </p>
+        <p className="text-body text-secondary">اسأل عن أي دورة أو سعر، أو عن أرقام الشركة.</p>
+      </div>
+      <div className="flex w-full max-w-chat-column flex-wrap justify-center gap-2">
+        {SUGGESTIONS.map((s) => (
+          <button
+            key={s}
+            type="button"
+            onClick={() => onPick(s)}
+            className="rounded-full border border-hairline bg-surface px-5 py-3 text-small text-primary shadow-node wk-press hover:bg-subtle"
+          >
+            <span dir="auto">{s}</span>
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -175,7 +250,7 @@ function Entry({
       return (
         <MessageBubble
           direction="out"
-          payload={{ type: "text", text: entry.text, format: "markdown" }}
+          payload={{ type: "text", text: settledText(entry.text) || "…", format: "markdown" }}
           citations={[]}
           onAction={onAction}
           disabled
