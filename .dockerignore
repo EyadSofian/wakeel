@@ -31,3 +31,6 @@ apps/studio/.shots
 apps/studio/.motion
 **/test-results
 **/playwright-report
+
+# Pilot company content (instructions, catalogue, documents, credentials) never enters an image.
+docs/pilot/*/private
