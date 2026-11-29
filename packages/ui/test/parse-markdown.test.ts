@@ -8,6 +8,48 @@ import { motionTokens, typing } from "../src/motion";
  * elements; nothing is ever passed to dangerouslySetInnerHTML (CLAUDE.md §6), so markup in the text
  * stays text.
  */
+describe("parseMarkdown tables", () => {
+  test("a pipe table with a separator row becomes a table; cells keep inline markdown, Arabic and English", () => {
+    const md =
+      "أعلى البوستات:\n\n| البوست | المنصة | التفاعلات |\n|---|---|---:|\n| [CFM](https://www.facebook.com/reel/1) | Facebook | **1,615** |\n| عروض الجمعة | Instagram | 150 |";
+    const blocks = parseMarkdown(md);
+    expect(blocks[0]).toEqual({ t: "p", c: [{ t: "text", v: "أعلى البوستات:" }] });
+    expect(blocks[1]).toEqual({
+      t: "table",
+      head: [[{ t: "text", v: "البوست" }], [{ t: "text", v: "المنصة" }], [{ t: "text", v: "التفاعلات" }]],
+      align: [null, null, "right"],
+      rows: [
+        [
+          [{ t: "link", href: "https://www.facebook.com/reel/1", c: [{ t: "text", v: "CFM" }] }],
+          [{ t: "text", v: "Facebook" }],
+          [{ t: "strong", c: [{ t: "text", v: "1,615" }] }],
+        ],
+        [[{ t: "text", v: "عروض الجمعة" }], [{ t: "text", v: "Instagram" }], [{ t: "text", v: "150" }]],
+      ],
+    });
+  });
+
+  test("a table right after a line of text, in the same paragraph, is still a table", () => {
+    const blocks = parseMarkdown("دي النتايج:\n| a | b |\n|:-:|:--|\n| 1 | 2 |");
+    expect(blocks.map((b) => b.t)).toEqual(["p", "table"]);
+    expect(blocks[1]).toMatchObject({ align: ["center", "left"] });
+  });
+
+  test("short rows are padded and extra cells dropped, so every row has the header's width", () => {
+    const [table] = parseMarkdown("| a | b |\n|---|---|\n| 1 |\n| 1 | 2 | 3 |");
+    expect(table).toMatchObject({
+      rows: [
+        [[{ v: "1" }], []],
+        [[{ v: "1" }], [{ v: "2" }]],
+      ],
+    });
+  });
+
+  test("pipes without a separator row stay text, as written", () => {
+    expect(parseMarkdown("| not | a table |")).toEqual([{ t: "p", c: [{ t: "text", v: "| not | a table |" }] }]);
+  });
+});
+
 describe("parseMarkdown", () => {
   test("paragraphs, line breaks, bold, italic and code", () => {
     expect(parseMarkdown("أهلاً **منى**،\nطلبك `ORD-1` *اتشحن*.\n\nسطر تاني")).toEqual([
@@ -65,7 +107,7 @@ describe("parseMarkdown", () => {
     const inline = (nodes: readonly MdInline[]): string =>
       nodes.map((n) => ("v" in n ? n.v : "c" in n ? inline(n.c) : "\n")).join("");
     const flat = (blocks: readonly MdBlock[]) =>
-      blocks.map((b) => (b.t === "p" ? inline(b.c) : b.items.map(inline).join(""))).join("");
+      blocks.map((b) => (b.t === "p" ? inline(b.c) : b.t === "table" ? "" : b.items.map(inline).join(""))).join("");
     expect(flat(parseMarkdown(text))).toBe(text);
   });
 });

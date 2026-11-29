@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { type MdBlock, type MdInline, parseMarkdown } from "./parse-markdown";
+import { type MdAlign, type MdBlock, type MdInline, parseMarkdown } from "./parse-markdown";
 
 /** Bot markdown as React elements (never HTML). Long tokens and URLs wrap instead of overflowing. */
 export function Markdown({ text }: { text: string }) {
@@ -12,6 +12,37 @@ function block(b: MdBlock, i: number): ReactNode {
       <p key={i} className="break-words">
         {b.c.map(inline)}
       </p>
+    );
+  if (b.t === "table")
+    return (
+      // A wide table scrolls inside the bubble instead of widening it.
+      <div key={i} className="overflow-x-auto">
+        <table className="w-full border-collapse text-small">
+          <thead>
+            <tr>
+              {b.head.map((cell, j) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: cells have no identity beyond position.
+                <th key={j} className={`${CELL} font-medium ${alignClass(b.align[j])}`}>
+                  {cell.map(inline)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {b.rows.map((row, r) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: rows have no identity beyond position.
+              <tr key={r}>
+                {row.map((cell, j) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: cells have no identity beyond position.
+                  <td key={j} className={`${CELL} align-top break-words ${alignClass(b.align[j])}`}>
+                    {cell.map(inline)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     );
   const List = b.t === "ul" ? "ul" : "ol";
   return (
@@ -62,4 +93,11 @@ function inline(n: MdInline, i: number): ReactNode {
       );
     }
   }
+}
+
+const CELL = "border-b border-hairline px-2 py-1";
+
+/** The author's column alignment; unaligned columns follow the text direction. */
+function alignClass(a: MdAlign | undefined): string {
+  return a === "right" ? "text-right" : a === "left" ? "text-left" : a === "center" ? "text-center" : "text-start";
 }
