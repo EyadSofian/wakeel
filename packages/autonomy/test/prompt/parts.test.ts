@@ -145,6 +145,47 @@ describe("instructions and the node block edge cases", () => {
     ]);
   });
 
+  test.each([
+    [true, 5, false],
+    [true, 6, true],
+    [false, 6, true],
+  ])(
+    "conversational %s, step %i of 6: the last step tells the model to answer now (%s)",
+    (conversational, iteration, last) => {
+      const node = AutonomousNode.parse({
+        id: "node_LastStep00",
+        type: "autonomous",
+        name: "A",
+        instructions: "Answer.",
+        conversational,
+        maxIterations: 6,
+      });
+      const built = buildPrompt({
+        node,
+        definition: makeBotDefinition(),
+        bot: {},
+        env: {},
+        variables: [],
+        transcript: [],
+        feedback: [],
+        iteration,
+        now: "2026-11-14T10:00:00.000Z",
+      });
+      const final = built.messages.at(-1)?.content ?? "";
+      expect(final).toContain(`Step ${iteration} of 6.`);
+      if (!last) {
+        expect(final).not.toContain("last step");
+        return;
+      }
+      expect(final).toContain("This is your last step: a :::run block now ends the turn with an error.");
+      expect(final).toContain(
+        conversational
+          ? "Reply to the user now with what you have, say plainly what you could not get, and :::exit listen."
+          : "Leave through an exit now with what you have.",
+      );
+    },
+  );
+
   test("a summary without an earlier one", async () => {
     let content = "";
     await summarizeOverflow(
