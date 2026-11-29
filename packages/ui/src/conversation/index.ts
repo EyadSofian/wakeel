@@ -4,5 +4,7 @@ export * from "./Markdown";
 export * from "./MessageBubble";
 export * from "./parse-markdown";
 export * from "./QuickReplies";
+export * from "./sse";
 export * from "./TranscriptList";
 export * from "./TypingIndicator";
+export * from "./transcript";

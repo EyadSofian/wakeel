@@ -1,0 +1,216 @@
+/**
+ * Builds the Engosoft agent MVP as a `wakeel.bot` export: one Autonomous Node that answers customers
+ * from the course catalogue and the website, and employees from the Engosoft workspace (MCP) and
+ * Odoo. Prices are shown only by the `Show courses` card, which reads the catalogue table.
+ *
+ *   pnpm tsx tools/pilot/engosoft/build-agent.ts --kb kb_… --table tbl_… > engosoft.bot.json
+ *
+ * Reads docs/pilot/engosoft/private/{instructions.md,mcp-tools.json}; both are git-ignored.
+ */
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import {
+  type BotDefinition,
+  BotExport,
+  newElementId,
+  SCHEMA_VERSION,
+  type Variable,
+  validateDefinition,
+} from "@wakeel/contracts";
+import { COURSE_CARDS_SOURCE, MARKET_CODES } from "./course-cards";
+import { type McpToolSnapshot, mcpCodeTools } from "./mcp-tools";
+import { odooLookupTool } from "./odoo-tool";
+
+export interface AgentOptions {
+  kbId: string;
+  tableId: string;
+  instructions: string;
+  mcpTools: readonly McpToolSnapshot[];
+  model?: string;
+  utility?: string;
+}
+
+export function buildAgent(options: AgentOptions): BotExport {
+  const id = {
+    main: newElementId("wf"),
+    start: newElementId("node"),
+    agent: newElementId("node"),
+    cards: newElementId("node"),
+    exitCards: newElementId("exit"),
+    kbTool: newElementId("tool"),
+  };
+  const conv = (name: string, type: Variable["type"], description: string, extra: Partial<Variable> = {}) =>
+    ({
+      id: newElementId("var"),
+      name,
+      scope: "conversation",
+      type,
+      description,
+      sensitive: false,
+      ...extra,
+    }) as Variable;
+  const vars = {
+    market: conv("market", "enum", "The customer's market for prices: EG, SA, AE or INTL.", {
+      enumValues: [...MARKET_CODES],
+    } as Partial<Variable>),
+    lastCourseCodes: conv("lastCourseCodes", "array", "Codes of the courses last shown as price cards."),
+  };
+
+  const tools = [
+    {
+      id: id.kbTool,
+      type: "kb_search" as const,
+      name: "searchKnowledge",
+      description:
+        "Search Engosoft's course documents (one per course: code, formats, durations, content, audience, requirements, instructors, page) and website pages (tracks, course groups, FAQ, policies). Not for prices: prices come only from the showCourses exit.",
+      kbIds: [options.kbId],
+      topK: 6,
+    },
+    {
+      id: newElementId("tool"),
+      type: "table" as const,
+      name: "courses",
+      description:
+        "The catalogue table: every published course and exam simulator with code, Arabic and English name, categories, course groups (حزم), modes, duration, instructors, page url and offerings (prices and next cohorts). Use find with search or where to list or filter; never read prices out of it to the customer, use the showCourses exit.",
+      tableId: options.tableId,
+      operations: ["find", "get"] as ("find" | "get")[],
+    },
+    odooLookupTool(),
+    ...mcpCodeTools(options.mcpTools),
+  ];
+
+  const definition: BotDefinition = {
+    schemaVersion: SCHEMA_VERSION,
+    manifest: {
+      name: "Wakeel Engosoft",
+      description: "Engosoft MVP agent: course advisor for customers, data analyst for employees (internal test).",
+      defaultLocale: "ar",
+      locales: ["ar", "en"],
+      settings: {
+        models: { default: options.model ?? "openai:gpt-6.1-sol", utility: options.utility ?? "openai:gpt-6-luna" },
+        inactivityTimeoutMinutes: 0,
+        errorMessage: "حصلت مشكلة وأنا بجهّز الرد. جرّب تبعت رسالتك تاني بعد شوية.",
+        quotaMessage: "المساعد مش متاح دلوقتي. جرّب تاني بعد شوية.",
+        coalesceWindowMs: 1_500,
+        transcriptTokenBudget: 8_000,
+        limits: { turnSeconds: 240, stepsPerTurn: 200 },
+      },
+      variables: Object.values(vars),
+      configVars: [
+        { key: "QODO_MCP_URL", secret: false, description: "Engosoft workspace MCP endpoint." },
+        { key: "QODO_MCP_TOKEN", secret: true, description: "Bearer token of the workspace MCP key the bot uses." },
+        { key: "ODOO_URL", secret: false, description: "Odoo base URL, without a trailing slash." },
+        { key: "ODOO_DB", secret: false, description: "Odoo database name." },
+        { key: "ODOO_LOGIN", secret: false, description: "Login of the Odoo user the API key belongs to." },
+        { key: "ODOO_API_KEY", secret: true, description: "Odoo API key (read-only use)." },
+      ],
+      mainWorkflowId: id.main,
+    },
+    workflows: [
+      {
+        id: id.main,
+        name: "Main",
+        kind: "main",
+        inputs: [],
+        outputs: [],
+        variables: [],
+        nodes: [
+          { id: id.start, name: "Start", type: "start" },
+          {
+            id: id.agent,
+            name: "Wakeel",
+            type: "autonomous",
+            instructions: options.instructions,
+            tools,
+            variableAccess: [
+              { variableId: vars.market.id, mode: "write" },
+              { variableId: vars.lastCourseCodes.id, mode: "read" },
+            ],
+            exits: [
+              {
+                id: id.exitCards,
+                name: "showCourses",
+                description:
+                  "Show price cards for up to five courses: the platform renders the website's exact prices for the market, the next cohorts and the course page. Take it whenever the customer asks about price or cost. Say one short line before it; never write prices yourself.",
+                schema: {
+                  type: "object",
+                  properties: {
+                    codes: {
+                      type: "array",
+                      items: { type: "string" },
+                      description: 'Course codes from the documents or the table ("كود الدورة"), e.g. ["110"].',
+                    },
+                    market: { type: "string", enum: [...MARKET_CODES], description: "EG, SA, AE or INTL." },
+                  },
+                  required: ["codes", "market"],
+                },
+              },
+            ],
+            conversational: true,
+            allowHandoff: false,
+            maxIterations: 12,
+            temperature: 0.2,
+            messageTypes: ["text", "choice"],
+            busyMessage: "لحظة، بخلّص طلبك اللي فات.",
+            autoSearch: { toolId: id.kbTool, rewrite: true },
+          },
+          {
+            id: id.cards,
+            name: "Show courses",
+            type: "standard",
+            cards: [
+              {
+                id: newElementId("card"),
+                type: "code",
+                label: "Price cards from the catalogue",
+                disabled: false,
+                timeoutMs: 5_000,
+                source: COURSE_CARDS_SOURCE,
+              },
+            ],
+          },
+        ],
+        edges: [
+          { id: newElementId("edge"), from: { nodeId: id.start, port: "next" }, to: { nodeId: id.agent } },
+          {
+            id: newElementId("edge"),
+            from: { nodeId: id.agent, port: `exit:${id.exitCards}` },
+            to: { nodeId: id.cards },
+          },
+        ],
+        layout: {
+          [id.start]: { x: 80, y: 200 },
+          [id.agent]: { x: 360, y: 160 },
+          [id.cards]: { x: 760, y: 160 },
+        },
+      },
+    ],
+  };
+  return BotExport.parse({ format: "wakeel.bot", formatVersion: 1, exportedAt: new Date().toISOString(), definition });
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const { values } = parseArgs({
+    options: {
+      kb: { type: "string" },
+      table: { type: "string" },
+      model: { type: "string" },
+      utility: { type: "string" },
+    },
+  });
+  if (!values.kb || !values.table) throw new Error("Pass --kb <knowledge base id> and --table <table id>");
+  const priv = new URL("../../../docs/pilot/engosoft/private/", import.meta.url);
+  const exported = buildAgent({
+    kbId: values.kb,
+    tableId: values.table,
+    instructions: readFileSync(new URL("instructions.md", priv), "utf8").trim(),
+    mcpTools: (JSON.parse(readFileSync(new URL("mcp-tools.json", priv), "utf8")) as { tools: McpToolSnapshot[] }).tools,
+    ...(values.model ? { model: values.model } : {}),
+    ...(values.utility ? { utility: values.utility } : {}),
+  });
+  const issues = validateDefinition(exported.definition, {});
+  for (const i of issues) console.error(`${i.severity} ${i.code} ${i.path ?? ""} ${i.message}`);
+  if (issues.some((i) => i.severity === "error")) process.exit(1);
+  process.stdout.write(`${JSON.stringify(exported, null, 2)}\n`);
+}

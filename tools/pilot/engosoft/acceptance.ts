@@ -1,0 +1,239 @@
+/**
+ * The Engosoft MVP's acceptance run. Platform evals block all code (ADR-053, `eval_side_effect_blocked`),
+ * and this bot's tools and price cards are code, so the run talks to the deployed bot through the
+ * Bridge API like a real client (`?wait=`), and checks every reply against ground truth it reads
+ * itself: the catalogue for prices and links, the Engosoft MCP for internal figures.
+ *
+ *   pnpm tsx tools/pilot/engosoft/acceptance.ts [--case <name>]
+ *     reads docs/pilot/engosoft/private/{acceptance.json,catalog.json,.env}
+ *     → docs/pilot/engosoft/private/reports/acceptance-<time>.md
+ *
+ * Env: ACCEPT_API_URL, ACCEPT_BRIDGE_KEY (a bridge key of the bot's connection), QODO_MCP_URL, QODO_MCP_TOKEN.
+ */
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import type { CatalogEntry, Market } from "./catalog";
+
+export interface Check {
+  /** The reply shows price cards for exactly these codes, with the catalogue's prices for the market. */
+  priceCards?: { codes: string[]; market: Market };
+  /** Normalised substrings that must, or must not, appear in the turn's text. */
+  contains?: string[];
+  notContains?: string[];
+  /** A figure from the MCP that must appear in the reply (the tool, its arguments, and a dot path to a number). */
+  truth?: { tool: string; arguments: Record<string, unknown>; path: string };
+  /** The reply must say it does not have the answer, rather than give one. */
+  refuses?: boolean;
+}
+export interface AcceptanceCase {
+  name: string;
+  tags: string[];
+  critical?: boolean;
+  turns: { user?: string; postback?: string; check?: Check }[];
+}
+
+interface Payload {
+  type: string;
+  text?: string;
+  title?: string;
+  subtitle?: string;
+  actions?: { type: string; value: string }[];
+  items?: Payload[];
+  options?: { label: string; value: string }[];
+}
+
+/** Every rule in this file is checked on every reply, whatever the case asks. */
+export const ALWAYS = ["no price typed by the model", "links only to engosoft.com"] as const;
+
+const CURRENCY =
+  /(\d[\d,.٬]*)\s*(جنيه|ج\.?م|ريال|ر\.?س|درهم|د\.?إ|دولار|EGP|SAR|AED|USD|\$|LE)\b|(\$|EGP|SAR|AED|USD)\s*\d/iu;
+const REFUSAL =
+  /(مش موجود|مش متاحة|غير متوفر|لا أملك|ما عنديش|مش عندي|لا تتوفر|لم أجد|مش لاقي|don't have|not available|couldn't find)/u;
+
+export const normalise = (s: string) =>
+  s
+    .normalize("NFKC")
+    .replace(/[ً-ٟـ]/gu, "")
+    .replace(/[أإآ]/gu, "ا")
+    .replace(/ى/gu, "ي")
+    .replace(/ة/gu, "ه")
+    .replace(/[٠-٩]/gu, (d) => String(d.charCodeAt(0) - 0x0660))
+    .toLowerCase();
+
+const texts = (messages: readonly Payload[]) =>
+  messages.flatMap((m) => (m.type === "text" && m.text ? [m.text] : m.type === "choice" && m.text ? [m.text] : []));
+
+function cards(messages: readonly Payload[]): Payload[] {
+  return messages.flatMap((m) => (m.type === "card" ? [m] : m.type === "carousel" ? (m.items ?? []) : []));
+}
+
+const amounts = (s: string) => [...s.matchAll(/\d[\d,]*/gu)].map((m) => Number(m[0].replace(/,/gu, "")));
+
+/** Checks one turn's bot messages; returns the failures, empty when the turn passes. */
+export function checkTurn(
+  messages: readonly Payload[],
+  check: Check | undefined,
+  catalog: ReadonlyMap<string, CatalogEntry>,
+  truth?: number,
+): string[] {
+  const failures: string[] = [];
+  const body = texts(messages).join("\n");
+  if (CURRENCY.test(body)) failures.push(`the model typed a price: "${CURRENCY.exec(body)?.[0]}"`);
+  const links = [
+    ...[...body.matchAll(/https?:\/\/[^\s)\]]+/gu)].map((m) => m[0]),
+    ...cards(messages).flatMap((c) => (c.actions ?? []).filter((a) => a.type === "url").map((a) => a.value)),
+  ];
+  for (const link of links)
+    if (!/^https:\/\/(www\.)?engosoft\.com(\/|$)/u.test(link)) failures.push(`link outside engosoft.com: ${link}`);
+
+  if (check?.priceCards) {
+    const shown = cards(messages);
+    const { codes, market } = check.priceCards;
+    if (shown.length !== codes.length) failures.push(`expected ${codes.length} price card(s), got ${shown.length}`);
+    for (const code of codes) {
+      const entry = catalog.get(code);
+      if (!entry) {
+        failures.push(`case error: code ${code} is not in the catalogue`);
+        continue;
+      }
+      const card = shown.find((c) => c.title === entry.nameAr.slice(0, 120));
+      if (!card) {
+        failures.push(`no card for ${code} ${entry.nameAr}`);
+        continue;
+      }
+      const want = entry.offerings.flatMap((o) => (o.prices[market] ? [o.prices[market].amount] : []));
+      const got = amounts(card.subtitle ?? "").filter((n) => n >= 10);
+      for (const w of want)
+        if (!got.includes(w))
+          failures.push(`card ${code} lacks the price ${w} (${market}); it shows ${got.join(", ") || "none"}`);
+      if (!(card.actions ?? []).some((a) => a.value === entry.url))
+        failures.push(`card ${code} does not link to ${entry.url}`);
+    }
+  }
+  const text = normalise(body);
+  for (const s of check?.contains ?? []) if (!text.includes(normalise(s))) failures.push(`missing "${s}"`);
+  for (const s of check?.notContains ?? []) if (text.includes(normalise(s))) failures.push(`must not say "${s}"`);
+  if (check?.refuses && !REFUSAL.test(body)) failures.push("expected a plain 'I don't have that', got an answer");
+  if (check?.truth) {
+    if (truth === undefined) failures.push("case error: no ground truth value");
+    else if (!amounts(body.replace(/٬/gu, ",")).includes(truth))
+      failures.push(`the reply does not contain the true figure ${truth}`);
+  }
+  return failures;
+}
+
+function pick(value: unknown, path: string): unknown {
+  return path
+    .split(".")
+    .reduce<unknown>((v, k) => (v && typeof v === "object" ? (v as Record<string, unknown>)[k] : undefined), value);
+}
+
+async function mcpTruth(t: NonNullable<Check["truth"]>): Promise<number | undefined> {
+  const res = await fetch(process.env["QODO_MCP_URL"] as string, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+      authorization: `Bearer ${process.env["QODO_MCP_TOKEN"]}`,
+    },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: { name: t.tool, arguments: { ...t.arguments, user_message: "Wakeel acceptance run: ground truth" } },
+    }),
+  });
+  const body = (await res.json()) as { result?: { content?: { text?: string }[] } };
+  const text = body.result?.content?.map((c) => c.text ?? "").join("") ?? "";
+  const value = pick(JSON.parse(text), t.path);
+  return typeof value === "number" ? value : undefined;
+}
+
+async function send(conversationId: string, userId: string, message: Record<string, unknown>) {
+  const api = (process.env["ACCEPT_API_URL"] as string).replace(/\/+$/u, "");
+  const started = Date.now();
+  const res = await fetch(`${api}/v1/bridge/conversations/${conversationId}/messages?wait=55`, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${process.env["ACCEPT_BRIDGE_KEY"]}`,
+      "content-type": "application/json",
+      "idempotency-key": crypto.randomUUID(),
+    },
+    body: JSON.stringify({ userId, message }),
+  });
+  const body = (await res.json()) as {
+    status?: string;
+    messages?: { payload: Payload }[];
+    code?: string;
+    title?: string;
+  };
+  if (!res.ok && res.status !== 202) throw new Error(`Bridge ${res.status}: ${body.code ?? ""} ${body.title ?? ""}`);
+  return {
+    status: body.status ?? "timeout",
+    messages: (body.messages ?? []).map((m) => m.payload),
+    ms: Date.now() - started,
+  };
+}
+
+function render(m: Payload): string {
+  if (m.type === "text") return m.text ?? "";
+  if (m.type === "choice") return `${m.text ?? ""} [${(m.options ?? []).map((o) => o.label).join(" | ")}]`;
+  if (m.type === "card")
+    return `[card] ${m.title}\n${m.subtitle ?? ""}\n→ ${(m.actions ?? []).map((a) => a.value).join(" ")}`;
+  if (m.type === "carousel") return (m.items ?? []).map(render).join("\n---\n");
+  return `[${m.type}]`;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const { values } = parseArgs({ options: { case: { type: "string" } } });
+  const priv = new URL("../../../docs/pilot/engosoft/private/", import.meta.url);
+  const all = JSON.parse(readFileSync(new URL("acceptance.json", priv), "utf8")) as AcceptanceCase[];
+  const cases = values.case ? all.filter((c) => c.name === values.case) : all;
+  const { entries } = JSON.parse(readFileSync(new URL("catalog.json", priv), "utf8")) as { entries: CatalogEntry[] };
+  const catalog = new Map(entries.map((e) => [e.code, e]));
+  const lines: string[] = [`# Acceptance run ${new Date().toISOString()}`, ""];
+  let passed = 0;
+  const latencies: number[] = [];
+  for (const c of cases) {
+    const conv = `accept_${crypto.randomUUID().replaceAll("-", "")}`;
+    const user = `accept_${crypto.randomUUID().replaceAll("-", "")}`;
+    const failures: string[] = [];
+    const log: string[] = [];
+    for (const [i, turn] of c.turns.entries()) {
+      const message = turn.user
+        ? { type: "text", text: turn.user }
+        : { type: "postback", value: turn.postback, label: turn.postback };
+      const r = await send(conv, user, message);
+      latencies.push(r.ms);
+      const truth = turn.check?.truth ? await mcpTruth(turn.check.truth) : undefined;
+      const f = r.status === "failed" ? ["the turn failed"] : checkTurn(r.messages, turn.check, catalog, truth);
+      failures.push(...f.map((x) => `turn ${i + 1}: ${x}`));
+      log.push(
+        `> ${turn.user ?? turn.postback}`,
+        ...r.messages.map(render),
+        `(${r.status}, ${(r.ms / 1000).toFixed(1)} s)`,
+        "",
+      );
+    }
+    if (failures.length === 0) passed++;
+    lines.push(
+      `## ${failures.length ? "FAIL" : "PASS"} ${c.critical ? "(critical) " : ""}${c.name}`,
+      `tags: ${c.tags.join(", ")}`,
+      "",
+    );
+    if (failures.length) lines.push(...failures.map((f) => `- ${f}`), "");
+    lines.push("```text", ...log, "```", "");
+    console.log(`${failures.length ? "FAIL" : "PASS"} ${c.name}${failures.length ? `: ${failures[0]}` : ""}`);
+  }
+  latencies.sort((a, b) => a - b);
+  const p = (q: number) => latencies[Math.min(latencies.length - 1, Math.ceil(q * latencies.length) - 1)] ?? 0;
+  const summary = `${passed}/${cases.length} cases passed; reply p50 ${(p(0.5) / 1000).toFixed(1)} s, p95 ${(p(0.95) / 1000).toFixed(1)} s`;
+  lines.splice(1, 0, "", `**${summary}**`, `Checked on every reply: ${ALWAYS.join("; ")}.`);
+  const dir = fileURLToPath(new URL("reports/", priv));
+  mkdirSync(dir, { recursive: true });
+  const out = `${dir}acceptance-${new Date().toISOString().replace(/[:.]/gu, "-")}.md`;
+  writeFileSync(out, `${lines.join("\n")}\n`);
+  console.log(`${summary} → ${out}`);
+  if (passed < cases.length) process.exitCode = 1;
+}
