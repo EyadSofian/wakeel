@@ -188,6 +188,24 @@ describe("partial text (ADR-062)", () => {
     expect(exit.partial()).toBeUndefined();
   });
 
+  test("an answer written without its :::say line streams too, in a conversational node (ADR-063)", () => {
+    const reader = protocolV1.createReader(CTX);
+    reader.push("**أعلى بوست:** شهادة CFM\n| البوست |");
+    expect(reader.partial()).toEqual({ index: 0, text: "**أعلى بوست:** شهادة CFM\n| البوست |" });
+    reader.push(" التفاعلات |\n:::exit listen\n");
+    expect(reader.partial()).toBeUndefined();
+    expect(reader.end().result.messages).toHaveLength(1);
+  });
+
+  test("text before a directive does not stream in a non-conversational node, nor once code starts", () => {
+    const quiet = protocolV1.createReader({ ...CTX, conversational: false });
+    quiet.push("Thinking about it");
+    expect(quiet.partial()).toBeUndefined();
+    const run = protocolV1.createReader(CTX);
+    run.push("Let me check.\n:::run\nreturn 1\n");
+    expect(run.partial()).toBeUndefined();
+  });
+
   test("nothing streams after an issue or once the reader ended", () => {
     const reader = protocolV1.createReader(CTX);
     reader.push(":::say text\nHi\n:::bogus\n");
