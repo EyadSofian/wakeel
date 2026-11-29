@@ -181,7 +181,16 @@ class V1Reader implements ResponseReader {
     }
     if (!this.seenDirective) {
       const stray = this.preamble.find((p) => p.text.trim() !== "");
-      if (stray) {
+      // ADR-063: a whole answer followed by its exit, missing only the `:::say text` line, is read
+      // as that say in a conversational node, like a reply with no directives at all (§6.2).
+      if (stray && keyword === "exit" && this.ctx.conversational) {
+        this.seenDirective = true;
+        const message = checkSay({ type: "text", props: {} }, bodyText(this.preamble.map((p) => p.text)));
+        if (!this.accept(message, stray.line)) return;
+        this.messages.push(message.value);
+        this.events.push({ type: "say", message: message.value, line: stray.line });
+        this.recovered = true;
+      } else if (stray) {
         this.reject(
           "text_before_directive",
           "Text appeared before the first directive. Start the reply with a directive line such as :::say text.",

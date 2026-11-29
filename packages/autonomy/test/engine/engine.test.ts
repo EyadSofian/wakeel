@@ -267,7 +267,9 @@ describe("one iteration", () => {
     const r = await s.autonomy.step(s.input());
     expect(r.messages?.[0]).toMatchObject({ type: "text", text: "طلبك اتشحن امبارح." });
     expect(r.outcome).toMatchObject({ type: "wait" });
-    expect(r.logs).toEqual([{ level: "warn", message: "protocol_recovered: the reply had no directives" }]);
+    expect(r.logs).toEqual([
+      { level: "warn", message: "protocol_recovered: the reply's text had no :::say line and was sent as text" },
+    ]);
   });
 });
 
@@ -319,6 +321,25 @@ describe("across iterations", () => {
     );
     expect(s.lastPrompt()).toContain('<data source="feedback:run_result">\n{"status":"shipped"}');
     expect(r.memory.feedback).toEqual([]);
+  });
+
+  test("a rejected reply keeps the tool result it was answering, so the tool is not called again (ADR-063)", async () => {
+    // The Engosoft pilot: the model answered from a tool result, the reply was rejected, and with the
+    // result gone from its feedback it called the same tool again, six times, until the limit.
+    const s = setup([`Let me check.\n${M}run\nreturn 1\n${M}end`]);
+    const r = await s.autonomy.step(
+      s.input({ iteration: 1, memo: {}, feedback: [{ kind: "run_result", text: '{"posts":[{"title":"CFM"}]}' }] }),
+    );
+    expect(r.memory.feedback.map((f) => f.kind)).toEqual(["run_result", "protocol_error"]);
+    expect(r.memory.feedback[0]?.text).toBe('{"posts":[{"title":"CFM"}]}');
+  });
+
+  test("a rejected reply does not carry earlier errors forward", async () => {
+    const s = setup([`Let me check.\n${M}run\nreturn 1\n${M}end`]);
+    const r = await s.autonomy.step(
+      s.input({ iteration: 1, memo: {}, feedback: [{ kind: "run_error", text: "TypeError" }] }),
+    );
+    expect(r.memory.feedback.map((f) => f.kind)).toEqual(["protocol_error"]);
   });
 
   test("the iteration limit fails the node with autonomy_loop_exceeded", async () => {

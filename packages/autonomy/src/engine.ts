@@ -308,6 +308,8 @@ export function createAutonomy(deps: AutonomyDeps): { step(input: AutonomyStepIn
         now: ctx.now,
         ...(knowledge ? { knowledge } : {}),
       });
+      // Data the model was answering from; kept if this reply is rejected (ADR-063).
+      const answering = memory.feedback.filter((f) => f.kind === "run_result" || f.kind === "tool_resumed");
       memory.feedback = [];
 
       const llmStarted = now();
@@ -380,7 +382,11 @@ export function createAutonomy(deps: AutonomyDeps): { step(input: AutonomyStepIn
         )
         .filter((m) => m.type !== "text" || mapCitations(m.text, retrievalCitations?.sources ?? {}).text.trim() !== "");
       const logs: NonNullable<AutonomyStepResult["logs"]> = [];
-      if (result.recovered) logs.push({ level: "warn", message: "protocol_recovered: the reply had no directives" });
+      if (result.recovered)
+        logs.push({
+          level: "warn",
+          message: "protocol_recovered: the reply's text had no :::say line and was sent as text",
+        });
       for (const message of searchWarnings) logs.push({ level: "warn", message });
 
       const iterate = (extra: Partial<AutonomyStepResult> = {}): AutonomyStepResult => ({
@@ -395,7 +401,8 @@ export function createAutonomy(deps: AutonomyDeps): { step(input: AutonomyStepIn
 
       const issue = feedbackFor(result);
       if (issue) {
-        memory.feedback.push(issue);
+        // Without the tool result it was answering, the model calls the same tool again (ADR-063).
+        memory.feedback.push(...answering, issue);
         trace.status = issue.kind === "exit_invalid" ? "exit_invalid" : "protocol_error";
         trace.result = issue.text;
         return iterate();
