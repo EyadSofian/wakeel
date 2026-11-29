@@ -9,6 +9,7 @@ import {
   type RawPricelistItem,
   resolvePrice,
 } from "../pilot/engosoft/catalog";
+import { COURSE_CARDS_SOURCE, courseImageUrl } from "../pilot/engosoft/course-cards";
 import { courseDocument } from "../pilot/engosoft/course-pages";
 import { mcpCodeTools, toolName, toSubset } from "../pilot/engosoft/mcp-tools";
 import { ODOO_MODELS, odooLookupTool } from "../pilot/engosoft/odoo-tool";
@@ -146,6 +147,27 @@ describe("prices", () => {
     expect([discountFor(t, "recorded"), discountFor(t, "online"), discountFor(t, "offline_riyadh")]).toEqual([
       10, 20, 30,
     ]);
+  });
+});
+
+describe("course pictures on the price card (ADR-064)", () => {
+  test("the picture is engosoft.com's product image, from the number ending the course page URL", () => {
+    expect(courseImageUrl("https://engosoft.com/shop/planning-and-primavera-p6-course-1112")).toBe(
+      "https://engosoft.com/web/image/product.template/1112/image_512",
+    );
+  });
+
+  test.each([
+    "https://evil.test/shop/x-1112",
+    "https://engosoft.com/shop/no-number",
+    "http://engosoft.com/shop/x-1112",
+  ])("no picture for %s", (url) => {
+    expect(courseImageUrl(url)).toBeUndefined();
+  });
+
+  test("the sandbox source carries the same function and puts the picture on each card", () => {
+    expect(COURSE_CARDS_SOURCE).toContain("const courseImageUrl = ");
+    expect(COURSE_CARDS_SOURCE).toContain("imageUrl");
   });
 });
 

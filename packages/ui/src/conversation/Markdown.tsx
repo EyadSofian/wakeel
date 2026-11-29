@@ -16,9 +16,9 @@ function block(b: MdBlock, i: number): ReactNode {
   if (b.t === "table")
     return (
       // A wide table scrolls inside the bubble instead of widening it.
-      <div key={i} className="overflow-x-auto">
+      <div key={i} className="overflow-x-auto rounded-md border border-hairline">
         <table className="w-full border-collapse text-small">
-          <thead>
+          <thead className="bg-subtle">
             <tr>
               {b.head.map((cell, j) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: cells have no identity beyond position.
@@ -75,6 +75,18 @@ function inline(n: MdInline, i: number): ReactNode {
       );
     case "em":
       return <em key={i}>{n.c.map(inline)}</em>;
+    case "img":
+      // Bot-supplied pictures (a course, a post): https only (parse-markdown.ts), lazy, never stretched.
+      return (
+        <img
+          key={i}
+          src={n.src}
+          alt={n.alt}
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          className="my-1 block max-h-picker-height w-full max-w-node rounded-md border border-hairline bg-subtle object-cover"
+        />
+      );
     case "link": {
       // A bare URL is its own left-to-right run (dir isolates it), so inside Arabic text it stays in
       // one piece and in order instead of being reordered around the line break.
@@ -95,7 +107,7 @@ function inline(n: MdInline, i: number): ReactNode {
   }
 }
 
-const CELL = "border-b border-hairline px-2 py-1";
+const CELL = "border-b border-hairline px-3 py-2";
 
 /** The author's column alignment; unaligned columns follow the text direction. */
 function alignClass(a: MdAlign | undefined): string {

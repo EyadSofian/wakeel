@@ -4,6 +4,7 @@ import {
   EmptyState,
   HandoffBanner,
   MessageBubble,
+  settledText,
   TranscriptError,
   type TranscriptItem,
   TranscriptList,
@@ -179,7 +180,7 @@ function Entry({
       return (
         <MessageBubble
           direction="out"
-          payload={{ type: "text", text: entry.text, format: "markdown" }}
+          payload={{ type: "text", text: settledText(entry.text) || "…", format: "markdown" }}
           citations={[]}
           onAction={onAction}
           disabled

@@ -160,7 +160,7 @@ function Body({
       return <CardView card={payload} onAction={onAction} />;
     case "carousel":
       return (
-        <ul aria-label="Carousel" className="flex w-full snap-x gap-4 overflow-x-auto pb-2">
+        <ul aria-label="Carousel" className="flex w-full snap-x snap-mandatory gap-4 overflow-x-auto pb-3">
           {payload.items.map((item, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: carousel items are positional.
             <li key={i} className="w-node shrink-0 snap-start">
@@ -247,57 +247,121 @@ type CardData = {
   actions: readonly { type: "postback" | "url" | "say"; label: string; value: string }[];
 };
 
+/**
+ * A card line reads as "label: value" (a price, a duration); a line after " · " is a detail under it
+ * (the next cohort). When every line has a label the card shows them as rows; otherwise as text.
+ */
+function cardRows(subtitle: string): { label: string; value: string; detail?: string }[] | undefined {
+  const lines = subtitle
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
+  const rows = lines.map((line) => {
+    const at = line.indexOf(":");
+    if (at <= 0) return undefined;
+    const [value, ...rest] = line.slice(at + 1).split(" · ");
+    return {
+      label: line.slice(0, at).trim(),
+      value: (value ?? "").trim(),
+      ...(rest.length > 0 ? { detail: rest.join(" · ").trim() } : {}),
+    };
+  });
+  return rows.length > 0 && rows.every((r) => r !== undefined && r.value !== "")
+    ? (rows as { label: string; value: string; detail?: string }[])
+    : undefined;
+}
+
 function CardView({ card, onAction }: { card: CardData; onAction: ((a: BubbleAction) => void) | undefined }) {
+  const rows = card.subtitle ? cardRows(card.subtitle) : undefined;
+  const [primary, ...others] = card.actions;
   return (
-    <article className="flex w-node max-w-full flex-col overflow-hidden rounded-lg border border-hairline bg-surface">
+    <article className="flex w-node max-w-full flex-col overflow-hidden rounded-xl border border-hairline bg-surface shadow-node">
       {card.imageUrl ? (
-        <img src={card.imageUrl} alt="" loading="lazy" className="h-tile-lg w-full bg-subtle object-cover" />
+        <div className="h-card-media w-full overflow-hidden bg-subtle">
+          <img
+            src={card.imageUrl}
+            alt=""
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            className="size-full object-cover"
+          />
+        </div>
       ) : null}
-      <div className="flex flex-col gap-1 px-5 py-4">
+      <div className="flex flex-col gap-3 p-5">
         <h3 dir="auto" className="text-body font-medium text-primary">
           {card.title}
         </h3>
-        {card.subtitle ? (
-          <p dir="auto" className="text-small text-secondary">
+        {rows ? (
+          <ul className="flex flex-col gap-2">
+            {rows.map((r) => (
+              <li key={`${r.label}:${r.value}`} className="flex flex-col gap-1 rounded-md bg-subtle px-4 py-3">
+                <span className="flex items-baseline justify-between gap-3">
+                  <span dir="auto" className="text-small text-secondary">
+                    {r.label}
+                  </span>
+                  <span dir="auto" className="text-body font-medium text-primary tabular-nums">
+                    {r.value}
+                  </span>
+                </span>
+                {r.detail ? (
+                  <span dir="auto" className="text-micro text-tertiary">
+                    {r.detail}
+                  </span>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        ) : card.subtitle ? (
+          <p dir="auto" className="whitespace-pre-line text-small text-secondary">
             {card.subtitle}
           </p>
         ) : null}
+        {primary ? (
+          <div className="flex flex-col gap-2 pt-1">
+            <CardButton action={primary} onAction={onAction} primary />
+            {others.map((a) => (
+              <CardButton key={`${a.type}:${a.value}`} action={a} onAction={onAction} />
+            ))}
+          </div>
+        ) : null}
       </div>
-      {card.actions.length > 0 ? (
-        <div className="flex flex-col divide-y divide-hairline border-t border-hairline">
-          {card.actions.map((a) =>
-            a.type === "url" ? (
-              <a
-                key={`${a.type}:${a.value}`}
-                href={a.value}
-                target="_blank"
-                rel="noopener noreferrer nofollow"
-                className="flex h-control items-center justify-center gap-2 text-body text-accent-text hover:bg-subtle"
-              >
-                <span dir="auto">{a.label}</span>
-                <ExternalLink className="size-icon-sm" strokeWidth={1.75} aria-hidden="true" />
-              </a>
-            ) : (
-              <button
-                key={`${a.type}:${a.value}`}
-                type="button"
-                disabled={!onAction}
-                onClick={() =>
-                  onAction?.(
-                    a.type === "say"
-                      ? { type: "say", text: a.value }
-                      : { type: "postback", value: a.value, label: a.label },
-                  )
-                }
-                className="flex h-control items-center justify-center text-body text-accent-text hover:bg-subtle disabled:text-tertiary disabled:hover:bg-transparent"
-              >
-                <span dir="auto">{a.label}</span>
-              </button>
-            ),
-          )}
-        </div>
-      ) : null}
     </article>
+  );
+}
+
+function CardButton({
+  action: a,
+  onAction,
+  primary = false,
+}: {
+  action: CardData["actions"][number];
+  onAction: ((a: BubbleAction) => void) | undefined;
+  primary?: boolean;
+}) {
+  const look = primary
+    ? "bg-accent text-on-accent hover:bg-accent-hover"
+    : "border border-hairline bg-surface text-primary hover:bg-subtle";
+  const base = `flex h-control items-center justify-center gap-2 rounded-full px-5 text-body font-medium wk-press ${look}`;
+  if (a.type === "url")
+    return (
+      <a href={a.value} target="_blank" rel="noopener noreferrer nofollow" className={base}>
+        <span dir="auto">{a.label}</span>
+        <ExternalLink className="size-icon-sm" strokeWidth={1.75} aria-hidden="true" />
+      </a>
+    );
+  return (
+    <button
+      type="button"
+      disabled={!onAction}
+      onClick={() =>
+        onAction?.(
+          a.type === "say" ? { type: "say", text: a.value } : { type: "postback", value: a.value, label: a.label },
+        )
+      }
+      className={`${base} disabled:bg-muted disabled:text-tertiary`}
+    >
+      <span dir="auto">{a.label}</span>
+    </button>
   );
 }
 

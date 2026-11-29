@@ -116,6 +116,8 @@
   --spacing-picker: var(--size-picker);
   --spacing-picker-height: var(--size-picker-height);
   --spacing-palette: var(--size-palette);
+  --spacing-chat-column: var(--size-chat-column);
+  --spacing-card-media: var(--size-card-media);
   --spacing-palette-top: var(--size-palette-top);
   --spacing-port: var(--size-port);
   --spacing-row: var(--size-row);
