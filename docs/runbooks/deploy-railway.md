@@ -16,7 +16,7 @@ public address; everything else talks over Railway's private network (`<service>
 | `worker` | `apps/worker/Dockerfile` | none | no |
 | `egress` | `apps/egress/Dockerfile` | 4400 | no |
 | `sandbox` | `apps/sandbox/Dockerfile` | 4300 | no |
-| `migrate` | `packages/db/Dockerfile` | none; runs `db:bootstrap` then `db:migrate`, then exits | no |
+| `migrate` | `packages/db/Dockerfile` | none; runs `db:bootstrap`, then `db:migrate`, then prints a read-only schema report, then exits | no |
 | `postgres` | `pgvector/pgvector:0.8.7-pg17-bookworm` (pinned digest, as in `docker-compose.yml`) with a volume | 5432 | no |
 | `Redis` | Railway's Redis template | 6379 | no |
 

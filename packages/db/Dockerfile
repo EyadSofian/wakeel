@@ -17,4 +17,4 @@ WORKDIR /repo
 COPY . .
 RUN pnpm install --frozen-lockfile --ignore-scripts --filter "@wakeel/db..." --filter wakeel
 USER node
-CMD ["sh", "-c", "node --import tsx packages/db/src/cli/bootstrap.ts && node --import tsx packages/db/src/cli/migrate.ts"]
+CMD ["sh", "-c", "node --import tsx packages/db/src/cli/bootstrap.ts && node --import tsx packages/db/src/cli/migrate.ts && node --import tsx packages/db/src/cli/inspect.ts"]
