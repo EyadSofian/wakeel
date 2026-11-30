@@ -1,8 +1,10 @@
 import type { BotMessagePayload, Citation, Option, UserMessagePayload } from "@wakeel/contracts";
 import {
+  Award,
   CalendarDays,
   ChevronLeft,
   ChevronRight,
+  Clock,
   ExternalLink,
   FileText,
   type LucideIcon,
@@ -354,8 +356,10 @@ export function cardDiscount(rows: readonly CardRow[]): number | undefined {
   return best > 0 ? best : undefined;
 }
 
-/** An icon for how a course is taken, from the row's label; a price tag when the label says nothing. */
+/** An icon for a card row from its label (the exam, the duration, how a course is taken); a tag otherwise. */
 function rowIcon(label: string): LucideIcon {
+  if (/اختبار|شهادة|exam|certif/i.test(label)) return Award;
+  if (/مدة|المدة|duration|hours/i.test(label)) return Clock;
   if (/مسج|record/i.test(label)) return PlayCircle;
   if (/حضور(?!\s*أونلاين)|حضوري|in.?person|classroom/i.test(label)) return Users;
   if (/أونلاين|اونلاين|مباشر|online|live/i.test(label)) return Radio;
