@@ -19,6 +19,8 @@
   --auth-panel-radius: 20px;
   --auth-gutter: var(--space-9);
   --auth-brand-mark: 44px;
+  --auth-card-mark: 32px;
+  --auth-card-max: 440px;
 
   /* Type above the shared scale; auth only. */
   --auth-font-size-display: 38px;
@@ -29,7 +31,7 @@
   --auth-line-height-lede: 24px;
 
   /* How far the page's copy of the artwork is drained of colour behind the shell. */
-  --auth-page-saturate: 0.55;
+  --auth-page-saturate: 0.9;
   /*
    * How the shared artwork is framed. Both layers read these, so they stay identical and the
    * seam at the panel edge stays invisible. `cover` is the safe default for a phone; a wide
@@ -53,12 +55,12 @@
  * every other colour, in all three theme selectors. Only that file defines colour.
  */
 :root[data-theme="dark"] {
-  --auth-page-saturate: 0.5;
+  --auth-page-saturate: 0.85;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --auth-page-saturate: 0.5;
+    --auth-page-saturate: 0.85;
   }
 }
 
@@ -253,6 +255,33 @@
   background: var(--auth-cta-surface);
 }
 
+/* ---- the card's top row (V8) ---- */
+
+/*
+ * On desktop this row holds only the language and theme controls, pushed to the end edge. On a
+ * phone the brand mark joins it at the start edge, because the brand panel that normally carries
+ * the mark is not rendered there.
+ */
+.wk-auth-form-top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+}
+
+.wk-auth-form-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
+.wk-auth-card-mark {
+  display: none;
+  width: auto;
+  height: var(--auth-card-mark);
+  object-fit: contain;
+}
+
 /* ---- field states (VR-05) ---- */
 
 /*
@@ -290,45 +319,110 @@
   cursor: progress;
 }
 
-/* ---- narrow screens ---- */
+/* ---- short desktop viewports (V7) ---- */
 
+/*
+ * Create account has four fields, so at 768px of viewport height the fixed 660px shell plus the
+ * page gutter pushed the page into scrolling. The gutter shrinks first, then the shell stops
+ * enforcing a minimum and sizes to its content. Nothing is hidden and nothing is clipped: on a
+ * genuinely short screen the page still scrolls, which is what a keyboard user needs.
+ */
+@media (max-height: 860px) {
+  .wk-auth {
+    padding: var(--space-6);
+  }
+}
+
+@media (max-height: 780px) {
+  :root {
+    --auth-shell-min-height: auto;
+    --auth-gutter: var(--space-8);
+  }
+  .wk-auth {
+    padding: var(--space-5);
+    align-items: start;
+  }
+  .wk-auth-form-body {
+    padding-block: var(--space-6);
+  }
+}
+
+/* ---- phones and small tablets (V8) ---- */
+
+/*
+ * A different composition, not the desktop one scaled. The split shell collapses to a single card
+ * floating on the full-screen artwork: the brand mark and the language and theme controls share
+ * the card's top row, and the form follows directly. The large brand panel is dropped entirely —
+ * on a phone it was an oversized marketing block sitting above the only thing the user came for.
+ */
 @media (max-width: 920px) {
   .wk-auth {
-    padding: 0;
+    align-items: center;
+    padding: var(--space-6);
   }
   .wk-auth-shell {
     grid-template-columns: minmax(0, 1fr);
-    min-height: 100dvh;
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
+    width: 100%;
+    max-width: var(--auth-card-max);
+    min-height: auto;
+    border-radius: var(--auth-shell-radius);
   }
   .wk-auth-brand {
-    gap: var(--space-8);
-    padding: var(--space-8);
-    /* iOS Safari ignores fixed attachment; on one column there is no seam to preserve anyway. */
-    background-attachment: scroll;
-  }
-  /* The headline is the brand panel's job on a phone; the description costs a third of the screen. */
-  .wk-auth-hero-description {
     display: none;
+  }
+  .wk-auth-card-mark {
+    display: block;
   }
   .wk-auth-form-panel {
+    gap: var(--space-7);
     padding: var(--space-8);
   }
-}
-
-@media (max-width: 920px) and (max-height: 620px) {
-  /* Short viewport, usually the on-screen keyboard: give the whole screen to the form. */
-  .wk-auth-brand {
-    display: none;
+  .wk-auth-form-body {
+    padding-block: 0;
+  }
+  .wk-auth-form-column {
+    max-width: 100%;
+  }
+  /* The display size is a desktop proportion; on a card it is simply too large. */
+  .wk-auth-heading {
+    font-size: var(--font-size-heading);
+    line-height: var(--line-height-heading);
   }
 }
 
-@media (max-width: 380px) {
-  .wk-auth-brand,
+/* The safe area matters once the card reaches the edges of the screen. */
+@media (max-width: 560px) {
+  .wk-auth {
+    padding: max(var(--space-5), env(safe-area-inset-top)) max(var(--space-5), env(safe-area-inset-right))
+      max(var(--space-5), env(safe-area-inset-bottom)) max(var(--space-5), env(safe-area-inset-left));
+  }
   .wk-auth-form-panel {
     padding: var(--space-7);
+  }
+}
+
+@media (max-width: 360px) {
+  .wk-auth {
+    padding: var(--space-4);
+  }
+  .wk-auth-form-panel {
+    padding: var(--space-6);
+  }
+}
+
+/*
+ * Short and narrow at once is the on-screen keyboard. Tighten the stack rather than hide fields,
+ * and let the page scroll so every control stays reachable.
+ */
+@media (max-width: 920px) and (max-height: 620px) {
+  .wk-auth {
+    align-items: start;
+  }
+  .wk-auth-form-panel {
+    gap: var(--space-6);
+  }
+  .wk-auth-form-column {
+    gap: var(--space-6);
   }
 }
 

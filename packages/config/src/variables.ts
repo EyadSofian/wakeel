@@ -184,13 +184,13 @@ export const emailEnv = defineEnv({
     secret: true,
   },
   emailFrom: {
-    env: "EMAIL_FROM",
+    env: "AUTH_EMAIL_FROM",
     schema: z.string().min(3).optional(),
     description:
       "Sender for account email, for example Wakeelk <no-reply@wakeelk.org>. Its domain must be verified with the provider.",
   },
   emailReplyTo: {
-    env: "EMAIL_REPLY_TO",
+    env: "AUTH_EMAIL_REPLY_TO",
     schema: z.string().min(3).optional(),
     description: "Optional reply-to address for account email, for example help@wakeelk.org.",
   },

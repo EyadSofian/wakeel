@@ -3,7 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="icon" type="image/png" href="/brand/wakeelk-favicon.png" />
+    <!--
+      Square derivatives of the approved mark (ADR-066 V9). The previous favicon was 64x38, so
+      browsers letterboxed it into their square slot and the mark read as a smudge. These are
+      resampled from wakeelk-mark.png with its geometry untouched; the master is unchanged.
+    -->
+    <link rel="icon" type="image/png" sizes="32x32" href="/brand/icon-32.png" />
+    <link rel="icon" type="image/png" sizes="512x512" href="/brand/icon-512.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/brand/icon-180.png" />
+    <!-- theme-color is declared in the manifest, where a literal is unavoidable and reviewable. -->
+    <link rel="manifest" href="/site.webmanifest" />
     <!--
       Theme and locale before first paint, so neither flashes. Both read the same storage keys as
       apps/studio/src/shell/ThemeToggle.tsx and apps/studio/src/i18n/locales.ts.

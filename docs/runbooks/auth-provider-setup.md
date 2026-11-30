@@ -24,7 +24,7 @@ Needed for: email verification, password reset.
 ### What to do
 
 1. Create or open the Resend account for Wakeelk.
-2. Add `wakeelk.org` as a sending domain. Prefer a subdomain such as `mail.wakeelk.org` so the root domain's own mail is unaffected.
+2. Add `wakeelk.org` as a sending domain. Prefer a subdomain such as `notify.wakeelk.org` so the root domain's own mail is unaffected.
 3. Resend will show DNS records to add at Hostinger. Expect:
    - a `TXT` record for SPF,
    - one or more `CNAME` records for DKIM,
@@ -38,15 +38,15 @@ Needed for: email verification, password reset.
 | Variable | Required | Example | Notes |
 |---|---|---|---|
 | `RESEND_API_KEY` | for sending | `re_…` | Secret. Without it the api still starts, and the email service reports itself not ready. |
-| `EMAIL_FROM` | for sending | `Wakeelk <no-reply@mail.wakeelk.org>` | The domain must be the verified one. |
-| `EMAIL_REPLY_TO` | optional | `help@wakeelk.org` | Where replies go. |
+| `AUTH_EMAIL_FROM` | for sending | `Wakeelk Accounts <accounts@notify.wakeelk.org>` | The domain must be the verified one. |
+| `AUTH_EMAIL_REPLY_TO` | optional | `help@wakeelk.org` | Where replies go. |
 
 All three are optional by design: a deployment without them runs normally and refuses to send with `email_not_configured`, naming the missing variable. It never silently drops a password reset.
 
 ### Please report back
 
 - The exact verified sending domain.
-- The exact `EMAIL_FROM` value to use.
+- The exact `AUTH_EMAIL_FROM` value to use.
 - Whether DMARC was added, and at what policy.
 - A test recipient address we may send to. **Do not use a real customer address.**
 

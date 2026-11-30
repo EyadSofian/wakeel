@@ -11,8 +11,8 @@ export const ar: Record<MessageKey, string> = {
   "brand.name": "Wakeelk",
   "brand.nameAr": "وكيلك",
 
-  "auth.hero.heading": "وكلاؤك. سير عملك. بطريقتك.",
-  "auth.hero.description": "أنشئها واختبرها وشغّلها على بياناتك، بالعربية والإنجليزية.",
+  "auth.hero.heading": "وكلاء يعملون بأسلوب فريقك.",
+  "auth.hero.description": "ابنِ وكيلك، جرّبه على محادثات حقيقية، وشغّله بالعربية والإنجليزية.",
 
   "auth.language.label": "اللغة",
   "auth.theme.toLight": "التبديل إلى المظهر الفاتح",

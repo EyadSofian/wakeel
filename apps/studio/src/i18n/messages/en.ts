@@ -12,8 +12,8 @@ export const en = {
   "brand.nameAr": "وكيلك",
 
   // Left panel.
-  "auth.hero.heading": "Your agents. Your workflows. Your way.",
-  "auth.hero.description": "Build, test and run them on your own data, in Arabic and English.",
+  "auth.hero.heading": "Agents that work the way your team does.",
+  "auth.hero.description": "Build them, test them on real conversations, and put them to work in Arabic and English.",
 
   // Shared controls.
   "auth.language.label": "Language",

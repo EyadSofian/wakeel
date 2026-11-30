@@ -37,6 +37,8 @@ export interface DropdownProps<T extends string> {
   disabled?: boolean;
   /** Marks the control invalid; pair it with the describing error text in a `Field`. */
   invalid?: boolean;
+  /** Drops the border and resting surface: for a toolbar control, not a form row. */
+  quiet?: boolean;
   /** Fills the width of its row, as a form control should. */
   block?: boolean;
   /** Shown before the value, e.g. a globe for a language picker. Decorative. */
@@ -55,6 +57,7 @@ export function Dropdown<T extends string>({
   disabled = false,
   invalid = false,
   block = false,
+  quiet = false,
   icon,
   id,
   "aria-describedby": describedBy,
@@ -67,7 +70,7 @@ export function Dropdown<T extends string>({
         aria-label={label}
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy}
-        className={`wk-dropdown-trigger wk-dropdown-trigger-${size}${block ? " wk-dropdown-trigger-block" : ""}`}
+        className={`wk-dropdown-trigger wk-dropdown-trigger-${size}${block ? " wk-dropdown-trigger-block" : ""}${quiet ? " wk-dropdown-trigger-quiet" : ""}`}
       >
         <span className="wk-dropdown-value">
           {icon}

@@ -1,5 +1,4 @@
-import { Dropdown, type DropdownOption } from "@wakeel/ui";
-import { Globe } from "lucide-react";
+import { Dropdown, type DropdownOption, WakeelkIcon } from "@wakeel/ui";
 import { DIRECTION, ENDONYM, LOCALES, type Locale, useLocale } from "../../i18n";
 
 /**
@@ -25,7 +24,8 @@ export function LanguageSwitcher({ label }: { label: string }) {
       label={label}
       dir={DIRECTION[locale]}
       size="large"
-      icon={<Globe className="size-icon shrink-0 text-tertiary" strokeWidth={1.75} aria-hidden="true" />}
+      quiet
+      icon={<WakeelkIcon name="globe" className="wk-dropdown-icon size-icon" />}
     />
   );
 }

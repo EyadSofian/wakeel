@@ -45,7 +45,11 @@ describe("readiness", () => {
 
   test("no sender means not ready, and says why", () => {
     const service = createEmailService({ resendApiKey: "re_x", from: undefined });
-    expect(service.readiness()).toEqual({ ready: false, transport: "unconfigured", reason: "EMAIL_FROM is not set." });
+    expect(service.readiness()).toEqual({
+      ready: false,
+      transport: "unconfigured",
+      reason: "AUTH_EMAIL_FROM is not set.",
+    });
   });
 
   test("a complete configuration is ready", () => {

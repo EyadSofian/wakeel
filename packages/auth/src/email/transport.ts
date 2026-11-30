@@ -145,7 +145,7 @@ export function createEmailService(config: EmailConfig, overrides: Partial<Resen
     return unconfiguredEmail("RESEND_API_KEY is not set.");
   }
   if (config.from === undefined || config.from === "") {
-    return unconfiguredEmail("EMAIL_FROM is not set.");
+    return unconfiguredEmail("AUTH_EMAIL_FROM is not set.");
   }
   return resendEmail({
     apiKey: config.resendApiKey,

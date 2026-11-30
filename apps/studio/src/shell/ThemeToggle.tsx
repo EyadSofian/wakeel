@@ -21,9 +21,12 @@ export interface ThemeToggleLabels {
 export function ThemeToggle({
   labels,
   size = "default",
+  quiet = false,
 }: {
   labels?: ThemeToggleLabels;
   size?: "default" | "large";
+  /** Drops the border and resting fill: a toolbar control, not a form row (ADR-066 V4). */
+  quiet?: boolean;
 } = {}) {
   const [theme, setTheme] = useState<Theme>(effectiveTheme);
 
@@ -41,7 +44,7 @@ export function ThemeToggle({
       type="button"
       aria-label={label}
       title={label}
-      className={`wk-press flex ${size === "large" ? "size-control-lg" : "size-control"} items-center justify-center rounded-sm border border-hairline bg-surface text-secondary transition-colors hover:border-strong hover:bg-subtle hover:text-primary`}
+      className={`wk-press wk-quiet-control flex ${size === "large" ? "size-control-lg" : "size-control"} items-center justify-center rounded-sm text-secondary transition-colors hover:text-primary ${quiet ? "" : "border border-hairline bg-surface hover:border-strong hover:bg-subtle"}`}
       onClick={() => {
         document.documentElement.dataset["theme"] = next;
         try {

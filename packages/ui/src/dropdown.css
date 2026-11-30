@@ -76,7 +76,8 @@
 .wk-dropdown-content {
   z-index: 50;
   overflow: hidden;
-  min-width: var(--radix-select-trigger-width);
+  /* At least as wide as its trigger, and never so narrow that options wrap. */
+  min-width: max(var(--radix-select-trigger-width), var(--size-dropdown-min));
   max-height: var(--size-picker-height);
   border: var(--size-hairline) solid var(--border-hairline);
   border-radius: var(--radius-sm);
@@ -98,7 +99,7 @@
 
 .wk-dropdown-item {
   display: flex;
-  height: var(--size-control);
+  height: var(--size-row);
   cursor: default;
   user-select: none;
   align-items: center;
@@ -136,4 +137,31 @@
   .wk-dropdown-item {
     height: var(--size-control-lg);
   }
+}
+
+/* A toolbar control rather than a form row: no resting border or fill, affordance on hover. */
+.wk-dropdown-trigger-quiet {
+  border-color: transparent;
+  background: transparent;
+}
+
+.wk-dropdown-trigger-quiet:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--bg-subtle);
+}
+
+.wk-dropdown-trigger-quiet[data-state="open"] {
+  border-color: transparent;
+  background: var(--bg-subtle);
+}
+
+/* Matches the chevron: the leading icon is a quiet marker, not a second focal point. */
+.wk-dropdown-icon {
+  flex-shrink: 0;
+  color: var(--text-tertiary);
+}
+
+.wk-dropdown-trigger:hover .wk-dropdown-icon,
+.wk-dropdown-trigger[data-state="open"] .wk-dropdown-icon {
+  color: var(--text-secondary);
 }

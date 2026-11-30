@@ -21,10 +21,27 @@ export function AuthLayout({ heading, subtitle, children }: AuthLayoutProps) {
       <div className="wk-auth-shell">
         <AuthBrandPanel />
         <section className="wk-auth-form-panel">
-          {/* Both controls are h-control-lg with the same border and radius (VR-03). */}
-          <div className="flex items-center justify-end gap-4">
-            <LanguageSwitcher label={t("auth.language.label")} />
-            <ThemeToggle size="large" labels={{ toLight: t("auth.theme.toLight"), toDark: t("auth.theme.toDark") }} />
+          {/*
+            On a phone the brand panel is not rendered, so the mark joins this row (V8). Both
+            controls are the same height, borderless and visually equal weight (V4).
+          */}
+          <div className="wk-auth-form-top">
+            <img
+              src={BRAND.logo.markSmall}
+              width={320}
+              height={192}
+              alt=""
+              className="wk-auth-card-mark"
+              decoding="async"
+            />
+            <div className="wk-auth-form-controls">
+              <LanguageSwitcher label={t("auth.language.label")} />
+              <ThemeToggle
+                size="large"
+                quiet
+                labels={{ toLight: t("auth.theme.toLight"), toDark: t("auth.theme.toDark") }}
+              />
+            </div>
           </div>
           <div className="wk-auth-form-body">
             <div className="wk-auth-form-column">
