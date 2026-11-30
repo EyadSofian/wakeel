@@ -318,3 +318,127 @@ ever seeing a session. Two ways out, and the first is the recommendation:
 
 This is flagged rather than changed: the values were given explicitly, and OAuth is inert while no
 provider credentials are configured.
+
+---
+
+# P0 incident: "Something went wrong on our side" on sign-up
+
+Written for whoever picks this up next. Everything below was reproduced, not inferred.
+
+## What the error actually was
+
+**It was the local Studio only, and it was a port collision — not a Wakeelk defect.**
+
+The Studio's dev server proxies `/v1` to `STUDIO_API_URL`, which defaults to `http://127.0.0.1:3000`
+(`apps/studio/vite.config.ts`). At the time of the report the Wakeelk api was not running, and port
+3000 was held by an unrelated Next.js application — `G:\projects\selimpay`, started at 19:47 that
+day. Its i18n middleware answered every request with a redirect:
+
+```
+POST /v1/auth/sign-up  ->  307 Temporary Redirect
+location: /en/v1/auth/sign-up
+set-cookie: NEXT_LOCALE=en
+```
+
+The Studio asked for JSON and was handed a redirect to an HTML page, which is why it showed the
+generic "Check your connection and try again". The message was honest; the connection really was
+going somewhere that could not answer.
+
+Two further local settings were wrong in the same way: `.env` had `STUDIO_ORIGIN=http://127.0.0.1:5173`
+while the Studio runs on 5181, which would have failed CSRF on every mutation once the proxy was
+fixed, and `API_PUBLIC_URL=http://localhost:3000`, the occupied port.
+
+### How to get a working local stack
+
+```bash
+pnpm dev:infra                     # postgres 55432, redis 56379, object store 59000
+node --import tsx --env-file-if-exists=.env packages/db/src/cli/bootstrap.ts
+node --import tsx --env-file-if-exists=.env packages/db/src/cli/migrate.ts
+
+# api on a port nothing else holds
+cd apps/api && PORT=3100 API_PUBLIC_URL=http://127.0.0.1:5181 STUDIO_ORIGIN=http://127.0.0.1:5181 \
+  node ../../node_modules/tsx/dist/cli.mjs --env-file-if-exists=../../.env src/main.ts
+
+# studio pointed at it
+cd apps/studio && STUDIO_API_URL=http://127.0.0.1:3100 node node_modules/vite/bin/vite.js --port 5181 --strictPort
+```
+
+`STUDIO_ORIGIN` must equal the origin the browser actually uses, port included, or every mutating
+request is refused with `csrf_failed`.
+
+### Verified fixed, in a real browser
+
+Chromium against `http://127.0.0.1:5181/sign-up`: no error banner, four fields, submit produced
+`201 POST /v1/auth/sign-up`, the browser landed on `/new` ("New workspace"), `200 GET /v1/workspaces`
+followed, and the console was clean.
+
+## The deployed Studio is an older build
+
+`https://wakeelk.org` serves a build from before this branch. Registration there **works** — a real
+browser run returned 201 and reached New workspace — but the screen is the earlier one:
+
+| | Deployed `wakeelk.org` | This branch |
+|---|---|---|
+| Heading | "Create an account" | "Create your account" |
+| Fields | 3 | 4, with Confirm password |
+| `/v1/auth/providers` | never called | called, drives the provider buttons |
+
+So the Studio still needs deploying for the provider buttons, the confirm-password field and the
+two-factor screens to exist for a real user. The api is current; the Studio is not.
+
+An earlier note in this session said deployed registration failed with 400. That was wrong, and the
+fault was in the test, not the product: the deployed form labels its first field "Name" rather than
+"Full name", the selector matched nothing, and an empty name was submitted. Filling by position
+returns 201.
+
+## Railway: a variable change discards an uploaded build
+
+`railway up -s api --ci` uploads an ad-hoc build. Changing a variable **without** `--skip-deploys`
+triggers a rebuild from the service's connected git source, which does not carry this branch, and
+that rebuild silently replaced the deployed api with older code — every new auth route went back to
+404 while `/health/ready` stayed green.
+
+**Always set variables with `--skip-deploys`, then `railway up`.** Verify afterwards with a route
+that only the new build serves, such as `/v1/auth/providers`; health alone will not show it.
+
+## The public auth origin is same-origin, and that is now settled
+
+`wakeelk.org` proxies `/v1` to the api, and the Studio calls relative paths, which is what
+`docs/runbooks/deploy-railway.md` describes. Both variables are therefore the Studio's URL:
+
+| | Value |
+|---|---|
+| `API_PUBLIC_URL` | `https://wakeelk.org` |
+| `STUDIO_ORIGIN` | `https://wakeelk.org` |
+
+This replaces the earlier split that pointed `API_PUBLIC_URL` at `api.wakeelk.org`. The split broke
+nothing at the time, because email and password auth never reads it, but it would have broken OAuth:
+the callback would have landed on `api.wakeelk.org` and set a host-only cookie that `wakeelk.org`
+never receives. Verified through the Studio origin: `/v1/auth/callback/google` and
+`/v1/auth/callback/github` both answer 302, and the 20-check acceptance passes against both hosts.
+
+### The callback URLs to register
+
+`redirectURI` is `new URL("/v1/auth/callback/<provider>", API_PUBLIC_URL)`, pinned rather than
+inferred, so the console and the route must carry the same string exactly:
+
+| Provider | Authorised redirect URI |
+|---|---|
+| Google | `https://wakeelk.org/v1/auth/callback/google` |
+| GitHub | `https://wakeelk.org/v1/auth/callback/github` |
+
+Authorised JavaScript origin, where Google asks for one: `https://wakeelk.org`.
+
+Do not register anything on `api.wakeelk.org`: a callback there completes the sign-in on the wrong
+origin and the Studio never sees the session.
+
+## Provider buttons
+
+A button appears only for a provider the api reports as configured, and the whole block renders
+nothing when there are none — so there is never a control on screen that cannot work. With
+placeholder credentials set locally, both buttons render correctly in light and dark and in Arabic
+(`dir="rtl"`), with the Google G in full colour and the GitHub mark black on light and white on
+dark.
+
+**That is the user interface proven, not an OAuth round trip.** No real Google or GitHub credential
+exists yet, so no sign-in through either provider has been performed and none is claimed.
