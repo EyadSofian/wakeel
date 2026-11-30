@@ -57,6 +57,8 @@ const SUGGESTIONS: Record<Mode, readonly { text: string; icon: LucideIcon }[]> =
 /** How a reply to an earlier message reaches the bot; both agents are told to read it this way. */
 const quoteFor = (quoted: string, text: string) => `↩️ ردًا على: «${quoted}»\n\n${text}`;
 const QUOTE_CHARS = 280;
+/** An answer this long gets its own copy and reply, even in the middle of a run. */
+const LONG_ANSWER = 240;
 /** The platform's own name under the message box (brand identity, ADR-054). */
 const POWERED_BY = "يعمل بواسطة وكيلك";
 const SLOW_TURN = {
@@ -211,6 +213,7 @@ export function App({ title }: { title: string }) {
     void run({ type: "text", text: quoted ? quoteFor(quoted, text) : text });
   };
   const shownTitle = ids.mode === "customer" ? MAJED : title;
+  const botName = ids.mode === "customer" ? MAJED : "المساعد";
   const retry = last.current ? () => void run(last.current as Outgoing, false) : undefined;
 
   const send = (action: Parameters<NonNullable<Parameters<typeof MessageBubble>[0]["onAction"]>>[0]) =>
@@ -228,10 +231,14 @@ export function App({ title }: { title: string }) {
     const node = renderEntry({
       entry,
       before,
+      after: transcript.items.slice(i + 1).find((e) => e.kind === "message"),
+      running: transcript.running,
       onAction: send,
       onRetry: latest ? retry : undefined,
       onRestart: restart,
       onReply: (text) => setReplyTo(text.length > QUOTE_CHARS ? `${text.slice(0, QUOTE_CHARS)}…` : text),
+      // Copy and reply sit once under a run of answers, and under any long one.
+      tools: !isBot(transcript.items.slice(i + 1).find((e) => e.kind !== "footer")),
     });
     if (node === null) return [];
     const side =
@@ -240,7 +247,19 @@ export function App({ title }: { title: string }) {
         : entry.kind === "message" || entry.kind === "partial"
           ? ("bot" as const)
           : ("system" as const);
-    return [{ key: entry.key, side, node: isBot(entry) ? <BotTurn first={!isBot(before)}>{node}</BotTurn> : node }];
+    return [
+      {
+        key: entry.key,
+        side,
+        node: isBot(entry) ? (
+          <BotTurn first={!isBot(before)} name={botName}>
+            {node}
+          </BotTurn>
+        ) : (
+          node
+        ),
+      },
+    ];
   });
   const waiting = transcript.running && !answered(transcript.items);
 
@@ -271,7 +290,7 @@ export function App({ title }: { title: string }) {
               disabled={transcript.running}
               aria-label="تغيير الوضع"
               title="تغيير الوضع"
-              className="inline-flex h-control-lg shrink-0 items-center justify-center gap-2 rounded-full border border-hairline bg-surface px-4 text-body font-medium text-primary wk-press hover:bg-subtle disabled:text-tertiary"
+              className="inline-flex h-control shrink-0 items-center justify-center gap-2 rounded-full border border-hairline bg-surface px-3 text-small font-medium text-primary wk-press hover:bg-subtle disabled:text-tertiary"
             >
               <UserRound className="size-icon" strokeWidth={1.75} aria-hidden="true" />
               <span className="demo-wide-only">تغيير الوضع</span>
@@ -283,7 +302,7 @@ export function App({ title }: { title: string }) {
             disabled={transcript.running}
             aria-label="محادثة جديدة"
             title="محادثة جديدة"
-            className="inline-flex h-control-lg shrink-0 items-center justify-center gap-2 rounded-full border border-hairline bg-surface px-4 text-body font-medium text-primary wk-press hover:bg-subtle disabled:text-tertiary"
+            className="inline-flex h-control shrink-0 items-center justify-center gap-2 rounded-full border border-hairline bg-surface px-3 text-small font-medium text-primary wk-press hover:bg-subtle disabled:text-tertiary"
           >
             <SquarePen className="size-icon" strokeWidth={1.75} aria-hidden="true" />
             <span className="demo-wide-only">محادثة جديدة</span>
@@ -297,7 +316,7 @@ export function App({ title }: { title: string }) {
           items={items}
           footer={
             waiting ? (
-              <BotTurn first={!isBot(shownBefore(transcript.items, transcript.items.length))}>
+              <BotTurn first={!isBot(shownBefore(transcript.items, transcript.items.length))} name={botName}>
                 <TypingIndicator label="يكتب…" />
               </BotTurn>
             ) : null
@@ -336,13 +355,13 @@ function Avatar({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
 }
 
 /** A run of bot output: the first item names the assistant; the answers take the whole column. */
-function BotTurn({ first, children }: { first: boolean; children: ReactNode }) {
+function BotTurn({ first, name, children }: { first: boolean; name: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-3">
       {first ? (
-        <span className="flex items-center gap-3 text-small font-medium text-secondary">
+        <span className="flex items-center gap-3 text-small font-semibold text-primary">
           <Avatar size="sm" />
-          المساعد
+          {name}
         </span>
       ) : null}
       {children}
@@ -561,6 +580,13 @@ function NoticeButton({ onClick, icon, children }: { onClick: () => void; icon: 
   );
 }
 
+/** The value of the option the visitor tapped, when the next message is that tap. */
+function pickedValue(next: TranscriptEntry | undefined): string | undefined {
+  if (next?.kind !== "message" || next.direction !== "in") return undefined;
+  const p = next.payload as { type: string; value?: string; text?: string };
+  return p.type === "postback" ? p.value : p.text;
+}
+
 function answered(items: readonly TranscriptEntry[]): boolean {
   const last = items.at(-1);
   return last !== undefined && !(last.kind === "message" && last.direction === "in");
@@ -570,6 +596,9 @@ function answered(items: readonly TranscriptEntry[]): boolean {
 function renderEntry({
   entry,
   before,
+  after,
+  running,
+  tools,
   onAction,
   onRetry,
   onRestart,
@@ -577,6 +606,12 @@ function renderEntry({
 }: {
   entry: TranscriptEntry;
   before: TranscriptEntry | undefined;
+  /** The next message: for a choice, the visitor's answer, so the picked option stays marked. */
+  after: TranscriptEntry | undefined;
+  /** While a reply is still being written its buttons wait; they work the moment it is done. */
+  running: boolean;
+  /** Whether this message is the last of its run of answers. */
+  tools: boolean;
   onReply: (text: string) => void;
   onAction: Parameters<typeof MessageBubble>[0]["onAction"];
   onRetry: (() => void) | undefined;
@@ -598,12 +633,14 @@ function renderEntry({
           payload={entry.payload}
           citations={entry.citations}
           onAction={onAction}
-          disabled={!entry.live}
+          disabled={!entry.live || running}
+          picked={pickedValue(after)}
         />
       );
-      if (!text) return bubble;
+      // Copy and reply belong under the bot's answers; the visitor's own words need neither.
+      if (!text || entry.direction === "in" || !(tools || text.length > LONG_ANSWER)) return bubble;
       return (
-        <div className={`group flex flex-col gap-1 ${entry.direction === "in" ? "items-end" : ""}`}>
+        <div className="group flex flex-col gap-1">
           {bubble}
           <MessageTools text={text} onReply={() => onReply(text)} />
         </div>

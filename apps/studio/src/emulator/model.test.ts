@@ -149,6 +149,12 @@ describe("the emulator transcript", () => {
     expect(live).toEqual([t.items.filter((i) => i.kind === "message").at(-1)?.key]);
   });
 
+  test("every bot message of the newest turn keeps its buttons (cards, then text, then choices)", () => {
+    const t = run([botText(2, "الكروت"), botText(3, "اختار")]);
+    const live = t.items.filter((i) => i.kind === "message" && i.live).map((i) => i.key);
+    expect(live).toHaveLength(2);
+  });
+
   test.each(RTL_FIXTURES.map((f) => [f.id, f.text] as const))("RTL fixture %s is kept as sent", (_id, text) => {
     const t = run([botText(2, text)], startTurn(userMessage(emptyTranscript(), text)));
     const texts = t.items.flatMap((i) => (i.kind === "message" && "text" in i.payload ? [i.payload.text] : []));

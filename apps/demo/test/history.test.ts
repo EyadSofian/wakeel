@@ -52,14 +52,14 @@ function answered() {
 }
 
 describe("demo history", () => {
-  test("the messages of a conversation come back after a reload, as read-only history", () => {
+  test("the messages of a conversation come back after a reload; the last answer stays usable", () => {
     const store = new MemoryStorage();
     saveHistory(store, CONV, answered());
     const back = loadHistory(store, CONV);
     expect(back.running).toBe(false);
     expect(back.items.map((i) => (i.kind === "message" ? [i.direction, i.payload.type, i.live] : i.kind))).toEqual([
       ["in", "text", false],
-      ["out", "text", false],
+      ["out", "text", true],
     ]);
     // A new user message after a reload gets a key that does not collide with the restored ones.
     const next = userMessage(back, "تمام");

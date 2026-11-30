@@ -199,3 +199,12 @@
     animation: none;
   }
 }
+
+/* A row that scrolls sideways (the chat's course cards): swiped, so it shows no scrollbar. */
+.wk-scroll-row {
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.wk-scroll-row::-webkit-scrollbar {
+  display: none;
+}
