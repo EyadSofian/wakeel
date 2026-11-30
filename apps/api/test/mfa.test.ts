@@ -130,6 +130,48 @@ describe("enrolment", () => {
     expect((await status(who)).json().enabled).toBe(true);
   });
 
+  /**
+   * The window between starting enrolment and confirming it. Enrolment writes a `two_factors` row
+   * straight away, so anything that reports on row existence will call two-factor on before a code
+   * has ever been verified, while sign-in still takes the password alone. Found against the live
+   * api: the status endpoint said enabled while a password by itself still opened a session.
+   */
+  describe("between starting and confirming enrolment", () => {
+    test("status reports two-factor off, because it is not enforced yet", async () => {
+      const user = await signUp(stack.app, uniqueEmail());
+      const who: Who = { cookie: user.cookie, csrf: user.csrf };
+      expect((await post("/v1/auth/mfa/enrol", { password: PASSWORD }, who)).statusCode).toBe(200);
+
+      expect((await status(who)).json().enabled, "an unconfirmed enrolment is not protection").toBe(false);
+    });
+
+    test("status and enforcement agree: a password alone still signs in", async () => {
+      const user = await signUp(stack.app, uniqueEmail());
+      const who: Who = { cookie: user.cookie, csrf: user.csrf };
+      await post("/v1/auth/mfa/enrol", { password: PASSWORD }, who);
+
+      // What a fresh browser gets. No challenge, because nothing has been verified.
+      const signIn = await post("/v1/auth/sign-in", { email: user.email, password: PASSWORD });
+      expect(signIn.statusCode, signIn.body).toBe(200);
+      expect(signIn.json().twoFactorRequired).toBeUndefined();
+      expect((await status(who)).json().enabled).toBe(false);
+    });
+
+    test("abandoning enrolment and starting again still ends up on", async () => {
+      const user = await signUp(stack.app, uniqueEmail());
+      const who: Who = { cookie: user.cookie, csrf: user.csrf };
+      await post("/v1/auth/mfa/enrol", { password: PASSWORD }, who);
+
+      const second = await post("/v1/auth/mfa/enrol", { password: PASSWORD }, who);
+      expect(second.statusCode, second.body).toBe(200);
+      const secret = secretFrom((second.json() as { totpUri: string }).totpUri);
+      const confirmed = await post("/v1/auth/mfa/confirm", { code: totp(secret) }, who);
+      expect(confirmed.statusCode, confirmed.body).toBe(204);
+      who.cookie = rotated(confirmed.headers["set-cookie"], who.cookie);
+      expect((await status(who)).json().enabled).toBe(true);
+    });
+  });
+
   test("the wrong password does not start enrolment", async () => {
     const user = await signUp(stack.app, uniqueEmail());
     const res = await post("/v1/auth/mfa/enrol", { password: "not the password" }, user);
