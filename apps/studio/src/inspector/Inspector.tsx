@@ -24,6 +24,7 @@ import { HandoffForm, RunWorkflowForm } from "./cards/FlowCardForms";
 import { KnowledgeForm } from "./cards/KnowledgeForm";
 import { TableForm } from "./cards/TableForm";
 import { IssuesContext, Section, StringField, useCommitCard, useDraft } from "./fields";
+import { WaitForMessagesField } from "./WaitForMessagesField";
 
 /**
  * The inspector (design system §5.2, task 2.6): docked on the end side while exactly one node is
@@ -252,6 +253,11 @@ function NodeConfigure({ node, wfId, summary }: { node: Node; wfId: string; summ
           />
         </Section>
       )}
+      {node.type === "start" ? (
+        <Section id="messages" nodeType={node.type} title="Incoming messages">
+          <WaitForMessagesField />
+        </Section>
+      ) : null}
       {node.type === "standard" ? <CardsSection node={node} summary={summary} /> : null}
       {node.type === "autonomous" ? (
         <AutonomousSections node={node} path={path} update={update} view={agentView} setView={setAgentView} />

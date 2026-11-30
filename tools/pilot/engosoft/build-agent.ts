@@ -145,7 +145,8 @@ export function buildAgent(options: AgentOptions): BotExport {
         inactivityTimeoutMinutes: 0,
         errorMessage: "حصلت مشكلة وأنا بجهّز الرد. جرّب تبعت رسالتك تاني بعد شوية.",
         quotaMessage: "المساعد مش متاح دلوقتي. جرّب تاني بعد شوية.",
-        coalesceWindowMs: 1_500,
+        // Every typed message waits this long before the bot starts; 1.5 s was most of a greeting's delay.
+        coalesceWindowMs: 300,
         transcriptTokenBudget: 8_000,
         limits: { turnSeconds: 240, stepsPerTurn: 200 },
       },
