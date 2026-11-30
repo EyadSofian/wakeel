@@ -1,4 +1,4 @@
-import { type EmailLocale, escapeHtml, renderHtml, renderText } from "./layout";
+import { type EmailLocale, renderHtml, renderText } from "./layout";
 import type { EmailMessage } from "./transport";
 
 /**
