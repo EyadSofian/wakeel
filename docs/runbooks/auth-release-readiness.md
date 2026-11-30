@@ -123,3 +123,47 @@ Any one of:
 3. **Someone with access runs section 4 directly.** Every step is written out there; nothing in it needs this session.
 
 Whichever route, the ordering in section 4 holds: snapshot, migrate, verify the schema, then deploy the api. The api must not go first.
+
+---
+
+## 9. Execution log
+
+### Phase 1 — preflight
+
+Re-run after Railway access was restored. Every gate in section 7 still passes; branch
+`p16-1-auth-identity` at `0201b8aa`, local and remote identical, working tree clean.
+
+### Phase 2 — backup, verified
+
+Railway CLI access was restored by interactive browserless login. Project `wakeel-production`
+(`c7d6bd2b-4423-4055-a150-2b2e91330424`), environment `production`, confirmed linked.
+
+Direct database access from the operator machine is not possible and was not forced: the database
+is on Railway's private network (`postgres.railway.internal` does not resolve outside it),
+`railway connect` does not recognise this custom Postgres service, and `railway ssh` needs a
+registered key. The snapshot was therefore taken through Railway's own API against the volume
+instance, which is the supported path and does not require database credentials.
+
+| | |
+|---|---|
+| Volume instance | `dee6066b-fb17-4744-857f-78d537bd5b4e` (postgres, READY, 1156 MB) |
+| Pre-existing backups | none. This is the first snapshot this volume has ever had |
+| Backup id | `002e9ea0-6769-48d5-a7f3-1b005c4411ff` |
+| Name | `pre-0024-two-factor-20261130T182758Z` |
+| Created | 2026-11-30T18:28:00.877Z |
+| Provider snapshot | `externalId` present (`vs_1796…`), so it exists in the storage backend |
+| Referenced | 1156 MB — the whole live volume |
+| Expires | never (`expiresAt` null) |
+
+**How completion was established.** Railway's backup type has no status field, so the sizes are the
+signal. Immediately after creation `usedMB` was `null` and then `0`, which is why it was not treated
+as done on sight: it was polled until it settled at `2 MB` against `referencedMB: 1156`. That shape
+is what a complete first snapshot looks like — it references the entire volume while consuming
+almost no new space, because every block is still shared with the live volume.
+
+**On restorability.** `volumeInstanceBackupRestore(volumeInstanceBackupId, volumeInstanceId,
+replicaServiceIds, wipeServiceIds)` exists and accepts this backup id, so the recovery path is real
+and identified. It was deliberately **not** exercised: restoring is destructive to the live volume,
+and the authorization excludes destructive database operations. Restorability is therefore
+established by the snapshot existing in the storage backend at full referenced size with a working
+restore entry point — not by a test restore, which would have destroyed the thing it was proving.
