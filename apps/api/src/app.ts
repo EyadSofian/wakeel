@@ -33,6 +33,15 @@ export type ReadinessCheck = () => Promise<void>;
 export interface AppOptions {
   role: Role;
   logger: Logger;
+  /**
+   * Which build this is, reported by GET /health/version.
+   *
+   * Without it there is no way to tell from outside which revision is serving, and this project
+   * has had a deployment silently replaced by older code more than once. A build that cannot be
+   * identified cannot be verified, and "the site loads" is not the same as "the right code is on
+   * it".
+   */
+  revision?: string;
   /** Checked by GET /health/ready, for example the database and Redis. */
   readiness?: Record<string, ReadinessCheck>;
   /** Per-check limit for /health/ready. */
@@ -90,6 +99,13 @@ export function buildApp(options: AppOptions) {
   });
 
   app.get("/health/live", async () => ({ status: "ok" }));
+
+  /*
+   * What is actually running. Unauthenticated on purpose: a release check has to work before
+   * anyone signs in, and a commit hash identifies a build without revealing anything about it.
+   */
+  const startedAt = new Date().toISOString();
+  app.get("/health/version", async () => ({ revision: options.revision ?? "unknown", startedAt }));
 
   app.get("/health/ready", async (_request, reply) => {
     const checks = Object.entries(options.readiness ?? {});

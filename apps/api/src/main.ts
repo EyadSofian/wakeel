@@ -121,7 +121,16 @@ if (config) {
     onUsage: recordUsage(db),
     rerankFetch: rerankThroughEgress({ egressUrl: config.egressUrl, egressToken: config.egressToken.reveal() }),
   });
+  /*
+   * The revision this image was built from. WAKEEL_REVISION is set by the release script just
+   * before the upload; RAILWAY_GIT_COMMIT_SHA is what Railway sets when it builds from GitHub
+   * itself. Reporting whichever is present makes a source-drifted deployment visible from outside
+   * instead of having to be inferred from which routes answer.
+   */
+  const revision = process.env["WAKEEL_REVISION"] ?? process.env["RAILWAY_GIT_COMMIT_SHA"];
+
   const app = buildApp({
+    ...(revision === undefined || revision === "" ? {} : { revision }),
     evals: {
       enqueue: async (input) => {
         await evalQueue.add("run", input, {

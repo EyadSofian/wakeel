@@ -69,3 +69,110 @@ Upload one service at a time; parallel uploads time out.
    internet) is not enforced; the bearer token is the only guard between services.
 3. **Backups.** The Postgres volume has no scheduled backup yet.
 4. **Domain.** The Studio uses the generated `*.up.railway.app` address.
+
+---
+
+# Deployment source drift: why older code keeps coming back
+
+Read-only audit of Railway project `c7d6bd2b-4423-4055-a150-2b2e91330424`, environment `production`.
+Every claim below is from the deployment records, not inference.
+
+## There are two causes, not one
+
+### 1. A variable change rebuilds from GitHub `main`
+
+`api`, `studio`, `worker`, `migrate`, `sandbox`, `parser` and `egress` all have a GitHub repository
+as their source: `EyadSofian/wakeel`. There is no deployment trigger on any of them, so a push does
+**not** deploy — but the source is still a repository, and when Railway is asked to redeploy for a
+reason of its own, that is where it builds from, at the repository's default branch.
+
+Proof, from the api's deployment list:
+
+| Deployment | Created | Origin |
+|---|---|---|
+| `67327b22` | 19:01:50 | this session, the auth build |
+| **`a4d7f9ba`** | **19:50:39** | **GitHub `main` @ `d39839c6`, "Merge pull request #189"** |
+| `2adb1331` | 19:52:31 | this session, restoring it |
+
+`a4d7f9ba` has no CLI caller and names a branch and a commit. It was created in the same second a
+variable was set on the api service without `--skip-deploys`. Every `/v1/auth/*` route returned 404
+afterwards, and `/health/ready` stayed green the whole time.
+
+**`railway up` does not change the source.** It uploads a build; the service still points at the
+repository, so the next Railway-initiated rebuild goes back to `main`.
+
+### 2. Other CLI sessions deploying their own checkout
+
+Each CLI deployment records which session made it. They do not all come from the same one:
+
+| Service | Deployment | Created | Session |
+|---|---|---|---|
+| studio | `38eacddf` | 21:08:10 | this session |
+| studio | **`7ff474f6`** | **21:18:32** | **`4fae7615…` — a different session** |
+| api | **`bee6348b`** | **21:18:32** | **`4fae7615…`** |
+| api | **`25c46634`** | **21:52:36** | **`0405c5bc…` — a third session** |
+
+Two other sessions have deployed to this production project, from their own working trees. The
+`21:18:32` pair replaced both services in the same second. Nothing in Railway's settings prevents
+this, and nothing in this repository can: anyone with project access running `railway up` replaces
+whatever is deployed.
+
+**This is the cause of the current state**, not the variable change. The variable change happened
+once and was corrected within two minutes.
+
+## What is live right now
+
+`25c46634` on the api, from session `0405c5bc`, and `7ff474f6` on the Studio, from `4fae7615`.
+Neither is the auth release:
+
+```
+.  health           /health/ready                200
+X  providers        /v1/auth/providers           404   (auth build only)
+X  mfa              /v1/auth/mfa                 404   (expected 401)
+X  oauth callback   /v1/auth/callback/google     404   (expected 302)
+.  session          /v1/auth/session             401
+```
+
+Sign-up and sign-in still work, because those routes predate this release. **Two-factor, the
+provider list and the OAuth callback are not deployed.** No Google or GitHub credential can be
+switched on against this build: the callback it would redirect to does not exist.
+
+The database is ahead of it, and harmlessly so: migration `0024` is applied, and the older api
+never touches the table it added. There is no schema mismatch to resolve, in either direction.
+
+## Making the live build verifiable
+
+Until now the only way to tell which build was serving was to ask which routes answered. The api
+now reports it: `GET /health/version` returns the revision it was built from, taken from
+`WAKEEL_REVISION` or Railway's own `RAILWAY_GIT_COMMIT_SHA`.
+
+`pnpm release:verify <url>` checks it, together with the five routes that separate this release
+from what came before. A missing `/v1/auth/providers` is the clearest single signal of drift: it
+needs no session, and anything older answers 404. Run against the live site now, it fails, which is
+correct.
+
+`pnpm release:deploy <service> <url>` is the safe procedure: refuse a dirty tree, record the
+rollback reference, set the revision **staged** so Railway does not answer by rebuilding `main`,
+upload, wait for the new revision to answer, then verify.
+
+## What would actually stop this, and what it costs
+
+Neither is applied: both change deployment settings, and the brief asks for their effects first.
+
+**A. Pin the services to a release branch instead of `main`.** A Railway-initiated rebuild would
+then produce the intended code rather than older code. It keeps builds reproducible from git, which
+is the better long-term position. The cost is that a trigger on that branch usually also means
+autodeploy on push to it, which is a change in how releases happen and should be a deliberate
+choice, not a side effect of fixing this.
+
+**B. Disconnect the GitHub source from `api` and `studio`.** A variable change then has no
+repository to fall back to and redeploys the existing image. This removes cause 1 completely and is
+the smaller change, but it also gives up reproducible builds from git: the deployed artefact would
+only ever come from someone's working tree, which is how cause 2 happens.
+
+**Recommendation: A, pinned to a reviewed release branch, with autodeploy off if Railway allows the
+trigger without it.** It fixes the fallback without giving up git as the source of truth.
+
+**Neither addresses cause 2.** Concurrent sessions deploying to production is not a Railway setting;
+it is a question of who is allowed to run `railway up` against this project. That one needs an
+answer from the owner, not a configuration change.
