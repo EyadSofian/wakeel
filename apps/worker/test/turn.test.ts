@@ -1430,9 +1430,11 @@ describe("knowledge search in committed turns", () => {
       knowledge.search({ query: "الاسترجاع", kbIds, topK: 1 }),
       knowledge.search({ query: "refund", kbIds, topK: 1 }),
     ]);
-    expect(a.passages[0]?.cite).toBe("[[c2]]");
-    expect(b.passages[0]?.cite).toBe("[[c3]]");
-    expect(Object.keys(b.citations.sources)).toEqual(["c1", "c2", "c3"]);
+    // Two searches at once never take the same label. Which one finishes first, and so gets c2, is a
+    // race between their queries, so only the pair is fixed.
+    expect([a.passages[0]?.cite, b.passages[0]?.cite].sort()).toEqual(["[[c2]]", "[[c3]]"]);
+    const last = a.citations.next > b.citations.next ? a : b;
+    expect(Object.keys(last.citations.sources)).toEqual(["c1", "c2", "c3"]);
   });
   test("an explicitly declared knowledge tool carries citations across autonomy iterations", async () => {
     const c = await knowledgeFixture("tool");
