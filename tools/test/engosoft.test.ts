@@ -14,7 +14,7 @@ import { COURSE_CARDS_SOURCE, courseImageUrl } from "../pilot/engosoft/course-ca
 import { courseDocument } from "../pilot/engosoft/course-pages";
 import { mcpCodeTools, toolName, toSubset } from "../pilot/engosoft/mcp-tools";
 import { ODOO_MODELS, odooLookupTool } from "../pilot/engosoft/odoo-tool";
-import { COHORTS_PER_OFFERING, toRow } from "../pilot/engosoft/table";
+import { COHORTS_PER_OFFERING, COURSES_TABLE, toRow } from "../pilot/engosoft/table";
 import { compare, marketOf } from "../pilot/engosoft/verify-prices";
 
 /**
@@ -243,6 +243,41 @@ describe("the catalogue", () => {
     expect(row.offerings[1]?.cohorts).toHaveLength(COHORTS_PER_OFFERING);
     expect(row.modes).toBe("مسجّل، حضور أونلاين (مباشر)");
     expect(new TextEncoder().encode(JSON.stringify(row)).length).toBeLessThan(16_384);
+  });
+
+  test("a table row carries each market's lowest price as a number, so a budget is a filter", () => {
+    const price = (amount: number) => ({ amount, currency: "EGP", listAmount: amount, discountPercent: 0 });
+    const offering = (mode: "recorded" | "online", eg: number | null, sa: number | null) => ({
+      mode,
+      label: mode,
+      variantId: 1,
+      templateId: 1,
+      prices: { EG: eg === null ? null : price(eg), SA: sa === null ? null : price(sa), AE: null, INTL: null },
+      cohorts: [],
+    });
+    const entry = {
+      code: "20",
+      odooId: 1,
+      kind: "course",
+      nameAr: "الإضاءة المتقدمة",
+      nameEn: "Lighting",
+      categories: ["كهرباء"],
+      groups: [],
+      subtitle: "",
+      duration: "",
+      language: "",
+      instructors: [],
+      url: "https://engosoft.com/shop/20",
+      offerings: [offering("online", 8000, 800), offering("recorded", 4500, null)],
+    } as unknown as Parameters<typeof toRow>[0];
+    const row = toRow(entry);
+    expect(row).toMatchObject({ priceEG: 4500, priceSA: 800, priceAE: null, priceINTL: null });
+    expect(COURSES_TABLE.columns.filter((c) => c.name.startsWith("price")).map((c) => [c.name, c.type])).toEqual([
+      ["priceEG", "number"],
+      ["priceSA", "number"],
+      ["priceAE", "number"],
+      ["priceINTL", "number"],
+    ]);
   });
 
   test("a course document never carries a price", () => {

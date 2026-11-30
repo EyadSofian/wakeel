@@ -582,6 +582,15 @@ export const CASES: ParserCase[] = [
   /* ------------------------------------------------------------ run errors */
   { name: "run with arguments", input: lines(":::run js", "return 1"), issue: "run_arguments", issueLine: 1 },
   { name: "empty run block", input: lines(":::run", "", "  ", ":::end"), issue: "run_empty" },
+  {
+    // ADR-068 trace: the fast model greeted, then wrote an empty `:::run` before its exit. The
+    // greeting had already streamed; rejecting it cost a second model call only to leave.
+    name: "an empty run block after a say is dropped and the exit kept",
+    input: lines(":::say text", "أهلاً وسهلاً", ":::run", ":::exit listen", ":::end"),
+    says: [text("أهلاً وسهلاً")],
+    exit: LISTEN,
+    recovered: true,
+  },
 
   /* ------------------------------------------------------------ exit errors */
   { name: "exit without a name", input: ":::exit", issue: "exit_name_missing" },
