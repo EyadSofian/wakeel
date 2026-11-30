@@ -117,3 +117,45 @@ Scoped to `/sign-in`, `/sign-up`, `/new` and `/invite/$token`. Supersedes design
 2. **B1** — is there a vector master for the W mark? If not, may I publish an optimised raster derivative at display resolution? (Recommended: supply the vector; it is the only thing that satisfies the brief's own acceptance gate.)
 3. **B2** — ship this phase in English, with the Arabic strings committed but not yet switchable? (Recommended: yes.)
 4. **B3, B4** — omit Google, Apple, forgot-password and remember-me until their subsystems exist? (Recommended: yes — the brief forbids dead controls, and these are security-reviewed tasks.)
+
+---
+
+## Revision, 2026-11-30 — providers, and where MFA stands
+
+### Apple out, GitHub in
+
+Accepted by the owner: there is no Apple Developer Program membership, so Apple Sign-In leaves this release and GitHub replaces it. Supported methods are email and password, Google, and GitHub. The Apple icon asset is deleted rather than left in the tree, and the handoff no longer asks anyone to configure Apple.
+
+### How OAuth is mounted, and why it is narrow
+
+better-auth was being used as a library: `auth.api.*` only, with its router unmounted, so there was no callback URL for a provider to return to. Two options were weighed.
+
+Mounting its handler wholesale would have published its entire route surface — `sign-in/email`, `sign-up/email`, `list-sessions`, `update-user`, `change-email`, `delete-user` and more — none of which this product offers, several of which would quietly become a second way to do things the hand-written API deliberately controls.
+
+What is built instead: better-auth's `basePath` is `/v1/auth`, but exactly one of its paths is registered with Fastify, the OAuth callback. The library still owns the OAuth state, the PKCE verifier, the code exchange and the session cookie — nothing cryptographic is hand-rolled. `apps/api/test/oauth.test.ts` asserts that ten of its endpoints answer 404 and that two of ours still answer, so the suite fails if that prefix is ever opened up.
+
+### Account linking
+
+Pinned rather than defaulted, because an email address from a provider is a claim and not proof:
+
+| Setting | Value | Why |
+|---|---|---|
+| `trustedProviders` | `[]` | No provider bypasses its own `email_verified`. |
+| `allowDifferentEmails` | `false` | An identity is never attached to a different address. |
+| `requireLocalEmailVerified` | `true` | An unverified local account cannot be taken over by a provider claiming its address. |
+
+### MFA: available, not built, and here is the cost
+
+The installed better-auth (1.7.23) ships a `two-factor` plugin with TOTP, backup codes and the endpoints to enrol, verify, disable and regenerate. It is the right mechanism — standards-based, maintained, no custom cryptography — and it needs no external credentials, so nothing blocks it.
+
+What it does need is a **schema migration**: a `twoFactor` table holding the secret and backup codes, plus a `two_factor_enabled` column on `users`. That is a forward-only hand-written migration against the platform tables that hold every account, and CLAUDE.md requires it to be reviewed rather than written in passing at the end of a long pass. A half-applied MFA migration is worse than no MFA.
+
+So MFA is recorded as **not started**, with the path known:
+
+1. `packages/db/migrations/NNNN_two_factor.sql` — the table, the column, and no RLS, since these are platform-level like `users` and `sessions`.
+2. Register the plugin, and expose enrolment, verification and recovery through hand-written `/v1/auth/mfa/*` routes, the same narrow way the OAuth callback is exposed.
+3. Reauthentication before enabling, disabling or regenerating codes; backup codes hashed, never stored in the clear.
+4. Enrolment, challenge and recovery screens on the shared auth shell, in both languages.
+5. Negative tests: a wrong code, a replayed code, a spent backup code, a challenge without a session, and the rate limit the plugin already applies.
+
+This is the one functional gate still open that no external dependency is holding up.
