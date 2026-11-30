@@ -172,6 +172,62 @@ describe("one iteration", () => {
     expect(text.length).toBeLessThanOrEqual(RUN_RESULT_MAX_CHARS + 200);
   });
 
+  /**
+   * The Engosoft pilot (2026-11-30): a dashboard read returned `{ summary, rows: [67 people] }`. It was
+   * cut mid-row with "… (cut)", and the agent ranked the few rows it saw as if they were everyone.
+   */
+  test("an object holding a long list keeps whole rows and says how many of that list it saw", async () => {
+    const row = (i: number) => ({
+      kind: "salesperson",
+      label: `مندوب ${i}`,
+      line: `مندوب ${i} — ${"تفاصيل الأداء ".repeat(25)}`,
+      metrics: { paidRevenue: 1000 + i, cleanLeads: i },
+    });
+    const value = {
+      status: "OK",
+      summary: { revenue: 123_456.78 },
+      rows: Array.from({ length: 67 }, (_, i) => row(i)),
+    };
+    const s = setup(
+      [`${M}run\nreturn await tools.insightsRead({ surface: "teams" })\n${M}end`],
+      [{ ok: true, returned: true, value, patches: {} }],
+    );
+    const r = await s.autonomy.step(s.input());
+    const text = r.memory.feedback.find((f) => f.kind === "run_result")?.text ?? "";
+    const [json = "", note = ""] = text.split("\n");
+    const seen = JSON.parse(json) as typeof value;
+    expect(seen.status).toBe("OK");
+    expect(seen.summary).toEqual(value.summary);
+    expect(seen.rows.length).toBeGreaterThan(5);
+    expect(seen.rows).toEqual(value.rows.slice(0, seen.rows.length));
+    expect(note).toContain(`rows: ${seen.rows.length} of 67 items shown`);
+    expect(note).toContain("not everything");
+    expect(text).not.toContain("(cut)");
+    expect(text.length).toBeLessThanOrEqual(RUN_RESULT_MAX_CHARS + 400);
+  });
+
+  test("several lists in one object are shortened largest first, and each is reported", async () => {
+    const value = {
+      big: Array.from({ length: 40 }, (_, i) => ({ i, text: "ب".repeat(400) })),
+      small: Array.from({ length: 3 }, (_, i) => ({ i })),
+      nested: { items: Array.from({ length: 30 }, (_, i) => ({ i, text: "ج".repeat(200) })) },
+    };
+    const s = setup(
+      [`${M}run\nreturn await tools.insightsGet({ endpoint: "/api/x" })\n${M}end`],
+      [{ ok: true, returned: true, value, patches: {} }],
+    );
+    const r = await s.autonomy.step(s.input());
+    const text = r.memory.feedback.find((f) => f.kind === "run_result")?.text ?? "";
+    const [json = "", note = ""] = text.split("\n");
+    const seen = JSON.parse(json) as typeof value;
+    expect(seen.small).toEqual(value.small);
+    expect(note).toContain(`big: ${seen.big.length} of 40 items shown`);
+    if (seen.nested.items.length < 30)
+      expect(note).toContain(`nested.items: ${seen.nested.items.length} of 30 items shown`);
+    expect(note).not.toContain("small:");
+    expect(text.length).toBeLessThanOrEqual(RUN_RESULT_MAX_CHARS + 400);
+  });
+
   test("a value over the size limit that is not a list is cut at the limit", async () => {
     const s = setup(
       [`${M}run\nreturn await tools.lookupOrder({ orderNumber: "5678" })\n${M}end`],
