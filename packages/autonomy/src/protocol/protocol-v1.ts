@@ -20,6 +20,9 @@ type Block =
   | { kind: "run"; line: number; body: string[] }
   | { kind: "exit"; line: number };
 
+/** Message types whose body is text the user reads while it is written (ADR-062, ADR-066). */
+const STREAMED_TYPES: ReadonlySet<SayHeader["type"]> = new Set<SayHeader["type"]>(["text", "choice"]);
+
 /**
  * Reads one reply in turn protocol v1 (architecture §6.2). Lines are handled as they complete; a
  * `:::say` is validated and emitted as soon as the next directive starts, so the user sees it while
@@ -86,7 +89,9 @@ class V1Reader implements ResponseReader {
       const text = bodyText([...this.preamble.map((p) => p.text), ...(held ? [] : [tail])]);
       return text === "" ? undefined : { index: 0, text };
     }
-    if (block?.kind !== "say" || block.header.type !== "text") return undefined;
+    // ADR-066: a choice's question streams like text once its buttons line is complete; the buttons
+    // themselves arrive with the validated `message.created`.
+    if (block?.kind !== "say" || !STREAMED_TYPES.has(block.header.type)) return undefined;
     return { index: this.messages.length, text: bodyText(held ? block.body : [...block.body, tail]) };
   }
 

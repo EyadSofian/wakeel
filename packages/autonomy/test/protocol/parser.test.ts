@@ -176,16 +176,27 @@ describe("partial text (ADR-062)", () => {
     expect(reader.partial()).toEqual({ index: 0, text: "Hi" });
   });
 
-  test("only text messages stream: no partial for code, exits or other message types", () => {
+  test("only message text streams: no partial for code, exits or messages without text", () => {
     const run = protocolV1.createReader(CTX);
     run.push(":::run\nconst secret = 1;\n");
     expect(run.partial()).toBeUndefined();
-    const choice = protocolV1.createReader(CTX);
-    choice.push(':::say choice {"options":[{"label":"A","value":"a"}]}\nPick');
-    expect(choice.partial()).toBeUndefined();
+    const image = protocolV1.createReader(CTX);
+    image.push(':::say image {"url":"https://example.com/a.png"}\n');
+    expect(image.partial()).toBeUndefined();
     const exit = protocolV1.createReader(CTX);
     exit.push(":::exit listen\n");
     expect(exit.partial()).toBeUndefined();
+  });
+
+  test("a choice streams its question once the buttons line is complete, never the buttons (ADR-066)", () => {
+    const reader = protocolV1.createReader(CTX);
+    reader.push(':::say choice {"options":[{"label":"ميكانيكا","value":"ميكانيكا"}');
+    expect(reader.partial()).toBeUndefined();
+    reader.push("]}\nتشرفنا يا باشمهندس إياد. في أي");
+    expect(reader.partial()).toEqual({ index: 0, text: "تشرفنا يا باشمهندس إياد. في أي" });
+    reader.push(" مجال تعمل؟\n:::exit listen\n:::end");
+    expect(reader.partial()).toBeUndefined();
+    expect(reader.end().result.messages[0]).toMatchObject({ type: "choice" });
   });
 
   test("an answer written without its :::say line streams too, in a conversational node (ADR-063)", () => {
