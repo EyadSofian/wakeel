@@ -107,6 +107,55 @@ export function courseProfile(markdown: string, maxBytes = PROFILE_MAX_BYTES): s
   return cutTo(text, maxBytes);
 }
 
+/** A summary stays small enough for five courses to fit one 12,000-character run result. */
+export const SUMMARY_MAX_CHARS = 1_100;
+
+/** The first sentences of a section, up to `max` characters. */
+function lead(text: string, max: number): string {
+  const flat = clean(text);
+  if (flat.length <= max) return flat;
+  const cut = flat.slice(0, max);
+  const end = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("، "), cut.lastIndexOf("؛ "));
+  return `${(end > max / 2 ? cut.slice(0, end + 1) : cut).trim()} …`;
+}
+
+/**
+ * A short profile for comparing and listing courses: the facts, the first lines of the about section,
+ * three outcomes, the audience, the instructors' names and the number of lectures. A comparison of four
+ * full profiles (about 30,000 characters) overflowed the run result and the model fetched a course again
+ * (production, 2026-12-01).
+ */
+export function courseSummary(profile: string): string {
+  const [facts = "", ...parts] = profile.split(/^## /m);
+  const section = (title: string) => {
+    const part = parts.find((p) => p.startsWith(title));
+    return part ? part.slice(part.indexOf("\n") + 1).trim() : "";
+  };
+  const items = (text: string, n: number) =>
+    text
+      .split("\n")
+      .filter((l) => l.startsWith("- "))
+      .slice(0, n)
+      .map((l) => l.slice(2).trim())
+      .join("؛ ");
+  const keep = facts
+    .split("\n")
+    .filter((l) => /المدة|مدة|طرق|اللغة|الشهادة/u.test(l))
+    .map((l) => l.replace(/^- /, ""))
+    .join(" · ");
+  const instructors = [...section("المحاضرون").matchAll(/^###\s+(.+)$/gmu)].map((m) => clean(m[1] as string));
+  const lectures = /عدد المحاضرات: (\d+)/u.exec(section("محتوى الدورة"))?.[1];
+  const lines = [
+    keep,
+    section("نبذة") && `نبذة: ${lead(section("نبذة"), 320)}`,
+    items(section("ماذا ستتعلم"), 3) && `ستتعلم: ${items(section("ماذا ستتعلم"), 3)}`,
+    items(section("لمن هذه الدورة"), 2) && `لمن: ${items(section("لمن هذه الدورة"), 2)}`,
+    instructors.length ? `المحاضرون: ${instructors.join("، ")}` : "",
+    lectures ? `عدد المحاضرات: ${lectures}` : "",
+  ].filter(Boolean);
+  return lead(lines.join("\n"), SUMMARY_MAX_CHARS).replace(/ (?=نبذة:|ستتعلم:|لمن:|المحاضرون:|عدد المحاضرات:)/gu, "\n");
+}
+
 /**
  * Other names customers type for a course: Arabic spellings of product names and the acronyms in
  * brackets. Arabic letter variants are already folded by the table search, so only spellings are listed.
@@ -305,19 +354,15 @@ export const PROFILE_COLUMNS = [
     description:
       "The course page without prices: about, what you learn, audience, requirements, instructors, certificate, lecture outline",
   },
+  {
+    name: "summary",
+    type: "string",
+    description:
+      "A short profile for comparing and listing courses: facts, about, three outcomes, audience, instructors",
+  },
   { name: "tracks", type: "string", searchable: true, description: "Tracks and packages that include the course" },
   { name: "aliases", type: "string", searchable: true, description: "Other spellings and names customers use" },
 ] as const;
-
-/** Formats as the instructions abbreviate them: م مسجّل، أ أونلاين، ح حضوري في الرياض. */
-function formatLetters(entry: CatalogEntry): string {
-  const modes = new Set(entry.offerings.map((o) => o.mode));
-  return [
-    modes.has("recorded") ? "م" : "",
-    modes.has("online") ? "أ" : "",
-    modes.has("offline_riyadh") || modes.has("attendance") ? "ح" : "",
-  ].join("");
-}
 
 /**
  * The catalogue section of the customer instructions: every website track with ALL its courses (a course
@@ -333,7 +378,8 @@ export function catalogueSection(entries: readonly CatalogEntry[], tracks: reado
     const e = byCode.get(code);
     if (!e || named.has(code)) return code;
     named.add(code);
-    return `${e.code} ${clean(e.nameAr)}${formatLetters(e) ? ` [${formatLetters(e)}]` : ""}`;
+    // Formats are in each row's modes; letters here cost 500 characters of a 16,000 limit.
+    return `${e.code} ${clean(e.nameAr)}`;
   };
   const listed = new Set<string>();
   const website = tracks
@@ -352,7 +398,7 @@ export function catalogueSection(entries: readonly CatalogEntry[], tracks: reado
       .map((t) => `- ${t.name}: ${t.codes}`)
       .join("\n");
   return [
-    "# Catalogue (code, name, formats: م مسجّل، أ أونلاين، ح حضوري في الرياض)",
+    "# Catalogue (code and name; formats are in the courses table)",
     "Website tracks (a course appears under every track it belongs to; named once, then by code):",
     website.join("\n"),
     "",
@@ -378,8 +424,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     code: e.code,
     profile: pages.has(`${e.code}.md`) ? courseProfile(readFileSync(new URL(`${e.code}.md`, kbDir), "utf8")) : "",
     tracks: tracksOf(e.code, tracks),
+    summary: "",
     aliases: courseAliases(e),
   }));
+  for (const c of courses) c.summary = courseSummary(c.profile);
   writeFileSync(new URL("profiles.json", priv), `${JSON.stringify({ courses, tracks }, null, 1)}\n`);
   writeFileSync(new URL("catalogue-section.md", priv), `${catalogueSection(entries, tracks)}\n`);
   const missing = courses.filter((c) => !c.profile).map((c) => c.code);
