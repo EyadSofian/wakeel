@@ -37,6 +37,26 @@ describe("the schema report", () => {
     expect(text).not.toContain("postgres://");
     expect(text).not.toContain("postgresql://");
   });
+
+  test("renders one line per table, so a log rate limit cannot drop the evidence", async () => {
+    // A column-by-column report was 500+ lines and Railway dropped 367 of them mid-deployment,
+    // losing precisely the tables being verified. The report must stay proportional to the table
+    // count, not the column count.
+    const r = await report();
+    const lines = formatSchemaReport(r).split("\n");
+    // one title line, one migration-summary line, one table-header line, then the rows.
+    expect(lines.length).toBe(3 + r.migrations.recent.length + r.tables.length);
+    const totalColumns = r.tables.reduce((n, t) => n + t.columns.length, 0);
+    expect(totalColumns).toBeGreaterThan(lines.length);
+  });
+
+  test("each table digest is a sha256 that distinguishes different shapes", async () => {
+    const r = await report();
+    for (const t of r.tables) expect(t.digest).toMatch(/^[0-9a-f]{64}$/);
+    const users = r.tables.find((t) => t.name === "users");
+    const sessions = r.tables.find((t) => t.name === "sessions");
+    expect(users?.digest).not.toBe(sessions?.digest);
+  });
 });
 
 /**

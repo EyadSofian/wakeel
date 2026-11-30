@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type pg from "pg";
 
 /**
@@ -28,6 +29,13 @@ export interface TableReport {
   rlsForced: boolean;
   columns: ColumnReport[];
   indexes: string[];
+  /**
+   * sha256 over this table's columns and indexes. Two databases that ran the same migrations
+   * produce the same digest, so a deployment log can carry one short line per table and a reviewer
+   * can still prove the shape matches, rather than printing several hundred lines of columns that
+   * a log rate limit will silently drop.
+   */
+  digest: string;
 }
 
 export interface MigrationReport {
@@ -86,20 +94,23 @@ export async function inspectSchema(client: pg.Client): Promise<SchemaReport> {
     // The table names come from pg_class, not from input, so they cannot carry anything injectable;
     // they are quoted anyway because a count cannot be parameterised by identifier.
     const rows = (await client.query<{ n: number }>(`select count(*)::int as n from "${t.name}"`)).rows[0]?.n ?? 0;
+    const tableColumns = columns
+      .filter((c) => c.table_name === t.name)
+      .map((c) => ({
+        name: c.column_name,
+        type: c.data_type,
+        notNull: c.is_nullable === "NO",
+        default: c.column_default,
+      }));
+    const tableIndexes = indexes.filter((i) => i.tablename === t.name).map((i) => i.indexname);
     reports.push({
       name: t.name,
       rows,
       rlsEnabled: t.rls_enabled,
       rlsForced: t.rls_forced,
-      columns: columns
-        .filter((c) => c.table_name === t.name)
-        .map((c) => ({
-          name: c.column_name,
-          type: c.data_type,
-          notNull: c.is_nullable === "NO",
-          default: c.column_default,
-        })),
-      indexes: indexes.filter((i) => i.tablename === t.name).map((i) => i.indexname),
+      columns: tableColumns,
+      indexes: tableIndexes,
+      digest: tableDigest(tableColumns, tableIndexes),
     });
   }
 
@@ -118,7 +129,24 @@ export async function inspectSchema(client: pg.Client): Promise<SchemaReport> {
   };
 }
 
-/** Renders a report as the fixed-width text a deployment log should carry. */
+/** The canonical form a table's digest is taken over. Order-independent, so it is comparable. */
+function tableDigest(columns: ColumnReport[], indexes: string[]): string {
+  const canonical = JSON.stringify({
+    columns: [...columns]
+      .map((c) => [c.name, c.type, c.notNull, c.default ?? null])
+      .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
+    indexes: [...indexes].sort(),
+  });
+  return createHash("sha256").update(canonical).digest("hex");
+}
+
+/**
+ * Renders a report as the text a deployment log should carry: one line per table.
+ *
+ * Deliberately compact. An earlier version printed every column of every table and a log rate
+ * limit dropped 367 lines of it, which is worse than useless — the detail that was missing was
+ * exactly the detail being verified. The digest carries the same proof in 16 characters.
+ */
 export function formatSchemaReport(report: SchemaReport): string {
   const out: string[] = [];
   out.push(`Schema report, read as ${report.role}.`);
@@ -126,18 +154,10 @@ export function formatSchemaReport(report: SchemaReport): string {
   for (const m of report.migrations.recent) {
     out.push(`  ${String(m.version).padStart(4, "0")}_${m.name} at ${m.appliedAt}`);
   }
-  out.push("");
-  out.push(`${report.tables.length} tables:`);
+  out.push(`${report.tables.length} tables. name | rows | rls | columns | indexes | digest`);
   for (const t of report.tables) {
-    const rls = t.rlsForced ? "rls forced" : t.rlsEnabled ? "rls enabled, NOT forced" : "no rls";
-    out.push(`  ${t.name} — ${t.rows} rows, ${rls}`);
-    for (const c of t.columns) {
-      const bits = [c.type, c.notNull ? "not null" : "nullable", c.default ? `default ${c.default}` : ""].filter(
-        Boolean,
-      );
-      out.push(`      ${c.name}: ${bits.join(", ")}`);
-    }
-    for (const i of t.indexes) out.push(`      index ${i}`);
+    const rls = t.rlsForced ? "forced" : t.rlsEnabled ? "ON-NOT-FORCED" : "none";
+    out.push(`  ${t.name} | ${t.rows} | ${rls} | ${t.columns.length} | ${t.indexes.length} | ${t.digest.slice(0, 16)}`);
   }
   return out.join("\n");
 }
