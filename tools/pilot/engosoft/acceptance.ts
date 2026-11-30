@@ -264,7 +264,12 @@ async function retrying(call: () => Promise<Response>): Promise<Response> {
   }
 }
 
-async function send(conversationId: string, userId: string, message: Record<string, unknown>) {
+async function send(
+  conversationId: string,
+  userId: string,
+  message: Record<string, unknown>,
+  mode: "customer" | "admin" = "admin",
+) {
   const api = (process.env["ACCEPT_API_URL"] as string).replace(/\/+$/u, "");
   const started = Date.now();
   // One key for every attempt: a retry of a request that did arrive is the same message, not a second.
@@ -277,7 +282,8 @@ async function send(conversationId: string, userId: string, message: Record<stri
         "content-type": "application/json",
         "idempotency-key": key,
       },
-      body: JSON.stringify({ userId, message }),
+      // As the demo page does: customer cases reach the Majed node, internal ones the full agent.
+      body: JSON.stringify({ userId, user: { attributes: { mode } }, message }),
     }),
   );
   let body = (await res.json()) as {
@@ -337,7 +343,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       const message = turn.user
         ? { type: "text", text: turn.user }
         : { type: "postback", value: turn.postback, label: turn.postback };
-      const r = await send(conv, user, message);
+      const r = await send(conv, user, message, c.tags.includes("internal") ? "admin" : "customer");
       latencies.push(r.ms);
       const truth = turn.check?.truth ? await mcpTruth(resolveDates(turn.check.truth)) : undefined;
       const ranking = turn.check?.rank ? await mcpRanking(resolveDates(turn.check.rank)) : undefined;
