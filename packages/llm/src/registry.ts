@@ -25,6 +25,11 @@ export const ModelEntry = z.object({
     temperature: z.boolean().default(true),
     /** False when the provider rejects stop sequences; the Autonomous Node then reads `:::end` from the text. */
     stopSequences: z.boolean().default(true),
+    /**
+     * The reasoning efforts the provider accepts, in its own words and from least to most (ADR-058).
+     * Empty for a model without reasoning; a requested effort is then not sent.
+     */
+    reasoningEfforts: z.array(z.string().min(1)).default([]),
   }),
   /** USD per million tokens; null for self-hosted or unpriced models (cost 0, still metered). */
   prices: z
@@ -83,6 +88,8 @@ export interface TokenUsage {
   cachedInputTokens: number;
   cacheWriteTokens: number;
   outputTokens: number;
+  /** Of `outputTokens`, the hidden reasoning (ADR-058): billed as output, and it delays the first token. */
+  reasoningTokens?: number;
 }
 
 /**

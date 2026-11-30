@@ -108,6 +108,9 @@ export interface LlmCallTrace {
   usage?: { inputTokens: number; cachedInputTokens: number; outputTokens: number };
   costMicroUsd?: number;
   ttftMs?: number;
+  /** ADR-058: the effort asked for and sent, and how many output tokens were hidden reasoning. */
+  reasoning?: { requested: string; sent: string | null };
+  reasoningTokens?: number;
   finishReason: string;
   prompt: Json;
   startedAt: string;
@@ -138,6 +141,8 @@ export interface AutonomyModel {
     messages: { role: "user" | "assistant"; content: string }[];
     stop: string[];
     temperature: number;
+    /** The node's reasoning effort (ADR-058); absent leaves the provider's default. */
+    reasoning?: "none" | "low" | "medium" | "high";
     purpose: "autonomy";
   }): {
     textStream: AsyncIterable<string>;
@@ -147,9 +152,11 @@ export interface AutonomyModel {
       /** The model that answered (a fallback, perhaps) and what it cost, for the trace. */
       model?: string;
       provider?: string;
-      usage?: { inputTokens: number; cachedInputTokens?: number; outputTokens: number };
+      usage?: { inputTokens: number; cachedInputTokens?: number; outputTokens: number; reasoningTokens?: number };
       costMicroUsd?: number;
       ttftMs?: number;
+      /** The effort asked for and the one the model was sent (ADR-058). */
+      reasoning?: { requested: string; sent: string | null };
     }>;
   };
 }
@@ -344,6 +351,7 @@ export function createAutonomy(deps: AutonomyDeps): { step(input: AutonomyStepIn
         messages: prompt.messages,
         stop: [...protocol.stopSequences],
         temperature: node.temperature,
+        ...(node.reasoning ? { reasoning: node.reasoning } : {}),
         purpose: "autonomy",
       });
       const reader = protocol.createReader(contextFromNode(node));
@@ -382,6 +390,8 @@ export function createAutonomy(deps: AutonomyDeps): { step(input: AutonomyStepIn
             : {}),
           ...(answered.costMicroUsd !== undefined ? { costMicroUsd: answered.costMicroUsd } : {}),
           ...(answered.ttftMs !== undefined ? { ttftMs: answered.ttftMs } : {}),
+          ...(answered.reasoning ? { reasoning: answered.reasoning } : {}),
+          ...(answered.usage?.reasoningTokens ? { reasoningTokens: answered.usage.reasoningTokens } : {}),
           finishReason,
           prompt: {
             system: prompt.system,

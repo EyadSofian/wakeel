@@ -718,3 +718,55 @@ describe("the iteration's trace (task 6.9)", () => {
     expect(r.iteration).toMatchObject(expected);
   });
 });
+
+/** ADR-058 §2: the node's reasoning effort reaches the model call, and the trace records what was sent. */
+describe("reasoning effort", () => {
+  const reply = `${M}say text\nتمام\n${M}exit listen\n${M}end`;
+  function withModel(result: Record<string, unknown>) {
+    const requests: Record<string, unknown>[] = [];
+    const autonomy = createAutonomy({
+      model: () => ({
+        stream: (r) => {
+          requests.push(r);
+          return {
+            textStream: (async function* () {
+              yield reply;
+            })(),
+            result: Promise.resolve({ text: reply, finishReason: "stop", ...result }),
+          };
+        },
+      }),
+      code: { run: async () => ({ ok: true, returned: false, patches: {} }) },
+      context: async () => ({ definition, bot: {}, env: {}, transcript: [], now: "2026-11-14T10:00:00.000Z" }),
+    });
+    return { autonomy, requests };
+  }
+  const input = (n: AutonomousNode): AutonomyStepInput => ({
+    node: n,
+    location: { workflowId: definition.manifest.mainWorkflowId, nodeId: n.id },
+    memory: undefined,
+    scopes: { user: {}, conversation: {}, workflow: {}, turn: {} },
+    turnId: "turn_01m7a256m0a13warwhczsjhx9b",
+    stepSeq: 1,
+    idempotencyKey: "turn_x:1",
+    deadline: Date.parse("2026-11-14T10:02:00.000Z"),
+  });
+
+  test("a node's effort is asked for, and the requested and sent values are traced", async () => {
+    const m = withModel({
+      model: "gpt-6.1-sol",
+      reasoning: { requested: "none", sent: "low" },
+      usage: { inputTokens: 10, outputTokens: 30, reasoningTokens: 24 },
+    });
+    const r = await m.autonomy.step(input({ ...node, reasoning: "none" }));
+    expect(m.requests[0]).toMatchObject({ reasoning: "none" });
+    expect(r.iteration?.llm).toMatchObject({ reasoning: { requested: "none", sent: "low" }, reasoningTokens: 24 });
+  });
+
+  test("a node without an effort asks for none, so the provider default stays", async () => {
+    const m = withModel({ model: "gpt-6.1-sol" });
+    const r = await m.autonomy.step(input(node));
+    expect(m.requests[0]).not.toHaveProperty("reasoning");
+    expect(r.iteration?.llm).not.toHaveProperty("reasoning");
+  });
+});

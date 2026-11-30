@@ -57,6 +57,8 @@ export interface IterationStep {
     usage?: { inputTokens: number; cachedInputTokens: number; outputTokens: number };
     costMicroUsd?: number;
     ttftMs?: number;
+    reasoning?: { requested: string; sent: string | null };
+    reasoningTokens?: number;
     finishReason: string;
     prompt: Json;
     startedAt: string;
@@ -435,6 +437,8 @@ export class TraceBuilder {
           costMicroUsd: it.llm.costMicroUsd ?? 0,
         },
         ...(it.llm.ttftMs !== undefined ? { ttftMs: Math.max(0, Math.round(it.llm.ttftMs)) } : {}),
+        ...(it.llm.reasoning ? { reasoning: it.llm.reasoning } : {}),
+        ...(it.llm.reasoningTokens ? { reasoningTokens: it.llm.reasoningTokens } : {}),
         finishReason: it.llm.finishReason,
         attempt: 1,
         prompt: inlinePayload(it.llm.prompt),

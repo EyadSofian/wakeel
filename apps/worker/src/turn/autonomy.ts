@@ -121,6 +121,8 @@ export function autonomyPort(w: AutonomyWiring, turn: AutonomyTurn, code: CodePo
             system: request.system,
             messages: request.messages,
             maxOutputTokens: REWRITE_MAX_OUTPUT_TOKENS,
+            // A short, checked task: the lowest effort the model accepts (ADR-058 §2).
+            reasoning: "none",
             purpose: request.purpose,
             context: callContext,
           });
@@ -319,6 +321,7 @@ export function autonomyPort(w: AutonomyWiring, turn: AutonomyTurn, code: CodePo
             messages: r.messages,
             stop: r.stop,
             temperature: r.temperature,
+            ...(r.reasoning ? { reasoning: r.reasoning } : {}),
             purpose: r.purpose,
             context: {
               workspaceId: turn.workspaceId,
@@ -347,8 +350,10 @@ export function autonomyPort(w: AutonomyWiring, turn: AutonomyTurn, code: CodePo
                 inputTokens: r.usage.inputTokens + (r.usage.cacheWriteTokens ?? 0),
                 cachedInputTokens: r.usage.cachedInputTokens,
                 outputTokens: r.usage.outputTokens,
+                ...(r.usage.reasoningTokens ? { reasoningTokens: r.usage.reasoningTokens } : {}),
               },
               costMicroUsd: r.costMicroUsd,
+              ...(r.reasoning ? { reasoning: r.reasoning } : {}),
             })),
         };
       },

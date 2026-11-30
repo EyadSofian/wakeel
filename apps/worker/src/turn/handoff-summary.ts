@@ -15,6 +15,8 @@ export interface SummaryModel {
     model: string;
     system: string;
     messages: { role: "user" | "assistant"; content: string }[];
+    /** ADR-058; the llm client maps it to what the model accepts. */
+    reasoning?: "none" | "low" | "medium" | "high";
     purpose: string;
     context: {
       workspaceId: string;
@@ -51,6 +53,8 @@ export function modelHandoffSummary(deps: { db: Database; model: SummaryModel; m
       model: deps.modelName ?? modelId(input.model),
       system: SUMMARY_SYSTEM,
       messages,
+      // A short summary the agent reads: the lowest effort the model accepts (ADR-058 §2).
+      reasoning: "none",
       purpose: "handoff_summary",
       context: {
         workspaceId: input.workspaceId,

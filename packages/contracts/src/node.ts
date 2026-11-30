@@ -119,6 +119,12 @@ export const AutonomousNode = z.object({
   allowHandoff: z.boolean().default(false),
   maxIterations: z.number().int().min(1).max(20).default(6),
   temperature: z.number().min(0).max(2).default(0.3),
+  /**
+   * How long a reasoning model thinks before it answers (ADR-058). Unset sends the provider's default,
+   * so published bots do not change. A value the model does not accept is sent as the nearest one it
+   * does; the trace records both.
+   */
+  reasoning: z.enum(["none", "low", "medium", "high"]).optional(),
   /** Message types the model may send. */
   messageTypes: z
     .array(z.enum(["text", "image", "file", "choice", "dropdown", "card", "carousel", "location"]))
