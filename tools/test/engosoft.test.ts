@@ -387,6 +387,21 @@ describe("acceptance: unanswerable questions", () => {
   });
 });
 
+describe("acceptance: customer-only rules", () => {
+  const reply = [
+    {
+      type: "text",
+      text: "أبعد سيلز عن التارجت: Sara، محققة $3,120 من $6,750. الإعلان: https://www.facebook.com/ads/1",
+    },
+  ];
+  test("an internal reply may carry money figures and ad links", () => {
+    expect(checkTurn(reply, undefined, new Map(), undefined, undefined, "internal")).toEqual([]);
+  });
+  test("a customer reply may not", () => {
+    expect(checkTurn(reply, undefined, new Map())).toHaveLength(2);
+  });
+});
+
 describe("acceptance: relative dates", () => {
   // 00:30 Cairo on 30 Nov is still 29 Nov in UTC: "yesterday" is Cairo's.
   const now = new Date("2026-11-29T22:30:00Z");

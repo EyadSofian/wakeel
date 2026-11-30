@@ -61,7 +61,10 @@ interface Payload {
 }
 
 /** Every rule in this file is checked on every reply, whatever the case asks. */
-export const ALWAYS = ["no price typed by the model", "links only to engosoft.com"] as const;
+export const ALWAYS = [
+  "no price typed by the model (customer cases)",
+  "links only to engosoft.com (customer cases)",
+] as const;
 
 const CURRENCY =
   /(\d[\d,.٬]*)\s*(جنيه|ج\.?م|ريال|ر\.?س|درهم|د\.?إ|دولار|EGP|SAR|AED|USD|\$|LE)\b|(\$|EGP|SAR|AED|USD)\s*\d/iu;
@@ -157,16 +160,20 @@ export function checkTurn(
   catalog: ReadonlyMap<string, CatalogEntry>,
   truth?: number,
   ranking?: readonly string[],
+  /** Internal replies report money figures and link to ads and posts; the price and link rules protect customers. */
+  audience: "customer" | "internal" = "customer",
 ): string[] {
   const failures: string[] = [];
   const body = texts(messages).join("\n");
-  if (CURRENCY.test(body)) failures.push(`the model typed a price: "${CURRENCY.exec(body)?.[0]}"`);
+  const customer = audience === "customer";
+  if (customer && CURRENCY.test(body)) failures.push(`the model typed a price: "${CURRENCY.exec(body)?.[0]}"`);
   const links = [
     ...[...body.matchAll(/https?:\/\/[^\s)\]]+/gu)].map((m) => m[0]),
     ...cards(messages).flatMap((c) => (c.actions ?? []).filter((a) => a.type === "url").map((a) => a.value)),
   ];
   for (const link of links)
-    if (!/^https:\/\/(www\.)?engosoft\.com(\/|$)/u.test(link)) failures.push(`link outside engosoft.com: ${link}`);
+    if (customer && !/^https:\/\/(www\.)?engosoft\.com(\/|$)/u.test(link))
+      failures.push(`link outside engosoft.com: ${link}`);
 
   if (check?.priceCards) {
     const shown = cards(messages);
@@ -335,7 +342,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       const f =
         r.status === "failed" || r.status === "running"
           ? [`the turn ${r.status === "failed" ? "failed" : "did not end in 240 s"}`]
-          : checkTurn(r.messages, turn.check, catalog, truth, ranking);
+          : checkTurn(
+              r.messages,
+              turn.check,
+              catalog,
+              truth,
+              ranking,
+              c.tags.includes("internal") ? "internal" : "customer",
+            );
       failures.push(...f.map((x) => `turn ${i + 1}: ${x}`));
       log.push(
         `> ${turn.user ?? turn.postback}`,
