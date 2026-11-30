@@ -15,7 +15,9 @@ export const BRAND = {
     primary: "/brand/wakeelk-logo.png",
     mark: "/brand/wakeelk-mark.png",
     /* Same artwork, re-encoded at display resolution (ADR-066 B1): 44 KB instead of 435 KB. */
-    markSmall: "/brand/wakeelk-mark-320.png",
+    markSmall: "/brand/wakeelk-mark-160.png",
+    /* For displays dense enough to notice; chosen by srcset, not downloaded otherwise. */
+    markSmall2x: "/brand/wakeelk-mark-320.png",
     favicon: "/brand/wakeelk-favicon.png",
   },
   /** Package scope, CLI name and the prefix of public contract names (headers, key prefixes). */

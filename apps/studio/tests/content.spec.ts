@@ -43,12 +43,17 @@ test("the approved brand mark loads and the theme choice survives reload", async
   // 435 KB and far larger than the 44 px it renders at. Same artwork, re-encoded, never redrawn.
   // Two elements carry the mark: the brand panel's, and the one the mobile card shows instead
   // (ADR-066 V8). At this viewport the panel's is the visible one.
-  const mark = page.locator('img.wk-auth-mark[src="/brand/wakeelk-mark-320.png"]');
+  const mark = page.locator('img.wk-auth-mark[src="/brand/wakeelk-mark-160.png"]');
   await expect(mark).toBeVisible();
   // Still proves the file decoded rather than 404ing into a broken image, and that its aspect
   // ratio matches the master's 1000x600.
   const size = await mark.evaluate((img: HTMLImageElement) => ({ w: img.naturalWidth, h: img.naturalHeight }));
-  expect(size).toEqual({ w: 320, h: 192 });
+  // naturalWidth is density-corrected for a sizes-based srcset, so it reports the CSS size rather
+  // than the file that was chosen. What it still proves is that a real file decoded rather than
+  // 404ing, and that it keeps the master’s 1000x600 aspect ratio instead of being squashed.
+  expect(size.w).toBeGreaterThan(0);
+  // One decimal: the density-corrected values are whole pixels, so the ratio carries rounding.
+  expect(size.w / size.h).toBeCloseTo(1000 / 600, 1);
   await page.getByRole("button", { name: "Switch to dark theme" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.reload();

@@ -28,8 +28,10 @@ export function AuthLayout({ heading, subtitle, children }: AuthLayoutProps) {
           <div className="wk-auth-form-top">
             <img
               src={BRAND.logo.markSmall}
-              width={320}
-              height={192}
+              srcSet={`${BRAND.logo.markSmall} 160w, ${BRAND.logo.markSmall2x} 320w`}
+              sizes="64px"
+              width={160}
+              height={96}
               alt=""
               className="wk-auth-card-mark"
               decoding="async"
@@ -77,13 +79,17 @@ function AuthBrandPanel() {
       <div className="wk-auth-brand-scrim" aria-hidden="true" />
       <div className="flex items-center gap-6">
         {/*
-         * The approved mark, unaltered — a resolution derivative of the master, never a redraw
-         * (ADR-066 B1). Width and height are declared so it reserves its box before it loads.
-         */}
+          The approved mark, unaltered — resolution derivatives of the master, never a redraw
+          (ADR-066 B1). Two of them, chosen by the browser: the 14 KB one is enough at 44px on a
+          normal display, and only a dense screen pays for the 44 KB one. Width and height are
+          declared so the box is reserved before either arrives.
+        */}
         <img
           src={BRAND.logo.markSmall}
-          width={320}
-          height={192}
+          srcSet={`${BRAND.logo.markSmall} 160w, ${BRAND.logo.markSmall2x} 320w`}
+          sizes="88px"
+          width={160}
+          height={96}
           alt=""
           className="wk-auth-mark"
           decoding="async"
