@@ -8,7 +8,8 @@ import { openNewBot } from "./helpers";
  * fixtures render as sent, and Run from here starts at the chosen node. Runs against the real api
  * and turn worker (`node apps/worker/src/main.ts`) with no model calls.
  */
-const ORIGIN = "http://127.0.0.1:5173";
+/* The origin the api trusts; see connections.e2e.ts. Must match where the Studio is served. */
+const ORIGIN = process.env["E2E_STUDIO_URL"] ?? "http://127.0.0.1:5173";
 const id = (prefix: string) => `${prefix}_${randomBytes(8).toString("base64url").replace(/[-_]/g, "x").slice(0, 10)}`;
 
 /** Start → Greet (a choice: track or other) → Track | Other, written through the api. */

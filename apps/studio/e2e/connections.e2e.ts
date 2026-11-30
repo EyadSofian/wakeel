@@ -11,7 +11,13 @@ import { openNewBot } from "./helpers";
  * event. Runs against the real api and turn worker. Webhooks reach the local receiver through the
  * test-only egress stand-in (ADR-030 §5): the api and the worker run with EGRESS_URL pointing at it.
  */
-const ORIGIN = "http://127.0.0.1:5173";
+/*
+ * The origin the api is told to trust. It has to match the one the Studio is actually served from,
+ * because a mutating request carrying any other Origin is refused with csrf_failed - correctly.
+ * Read from the same variable the Playwright config uses, so the suite works on whichever port the
+ * run chose rather than only the default.
+ */
+const ORIGIN = process.env["E2E_STUDIO_URL"] ?? "http://127.0.0.1:5173";
 const RECEIVER = "http://127.0.0.1:4497";
 const env = Object.fromEntries(
   readFileSync(fileURLToPath(new URL("../../../.env", import.meta.url)), "utf8")
