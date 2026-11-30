@@ -166,6 +166,8 @@ export function checkTurn(
   const failures: string[] = [];
   const body = texts(messages).join("\n");
   const customer = audience === "customer";
+  // A turn that produced nothing passed every "must not say" check on 30 Nov; it is a failure.
+  if (texts(messages).join("").trim() === "" && !messages.some((m) => m.type !== "text")) return ["no reply"];
   if (customer && CURRENCY.test(body)) failures.push(`the model typed a price: "${CURRENCY.exec(body)?.[0]}"`);
   const links = [
     ...[...body.matchAll(/https?:\/\/[^\s)\]]+/gu)].map((m) => m[0]),
@@ -288,7 +290,7 @@ async function send(conversationId: string, userId: string, message: Record<stri
   if (!res.ok && res.status !== 202) throw new Error(`Bridge ${res.status}: ${body.code ?? ""} ${body.title ?? ""}`);
   // A turn longer than the Bridge's 55 s hold is followed to its end, as the demo page does, so a slow
   // answer is measured and checked instead of counted as a timeout.
-  while (body.status === "running" && body.turnId && Date.now() - started < 240_000) {
+  while ((body.status === "running" || body.status === "queued") && body.turnId && Date.now() - started < 240_000) {
     await new Promise((r) => setTimeout(r, 2_000));
     // A poll that cannot connect is asked again on the next tick, as the demo page does.
     const turn = await fetch(`${api}/v1/bridge/turns/${body.turnId}`, {

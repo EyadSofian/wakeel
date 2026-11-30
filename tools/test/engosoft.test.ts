@@ -387,6 +387,12 @@ describe("acceptance: unanswerable questions", () => {
   });
 });
 
+describe("acceptance: an empty reply", () => {
+  test("is a failure even when the only checks are things the reply must not say", () => {
+    expect(checkTurn([], { notContains: ["تعذّر"] }, new Map(), undefined, undefined, "internal")).toEqual(["no reply"]);
+  });
+});
+
 describe("acceptance: customer-only rules", () => {
   const reply = [
     {
