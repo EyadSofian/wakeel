@@ -11,6 +11,7 @@ None. Concepts studied in other projects (research report §5) were reimplemente
 | Asset | Licence | Source | Used for |
 |---|---|---|---|
 | IBM Plex Sans, IBM Plex Sans Arabic, IBM Plex Mono (weights 400, 500, 600) | SIL Open Font License 1.1 | https://github.com/IBM/plex, packaged by @fontsource | Studio type (design system §2.2) |
+| Almarai (weights 400, 700, 800), Plus Jakarta Sans (weights 400, 500, 600) | SIL Open Font License 1.1 | https://fonts.google.com/specimen/Almarai, https://github.com/tokotype/PlusJakartaSans, packaged by @fontsource | Engosoft's brand type on the demo chat page |
 | Lucide icons | ISC | https://lucide.dev | Studio icons (design system §2.3) |
 
 ## Development infrastructure (not distributed)
@@ -25,7 +26,7 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 
 <!-- BEGIN GENERATED: pnpm licences --write -->
 
-465 packages installed by `pnpm install` (runtime and development), not counting platform builds.
+467 packages installed by `pnpm install` (runtime and development), not counting platform builds.
 
 ### MIT (319)
 
@@ -500,11 +501,13 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - package-json-from-dist 1.0.1
 - path-scurry 1.11.1
 
-### OFL-1.1 (3)
+### OFL-1.1 (5)
 
+- @fontsource/almarai 5.3.0 — https://fontsource.org/fonts/almarai
 - @fontsource/ibm-plex-mono 5.3.0 — https://fontsource.org/fonts/ibm-plex-mono
 - @fontsource/ibm-plex-sans 5.3.0 — https://fontsource.org/fonts/ibm-plex-sans
 - @fontsource/ibm-plex-sans-arabic 5.3.0 — https://fontsource.org/fonts/ibm-plex-sans-arabic
+- @fontsource/plus-jakarta-sans 5.3.0 — https://fontsource.org/fonts/plus-jakarta-sans
 
 ### Unlicense (2)
 

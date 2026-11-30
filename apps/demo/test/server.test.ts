@@ -15,7 +15,7 @@ const config: DemoConfig = {
   apiUrl: "http://bridge.test",
   bridgeKey: "wk_bridge_secret",
   pathToken: TOKEN,
-  title: "وكيل <إنجوسوفت>",
+  title: "ماجد <إنجوسوفت>",
   host: "127.0.0.1",
   port: 0,
   perMinute: 2,
@@ -82,7 +82,7 @@ describe("the secret path", () => {
     expect(redirect.status).toBe(308);
     expect(redirect.headers.get("location")).toBe(`/try/${TOKEN}/`);
     const page = await fetch(`${base}/try/${TOKEN}/`);
-    expect(await page.text()).toBe("<title>وكيل &#60;إنجوسوفت&#62;</title>");
+    expect(await page.text()).toBe("<title>ماجد &#60;إنجوسوفت&#62;</title>");
     for (const [name, value] of Object.entries(SECURITY_HEADERS)) expect(page.headers.get(name)).toBe(value);
     expect((await fetch(`${base}/try/${TOKEN}/assets/app.js`)).headers.get("content-type")).toContain("javascript");
     // Browsers and URL parsers resolve "/../" before the request; an encoded slash must not escape assets/.

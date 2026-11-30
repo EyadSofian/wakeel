@@ -571,10 +571,13 @@ function CardButton({
   onAction: ((a: BubbleAction) => void) | undefined;
   primary?: boolean;
 }) {
+  const chat = useContext(Look) === "chat";
   const look = primary
     ? "bg-accent text-on-accent hover:bg-accent-hover"
     : "border border-hairline bg-surface text-primary hover:bg-subtle";
-  const base = `flex h-control-lg items-center justify-center gap-2 rounded-lg px-5 text-body font-semibold wk-press ${look}`;
+  // The chat's buttons are phone-sized; the Studio emulator keeps its compact ones.
+  const size = chat ? "h-control-lg rounded-lg font-semibold" : "h-control rounded-full font-medium";
+  const base = `flex items-center justify-center gap-2 px-5 text-body wk-press ${size} ${look}`;
   if (a.type === "url")
     return (
       <a href={a.value} target="_blank" rel="noopener noreferrer nofollow" className={base}>

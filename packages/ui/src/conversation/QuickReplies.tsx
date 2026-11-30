@@ -40,12 +40,15 @@ export function QuickReplies({
           disabled={!usable}
           aria-pressed={picked === undefined ? undefined : picked === o.value}
           onClick={() => onPick?.(o)}
-          className={`inline-flex items-center gap-2 rounded-full ${
-            picked === o.value ? "disabled:border-accent disabled:bg-accent disabled:text-on-accent" : ""
-          } border border-accent-border px-5 font-medium text-accent-text transition-colors focus-visible:outline-2 focus-visible:outline-accent disabled:border-hairline disabled:text-tertiary ${
-            size === "lg"
-              ? "h-control-lg bg-accent-subtle text-body wk-press hover:border-accent hover:bg-surface disabled:bg-surface"
-              : "h-control-sm bg-surface text-small hover:bg-accent-subtle disabled:hover:bg-surface"
+          className={`inline-flex items-center gap-2 rounded-full border px-5 font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent ${
+            size === "lg" ? "h-control-lg text-body wk-press" : "h-control-sm text-small"
+          } ${
+            // The picked option stays filled once the others are history; the rest turn grey.
+            picked === o.value
+              ? "border-accent bg-accent text-on-accent"
+              : size === "lg"
+                ? "border-accent-border bg-accent-subtle text-accent-text hover:border-accent hover:bg-surface disabled:border-hairline disabled:bg-surface disabled:text-tertiary"
+                : "border-accent-border bg-surface text-accent-text hover:bg-accent-subtle disabled:border-hairline disabled:text-tertiary disabled:hover:bg-surface"
           }`}
         >
           {picked === o.value ? (

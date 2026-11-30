@@ -9,7 +9,7 @@ const Env = z.object({
   DEMO_BRIDGE_KEY: z.string().startsWith("wk_bridge_", "must be a bridge key (wk_bridge_…)"),
   /** The secret path segment: /try/<token>. The only gate, so it must be long and random. */
   DEMO_PATH_TOKEN: z.string().regex(/^[A-Za-z0-9_-]{24,128}$/u, "must be 24–128 letters, digits, - or _"),
-  DEMO_TITLE: z.string().min(1).max(80).default("وكيل"),
+  DEMO_TITLE: z.string().min(1).max(80).default("إنجوسوفت"),
   DEMO_HOST: z.string().default("127.0.0.1"),
   PORT: z.coerce.number().int().min(1).max(65_535).default(4700),
   /** Per visitor address. */

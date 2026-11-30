@@ -14,6 +14,7 @@ import {
   userPostback,
 } from "@wakeel/ui";
 import {
+  ArrowLeftRight,
   ArrowUp,
   ArrowUpLeft,
   Bot,
@@ -34,7 +35,7 @@ import {
 } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { DemoProblem, followTurn, type Outgoing, sendMessage } from "./api";
-import markUrl from "./assets/wakeelk-mark.png";
+import majedUrl from "./assets/majed-avatar.png";
 import { clearHistory, loadHistory, saveHistory } from "./history";
 
 const STORAGE_KEY = "wakeel-demo-ids";
@@ -59,8 +60,14 @@ const quoteFor = (quoted: string, text: string) => `↩️ ردًا على: «${
 const QUOTE_CHARS = 280;
 /** An answer this long gets its own copy and reply, even in the middle of a run. */
 const LONG_ANSWER = 240;
-/** The platform's own name under the message box (brand identity, ADR-054). */
-const POWERED_BY = "يعمل بواسطة وكيلك";
+/** Who the team talks to: Engosoft's own assistant, under Engosoft's name only. */
+const TEAM = "مساعد فريق إنجوسوفت";
+/** The tab's name, so a shared link reads as Engosoft's and Majed's. */
+const PAGE_TITLE: Record<Mode | "none", string> = {
+  customer: "ماجد · مستشار إنجوسوفت التعليمي",
+  admin: `${TEAM}`,
+  none: "إنجوسوفت",
+};
 const SLOW_TURN = {
   title: "تأخر الرد أكثر من المعتاد",
   fix: "أعد إرسال رسالتك، أو ابدأ محادثة جديدة.",
@@ -138,7 +145,7 @@ const isBot = (e: TranscriptEntry | undefined) =>
  * The demo chat (ADR-061): one conversation with the published bot, for customers on a phone first.
  * The bot's answers run the full width of the column; a reload shows the same conversation.
  */
-export function App({ title }: { title: string }) {
+export function App() {
   const [ids, setIds] = useState(loadIds);
   const [transcript, setTranscript] = useState<Transcript>(() => loadHistory(storage(), ids.conversationId));
   const busy = useRef(false);
@@ -212,8 +219,11 @@ export function App({ title }: { title: string }) {
     setReplyTo(undefined);
     void run({ type: "text", text: quoted ? quoteFor(quoted, text) : text });
   };
-  const shownTitle = ids.mode === "customer" ? MAJED : title;
-  const botName = ids.mode === "customer" ? MAJED : "المساعد";
+  const shownTitle = ids.mode === "admin" ? TEAM : MAJED;
+  useEffect(() => {
+    document.title = PAGE_TITLE[ids.mode ?? "none"];
+  }, [ids.mode]);
+  const botName = ids.mode === "admin" ? "المساعد" : MAJED;
   const retry = last.current ? () => void run(last.current as Outgoing, false) : undefined;
 
   const send = (action: Parameters<NonNullable<Parameters<typeof MessageBubble>[0]["onAction"]>>[0]) =>
@@ -252,7 +262,7 @@ export function App({ title }: { title: string }) {
         key: entry.key,
         side,
         node: isBot(entry) ? (
-          <BotTurn first={!isBot(before)} name={botName}>
+          <BotTurn first={!isBot(before)} name={botName} mode={ids.mode}>
             {node}
           </BotTurn>
         ) : (
@@ -264,49 +274,30 @@ export function App({ title }: { title: string }) {
   const waiting = transcript.running && !answered(transcript.items);
 
   return (
-    <div className="demo-chat flex h-full flex-col bg-surface">
+    <div className="demo-chat flex h-full flex-col bg-canvas">
       <header className="demo-safe-top shrink-0 border-b border-hairline bg-surface">
-        <div className="mx-auto flex max-w-chat-column items-center gap-4 px-6 py-4">
-          <Avatar />
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <h1 dir="auto" className="truncate text-title text-primary">
+        <div className="mx-auto flex max-w-chat-column items-center gap-3 px-4 py-3 sm:px-6">
+          <Avatar mode={ids.mode} size="md" online />
+          <div className="flex min-w-0 flex-1 flex-col">
+            <h1 dir="auto" className="truncate text-title font-semibold text-primary">
               {shownTitle}
             </h1>
-            <p className="flex items-center gap-2 text-small text-secondary">
-              <span className="size-status-dot shrink-0 rounded-full bg-success" aria-hidden="true" />
+            <p className="truncate text-small text-secondary">
               {transcript.running
                 ? "يكتب الآن…"
                 : ids.mode === "admin"
-                  ? "وضع فريق إنجوسوفت"
-                  : ids.mode === "customer"
-                    ? "مستشار الكورسات"
-                    : "متاح الآن"}
+                  ? "الأرقام والإعلانات والمبيعات"
+                  : "مستشار تعليمي · إنجوسوفت"}
             </p>
           </div>
           {ids.mode ? (
-            <button
-              type="button"
-              onClick={() => chooseMode(undefined)}
-              disabled={transcript.running}
-              aria-label="تغيير الوضع"
-              title="تغيير الوضع"
-              className="inline-flex h-control shrink-0 items-center justify-center gap-2 rounded-full border border-hairline bg-surface px-3 text-small font-medium text-primary wk-press hover:bg-subtle disabled:text-tertiary"
-            >
-              <UserRound className="size-icon" strokeWidth={1.75} aria-hidden="true" />
-              <span className="demo-wide-only">تغيير الوضع</span>
-            </button>
+            <HeaderButton onClick={() => chooseMode(undefined)} disabled={transcript.running} label="تغيير الوضع">
+              <ArrowLeftRight className="size-icon-lg" strokeWidth={1.75} aria-hidden="true" />
+            </HeaderButton>
           ) : null}
-          <button
-            type="button"
-            onClick={restart}
-            disabled={transcript.running}
-            aria-label="محادثة جديدة"
-            title="محادثة جديدة"
-            className="inline-flex h-control shrink-0 items-center justify-center gap-2 rounded-full border border-hairline bg-surface px-3 text-small font-medium text-primary wk-press hover:bg-subtle disabled:text-tertiary"
-          >
-            <SquarePen className="size-icon" strokeWidth={1.75} aria-hidden="true" />
-            <span className="demo-wide-only">محادثة جديدة</span>
-          </button>
+          <HeaderButton onClick={restart} disabled={transcript.running} label="محادثة جديدة">
+            <SquarePen className="size-icon-lg" strokeWidth={1.75} aria-hidden="true" />
+          </HeaderButton>
         </div>
       </header>
       <main className="mx-auto flex min-h-0 w-full max-w-chat-column flex-1 flex-col">
@@ -316,7 +307,11 @@ export function App({ title }: { title: string }) {
           items={items}
           footer={
             waiting ? (
-              <BotTurn first={!isBot(shownBefore(transcript.items, transcript.items.length))} name={botName}>
+              <BotTurn
+                first={!isBot(shownBefore(transcript.items, transcript.items.length))}
+                name={botName}
+                mode={ids.mode}
+              >
                 <TypingIndicator label="يكتب…" />
               </BotTurn>
             ) : null
@@ -342,25 +337,86 @@ export function App({ title }: { title: string }) {
   );
 }
 
-function Avatar({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
-  const box = { sm: "size-tile-sm", md: "size-control-lg", lg: "size-tile-lg" }[size];
+/** A header button: an icon on a phone, the icon and its words on a wider screen. */
+function HeaderButton({
+  onClick,
+  disabled,
+  label,
+  children,
+}: {
+  onClick: () => void;
+  disabled: boolean;
+  label: string;
+  children: ReactNode;
+}) {
   return (
-    <span
-      aria-hidden="true"
-      className={`flex shrink-0 items-center justify-center rounded-full border border-hairline bg-surface p-1 ${box}`}
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      title={label}
+      className="inline-flex h-control-lg min-w-control-lg shrink-0 items-center justify-center gap-2 rounded-full px-3 text-body font-medium text-secondary wk-press hover:bg-subtle hover:text-primary disabled:text-tertiary"
     >
-      <img src={markUrl} alt="" className="h-full w-full object-contain" />
+      {children}
+      <span className="demo-wide-only">{label}</span>
+    </button>
+  );
+}
+
+/**
+ * Who answers: Majed's portrait for customers, a chart tile for the team. `online` adds the green
+ * dot of a colleague who is there now.
+ */
+function Avatar({
+  mode,
+  size,
+  online = false,
+}: {
+  mode: Mode | undefined;
+  size: "sm" | "md" | "xl";
+  online?: boolean;
+}) {
+  const box = { sm: "size-tile", md: "size-avatar", xl: "size-avatar-xl" }[size];
+  return (
+    <span aria-hidden="true" className={`relative flex shrink-0 ${box}`}>
+      {mode === "admin" ? (
+        <span className="flex size-full items-center justify-center rounded-full bg-accent text-on-accent">
+          <ChartColumn className={size === "xl" ? "size-icon-lg" : "size-icon"} strokeWidth={1.75} />
+        </span>
+      ) : (
+        <img
+          src={majedUrl}
+          alt=""
+          className={`size-full rounded-full border border-hairline bg-accent-subtle object-cover object-top ${
+            size === "xl" ? "border-4 border-surface outline-2 outline-accent-border" : ""
+          }`}
+        />
+      )}
+      {online ? (
+        <span className="absolute bottom-0 end-0 size-3 rounded-full border-2 border-surface bg-success" />
+      ) : null}
     </span>
   );
 }
 
 /** A run of bot output: the first item names the assistant; the answers take the whole column. */
-function BotTurn({ first, name, children }: { first: boolean; name: string; children: ReactNode }) {
+function BotTurn({
+  first,
+  name,
+  mode,
+  children,
+}: {
+  first: boolean;
+  name: string;
+  mode: Mode | undefined;
+  children: ReactNode;
+}) {
   return (
     <div className="flex flex-col gap-3">
       {first ? (
-        <span className="flex items-center gap-3 text-small font-semibold text-primary">
-          <Avatar size="sm" />
+        <span className="flex items-center gap-2 text-small font-semibold text-primary">
+          <Avatar mode={mode} size="sm" />
           {name}
         </span>
       ) : null}
@@ -375,37 +431,35 @@ function ModePicker({ onPick }: { onPick: (mode: Mode) => void }) {
     <button
       type="button"
       onClick={() => onPick(mode)}
-      className="flex w-full items-center gap-4 rounded-lg border border-hairline bg-surface px-5 py-5 text-start wk-press hover:border-accent-border hover:bg-subtle"
+      className="flex w-full items-center gap-4 rounded-xl border border-hairline bg-surface px-5 py-5 text-start wk-press hover:border-accent-border"
     >
-      <span className="flex size-tile-lg shrink-0 items-center justify-center rounded-md bg-accent-subtle text-accent-text">
-        {icon}
-      </span>
+      {icon}
       <span className="flex flex-1 flex-col gap-1">
-        <span className="text-content font-medium text-primary">{heading}</span>
+        <span className="text-content font-semibold text-primary">{heading}</span>
         <span className="text-small text-secondary">{body}</span>
       </span>
-      <ArrowUpLeft className="size-icon-sm shrink-0 text-tertiary" strokeWidth={1.75} aria-hidden="true" />
+      <ArrowUpLeft className="size-icon shrink-0 text-accent-text" strokeWidth={1.75} aria-hidden="true" />
     </button>
   );
   return (
-    <div className="flex flex-col gap-8 px-2 py-8">
+    <div className="flex flex-col gap-8 px-2 py-10">
       <div className="flex flex-col items-center gap-5 text-center">
-        <img src={markUrl} alt="" aria-hidden="true" className="size-rail object-contain" />
+        <Avatar mode="customer" size="xl" />
         <div className="flex flex-col gap-2">
-          <p className="text-heading text-primary">أهلاً بيك</p>
+          <p className="text-heading font-semibold text-primary">أهلاً بيك في إنجوسوفت</p>
           <p className="text-content text-secondary">اختار هتتكلم بصفتك إيه.</p>
         </div>
       </div>
       <div className="flex flex-col gap-3">
         {choice(
           "customer",
-          <UserRound className="size-icon-lg" strokeWidth={1.75} aria-hidden="true" />,
+          <Avatar mode="customer" size="md" />,
           "أنا عميل",
           "اسأل ماجد عن الكورسات والمسارات والباقات والأسعار.",
         )}
         {choice(
           "admin",
-          <ChartColumn className="size-icon-lg" strokeWidth={1.75} aria-hidden="true" />,
+          <Avatar mode="admin" size="md" />,
           "فريق إنجوسوفت",
           "الأرقام والإعلانات والمبيعات والفريق من داخل الداشبورد.",
         )}
@@ -416,37 +470,36 @@ function ModePicker({ onPick }: { onPick: (mode: Mode) => void }) {
 
 function Welcome({ title, mode, onPick }: { title: string; mode: Mode; onPick: (text: string) => void }) {
   return (
-    <div className="flex flex-col gap-8 px-2 py-8">
+    <div className="flex flex-col gap-8 px-2 py-10">
       <div className="flex flex-col items-center gap-5 text-center">
-        <img src={markUrl} alt="" aria-hidden="true" className="size-rail object-contain" />
+        <Avatar mode={mode} size="xl" />
         <div className="flex flex-col gap-2">
-          <p dir="auto" className="text-heading text-primary">
-            أهلاً، أنا {title}
+          <p dir="auto" className="text-heading font-semibold text-primary">
+            {mode === "customer" ? `أهلاً، أنا ${title}` : title}
           </p>
-          <p className="text-content text-secondary">
+          <p className="mx-auto max-w-picker text-content text-secondary">
             {mode === "customer"
-              ? "أساعدك توصل للكورس المناسب ليك: المجالات والمسارات والباقات والأسعار."
+              ? "مستشارك التعليمي في إنجوسوفت. أساعدك توصل للكورس أو المسار المناسب ليك، بأسعاره وأقرب دفعاته."
               : "اسأل عن الإيراد والصرف والإعلانات والليدز والسيلز، وهديك الأرقام واقتراحاتي."}
           </p>
         </div>
       </div>
       <div className="flex flex-col gap-3">
-        <p className="text-small font-medium text-tertiary">جرّب أن تسأل</p>
-        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <p className="text-small font-semibold text-secondary">ابدأ بسؤال</p>
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           {SUGGESTIONS[mode].map(({ text, icon: Icon }) => (
             <li key={text} className="flex">
               <button
                 type="button"
                 onClick={() => onPick(text)}
-                className="flex min-h-control-lg w-full items-center gap-4 rounded-lg border border-hairline bg-surface px-4 py-4 text-start text-content text-primary wk-press hover:border-accent-border hover:bg-subtle"
+                className="flex w-full items-center gap-3 rounded-xl border border-hairline bg-surface p-4 text-start text-body text-primary wk-press hover:border-accent-border sm:flex-col sm:items-start"
               >
-                <span className="flex size-tile shrink-0 items-center justify-center rounded-md bg-accent-subtle text-accent-text">
+                <span className="flex size-tile shrink-0 items-center justify-center rounded-lg bg-accent-subtle text-accent-text">
                   <Icon className="size-icon" strokeWidth={1.75} aria-hidden="true" />
                 </span>
-                <span dir="auto" className="flex-1">
+                <span dir="auto" className="flex-1 font-medium">
                   {text}
                 </span>
-                <ArrowUpLeft className="size-icon-sm shrink-0 text-tertiary" strokeWidth={1.75} aria-hidden="true" />
               </button>
             </li>
           ))}
@@ -491,7 +544,7 @@ function ChatComposer({
     }
   };
   return (
-    <form onSubmit={onSubmit} className="demo-safe-bottom shrink-0 border-t border-hairline bg-surface px-5 pt-4">
+    <form onSubmit={onSubmit} className="demo-safe-bottom shrink-0 bg-canvas px-4 pt-2 sm:px-6">
       {replyTo ? (
         <div className="mx-auto mb-2 flex max-w-chat-column items-start gap-3 rounded-lg border border-hairline bg-subtle px-4 py-2">
           <Reply className="mt-1 size-icon-sm shrink-0 text-accent-text" strokeWidth={1.75} aria-hidden="true" />
@@ -509,7 +562,7 @@ function ChatComposer({
           </button>
         </div>
       ) : null}
-      <div className="mx-auto flex max-w-chat-column items-end gap-3 rounded-xl border border-hairline bg-subtle p-2 focus-within:border-accent-border focus-within:bg-surface">
+      <div className="mx-auto flex max-w-chat-column items-end gap-2 rounded-xl border border-hairline bg-surface p-2 focus-within:border-accent">
         <textarea
           ref={ref}
           aria-label="رسالة إلى المساعد"
@@ -532,12 +585,8 @@ function ChatComposer({
           <ArrowUp className="size-icon" strokeWidth={2} aria-hidden="true" />
         </button>
       </div>
-      <p className="mx-auto flex max-w-chat-column flex-wrap items-center justify-center gap-x-3 gap-y-1 py-3 text-center text-micro text-tertiary">
-        <span>قد يخطئ المساعد أحيانًا، فتحقّق من المعلومات المهمة.</span>
-        <span className="inline-flex items-center gap-1">
-          <img src={markUrl} alt="" aria-hidden="true" className="size-icon-sm object-contain" />
-          {POWERED_BY}
-        </span>
+      <p className="mx-auto max-w-chat-column py-2 text-center text-micro text-tertiary">
+        قد يخطئ المساعد أحيانًا، فتحقّق من المعلومات المهمة.
       </p>
     </form>
   );
