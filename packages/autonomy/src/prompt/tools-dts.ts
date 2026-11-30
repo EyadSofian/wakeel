@@ -8,20 +8,37 @@ import { oneLine, schemaToTs, variableTypeToTs } from "./schema-ts";
 export function toolsDts(node: AutonomousNode, definition: BotDefinition): string {
   if (node.tools.length === 0) return "declare const tools: {};";
   const members = node.tools.map((t) => member(t, definition)).join("\n\n");
-  return `declare const tools: {\n${members}\n};`;
+  const declared = `declare const tools: {\n${members}\n};`;
+  return node.tools.some((t) => t.type === "table") ? `${WHERE_TYPE}\n\n${declared}` : declared;
 }
+
+/**
+ * The row filter grammar (04-contracts/table.ts `RowFilter`) as a type. `Record<string, unknown>`
+ * let the model write `{ code: "861" }`, which the table refuses, and the retry cost an iteration.
+ */
+const WHERE_TYPE = [
+  "/**",
+  " * A row filter. Each column takes an object with exactly one operator, never a bare value.",
+  ' * Example: { code: { eq: "861" } }, or { and: [{ kind: { eq: "course" } }, { nameEn: { contains: "PMP" } }] }.',
+  " */",
+  "type Where =",
+  "  | { [column: string]: { eq?: unknown; ne?: unknown; gt?: unknown; gte?: unknown; lt?: unknown; lte?: unknown; in?: unknown[]; contains?: string; startsWith?: string; isNull?: boolean } }",
+  "  | { and: Where[] }",
+  "  | { or: Where[] }",
+  "  | { not: Where };",
+].join("\n");
 
 function doc(lines: string[]): string {
   return lines.length === 1 ? `  /** ${lines[0]} */` : `  /**\n${lines.map((l) => `   * ${l}`).join("\n")}\n   */`;
 }
 
 const tableMethods: Record<TableOperation, string> = {
-  find: "find(args: { where?: Record<string, unknown>; search?: string; sort?: { column: string; direction?: 'asc' | 'desc' }[]; limit?: number }): Promise<Record<string, unknown>[]>;",
-  get: "get(args: { where: Record<string, unknown> }): Promise<Record<string, unknown> | null>;",
+  find: "find(args: { where?: Where; search?: string; sort?: { column: string; direction?: 'asc' | 'desc' }[]; limit?: number }): Promise<Record<string, unknown>[]>;",
+  get: "get(args: { where: Where }): Promise<Record<string, unknown> | null>;",
   insert: "insert(args: { values: Record<string, unknown> }): Promise<Record<string, unknown>>;",
-  update: "update(args: { where: Record<string, unknown>; values: Record<string, unknown> }): Promise<number>;",
+  update: "update(args: { where: Where; values: Record<string, unknown> }): Promise<number>;",
   upsert: "upsert(args: { values: Record<string, unknown>; on: string }): Promise<Record<string, unknown>>;",
-  delete: "delete(args: { where: Record<string, unknown> }): Promise<number>;",
+  delete: "delete(args: { where: Where }): Promise<number>;",
 };
 
 function member(tool: Tool, definition: BotDefinition): string {

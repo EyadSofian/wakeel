@@ -37,3 +37,19 @@ test("rejects unknown columns, type mismatches and empty expressions", () => {
     expect(() => compileRowFilter([column], value)).toThrow();
   }
 });
+
+test("says which column and which operator shape went wrong, so a model can fix its query", () => {
+  const detail = (value: unknown) => {
+    try {
+      compileRowFilter([column], value);
+    } catch (error) {
+      return (error as { detail?: string }).detail;
+    }
+    return undefined;
+  };
+  // The shorthand a model writes first: a bare value instead of an operator object.
+  expect(detail({ order: "861" })).toBe(
+    "Write order as { order: { eq: value } }: one operator per column, one of eq, ne, gt, gte, lt, lte, in, contains, startsWith, isNull.",
+  );
+  expect(detail({ code: { eq: "861" } })).toBe('"code" is not a column of this table. Columns: order.');
+});
