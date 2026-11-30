@@ -341,6 +341,27 @@
   opacity: 0.5;
 }
 
+/*
+ * A single-colour provider mark, drawn through a mask so the shape comes from the official file
+ * and only the colour changes with the theme. An <img> cannot do this: the Studio has its own
+ * theme toggle, so the page, not the viewer's system, decides which colour is legible. GitHub's
+ * guidance permits white and black and asks for the highest-contrast option, which is what the
+ * token resolves to on each theme.
+ */
+.wk-auth-provider-mark {
+  display: block;
+  width: var(--size-icon-lg);
+  height: var(--size-icon-lg);
+  background-color: var(--auth-provider-mark);
+  mask-repeat: no-repeat;
+  mask-position: center;
+  mask-size: contain;
+}
+
+.wk-auth-provider-mark[data-provider="github"] {
+  mask-image: url("/auth/github-mark.svg");
+}
+
 /* ---- field states (VR-05) ---- */
 
 /*

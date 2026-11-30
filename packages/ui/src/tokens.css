@@ -230,6 +230,8 @@
   /* ADR-066 authentication surfaces. The scrim is a legibility layer over the brand artwork,
      not decoration: WCAG 2.2 contrast on the brand panel depends on it. */
   --auth-page-veil: oklch(0.97 0.005 220 / 0.22);
+  /* GitHub permits its mark in white or black; this is the higher-contrast one per theme. */
+  --auth-provider-mark: #000000;
   --auth-brand-scrim: linear-gradient(
     to bottom,
     oklch(0.22 0.045 210 / 0.8) 0%,
@@ -349,6 +351,7 @@
     --run-sweep: var(--brand-turquoise);
     /* ADR-066 authentication surfaces, dark. */
     --auth-page-veil: oklch(0.17 0.02 215 / 0.2);
+    --auth-provider-mark: var(--neutral-white);
     --auth-brand-scrim: linear-gradient(
       to bottom,
       oklch(0.16 0.04 210 / 0.84) 0%,
@@ -421,6 +424,7 @@
   --run-sweep: var(--brand-turquoise);
   /* ADR-066 authentication surfaces, dark. */
   --auth-page-veil: oklch(0.17 0.02 215 / 0.2);
+  --auth-provider-mark: var(--neutral-white);
   --auth-brand-scrim: linear-gradient(
     to bottom,
     oklch(0.16 0.04 210 / 0.84) 0%,

@@ -12,10 +12,17 @@ import { useT } from "../../i18n";
  *
  * The marks are files, not drawn here: a provider's logo is theirs, and an approximation of it is
  * both wrong and a trademark problem.
+ *
+ * `tint` says whether the mark is drawn in one colour taken from the theme. Google's G is
+ * multicolour and must be shown exactly as supplied, so it is an image. GitHub's mark is a single
+ * shape, and GitHub's brand guidance lists white and black as permitted colours and asks for the
+ * highest-contrast option — a black mark on the dark theme's surface would be close to invisible,
+ * which that same guidance rules out. A tinted mark is drawn through a CSS mask, so the shape is
+ * still the official file and only the permitted colour changes.
  */
-const MARKS: Record<string, { src: string; label: string }> = {
-  google: { src: "/auth/google-g.svg", label: "Google" },
-  github: { src: "/auth/github-mark.svg", label: "GitHub" },
+const MARKS: Record<string, { src: string; label: string; tint: boolean }> = {
+  google: { src: "/auth/google-g.svg", label: "Google", tint: false },
+  github: { src: "/auth/github-mark.svg", label: "GitHub", tint: true },
 };
 
 export function SocialProviders() {
@@ -46,7 +53,11 @@ export function SocialProviders() {
               disabled={start.isPending}
               onClick={() => start.mutate(provider)}
             >
-              <img src={mark.src} alt="" width={20} height={20} aria-hidden="true" />
+              {mark.tint ? (
+                <span className="wk-auth-provider-mark" data-provider={provider} aria-hidden="true" />
+              ) : (
+                <img src={mark.src} alt="" width={20} height={20} aria-hidden="true" />
+              )}
             </button>
           );
         })}

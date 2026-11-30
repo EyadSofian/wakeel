@@ -12,6 +12,7 @@ None. Concepts studied in other projects (research report §5) were reimplemente
 |---|---|---|---|
 | IBM Plex Sans, IBM Plex Sans Arabic, IBM Plex Mono (weights 400, 500, 600) | SIL Open Font License 1.1 | https://github.com/IBM/plex, packaged by @fontsource | Studio type (design system §2.2) |
 | Lucide icons | ISC | https://lucide.dev | Studio icons (design system §2.3) |
+| GitHub Mark (`mark-github-16.svg`) | MIT, Copyright (c) 2026 GitHub Inc. | https://github.com/primer/octicons, `icons/mark-github-16.svg` | The GitHub button on the sign-in screen (ADR-066 §4) |
 
 ## Development infrastructure (not distributed)
 
@@ -570,3 +571,13 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - Commit: `5ae1fc0cfa7c2097ba2303c8a0db443d0597b3a7`
 - Licence: Apache-2.0, recorded in the pinned model card.
 - Use: CPU-compatible ONNX export of the BAAI cross-encoder, loaded by the pinned TEI service.
+
+## Provider marks
+
+The Google G and the GitHub Mark are each shipped as the provider's own file and are never redrawn
+or approximated. The Google G is multicolour and is displayed exactly as supplied. The GitHub Mark
+is a single shape and is displayed in black on the light theme and white on the dark theme, which
+are both colours GitHub's brand guidance permits; that guidance also asks for the highest-contrast
+option and rules out backgrounds with insufficient contrast, which a black mark on the dark theme's
+surface would be. Both are used only to link to the provider's own sign-in, which that guidance
+lists as a permitted use. Nothing here is a grant of trademark rights.
