@@ -1,6 +1,6 @@
 # ADR-058 — Model call settings: cache hints, reasoning effort and a latency budget
 
-Status: proposed · Date: 2026-11-17 · Review: `docs/research/2026-11-17-ai-layer-review.md`
+Status: accepted · Date: 2026-11-17 · Accepted by Eyad 2026-11-30 · Review: `docs/research/2026-11-17-ai-layer-review.md`
 
 ## Context
 
@@ -119,8 +119,13 @@ The rest:
   - **6.16** — llm request fields, adapters, registry, trace;
   - **6.17** — node field, Studio.
 
-## Questions for Eyad
+## Answers (Eyad, 2026-11-30)
 
-1. **Default effort for new Autonomous Nodes:** unset (provider default), or `low`? Recommended:
-   unset until the gate has measured `low` against the default on Majed.
-2. **Anthropic TTL:** 5 minutes everywhere, or 1 hour for bots whose users reply slowly (WhatsApp)?
+Eyad approved this ADR in writing on 2026-11-30 ("Approve, start"), with the recommendations taken as
+the answers:
+
+1. **Default effort for new Autonomous Nodes:** unset (the provider's default). A bot that needs a
+   different effort sets it on its node; the Engosoft agent does.
+2. **Anthropic TTL:** 5 minutes, as recommended; revisit with WhatsApp gap measurements.
+
+Implemented first: §2 (reasoning effort) in `p6-13-reasoning-effort`. §1, §3 and §4 follow.
