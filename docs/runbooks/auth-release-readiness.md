@@ -79,3 +79,47 @@ Probed read-only, no accounts created:
 > Approve applying `packages/db/migrations/0024_two_factor.sql` to the `wakeel-production / production` database, after a snapshot, followed by an api-only deployment of `p16-1-auth-identity`.
 
 Until that is given, this branch stays unreleased. Both halves have to be approved together, because approving only the deployment would break authentication.
+
+---
+
+## 7. Preflight run, with authorization granted
+
+The owner approved the snapshot, the migration, the two variable updates and an api-only deployment. Phase 1 was run in full. Every gate that can be checked from this machine passes:
+
+| Gate | Result |
+|---|---|
+| Branch | `p16-1-auth-identity` |
+| Commit | `c7101a74`, local and remote identical |
+| Working tree | clean |
+| Migration numbering | contiguous, `0001` … `0024`, no gaps |
+| Migration chain rehearsal | 22 tests, full chain applied to a disposable database |
+| Destructive statements in `0024` | none. The only `delete` is `on delete cascade` inside a foreign key |
+| Unexpected schema changes | none; `0024` is the only migration added |
+| Secrets in the diff since the deployed state | none |
+| Live API health | `/health/ready` 200, `/v1/auth/session` 401 — existing auth working |
+| Schema compatibility | proven both ways: the api fails on the old schema, and existing accounts keep working after the migration |
+
+**Phase 2 could not start, so nothing after it was attempted.**
+
+## 8. Why execution stopped, and the exact unblock
+
+This machine has no authorized path to the production database or to Railway:
+
+| Path | State |
+|---|---|
+| `railway whoami` | `Unauthorized`. The stored OAuth token has expired and `railway login` needs an interactive browser |
+| `RAILWAY_TOKEN` / `RAILWAY_API_TOKEN` | not set |
+| Linked Railway project in the repo | none |
+| `.env` `MIGRATOR_DATABASE_URL` | points at `127.0.0.1:55432`, the local development database — not production |
+
+So the snapshot in Phase 2 cannot be taken or verified. This runbook's own rule, and the authorization's first condition, both say to stop there rather than migrate without a verified backup. Applying a migration to a production database with no snapshot is precisely the step that must not be improvised, so no attempt was made to find another way in.
+
+### What would unblock it
+
+Any one of:
+
+1. **A Railway project token** exported as `RAILWAY_TOKEN` in the environment this runs in. That is the least-privilege option and is scoped to the one project.
+2. **An interactive `railway login`** performed by someone at the machine, after which this can proceed unattended.
+3. **Someone with access runs section 4 directly.** Every step is written out there; nothing in it needs this session.
+
+Whichever route, the ordering in section 4 holds: snapshot, migrate, verify the schema, then deploy the api. The api must not go first.
