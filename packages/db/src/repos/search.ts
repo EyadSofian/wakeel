@@ -72,10 +72,18 @@ export async function searchCandidates(
     from ${joins} where ${where} and c.embedding is not null
     order by c.embedding <=> ${vector}::vector limit 30
   ) select *, 1 - distance as score from nearest order by distance + 0, "chunkId"`);
-  const lexical = input.tokens.length
-    ? await tx.execute(sql`
-    select ${columns}, ts_rank_cd(c.lex, plainto_tsquery('simple', ${input.tokens.join(" ")})) as score
-    from ${joins} where ${where} and c.lex @@ plainto_tsquery('simple', ${input.tokens.join(" ")})
+  // Any of the query's words, not all of them: a question of nine words matched no chunk when every
+  // word had to be present (the Engosoft pilot, 2026-11-30). ts_rank_cd still ranks a chunk with more
+  // of the words higher. Each token stays its own parameter.
+  const unique = [...new Set(input.tokens)].slice(0, 32);
+  const query = sql.join(
+    unique.map((token) => sql`plainto_tsquery('simple', ${token})`),
+    sql` || `,
+  );
+  const lexical = unique.length
+    ? await tx.execute(sql`with q as (select (${query}) as tsq)
+    select ${columns}, ts_rank_cd(c.lex, q.tsq) as score
+    from ${joins} cross join q where ${where} and c.lex @@ q.tsq
     order by score desc, c.id limit 30`)
     : { rows: [] };
   return {

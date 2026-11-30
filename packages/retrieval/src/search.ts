@@ -65,11 +65,24 @@ function compare(a: SearchCandidate, b: SearchCandidate): number {
 
 const ranks = (rows: readonly SearchCandidate[]) => rows.map(({ chunkId, score }) => ({ chunkId, score }));
 
+/**
+ * The turn's citation labels, shared by searches that run at the same time. `current` is read and
+ * `update` written in one synchronous step at the end of a search, so two searches never take the
+ * same label, and everything before that step can overlap.
+ */
+export interface CitationLedger {
+  current(): SearchCitations | undefined;
+  update(next: SearchCitations): void;
+}
+
+const isLedger = (v: SearchCitations | CitationLedger | undefined): v is CitationLedger =>
+  typeof (v as CitationLedger | undefined)?.current === "function";
+
 /** The shared hybrid pipeline. All I/O is supplied by adapters; no dense-only failure fallback. */
 export function createSearch(ports: SearchPorts) {
   return async (
     raw: unknown,
-    previous?: SearchCitations,
+    previous?: SearchCitations | CitationLedger,
   ): Promise<{ passages: Passage[]; citations: SearchCitations }> => {
     const request = SearchRequest.parse(raw);
     const kbIds = [...new Set(request.kbIds)];
@@ -129,7 +142,9 @@ export function createSearch(ports: SearchPorts) {
         return floor === undefined || row.score >= floor;
       })
       .slice(0, request.topK);
-    const citations = structuredClone(SearchCitations.parse(previous ?? {}));
+    // From here to `update` nothing awaits: the labels are taken in one step.
+    const ledger = isLedger(previous) ? previous : undefined;
+    const citations = structuredClone(SearchCitations.parse((ledger ? ledger.current() : previous) ?? {}));
     const passages: Passage[] = selected.map((row) => {
       const label = `c${citations.next++}`;
       citations.sources[label] = CitationSource.parse({
@@ -151,6 +166,7 @@ export function createSearch(ports: SearchPorts) {
         meta: row.meta,
       };
     });
+    ledger?.update(citations);
     ports.trace?.({
       query: request.query,
       queryNormalised: tokens.join(" "),

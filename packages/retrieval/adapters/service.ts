@@ -29,14 +29,14 @@ export function turnKnowledge(
   turn: CallContext & { botId: string },
   record: (trace: RetrievalRecord) => void,
 ) {
-  // Guest Promise.all may issue searches concurrently. Serialize their citation allocation so later
-  // replies cannot replace the source behind a label already returned to the model.
-  let tail: Promise<void> = Promise.resolve();
+  // Guest Promise.all may issue searches concurrently. They run in parallel; only the labels are
+  // taken in one synchronous step (CitationLedger), so a later reply cannot replace the source behind
+  // a label already returned to the model.
   let citations: SearchCitations | undefined;
   return {
     /** `trigger` labels the search's span: the automatic search, a node's tool, a card, or code (ADR-055). */
     search(raw: unknown, previous?: SearchCitations, options: { trigger?: RetrievalRecord["trigger"] } = {}) {
-      const run = tail.then(async () => {
+      const run = (async () => {
         const request = SearchRequest.parse(raw);
         const now = deps.now ?? Date.now,
           start = now();
@@ -88,8 +88,12 @@ export function turnKnowledge(
               attrs = trace;
             },
           });
-          const result = await search(request, citations ?? previous);
-          citations = result.citations;
+          const result = await search(request, {
+            current: () => citations ?? previous,
+            update: (next) => {
+              citations = next;
+            },
+          });
           record({
             ...attrs,
             startedAt: new Date(start).toISOString(),
@@ -107,11 +111,7 @@ export function turnKnowledge(
           });
           throw error;
         }
-      });
-      tail = run.then(
-        () => {},
-        () => {},
-      );
+      })();
       return run;
     },
   };
