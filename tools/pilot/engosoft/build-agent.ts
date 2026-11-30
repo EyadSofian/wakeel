@@ -18,6 +18,7 @@ import {
   type Variable,
   validateDefinition,
 } from "@wakeel/contracts";
+import { CERTIFICATE_CARDS_SOURCE, showCertificatesExit } from "./certificate-cards";
 import { COURSE_CARDS_SOURCE, MARKET_CODES } from "./course-cards";
 import { insightsAdsTool } from "./insights-ads";
 import { insightsRankTool } from "./insights-rank";
@@ -59,6 +60,8 @@ export function buildAgent(options: AgentOptions): BotExport {
     router: newElementId("node"),
     customer: newElementId("node"),
     exitCardsCustomer: newElementId("exit"),
+    exitCertificates: newElementId("exit"),
+    certificates: newElementId("node"),
     toCustomer: newElementId("br"),
     routerCard: newElementId("card"),
   };
@@ -212,7 +215,7 @@ export function buildAgent(options: AgentOptions): BotExport {
                     { variableId: vars.market.id, mode: "write" as const },
                     { variableId: vars.lastCourseCodes.id, mode: "read" as const },
                   ],
-                  exits: [showCoursesExit(id.exitCardsCustomer)],
+                  exits: [showCoursesExit(id.exitCardsCustomer), showCertificatesExit(id.exitCertificates)],
                   conversational: true,
                   allowHandoff: false,
                   maxIterations: 8,
@@ -238,6 +241,25 @@ export function buildAgent(options: AgentOptions): BotExport {
               },
             ],
           },
+          ...(split
+            ? [
+                {
+                  id: id.certificates,
+                  name: "Show certificates",
+                  type: "standard" as const,
+                  cards: [
+                    {
+                      id: newElementId("card"),
+                      type: "code" as const,
+                      label: "Certificate cards from the catalogue",
+                      disabled: false,
+                      timeoutMs: 5_000,
+                      source: CERTIFICATE_CARDS_SOURCE,
+                    },
+                  ],
+                },
+              ]
+            : []),
         ],
         edges: [
           ...(split
@@ -254,6 +276,11 @@ export function buildAgent(options: AgentOptions): BotExport {
                   from: { nodeId: id.customer, port: `exit:${id.exitCardsCustomer}` },
                   to: { nodeId: id.cards },
                 },
+                {
+                  id: newElementId("edge"),
+                  from: { nodeId: id.customer, port: `exit:${id.exitCertificates}` },
+                  to: { nodeId: id.certificates },
+                },
               ]
             : [{ id: newElementId("edge"), from: { nodeId: id.start, port: "next" }, to: { nodeId: id.agent } }]),
           {
@@ -266,7 +293,13 @@ export function buildAgent(options: AgentOptions): BotExport {
           [id.start]: { x: 80, y: 200 },
           [id.agent]: { x: 360, y: 160 },
           [id.cards]: { x: 760, y: 160 },
-          ...(split ? { [id.router]: { x: 220, y: 200 }, [id.customer]: { x: 360, y: 420 } } : {}),
+          ...(split
+            ? {
+                [id.router]: { x: 220, y: 200 },
+                [id.customer]: { x: 360, y: 420 },
+                [id.certificates]: { x: 760, y: 420 },
+              }
+            : {}),
         },
       },
     ],

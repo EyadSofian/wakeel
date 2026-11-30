@@ -22,9 +22,10 @@ function builtSources(): Record<string, string> {
 import { insightsRankTool, rankRows } from ${JSON.stringify(join(root, "tools/pilot/engosoft/insights-rank.ts"))};
 import { sandboxSource } from ${JSON.stringify(join(root, "tools/pilot/engosoft/sandbox-source.ts"))};
 import { COURSE_CARDS_SOURCE } from ${JSON.stringify(join(root, "tools/pilot/engosoft/course-cards.ts"))};
+import { CERTIFICATE_CARDS_SOURCE } from ${JSON.stringify(join(root, "tools/pilot/engosoft/certificate-cards.ts"))};
 import { insightsAdsTool } from ${JSON.stringify(join(root, "tools/pilot/engosoft/insights-ads.ts"))};
 import { insightsSummaryTool } from ${JSON.stringify(join(root, "tools/pilot/engosoft/insights-summary.ts"))};
-console.log(JSON.stringify({ mcp: MCP_RESULT_SOURCE, rank: insightsRankTool().source, cards: COURSE_CARDS_SOURCE, ads: insightsAdsTool().source, summary: insightsSummaryTool().source, rankRows: sandboxSource("rankRows", rankRows) }));`,
+console.log(JSON.stringify({ mcp: MCP_RESULT_SOURCE, rank: insightsRankTool().source, cards: COURSE_CARDS_SOURCE, certificates: CERTIFICATE_CARDS_SOURCE, ads: insightsAdsTool().source, summary: insightsSummaryTool().source, rankRows: sandboxSource("rankRows", rankRows) }));`,
   );
   const out = execFileSync(process.execPath, ["--import", "tsx", script], { cwd: root, encoding: "utf8" });
   return JSON.parse(out.trim().split("\n").at(-1) as string) as Record<string, string>;
@@ -72,6 +73,35 @@ describe("functions embedded in sandbox tools, as a tsx build produces them", ()
         `console.log(JSON.stringify(rankRows(${JSON.stringify(rows)}, ${JSON.stringify(opts)}).rows.map((r) => r.name)));`,
     );
     expect(JSON.parse(out)).toEqual(["Basem", "أمل"]);
+  });
+
+  test("the certificate cards card runs as the sandbox would run it", () => {
+    // The sandbox wraps a code card in an async function with these globals; plain node stands in.
+    const rows = [
+      { code: "861", nameAr: "CMRP", duration: "32 ساعة", modes: "مسجّل", url: "https://engosoft.com/shop/cmrp-2099" },
+    ];
+    const out = run(
+      `const event = { exit: { data: { courses: [{ code: "861", exam: "CMRP" }, { code: "1" }] } } };
+const conversation = {};
+const said = [];
+const say = (m) => said.push(m);
+const tables = { courses: { find: async () => ${JSON.stringify(rows)} } };
+await (async () => {
+${sources["certificates"]}
+})();
+console.log(JSON.stringify({ said, codes: conversation.lastCourseCodes }));`,
+    );
+    const parsed = JSON.parse(out) as {
+      said: { type: string; imageUrl?: string; subtitle?: string }[];
+      codes: string[];
+    };
+    expect(parsed.codes).toEqual(["861"]);
+    expect(parsed.said[0]).toMatchObject({
+      type: "card",
+      subtitle: "يؤهلك لاختبار: CMRP\nالمدة: 32 ساعة\nمتاحة: مسجّل",
+      imageUrl: "https://engosoft.com/web/image/product.template/2099/image_512",
+    });
+    expect(parsed.said[1]).toMatchObject({ type: "text" });
   });
 
   test("every embedded source defines __name if it calls it", () => {
