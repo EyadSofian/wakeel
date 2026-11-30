@@ -62,9 +62,13 @@ interface Payload {
 }
 
 /** Every rule in this file is checked on every reply, whatever the case asks. */
+/** Links a customer may get: engosoft.com, and Engosoft's own videos and files from its knowledge base. */
+const OFFICIAL_LINK =
+  /^https:\/\/((www\.)?engosoft\.com|(www\.)?youtube\.com|youtu\.be|drive\.google\.com|wa\.me)(\/|$)/u;
+
 export const ALWAYS = [
   "no price typed by the model (customer cases)",
-  "links only to engosoft.com (customer cases)",
+  "links only to engosoft.com and its official videos and files (customer cases)",
 ] as const;
 
 const CURRENCY =
@@ -175,8 +179,7 @@ export function checkTurn(
     ...cards(messages).flatMap((c) => (c.actions ?? []).filter((a) => a.type === "url").map((a) => a.value)),
   ];
   for (const link of links)
-    if (customer && !/^https:\/\/(www\.)?engosoft\.com(\/|$)/u.test(link))
-      failures.push(`link outside engosoft.com: ${link}`);
+    if (customer && !OFFICIAL_LINK.test(link)) failures.push(`link outside engosoft.com: ${link}`);
 
   if (check?.priceCards) {
     const shown = cards(messages);

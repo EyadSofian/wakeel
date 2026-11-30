@@ -129,8 +129,12 @@ export function turnKnowledge(
  * How long a live search waits for the reranker before answering from the fused order (search.ts).
  * On 2026-11-30 the CPU reranker took 5–10 s per search and sometimes past the client's 15 s and its
  * retries, about 32 s, and then the search failed. The reply should not wait on ordering.
+ * Later that day it took 17–25 s for 30 passages (7–11 s cut to 800 characters), so it missed a 9 s
+ * deadline on every live search: each one waited 9 s and then used the fused order anyway, and the
+ * customer acceptance suite (24/24) was measured on that fused order. 2.5 s keeps the reranker when
+ * it is fast and stops paying for it when it is not.
  */
-export const RERANK_DEADLINE_MS = 9_000;
+export const RERANK_DEADLINE_MS = 2_500;
 
 /** Rejects with model_unavailable after `ms`; the late answer is ignored. */
 export function withinDeadline<T>(work: Promise<T>, ms: number, model: string): Promise<T> {
