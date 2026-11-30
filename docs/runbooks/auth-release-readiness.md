@@ -442,3 +442,57 @@ dark.
 
 **That is the user interface proven, not an OAuth round trip.** No real Google or GitHub credential
 exists yet, so no sign-in through either provider has been performed and none is claimed.
+
+## Studio deployed to wakeelk.org
+
+There is no DEMO environment. The Railway project has one environment, `production`; the `demo`
+service is the bot demo widget (`DEMO_BRIDGE_KEY`, `DEMO_PATH_TOKEN`), not a Studio target, and the
+`studio` service serves `wakeelk.org` itself. Deploying the Studio is therefore a live change, which
+the owner approved explicitly after being told exactly that.
+
+| | |
+|---|---|
+| Service | `studio` (Caddy serving the Vite build, forwarding `/v1` to `API_UPSTREAM`) |
+| Rollback target | `c71d7b6e-9373-4cfe-aa8d-590b5b0a3849` |
+| Verified before deploying | production build succeeds |
+
+### Verified live, in a real browser
+
+`https://wakeelk.org/sign-up`, Chromium:
+
+| Check | Before | After |
+|---|---|---|
+| Heading | "Create an account" | "Create your account" |
+| Fields | 3 | 4, with Confirm password |
+| `/v1/auth/providers` | never called | `200` |
+| Registration | `201`, reached New workspace | `201`, reached New workspace |
+| Console errors | — | none |
+
+The 20-check API acceptance passes through `https://wakeelk.org` after the deployment.
+
+No provider buttons appear, which is correct: none is configured, and the block renders nothing
+rather than a row of buttons that cannot work.
+
+## Still blocked, and on what exactly
+
+| Item | Blocked on | What unblocks it |
+|---|---|---|
+| Google sign-in | no credential | A client in Google Cloud project `wakeelk`, redirect URI `https://wakeelk.org/v1/auth/callback/google`, JavaScript origin `https://wakeelk.org`. Set `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` on the `api` service |
+| GitHub sign-in | no credential, no OAuth App | A dedicated OAuth App, callback `https://wakeelk.org/v1/auth/callback/github`. Set `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` on `api` |
+| Verification and reset mail, end to end | no Mailtrap credentials | `MAILTRAP_API_TOKEN`, `MAILTRAP_ACCOUNT_ID`, `MAILTRAP_INBOX_ID=5062184` in the environment that runs the suite. See `email-sandbox-qa.md` |
+| Object-store credential rotation | no access to the storage provider | The owner creates the replacement pair and sets `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` on **`api` and `worker`** — those two services and no others hold them |
+
+### When the provider credentials are set
+
+Set them with `--skip-deploys`, then `railway redeploy -s api -y`, which reuses the existing
+deployment instead of rebuilding from the git source. A variable change without `--skip-deploys`
+rebuilds from source and discards an uploaded build; that is what reverted the api earlier in this
+session while `/health/ready` stayed green. Confirm with `/v1/auth/providers`, which should list the
+providers that now have credentials, and the buttons appear on their own.
+
+### When the object-store credentials are rotated
+
+Replacement before revocation. The owner sets the new pair on `api` and `worker` with
+`--skip-deploys`, then each is redeployed with `railway redeploy` so neither rebuilds from source.
+Uploads and downloads are checked while both pairs are still valid, and only then is the old pair
+revoked. Registration and OAuth do not touch object storage, so neither is interrupted by this.
