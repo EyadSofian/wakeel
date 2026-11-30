@@ -1,6 +1,14 @@
 import type { AutonomousNode, BotMessagePayload } from "@wakeel/contracts";
 import { issueKind } from "./outcome";
-import { bodyText, classifyLine, type Keyword, startsDirective } from "./syntax";
+import {
+  bodyText,
+  classifyLine,
+  endsWithQuestion,
+  type Keyword,
+  splitGlued,
+  startsDirective,
+  withoutGluedTail,
+} from "./syntax";
 import {
   type AutonomyProtocol,
   type FinishReason,
@@ -16,12 +24,19 @@ import {
 import { type Checked, checkExit, checkSay, checkSayHeader, type SayHeader } from "./validator";
 
 type Block =
-  | { kind: "say"; line: number; header: SayHeader; body: string[] }
+  /**
+   * `sealed`: the body was the question written before a glued `:::choice` (ADR-069); text that
+   * follows it is a new text message, not more of the question.
+   */
+  | { kind: "say"; line: number; header: SayHeader; body: string[]; sealed?: boolean }
   | { kind: "run"; line: number; body: string[] }
   | { kind: "exit"; line: number };
 
 /** Message types whose body is text the user reads while it is written (ADR-062, ADR-066). */
 const STREAMED_TYPES: ReadonlySet<SayHeader["type"]> = new Set<SayHeader["type"]>(["text", "choice"]);
+
+/** Message types whose body is a question asked above their options. */
+const QUESTION_TYPES: ReadonlySet<string> = new Set(["choice", "dropdown"]);
 
 /**
  * Reads one reply in turn protocol v1 (architecture §6.2). Lines are handled as they complete; a
@@ -79,8 +94,9 @@ class V1Reader implements ResponseReader {
   partial(): { index: number; text: string } | undefined {
     if (this.closed || this.done()) return undefined;
     // A line that may still turn into a directive (":", ":::ru") is held back until it is known.
-    const tail = this.pending;
-    const held = tail.startsWith(PROTOCOL_MARK) || PROTOCOL_MARK.startsWith(tail);
+    // ADR-069: a directive glued to the end of the line is cut off with what may become one.
+    const tail = withoutGluedTail(this.pending);
+    const held = this.pending.startsWith(PROTOCOL_MARK) || PROTOCOL_MARK.startsWith(this.pending);
     const block = this.block;
     // ADR-063: in a conversational node, text before any directive is most likely an answer whose
     // `:::say text` line was left out; it streams as message 0. If `:::run` follows instead, the
@@ -92,7 +108,9 @@ class V1Reader implements ResponseReader {
     // ADR-066: a choice's question streams like text once its buttons line is complete; the buttons
     // themselves arrive with the validated `message.created`.
     if (block?.kind !== "say" || !STREAMED_TYPES.has(block.header.type)) return undefined;
-    return { index: this.messages.length, text: bodyText(held ? block.body : [...block.body, tail]) };
+    // A sealed question is complete; the line being written belongs to the next message.
+    const shown = held || block.sealed ? block.body : [...block.body, tail];
+    return { index: this.messages.length, text: bodyText(shown) };
   }
 
   private finish(finishReason: FinishReason): void {
@@ -140,9 +158,16 @@ class V1Reader implements ResponseReader {
   private onLine(raw: string): void {
     this.lineNo++;
     const line = raw.endsWith("\r") ? raw.slice(0, -1) : raw;
+    // Code is never split: ":::" in a string there is the program's business.
+    const glued = this.block?.kind === "run" ? undefined : splitGlued(line);
+    if (glued) {
+      this.onGlued(glued.text, glued.directive);
+      return;
+    }
     const kind = classifyLine(line);
     switch (kind.kind) {
       case "directive":
+        if (kind.shorthand) this.recovered = true;
         this.onDirective(kind.keyword, kind.args);
         return;
       case "unknown_directive":
@@ -165,10 +190,39 @@ class V1Reader implements ResponseReader {
     }
   }
 
+  /**
+   * ADR-069: a directive written at the end of a line of text. The text is read as its own line, then
+   * the directive; when the directive opens a choice or dropdown and the text is a question, the text
+   * is that question ("Which one?:::choice {…}").
+   */
+  private onGlued(text: string, directiveLine: string): void {
+    const kind = classifyLine(directiveLine);
+    if (kind.kind !== "directive") return;
+    this.recovered = true;
+    const type = kind.args.split(/[\s{]/, 1)[0] ?? "";
+    if (kind.keyword === "say" && QUESTION_TYPES.has(type) && endsWithQuestion(text)) {
+      this.onDirective("say", kind.args);
+      if (this.block?.kind === "say") {
+        this.block.body.push(text);
+        this.block.sealed = true;
+      }
+      return;
+    }
+    this.onText(text);
+    if (!this.done()) this.onDirective(kind.keyword, kind.args);
+  }
+
   private onText(line: string): void {
     const block = this.block;
     if (!block) {
       this.preamble.push({ line: this.lineNo, text: line });
+      return;
+    }
+    if (block.kind === "say" && block.sealed) {
+      // ADR-069: what follows a glued question is a text message of its own.
+      if (line.trim() === "") return;
+      this.onDirective("say", "text");
+      if (this.block?.kind === "say") this.block.body.push(line);
       return;
     }
     if (block.kind !== "exit") {
@@ -196,7 +250,8 @@ class V1Reader implements ResponseReader {
       const stray = this.preamble.find((p) => p.text.trim() !== "");
       // ADR-063: a whole answer followed by its exit, missing only the `:::say text` line, is read
       // as that say in a conversational node, like a reply with no directives at all (§6.2).
-      if (stray && keyword === "exit" && this.ctx.conversational) {
+      // ADR-069: the same holds before a `:::say`; that text already streamed as message 0.
+      if (stray && (keyword === "exit" || keyword === "say") && this.ctx.conversational) {
         this.seenDirective = true;
         const message = checkSay({ type: "text", props: {} }, bodyText(this.preamble.map((p) => p.text)));
         if (!this.accept(message, stray.line)) return;
