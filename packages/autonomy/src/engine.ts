@@ -144,6 +144,8 @@ export interface AutonomyModel {
     temperature: number;
     /** The node's reasoning effort (ADR-058); absent leaves the provider's default. */
     reasoning?: "none" | "low" | "medium" | "high";
+    /** A `provider:model` for this call instead of the node's (ADR-068 `fastModel`). */
+    model?: string;
     purpose: "autonomy";
   }): {
     textStream: AsyncIterable<string>;
@@ -362,6 +364,14 @@ export function createAutonomy(deps: AutonomyDeps): { step(input: AutonomyStepIn
         latest: inbound.length > 0 ? describeMessage((inbound.at(-1) as TranscriptMessage).payload) : "",
       });
 
+      // ADR-068: the turn's first call, when it needs no judgement, may go to a faster model. Any call
+      // that composes from data, retries a rejected reply or needs judgement stays on the node's model,
+      // so the fast model never writes a fact it was given.
+      const fastModel =
+        node.reasoning === "auto" && node.fastModel && effort === "none" && memory.iteration === 1
+          ? node.fastModel
+          : undefined;
+
       const llmStarted = now();
       deps.activity?.("thinking");
       const handle = deps.model(input).stream({
@@ -370,6 +380,7 @@ export function createAutonomy(deps: AutonomyDeps): { step(input: AutonomyStepIn
         stop: [...protocol.stopSequences],
         temperature: node.temperature,
         ...(effort ? { reasoning: effort } : {}),
+        ...(fastModel ? { model: fastModel } : {}),
         purpose: "autonomy",
       });
       const reader = protocol.createReader(contextFromNode(node));
