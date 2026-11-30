@@ -4,6 +4,7 @@ import {
   emptyTranscript,
   MessageBubble,
   requestFailed,
+  Sheet,
   settledText,
   startTurn,
   type Transcript,
@@ -23,6 +24,7 @@ import {
   CircleAlert,
   Copy,
   Headset,
+  History,
   type LucideIcon,
   Megaphone,
   Reply,
@@ -31,6 +33,7 @@ import {
   SquarePen,
   Tag,
   Timer,
+  Trash2,
   UserRound,
   X,
 } from "lucide-react";
@@ -46,13 +49,12 @@ import {
 } from "react";
 import { DemoProblem, followTurn, type Outgoing, sendMessage } from "./api";
 import majedUrl from "./assets/majed-avatar.png";
-import { clearHistory, loadHistory, saveHistory } from "./history";
+import { type ChatSummary, forgetChat, listChats, loadHistory, type Mode, saveHistory } from "./history";
 import { answerAt, answerText, copyText, isBot, orderAnswers } from "./reply";
 
 const STORAGE_KEY = "wakeel-demo-ids";
 /** Starters on the welcome screen: one per thing the bot does (prices, courses, figures, marketing). */
 /** Who the visitor talks as (server: DemoMode). Customers meet Majed; the team gets the full agent. */
-type Mode = "customer" | "admin";
 const MAJED = "ماجد";
 const SUGGESTIONS: Record<Mode, readonly { text: string; icon: LucideIcon }[]> = {
   customer: [
@@ -158,9 +160,15 @@ export function App() {
   const last = useRef<Outgoing | undefined>(undefined);
   const composer = useRef<HTMLTextAreaElement>(null);
 
+  /** The other kept conversations, read when a turn ends rather than on every streamed word. */
+  const [past, setPast] = useState<ChatSummary[]>([]);
+  const [pastOpen, setPastOpen] = useState(false);
+
   useEffect(() => {
-    if (!transcript.running) saveHistory(storage(), ids.conversationId, transcript);
-  }, [transcript, ids.conversationId]);
+    if (transcript.running) return;
+    saveHistory(storage(), ids, transcript);
+    setPast(listChats(storage()).filter((c) => c.conversationId !== ids.conversationId));
+  }, [transcript, ids]);
 
   const run = useCallback(
     async (message: Outgoing, echo = true) => {
@@ -206,7 +214,7 @@ export function App() {
 
   const restart = () => {
     if (busy.current) return;
-    clearHistory(storage());
+    // The conversation is kept: it stays in the list of past conversations.
     last.current = undefined;
     setIds(saveIds({ conversationId: freshId(), userId: freshId(), ...(ids.mode ? { mode: ids.mode } : {}) }));
     setTranscript(emptyTranscript());
@@ -215,13 +223,31 @@ export function App() {
   /** A new conversation in the chosen mode; `undefined` goes back to the choice. */
   const chooseMode = (mode: Mode | undefined) => {
     if (busy.current) return;
-    clearHistory(storage());
     last.current = undefined;
     setIds(saveIds({ conversationId: freshId(), userId: freshId(), ...(mode ? { mode } : {}) }));
     setTranscript(emptyTranscript());
     setReplyTo(undefined);
   };
   const [replyTo, setReplyTo] = useState<string | undefined>(undefined);
+  /** Opens a kept conversation where it was left: same ids, so the bot carries on with it. */
+  const openChat = (chat: ChatSummary) => {
+    if (busy.current) return;
+    last.current = undefined;
+    setIds(
+      saveIds({
+        conversationId: chat.conversationId,
+        userId: chat.userId,
+        ...(chat.mode ? { mode: chat.mode } : {}),
+      }),
+    );
+    setTranscript(loadHistory(storage(), chat.conversationId));
+    setReplyTo(undefined);
+    setPastOpen(false);
+  };
+  const forget = (chat: ChatSummary) => {
+    forgetChat(storage(), chat.conversationId);
+    setPast((list) => list.filter((c) => c.conversationId !== chat.conversationId));
+  };
   const sendText = (text: string) => {
     const quoted = replyTo;
     setReplyTo(undefined);
@@ -308,6 +334,11 @@ export function App() {
                   : "مستشار تعليمي · إنجوسوفت"}
             </p>
           </div>
+          {past.length > 0 ? (
+            <HeaderButton onClick={() => setPastOpen(true)} disabled={transcript.running} label="المحادثات السابقة">
+              <History className="size-icon-lg" strokeWidth={1.75} aria-hidden="true" />
+            </HeaderButton>
+          ) : null}
           {ids.mode ? (
             <HeaderButton onClick={() => chooseMode(undefined)} disabled={transcript.running} label="تغيير الوضع">
               <ArrowLeftRight className="size-icon-lg" strokeWidth={1.75} aria-hidden="true" />
@@ -318,6 +349,17 @@ export function App() {
           </HeaderButton>
         </div>
       </header>
+      <PastChats
+        open={pastOpen}
+        onOpenChange={setPastOpen}
+        chats={past}
+        onOpen={openChat}
+        onForget={forget}
+        onNew={() => {
+          setPastOpen(false);
+          restart();
+        }}
+      />
       <main className="mx-auto flex min-h-0 w-full max-w-chat-column flex-1 flex-col">
         <TranscriptList
           label="المحادثة"
@@ -353,6 +395,82 @@ export function App() {
         />
       ) : null}
     </div>
+  );
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** When a conversation was last used: the time today, "أمس", or the date. */
+function lastUsed(at: number, now: number = Date.now()): string {
+  const day = (ms: number) => new Date(ms).toDateString();
+  const time = new Intl.DateTimeFormat("ar-EG", { hour: "numeric", minute: "2-digit" }).format(at);
+  if (day(at) === day(now)) return `اليوم ${time}`;
+  if (day(at) === day(now - DAY_MS)) return `أمس ${time}`;
+  return new Intl.DateTimeFormat("ar-EG", { day: "numeric", month: "long" }).format(at);
+}
+
+/**
+ * The visitor's earlier conversations, kept on their phone: open one to carry on where it was left,
+ * or forget it. The current conversation is not listed; it is the one on the screen.
+ */
+function PastChats({
+  open,
+  onOpenChange,
+  chats,
+  onOpen,
+  onForget,
+  onNew,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  chats: readonly ChatSummary[];
+  onOpen: (chat: ChatSummary) => void;
+  onForget: (chat: ChatSummary) => void;
+  onNew: () => void;
+}) {
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange} title="المحادثات السابقة">
+      <div className="flex flex-col gap-4 p-4">
+        <NoticeButton
+          onClick={onNew}
+          icon={<SquarePen className="size-icon-sm" strokeWidth={1.75} aria-hidden="true" />}
+        >
+          محادثة جديدة
+        </NoticeButton>
+        {chats.length === 0 ? (
+          <p className="text-body text-secondary">لا توجد محادثات سابقة على هذا الجهاز.</p>
+        ) : (
+          <ul className="flex flex-col divide-y divide-hairline rounded-lg border border-hairline">
+            {chats.map((c) => (
+              <li key={c.conversationId} className="flex items-center gap-2 pe-2">
+                <button
+                  type="button"
+                  onClick={() => onOpen(c)}
+                  className="flex min-w-0 flex-1 flex-col items-start gap-1 px-4 py-3 text-start wk-press hover:bg-subtle"
+                >
+                  <span dir="auto" className="w-full truncate text-body font-medium text-primary">
+                    {c.title || "محادثة"}
+                  </span>
+                  <span className="text-small text-secondary">
+                    {c.mode === "admin" ? TEAM : MAJED} · {lastUsed(c.updatedAt)}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onForget(c)}
+                  aria-label="حذف المحادثة من هذا الجهاز"
+                  title="حذف المحادثة من هذا الجهاز"
+                  className="flex size-control shrink-0 items-center justify-center rounded-full text-tertiary wk-press hover:bg-subtle hover:text-primary"
+                >
+                  <Trash2 className="size-icon-sm" strokeWidth={1.75} aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="text-small text-tertiary">تُحفظ المحادثات على هذا الجهاز فقط.</p>
+      </div>
+    </Sheet>
   );
 }
 
