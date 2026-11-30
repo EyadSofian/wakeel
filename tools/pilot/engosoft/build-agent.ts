@@ -163,7 +163,7 @@ export function buildAgent(options: AgentOptions): BotExport {
             maxIterations: 12,
             temperature: 0.2,
             ...(options.reasoning ? { reasoning: options.reasoning } : {}),
-            messageTypes: ["text", "choice"],
+            messageTypes: ["text", "choice", "image"],
             busyMessage: "لحظة، بخلّص طلبك اللي فات.",
             ...(options.autoSearch === false ? {} : { autoSearch: { toolId: id.kbTool, rewrite: true } }),
           },

@@ -7,7 +7,9 @@
  * The snapshot is pinned on purpose: a server that adds or changes a tool does not change what the
  * bot can do until someone rebuilds it and reviews the diff.
  */
+
 import { checkJsonSchema, JSON_SCHEMA_KEYWORDS, newElementId, type Tool } from "@wakeel/contracts";
+import { MCP_RESULT_SOURCE } from "./mcp-result";
 
 export type CodeTool = Extract<Tool, { type: "code" }>;
 
@@ -96,16 +98,8 @@ try {
 if (!res.ok) throw new Error("The Engosoft workspace answered HTTP " + res.status + ". Say the data could not be read right now; do not guess figures.");
 const body = await res.json();
 if (body.error) throw new Error("The Engosoft workspace refused the call: " + (body.error.message || "unknown error") + ". Do not guess figures.");
-const text = (body.result && Array.isArray(body.result.content) ? body.result.content : [])
-  .filter((c) => c && c.type === "text")
-  .map((c) => c.text)
-  .join("\\n");
-if (body.result && body.result.isError) throw new Error("The tool reported an error: " + text.slice(0, 2000));
-try {
-  return JSON.parse(text);
-} catch {
-  return text;
-}`;
+${MCP_RESULT_SOURCE}
+return readMcpResult(body.result);`;
 }
 
 export function mcpCodeTools(snapshot: readonly McpToolSnapshot[]): CodeTool[] {

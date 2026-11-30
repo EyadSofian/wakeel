@@ -10,6 +10,7 @@
  * the next page starts. The model copies figures; it never sorts or sums.
  */
 import { newElementId } from "@wakeel/contracts";
+import { MCP_RESULT_SOURCE } from "./mcp-result";
 import type { CodeTool } from "./mcp-tools";
 
 /** How a board is read and what it can be ranked by. Metric descriptions are shown to the model. */
@@ -221,6 +222,7 @@ function boardsText(): string {
 function source(): string {
   return `const BOARDS = ${JSON.stringify(BOARDS)};
 const rankRows = ${rankRows.toString()};
+${MCP_RESULT_SOURCE}
 const board = BOARDS[input.board];
 if (!board) throw new Error("Unknown board " + input.board + ". Use one of: " + Object.keys(BOARDS).join(", ") + ".");
 if (!board.metrics[input.metric]) throw new Error("Board " + input.board + " has no metric " + input.metric + ". Its metrics: " + Object.keys(board.metrics).join(", ") + ".");
@@ -239,9 +241,9 @@ async function call(name, args) {
   if (!res.ok) throw new Error("Insights Hub answered HTTP " + res.status + ". Do not guess figures.");
   const out = await res.json();
   if (out.error) throw new Error("Insights Hub refused the call: " + (out.error.message || "unknown error") + ". Do not guess figures.");
-  const text = (out.result && Array.isArray(out.result.content) ? out.result.content : []).filter((c) => c && c.type === "text").map((c) => c.text).join("\\n");
-  if (out.result && out.result.isError) throw new Error("Insights Hub reported an error: " + text.slice(0, 1000));
-  return JSON.parse(text);
+  const read = readMcpResult(out.result);
+  if (!read || typeof read !== "object") throw new Error("Insights Hub answered without data: " + String(read).slice(0, 300));
+  return read;
 }
 const period = { from: input.from, to: input.to };
 const wanted = [...new Set([...board.name, board.group, input.metric, ...board.show, board.requirePositive].filter(Boolean))];
