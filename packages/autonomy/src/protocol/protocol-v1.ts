@@ -265,7 +265,10 @@ class V1Reader implements ResponseReader {
       this.events.push({ type: "say", message: message.value, line: block.line });
     } else if (block?.kind === "run") {
       const code = bodyText(block.body);
-      if (code === "") this.reject("run_empty", "The :::run block has no code.", block.line);
+      // An empty run after something was said asks for nothing: drop it and keep the reply. Rejecting
+      // it re-runs the model only to leave, after the say has already reached the user (ADR-063).
+      if (code === "" && this.messages.length) this.recovered = true;
+      else if (code === "") this.reject("run_empty", "The :::run block has no code.", block.line);
       else this.run = { code, line: block.line };
     }
   }

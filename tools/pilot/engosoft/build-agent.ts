@@ -99,7 +99,7 @@ export function buildAgent(options: AgentOptions): BotExport {
       type: "table" as const,
       name: "courses",
       description:
-        "The catalogue table: every published course and exam simulator with code, Arabic and English name, categories, course groups (حزم), modes, duration, instructors, page url and offerings (prices and next cohorts). Use find with search or where to list or filter; never read prices out of it to the customer, use the showCourses exit.",
+        "The catalogue table: every published course and exam simulator with code, Arabic and English name, categories, course groups (حزم), modes, duration, instructors, page url, offerings (prices and next cohorts) and priceEG, priceSA, priceAE, priceINTL (lowest price per market, for budget filters and sorting). Use find with search, where and sort to list or filter; never read prices out of it to the customer, use the showCourses exit.",
       tableId: options.tableId,
       operations: ["find", "get"] as ("find" | "get")[],
     },
