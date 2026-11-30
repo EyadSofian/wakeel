@@ -316,7 +316,8 @@ export function autonomyPort(w: AutonomyWiring, turn: AutonomyTurn, code: CodePo
         // The handle is returned at once; the model is resolved (one workspace read) inside it.
         const started = defaultModel().then((ws) =>
           w.llm.stream({
-            model: resolveModel(input.node, turn.definition, ws),
+            // ADR-068: the engine names a faster model for a call that needs no judgement.
+            model: r.model ? r.model.slice(r.model.indexOf(":") + 1) : resolveModel(input.node, turn.definition, ws),
             system: r.system,
             messages: r.messages,
             stop: r.stop,

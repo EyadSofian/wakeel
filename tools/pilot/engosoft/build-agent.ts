@@ -34,6 +34,8 @@ export interface AgentOptions {
   utility?: string;
   /** The node's reasoning effort (ADR-058); `auto` thinks only where needed (ADR-065). */
   reasoning?: "none" | "low" | "medium" | "high" | "auto";
+  /** With `reasoning: "auto"`, the customer node's model for replies that need no judgement (ADR-068). */
+  fastModel?: string;
   /** The Main workflow id of an existing bot, so its documents can be replaced in place. */
   mainWorkflowId?: string;
   /**
@@ -218,6 +220,7 @@ export function buildAgent(options: AgentOptions): BotExport {
                   maxIterations: 8,
                   temperature: 0.3,
                   ...(options.reasoning ? { reasoning: options.reasoning } : {}),
+                  ...(options.fastModel ? { fastModel: options.fastModel } : {}),
                   messageTypes: ["text", "choice", "image"] as ("text" | "choice" | "image")[],
                   busyMessage: "لحظة، بخلّص ردي على رسالتك اللي فاتت.",
                 },
@@ -284,6 +287,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       model: { type: "string" },
       utility: { type: "string" },
       reasoning: { type: "string" },
+      "fast-model": { type: "string" },
     },
   });
   const efforts = ["none", "low", "medium", "high", "auto"] as const;
@@ -302,6 +306,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     ...(values.model ? { model: values.model } : {}),
     ...(values.utility ? { utility: values.utility } : {}),
     ...(values.reasoning ? { reasoning: values.reasoning as (typeof efforts)[number] } : {}),
+    ...(values["fast-model"] ? { fastModel: values["fast-model"] } : {}),
     ...(values["main-workflow"] ? { mainWorkflowId: values["main-workflow"] } : {}),
     autoSearch: !values["no-auto-search"],
   });

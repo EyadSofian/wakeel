@@ -15,23 +15,45 @@ export const InspectorWorkspace = createContext<string | undefined>(undefined);
 export function ModelField({
   value,
   onChange,
+  label = "Model",
+  help = "Bot default uses the model in the bot's settings.",
+  noneLabel = "Bot default",
 }: {
   value: string | undefined;
   onChange: (model: string | undefined) => void;
+  label?: string;
+  help?: string;
+  /** What choosing no model means here. */
+  noneLabel?: string;
 }) {
   const workspaceId = useContext(InspectorWorkspace);
   if (!workspaceId) return null;
-  return <Picker workspaceId={workspaceId} value={value} onChange={onChange} />;
+  return (
+    <Picker
+      workspaceId={workspaceId}
+      value={value}
+      onChange={onChange}
+      label={label}
+      help={help}
+      noneLabel={noneLabel}
+    />
+  );
 }
 
 function Picker({
   workspaceId,
   value,
   onChange,
+  label,
+  help,
+  noneLabel,
 }: {
   workspaceId: string;
   value: string | undefined;
   onChange: (model: string | undefined) => void;
+  label: string;
+  help: string;
+  noneLabel: string;
 }) {
   const models = useModels(workspaceId);
   // A node names a model as `provider:id`; the registry lists ids.
@@ -39,14 +61,14 @@ function Picker({
   return (
     <div className="flex flex-col gap-3">
       {models.isError ? <ProblemBanner error={models.error} /> : null}
-      <Field label="Model" help="Bot default uses the model in the bot's settings.">
+      <Field label={label} help={help}>
         {(p) => (
           <ModelPicker
             {...p}
             models={models.data ?? []}
             value={current}
             disabled={!models.data}
-            allowNone="Bot default"
+            allowNone={noneLabel}
             onValueChange={(id) => {
               const model = id ? models.data?.find((m) => m.id === id) : undefined;
               onChange(model ? `${model.provider}:${model.id}` : undefined);

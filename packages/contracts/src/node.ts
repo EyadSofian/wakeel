@@ -127,6 +127,13 @@ export const AutonomousNode = z.object({
    * composed from search or tool results.
    */
   reasoning: z.enum(["none", "low", "medium", "high", "auto"]).optional(),
+  /**
+   * A faster model for replies that need no judgement (ADR-068). Only with `reasoning: "auto"`: the
+   * first model call of a turn whose effort comes out `none` (a greeting, a name, a short answer)
+   * goes to this model. A call after search or tool results, a retry, or one that needs judgement
+   * always uses `model`. Unset: every call uses `model`.
+   */
+  fastModel: ModelRef.optional(),
   /** Message types the model may send. */
   messageTypes: z
     .array(z.enum(["text", "image", "file", "choice", "dropdown", "card", "carousel", "location"]))

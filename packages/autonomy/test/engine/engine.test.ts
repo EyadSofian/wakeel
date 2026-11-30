@@ -841,6 +841,35 @@ describe("reasoning effort", () => {
     expect(m.requests[0]).toMatchObject({ reasoning: "low" });
   });
 
+  describe("a fast model for replies that need no judgement (ADR-068)", () => {
+    const fast = { ...node, reasoning: "auto" as const, fastModel: "openai:gpt-6-luna" };
+
+    test("a greeting, the turn's first call, goes to the fast model", async () => {
+      const m = withModel({ model: "gpt-6-luna" }, [said("السلام عليكم")]);
+      const r = await m.autonomy.step(input(fast));
+      expect(m.requests[0]).toMatchObject({ model: "openai:gpt-6-luna", reasoning: "none" });
+      expect(r.iteration?.llm).toMatchObject({ model: "gpt-6-luna" });
+    });
+
+    test("a reply that needs judgement stays on the node's model", async () => {
+      const m = withModel({}, [said("قارن لي بين CMRP و LEED")]);
+      await m.autonomy.step(input(fast));
+      expect(m.requests[0]).not.toHaveProperty("model");
+    });
+
+    test("a later call in the same turn, after data or a rejected reply, stays on the node's model", async () => {
+      const m = withModel({}, [said("السلام عليكم")]);
+      await m.autonomy.step({ ...input(fast), memory: { iteration: 1, memo: {}, feedback: [] } });
+      expect(m.requests[0]).not.toHaveProperty("model");
+    });
+
+    test("only with automatic thinking: a fixed effort keeps one model", async () => {
+      const m = withModel({}, [said("السلام عليكم")]);
+      await m.autonomy.step(input({ ...fast, reasoning: "none" }));
+      expect(m.requests[0]).not.toHaveProperty("model");
+    });
+  });
+
   test("a node without an effort asks for none, so the provider default stays", async () => {
     const m = withModel({ model: "gpt-6.1-sol" });
     const r = await m.autonomy.step(input(node));

@@ -615,6 +615,21 @@ function AdvancedSection({ node, edit }: { node: Auto; edit: Edit }) {
           })
         }
       />
+      {/* ADR-068: a faster model applies only to the calls Automatic thinking answers without thought. */}
+      {node.reasoning === "auto" ? (
+        <ModelField
+          label="Fast model"
+          help="Greetings and short answers that need no thinking use this model. Replies built from search results always use the main model."
+          noneLabel="Same as Model"
+          value={node.fastModel}
+          onChange={(fastModel) =>
+            edit((n) => {
+              const { fastModel: _old, ...rest } = n;
+              return fastModel ? { ...rest, fastModel } : rest;
+            })
+          }
+        />
+      ) : null}
       <label className="flex flex-col gap-3">
         <span className="text-small font-medium text-primary">Temperature</span>
         <span className="flex items-center gap-5">
