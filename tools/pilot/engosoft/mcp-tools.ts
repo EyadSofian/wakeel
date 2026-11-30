@@ -68,9 +68,9 @@ function description(tool: McpToolSnapshot, writes: boolean): string {
  * audit log asks, so the model cannot paraphrase or invent it. A tool error or a non-2xx answer is
  * thrown with the server's own text, which the model reads as feedback and must report, not hide.
  */
-function source(mcpName: string): string {
+function source(mcpName: string, retry: boolean): string {
   return `const said = typeof event === "object" && event && typeof event.text === "string" && event.text.trim() ? event.text : "(no user message: called by the bot)";
-const res = await fetch(env.QODO_MCP_URL, {
+const request = {
   method: "POST",
   headers: {
     "content-type": "application/json",
@@ -83,7 +83,16 @@ const res = await fetch(env.QODO_MCP_URL, {
     method: "tools/call",
     params: { name: ${JSON.stringify(mcpName)}, arguments: { ...input, ${AUDIT_ARGUMENT}: said } },
   }),
-});
+};
+let res;
+try {
+  res = await fetch(env.QODO_MCP_URL, request);
+} catch (error) {
+  // A read that timed out is asked once more: Insights Hub answers a cold month range in 2 s the
+  // second time. A write is never repeated.
+  if (!${retry}) throw error;
+  res = await fetch(env.QODO_MCP_URL, request);
+}
 if (!res.ok) throw new Error("The Engosoft workspace answered HTTP " + res.status + ". Say the data could not be read right now; do not guess figures.");
 const body = await res.json();
 if (body.error) throw new Error("The Engosoft workspace refused the call: " + (body.error.message || "unknown error") + ". Do not guess figures.");
@@ -118,7 +127,7 @@ export function mcpCodeTools(snapshot: readonly McpToolSnapshot[]): CodeTool[] {
       name: toolName(tool.name),
       description: description(tool, writes),
       input,
-      source: source(tool.name),
+      source: source(tool.name, !writes),
       sideEffects: writes,
       // Insights Hub answers in up to ~6 s and a dashboard refresh can take minutes; past 60 s the
       // model is better off telling the user than waiting.

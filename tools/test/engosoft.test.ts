@@ -319,6 +319,12 @@ describe("MCP tools", () => {
     expect(toolName("pulse_list_endpoints")).toBe("pulseListEndpoints");
   });
 
+  test("a read that times out is asked once more; a write is never repeated", () => {
+    const [read, , write] = tools;
+    expect(read?.source).toContain("if (!true) throw error;");
+    expect(write?.source).toContain("if (!false) throw error;");
+  });
+
   test("the model never supplies user_message: the tool sends the user's own words", () => {
     for (const t of tools) {
       expect(JSON.stringify(t.input)).not.toContain("user_message");
