@@ -1,4 +1,4 @@
-import { newId } from "@wakeel/contracts";
+import { AppError, newId } from "@wakeel/contracts";
 import { RTL_FIXTURES } from "@wakeel/testing";
 import { describe, expect, test } from "vitest";
 import { queryTokens } from "../src/arabic";
@@ -212,5 +212,48 @@ describe("concurrent searches with a citation ledger", () => {
     const first = await s.search({ query: "سياسة", kbIds: [kbId] });
     const second = await s.search({ query: "payment", kbIds: [kbId] }, first.citations);
     expect(second.passages[0]?.cite).not.toBe(first.passages[0]?.cite);
+  });
+});
+
+describe("a reranker that fails or is too slow", () => {
+  function failing(rerank: () => Promise<{ index: number; score: number }[]>) {
+    const dense = [candidate("مقدمة في تصميم الكهرباء"), candidate("أساسيات التصميم الكهربائي باستخدام AutoCAD")];
+    const lexical = [dense[1] as SearchCandidate];
+    const spans: Record<string, unknown>[] = [];
+    const search = createSearch({
+      resolve: async (ids) => ids.map((id) => ({ id, embeddingModel: "embedding", indexVersion: 1, minScore: 0.5 })),
+      embed: async () => Array(1024).fill(0.01),
+      candidates: async () => ({ dense, lexical }),
+      rerank,
+      trace: (span) => {
+        spans.push(span as unknown as Record<string, unknown>);
+      },
+    });
+    return { search, dense, spans };
+  }
+
+  test("does not fail the search: it returns the fused order, without the reranker's score floor", async () => {
+    // 30 Nov: the CPU reranker timed out, the whole search failed and the customer got no answer.
+    const s = failing(async () => {
+      throw new AppError("model_unavailable", { model: "bge-reranker-v2-m3" });
+    });
+    const result = await s.search({ query: "مهندس كهرباء حديث التخرج أبدأ بإيه", kbIds: [kbId], topK: 5 });
+    expect(result.passages.map((p) => p.chunkId)).toEqual([s.dense[1]?.chunkId, s.dense[0]?.chunkId]);
+    expect(result.passages[0]?.cite).toBe("[[c1]]");
+  });
+
+  test("says so in the trace", async () => {
+    const s = failing(async () => {
+      throw new AppError("model_unavailable", { model: "bge-reranker-v2-m3" });
+    });
+    await s.search({ query: "كورس كهرباء", kbIds: [kbId] });
+    expect(s.spans.at(-1)).toMatchObject({ returned: 2, reranked: [], rerankError: "model_unavailable" });
+  });
+
+  test("other errors still fail the search", async () => {
+    const s = failing(async () => {
+      throw new Error("bug");
+    });
+    await expect(s.search({ query: "كورس كهرباء", kbIds: [kbId] })).rejects.toThrow("bug");
   });
 });

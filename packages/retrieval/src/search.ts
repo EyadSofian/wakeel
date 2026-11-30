@@ -39,7 +39,16 @@ export interface RetrievalTrace {
   fused: { chunkId: string; score: number }[];
   reranked: { chunkId: string; score: number }[];
   returned: number;
+  /** Set when the reranker failed or ran out of time and the fused order was used instead. */
+  rerankError?: string;
 }
+
+/**
+ * Reranker failures that leave the search answerable from the fused order. On 2026-11-30 the CPU
+ * reranker timed out and the whole search failed, so a customer got a reply with no course data.
+ * A wrong key or a bug still fails the search: those need fixing, not hiding.
+ */
+const RERANK_FALLBACK_CODES = new Set(["model_unavailable", "rate_limited"]);
 
 /** Architecture §8.2: one-based ranks, k=60, each chunk contributes at most once per leg. */
 export function reciprocalRankFusion(
@@ -124,9 +133,20 @@ export function createSearch(ports: SearchPorts) {
       returned: 0,
     });
     const ranked: SearchCandidate[] = [];
+    let rerankError: string | undefined;
+    let order: { index: number; score: number }[] = [];
     if (fused.length) {
+      try {
+        order = await ports.rerank(request.query, fused);
+      } catch (error) {
+        if (!(error instanceof AppError && RERANK_FALLBACK_CODES.has(error.code))) throw error;
+        rerankError = error.code;
+      }
+    }
+    if (rerankError) ranked.push(...fused);
+    else if (fused.length) {
       const seen = new Set<number>();
-      for (const row of await ports.rerank(request.query, fused)) {
+      for (const row of order) {
         const candidate = fused[row.index];
         if (!Number.isInteger(row.index) || !candidate || seen.has(row.index) || !Number.isFinite(row.score))
           throw new AppError("model_unavailable");
@@ -137,7 +157,9 @@ export function createSearch(ports: SearchPorts) {
     }
     ranked.sort(compare);
     const selected = ranked
+      // The score floor is on the reranker's scale; fused scores are not comparable to it.
       .filter((row) => {
+        if (rerankError) return true;
         const floor = resolved.find((kb) => kb.id === row.kbId)?.minScore;
         return floor === undefined || row.score >= floor;
       })
@@ -174,8 +196,9 @@ export function createSearch(ports: SearchPorts) {
       dense: ranks(dense),
       lexical: ranks(lexical),
       fused: ranks(fused),
-      reranked: ranks(ranked),
+      reranked: rerankError ? [] : ranks(ranked),
       returned: passages.length,
+      ...(rerankError ? { rerankError } : {}),
     });
     return { passages, citations };
   };
