@@ -123,6 +123,23 @@ describe("hybrid candidates on real Postgres", () => {
     for (const filters of [{ languages: ["en"] }, { documentIds: [newId("doc")] }, { sourceIds: [newId("src")] }])
       expect(await run(filters)).toEqual({ dense: [], lexical: [] });
   });
+  /**
+   * The Engosoft pilot (2026-11-30): "مقارنة كورس Revit Architecture كورس AutoCAD المحتوى …" has nine
+   * tokens; the lexical leg required every one in the same chunk and found nothing on every search.
+   */
+  test("a long question finds chunks holding any of its words, the one with more words first", async () => {
+    const own = a.rows[0];
+    if (!own) throw new Error("missing fixture");
+    const run = (tokens: string[]) =>
+      db.withWorkspace(a.workspace.id, (tx) => searchCandidates(tx, a.bot.id, { kbIds: [own.kb.id], vector, tokens }));
+    const some = await run(["مقارن", "كورس", "revit", "استرجاع", "متطلب"]);
+    expect(some.lexical).toHaveLength(1);
+    expect(some.lexical[0]).toMatchObject({ documentId: own.doc.id });
+    const more = await run(["استرجاع", "يوم", "revit"]);
+    expect(more.lexical[0]?.score).toBeGreaterThan(some.lexical[0]?.score ?? 0);
+    expect((await run(["revit", "autocad"])).lexical).toEqual([]);
+  });
+
   test("tenant query text remains parameters and cannot broaden a search", async () => {
     const own = a.rows[0];
     if (!own) throw new Error("missing fixture");

@@ -165,3 +165,52 @@ describe("retrieval boundary failures", () => {
     });
   });
 });
+
+/**
+ * Two searches from one `Promise.all` used to run one after the other (the service serialized whole
+ * searches to keep citation labels unique), so comparing two courses cost two full searches. With a
+ * ledger the labels are taken in one synchronous step at the end, and the searches overlap.
+ */
+describe("concurrent searches with a citation ledger", () => {
+  test("they overlap, and their labels never collide", async () => {
+    let releaseRerank: () => void = () => {};
+    const gate = new Promise<void>((r) => {
+      releaseRerank = r;
+    });
+    let inRerank = 0;
+    let maxInRerank = 0;
+    const search = createSearch({
+      resolve: async (ids) => ids.map((id) => ({ id, embeddingModel: "embedding", indexVersion: 1 })),
+      embed: async () => Array(1024).fill(0.01),
+      candidates: async () => ({ dense: [candidate("دورة Revit"), candidate("دورة AutoCAD")], lexical: [] }),
+      rerank: async (_q, passages) => {
+        inRerank++;
+        maxInRerank = Math.max(maxInRerank, inRerank);
+        await gate;
+        inRerank--;
+        return passages.map((_, index) => ({ index, score: 1 - index / 10 }));
+      },
+    });
+    let ledger: import("@wakeel/contracts").SearchCitations | undefined;
+    const book = { current: () => ledger, update: (next: NonNullable<typeof ledger>) => (ledger = next) };
+    const both = Promise.all([
+      search({ query: "Revit", kbIds: [kbId] }, book),
+      search({ query: "AutoCAD", kbIds: [kbId] }, book),
+    ]);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(maxInRerank).toBe(2);
+    releaseRerank();
+    const [a, b] = await both;
+    const labels = [...a.passages, ...b.passages].map((p) => p.cite);
+    expect(new Set(labels).size).toBe(labels.length);
+    expect(Object.keys(ledger?.sources ?? {})).toHaveLength(labels.length);
+    expect(ledger?.next).toBe(labels.length + 1);
+  });
+
+  test("plain citations still work as before", async () => {
+    const s = setup();
+    const first = await s.search({ query: "سياسة", kbIds: [kbId] });
+    const second = await s.search({ query: "payment", kbIds: [kbId] }, first.citations);
+    expect(second.passages[0]?.cite).not.toBe(first.passages[0]?.cite);
+  });
+});
