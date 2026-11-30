@@ -1,3 +1,4 @@
+import type { BridgeEvent } from "@wakeel/contracts";
 import {
   applyEvent,
   emptyTranscript,
@@ -14,7 +15,7 @@ import {
 } from "@wakeel/ui";
 import { ArrowUp, ArrowUpLeft, Bot, CircleAlert, Headset, RotateCcw, SquarePen } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { DemoProblem, type Outgoing, sendMessage } from "./api";
+import { DemoProblem, followTurn, type Outgoing, sendMessage } from "./api";
 import { clearHistory, loadHistory, saveHistory } from "./history";
 
 const STORAGE_KEY = "wakeel-demo-ids";
@@ -105,14 +106,27 @@ export function App({ title }: { title: string }) {
           : { ...t, items: t.items.filter((i) => i.kind !== "problem" && i.kind !== "error") };
         return startTurn(shown);
       });
+      // The turn the stream belongs to, and whether it ended: a dropped stream is followed, not failed.
+      let turnId: string | undefined;
+      let ended = false;
+      const onEvent = (event: BridgeEvent) => {
+        if (event.turnId) turnId = event.turnId;
+        if (event.type === "turn.completed") ended = true;
+        setTranscript((t) => applyEvent(t, event));
+      };
       try {
-        await sendMessage(ids, message, (event) => setTranscript((t) => applyEvent(t, event)));
-        // A stream that closed without turn.completed (the server's follow-up limit passed) leaves the
-        // turn open; say so rather than stopping the dots in silence.
-        setTranscript((t) => (t.running ? requestFailed(t, SLOW_TURN) : t));
-      } catch (error) {
-        const problem = error instanceof DemoProblem ? error.problem : TURN_FAILED;
-        setTranscript((t) => requestFailed(t, problem));
+        let refused: DemoProblem | undefined;
+        try {
+          await sendMessage(ids, message, onEvent);
+        } catch (error) {
+          // The server refused the message (limits, validation): nothing is running to follow.
+          if (error instanceof DemoProblem) refused = error;
+        }
+        // The phone dropped the stream (app switched, network changed) while the bot kept answering:
+        // follow the same turn instead of telling the visitor to try again.
+        if (!refused && !ended && turnId) ended = await followTurn(ids, turnId, onEvent);
+        if (refused) setTranscript((t) => requestFailed(t, refused.problem));
+        else if (!ended) setTranscript((t) => (t.running ? requestFailed(t, turnId ? SLOW_TURN : TURN_FAILED) : t));
       } finally {
         busy.current = false;
       }
