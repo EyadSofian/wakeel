@@ -28,19 +28,26 @@ const tokenFrom = (text: string): string => {
   return decodeURIComponent(match[1]);
 };
 
+/** The in-process transport records what it was asked to send; this suite always uses it. */
+const sentMail = (): readonly { to: string; subject: string; html: string; text: string }[] => {
+  const recorded = stack.email.sent;
+  if (recorded === undefined) throw new Error("this suite expects the in-process email transport");
+  return recorded;
+};
+
 const post = (url: string, payload: Record<string, unknown>, headers: Record<string, string> = {}) =>
   stack.app.inject({ method: "POST", url, payload, headers: { origin: STUDIO, ...headers } });
 
 describe("password reset", () => {
   test("sends a reset link that works once and ends every session", async () => {
     const user = await signUp(stack.app, uniqueEmail());
-    const before = stack.email.sent.length;
+    const before = sentMail().length;
 
     const asked = await post("/v1/auth/password/forgot", { email: user.email });
     expect(asked.statusCode).toBe(202);
 
-    const mail = stack.email.sent.at(-1);
-    expect(stack.email.sent.length).toBe(before + 1);
+    const mail = sentMail().at(-1);
+    expect(sentMail().length).toBe(before + 1);
     expect(mail?.to).toBe(user.email);
     expect(mail?.html).toContain(STUDIO);
     const token = tokenFrom(mail?.text ?? "");
@@ -69,7 +76,7 @@ describe("password reset", () => {
   test("a reset token cannot be used twice", async () => {
     const user = await signUp(stack.app, uniqueEmail());
     await post("/v1/auth/password/forgot", { email: user.email });
-    const token = tokenFrom(stack.email.sent.at(-1)?.text ?? "");
+    const token = tokenFrom(sentMail().at(-1)?.text ?? "");
 
     expect((await post("/v1/auth/password/reset", { token, password: "first new password" })).statusCode).toBe(204);
     const replay = await post("/v1/auth/password/reset", { token, password: "second new password" });
@@ -87,17 +94,17 @@ describe("password reset", () => {
   });
 
   test("an unknown address gets the same answer and sends nothing", async () => {
-    const before = stack.email.sent.length;
+    const before = sentMail().length;
     const res = await post("/v1/auth/password/forgot", { email: "nobody@example.test" });
     // Same status as a known address: the caller cannot tell the two apart.
     expect(res.statusCode).toBe(202);
-    expect(stack.email.sent.length, "no mail to an address with no account").toBe(before);
+    expect(sentMail().length, "no mail to an address with no account").toBe(before);
   });
 
   test("the reset link points at the Studio, not at the api", async () => {
     const user = await signUp(stack.app, uniqueEmail());
     await post("/v1/auth/password/forgot", { email: user.email });
-    const mail = stack.email.sent.at(-1);
+    const mail = sentMail().at(-1);
     expect(mail?.text).toContain(`${STUDIO}/reset-password?token=`);
     expect(mail?.text).not.toContain("api.wakeel.test");
   });
@@ -125,7 +132,7 @@ describe("email verification", () => {
 
     const sent = await post("/v1/auth/email/send-verification", {}, { cookie: user.cookie, "x-csrf-token": user.csrf });
     expect(sent.statusCode).toBe(202);
-    const mail = stack.email.sent.at(-1);
+    const mail = sentMail().at(-1);
     expect(mail?.to).toBe(user.email);
     const token = tokenFrom(mail?.text ?? "");
 
@@ -243,7 +250,7 @@ describe("no secret reaches the wire", () => {
   test("a reset email never contains the user's password", async () => {
     const user = await signUp(stack.app, uniqueEmail());
     await post("/v1/auth/password/forgot", { email: user.email });
-    const mail = stack.email.sent.at(-1);
+    const mail = sentMail().at(-1);
     expect(`${mail?.html} ${mail?.text}`).not.toContain(PASSWORD);
   });
 });

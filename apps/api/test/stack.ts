@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { RedisContainer, type StartedRedisContainer } from "@testcontainers/redis";
-import { createAuthService, memoryEmail } from "@wakeel/auth";
+import { createAuthService, type EmailMessage, type EmailService, memoryEmail } from "@wakeel/auth";
 import type { SendResult, WebhookRequest } from "@wakeel/bridge";
 import { API_LIMITS } from "@wakeel/config";
 import { createDatabase, type Database, type Keyring, memoryObjectStore } from "@wakeel/db";
@@ -35,7 +35,7 @@ export interface Stack {
   /** The in-memory object store uploads are presigned against. */
   objectStore: ReturnType<typeof memoryObjectStore>;
   /** Every message the account lifecycle tried to send. Nothing leaves the process. */
-  email: ReturnType<typeof memoryEmail>;
+  email: EmailService & { readonly sent?: readonly EmailMessage[] };
   stop(): Promise<void>;
 }
 
@@ -45,6 +45,8 @@ export async function startStack(
     extraRoutes?: (app: App, deps: StudioDeps) => void;
     bridge?: boolean;
     knowledge?: KnowledgeDeps;
+    /** Overrides the in-process transport. Only the sandbox end-to-end suite passes one. */
+    email?: EmailService;
   } = {},
 ): Promise<Stack> {
   const [pg, redisContainer]: [StartedTestDatabase, StartedRedisContainer] = await Promise.all([
@@ -53,7 +55,7 @@ export async function startStack(
   ]);
   const db = createDatabase({ url: pg.urls.rw });
   const redis = new Redis(redisContainer.getConnectionUrl(), { maxRetriesPerRequest: 1 });
-  const email = memoryEmail();
+  const email = options.email ?? memoryEmail();
   const auth = createAuthService({
     email,
     db,

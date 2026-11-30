@@ -154,3 +154,83 @@ export function createEmailService(config: EmailConfig, overrides: Partial<Resen
     ...overrides,
   });
 }
+
+export interface MailtrapSandboxOptions {
+  /** Mailtrap API token. Never logged, never returned, never written to a report. */
+  apiToken: string;
+  /** The sandbox (inbox) id the message is delivered into. */
+  inboxId: string;
+  /** RFC 5322 sender. A sandbox accepts any domain, so this need not be a verified one. */
+  from: string;
+  fetch?: typeof globalThis.fetch;
+  attempts?: number;
+  wait?: (ms: number) => Promise<void>;
+}
+
+const MAILTRAP_SANDBOX_ENDPOINT = "https://sandbox.api.mailtrap.io/api/send";
+
+/**
+ * Delivers into a Mailtrap sandbox instead of to a real inbox (ADR-066 email QA).
+ *
+ * This exists so the account-lifecycle mail can be exercised end to end — generated, delivered,
+ * read back, and its link redeemed — without a message ever reaching a person. Nothing in the
+ * application selects it: `createEmailService` still returns Resend, and only a test runtime
+ * constructs this directly. That keeps production sending exactly as it was.
+ *
+ * Mailtrap's sandbox speaks both SMTP and this HTTP endpoint. HTTP is used because the rest of
+ * this module already speaks HTTP, so no SMTP client and no new dependency is needed.
+ */
+export function mailtrapSandboxEmail(options: MailtrapSandboxOptions): EmailService {
+  const doFetch = options.fetch ?? globalThis.fetch;
+  const attempts = Math.max(1, options.attempts ?? 3);
+  const wait = options.wait ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
+  const url = `${MAILTRAP_SANDBOX_ENDPOINT}/${options.inboxId}`;
+
+  return {
+    name: "mailtrap-sandbox",
+    readiness: () => ({ ready: true, transport: "mailtrap-sandbox" }),
+    async send(message) {
+      let lastStatus = 0;
+      for (let attempt = 1; attempt <= attempts; attempt++) {
+        let response: Response;
+        try {
+          response = await doFetch(url, {
+            method: "POST",
+            headers: {
+              // A header, so the token never appears in a URL, a body or a log line.
+              "api-token": options.apiToken,
+              "content-type": "application/json",
+            },
+            body: JSON.stringify({
+              from: addressOf(options.from),
+              to: [{ email: message.to }],
+              subject: message.subject,
+              html: message.html,
+              text: message.text,
+            }),
+          });
+        } catch {
+          // The cause is dropped: a fetch error can quote the request, headers included.
+          if (attempt === attempts) {
+            throw new AppError("email_send_failed", {}, { detail: "The email sandbox could not be reached." });
+          }
+          await wait(RETRY_BASE_MS * attempt);
+          continue;
+        }
+        if (response.ok) return;
+        lastStatus = response.status;
+        if (!worthRetrying(response.status) || attempt === attempts) break;
+        await wait(RETRY_BASE_MS * attempt);
+      }
+      throw new AppError("email_send_failed", {}, { detail: `The email sandbox answered ${lastStatus}.` });
+    },
+  };
+}
+
+/** Splits `Name <a@b.test>` into the shape Mailtrap's API wants. Plain addresses pass through. */
+export function addressOf(sender: string): { email: string; name?: string } {
+  const match = /^\s*(.*?)\s*<([^>]+)>\s*$/.exec(sender);
+  if (match === null) return { email: sender.trim() };
+  const name = match[1]?.replace(/^"|"$/g, "").trim() ?? "";
+  return name === "" ? { email: match[2] as string } : { email: match[2] as string, name };
+}
