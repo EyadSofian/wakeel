@@ -29,6 +29,8 @@ import { odooLookupTool } from "./odoo-tool";
 export interface AgentOptions {
   kbId: string;
   tableId: string;
+  /** The `tracks` table (ADR-075); with it the customer node can read a track's levels, audience and page. */
+  tracksTableId?: string;
   instructions: string;
   mcpTools: readonly McpToolSnapshot[];
   model?: string;
@@ -107,7 +109,7 @@ export function buildAgent(options: AgentOptions): BotExport {
       type: "kb_search" as const,
       name: "searchKnowledge",
       description:
-        "Search Engosoft's course documents (one per course: code, formats, durations, content, audience, requirements, instructors, page) and website pages (tracks, course groups, FAQ, policies). Not for prices: prices come only from the showCourses exit.",
+        "Search Engosoft's course documents and website pages for what a course's profile does not hold: one lecture by topic, reviews, policies, offers, company information. Not for prices: prices come only from the showCourses exit.",
       kbIds: [options.kbId],
       topK: 6,
     },
@@ -116,7 +118,7 @@ export function buildAgent(options: AgentOptions): BotExport {
       type: "table" as const,
       name: "courses",
       description:
-        "The catalogue table: every published course and exam simulator with code, Arabic and English name, categories, course groups (حزم), modes, duration, instructors, page url, offerings (prices and next cohorts) and priceEG, priceSA, priceAE, priceINTL (lowest price per market, for budget filters and sorting). Use find with search, where and sort to list or filter; never read prices out of it to the customer, use the showCourses exit.",
+        'The catalogue table: every published course and exam simulator with code, Arabic and English name, categories, course groups (حزم), modes, duration, instructors, page url, tracks, aliases, profile (the course page without prices: about, outcomes, audience, requirements, instructors with bios, formats and hours, certificate, lecture outline), offerings (prices and next cohorts) and priceEG, priceSA, priceAE, priceINTL (lowest price per market, for budget filters and sorting). get({ where: { code: "64" } }) for one course; find with where, search and sort to list or filter; never read prices out of it to the customer, use the showCourses exit.',
       tableId: options.tableId,
       operations: ["find", "get"] as ("find" | "get")[],
     },
@@ -147,7 +149,20 @@ export function buildAgent(options: AgentOptions): BotExport {
   });
   // The customer node gets its own copies of the two catalogue tools and nothing else: no workspace,
   // dashboard, HR or Odoo tool can be called from the customer chat, whatever the model is told.
-  const customerTools = tools.slice(0, 2).map((t) => ({ ...t, id: newElementId("tool") }));
+  const tracksTool = options.tracksTableId
+    ? [
+        {
+          id: newElementId("tool"),
+          type: "table" as const,
+          name: "tracks",
+          description:
+            'Engosoft\'s professional tracks (courses in levels), website tracks and packages: name, kind, aliases, page url, hours, instructors, courses (level, name and code), codes, audience, outcomes, about. get({ where: { name: "<name as in the catalogue>" } }).',
+          tableId: options.tracksTableId,
+          operations: ["find", "get"] as ("find" | "get")[],
+        },
+      ]
+    : [];
+  const customerTools = [...tools.slice(0, 2), ...tracksTool].map((t) => ({ ...t, id: newElementId("tool") }));
   const split = options.customerInstructions !== undefined;
 
   const definition: BotDefinition = {
@@ -336,6 +351,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       "main-workflow": { type: "string" },
       "no-auto-search": { type: "boolean", default: false },
       table: { type: "string" },
+      "tracks-table": { type: "string" },
       model: { type: "string" },
       utility: { type: "string" },
       reasoning: { type: "string" },
@@ -350,6 +366,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const exported = buildAgent({
     kbId: values.kb,
     tableId: values.table,
+    ...(values["tracks-table"] ? { tracksTableId: values["tracks-table"] } : {}),
     instructions: readFileSync(new URL("instructions.md", priv), "utf8").trim(),
     ...(existsSync(new URL("instructions-customer.md", priv))
       ? { customerInstructions: readFileSync(new URL("instructions-customer.md", priv), "utf8").trim() }

@@ -3,6 +3,7 @@
  * tool read. Rows stay under the platform's 16 KB limit by keeping each offering's next three cohorts.
  */
 import { type CatalogEntry, MARKETS, type Market } from "./catalog";
+import { PROFILE_COLUMNS } from "./course-profiles";
 
 const MARKET_KEYS = Object.keys(MARKETS) as Market[];
 
@@ -38,6 +39,8 @@ export const COURSES_TABLE = {
     { name: "language", type: "string" },
     { name: "instructors", type: "string", searchable: true },
     { name: "url", type: "string", required: true },
+    // ADR-075: the course page as one column, so a pitch is one lookup instead of knowledge searches.
+    ...PROFILE_COLUMNS,
     { name: "offerings", type: "json", required: true, description: "Modes with prices per market and next cohorts" },
     ...MARKET_KEYS.map((market) => ({
       name: `price${market}` as const,
