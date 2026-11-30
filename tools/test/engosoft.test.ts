@@ -414,6 +414,10 @@ describe("acceptance: unanswerable questions", () => {
     "معندناش الكورس ده حالياً.",
     "ما عندنا كورس جراحة القلب المفتوح ضمن الدورات المنشورة.",
     "مش متوفّر عندنا حالياً كورس جاهز لجراحة القلب المفتوح، بس عندنا تدريب مخصّص.",
+    // Formal Arabic, as the customer node writes (2026-12-01).
+    "لا تقدّم إنجوسوفت دورة في جراحة القلب المفتوح، فدوراتنا هندسية.",
+    "لا تظهر دورة في جراحة القلب المفتوح ضمن دوراتنا المنشورة.",
+    "We do not offer a course in open-heart surgery.",
   ])("accepts an explicit Egyptian Arabic refusal: %s", (text) => {
     expect(checkTurn([{ type: "text", text }], { refuses: true }, new Map())).toEqual([]);
   });
