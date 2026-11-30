@@ -66,7 +66,7 @@ export const ALWAYS = ["no price typed by the model", "links only to engosoft.co
 const CURRENCY =
   /(\d[\d,.٬]*)\s*(جنيه|ج\.?م|ريال|ر\.?س|درهم|د\.?إ|دولار|EGP|SAR|AED|USD|\$|LE)\b|(\$|EGP|SAR|AED|USD)\s*\d/iu;
 const REFUSAL =
-  /(مش موجود|مش متاحة|غير متوفر|لا أملك|ما عنديش|مش عندي|لا تتوفر|لم أجد|مش لاقي|don't have|not available|couldn't find)/u;
+  /(مش موجود|مش متاحة|مش متوفر|غير متوفر|لا أملك|ما عنديش|مش عندي|لا تتوفر|لم أجد|مش لاقي|don't have|not available|couldn't find)/u;
 
 export const normalise = (s: string) =>
   s

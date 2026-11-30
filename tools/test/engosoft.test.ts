@@ -1,6 +1,6 @@
 import { checkJsonSchema } from "@wakeel/contracts";
 import { describe, expect, test } from "vitest";
-import { checkRanking, rankTruth } from "../pilot/engosoft/acceptance";
+import { checkRanking, checkTurn, rankTruth } from "../pilot/engosoft/acceptance";
 import {
   buildCatalog,
   cleanName,
@@ -368,6 +368,20 @@ describe("Odoo lookup", () => {
     expect(tool.source).toContain("MODELS.includes(input.model)");
     expect(tool.source).not.toMatch(/"(write|create|unlink)"/u);
     expect(checkJsonSchema(tool.input)).toEqual([]);
+  });
+});
+
+describe("acceptance: unanswerable questions", () => {
+  test.each(["مش متوفر عندنا كورس Terraform للأزياء.", "الدورة دي مش متوفرة عندنا."])(
+    "accepts an explicit Egyptian Arabic refusal: %s",
+    (text) => {
+      expect(checkTurn([{ type: "text", text }], { refuses: true }, new Map())).toEqual([]);
+    },
+  );
+
+  test("rejects an answer that claims the course is available", () => {
+    const reply = [{ type: "text", text: "كورس Terraform للأزياء متوفر عندنا." }];
+    expect(checkTurn(reply, { refuses: true }, new Map())).toHaveLength(1);
   });
 });
 
