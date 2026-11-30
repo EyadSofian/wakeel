@@ -183,7 +183,6 @@
   --size-emulator-max: 560px;
   --size-sign-in: 380px;
   --size-page: 1200px;
-  --size-dropdown-min: 180px;
   --size-picker: 320px;
   --size-picker-height: 420px;
   /* ADR-064: the demo chat column, and the picture at the top of a message card. */
@@ -230,7 +229,7 @@
   --run-sweep: var(--brand-turquoise);
   /* ADR-066 authentication surfaces. The scrim is a legibility layer over the brand artwork,
      not decoration: WCAG 2.2 contrast on the brand panel depends on it. */
-  --auth-page-veil: oklch(0.97 0.005 220 / 0.34);
+  --auth-page-veil: oklch(0.97 0.005 220 / 0.22);
   --auth-brand-scrim: linear-gradient(
     to bottom,
     oklch(0.22 0.045 210 / 0.8) 0%,
@@ -243,14 +242,17 @@
   --auth-form-surface: oklch(1 0 0 / 0.97);
   --auth-shell-shadow: 0 2px 6px -2px oklch(0.21 0.02 275 / 0.08), 0 28px 70px -20px oklch(0.21 0.02 275 / 0.3);
   /*
-   * Auth call to action (ADR-066 VR-06). Brand orange at full strength carries only 3.71:1
-   * against white, which fails AA for button text, so the surface is darkened until white ink
-   * passes: 5.16:1 at rest, 6.14:1 on hover. Same values in both themes, because contrast is a
-   * property of the pair, not of the page behind it.
+   * Auth call to action (ADR-066 E3). The owner asked for a lighter orange with white text, and
+   * those two pull against each other: lightening an orange lowers its contrast with white, not
+   * raises it. Brand #EC4D25 carries white at only 3.71:1, and every lighter shade is worse.
+   *
+   * This is the lightest derived orange that still clears 4.5:1 with white at normal text size —
+   * measured 4.66:1, hover 5.16:1. Brand orange itself is unchanged and still appears in the
+   * artwork and the rules.
    */
-  --auth-cta-surface: var(--brand-orange);
-  --auth-cta-surface-hover: color-mix(in srgb, var(--brand-orange) 92%, var(--neutral-white));
-  --auth-cta-ink: var(--neutral-950);
+  --auth-cta-surface: color-mix(in srgb, var(--brand-orange) 86%, var(--neutral-950));
+  --auth-cta-surface-hover: color-mix(in srgb, var(--brand-orange) 80%, var(--neutral-950));
+  --auth-cta-ink: var(--neutral-white);
 
   /* §2.6 Motion for CSS transitions; must equal packages/ui/src/motion.ts (a test checks). */
   --duration-instant: 80ms;
@@ -346,7 +348,7 @@
     --shadow-press: 0 1px 0 oklch(1 0 0 / 0.16) inset, 0 1px 2px oklch(0 0 0 / 0.4);
     --run-sweep: var(--brand-turquoise);
     /* ADR-066 authentication surfaces, dark. */
-    --auth-page-veil: oklch(0.17 0.02 215 / 0.32);
+    --auth-page-veil: oklch(0.17 0.02 215 / 0.2);
     --auth-brand-scrim: linear-gradient(
       to bottom,
       oklch(0.16 0.04 210 / 0.84) 0%,
@@ -418,7 +420,7 @@
   --shadow-press: 0 1px 0 oklch(1 0 0 / 0.16) inset, 0 1px 2px oklch(0 0 0 / 0.4);
   --run-sweep: var(--brand-turquoise);
   /* ADR-066 authentication surfaces, dark. */
-  --auth-page-veil: oklch(0.17 0.02 215 / 0.32);
+  --auth-page-veil: oklch(0.17 0.02 215 / 0.2);
   --auth-brand-scrim: linear-gradient(
     to bottom,
     oklch(0.16 0.04 210 / 0.84) 0%,

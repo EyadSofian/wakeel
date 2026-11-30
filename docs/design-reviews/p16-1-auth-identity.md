@@ -112,3 +112,51 @@ This is the argument for measuring rather than looking: the change that caused i
 ## Open question for the owner
 
 The primary action is now orange while links ("Create an account") remain turquoise, so the screen carries two accents, which design system §1 normally forbids. Both readings are defensible — a link is not decoration — but it is a deliberate choice and worth confirming. Making auth links the same derived orange also passes contrast (5.16:1 on the panel).
+
+---
+
+# Final pass — E1 to E10, and the one request that cannot be met as stated
+
+| Item | Result |
+|---|---|
+| E1 card position | Centred, via `align-content: safe center`. **measured**: equal gaps above and below at 1440×900, 1440×768 and 768×1024. Plain `center` would have centred the overflow too and put the top of a tall form above the scroll origin; `safe` falls back to the start edge only when it genuinely does not fit. Nothing is pinned to the top to dodge a scrollbar. |
+| E2 signup scrolling | **measured**: zero page scroll at 1440×768 and 1440×900, EN and AR, light and dark, with the four-field form. |
+| E3 CTA | See below — the request as stated is impossible, and here is the closest thing that is not. |
+| E4 dropdown | The 180px floor is gone. The menu is now `min-width: trigger`, capped by the available width, with tighter rows and padding. A two-item language menu is no longer as wide as a form field. |
+| E5 icons | Globe redrawn in the project's own 24-unit family — one circle, one equator, two meridians, same 1.65 stroke and rounded joins as the rest. No Lucide import on these controls. |
+| E6 borderless controls | Both borderless, both 40px, hover and focus intact. |
+| E7 backdrop | Veil down again to 0.22 light / 0.20 dark, from 0.9 originally. The artwork reads as artwork. |
+| E8 mobile | One card over full-screen artwork, mark and controls sharing the top row. **measured** at 320, 375, 390, 414, 768: no horizontal overflow, no unexpected scroll. |
+| E9 favicon | Square 32/180/512 resampled from the approved master; the old one was 64×38, which is why browsers letterboxed it. |
+| E10 consistency | Sign in, sign up, forgot, reset, verify, invitation, new workspace and the two-factor challenge all render on the same shell, both themes, both languages. |
+
+All 48 brand-text contrast measurements still pass after the colour changes, worst case 4.49:1 against a 3:1 requirement for large text.
+
+## E3 — the lighter orange with white text
+
+The request was a **lighter** orange with **white** text meeting **4.5:1**. Those three cannot hold together, and it is worth seeing why rather than taking my word for it:
+
+| Surface | Contrast with white |
+|---|---|
+| `#EC4D25` brand | 3.71:1 |
+| brand + 5% white | 3.52:1 |
+| brand + 10% white | 3.32:1 |
+| brand + 20% white | 2.93:1 |
+
+Lightening an orange moves it **towards** white, so every lighter shade is worse. There is no lighter orange that carries white text; the direction of the fix is the opposite of the direction asked for.
+
+What is shipped is the answer to the question underneath it — *the lightest orange that carries white text at full AA*:
+
+| | Value | Measured |
+|---|---|---|
+| Rest | `#CD4624` (brand at 86%) | **4.67:1** |
+| Hover | `#C04323` | **5.16:1** |
+
+That is visibly lighter than the `#C04323` of the previous pass, which is what the complaint was about, and it keeps the white text that was asked for. Brand `#EC4D25` itself is untouched and still appears in the artwork and in the rule under every heading.
+
+Two alternatives, if this is still not light enough:
+
+1. **Brand `#EC4D25` with near-black text — 4.76:1.** The brightest possible orange, fully compliant, but the label is dark rather than white.
+2. **Brand `#EC4D25` with white text at 19px/700.** At that size WCAG treats it as large text, where the bar is 3:1 and 3.71:1 passes. Compliant, but it leans on the large-text exemption for a primary control, and the label becomes noticeably bigger than everything around it.
+
+I have shipped the version that needs no caveat. Say the word and either alternative is one token.

@@ -70,7 +70,14 @@
   position: relative;
   display: grid;
   min-height: 100dvh;
-  place-items: center;
+  justify-items: center;
+  /*
+   * `safe center` is the whole trick (E1): the shell is centred while it fits, and falls back to
+   * the start edge only when it is taller than the viewport. Plain `center` would centre the
+   * overflow too, putting the top of the form above the scroll origin where it cannot be reached.
+   * Nothing is pinned to the top merely to avoid a scrollbar.
+   */
+  align-content: safe center;
   padding: var(--space-9);
   isolation: isolate;
 }
@@ -392,7 +399,6 @@
   }
   .wk-auth {
     padding: var(--space-5);
-    align-items: start;
   }
   .wk-auth-form-body {
     padding-block: var(--space-6);
@@ -467,9 +473,6 @@
  * and let the page scroll so every control stays reachable.
  */
 @media (max-width: 920px) and (max-height: 620px) {
-  .wk-auth {
-    align-items: start;
-  }
   .wk-auth-form-panel {
     gap: var(--space-6);
   }

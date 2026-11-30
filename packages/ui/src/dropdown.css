@@ -13,7 +13,7 @@
   width: auto;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-4);
+  gap: var(--space-3);
   border: var(--size-hairline) solid var(--border-hairline);
   border-radius: var(--radius-sm);
   background: var(--bg-surface);
@@ -45,10 +45,12 @@
 
 .wk-dropdown-trigger-default {
   height: var(--size-control);
+  padding-inline: var(--space-4);
 }
 
 .wk-dropdown-trigger-large {
   height: var(--size-control-lg);
+  padding-inline: var(--space-4);
 }
 
 .wk-dropdown-trigger-block {
@@ -76,8 +78,12 @@
 .wk-dropdown-content {
   z-index: 50;
   overflow: hidden;
-  /* At least as wide as its trigger, and never so narrow that options wrap. */
-  min-width: max(var(--radix-select-trigger-width), var(--size-dropdown-min));
+  /*
+   * Content-aware (E4): as wide as the trigger it belongs to, never wider than the viewport can
+   * hold. No arbitrary minimum — a two-item language menu should not be as wide as a form field.
+   */
+  min-width: var(--radix-select-trigger-width);
+  max-width: min(var(--size-picker), var(--radix-select-content-available-width));
   max-height: var(--size-picker-height);
   border: var(--size-hairline) solid var(--border-hairline);
   border-radius: var(--radius-sm);
@@ -86,7 +92,7 @@
 }
 
 .wk-dropdown-viewport {
-  padding: var(--space-2);
+  padding: var(--space-1);
 }
 
 .wk-dropdown-scroll {
@@ -100,11 +106,12 @@
 .wk-dropdown-item {
   display: flex;
   height: var(--size-row);
+  white-space: nowrap;
   cursor: default;
   user-select: none;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-5);
+  gap: var(--space-6);
   border-radius: var(--radius-xs);
   padding-inline: var(--space-4);
   color: var(--text-primary);
