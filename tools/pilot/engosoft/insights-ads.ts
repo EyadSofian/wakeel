@@ -85,6 +85,13 @@ const r = await call("insights_get", {
   offset,
   limit,
 });
+// The campaigns behind the matching ads: one more call on the same cached list, campaign names only.
+let campaigns = null;
+if ((input.status || "running") === "running") {
+  const c = await call("insights_get", { endpoint: "/api/ads-creatives", params: { from: input.from, to: input.to }, path: "rows", where, fields: ["campaign"], offset: 0, limit: 1000 });
+  const names = [...new Set((Array.isArray(c.data) ? c.data : []).map((x) => x.campaign).filter(Boolean))];
+  campaigns = { running: names.length, names: names.slice(0, 30) };
+}
 if (typeof r.matched !== "number") throw new Error("Insights Hub did not filter the ads list (its server may be restarting). Say the running ads could not be read right now; do not guess.");
 const rows = (Array.isArray(r.data) ? r.data : []).map(shapeAd).map((x, i) => ({ rank: offset + i + 1, ...x }));
 return {
@@ -95,6 +102,7 @@ return {
   offset,
   returned: rows.length,
   nextOffset: typeof r.nextOffset === "number" ? r.nextOffset : null,
+  ...(campaigns ? { campaigns } : {}),
   ads: rows,
 };`;
 }
@@ -106,8 +114,8 @@ export function insightsAdsTool(): CodeTool {
     type: "code",
     name: "insightsAds",
     description:
-      "Ads with their creatives in one call: by default the ads running now (status ACTIVE), sorted by spend in the period, 10 a page, each with campaign, platform, type, headline, spend, leads, won, revenue, ROAS, CPL (USD), one picture URL (image) and the post link. total says how many match; ask again with offset = nextOffset for more. " +
-      "Use it for which ads are running, the best or worst ads or creatives, and to show creatives: send the image URLs as image messages.",
+      "Ads with their creatives in one call: by default the ads running now (status ACTIVE), sorted by spend in the period, 10 a page, each with campaign, platform, type, headline, spend, leads, won, revenue, ROAS, CPL (USD), one picture URL (image) and the post link; total says how many ads match, campaigns how many campaigns they run in (with names); more with offset = nextOffset. " +
+      "Use it for running ads or campaigns, the best, worst or winning ads and creatives (filter by campaign for one course, e.g. CFM), and to show creatives: send the image URLs as image messages.",
     input: {
       type: "object",
       properties: {
@@ -128,7 +136,11 @@ export function insightsAdsTool(): CodeTool {
         offset: { type: "integer", minimum: 0, description: "0, then nextOffset." },
         limit: { type: "integer", minimum: 1, maximum: 25, description: "Ads per page, 10 by default." },
         platform: { type: "string", description: "Optional: meta, tiktok, snapchat or google." },
-        campaign: { type: "string", description: "Optional: part of a campaign name." },
+        campaign: {
+          type: "string",
+          description:
+            "Optional: part of a campaign name; campaigns are named after their course (CFM, PMP, interior).",
+        },
       },
       required: ["from", "to"],
     },
