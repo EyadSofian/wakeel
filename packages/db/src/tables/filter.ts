@@ -18,12 +18,18 @@ const comparison = z
   })
   .partial();
 const ordering = { gt: sql`>`, gte: sql`>=`, lt: sql`<`, lte: sql`<=` } as const;
-const invalid = () =>
-  new AppError("validation_failed", {}, { detail: "Use a known column and an operator for its type." });
+const invalid = (detail = "Use a known column and an operator for its type.") =>
+  new AppError("validation_failed", {}, { detail });
+const OPERATORS = "eq, ne, gt, gte, lt, lte, in, contains, startsWith, isNull";
 
 function predicate(column: Column, raw: unknown): SQL {
   const condition = comparison.safeParse(raw);
-  if (!condition.success || Object.keys(condition.data).length !== 1) throw invalid();
+  // The detail reaches model-written code (sandbox-client `failure`): name the shape to write, since
+  // the usual mistake is a bare value, `{ code: "861" }`.
+  if (!condition.success || Object.keys(condition.data).length !== 1)
+    throw invalid(
+      `Write ${column.name} as { ${column.name}: { eq: value } }: one operator per column, one of ${OPERATORS}.`,
+    );
   const value = condition.data;
   const json = sql`(table_rows.data -> ${column.id}::text)`;
   if (value.isNull !== undefined) {
@@ -89,7 +95,8 @@ export function compileRowFilter(columns: Column[], input: unknown): SQL {
     const terms = entries.map(([key, condition]) => {
       if (!Identifier.safeParse(key).success) throw invalid();
       const column = names.get(key);
-      if (!column) throw invalid();
+      if (!column)
+        throw invalid(`"${key}" is not a column of this table. Columns: ${columns.map((c) => c.name).join(", ")}.`);
       return predicate(column, condition);
     });
     return sql`(${sql.join(terms, sql` and `)})`;

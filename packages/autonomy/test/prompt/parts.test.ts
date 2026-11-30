@@ -87,8 +87,12 @@ describe("toolsDts", () => {
       ],
     });
     const dts = toolsDts(node, definition);
-    expect(dts).toContain("orders: {\n    find(args: { where?:");
-    expect(dts).toContain("get(args: { where: Record<string, unknown> }): Promise<Record<string, unknown> | null>;");
+    expect(dts).toContain("orders: {\n    find(args: { where?: Where;");
+    expect(dts).toContain("get(args: { where: Where }): Promise<Record<string, unknown> | null>;");
+    // The model wrote { code: "861" } and lost an iteration (2026-11-30); the type shows the operator.
+    expect(dts).toMatch(/^\/\*\*[\s\S]*?\*\/\ntype Where =/);
+    expect(dts).toContain("{ eq?: unknown;");
+    expect(dts).toContain('Example: { code: { eq: "861" } }');
     expect(dts).not.toContain("delete(args:");
     expect(dts).toContain("  /** Price a cart. */\n  quote(input: Record<string, unknown>): Promise<unknown>;");
     expect(dts).toContain("gone(input: Record<string, never>): Promise<never>;");

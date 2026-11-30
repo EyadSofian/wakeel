@@ -54,10 +54,28 @@ export interface SandboxClientOptions {
 
 const isErrorCode = (code: unknown): code is ErrorCode => typeof code === "string" && Object.hasOwn(ERRORS, code);
 
-/** Turns a handler failure into the answer the guest sees. */
-function failure(error: unknown): ToolResultFrame & { ok: false } {
-  if (error instanceof AppError)
-    return { t: "tool_result", callId: "", ok: false, error: { code: error.code, message: error.title } };
+/**
+ * Failures whose detail tells the caller how to correct its own input. Their detail is written for a
+ * problem document's reader, so model-written code may see it too; any other detail can describe the
+ * platform and stays out of tenant code.
+ */
+const GUEST_DETAIL: ReadonlySet<ErrorCode> = new Set<ErrorCode>([
+  "validation_failed",
+  "unique_violation",
+  "not_found",
+  "tool_input_invalid",
+  "tool_failed",
+]);
+
+/**
+ * Turns a handler failure into the answer the guest sees. A fixable failure carries its detail: with
+ * the title alone ("Some fields are not valid") a model retries blind and spends a whole iteration.
+ */
+export function failure(error: unknown): ToolResultFrame & { ok: false } {
+  if (error instanceof AppError) {
+    const message = error.detail && GUEST_DETAIL.has(error.code) ? `${error.title}: ${error.detail}` : error.title;
+    return { t: "tool_result", callId: "", ok: false, error: { code: error.code, message } };
+  }
   return { t: "tool_result", callId: "", ok: false, error: { code: "internal_error", message: "the call failed" } };
 }
 
