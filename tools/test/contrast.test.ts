@@ -64,4 +64,25 @@ describe("tokens.css", () => {
       "--accent",
     ]);
   });
+
+  test("the same multi-line value indented differently is not drift", () => {
+    // A multi-line value sits one level deeper inside `@media (prefers-color-scheme: dark)` than
+    // inside `:root[data-theme="dark"]`. That is the same CSS, and reporting it as drift sent
+    // people looking for a difference that was not there.
+    const inMedia =
+      "linear-gradient(\n      to bottom,\n      oklch(0.16 0.04 210 / 0.84) 0%,\n      oklch(0.16 0.04 210 / 0.88) 100%\n    )";
+    const inDataTheme =
+      "linear-gradient(\n    to bottom,\n    oklch(0.16 0.04 210 / 0.84) 0%,\n    oklch(0.16 0.04 210 / 0.88) 100%\n  )";
+    expect(darkDrift({ "--scrim": inMedia }, { "--scrim": inDataTheme })).toEqual([]);
+  });
+
+  test("a real difference inside a multi-line value is still caught", () => {
+    const a = "linear-gradient(\n    to bottom,\n    oklch(0.16 0.04 210 / 0.84) 0%\n  )";
+    const b = "linear-gradient(\n    to bottom,\n    oklch(0.16 0.04 210 / 0.62) 0%\n  )";
+    expect(darkDrift({ "--scrim": a }, { "--scrim": b })).toEqual(["--scrim"]);
+  });
+
+  test("a token present in only one dark block is drift", () => {
+    expect(darkDrift({ "--only-here": "oklch(0.2 0 0)" }, {})).toEqual(["--only-here"]);
+  });
 });

@@ -1,11 +1,23 @@
 import { timingSafeEqual } from "node:crypto";
 import { AppError, type AuthUser, newId, type SignInRequest, type SignUpRequest } from "@wakeel/contracts";
-import { accounts, type Database, sessions, users, verifications } from "@wakeel/db";
+import {
+  accounts,
+  type Database,
+  deleteSessionsForUser,
+  hasTwoFactor,
+  sessions,
+  twoFactors,
+  users,
+  verifications,
+} from "@wakeel/db";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError } from "better-auth/api";
+import { twoFactor } from "better-auth/plugins";
 import type { Redis } from "ioredis";
 import { csrfTokenFor } from "./csrf";
+import { emailLocale, passwordResetEmail, verificationEmail } from "./email/templates";
+import type { EmailMessage, EmailReadiness, EmailService } from "./email/transport";
 import { createSignInLimiter } from "./rate-limit";
 
 /**
@@ -29,6 +41,13 @@ export interface SessionView {
   csrfToken: string;
 }
 
+/**
+ * What signing in produced. With two-factor on, better-auth stops after the password and issues a
+ * short-lived challenge cookie instead of a session, so the caller has to be told which happened
+ * rather than handed a session that is not there.
+ */
+export type SignInOutcome = { kind: "session"; session: SessionView } | { kind: "two_factor" };
+
 export interface AuthResult<T> {
   value: T;
   /** `Set-Cookie` values to send with the response. */
@@ -37,12 +56,59 @@ export interface AuthResult<T> {
 
 export interface AuthService {
   signUp(input: SignUpRequest, ctx: RequestContext): Promise<AuthResult<SessionView>>;
-  signIn(input: SignInRequest, ctx: RequestContext): Promise<AuthResult<SessionView>>;
+  signIn(input: SignInRequest, ctx: RequestContext): Promise<AuthResult<SignInOutcome>>;
   signOut(ctx: RequestContext): Promise<AuthResult<void>>;
   /** The signed-in session, or `undefined` without a valid cookie. May refresh the cookie. */
   getSession(ctx: RequestContext): Promise<AuthResult<SessionView | undefined>>;
   /** Checks an `X-CSRF-Token` value against the session. */
   verifyCsrf(session: SessionView, presented: string | undefined): boolean;
+  /**
+   * Starts a password reset. Always resolves, whether or not the address has an account, so the
+   * caller cannot learn which addresses are registered (ADR-066 §2.4).
+   */
+  requestPasswordReset(email: string, ctx: RequestContext): Promise<void>;
+  /** Finishes a reset. An expired, unknown or already-used token is `reset_link_invalid`. */
+  resetPassword(token: string, password: string, ctx: RequestContext): Promise<void>;
+  /** Sends (or resends) a verification link to the signed-in user's address. */
+  sendVerificationEmail(ctx: RequestContext): Promise<void>;
+  /** Confirms an address. An expired or already-used token is `verification_link_invalid`. */
+  verifyEmail(token: string, ctx: RequestContext): Promise<void>;
+  /** Ends every other session for the signed-in user; the current one survives. */
+  revokeOtherSessions(ctx: RequestContext): Promise<void>;
+  /** Whether this deployment can actually send mail, for the readiness endpoint. */
+  emailReadiness(): EmailReadiness;
+  /** Whether two-factor is on for the signed-in account. */
+  twoFactorStatus(ctx: RequestContext): Promise<{ enabled: boolean }>;
+  /**
+   * Step one of enrolment: proves the password, then returns the `otpauth://` URI to scan and
+   * the recovery codes to keep. The codes are shown once; after this only their hashes exist.
+   * Two-factor is not on yet — a code has to be verified first, or a mistyped secret would lock
+   * the account out.
+   */
+  startTwoFactorEnrolment(
+    password: string,
+    ctx: RequestContext,
+  ): Promise<{ totpUri: string; backupCodes: readonly string[] }>;
+  /** Step two: a real code from the authenticator turns it on. */
+  confirmTwoFactorEnrolment(code: string, ctx: RequestContext): Promise<AuthResult<void>>;
+  /** Turns it off. Needs the password again, because this weakens the account. */
+  disableTwoFactor(password: string, ctx: RequestContext): Promise<AuthResult<void>>;
+  /** Answers a sign-in challenge with a TOTP code. */
+  verifyTwoFactorCode(code: string, ctx: RequestContext): Promise<AuthResult<void>>;
+  /** Answers a sign-in challenge with a recovery code, which is then spent. */
+  verifyTwoFactorBackupCode(code: string, ctx: RequestContext): Promise<AuthResult<void>>;
+  /** Which OAuth providers have credentials. Empty when none are configured. */
+  configuredProviders(): readonly SocialProvider[];
+  /**
+   * Begins an OAuth sign-in and returns the provider's authorization URL for the browser to
+   * follow. better-auth owns the state and PKCE values behind it.
+   */
+  startSocialSignIn(provider: SocialProvider, ctx: RequestContext): Promise<{ url: string }>;
+  /**
+   * Hands one OAuth callback to better-auth and returns its raw answer, normally a redirect that
+   * also sets the session cookie. Only the callback path reaches this.
+   */
+  handleOAuthCallback(request: Request): Promise<Response>;
 }
 
 export interface AuthOptions {
@@ -54,24 +120,141 @@ export interface AuthOptions {
   baseUrl: string;
   /** `STUDIO_ORIGIN`: the only origin allowed to use cookies. */
   studioOrigin: string;
+  /** OAuth credentials, per provider. A provider with none is not registered at all. */
+  social?: SocialProviderConfig;
   /** `limits.signInFailuresPerMinute`. */
   signInFailuresPerMinute: number;
+  /**
+   * Sends verification and password-reset mail. A deployment without a provider passes an
+   * unconfigured service, and those two flows then fail with `email_not_configured` instead of
+   * appearing to work (ADR-066 WP4).
+   */
+  email: EmailService;
+  /**
+   * Called when a message could not be handed to the transport.
+   *
+   * A password reset must answer the same way for a registered and an unregistered address, so the
+   * caller is never told anything went wrong. That silence is right for the response and wrong for
+   * the operator: a misconfigured transport then looks exactly like a delivered message, and the
+   * person waiting for mail that will never arrive has nothing to report. This is how the failure
+   * reaches the log without reaching the caller. It is given a code and a transport, never an
+   * address, a token or a link.
+   */
+  onEmailFailure?: (event: { flow: "password_reset" | "verification"; code: string; transport: string }) => void;
+}
+
+/** The providers this release supports. Apple is out of scope (ADR-066 revision, 2026-11-30). */
+export const SOCIAL_PROVIDERS = ["google", "github"] as const;
+export type SocialProvider = (typeof SOCIAL_PROVIDERS)[number];
+
+export interface SocialProviderCredentials {
+  clientId: string;
+  clientSecret: string;
+}
+
+/** Credentials per provider. A provider with none is simply not registered. */
+export type SocialProviderConfig = Partial<Record<SocialProvider, SocialProviderCredentials>>;
+
+export function isSocialProvider(value: unknown): value is SocialProvider {
+  return typeof value === "string" && (SOCIAL_PROVIDERS as readonly string[]).includes(value);
+}
+
+/**
+ * The callback better-auth sends the provider to, and the path this api serves for it. Both come
+ * from one function so the registered redirect URI and the mounted route can never disagree.
+ */
+export function callbackPath(provider: SocialProvider): string {
+  return `/v1/auth/callback/${provider}`;
+}
+
+export function callbackUrl(apiPublicUrl: string, provider: SocialProvider): string {
+  return new URL(callbackPath(provider), apiPublicUrl).toString();
+}
+
+/** How long a verification or reset link stays usable. One hour, and each link works once. */
+const LINK_TTL_SECONDS = 3600;
+
+/**
+ * Rewrites better-auth's own link to point at the Studio.
+ *
+ * better-auth builds `{baseURL}/reset-password/{token}` against its router, and this application
+ * never mounts that router: `auth.api.*` is called directly so the public surface stays the
+ * hand-written one. The person must land on a Studio page that collects the new password, so the
+ * token is lifted out and re-attached to a Studio route, which then calls our own endpoint.
+ *
+ * Throws rather than guessing if the token cannot be found, because a reset email with no usable
+ * token is worse than no email: the person would ask for another and get the same thing.
+ */
+export function studioLink(studioOrigin: string, path: string, generated: string): string {
+  const parsed = new URL(generated);
+  const fromQuery = parsed.searchParams.get("token");
+  const fromPath = parsed.pathname.split("/").filter(Boolean).at(-1);
+  const token = fromQuery ?? fromPath;
+  if (token === undefined || token === "" || token === "reset-password" || token === "verify-email") {
+    throw new Error("Could not find the token in the generated link.");
+  }
+  const link = new URL(path, studioOrigin);
+  link.searchParams.set("token", token);
+  return link.toString();
 }
 
 const SESSION_DAYS = 7;
 const DAY_SECONDS = 86_400;
-const ID_PREFIX = { user: "usr", session: "ses", account: "acc", verification: "vrf" } as const;
+const ID_PREFIX = { user: "usr", session: "ses", account: "acc", verification: "vrf", twoFactor: "tfa" } as const;
+
+/**
+ * Two-factor failures, narrowed. A wrong password and a wrong code are different problems and get
+ * different codes, but neither message says anything the caller did not already supply.
+ */
+function mapTwoFactorError(e: unknown): AppError {
+  if (e instanceof AppError) return e;
+  const message = e instanceof APIError ? String(e.body?.message ?? e.message) : "";
+  if (/password/i.test(message)) return new AppError("invalid_credentials");
+  return new AppError("two_factor_failed");
+}
 
 export function createAuthService(options: AuthOptions): AuthService {
   const limiter = createSignInLimiter(options.redis, { maxFailures: options.signInFailuresPerMinute });
 
+  /**
+   * Sends, and reports a failure before rethrowing.
+   *
+   * better-auth calls these senders after it has already answered the caller, and swallows
+   * whatever they throw, so a failure here reaches nobody by default: an unconfigured or broken
+   * transport is indistinguishable from a delivered message, including to the operator. Reporting
+   * at the send itself covers every flow, rather than at each caller, most of which never see the
+   * error. The event carries a code and a transport only — never the address, token or link.
+   */
+  /*
+   * The approved mark, served by the Studio over https. An email cannot read a local file and must
+   * not try: a broken image in an account email looks like a forgery. Derived from the Studio
+   * origin rather than hard-coded, so it follows the deployment instead of naming a host.
+   */
+  const logoUrl = new URL("/brand/wakeelk-mark-160.png", options.studioOrigin).toString();
+
+  const sendOrReport = async (flow: "password_reset" | "verification", message: EmailMessage): Promise<void> => {
+    try {
+      await options.email.send(message);
+    } catch (e) {
+      options.onEmailFailure?.({
+        flow,
+        code: e instanceof AppError ? e.code : "email_send_failed",
+        transport: options.email.readiness().transport,
+      });
+      throw e;
+    }
+  };
+
   const auth = betterAuth({
     appName: "wakeel",
+    // better-auth's own router lives under this prefix, and exactly one of its paths is
+    // mounted: the OAuth callback. Every other /v1/auth route is this package's own.
+    basePath: "/v1/auth",
     baseURL: options.baseUrl,
     secret: options.secret,
     database: drizzleAdapter(options.db.platform, {
       provider: "pg",
-      schema: { users, sessions, accounts, verifications },
+      schema: { users, sessions, accounts, verifications, twoFactors },
       usePlural: true,
       transaction: true,
     }),
@@ -86,6 +269,82 @@ export function createAuthService(options: AuthOptions): AuthService {
       requireEmailVerification: false,
       minPasswordLength: 8,
       maxPasswordLength: 128,
+      resetPasswordTokenExpiresIn: LINK_TTL_SECONDS,
+      /**
+       * better-auth builds the link and answers the caller identically whether or not the address
+       * exists, so this never reveals whether an account is there. The reply is already sent by
+       * the time we get here.
+       */
+      sendResetPassword: async ({ user, url }) => {
+        await sendOrReport(
+          "password_reset",
+          passwordResetEmail({
+            to: user.email,
+            name: user.name,
+            url: studioLink(options.studioOrigin, "/reset-password", url),
+            locale: emailLocale((user as { locale?: string }).locale),
+            logoUrl,
+          }),
+        );
+      },
+      /**
+       * Every live session for that account is deleted, so one stolen before the reset cannot
+       * outlive the password it was taken with. better-auth does not do this itself, and there is
+       * no session on this request to act through — a reset happens while signed out — so the rows
+       * go directly. Sessions are platform-level, not workspace-scoped, so no tenant context
+       * applies.
+       */
+      onPasswordReset: async ({ user }) => {
+        await deleteSessionsForUser(options.db.platform, user.id);
+      },
+    },
+    emailVerification: {
+      expiresIn: LINK_TTL_SECONDS,
+      autoSignInAfterVerification: false,
+      sendVerificationEmail: async ({ user, url }) => {
+        await sendOrReport(
+          "verification",
+          verificationEmail({
+            to: user.email,
+            name: user.name,
+            url: studioLink(options.studioOrigin, "/verify-email", url),
+            locale: emailLocale((user as { locale?: string }).locale),
+            logoUrl,
+          }),
+        );
+      },
+    },
+    /**
+     * Only providers that actually have credentials are registered, so a half-configured
+     * deployment offers nothing rather than a button that fails at the provider.
+     */
+    socialProviders: Object.fromEntries(
+      SOCIAL_PROVIDERS.filter((name) => options.social?.[name] !== undefined).map((name) => [
+        name,
+        {
+          clientId: options.social?.[name]?.clientId ?? "",
+          clientSecret: options.social?.[name]?.clientSecret ?? "",
+          // Pinned rather than inferred, so the value registered in the provider console and the
+          // route this api serves are the same string.
+          redirectURI: callbackUrl(options.baseUrl, name),
+        },
+      ]),
+    ),
+    account: {
+      /**
+       * Linking policy (ADR-066 §4). An email address from a provider is a claim, not proof, so
+       * none of these providers is trusted to bypass the checks:
+       *  - trustedProviders [] keeps the provider's own email_verified the deciding factor.
+       *  - allowDifferentEmails false refuses to attach an identity to a different address.
+       *  - requireLocalEmailVerified true means an unverified local account cannot be taken over
+       *    by signing in with a provider that merely claims the same address.
+       */
+      accountLinking: {
+        enabled: true,
+        trustedProviders: [],
+        allowDifferentEmails: false,
+        requireLocalEmailVerified: true,
+      },
     },
     session: { expiresIn: SESSION_DAYS * DAY_SECONDS, updateAge: DAY_SECONDS },
     trustedOrigins: [options.studioOrigin],
@@ -104,6 +363,22 @@ export function createAuthService(options: AuthOptions): AuthService {
         },
       },
     },
+    plugins: [
+      /**
+       * TOTP and backup codes (ADR-066 §D). The plugin owns the shared secret, the time window,
+       * the code comparison and the hashing of recovery codes; none of that is written here.
+       *
+       * `skipVerificationOnEnable` stays false, so enrolment only completes once the person has
+       * produced a real code from their authenticator. Turning it on would let someone enable
+       * two-factor with a secret they never successfully scanned and lock themselves out.
+       */
+      twoFactor({
+        issuer: "Wakeelk",
+        skipVerificationOnEnable: false,
+        totpOptions: { digits: 6, period: 30 },
+        backupCodeOptions: { amount: 10, length: 10 },
+      }),
+    ],
     telemetry: { enabled: false },
     logger: { disabled: true },
   });
@@ -160,14 +435,20 @@ export function createAuthService(options: AuthOptions): AuthService {
     async signIn(input, ctx) {
       await limiter.check(input.email);
       try {
-        const { headers } = await auth.api.signInEmail({
-          body: { email: input.email, password: input.password, rememberMe: true },
+        const { headers, response } = await auth.api.signInEmail({
+          // `rememberMe: false` makes better-auth issue a browser-session cookie with no Expires,
+          // so closing the browser ends it. The row's own expiry is unchanged either way.
+          body: { email: input.email, password: input.password, rememberMe: input.rememberMe },
           headers: forward(ctx),
           returnHeaders: true,
         });
         await limiter.reset(input.email);
         const setCookie = headers.getSetCookie();
-        return { value: await sessionFromCookies(setCookie, ctx), setCookie };
+        // The password was right either way, so the failure limiter is already reset above.
+        if ((response as { twoFactorRedirect?: boolean } | null)?.twoFactorRedirect === true) {
+          return { value: { kind: "two_factor" }, setCookie };
+        }
+        return { value: { kind: "session", session: await sessionFromCookies(setCookie, ctx) }, setCookie };
       } catch (e) {
         const mapped = mapError(e);
         if (mapped instanceof AppError && mapped.code === "invalid_credentials")
@@ -175,6 +456,156 @@ export function createAuthService(options: AuthOptions): AuthService {
         throw mapped;
       }
     },
+
+    async requestPasswordReset(email, ctx) {
+      // better-auth answers identically for a known and an unknown address, and sends the mail in
+      // the background. Any failure below is swallowed for the same reason: a caller must not be
+      // able to tell a registered address from an unregistered one by timing or by an error.
+      try {
+        await auth.api.requestPasswordReset({
+          body: { email, redirectTo: options.studioOrigin },
+          headers: forward(ctx),
+        });
+      } catch {
+        // Silent to the caller, on purpose: a different answer, or a slower one, would tell an
+        // attacker which addresses are registered. The operator is not left in the dark — the
+        // send itself reports through onEmailFailure before it rethrows.
+      }
+    },
+
+    async resetPassword(token, password, ctx) {
+      try {
+        await auth.api.resetPassword({ body: { token, newPassword: password }, headers: forward(ctx) });
+      } catch (e) {
+        const mapped = mapError(e);
+        if (mapped instanceof AppError && mapped.code === "validation_failed") throw mapped;
+        throw new AppError("reset_link_invalid");
+      }
+    },
+
+    async sendVerificationEmail(ctx) {
+      const { value: session } = await this.getSession(ctx);
+      if (!session) throw new AppError("unauthenticated");
+      await auth.api.sendVerificationEmail({
+        body: { email: session.user.email, callbackURL: options.studioOrigin },
+        headers: forward(ctx),
+      });
+    },
+
+    async verifyEmail(token, ctx) {
+      try {
+        await auth.api.verifyEmail({ query: { token }, headers: forward(ctx) });
+      } catch {
+        throw new AppError("verification_link_invalid");
+      }
+    },
+
+    async revokeOtherSessions(ctx) {
+      const { value: session } = await this.getSession(ctx);
+      if (!session) throw new AppError("unauthenticated");
+      await auth.api.revokeOtherSessions({ headers: forward(ctx) });
+    },
+
+    emailReadiness: () => options.email.readiness(),
+
+    async twoFactorStatus(ctx) {
+      const { value: session } = await this.getSession(ctx);
+      if (!session) throw new AppError("unauthenticated");
+      return { enabled: await hasTwoFactor(options.db.platform, session.user.id) };
+    },
+
+    async startTwoFactorEnrolment(password, ctx) {
+      try {
+        const result = await auth.api.enableTwoFactor({ body: { password }, headers: forward(ctx) });
+        const { totpURI, backupCodes } = result as { totpURI?: string; backupCodes?: string[] };
+        if (totpURI === undefined || backupCodes === undefined) throw new AppError("two_factor_failed");
+        return { totpUri: totpURI, backupCodes };
+      } catch (e) {
+        throw mapTwoFactorError(e);
+      }
+    },
+
+    async confirmTwoFactorEnrolment(code, ctx) {
+      try {
+        // Verifying rotates the session, so the caller must be given the new cookie or its next
+        // request arrives with a token that no longer exists.
+        const { headers } = await auth.api.verifyTOTP({
+          body: { code },
+          headers: forward(ctx),
+          returnHeaders: true,
+        });
+        return { value: undefined, setCookie: headers.getSetCookie() };
+      } catch (e) {
+        throw mapTwoFactorError(e);
+      }
+    },
+
+    async disableTwoFactor(password, ctx) {
+      try {
+        // Disabling rotates the session too, for the same reason enabling does.
+        const { headers } = await auth.api.disableTwoFactor({
+          body: { password },
+          headers: forward(ctx),
+          returnHeaders: true,
+        });
+        return { value: undefined, setCookie: headers.getSetCookie() };
+      } catch (e) {
+        throw mapTwoFactorError(e);
+      }
+    },
+
+    async verifyTwoFactorCode(code, ctx) {
+      try {
+        const { headers } = await auth.api.verifyTOTP({
+          body: { code },
+          headers: forward(ctx),
+          returnHeaders: true,
+        });
+        return { value: undefined, setCookie: headers.getSetCookie() };
+      } catch (e) {
+        throw mapTwoFactorError(e);
+      }
+    },
+
+    async verifyTwoFactorBackupCode(code, ctx) {
+      try {
+        const { headers } = await auth.api.verifyBackupCode({
+          body: { code },
+          headers: forward(ctx),
+          returnHeaders: true,
+        });
+        return { value: undefined, setCookie: headers.getSetCookie() };
+      } catch (e) {
+        throw mapTwoFactorError(e);
+      }
+    },
+
+    configuredProviders: () => SOCIAL_PROVIDERS.filter((name) => options.social?.[name] !== undefined),
+
+    async startSocialSignIn(provider, ctx) {
+      if (options.social?.[provider] === undefined) throw new AppError("provider_not_configured");
+      try {
+        const result = await auth.api.signInSocial({
+          body: {
+            provider,
+            // Where the browser lands afterwards. Both are Studio pages, and better-auth only
+            // accepts origins in trustedOrigins, so these cannot be redirected off-site.
+            callbackURL: options.studioOrigin,
+            errorCallbackURL: new URL("/sign-in", options.studioOrigin).toString(),
+            disableRedirect: true,
+          },
+          headers: forward(ctx),
+        });
+        const url = (result as { url?: string }).url;
+        if (url === undefined) throw new AppError("provider_sign_in_failed");
+        return { url };
+      } catch (e) {
+        if (e instanceof AppError) throw e;
+        throw new AppError("provider_sign_in_failed");
+      }
+    },
+
+    handleOAuthCallback: (request) => auth.handler(request),
 
     async signOut(ctx) {
       try {

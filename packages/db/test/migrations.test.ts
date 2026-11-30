@@ -1,4 +1,4 @@
-import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import pg from "pg";
@@ -34,6 +34,17 @@ describe("the migrated schema", () => {
     const rows = await withClient(urls.migrator, async (c) => (await c.query("select * from schema_migrations")).rows);
     expect(rows[0]).toMatchObject({ version: 1, name: "foundation" });
     expect(rows[0].checksum).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  test("no migration file contains a carriage return, so its checksum is the same on every platform", () => {
+    // Once a migration is applied its sha256 is pinned in schema_migrations, so its bytes are a
+    // contract. With core.autocrlf a Windows checkout would otherwise hand the runner CRLF, every
+    // recorded checksum would mismatch, and the whole run would be refused. `.gitattributes` pins
+    // *.sql to LF; this is the assertion that notices if that pin is ever lost.
+    const offenders = readdirSync(MIGRATIONS_DIR)
+      .filter((f) => f.endsWith(".sql"))
+      .filter((f) => readFileSync(join(MIGRATIONS_DIR, f), "utf8").includes("\r"));
+    expect(offenders).toEqual([]);
   });
 });
 
@@ -158,6 +169,23 @@ describe("migrate", () => {
       { version: 2, name: "b" },
       { version: 3, name: "c" },
     ]);
+  });
+
+  test("rewriting a file's line endings is not an edit", async () => {
+    // The checksum is pinned once a migration is applied, so its bytes are a contract. git's
+    // core.autocrlf rewrites those bytes on a Windows checkout, which made a production run refuse
+    // every migration although no file had changed. CRLF and LF are the same SQL, so the runner
+    // hashes the normalised form and the same commit means the same checksum on every platform.
+    await freshDatabase();
+    write("0001_a.sql", "create table a (id int);\ncreate table a2 (id int);\n");
+    expect((await migrate(migratorUrl, { dir })).applied).toEqual(["0001_a"]);
+
+    write("0001_a.sql", "create table a (id int);\r\ncreate table a2 (id int);\r\n");
+    expect((await migrate(migratorUrl, { dir })).applied, "CRLF is not a change").toEqual([]);
+
+    // And a real edit is still caught, so the guard has not been loosened into uselessness.
+    write("0001_a.sql", "create table a (id int);\r\ncreate table a3 (id int);\r\n");
+    expect((await failure(migrate(migratorUrl, { dir }))).code).toBe("checksum_mismatch");
   });
 
   test("an edited migration that already ran stops the runner", async () => {

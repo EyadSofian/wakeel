@@ -1,0 +1,63 @@
+{
+  "identity": {
+    "english": "Wakeelk",
+    "arabic": "وكيلك",
+    "logo": "Use existing repository-approved W SVG only; not provided or recreated here."
+  },
+  "brand_colors": {
+    "off_white": "#FAFAFA",
+    "light_gray": "#CDCDCF",
+    "medium_gray": "#939599",
+    "turquoise": "#2BCFCE",
+    "orange": "#EC4D25"
+  },
+  "fonts": {
+    "en": "Plus Jakarta Sans",
+    "ar": "IBM Plex Sans Arabic"
+  },
+  "english": {
+    "hero_heading": "The AI Agent Platform for Your Business",
+    "hero_description": "Build, automate, and scale intelligent agents that get work done.",
+    "welcome": "Welcome back",
+    "subtitle": "Sign in to your Wakeelk workspace",
+    "email": "Email address",
+    "password": "Password",
+    "remember": "Remember me",
+    "forgot": "Forgot password?",
+    "submit": "Sign in",
+    "social": "Or continue with",
+    "create_question": "New to Wakeelk?",
+    "create_action": "Create an account",
+    "google_accessible": "Continue with Google",
+    "apple_accessible": "Continue with Apple",
+    "required": "This field is required.",
+    "invalid_email": "Enter a valid email address.",
+    "invalid_credentials": "Incorrect email or password. Please try again.",
+    "loading": "Signing in…"
+  },
+  "arabic": {
+    "hero_heading": "منصة وكلاء الذكاء الاصطناعي لأعمالك",
+    "hero_description": "أنشئ وكلاء أذكياء، وأتمت المهام، ووسّع أعمالك بثقة.",
+    "welcome": "مرحبًا بعودتك",
+    "subtitle": "سجّل الدخول إلى مساحة عملك في وكيلك",
+    "email": "البريد الإلكتروني",
+    "password": "كلمة المرور",
+    "remember": "تذكرني",
+    "forgot": "هل نسيت كلمة المرور؟",
+    "submit": "تسجيل الدخول",
+    "social": "أو تابع باستخدام",
+    "create_question": "جديد في وكيلك؟",
+    "create_action": "إنشاء حساب",
+    "google_accessible": "المتابعة باستخدام Google",
+    "apple_accessible": "المتابعة باستخدام Apple",
+    "required": "هذا الحقل مطلوب.",
+    "invalid_email": "أدخل بريدًا إلكترونيًا صحيحًا.",
+    "invalid_credentials": "البريد الإلكتروني أو كلمة المرور غير صحيحة. حاول مرة أخرى.",
+    "loading": "جارٍ تسجيل الدخول…"
+  },
+  "notes": [
+    "Single UI language at a time. Bilingual brand treatment on hero is an explicit exception.",
+    "OAuth Google/Apple actions only if provider is configured; no fake buttons.",
+    "Use original brand W SVG from repository, no substitutes."
+  ]
+}

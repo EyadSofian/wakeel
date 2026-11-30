@@ -2,6 +2,9 @@
 @import "@wakeel/ui/theme.css";
 @import "@wakeel/ui/fonts.css";
 @import "@wakeel/ui/effects.css";
+@import "@wakeel/ui/dashboard.css";
+@import "@wakeel/ui/dropdown.css";
+@import "@wakeel/ui/auth.css";
 /* xyflow's layout-only stylesheet; its colours are set below from tokens. */
 @import "@xyflow/react/dist/base.css";
 

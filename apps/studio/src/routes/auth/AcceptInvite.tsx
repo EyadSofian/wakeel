@@ -1,22 +1,23 @@
 import { useNavigate } from "@tanstack/react-router";
 import { Button } from "@wakeel/ui";
 import { useAcceptInvitation } from "../../api/queries";
+import { useT } from "../../i18n";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 import { AuthLayout } from "./AuthLayout";
 
 /** `/invite/<token>`: a signed-in user joins the workspace that invited their email. */
 export function AcceptInvite({ token }: { token: string }) {
+  const t = useT();
   const accept = useAcceptInvitation();
   const navigate = useNavigate();
   return (
-    <AuthLayout heading="Join workspace">
-      <p className="text-body text-secondary">
-        You were invited to a workspace. Joining gives you the role it was sent with.
-      </p>
+    <AuthLayout heading={t("auth.invite.heading")} subtitle={t("auth.invite.subtitle")}>
+      <p className="text-body text-secondary">{t("auth.invite.body")}</p>
       {accept.isError ? <ProblemBanner error={accept.error} /> : null}
       <Button
         variant="primary"
         size="large"
+        className="wk-auth-cta"
         disabled={accept.isPending}
         onClick={() =>
           accept.mutate(token, {
@@ -24,7 +25,7 @@ export function AcceptInvite({ token }: { token: string }) {
           })
         }
       >
-        Join workspace
+        {accept.isPending ? t("auth.invite.pending") : t("auth.invite.submit")}
       </Button>
     </AuthLayout>
   );

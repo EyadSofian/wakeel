@@ -69,8 +69,40 @@ export const SignInRequest = z.strictObject({
   email: EmailAddress,
   // Any length is accepted here, so a too-short password is "not correct", not a validation error.
   password: z.string().min(1).max(PASSWORD_MAX_LENGTH),
+  /**
+   * Keep the session cookie after the browser closes (ADR-066 §2.5). The server-side session
+   * lifetime is the same either way; what changes is whether the cookie survives the browser.
+   * Defaults to false, so an unticked box on a shared machine leaves nothing behind.
+   */
+  rememberMe: z.boolean().default(false),
 });
 export type SignInRequest = z.infer<typeof SignInRequest>;
+
+/** POST /v1/auth/password/forgot. Answers the same way whether or not the address is registered. */
+export const ForgotPasswordRequest = z.strictObject({ email: EmailAddress });
+export type ForgotPasswordRequest = z.infer<typeof ForgotPasswordRequest>;
+
+/** POST /v1/auth/password/reset. The token comes from the emailed link and works once. */
+export const ResetPasswordRequest = z.strictObject({
+  token: z.string().min(1).max(512),
+  password: Password,
+});
+export type ResetPasswordRequest = z.infer<typeof ResetPasswordRequest>;
+
+/** POST /v1/auth/email/verify. */
+export const VerifyEmailRequest = z.strictObject({ token: z.string().min(1).max(512) });
+export type VerifyEmailRequest = z.infer<typeof VerifyEmailRequest>;
+
+/** POST /v1/auth/mfa/enrol and /disable: the account password, re-entered. */
+export const StartTwoFactorRequest = z.strictObject({ password: z.string().min(1).max(PASSWORD_MAX_LENGTH) });
+export type StartTwoFactorRequest = z.infer<typeof StartTwoFactorRequest>;
+
+/**
+ * A six-digit TOTP code, or a recovery code. Kept loose on length because the two differ, and
+ * narrow on characters so nothing else is forwarded to the verifier.
+ */
+export const TwoFactorCodeRequest = z.strictObject({ code: z.string().regex(/^[A-Za-z0-9-]{6,32}$/) });
+export type TwoFactorCodeRequest = z.infer<typeof TwoFactorCodeRequest>;
 
 export const AuthUser = z.object({
   id: z.string(),
@@ -88,6 +120,17 @@ export const SessionResponse = z.object({
   csrfToken: z.string(),
 });
 export type SessionResponse = z.infer<typeof SessionResponse>;
+
+/**
+ * What POST /v1/auth/sign-in answers when the account has two-factor on: no session yet, only a
+ * short-lived challenge cookie. Answer it at /v1/auth/mfa/verify or /v1/auth/mfa/recover.
+ */
+export const TwoFactorChallenge = z.object({ twoFactorRequired: z.literal(true) });
+export type TwoFactorChallenge = z.infer<typeof TwoFactorChallenge>;
+
+/** Either a signed-in session or the challenge above. */
+export const SignInResponse = z.union([SessionResponse, TwoFactorChallenge]);
+export type SignInResponse = z.infer<typeof SignInResponse>;
 
 // Workspaces, members and invitations API (task 1.3). Lists use ADR-012's `{ data, nextCursor }`.
 

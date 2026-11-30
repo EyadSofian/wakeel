@@ -6,7 +6,6 @@ import {
   Dialog,
   EmptyState,
   Field,
-  IconTile,
   Input,
   Skeleton,
   Table,
@@ -14,10 +13,9 @@ import {
   THead,
   Th,
   Tr,
-  useTilt,
+  WakeelkIcon,
 } from "@wakeel/ui";
-import { Bot, Plus, Upload } from "lucide-react";
-import { type CSSProperties, type FormEvent, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { fieldErrors } from "../../api/client";
 import { useBots, useCreateBot, useWorkspace } from "../../api/queries";
 import { slugFrom } from "../../lib/slug";
@@ -26,8 +24,9 @@ import { Page, PageHeader } from "../../shell/PageHeader";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 import { WorkspaceSwitcher } from "../../shell/WorkspaceSwitcher";
 import { ImportBotDialog } from "./ImportBotDialog";
+import { WorkspaceOverview } from "./WorkspaceOverview";
 
-const COLUMNS = ["Name", "Status", "Conversations (7 d)", "Last published", "Updated"];
+const COLUMNS = ["Name", "Status", "Updated"];
 
 const relative = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
 function ago(iso: string, now = Date.now()): string {
@@ -61,21 +60,23 @@ export function Home({ workspaceId }: { workspaceId: string }) {
   return (
     <AppShell title={<WorkspaceSwitcher workspaceId={workspaceId} />} workspaceId={workspaceId} active="Home">
       <Page>
+        <WorkspaceOverview
+          name={workspace.data?.name}
+          loading={loading}
+          counts={loading || error ? undefined : { total: list.length, live, draft: list.length - live }}
+        />
         <PageHeader
           title="Bots"
           description={summary ?? "Every bot in this workspace, with its status and last change."}
           actions={
             canCreate ? (
               <>
-                <Button
-                  icon={<Upload className="size-icon" strokeWidth={1.75} aria-hidden="true" />}
-                  onClick={() => setImporting(true)}
-                >
+                <Button icon={<WakeelkIcon name="upload" className="size-icon" />} onClick={() => setImporting(true)}>
                   Import bot
                 </Button>
                 <Button
                   variant="primary"
-                  icon={<Plus className="size-icon" strokeWidth={1.75} aria-hidden="true" />}
+                  icon={<WakeelkIcon name="plus" className="size-icon" />}
                   onClick={() => setCreating(true)}
                 >
                   New bot
@@ -87,7 +88,7 @@ export function Home({ workspaceId }: { workspaceId: string }) {
         {error ? (
           <ProblemBanner error={error} />
         ) : !loading && list.length === 0 ? (
-          <div className="wk-panel rounded-lg border border-hairline bg-surface">
+          <div className="wk-dashboard-table">
             <EmptyState
               title="No bots yet"
               detail={
@@ -98,35 +99,37 @@ export function Home({ workspaceId }: { workspaceId: string }) {
             />
           </div>
         ) : (
-          <Table label="Bots">
-            <THead>
-              <tr>
-                {COLUMNS.map((c) => (
-                  <Th key={c}>{c}</Th>
-                ))}
-              </tr>
-            </THead>
-            <tbody>
-              {loading
-                ? [0, 1, 2].map((i) => (
-                    <Tr key={i} aria-hidden="true">
-                      {COLUMNS.map((c, j) => (
-                        <Td key={c}>
-                          {j === 0 ? (
-                            <span className="flex items-center gap-5">
-                              <Skeleton className="size-tile rounded-sm" />
-                              <Skeleton className="h-4 w-12" />
-                            </span>
-                          ) : (
-                            <Skeleton className="h-3 w-11" />
-                          )}
-                        </Td>
-                      ))}
-                    </Tr>
-                  ))
-                : list.map((b, i) => <BotRow key={b.id} bot={b} index={i} workspaceId={workspaceId} />)}
-            </tbody>
-          </Table>
+          <div className="wk-dashboard-table">
+            <Table label="Bots">
+              <THead>
+                <tr>
+                  {COLUMNS.map((c) => (
+                    <Th key={c}>{c}</Th>
+                  ))}
+                </tr>
+              </THead>
+              <tbody key={loading ? "loading" : "ready"} className="wk-content-reveal">
+                {loading
+                  ? [0, 1, 2].map((i) => (
+                      <Tr key={i} aria-hidden="true">
+                        {COLUMNS.map((c, j) => (
+                          <Td key={c}>
+                            {j === 0 ? (
+                              <span className="flex items-center gap-5">
+                                <Skeleton className="size-tile rounded-sm" />
+                                <Skeleton className="h-4 w-12" />
+                              </span>
+                            ) : (
+                              <Skeleton className="h-3 w-11" />
+                            )}
+                          </Td>
+                        ))}
+                      </Tr>
+                    ))
+                  : list.map((b) => <BotRow key={b.id} bot={b} workspaceId={workspaceId} />)}
+              </tbody>
+            </Table>
+          </div>
         )}
       </Page>
       <NewBotDialog workspaceId={workspaceId} open={creating} onOpenChange={setCreating} />
@@ -137,19 +140,17 @@ export function Home({ workspaceId }: { workspaceId: string }) {
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-function BotRow({ bot, index, workspaceId }: { bot: BotResponse; index: number; workspaceId: string }) {
-  // ADR-033: rows rise in one after another; the bot's tile leans toward the pointer.
-  const tilt = useTilt<HTMLTableRowElement>();
+function BotRow({ bot, workspaceId }: { bot: BotResponse; workspaceId: string }) {
   return (
-    <Tr className="wk-enter" style={{ "--wk-index": index } as CSSProperties} {...tilt}>
+    <Tr>
       <Td className="max-w-node">
         <Link
           to="/w/$workspaceId/b/$botId"
           params={{ workspaceId, botId: bot.id }}
-          className="flex min-w-0 items-center gap-5 rounded-sm"
+          className="wk-agent-link flex min-w-0 items-center gap-5 rounded-sm"
         >
-          <span className="wk-tilt">
-            <IconTile category="ai" icon={Bot} />
+          <span className="wk-agent-avatar">
+            <WakeelkIcon name="agent" className="size-icon-lg" />
           </span>
           <span className="flex min-w-0 flex-col">
             <span dir="auto" className="truncate font-medium text-primary">
@@ -172,8 +173,6 @@ function BotRow({ bot, index, workspaceId }: { bot: BotResponse; index: number; 
           </Badge>
         )}
       </Td>
-      <Td className="text-tertiary">—</Td>
-      <Td className="text-tertiary">—</Td>
       <Td className="text-secondary">{ago(bot.updatedAt)}</Td>
     </Tr>
   );

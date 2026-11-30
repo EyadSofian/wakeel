@@ -208,3 +208,19 @@
 .wk-scroll-row::-webkit-scrollbar {
   display: none;
 }
+
+/*
+ * An icon beside text, centred on the first line of it.
+ *
+ * Aligning to the top of the row leaves a 16px icon sitting high against a 20px line; centring it
+ * in the row instead drifts further out of place with every extra line of text. `1lh` is one line
+ * box of this element's own type, so it follows the line height rather than assuming a number:
+ * Arabic sets a taller line (design system §2.2), and a fixed 20px box left the icon a pixel high
+ * in every RTL banner. Pair it with the type class the adjacent text uses.
+ */
+.wk-line-icon {
+  display: flex;
+  height: 1lh;
+  flex-shrink: 0;
+  align-items: center;
+}

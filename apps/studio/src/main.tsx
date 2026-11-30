@@ -5,10 +5,15 @@ import { BRAND } from "@wakeel/config/brand";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { ApiError } from "./api/client";
+import { applyLocaleToDocument, detectLocale, LocaleProvider } from "./i18n";
 import { router } from "./router";
 
 document.title = `${BRAND.name} Studio`;
-document.documentElement.lang = "en";
+
+// The locale the user last chose. The boot script in index.html has already put it on <html>;
+// resolving it again here keeps React's first render in step with what is already on screen.
+const initialLocale = detectLocale(navigator.languages);
+applyLocaleToDocument(initialLocale);
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -25,8 +30,10 @@ const root = document.getElementById("root");
 if (!root) throw new Error("The page has no #root element.");
 createRoot(root).render(
   <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>
+    <LocaleProvider initial={initialLocale}>
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>
+    </LocaleProvider>
   </StrictMode>,
 );

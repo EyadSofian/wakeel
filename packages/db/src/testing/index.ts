@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { PostgreSqlContainer } from "@testcontainers/postgresql";
 import { newId } from "@wakeel/contracts";
+import pg from "pg";
 import { migrate } from "../migrate";
 import { bootstrapDatabase, ROLES, type RolePasswords } from "../roles";
 
@@ -89,6 +90,23 @@ export async function superuserQuery<R extends Record<string, unknown> = Record<
   await client.connect();
   try {
     return (await client.query<R>(text, values)).rows;
+  } finally {
+    await client.end();
+  }
+}
+
+/**
+ * Runs DDL as the owning role, for tests that need to reshape a disposable database.
+ *
+ * The application role deliberately cannot drop or alter tables it does not own, so schema
+ * surgery needs the migrator. Raw pg lives here because this is packages/db; the no-raw-pool rule
+ * keeps it out of apps.
+ */
+export async function runAsMigrator(migratorUrl: string, statements: readonly string[]): Promise<void> {
+  const client = new pg.Client({ connectionString: migratorUrl });
+  await client.connect();
+  try {
+    for (const sql of statements) await client.query(sql);
   } finally {
     await client.end();
   }

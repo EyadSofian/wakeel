@@ -158,10 +158,21 @@ export function checkContrast(tokens: { light: TokenMap; dark: TokenMap }): Pair
   return results;
 }
 
-/** Keys whose values differ between the two dark blocks. */
+/**
+ * Collapses the whitespace inside a token value so two spellings of the same value compare equal.
+ *
+ * A multi-line value, such as the gradient behind the auth brand panel, is indented by one level
+ * more inside `@media (prefers-color-scheme: dark)` than inside `:root[data-theme="dark"]`. Those
+ * two values are the same CSS and render identically; comparing them literally reported drift that
+ * was not there, and a check that reports a problem nobody can find is a check people learn to
+ * ignore.
+ */
+const sameValue = (value: string | undefined): string | undefined => value?.replace(/\s+/g, " ").trim();
+
+/** Keys whose values differ between the two dark blocks, ignoring how they are laid out. */
 export function darkDrift(dark: TokenMap, systemDark: TokenMap): string[] {
   const keys = new Set([...Object.keys(dark), ...Object.keys(systemDark)]);
-  return [...keys].filter((k) => dark[k] !== systemDark[k]).sort();
+  return [...keys].filter((k) => sameValue(dark[k]) !== sameValue(systemDark[k])).sort();
 }
 
 function main(): void {

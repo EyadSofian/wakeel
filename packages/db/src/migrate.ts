@@ -149,7 +149,14 @@ function readMigrations(dir: string): MigrationFile[] {
     if (!match) {
       throw new MigrationError("bad_file_name", `${file} does not match NNNN_name.sql (lower-case name). Rename it.`);
     }
-    const sql = readFileSync(join(dir, file), "utf8");
+    // Line endings are normalised before anything is hashed or run. An applied migration's
+    // checksum is pinned in schema_migrations, which makes its bytes a contract, and git's
+    // core.autocrlf rewrites those bytes on a Windows checkout: the same commit then produces a
+    // different hash and the runner refuses every migration. `.gitattributes` pins *.sql to LF so
+    // it should not arise, but a checksum that depends on a local git setting is not a contract,
+    // so the dependency is removed here rather than only discouraged. CRLF and LF forms of a file
+    // are identical SQL, so this changes nothing about what runs.
+    const sql = readFileSync(join(dir, file), "utf8").replaceAll("\r\n", "\n");
     files.push({
       version: Number(match[1]),
       name: match[2] ?? "",
