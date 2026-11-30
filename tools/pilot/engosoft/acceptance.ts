@@ -211,18 +211,34 @@ async function mcpRanking(spec: NonNullable<Check["rank"]>): Promise<string[]> {
   return Array.isArray(rows) ? rankTruth(rows, spec) : [];
 }
 
+/** A connection that fails before the request is sent is tried again; the idempotency key makes it safe. */
+async function retrying(call: () => Promise<Response>): Promise<Response> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await call();
+    } catch (error) {
+      if (attempt >= 3) throw error;
+      await new Promise((r) => setTimeout(r, 3_000 * attempt));
+    }
+  }
+}
+
 async function send(conversationId: string, userId: string, message: Record<string, unknown>) {
   const api = (process.env["ACCEPT_API_URL"] as string).replace(/\/+$/u, "");
   const started = Date.now();
-  const res = await fetch(`${api}/v1/bridge/conversations/${conversationId}/messages?wait=55`, {
-    method: "POST",
-    headers: {
-      authorization: `Bearer ${process.env["ACCEPT_BRIDGE_KEY"]}`,
-      "content-type": "application/json",
-      "idempotency-key": crypto.randomUUID(),
-    },
-    body: JSON.stringify({ userId, message }),
-  });
+  // One key for every attempt: a retry of a request that did arrive is the same message, not a second.
+  const key = crypto.randomUUID();
+  const res = await retrying(() =>
+    fetch(`${api}/v1/bridge/conversations/${conversationId}/messages?wait=55`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${process.env["ACCEPT_BRIDGE_KEY"]}`,
+        "content-type": "application/json",
+        "idempotency-key": key,
+      },
+      body: JSON.stringify({ userId, message }),
+    }),
+  );
   let body = (await res.json()) as {
     turnId?: string;
     status?: string;
