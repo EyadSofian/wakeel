@@ -65,8 +65,9 @@ const M = ":::";
 function setup(
   replies: string[],
   runs: RunOutcome[] = [],
-  partial?: (p: { key: string; index: number; text: string }) => void,
+  partial?: (p: { key: string; index: number; text: string; image?: { url: string; alt?: string } }) => void,
   activity?: (a: "thinking" | "looking_up") => void,
+  nodeChanges: Partial<AutonomousNode> = {},
 ) {
   const llm = new FakeLlm();
   for (const r of replies) llm.scriptText(r);
@@ -92,7 +93,7 @@ function setup(
     ...(activity ? { activity } : {}),
   });
   const input = (memory?: AutonomyMemory, extra: Partial<AutonomyStepInput> = {}): AutonomyStepInput => ({
-    node,
+    node: { ...node, ...nodeChanges },
     location: { workflowId: definition.manifest.mainWorkflowId, nodeId: node.id },
     memory,
     scopes: { user: { name: "منى" }, conversation: {}, workflow: {}, turn: {} },
@@ -358,6 +359,59 @@ describe("partial text while the model writes (ADR-062)", () => {
     }
     // The same text is not sent twice in a row.
     for (let i = 1; i < seen.length; i++) expect(seen[i]).not.toEqual(seen[i - 1]);
+  });
+
+  test("a picture goes out as soon as its line is complete, before the text after it is written (ADR-070)", async () => {
+    const seen: { key: string; index: number; text: string; image?: { url: string; alt?: string } }[] = [];
+    const url = "https://engosoft.com/web/image/product.template/1109/image_512";
+    const s = setup(
+      [
+        `${M}say image {"url":"${url}","alt":"دورة CFM"}\n${M}say text\nدورة **CFM** [[c1]] بتجهزك للاختبار\n${M}exit listen\n${M}end`,
+      ],
+      [],
+      (p) => seen.push(p),
+      undefined,
+      { messageTypes: ["text", "image"] },
+    );
+    const r = await s.autonomy.step(s.input());
+    expect(r.messages?.map((m) => m.type)).toEqual(["image", "text"]);
+    const pictures = seen.filter((p) => p.image);
+    expect(pictures).toEqual([
+      { key: "turn_01m7a256m0a13warwhczsjhx9b:1:0", index: 0, text: "", image: { url, alt: "دورة CFM" } },
+    ]);
+    // It is the first thing sent; every text partial after it is message 1.
+    expect(seen[0]).toEqual(pictures[0]);
+    expect(seen.slice(1).every((p) => p.index === 1 && !p.image)).toBe(true);
+  });
+
+  test("a picture after the text goes out once, with its caption and without citation tokens", async () => {
+    const seen: { index: number; text: string; image?: { url: string } }[] = [];
+    const url = "https://engosoft.com/web/image/product.template/1109/image_512";
+    const s = setup(
+      [`${M}say text\nدورة CFM\n${M}say image {"url":"${url}"}\nالمحاضر د. عمرو [[c2]]\n${M}exit listen\n${M}end`],
+      [],
+      (p) => seen.push(p),
+      undefined,
+      { messageTypes: ["text", "image"] },
+    );
+    await s.autonomy.step(s.input());
+    expect(seen.filter((p) => p.image)).toEqual([
+      { key: "turn_01m7a256m0a13warwhczsjhx9b:1:1", index: 1, text: "المحاضر د. عمرو", image: { url } },
+    ]);
+  });
+
+  test("a picture the node may not send is never streamed", async () => {
+    const seen: { image?: unknown }[] = [];
+    const s = setup(
+      [
+        `${M}say image {"url":"https://engosoft.com/a.webp"}\n${M}exit listen\n${M}end`,
+        `${M}say text\nتمام\n${M}exit listen\n${M}end`,
+      ],
+      [],
+      (p) => seen.push(p),
+    );
+    await s.autonomy.step(s.input());
+    expect(seen.some((p) => p.image)).toBe(false);
   });
 
   test("code and exits never stream", async () => {

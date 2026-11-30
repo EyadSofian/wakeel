@@ -3,6 +3,8 @@ import { activityMessage, conversationDeltasChannel, deltaMessage } from "@wakee
 /** At most one partial-text publish per message in this window (ADR-062). */
 export const DELTA_INTERVAL_MS = 250;
 
+export type PartialMessage = { key: string; index: number; text: string; image?: { url: string; alt?: string } };
+
 export interface DeltaClock {
   now(): number;
   setTimeout(fn: () => void, ms: number): unknown;
@@ -10,8 +12,11 @@ export interface DeltaClock {
 }
 
 export interface DeltaPublisher {
-  /** The engine's `partial` port: the whole text so far of the message being written. */
-  partial(p: { key: string; index: number; text: string }): void;
+  /**
+   * The engine's `partial` port: the whole text so far of the message being written, or a finished
+   * picture (ADR-070), which always goes at once.
+   */
+  partial(p: PartialMessage): void;
   /** What the node is doing (ADR-067); sent at once when it changes, never throttled. */
   activity(activity: "thinking" | "looking_up"): void;
   /** Sends what is still pending; later calls are ignored. Call when the step ends. */
@@ -33,14 +38,14 @@ export function createDeltaPublisher(opts: {
   onError: (err: unknown) => void;
 }): DeltaPublisher {
   const channel = conversationDeltasChannel(opts.conversationId);
-  let pending: { key: string; index: number; text: string } | undefined;
+  let pending: PartialMessage | undefined;
   let lastKey: string | undefined;
   let lastSentAt = Number.NEGATIVE_INFINITY;
   let timer: unknown;
   let closed = false;
   let lastActivity: "thinking" | "looking_up" | undefined;
 
-  const send = (p: { key: string; index: number; text: string }) => {
+  const send = (p: PartialMessage) => {
     lastKey = p.key;
     lastSentAt = opts.clock.now();
     opts.publish(channel, deltaMessage({ turnId: opts.turnId, ...p })).catch((err: unknown) => opts.onError(err));

@@ -24,7 +24,7 @@ import type { AiPort, AutonomyPort, CodePort, KnowledgePort, TablePort } from "@
 import { type LlmClient, registry } from "@wakeel/llm";
 import type { AutonomyRunPort, BuilderTool } from "@wakeel/sandbox-client";
 import type { Logger } from "@wakeel/telemetry";
-import { createDeltaPublisher, type DeltaPublisher } from "./deltas";
+import { createDeltaPublisher, type DeltaPublisher, type PartialMessage } from "./deltas";
 import { modelId } from "./handoff-summary";
 
 /**
@@ -373,7 +373,7 @@ export function autonomyPort(w: AutonomyWiring, turn: AutonomyTurn, code: CodePo
     ...(knowledge ? { knowledge } : {}),
     ...(streams
       ? {
-          partial: (p: { key: string; index: number; text: string }) => deltas?.partial(p),
+          partial: (p: PartialMessage) => deltas?.partial(p),
           activity: (a: "thinking" | "looking_up") => deltas?.activity(a),
         }
       : {}),

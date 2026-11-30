@@ -5,6 +5,7 @@ import {
   applyEvent,
   changedVariables,
   emptyTranscript,
+  partialPayload,
   requestFailed,
   startTurn,
   type Transcript,
@@ -206,6 +207,45 @@ describe("partial reply text (ADR-062)", () => {
     expect(shown(t)).toEqual(["message:أهلاً بيك", "partial:تحب"]);
     t = applyEvent(t, botText(4, "تحب أبعتلك السعر؟"));
     expect(shown(t)).toEqual(["message:أهلاً بيك", "message:تحب أبعتلك السعر؟"]);
+  });
+
+  test("a picture's delta shows the picture at once, and its final message takes its place (ADR-070)", () => {
+    const url = "https://engosoft.com/web/image/product.template/1109/image_512";
+    let t = running();
+    t = applyEvent(t, {
+      ...envelope(undefined),
+      id: "evt_01m7a256m0a13warwhczsjimg1",
+      type: "message.delta",
+      data: { key: `${TURN}:1:0`, index: 0, text: "", image: { url, alt: "دورة CFM" } },
+    });
+    t = applyEvent(t, delta("1:1", 1, "دورة CFM"));
+    const picture = t.items.find((i) => i.kind === "partial" && i.image);
+    expect(picture).toMatchObject({ kind: "partial", image: { url, alt: "دورة CFM" } });
+    expect(partialPayload(picture as Extract<typeof picture, { kind: "partial" }>)).toEqual({
+      type: "image",
+      url,
+      alt: "دورة CFM",
+    });
+    const image = botText(3, "");
+    if (image.type !== "message.created") throw new Error("fixture");
+    t = applyEvent(t, { ...image, data: { message: { ...image.data.message, payload: { type: "image", url } } } });
+    expect(t.items.filter((i) => i.kind !== "message" || i.direction === "out").map((i) => i.kind)).toEqual([
+      "message",
+      "partial",
+    ]);
+    t = applyEvent(t, botText(4, "دورة CFM بتجهزك للاختبار"));
+    const out = t.items.filter((i) => i.kind === "message" && i.direction === "out");
+    expect(out.map((i) => (i.kind === "message" ? i.payload.type : i.kind))).toEqual(["image", "text"]);
+    expect(t.items.some((i) => i.kind === "partial")).toBe(false);
+  });
+
+  test("a text partial shows its settled text, and an empty one a placeholder", () => {
+    expect(partialPayload({ kind: "partial", key: "k", text: "سعر **الكورس" })).toMatchObject({ type: "text" });
+    expect(partialPayload({ kind: "partial", key: "k", text: "" })).toEqual({
+      type: "text",
+      text: "…",
+      format: "markdown",
+    });
   });
 
   test("a new attempt drops the previous attempt's partial text", () => {
