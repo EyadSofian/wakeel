@@ -47,9 +47,25 @@ test("says which column and which operator shape went wrong, so a model can fix 
     }
     return undefined;
   };
-  // The shorthand a model writes first: a bare value instead of an operator object.
-  expect(detail({ order: "861" })).toBe(
+  expect(detail({ order: { eq: "x", ne: "y" } })).toBe(
     "Write order as { order: { eq: value } }: one operator per column, one of eq, ne, gt, gte, lt, lte, in, contains, startsWith, isNull.",
   );
   expect(detail({ code: { eq: "861" } })).toBe('"code" is not a column of this table. Columns: order.');
+  expect(detail({ code: "861" })).toBe('"code" is not a column of this table. Columns: order.');
+});
+
+/**
+ * ADR-074: the shorthand models write first. In production (2026-11-30/12-01) about half of the
+ * Engosoft bot's `courses` calls were `{ code: "861" }` and failed, each costing a model call.
+ */
+test("a bare value is equality, an array is membership and null is is-null", () => {
+  const compiled = (value: unknown) => dialect.sqlToQuery(compileRowFilter([column], value));
+  expect(compiled({ order: "861" })).toEqual(compiled({ order: { eq: "861" } }));
+  expect(compiled({ order: ["861", "106"] })).toEqual(compiled({ order: { in: ["861", "106"] } }));
+  expect(compiled({ order: null })).toEqual(compiled({ order: { isNull: true } }));
+  expect(compiled({ and: [{ order: "861" }, { not: { order: "106" } }] })).toEqual(
+    compiled({ and: [{ order: { eq: "861" } }, { not: { order: { eq: "106" } } }] }),
+  );
+  // Arabic and mixed-direction values pass through unchanged.
+  expect(compiled({ order: "طلب ORD-12" })).toEqual(compiled({ order: { eq: "طلب ORD-12" } }));
 });
