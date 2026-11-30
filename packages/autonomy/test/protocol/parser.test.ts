@@ -141,6 +141,20 @@ describe("streaming", () => {
     expect(result.recovered).toBe(true);
   });
 
+  test("a lone ::: sends the say once its line is complete (ADR-071)", () => {
+    const reader = protocolV1.createReader(CTX);
+    expect(reader.push(":::say text\nHi\n:::")).toEqual([]);
+    expect(sayEvents(reader.push("\n"))).toEqual([
+      { type: "say", line: 1, message: { type: "text", text: "Hi", format: "markdown" } },
+    ]);
+    expect(reader.push(':::say choice {"options":[{"label":"A","value":"a"}]}\nWhich one?\n')).toEqual([]);
+    const { events, result } = reader.end();
+    expect(sayEvents(events)).toHaveLength(1);
+    // No exit was written; the reply ends on a choice, so it waits for the answer.
+    expect(result.exit).toEqual({ kind: "listen" });
+    expect(result.recovered).toBe(true);
+  });
+
   test("issue events carry the issue and its line", () => {
     const { events } = read([lines(":::say text", "Hi", ":::exit nowhere")]);
     expect(events).toEqual([
@@ -208,6 +222,21 @@ describe("partial text (ADR-062)", () => {
     expect(reader.partial()).toEqual({ index: 0, text: "Hi" });
     reader.push("::ru");
     expect(reader.partial()).toEqual({ index: 0, text: "Hi" });
+  });
+
+  test("a lone ::: never streams, and the text after it streams as the next message (ADR-071)", () => {
+    const reader = protocolV1.createReader(CTX);
+    reader.push(":::say text\nأهلاً يا باشمهندس\n::");
+    expect(reader.partial()).toEqual({ index: 0, text: "أهلاً يا باشمهندس" });
+    reader.push(":");
+    expect(reader.partial()).toEqual({ index: 0, text: "أهلاً يا باشمهندس" });
+    reader.push("\n");
+    expect(reader.partial()).toBeUndefined();
+    reader.push("ما اسمك الكريم؟\n");
+    expect(reader.partial()).toEqual({ index: 1, text: "ما اسمك الكريم؟" });
+    const { result } = reader.end();
+    expect(result.messages).toHaveLength(2);
+    expect(result.exit).toEqual({ kind: "listen" });
   });
 
   test("only message text streams: no partial for code, exits or messages without text", () => {

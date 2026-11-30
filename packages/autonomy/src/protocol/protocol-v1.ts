@@ -125,11 +125,29 @@ class V1Reader implements ResponseReader {
     this.closeBlock();
     if (this.issue) return;
     if (!this.run && !this.exit) {
+      if (this.waitsForAnswer()) {
+        // ADR-071: the reply ends by asking the user something, so it plainly waits for the answer.
+        this.exit = { kind: "listen" };
+        this.recovered = true;
+        return;
+      }
       this.reject(
         "no_action",
         "The reply sent messages but neither ran code nor took an exit. End every reply with :::run or :::exit.",
       );
     }
+  }
+
+  /**
+   * ADR-071: a conversational reply that left out its exit but whose last message asks the user
+   * something: buttons to pick from, or text that ends with a question mark. A reply that ends on a
+   * statement ("let me check the price") most likely meant to run code next, so it stays `no_action`.
+   */
+  private waitsForAnswer(): boolean {
+    const last = this.messages.at(-1);
+    if (!this.ctx.conversational || !last) return false;
+    if (QUESTION_TYPES.has(last.type)) return true;
+    return last.type === "text" && endsWithQuestion(last.text);
   }
 
   /** Architecture §6.2 recovery: a reply with no directives. */
@@ -167,8 +185,14 @@ class V1Reader implements ResponseReader {
     const kind = classifyLine(line);
     switch (kind.kind) {
       case "directive":
-        if (kind.shorthand) this.recovered = true;
+        if (kind.recovered) this.recovered = true;
         this.onDirective(kind.keyword, kind.args);
+        return;
+      case "block_end":
+        // ADR-071: a lone marker closes the say or run above it, like the end of a fenced block. It
+        // adds nothing, so after an exit or before any directive it is skipped.
+        this.recovered = true;
+        if (this.block?.kind === "say" || this.block?.kind === "run") this.closeBlock();
         return;
       case "unknown_directive":
         this.reject(
@@ -214,12 +238,13 @@ class V1Reader implements ResponseReader {
 
   private onText(line: string): void {
     const block = this.block;
-    if (!block) {
+    if (!block && !this.seenDirective) {
       this.preamble.push({ line: this.lineNo, text: line });
       return;
     }
-    if (block.kind === "say" && block.sealed) {
-      // ADR-069: what follows a glued question is a text message of its own.
+    // ADR-069: what follows a glued question is a text message of its own. ADR-071: so is text after
+    // a lone marker closed the block above it; after a run, the order rules then reject it.
+    if (!block || (block.kind === "say" && block.sealed)) {
       if (line.trim() === "") return;
       this.onDirective("say", "text");
       if (this.block?.kind === "say") this.block.body.push(line);
