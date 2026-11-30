@@ -111,6 +111,16 @@ describe("messages", () => {
     });
   });
 
+  test("the chosen mode goes as a user attribute, not as message text", async () => {
+    const { post, calls } = await start();
+    await post({ ...ids, mode: "customer", message: { type: "text", text: "عايز أتعلم Revit" } });
+    expect(JSON.parse(String(calls[0]?.init.body))).toEqual({
+      userId: ids.userId,
+      user: { locale: "ar", attributes: { mode: "customer" } },
+      message: { type: "text", text: "عايز أتعلم Revit" },
+    });
+  });
+
   test("a picked button goes as a postback", async () => {
     const { post, calls } = await start();
     await post({ ...ids, message: { type: "postback", value: "SA", label: "السعودية" } });
@@ -127,6 +137,7 @@ describe("messages", () => {
     { ...ids, message: { type: "text", text: "ا".repeat(4_001) } },
     { ...ids, message: { type: "image", url: "https://x.test/a.png" } },
     { ...ids, message: { type: "text", text: "hi" }, extra: true },
+    { ...ids, mode: "superuser" },
   ])("an invalid body never reaches the Bridge: %j", async (body) => {
     const { post, calls } = await start();
     const res = await post({ message: { type: "text", text: "hi" }, ...body });
