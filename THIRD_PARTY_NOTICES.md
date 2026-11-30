@@ -25,9 +25,9 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 
 <!-- BEGIN GENERATED: pnpm licences --write -->
 
-466 packages installed by `pnpm install` (runtime and development), not counting platform builds.
+480 packages installed by `pnpm install` (runtime and development), not counting platform builds.
 
-### MIT (319)
+### MIT (333)
 
 - @acemir/cssom 0.9.33
 - @babel/helper-string-parser 7.29.14 — https://babel.dev/docs/en/next/babel-helper-string-parser
@@ -51,6 +51,10 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - @fastify/forwarded 3.1.2 — https://github.com/fastify/forwarded#readme
 - @fastify/merge-json-schemas 0.2.2 — https://github.com/fastify/merge-json-schemas#readme
 - @fastify/proxy-addr 5.1.2 — https://github.com/fastify/proxy-addr#readme
+- @floating-ui/core 1.8.0 — https://floating-ui.com
+- @floating-ui/dom 1.8.0 — https://floating-ui.com
+- @floating-ui/react-dom 2.1.9 — https://floating-ui.com/docs/react-dom
+- @floating-ui/utils 0.2.12 — https://floating-ui.com
 - @ioredis/commands 2.0.0 — https://github.com/ioredis/commands
 - @jitl/quickjs-ffi-types 0.32.0
 - @jitl/quickjs-wasmfile-release-sync 0.32.0
@@ -67,22 +71,32 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - @parcel/watcher 2.6.0
 - @pinojs/redact 0.4.0 — https://github.com/pinojs/redact#readme
 - @pkgjs/parseargs 0.11.0 — https://github.com/pkgjs/parseargs#readme
+- @radix-ui/number 1.1.3 — https://radix-ui.com/primitives
 - @radix-ui/primitive 1.2.0 — https://radix-ui.com/primitives
+- @radix-ui/react-arrow 1.1.17 — https://radix-ui.com/primitives
+- @radix-ui/react-collection 1.2.0 — https://radix-ui.com/primitives
 - @radix-ui/react-compose-refs 1.1.5 — https://radix-ui.com/primitives
 - @radix-ui/react-context 1.3.0 — https://radix-ui.com/primitives
 - @radix-ui/react-dialog 1.3.1 — https://radix-ui.com/primitives
+- @radix-ui/react-direction 1.2.0 — https://radix-ui.com/primitives
 - @radix-ui/react-dismissable-layer 1.2.1 — https://radix-ui.com/primitives
 - @radix-ui/react-focus-guards 1.2.0 — https://radix-ui.com/primitives
 - @radix-ui/react-focus-scope 1.3.1 — https://radix-ui.com/primitives
 - @radix-ui/react-id 1.1.4 — https://radix-ui.com/primitives
+- @radix-ui/react-popper 1.4.0 — https://radix-ui.com/primitives
 - @radix-ui/react-portal 1.2.0 — https://radix-ui.com/primitives
 - @radix-ui/react-presence 1.1.11 — https://radix-ui.com/primitives
 - @radix-ui/react-primitive 2.2.0 — https://radix-ui.com/primitives
+- @radix-ui/react-select 2.4.1 — https://radix-ui.com/primitives
 - @radix-ui/react-slot 1.5.0 — https://radix-ui.com/primitives
 - @radix-ui/react-use-callback-ref 1.1.5 — https://radix-ui.com/primitives
 - @radix-ui/react-use-controllable-state 1.3.0 — https://radix-ui.com/primitives
 - @radix-ui/react-use-effect-event 0.0.5 — https://radix-ui.com/primitives
 - @radix-ui/react-use-layout-effect 1.1.4 — https://radix-ui.com/primitives
+- @radix-ui/react-use-rect 1.1.4 — https://radix-ui.com/primitives
+- @radix-ui/react-use-size 1.1.5 — https://radix-ui.com/primitives
+- @radix-ui/react-visually-hidden 1.2.13 — https://radix-ui.com/primitives
+- @radix-ui/rect 1.1.3 — https://radix-ui.com/primitives
 - @rolldown/pluginutils 1.1.1 — https://github.com/rolldown/plugins/tree/main/packages/pluginutils#readme
 - @standard-schema/spec 1.1.0 — https://standardschema.dev
 - @tailwindcss/cli 4.3.5 — https://tailwindcss.com

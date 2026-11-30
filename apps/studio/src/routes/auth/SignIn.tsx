@@ -7,8 +7,29 @@ import { useT } from "../../i18n";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 import { AuthLayout } from "./AuthLayout";
 import { useAfterAuth } from "./redirect";
+import { type AuthField, type FieldProblems, validateSignIn, validateSignUp } from "./validation";
 
 const linkClass = "text-body font-medium text-accent-text hover:underline";
+
+/**
+ * Merges the two sources of field errors. A local problem wins while it stands, because it is the
+ * more recent judgement of what the user just typed; otherwise the server's problem shows.
+ */
+function useFieldErrors(error: unknown) {
+  const t = useT();
+  const [local, setLocal] = useState<FieldProblems>({});
+  const fromServer = fieldErrors(error);
+  return {
+    errorFor: (field: AuthField): string | undefined => {
+      const key = local[field];
+      return key === undefined ? fromServer[field] : t(key);
+    },
+    setLocal,
+    /** Clears one field's complaint as soon as the user edits it, so it never goes stale. */
+    clear: (field: AuthField) =>
+      setLocal((current) => (current[field] === undefined ? current : { ...current, [field]: undefined })),
+  };
+}
 
 export function SignIn({ redirect }: { redirect?: string }) {
   const t = useT();
@@ -16,18 +37,23 @@ export function SignIn({ redirect }: { redirect?: string }) {
   const after = useAfterAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const errors = fieldErrors(signIn.error);
+  const { errorFor, setLocal, clear } = useFieldErrors(signIn.error);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    signIn.mutate({ email, password }, { onSuccess: () => after(redirect) });
+    const problems = validateSignIn({ email, password });
+    setLocal(problems);
+    if (Object.keys(problems).length > 0) return;
+    signIn.mutate({ email: email.trim(), password }, { onSuccess: () => after(redirect) });
   };
 
   return (
     <AuthLayout heading={t("auth.signIn.heading")} subtitle={t("auth.signIn.subtitle")}>
       <form className="flex flex-col gap-6" onSubmit={submit} noValidate>
-        {signIn.isError && Object.keys(errors).length === 0 ? <ProblemBanner error={signIn.error} /> : null}
-        <Field label={t("auth.signIn.email")} error={errors["email"]}>
+        {signIn.isError && Object.keys(fieldErrors(signIn.error)).length === 0 ? (
+          <ProblemBanner error={signIn.error} />
+        ) : null}
+        <Field label={t("auth.signIn.email")} error={errorFor("email")}>
           {(p) => (
             <Input
               {...p}
@@ -36,11 +62,14 @@ export function SignIn({ redirect }: { redirect?: string }) {
               autoComplete="email"
               required
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                clear("email");
+              }}
             />
           )}
         </Field>
-        <Field label={t("auth.signIn.password")} error={errors["password"]}>
+        <Field label={t("auth.signIn.password")} error={errorFor("password")}>
           {(p) => (
             <PasswordInput
               {...p}
@@ -50,11 +79,14 @@ export function SignIn({ redirect }: { redirect?: string }) {
               showLabel={t("auth.password.show")}
               hideLabel={t("auth.password.hide")}
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                clear("password");
+              }}
             />
           )}
         </Field>
-        <Button type="submit" variant="primary" size="large" disabled={signIn.isPending}>
+        <Button type="submit" variant="primary" size="large" className="wk-auth-cta" disabled={signIn.isPending}>
           {signIn.isPending ? t("auth.signIn.pending") : t("auth.signIn.submit")}
         </Button>
       </form>
@@ -75,18 +107,26 @@ export function SignUp({ redirect }: { redirect?: string }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const errors = fieldErrors(signUp.error);
+  const [confirm, setConfirm] = useState("");
+  const { errorFor, setLocal, clear } = useFieldErrors(signUp.error);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    signUp.mutate({ name, email, password }, { onSuccess: () => after(redirect) });
+    const problems = validateSignUp({ name, email, password, confirm });
+    setLocal(problems);
+    if (Object.keys(problems).length > 0) return;
+    // The confirmation is a local check only; `SignUpRequest` is a strict object and the second
+    // copy of the password has no reason to cross the network.
+    signUp.mutate({ name: name.trim(), email: email.trim(), password }, { onSuccess: () => after(redirect) });
   };
 
   return (
     <AuthLayout heading={t("auth.signUp.heading")} subtitle={t("auth.signUp.subtitle")}>
       <form className="flex flex-col gap-6" onSubmit={submit} noValidate>
-        {signUp.isError && Object.keys(errors).length === 0 ? <ProblemBanner error={signUp.error} /> : null}
-        <Field label={t("auth.signUp.name")} error={errors["name"]}>
+        {signUp.isError && Object.keys(fieldErrors(signUp.error)).length === 0 ? (
+          <ProblemBanner error={signUp.error} />
+        ) : null}
+        <Field label={t("auth.signUp.name")} error={errorFor("name")}>
           {(p) => (
             <Input
               {...p}
@@ -95,11 +135,14 @@ export function SignUp({ redirect }: { redirect?: string }) {
               autoComplete="name"
               required
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => {
+                setName(e.target.value);
+                clear("name");
+              }}
             />
           )}
         </Field>
-        <Field label={t("auth.signUp.email")} error={errors["email"]}>
+        <Field label={t("auth.signUp.email")} error={errorFor("email")}>
           {(p) => (
             <Input
               {...p}
@@ -108,11 +151,14 @@ export function SignUp({ redirect }: { redirect?: string }) {
               autoComplete="email"
               required
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                clear("email");
+              }}
             />
           )}
         </Field>
-        <Field label={t("auth.signUp.password")} help={t("auth.signUp.passwordHelp")} error={errors["password"]}>
+        <Field label={t("auth.signUp.password")} help={t("auth.signUp.passwordHelp")} error={errorFor("password")}>
           {(p) => (
             <PasswordInput
               {...p}
@@ -122,11 +168,32 @@ export function SignUp({ redirect }: { redirect?: string }) {
               showLabel={t("auth.password.show")}
               hideLabel={t("auth.password.hide")}
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                clear("password");
+                clear("confirm");
+              }}
             />
           )}
         </Field>
-        <Button type="submit" variant="primary" size="large" disabled={signUp.isPending}>
+        <Field label={t("auth.signUp.confirm")} help={t("auth.signUp.confirmHelp")} error={errorFor("confirm")}>
+          {(p) => (
+            <PasswordInput
+              {...p}
+              size="large"
+              autoComplete="new-password"
+              required
+              showLabel={t("auth.password.show")}
+              hideLabel={t("auth.password.hide")}
+              value={confirm}
+              onChange={(e) => {
+                setConfirm(e.target.value);
+                clear("confirm");
+              }}
+            />
+          )}
+        </Field>
+        <Button type="submit" variant="primary" size="large" className="wk-auth-cta" disabled={signUp.isPending}>
           {signUp.isPending ? t("auth.signUp.pending") : t("auth.signUp.submit")}
         </Button>
       </form>

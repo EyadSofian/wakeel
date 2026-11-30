@@ -18,7 +18,13 @@ export interface ThemeToggleLabels {
 }
 
 /** Uses the existing data-theme contract; the inline boot script applies a saved theme before paint. */
-export function ThemeToggle({ labels }: { labels?: ThemeToggleLabels } = {}) {
+export function ThemeToggle({
+  labels,
+  size = "default",
+}: {
+  labels?: ThemeToggleLabels;
+  size?: "default" | "large";
+} = {}) {
   const [theme, setTheme] = useState<Theme>(effectiveTheme);
 
   useEffect(() => {
@@ -35,7 +41,7 @@ export function ThemeToggle({ labels }: { labels?: ThemeToggleLabels } = {}) {
       type="button"
       aria-label={label}
       title={label}
-      className="wk-press flex size-control items-center justify-center rounded-sm border border-hairline bg-surface text-secondary hover:bg-subtle hover:text-primary"
+      className={`wk-press flex ${size === "large" ? "size-control-lg" : "size-control"} items-center justify-center rounded-sm border border-hairline bg-surface text-secondary transition-colors hover:border-strong hover:bg-subtle hover:text-primary`}
       onClick={() => {
         document.documentElement.dataset["theme"] = next;
         try {

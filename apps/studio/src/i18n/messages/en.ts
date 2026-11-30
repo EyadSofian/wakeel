@@ -12,8 +12,8 @@ export const en = {
   "brand.nameAr": "وكيلك",
 
   // Left panel.
-  "auth.hero.heading": "The AI Agent Platform for Your Business",
-  "auth.hero.description": "Build, automate, and scale intelligent agents that get work done.",
+  "auth.hero.heading": "Your agents. Your workflows. Your way.",
+  "auth.hero.description": "Build, test and run them on your own data, in Arabic and English.",
 
   // Shared controls.
   "auth.language.label": "Language",
@@ -42,6 +42,8 @@ export const en = {
   "auth.signUp.email": "Email address",
   "auth.signUp.password": "Password",
   "auth.signUp.passwordHelp": "At least 8 characters.",
+  "auth.signUp.confirm": "Confirm password",
+  "auth.signUp.confirmHelp": "Type the same password again.",
   "auth.signUp.submit": "Create account",
   "auth.signUp.pending": "Creating your account…",
   "auth.signUp.haveAccountQuestion": "Already have an account?",

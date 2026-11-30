@@ -1,6 +1,7 @@
 export * from "./components/Brand";
 export * from "./components/Button";
 export * from "./components/Dialog";
+export * from "./components/Dropdown";
 export * from "./components/Feedback";
 export * from "./components/Field";
 export * from "./components/Sheet";

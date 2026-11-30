@@ -11,8 +11,8 @@ export const ar: Record<MessageKey, string> = {
   "brand.name": "Wakeelk",
   "brand.nameAr": "وكيلك",
 
-  "auth.hero.heading": "منصة وكلاء الذكاء الاصطناعي لأعمالك",
-  "auth.hero.description": "أنشئ وكلاء أذكياء، وأتمت المهام، ووسّع أعمالك بثقة.",
+  "auth.hero.heading": "وكلاؤك. سير عملك. بطريقتك.",
+  "auth.hero.description": "أنشئها واختبرها وشغّلها على بياناتك، بالعربية والإنجليزية.",
 
   "auth.language.label": "اللغة",
   "auth.theme.toLight": "التبديل إلى المظهر الفاتح",
@@ -38,6 +38,8 @@ export const ar: Record<MessageKey, string> = {
   "auth.signUp.email": "البريد الإلكتروني",
   "auth.signUp.password": "كلمة المرور",
   "auth.signUp.passwordHelp": "٨ أحرف على الأقل.",
+  "auth.signUp.confirm": "تأكيد كلمة المرور",
+  "auth.signUp.confirmHelp": "أعد كتابة كلمة المرور نفسها.",
   "auth.signUp.submit": "إنشاء حساب",
   "auth.signUp.pending": "جارٍ إنشاء حسابك…",
   "auth.signUp.haveAccountQuestion": "لديك حساب بالفعل؟",

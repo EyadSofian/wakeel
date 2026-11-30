@@ -21,9 +21,10 @@ export function AuthLayout({ heading, subtitle, children }: AuthLayoutProps) {
       <div className="wk-auth-shell">
         <AuthBrandPanel />
         <section className="wk-auth-form-panel">
+          {/* Both controls are h-control-lg with the same border and radius (VR-03). */}
           <div className="flex items-center justify-end gap-4">
             <LanguageSwitcher label={t("auth.language.label")} />
-            <ThemeToggle labels={{ toLight: t("auth.theme.toLight"), toDark: t("auth.theme.toDark") }} />
+            <ThemeToggle size="large" labels={{ toLight: t("auth.theme.toLight"), toDark: t("auth.theme.toDark") }} />
           </div>
           <div className="wk-auth-form-body">
             <div className="wk-auth-form-column">
@@ -81,7 +82,7 @@ function AuthBrandPanel() {
           </span>
         </span>
       </div>
-      <div className="flex flex-col gap-6">
+      <div className="wk-auth-brand-copy">
         <span aria-hidden="true" className="wk-auth-rule" />
         <h2 className="wk-auth-hero-heading">{t("auth.hero.heading")}</h2>
         <p className="wk-auth-hero-description">{t("auth.hero.description")}</p>

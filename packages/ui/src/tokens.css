@@ -229,18 +229,28 @@
   --run-sweep: var(--brand-turquoise);
   /* ADR-066 authentication surfaces. The scrim is a legibility layer over the brand artwork,
      not decoration: WCAG 2.2 contrast on the brand panel depends on it. */
-  --auth-page-veil: oklch(0.97 0.005 220 / 0.9);
+  --auth-page-veil: oklch(0.97 0.005 220 / 0.55);
   --auth-brand-scrim: linear-gradient(
     to bottom,
-    oklch(0.22 0.045 210 / 0.82) 0%,
-    oklch(0.22 0.045 210 / 0.4) 44%,
-    oklch(0.22 0.045 210 / 0.8) 100%
+    oklch(0.22 0.045 210 / 0.8) 0%,
+    oklch(0.22 0.045 210 / 0.42) 26%,
+    oklch(0.22 0.045 210 / 0.72) 54%,
+    oklch(0.22 0.045 210 / 0.86) 100%
   );
   --auth-brand-ink: var(--neutral-white);
-  --auth-brand-ink-muted: oklch(1 0 0 / 0.86);
+  --auth-brand-ink-muted: oklch(1 0 0 / 0.95);
   --auth-form-surface: oklch(1 0 0 / 0.97);
-  --auth-shell-border: oklch(1 0 0 / 0.5);
-  --auth-shell-shadow: 0 32px 80px -24px oklch(0.21 0.02 275 / 0.28);
+  --auth-shell-shadow-ambient: oklch(0.21 0.02 275 / 0.1);
+  --auth-shell-shadow: 0 0 0 1px var(--auth-shell-shadow-ambient), 0 32px 80px -24px oklch(0.21 0.02 275 / 0.3);
+  /*
+   * Auth call to action (ADR-066 VR-06). Brand orange at full strength carries only 3.71:1
+   * against white, which fails AA for button text, so the surface is darkened until white ink
+   * passes: 5.16:1 at rest, 6.14:1 on hover. Same values in both themes, because contrast is a
+   * property of the pair, not of the page behind it.
+   */
+  --auth-cta-surface: oklch(0.55 0.17 32);
+  --auth-cta-surface-hover: oklch(0.5 0.155 32);
+  --auth-cta-ink: var(--neutral-white);
 
   /* §2.6 Motion for CSS transitions; must equal packages/ui/src/motion.ts (a test checks). */
   --duration-instant: 80ms;
@@ -336,16 +346,17 @@
     --shadow-press: 0 1px 0 oklch(1 0 0 / 0.16) inset, 0 1px 2px oklch(0 0 0 / 0.4);
     --run-sweep: var(--brand-turquoise);
     /* ADR-066 authentication surfaces, dark. */
-    --auth-page-veil: oklch(0.17 0.02 215 / 0.9);
+    --auth-page-veil: oklch(0.17 0.02 215 / 0.52);
     --auth-brand-scrim: linear-gradient(
       to bottom,
-      oklch(0.16 0.04 210 / 0.86) 0%,
-      oklch(0.16 0.04 210 / 0.46) 44%,
-      oklch(0.16 0.04 210 / 0.78) 100%
+      oklch(0.16 0.04 210 / 0.84) 0%,
+      oklch(0.16 0.04 210 / 0.46) 26%,
+      oklch(0.16 0.04 210 / 0.74) 54%,
+      oklch(0.16 0.04 210 / 0.88) 100%
     );
     --auth-form-surface: oklch(0.22 0.014 215 / 0.97);
-    --auth-shell-border: oklch(1 0 0 / 0.1);
-    --auth-shell-shadow: 0 32px 80px -24px oklch(0 0 0 / 0.6);
+    --auth-shell-shadow-ambient: oklch(0 0 0 / 0.5);
+    --auth-shell-shadow: 0 0 0 1px var(--auth-shell-shadow-ambient), 0 32px 80px -24px oklch(0 0 0 / 0.66);
   }
 }
 
@@ -408,16 +419,17 @@
   --shadow-press: 0 1px 0 oklch(1 0 0 / 0.16) inset, 0 1px 2px oklch(0 0 0 / 0.4);
   --run-sweep: var(--brand-turquoise);
   /* ADR-066 authentication surfaces, dark. */
-  --auth-page-veil: oklch(0.17 0.02 215 / 0.9);
+  --auth-page-veil: oklch(0.17 0.02 215 / 0.52);
   --auth-brand-scrim: linear-gradient(
     to bottom,
-    oklch(0.16 0.04 210 / 0.86) 0%,
-    oklch(0.16 0.04 210 / 0.46) 44%,
-    oklch(0.16 0.04 210 / 0.78) 100%
+    oklch(0.16 0.04 210 / 0.84) 0%,
+    oklch(0.16 0.04 210 / 0.46) 26%,
+    oklch(0.16 0.04 210 / 0.74) 54%,
+    oklch(0.16 0.04 210 / 0.88) 100%
   );
   --auth-form-surface: oklch(0.22 0.014 215 / 0.97);
-  --auth-shell-border: oklch(1 0 0 / 0.1);
-  --auth-shell-shadow: 0 32px 80px -24px oklch(0 0 0 / 0.6);
+  --auth-shell-shadow-ambient: oklch(0 0 0 / 0.5);
+  --auth-shell-shadow: 0 0 0 1px var(--auth-shell-shadow-ambient), 0 32px 80px -24px oklch(0 0 0 / 0.66);
 }
 
 /* §2.2: Arabic content gets more line height and no tracking; §2.7: one focus ring everywhere. */

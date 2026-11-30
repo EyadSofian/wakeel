@@ -17,6 +17,7 @@ export function AcceptInvite({ token }: { token: string }) {
       <Button
         variant="primary"
         size="large"
+        className="wk-auth-cta"
         disabled={accept.isPending}
         onClick={() =>
           accept.mutate(token, {

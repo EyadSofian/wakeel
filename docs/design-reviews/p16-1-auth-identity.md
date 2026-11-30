@@ -59,3 +59,56 @@ On viewports below 921px the panel falls back to `background-attachment: scroll`
 - `/new` and `/invite/$token` render on the shared shell and typecheck, but have not been captured.
 - No baselines were committed; `pnpm studio:shots` covers `sign-in` through its own fixture harness and has not been re-run or re-baselined for this change.
 - Motion review (`pnpm studio:motion`) not run: this change introduces no animation.
+
+---
+
+# Batch A — owner's visual refinements (VR-01 … VR-08, confirm password)
+
+Re-verified in a real browser after every change. Same method as above.
+
+| Item | Done | Evidence |
+|---|---|---|
+| VR-01 reduce backdrop fade | yes | Page veil alpha 0.9 → 0.55 light, 0.9 → 0.52 dark. The artwork now reads clearly around the shell in both themes. |
+| VR-02 remove outer border | yes | The 1px border is gone. The shell's edge is now surface contrast plus a two-part shadow: a 1px ambient ring at 0.1 alpha light / 0.5 dark, then the soft lift. Not an equally visible outline. |
+| VR-03 align language and theme controls | yes | Both are `--size-control-lg` (40px) with the same hairline border and `--radius-sm`. The mismatch was real: the switcher was 40px and the toggle 32px. `ThemeToggle` gained an opt-in `size`, so the dashboard shell is unchanged. |
+| VR-04 global dropdown | yes | `packages/ui/src/components/Dropdown.tsx` on Radix Select, with `dropdown.css` for its state styling. **measured**: role=combobox with an accessible name, opens on Enter, `aria-expanded` correct, options exposed as `role=option`, selected option marked, Escape closes, focus returns to the trigger, and a keyboard-only selection changes the locale and the document direction — in both locales. |
+| VR-05 input interactions | yes | Autofill is repainted for both themes (Chrome ignores `background-color` on autofilled fields). Read-only is distinct from disabled. Border width is a constant 1px in every state. **measured**: an invalid form does not reflow — form width 380px before and after a failed submit. |
+| VR-06 orange CTA | yes, with a correction | See the table below. |
+| VR-07 Arabic brand composition | yes | The copy block is centred in a flexible row rather than pinned to the panel floor, so the gap no longer depends on how many lines the copy wraps to. This was the cause: Arabic wraps shorter than English and opened a hole. |
+| VR-08 copy rewrite | yes | New wording below. |
+| VR-09 preserve logo | yes | Unchanged from WP2: the approved master re-encoded at display size, never redrawn. Still no SVG master. |
+| VR-10 social buttons | not yet | Still absent by design; Batch C. |
+| Confirm password | yes | Added with `autocomplete="new-password"`, its own reveal control, and EN/AR copy. Validation is a pure module with 38 tests. The confirmation never leaves the browser. |
+
+## VR-06 — the orange CTA, measured
+
+| Option | Ratio | AA for button text (4.5:1) |
+|---|---|---|
+| Turquoise `#2BCFCE` + near-black ink (previous) | 9.20:1 | pass |
+| **Brand orange `#EC4D25` + white ink** | **3.71:1** | **fails** |
+| Brand orange `#EC4D25` + near-black ink | 4.76:1 | pass |
+| **Derived orange, 80% brand + near-black → `#C04323` + white ink (chosen)** | **5.24:1 measured in the browser** | **pass** |
+| The same on hover | 6.49:1 | pass |
+
+The headline result is that brand orange at full strength **cannot carry white button text** — 3.71:1 against a 4.5:1 requirement. Darkening the surface until white passes keeps the conventional white-on-orange reading of a primary action. Brand orange itself is unchanged and still appears in the artwork and the rule under each heading.
+
+Scoped to the auth routes through `.wk-auth-cta`; ADR-054 keeps turquoise as the product's action colour everywhere else. Reverting is one token.
+
+## VR-08 — final copy for review
+
+| | English | Arabic |
+|---|---|---|
+| Headline | Your agents. Your workflows. Your way. | وكلاؤك. سير عملك. بطريقتك. |
+| Support | Build, test and run them on your own data, in Arabic and English. | أنشئها واختبرها وشغّلها على بياناتك، بالعربية والإنجليزية. |
+
+The headline is the owner's candidate, kept. The supporting line is not: the candidate ("Build agents that understand your business and work the way your team does") restated "your way" from the headline and used "your" three more times. The replacement names things the product actually does — build, test, run, on your own data, in both languages — so it is checkable rather than atmospheric. The Arabic is the same sentence written in Arabic, not a translation of the English word order, and the headline keeps the English triplet rhythm, which the candidate's "تحكّمك الكامل" broke.
+
+## A regression this pass caught
+
+Moving the copy block up for VR-07 put the supporting line over the bright turquoise curve, and contrast fell to **3.77:1 light EN and 3.95:1 light AR** — below AA. It would not have been visible by eye. The scrim was reshaped from three stops to four so it covers the band the copy now occupies, and the muted ink went from 0.86 to 0.95 alpha. All 48 measurements pass again, worst case 5.34:1.
+
+This is the argument for measuring rather than looking: the change that caused it was a layout improvement with no colour edit in it.
+
+## Open question for the owner
+
+The primary action is now orange while links ("Create an account") remain turquoise, so the screen carries two accents, which design system §1 normally forbids. Both readings are defensible — a link is not decoration — but it is a deliberate choice and worth confirming. Making auth links the same derived orange also passes contrast (5.16:1 on the panel).

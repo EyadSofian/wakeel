@@ -49,7 +49,7 @@
 
 /*
  * The auth colour tokens (`--auth-page-veil`, `--auth-brand-scrim`, `--auth-brand-ink`,
- * `--auth-form-surface`, `--auth-shell-border`, `--auth-shell-shadow`) live in tokens.css with
+ * `--auth-form-surface`, `--auth-shell-shadow`) live in tokens.css with
  * every other colour, in all three theme selectors. Only that file defines colour.
  */
 :root[data-theme="dark"] {
@@ -98,7 +98,6 @@
   max-width: var(--auth-shell-max);
   min-height: var(--auth-shell-min-height);
   overflow: hidden;
-  border: var(--size-hairline) solid var(--auth-shell-border);
   border-radius: var(--auth-shell-radius);
   background: var(--bg-surface);
   box-shadow: var(--auth-shell-shadow);
@@ -117,7 +116,6 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
   gap: var(--space-10);
   overflow: hidden;
   padding: var(--auth-gutter);
@@ -134,6 +132,21 @@
 
 .wk-auth-brand > :not(.wk-auth-brand-scrim) {
   position: relative;
+}
+
+/*
+ * The headline block sits low in the panel but is not pinned to its floor. Pinning it left a gap
+ * whose size depended on how many lines the copy wrapped to, so Arabic — which wraps shorter than
+ * English — opened a hole in the middle of the panel. Centring inside a flexible row, biased
+ * downwards, holds the same composition whatever the copy does.
+ */
+.wk-auth-brand-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-6);
+  padding-block-start: var(--space-10);
 }
 
 .wk-auth-mark {
@@ -221,6 +234,60 @@
   font-size: var(--auth-font-size-lede);
   line-height: var(--auth-line-height-lede);
   color: var(--text-secondary);
+}
+
+/*
+ * The auth call to action (VR-06). Scoped to these routes: ADR-054 keeps turquoise as the product's
+ * action colour everywhere else, and this does not touch it. Reverting is one token.
+ */
+.wk-auth-cta {
+  background: var(--auth-cta-surface);
+  color: var(--auth-cta-ink);
+}
+
+.wk-auth-cta:hover:not(:disabled) {
+  background: var(--auth-cta-surface-hover);
+}
+
+.wk-auth-cta:disabled:hover {
+  background: var(--auth-cta-surface);
+}
+
+/* ---- field states (VR-05) ---- */
+
+/*
+ * Chrome paints autofilled inputs with its own yellow and ignores `background-color`. The usual
+ * fix is a very long inset shadow, which is what this is; `-webkit-text-fill-color` carries the
+ * text colour because `color` is ignored too. Without it an autofilled field is unreadable in the
+ * dark theme.
+ */
+.wk-auth input:-webkit-autofill,
+.wk-auth input:-webkit-autofill:hover,
+.wk-auth input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--text-primary);
+  -webkit-box-shadow: 0 0 0 1000px var(--bg-surface) inset;
+  caret-color: var(--text-primary);
+}
+
+/* A read-only field is legible but visibly not for typing, which `disabled` opacity would hide. */
+.wk-auth input:read-only:not([type="checkbox"]) {
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  cursor: default;
+}
+
+/*
+ * The border is 1px in every state, including invalid, so validation never reflows the form. The
+ * invalid state is carried by colour plus the message the field already renders, never by width.
+ */
+.wk-auth input,
+.wk-auth .wk-dropdown-trigger {
+  border-width: var(--size-hairline);
+}
+
+/* While a form is submitting its controls are inert; say so with the pointer as well as `disabled`. */
+.wk-auth form:has(button[type="submit"]:disabled) input {
+  cursor: progress;
 }
 
 /* ---- narrow screens ---- */

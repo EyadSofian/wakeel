@@ -61,7 +61,7 @@ export function NewWorkspace() {
             />
           )}
         </Field>
-        <Button type="submit" variant="primary" size="large" disabled={create.isPending}>
+        <Button type="submit" variant="primary" size="large" className="wk-auth-cta" disabled={create.isPending}>
           {create.isPending ? t("auth.newWorkspace.pending") : t("auth.newWorkspace.submit")}
         </Button>
       </form>
