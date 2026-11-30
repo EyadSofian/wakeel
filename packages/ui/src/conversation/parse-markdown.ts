@@ -1,5 +1,6 @@
 /**
  * The markdown subset bot text may use (message.ts `format: "markdown"`): paragraphs, line breaks,
+ * `#`–`###` headings,
  * `-`/`*` and `1.` lists, pipe tables, **bold**, *italic* or _italic_, `code`, [links](https://…),
  * https images ![alt](https://…) and bare URLs.
  * It parses to a small tree that `Markdown.tsx` renders as React elements, so nothing is ever set
@@ -19,12 +20,15 @@ export type MdInline =
 export type MdAlign = "left" | "center" | "right" | null;
 export type MdBlock =
   | { t: "p"; c: MdInline[] }
+  /** `#` to `###`: a title inside a long answer (a track's name, a report's section). */
+  | { t: "h"; level: 1 | 2 | 3; c: MdInline[] }
   | { t: "ul"; items: MdInline[][] }
   | { t: "ol"; items: MdInline[][] }
   /** A pipe table: models write them for figures (reports, price comparisons). */
   | { t: "table"; head: MdInline[][]; align: MdAlign[]; rows: MdInline[][][] };
 
 const BULLET = /^[-*] +/;
+const HEADING = /^(#{1,3}) +(.+)$/;
 const NUMBERED = /^\d{1,3}[.)] +/;
 const SAFE_HREF = /^(https?:\/\/|mailto:|tel:)/i;
 /** A bare URL: up to whitespace, minus trailing punctuation that usually ends a sentence. */
@@ -100,13 +104,48 @@ export function parseMarkdown(text: string): MdBlock[] {
       if (found.end < lines.length) blocks.push(...parseMarkdown(lines.slice(found.end).join("\n")));
       continue;
     }
-    if (lines.every((l) => BULLET.test(l)))
-      blocks.push({ t: "ul", items: lines.map((l) => inline(l.replace(BULLET, ""))) });
-    else if (lines.every((l) => NUMBERED.test(l)))
-      blocks.push({ t: "ol", items: lines.map((l) => inline(l.replace(NUMBERED, ""))) });
-    else if (chunk.length > 0) blocks.push({ t: "p", c: inline(chunk) });
+    if (chunk.length > 0) blocks.push(...runs(lines));
   }
   return blocks;
+}
+
+/**
+ * The lines of one chunk as runs: a heading line, consecutive bullets, consecutive numbered items,
+ * and the text between them. Models start a list on the line right after a label ("**What you
+ * learn?**\n- …") without a blank line, so a list may interrupt text, as in CommonMark.
+ */
+function runs(lines: string[]): MdBlock[] {
+  const out: MdBlock[] = [];
+  let text: string[] = [];
+  const flush = () => {
+    if (text.length > 0) out.push({ t: "p", c: inline(text.join("\n")) });
+    text = [];
+  };
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i] as string;
+    const heading = HEADING.exec(line);
+    if (heading) {
+      flush();
+      out.push({ t: "h", level: (heading[1] as string).length as 1 | 2 | 3, c: inline((heading[2] as string).trim()) });
+      continue;
+    }
+    const kind = BULLET.test(line) ? "ul" : NUMBERED.test(line) ? "ol" : undefined;
+    if (!kind) {
+      text.push(line);
+      continue;
+    }
+    flush();
+    const marker = kind === "ul" ? BULLET : NUMBERED;
+    const items: MdInline[][] = [];
+    while (i < lines.length && marker.test(lines[i] as string)) {
+      items.push(inline((lines[i] as string).replace(marker, "")));
+      i++;
+    }
+    i--;
+    out.push({ t: kind, items });
+  }
+  flush();
+  return out;
 }
 
 function inline(source: string): MdInline[] {

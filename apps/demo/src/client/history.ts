@@ -35,7 +35,7 @@ export function saveHistory(store: KeyValueStore | undefined, conversationId: st
 }
 
 /**
- * The saved messages of `conversationId` as a read-only transcript. Storage is the visitor's own and
+ * The saved messages of `conversationId`; only the bot's last answer keeps usable buttons. Storage is the visitor's own and
  * may be edited, so every entry is checked against the message schemas; one that fails is dropped.
  */
 export function loadHistory(store: KeyValueStore | undefined, conversationId: string): Transcript {
@@ -61,7 +61,10 @@ export function loadHistory(store: KeyValueStore | undefined, conversationId: st
     if (!m.success) continue;
     items.push({ ...m.data, key: `saved-${items.length}`, live: false });
   }
-  return { ...empty, items, counter: items.length };
+  // The bot's last answer keeps its buttons after a reload: the conversation is waiting on it.
+  const lastIn = items.findLastIndex((i) => i.kind === "message" && i.direction === "in");
+  const restored = items.map((i, n) => (n > lastIn && i.kind === "message" ? { ...i, live: true } : i));
+  return { ...empty, items: restored, counter: items.length };
 }
 
 /** Forgets the saved messages; called when the visitor starts a new conversation. */

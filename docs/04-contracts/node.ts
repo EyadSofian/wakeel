@@ -122,9 +122,11 @@ export const AutonomousNode = z.object({
   /**
    * How long a reasoning model thinks before it answers (ADR-058). Unset sends the provider's default,
    * so published bots do not change. A value the model does not accept is sent as the nearest one it
-   * does; the trace records both.
+   * does; the trace records both. `auto` (ADR-065) thinks only where a reply needs judgement:
+   * none for greetings and short discovery answers, low for recommendations, comparisons and replies
+   * composed from search or tool results.
    */
-  reasoning: z.enum(["none", "low", "medium", "high"]).optional(),
+  reasoning: z.enum(["none", "low", "medium", "high", "auto"]).optional(),
   /** Message types the model may send. */
   messageTypes: z
     .array(z.enum(["text", "image", "file", "choice", "dropdown", "card", "carousel", "location"]))

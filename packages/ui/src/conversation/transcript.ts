@@ -18,7 +18,7 @@ export type TranscriptEntry =
       direction: "in" | "out";
       payload: BotMessagePayload | UserMessagePayload;
       citations: Citation[];
-      /** The newest bot message's buttons are usable; earlier ones are history. */
+      /** The newest turn's bot messages have usable buttons; earlier ones are history. */
       live: boolean;
     }
   | { kind: "error"; key: string; code: string; title: string; fix: string; turnId: string | undefined }
@@ -122,7 +122,12 @@ export function applyEvent(t: Transcript, event: BridgeEvent): Transcript {
     }
     case "message.created": {
       const m = event.data.message;
-      const items = t.items.map((i) => (i.kind === "message" && i.live ? { ...i, live: false } : i));
+      // Every message of the newest turn keeps its buttons: a turn often sends course cards, then a
+      // line of text, then choices, and the cards must stay usable. Only earlier turns become history.
+      const lastFooter = t.items.findLastIndex((i) => i.kind === "footer");
+      const items = t.items.map((i, n) =>
+        i.kind === "message" && i.live && n < lastFooter ? { ...i, live: false } : i,
+      );
       const entry: TranscriptEntry = {
         kind: "message",
         key: m.id,

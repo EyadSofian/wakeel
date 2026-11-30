@@ -114,6 +114,24 @@ describe("parseMarkdown", () => {
     ]);
   });
 
+  test("a list right under a line of text, with no blank line, is still a list (Majed writes them so)", () => {
+    expect(parseMarkdown("**ماذا ستتمكن من فعله؟**\n- تصميم التكييف\n- تصميم الحريق\nبعدها سطر")).toEqual([
+      { t: "p", c: [{ t: "strong", c: [{ t: "text", v: "ماذا ستتمكن من فعله؟" }] }] },
+      { t: "ul", items: [[{ t: "text", v: "تصميم التكييف" }], [{ t: "text", v: "تصميم الحريق" }]] },
+      { t: "p", c: [{ t: "text", v: "بعدها سطر" }] },
+    ]);
+  });
+
+  test("headings, # to ###, become headings; more #s or no space stay text", () => {
+    expect(parseMarkdown("### المسار الاحترافي\nنص\n#### لا\n#لا")).toEqual([
+      { t: "h", level: 3, c: [{ t: "text", v: "المسار الاحترافي" }] },
+      {
+        t: "p",
+        c: [{ t: "text", v: "نص" }, { t: "br" }, { t: "text", v: "#### لا" }, { t: "br" }, { t: "text", v: "#لا" }],
+      },
+    ]);
+  });
+
   test("links only for http, https, mailto and tel; bare URLs become links", () => {
     expect(
       parseMarkdown("[تتبع](https://track.example.com/1) [x](javascript:alert(1)) https://a.example/b?lang=ar"),
@@ -143,7 +161,9 @@ describe("parseMarkdown", () => {
     const inline = (nodes: readonly MdInline[]): string =>
       nodes.map((n) => ("v" in n ? n.v : "c" in n ? inline(n.c) : "\n")).join("");
     const flat = (blocks: readonly MdBlock[]) =>
-      blocks.map((b) => (b.t === "p" ? inline(b.c) : b.t === "table" ? "" : b.items.map(inline).join(""))).join("");
+      blocks
+        .map((b) => (b.t === "p" || b.t === "h" ? inline(b.c) : b.t === "table" ? "" : b.items.map(inline).join("")))
+        .join("");
     expect(flat(parseMarkdown(text))).toBe(text);
   });
 });

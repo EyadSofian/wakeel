@@ -1,8 +1,22 @@
 import type { BotMessagePayload, Citation, Option, UserMessagePayload } from "@wakeel/contracts";
-import { ExternalLink, FileText, MapPin, MousePointerClick } from "lucide-react";
-import { createContext, type ReactNode, useContext, useState } from "react";
+import {
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
+  FileText,
+  type LucideIcon,
+  MapPin,
+  MousePointerClick,
+  PlayCircle,
+  Radio,
+  Tag,
+  Users,
+} from "lucide-react";
+import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { Button } from "../components/Button";
 import { Select } from "../components/Field";
+import { useMotionTokens } from "../use-motion-tokens";
 import { Markdown } from "./Markdown";
 import { QuickReplies } from "./QuickReplies";
 
@@ -23,6 +37,8 @@ export interface MessageBubbleProps {
    * user's messages sit in bubbles.
    */
   variant?: "studio" | "chat";
+  /** For a choice the user already answered: the value they picked, kept marked. */
+  picked?: string | undefined;
 }
 
 const Look = createContext<"studio" | "chat">("studio");
@@ -39,13 +55,14 @@ export function MessageBubble({
   onAction,
   disabled,
   variant = "studio",
+  picked,
 }: MessageBubbleProps) {
   const user = direction === "in";
   const act = disabled ? undefined : onAction;
   return (
     <Look.Provider value={variant}>
       <div className={`flex w-full flex-col gap-3 ${user ? "items-end" : "items-start"}`}>
-        <Body payload={payload} user={user} onAction={act} disabled={disabled === true} />
+        <Body payload={payload} user={user} onAction={act} disabled={disabled === true} picked={picked} />
         {citations.length > 0 ? <Citations citations={citations} /> : null}
       </div>
     </Look.Provider>
@@ -58,7 +75,7 @@ const BUBBLE = {
     bot: "max-w-4/5 rounded-lg border border-hairline bg-surface px-5 py-4 text-primary",
   },
   chat: {
-    user: "max-w-4/5 rounded-xl rounded-se-xs bg-accent-subtle px-6 py-4 text-primary",
+    user: "max-w-4/5 rounded-xl rounded-se-xs bg-accent px-5 py-3 text-on-accent",
     bot: "w-full text-primary",
   },
 } as const;
@@ -77,11 +94,13 @@ function Body({
   user,
   onAction,
   disabled,
+  picked,
 }: {
   payload: BotMessagePayload | UserMessagePayload;
   user: boolean;
   onAction: ((a: BubbleAction) => void) | undefined;
   disabled: boolean;
+  picked: string | undefined;
 }) {
   const look = useContext(Look);
   const pick = (o: Option) => onAction?.({ type: "postback", value: o.value, label: o.label });
@@ -89,26 +108,35 @@ function Body({
     case "text":
       return (
         <Bubble user={user}>
-          {payload.format === "plain" ? <PlainText text={payload.text} /> : <Markdown text={payload.text} />}
+          {payload.format === "plain" ? (
+            <PlainText text={payload.text} />
+          ) : (
+            <Markdown text={payload.text} look={look} />
+          )}
         </Bubble>
       );
     case "postback":
       return (
         <Bubble user={user}>
           <span className="inline-flex items-center gap-2">
-            <MousePointerClick className="size-icon-sm shrink-0 text-secondary" strokeWidth={1.75} aria-hidden="true" />
+            <MousePointerClick
+              className={`size-icon-sm shrink-0 ${look === "chat" && user ? "" : "text-secondary"}`}
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
             <span dir="auto">{payload.label ?? payload.value}</span>
           </span>
         </Bubble>
       );
     case "image":
       return (
-        <figure className="flex max-w-4/5 flex-col gap-2">
+        <figure className={`flex flex-col gap-2 ${look === "chat" ? "w-node max-w-full" : "max-w-4/5"}`}>
           <img
             src={payload.url}
             alt={payload.alt ?? ""}
             loading="lazy"
-            className="max-h-picker-height w-full rounded-lg border border-hairline bg-subtle object-cover"
+            referrerPolicy="no-referrer"
+            className={`max-h-picker-height w-full border border-hairline bg-subtle object-cover ${look === "chat" ? "rounded-xl" : "rounded-lg"}`}
           />
           {payload.caption ? (
             <figcaption dir="auto" className="text-small text-secondary">
@@ -167,13 +195,14 @@ function Body({
       return (
         <>
           <Bubble user={user}>
-            <Markdown text={payload.text} />
+            <Markdown text={payload.text} look={look} />
           </Bubble>
           <QuickReplies
             options={payload.options}
             onPick={onAction ? pick : undefined}
             disabled={disabled}
             size={look === "chat" ? "lg" : "sm"}
+            picked={picked}
           />
         </>
       );
@@ -181,7 +210,7 @@ function Body({
       return (
         <>
           <Bubble user={user}>
-            <Markdown text={payload.text} />
+            <Markdown text={payload.text} look={look} />
           </Bubble>
           <Dropdown options={payload.options} placeholder={payload.placeholder} onPick={onAction ? pick : undefined} />
         </>
@@ -189,16 +218,7 @@ function Body({
     case "card":
       return <CardView card={payload} onAction={onAction} />;
     case "carousel":
-      return (
-        <ul aria-label="Carousel" className="flex w-full snap-x snap-mandatory gap-4 overflow-x-auto pb-3">
-          {payload.items.map((item, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: carousel items are positional.
-            <li key={i} className="w-node shrink-0 snap-start">
-              <CardView card={item} onAction={onAction} />
-            </li>
-          ))}
-        </ul>
-      );
+      return <Carousel items={payload.items} onAction={onAction} />;
     case "custom":
       return (
         <Bubble user={user}>
@@ -277,37 +297,84 @@ type CardData = {
   actions: readonly { type: "postback" | "url" | "say"; label: string; value: string }[];
 };
 
+/** One "label: value" line of a card: a price, a duration. */
+export type CardRow = {
+  label: string;
+  value: string;
+  /** The price before a discount, when the line says "… instead of …". */
+  was?: string;
+  /** What follows " · " (the next cohort). */
+  detail?: string;
+};
+
+/** How a price line names the price before its discount ("5,000 جنيه بدلاً من 10,000 جنيه"). */
+const WAS = /\s+(?:بدلاً من|بدلا من|بدل|instead of|was)\s+/i;
+
 /**
  * A card line reads as "label: value" (a price, a duration); a line after " · " is a detail under it
- * (the next cohort). When every line has a label the card shows them as rows; otherwise as text.
+ * (the next cohort), and "… instead of …" names the price before a discount. When every line has a
+ * label the card shows them as rows; otherwise as text.
  */
-function cardRows(subtitle: string): { label: string; value: string; detail?: string }[] | undefined {
+export function cardRows(subtitle: string): CardRow[] | undefined {
   const lines = subtitle
     .split("\n")
     .map((l) => l.trim())
     .filter(Boolean);
-  const rows = lines.map((line) => {
+  const rows = lines.map((line): CardRow | undefined => {
     const at = line.indexOf(":");
     if (at <= 0) return undefined;
-    const [value, ...rest] = line.slice(at + 1).split(" · ");
+    const [value = "", ...rest] = line.slice(at + 1).split(" · ");
+    const [now = "", was] = value.split(WAS);
     return {
       label: line.slice(0, at).trim(),
-      value: (value ?? "").trim(),
+      value: now.trim(),
+      ...(was?.trim() ? { was: was.trim() } : {}),
       ...(rest.length > 0 ? { detail: rest.join(" · ").trim() } : {}),
     };
   });
-  return rows.length > 0 && rows.every((r) => r !== undefined && r.value !== "")
-    ? (rows as { label: string; value: string; detail?: string }[])
-    : undefined;
+  return rows.length > 0 && rows.every((r) => r !== undefined && r.value !== "") ? (rows as CardRow[]) : undefined;
+}
+
+/** The first number in a price ("12,000 جنيه" → 12000), or undefined when the line has none. */
+const amount = (s: string): number | undefined => {
+  const m = /\d[\d,٬.]*/.exec(s.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))));
+  if (!m) return undefined;
+  const n = Number(m[0].replace(/[,٬]/g, ""));
+  return Number.isFinite(n) && n > 0 ? n : undefined;
+};
+
+/** The largest discount on the card, in whole percent, or undefined when nothing is discounted. */
+export function cardDiscount(rows: readonly CardRow[]): number | undefined {
+  let best = 0;
+  for (const r of rows) {
+    const now = amount(r.value);
+    const was = r.was ? amount(r.was) : undefined;
+    if (now !== undefined && was !== undefined && was > now) best = Math.max(best, Math.round((1 - now / was) * 100));
+  }
+  return best > 0 ? best : undefined;
+}
+
+/** An icon for how a course is taken, from the row's label; a price tag when the label says nothing. */
+function rowIcon(label: string): LucideIcon {
+  if (/مسج|record/i.test(label)) return PlayCircle;
+  if (/حضور(?!\s*أونلاين)|حضوري|in.?person|classroom/i.test(label)) return Users;
+  if (/أونلاين|اونلاين|مباشر|online|live/i.test(label)) return Radio;
+  return Tag;
 }
 
 function CardView({ card, onAction }: { card: CardData; onAction: ((a: BubbleAction) => void) | undefined }) {
+  const look = useContext(Look);
   const rows = card.subtitle ? cardRows(card.subtitle) : undefined;
+  const discount = rows ? cardDiscount(rows) : undefined;
   const [primary, ...others] = card.actions;
   return (
-    <article className="flex w-node max-w-full flex-col overflow-hidden rounded-xl border border-hairline bg-surface shadow-node">
+    <article
+      className={`flex flex-col overflow-hidden rounded-xl border border-hairline bg-surface ${
+        look === "chat" ? "h-full w-full max-w-node" : "w-node max-w-full shadow-node"
+      }`}
+    >
       {card.imageUrl ? (
-        <div className="h-card-media w-full overflow-hidden bg-subtle">
+        <div className="relative h-card-media w-full overflow-hidden border-b border-hairline bg-subtle">
           <img
             src={card.imageUrl}
             alt=""
@@ -315,31 +382,59 @@ function CardView({ card, onAction }: { card: CardData; onAction: ((a: BubbleAct
             referrerPolicy="no-referrer"
             className="size-full object-cover"
           />
+          {discount ? (
+            // On the end side: course pictures put their own labels at the start.
+            <span className="absolute end-3 top-3 inline-flex h-control-sm items-center rounded-full bg-accent px-3 text-small font-semibold text-on-accent tabular-nums">
+              <span dir="ltr">−{discount}%</span>
+            </span>
+          ) : null}
         </div>
       ) : null}
-      <div className="flex flex-col gap-3 p-5">
-        <h3 dir="auto" className="text-body font-medium text-primary">
+      <div className="flex flex-1 flex-col gap-4 p-5">
+        <h3 dir="auto" className="line-clamp-2 text-content font-semibold text-primary">
           {card.title}
         </h3>
         {rows ? (
-          <ul className="flex flex-col gap-2">
-            {rows.map((r) => (
-              <li key={`${r.label}:${r.value}`} className="flex flex-col gap-1 rounded-md bg-subtle px-4 py-3">
-                <span className="flex items-baseline justify-between gap-3">
-                  <span dir="auto" className="text-small text-secondary">
-                    {r.label}
+          <ul className="flex flex-col divide-y divide-hairline rounded-lg border border-hairline">
+            {rows.map((r) => {
+              const Icon = rowIcon(r.label);
+              const priced = amount(r.value) !== undefined;
+              return (
+                <li key={`${r.label}:${r.value}`} className="flex items-start gap-3 px-4 py-3">
+                  <span className="mt-1 flex size-tile-sm shrink-0 items-center justify-center rounded-md bg-accent-subtle text-accent-text">
+                    <Icon className="size-icon-sm" strokeWidth={1.75} aria-hidden="true" />
                   </span>
-                  <span dir="auto" className="text-body font-medium text-primary tabular-nums">
-                    {r.value}
+                  <span className="flex min-w-0 flex-1 flex-col gap-1">
+                    <span dir="auto" className="text-small text-secondary">
+                      {r.label}
+                    </span>
+                    {priced ? null : (
+                      <span dir="auto" className="text-small text-primary">
+                        {r.value}
+                      </span>
+                    )}
+                    {r.detail ? (
+                      <span dir="auto" className="inline-flex items-center gap-1 text-micro text-tertiary">
+                        <CalendarDays className="size-icon-sm shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                        {r.detail}
+                      </span>
+                    ) : null}
                   </span>
-                </span>
-                {r.detail ? (
-                  <span dir="auto" className="text-micro text-tertiary">
-                    {r.detail}
-                  </span>
-                ) : null}
-              </li>
-            ))}
+                  {priced ? (
+                    <span className="flex shrink-0 flex-col items-end gap-1 text-end">
+                      <span dir="auto" className="text-body font-semibold text-primary tabular-nums">
+                        {r.value}
+                      </span>
+                      {r.was ? (
+                        <s dir="auto" className="text-micro text-tertiary tabular-nums">
+                          {r.was}
+                        </s>
+                      ) : null}
+                    </span>
+                  ) : null}
+                </li>
+              );
+            })}
           </ul>
         ) : card.subtitle ? (
           <p dir="auto" className="whitespace-pre-line text-small text-secondary">
@@ -347,7 +442,7 @@ function CardView({ card, onAction }: { card: CardData; onAction: ((a: BubbleAct
           </p>
         ) : null}
         {primary ? (
-          <div className="flex flex-col gap-2 pt-1">
+          <div className="mt-auto flex flex-col gap-2">
             <CardButton action={primary} onAction={onAction} primary />
             {others.map((a) => (
               <CardButton key={`${a.type}:${a.value}`} action={a} onAction={onAction} />
@@ -356,6 +451,114 @@ function CardView({ card, onAction }: { card: CardData; onAction: ((a: BubbleAct
         ) : null}
       </div>
     </article>
+  );
+}
+
+/**
+ * Several cards side by side. In the chat the next card peeks in, and a counter with previous and
+ * next buttons says there are more; the buttons and the dots follow the reading direction.
+ */
+function Carousel({
+  items,
+  onAction,
+}: {
+  items: readonly CardData[];
+  onAction: ((a: BubbleAction) => void) | undefined;
+}) {
+  const look = useContext(Look);
+  const tokens = useMotionTokens();
+  const track = useRef<HTMLUListElement>(null);
+  const [active, setActive] = useState(0);
+  useEffect(() => {
+    const root = track.current;
+    if (!root || typeof IntersectionObserver === "undefined") return;
+    const cards = [...root.children];
+    const seen = new Map<Element, number>();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) seen.set(e.target, e.intersectionRatio);
+        let best = 0;
+        let bestRatio = -1;
+        cards.forEach((c, i) => {
+          const r = seen.get(c) ?? 0;
+          if (r > bestRatio + 0.01) {
+            best = i;
+            bestRatio = r;
+          }
+        });
+        setActive(best);
+      },
+      { root, threshold: [0, 0.25, 0.5, 0.75, 1] },
+    );
+    for (const c of cards) observer.observe(c);
+    return () => observer.disconnect();
+  }, []);
+  const go = (to: number) => {
+    const card = track.current?.children[Math.max(0, Math.min(items.length - 1, to))];
+    card?.scrollIntoView({ behavior: tokens.reduced ? "auto" : "smooth", block: "nearest", inline: "start" });
+  };
+  if (look !== "chat")
+    return (
+      <ul aria-label="Carousel" className="flex w-full snap-x snap-mandatory gap-4 overflow-x-auto pb-3">
+        {items.map((item, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: carousel items are positional.
+          <li key={i} className="w-node shrink-0 snap-start">
+            <CardView card={item} onAction={onAction} />
+          </li>
+        ))}
+      </ul>
+    );
+  const nav =
+    "flex size-control shrink-0 items-center justify-center rounded-full border border-hairline bg-surface text-primary wk-press hover:bg-subtle disabled:text-tertiary disabled:hover:bg-surface";
+  return (
+    <div className="flex w-full flex-col gap-3">
+      <ul
+        ref={track}
+        aria-label="Courses"
+        className="wk-scroll-row flex w-full snap-x snap-mandatory gap-3 overflow-x-auto scroll-smooth"
+      >
+        {items.map((item, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: carousel items are positional.
+          <li key={i} className="w-4/5 max-w-node shrink-0 snap-start" aria-current={i === active ? "true" : undefined}>
+            <CardView card={item} onAction={onAction} />
+          </li>
+        ))}
+      </ul>
+      {items.length > 1 ? (
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            className={nav}
+            onClick={() => go(active - 1)}
+            disabled={active === 0}
+            aria-label="Previous"
+          >
+            <ChevronRight className="size-icon ltr:rotate-180" strokeWidth={1.75} aria-hidden="true" />
+          </button>
+          <div className="flex flex-1 items-center justify-center gap-2" aria-hidden="true">
+            {items.map((_, i) => (
+              <span
+                // biome-ignore lint/suspicious/noArrayIndexKey: dots are positional.
+                key={i}
+                className={`h-2 rounded-full transition-all ${i === active ? "w-6 bg-accent" : "w-2 bg-strong"}`}
+              />
+            ))}
+          </div>
+          <span dir="ltr" className="text-small text-secondary tabular-nums" aria-live="polite">
+            {active + 1} / {items.length}
+          </span>
+          <button
+            type="button"
+            className={nav}
+            onClick={() => go(active + 1)}
+            disabled={active === items.length - 1}
+            aria-label="Next"
+          >
+            <ChevronLeft className="size-icon ltr:rotate-180" strokeWidth={1.75} aria-hidden="true" />
+          </button>
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -368,10 +571,13 @@ function CardButton({
   onAction: ((a: BubbleAction) => void) | undefined;
   primary?: boolean;
 }) {
+  const chat = useContext(Look) === "chat";
   const look = primary
     ? "bg-accent text-on-accent hover:bg-accent-hover"
     : "border border-hairline bg-surface text-primary hover:bg-subtle";
-  const base = `flex h-control items-center justify-center gap-2 rounded-full px-5 text-body font-medium wk-press ${look}`;
+  // The chat's buttons are phone-sized; the Studio emulator keeps its compact ones.
+  const size = chat ? "h-control-lg rounded-lg font-semibold" : "h-control rounded-full font-medium";
+  const base = `flex items-center justify-center gap-2 px-5 text-body wk-press ${size} ${look}`;
   if (a.type === "url")
     return (
       <a href={a.value} target="_blank" rel="noopener noreferrer nofollow" className={base}>

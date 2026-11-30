@@ -2,6 +2,7 @@ import { AppError, AutonomousNode, type AutonomyMemory, type BotDefinition } fro
 import { FakeLlm, makeBotDefinition } from "@wakeel/testing";
 import { describe, expect, test } from "vitest";
 import { type AutonomyStepInput, createAutonomy, RUN_RESULT_MAX_CHARS, type RunOutcome } from "../../src/engine";
+import type { TranscriptMessage } from "../../src/prompt/transcript";
 
 /**
  * Task 6.5 (architecture §6.3): one iteration of the Autonomous Node, with the fake LLM and a
@@ -778,7 +779,7 @@ describe("the iteration's trace (task 6.9)", () => {
 /** ADR-058 §2: the node's reasoning effort reaches the model call, and the trace records what was sent. */
 describe("reasoning effort", () => {
   const reply = `${M}say text\nتمام\n${M}exit listen\n${M}end`;
-  function withModel(result: Record<string, unknown>) {
+  function withModel(result: Record<string, unknown>, transcript: TranscriptMessage[] = []) {
     const requests: Record<string, unknown>[] = [];
     const autonomy = createAutonomy({
       model: () => ({
@@ -793,7 +794,7 @@ describe("reasoning effort", () => {
         },
       }),
       code: { run: async () => ({ ok: true, returned: false, patches: {} }) },
-      context: async () => ({ definition, bot: {}, env: {}, transcript: [], now: "2026-11-14T10:00:00.000Z" }),
+      context: async () => ({ definition, bot: {}, env: {}, transcript, now: "2026-11-14T10:00:00.000Z" }),
     });
     return { autonomy, requests };
   }
@@ -817,6 +818,27 @@ describe("reasoning effort", () => {
     const r = await m.autonomy.step(input({ ...node, reasoning: "none" }));
     expect(m.requests[0]).toMatchObject({ reasoning: "none" });
     expect(r.iteration?.llm).toMatchObject({ reasoning: { requested: "none", sent: "low" }, reasoningTokens: 24 });
+  });
+
+  const said = (text: string): TranscriptMessage => ({ direction: "in", payload: { type: "text", text } });
+  const asked = (text: string): TranscriptMessage => ({ direction: "out", payload: { type: "text", text } });
+
+  test("auto answers a greeting without reasoning (ADR-065)", async () => {
+    const m = withModel({ model: "gpt-6.1-terra" }, [said("السلام عليكم")]);
+    await m.autonomy.step(input({ ...node, reasoning: "auto" }));
+    expect(m.requests[0]).toMatchObject({ reasoning: "none" });
+  });
+
+  test("auto thinks once the customer has said enough to recommend (ADR-065)", async () => {
+    const m = withModel({ model: "gpt-6.1-terra" }, [
+      said("السلام عليكم"),
+      asked("ما اسمك الكريم؟"),
+      said("اياد"),
+      asked("في أي مجال تعمل؟"),
+      said("ميكانيكا"),
+    ]);
+    await m.autonomy.step(input({ ...node, reasoning: "auto" }));
+    expect(m.requests[0]).toMatchObject({ reasoning: "low" });
   });
 
   test("a node without an effort asks for none, so the provider default stays", async () => {

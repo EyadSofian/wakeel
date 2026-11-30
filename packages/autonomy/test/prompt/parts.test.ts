@@ -102,7 +102,21 @@ describe("describeMessage", () => {
     [{ type: "image", url: "u" }, "[image]"],
     [{ type: "dropdown", text: "اختار", options: [{ label: "أ" }, { label: "ب" }] }, "اختار\n[dropdown: أ | ب]"],
     [{ type: "choice" }, "[choice: ]"],
-    [{ type: "card", title: "t" }, "[card]"],
+    // A tapped button reaches the model as the words on it (a bare "[postback]" made Majed re-ask).
+    [{ type: "postback", value: "ميكانيكا", label: "ميكانيكا" }, "ميكانيكا"],
+    [{ type: "postback", value: "mech" }, "mech"],
+    [{ type: "card", title: "t" }, "[card: t]"],
+    [{ type: "card", title: "HVAC", subtitle: "مسجّل: 5,000 جنيه" }, "[card: HVAC — مسجّل: 5,000 جنيه]"],
+    [
+      {
+        type: "carousel",
+        items: [
+          { type: "card", title: "HVAC" },
+          { type: "card", title: "Revit" },
+        ],
+      },
+      "[carousel: HVAC | Revit]",
+    ],
     [{}, "[message]"],
   ])("%j", (payload, text) => {
     expect(describeMessage(payload as never)).toBe(text);
