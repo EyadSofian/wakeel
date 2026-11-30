@@ -345,6 +345,17 @@ const amount = (s: string): number | undefined => {
   return Number.isFinite(n) && n > 0 ? n : undefined;
 };
 
+/** A currency the price cards write (tools/pilot/engosoft/course-cards.ts), Arabic or English. */
+const CURRENCY = /جنيه|ريال|درهم|دولار|EGP|SAR|AED|USD|\$/i;
+
+/**
+ * A row is a price when its value has a number and a currency. "32 ساعة تدريبية" starts with a number
+ * too; read as a price it was set large in a narrow column and ran over its own label (2026-11-30).
+ */
+export function isPriceRow(row: CardRow): boolean {
+  return amount(row.value) !== undefined && CURRENCY.test(row.value);
+}
+
 /** The largest discount on the card, in whole percent, or undefined when nothing is discounted. */
 export function cardDiscount(rows: readonly CardRow[]): number | undefined {
   let best = 0;
@@ -402,7 +413,7 @@ function CardView({ card, onAction }: { card: CardData; onAction: ((a: BubbleAct
           <ul className="flex flex-col divide-y divide-hairline rounded-lg border border-hairline">
             {rows.map((r) => {
               const Icon = rowIcon(r.label);
-              const priced = amount(r.value) !== undefined;
+              const priced = isPriceRow(r);
               return (
                 <li key={`${r.label}:${r.value}`} className="flex items-start gap-3 px-4 py-3">
                   <span className="mt-1 flex size-tile-sm shrink-0 items-center justify-center rounded-md bg-accent-subtle text-accent-text">

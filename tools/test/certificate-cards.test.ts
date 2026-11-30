@@ -1,6 +1,7 @@
+import { checkJsonSchema } from "@wakeel/contracts";
 import { describe, expect, test } from "vitest";
 import { buildAgent } from "../pilot/engosoft/build-agent";
-import { CERTIFICATE_CARDS_SOURCE, certificateCards } from "../pilot/engosoft/certificate-cards";
+import { CERTIFICATE_CARDS_SOURCE, certificateCards, showCertificatesExit } from "../pilot/engosoft/certificate-cards";
 
 /** Certificate cards come from the catalogue; the model only picks codes and names the exam. */
 
@@ -79,6 +80,11 @@ describe("certificateCards", () => {
 });
 
 describe("the bot", () => {
+  test("the exit's schema uses only keywords the platform accepts", () => {
+    // The Studio refused maxItems when the exit was added to the live bot on 2026-11-30.
+    expect(checkJsonSchema(showCertificatesExit("exit_x").schema)).toEqual([]);
+  });
+
   test("Majed can leave through showCertificates into the certificate cards node", () => {
     const bot = buildAgent({
       kbId: "kb_01m7a256m0a13warwhczsjhx9k",

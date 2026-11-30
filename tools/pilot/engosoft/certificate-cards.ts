@@ -130,7 +130,9 @@ export function showCertificatesExit(exitId: string) {
       properties: {
         courses: {
           type: "array",
-          maxItems: MAX_CERTIFICATES,
+          // Exit schemas take a fixed keyword set (contracts json-schema.ts) without maxItems; the card
+          // keeps the first five.
+          description: `Two or three courses, at most ${MAX_CERTIFICATES}.`,
           items: {
             type: "object",
             properties: {
