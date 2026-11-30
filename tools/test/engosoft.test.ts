@@ -1,5 +1,6 @@
 import { checkJsonSchema } from "@wakeel/contracts";
 import { describe, expect, test } from "vitest";
+import { checkRanking, rankTruth } from "../pilot/engosoft/acceptance";
 import {
   buildCatalog,
   cleanName,
@@ -367,5 +368,38 @@ describe("Odoo lookup", () => {
     expect(tool.source).toContain("MODELS.includes(input.model)");
     expect(tool.source).not.toMatch(/"(write|create|unlink)"/u);
     expect(checkJsonSchema(tool.input)).toEqual([]);
+  });
+});
+
+describe("acceptance: ranking ground truth", () => {
+  const rows = [
+    { kind: "salesperson", label: "Amal", metrics: { displayName: "Amal", paidRevenue: 8_365 } },
+    { kind: "salesperson", label: "Basem", metrics: { displayName: "Basem", paidRevenue: 9_447 } },
+    { kind: "team", label: "Blue", metrics: { name: "Blue", paidRevenue: 50_000 } },
+    { kind: "salesperson", label: "Dina", metrics: { displayName: "Dina", paidRevenue: 7_939 } },
+    { kind: "salesperson", label: "Fady", metrics: { displayName: "Fady" } },
+  ];
+  const spec = {
+    tool: "insights_read",
+    arguments: {},
+    rows: "rows",
+    kind: "salesperson",
+    name: ["metrics.displayName", "label"],
+    metric: "metrics.paidRevenue",
+    order: "desc" as const,
+    top: 3,
+  };
+
+  test("the truth is computed from the MCP rows of one kind, sorted by the metric", () => {
+    expect(rankTruth(rows, spec)).toEqual(["Basem", "Amal", "Dina"]);
+    expect(rankTruth(rows, { ...spec, order: "asc", top: 1 })).toEqual(["Dina"]);
+    expect(rankTruth(rows, { ...spec, offset: 2 })).toEqual(["Dina"]);
+  });
+
+  test("a reply passes only with every name, in the true order", () => {
+    const names = ["Basem", "Amal", "Dina"];
+    expect(checkRanking("| 1 | Basem | 9,447 |\n| 2 | Amal |\n| 3 | Dina |", names)).toEqual([]);
+    expect(checkRanking("1. Amal\n2. Basem\n3. Dina", names)[0]).toContain("wrong order");
+    expect(checkRanking("1. Basem\n2. Amal", names)).toEqual(['the ranking lacks "Dina"']);
   });
 });
