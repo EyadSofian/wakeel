@@ -7,7 +7,7 @@
  *
  * Reads docs/pilot/engosoft/private/{instructions.md,mcp-tools.json}; both are git-ignored.
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import {
@@ -37,6 +37,11 @@ export interface AgentOptions {
   /** The Main workflow id of an existing bot, so its documents can be replaced in place. */
   mainWorkflowId?: string;
   /**
+   * Instructions for the customer node ("ماجد"). With them, Start routes on user.attributes.mode:
+   * "customer" goes to a node that has only the catalogue tools; anything else to the full agent.
+   */
+  customerInstructions?: string;
+  /**
    * Search before each reply (ADR-055). Off for a platform without it: the instructions tell the
    * model to search first either way.
    */
@@ -51,6 +56,11 @@ export function buildAgent(options: AgentOptions): BotExport {
     cards: newElementId("node"),
     exitCards: newElementId("exit"),
     kbTool: newElementId("tool"),
+    router: newElementId("node"),
+    customer: newElementId("node"),
+    exitCardsCustomer: newElementId("exit"),
+    toCustomer: newElementId("br"),
+    routerCard: newElementId("card"),
   };
   const conv = (name: string, type: Variable["type"], description: string, extra: Partial<Variable> = {}) =>
     ({
@@ -94,6 +104,29 @@ export function buildAgent(options: AgentOptions): BotExport {
     insightsRankTool(),
     ...mcpCodeTools(options.mcpTools),
   ];
+
+  const showCoursesExit = (exitId: string) => ({
+    id: exitId,
+    name: "showCourses",
+    description:
+      "Show price cards for up to five courses: the platform renders the website's exact prices for the market, the next cohorts and the course page. Take it whenever the customer asks about price or cost. Say one short line before it; never write prices yourself.",
+    schema: {
+      type: "object",
+      properties: {
+        codes: {
+          type: "array",
+          items: { type: "string" },
+          description: 'Course codes from the documents or the table ("كود الدورة"), e.g. ["110"].',
+        },
+        market: { type: "string", enum: [...MARKET_CODES], description: "EG, SA, AE or INTL." },
+      },
+      required: ["codes", "market"],
+    },
+  });
+  // The customer node gets its own copies of the two catalogue tools and nothing else: no workspace,
+  // dashboard, HR or Odoo tool can be called from the customer chat, whatever the model is told.
+  const customerTools = tools.slice(0, 2).map((t) => ({ ...t, id: newElementId("tool") }));
+  const split = options.customerInstructions !== undefined;
 
   const definition: BotDefinition = {
     schemaVersion: SCHEMA_VERSION,
@@ -142,26 +175,7 @@ export function buildAgent(options: AgentOptions): BotExport {
               { variableId: vars.market.id, mode: "write" },
               { variableId: vars.lastCourseCodes.id, mode: "read" },
             ],
-            exits: [
-              {
-                id: id.exitCards,
-                name: "showCourses",
-                description:
-                  "Show price cards for up to five courses: the platform renders the website's exact prices for the market, the next cohorts and the course page. Take it whenever the customer asks about price or cost. Say one short line before it; never write prices yourself.",
-                schema: {
-                  type: "object",
-                  properties: {
-                    codes: {
-                      type: "array",
-                      items: { type: "string" },
-                      description: 'Course codes from the documents or the table ("كود الدورة"), e.g. ["110"].',
-                    },
-                    market: { type: "string", enum: [...MARKET_CODES], description: "EG, SA, AE or INTL." },
-                  },
-                  required: ["codes", "market"],
-                },
-              },
-            ],
+            exits: [showCoursesExit(id.exitCards)],
             conversational: true,
             allowHandoff: false,
             maxIterations: 12,
@@ -171,6 +185,44 @@ export function buildAgent(options: AgentOptions): BotExport {
             busyMessage: "لحظة، بخلّص طلبك اللي فات.",
             ...(options.autoSearch === false ? {} : { autoSearch: { toolId: id.kbTool, rewrite: true } }),
           },
+          ...(split
+            ? [
+                {
+                  id: id.router,
+                  name: "Who is asking",
+                  type: "standard" as const,
+                  cards: [
+                    {
+                      id: id.routerCard,
+                      type: "branch" as const,
+                      label: "Customer chat",
+                      disabled: false,
+                      // The demo page sets the mode as a user attribute, not as text a visitor could type.
+                      branches: [{ id: id.toCustomer, label: "Customer", when: 'user.attributes.mode === "customer"' }],
+                    },
+                  ],
+                },
+                {
+                  id: id.customer,
+                  name: "Majed",
+                  type: "autonomous" as const,
+                  instructions: options.customerInstructions as string,
+                  tools: customerTools,
+                  variableAccess: [
+                    { variableId: vars.market.id, mode: "write" as const },
+                    { variableId: vars.lastCourseCodes.id, mode: "read" as const },
+                  ],
+                  exits: [showCoursesExit(id.exitCardsCustomer)],
+                  conversational: true,
+                  allowHandoff: false,
+                  maxIterations: 8,
+                  temperature: 0.3,
+                  ...(options.reasoning ? { reasoning: options.reasoning } : {}),
+                  messageTypes: ["text", "choice", "image"] as ("text" | "choice" | "image")[],
+                  busyMessage: "لحظة، بخلّص ردي على رسالتك اللي فاتت.",
+                },
+              ]
+            : []),
           {
             id: id.cards,
             name: "Show courses",
@@ -188,7 +240,22 @@ export function buildAgent(options: AgentOptions): BotExport {
           },
         ],
         edges: [
-          { id: newElementId("edge"), from: { nodeId: id.start, port: "next" }, to: { nodeId: id.agent } },
+          ...(split
+            ? [
+                { id: newElementId("edge"), from: { nodeId: id.start, port: "next" }, to: { nodeId: id.router } },
+                {
+                  id: newElementId("edge"),
+                  from: { nodeId: id.router, port: `card:${id.routerCard}:branch:${id.toCustomer}` },
+                  to: { nodeId: id.customer },
+                },
+                { id: newElementId("edge"), from: { nodeId: id.router, port: "next" }, to: { nodeId: id.agent } },
+                {
+                  id: newElementId("edge"),
+                  from: { nodeId: id.customer, port: `exit:${id.exitCardsCustomer}` },
+                  to: { nodeId: id.cards },
+                },
+              ]
+            : [{ id: newElementId("edge"), from: { nodeId: id.start, port: "next" }, to: { nodeId: id.agent } }]),
           {
             id: newElementId("edge"),
             from: { nodeId: id.agent, port: `exit:${id.exitCards}` },
@@ -199,6 +266,7 @@ export function buildAgent(options: AgentOptions): BotExport {
           [id.start]: { x: 80, y: 200 },
           [id.agent]: { x: 360, y: 160 },
           [id.cards]: { x: 760, y: 160 },
+          ...(split ? { [id.router]: { x: 220, y: 200 }, [id.customer]: { x: 360, y: 420 } } : {}),
         },
       },
     ],
@@ -227,6 +295,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     kbId: values.kb,
     tableId: values.table,
     instructions: readFileSync(new URL("instructions.md", priv), "utf8").trim(),
+    ...(existsSync(new URL("instructions-customer.md", priv))
+      ? { customerInstructions: readFileSync(new URL("instructions-customer.md", priv), "utf8").trim() }
+      : {}),
     mcpTools: (JSON.parse(readFileSync(new URL("mcp-tools.json", priv), "utf8")) as { tools: McpToolSnapshot[] }).tools,
     ...(values.model ? { model: values.model } : {}),
     ...(values.utility ? { utility: values.utility } : {}),
