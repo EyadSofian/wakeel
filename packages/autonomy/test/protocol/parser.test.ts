@@ -151,6 +151,40 @@ describe("streaming", () => {
 });
 
 describe("partial text (ADR-062)", () => {
+  test("a reply with glued directives never streams the marker or the buttons JSON (ADR-069)", () => {
+    const reply = [
+      'تحب أعرّفك على الخيارات؟:::choice {"options":[{"label":"أعرّفني","value":"explore"}]}',
+      "ما اسمك الكريم؟:::exit listen",
+      "",
+    ].join("\n");
+    const reader = protocolV1.createReader(CTX);
+    const seen: { index: number; text: string }[] = [];
+    for (const ch of reply) {
+      reader.push(ch);
+      const p = reader.partial();
+      if (p) seen.push(p);
+    }
+    expect(seen.length).toBeGreaterThan(0);
+    for (const p of seen) {
+      expect(p.text).not.toContain(":");
+      expect(p.text).not.toContain("{");
+    }
+    // The question streams as message 0 and stays message 0 once it turns out to be the choice.
+    expect(seen.filter((p) => p.text.startsWith("تحب")).every((p) => p.index === 0)).toBe(true);
+    expect(seen.at(-1)).toEqual({ index: 0, text: "تحب أعرّفك على الخيارات؟" });
+    const { result } = reader.end();
+    expect(result.messages.map((m) => m.type)).toEqual(["choice", "text"]);
+    expect(result.exit).toEqual({ kind: "listen" });
+  });
+
+  test("a statement before a glued choice streams as message 0 and the question as message 1", () => {
+    const reader = protocolV1.createReader(CTX);
+    reader.push("Here are the tracks.::");
+    expect(reader.partial()).toEqual({ index: 0, text: "Here are the tracks." });
+    reader.push(':say choice {"options":[{"label":"A","value":"a"}]}\nWhich');
+    expect(reader.partial()).toEqual({ index: 1, text: "Which" });
+  });
+
   test("the text of the say being written grows with each chunk, Arabic and English mixed", () => {
     const reader = protocolV1.createReader(CTX);
     expect(reader.partial()).toBeUndefined();

@@ -34,10 +34,20 @@ import {
   UserRound,
   X,
 } from "lucide-react";
-import { type FormEvent, type KeyboardEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import {
+  type FormEvent,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { DemoProblem, followTurn, type Outgoing, sendMessage } from "./api";
 import majedUrl from "./assets/majed-avatar.png";
 import { clearHistory, loadHistory, saveHistory } from "./history";
+import { answerAt, answerText, copyText, isBot, orderAnswers } from "./reply";
 
 const STORAGE_KEY = "wakeel-demo-ids";
 /** Starters on the welcome screen: one per thing the bot does (prices, courses, figures, marketing). */
@@ -59,8 +69,6 @@ const SUGGESTIONS: Record<Mode, readonly { text: string; icon: LucideIcon }[]> =
 /** How a reply to an earlier message reaches the bot; both agents are told to read it this way. */
 const quoteFor = (quoted: string, text: string) => `↩️ ردًا على: «${quoted}»\n\n${text}`;
 const QUOTE_CHARS = 280;
-/** An answer this long gets its own copy and reply, even in the middle of a run. */
-const LONG_ANSWER = 240;
 /** Who the team talks to: Engosoft's own assistant, under Engosoft's name only. */
 const TEAM = "مساعد فريق إنجوسوفت";
 /** The tab's name, so a shared link reads as Engosoft's and Majed's. */
@@ -139,9 +147,6 @@ function saveIds(ids: Ids): Ids {
 const shownBefore = (items: readonly TranscriptEntry[], i: number) =>
   items.slice(0, i).findLast((e) => e.kind !== "footer");
 
-const isBot = (e: TranscriptEntry | undefined) =>
-  e !== undefined && (e.kind === "partial" || (e.kind === "message" && e.direction === "out"));
-
 /**
  * The demo chat (ADR-061): one conversation with the published bot, for customers on a phone first.
  * The bot's answers run the full width of the column; a reload shows the same conversation.
@@ -151,6 +156,7 @@ export function App() {
   const [transcript, setTranscript] = useState<Transcript>(() => loadHistory(storage(), ids.conversationId));
   const busy = useRef(false);
   const last = useRef<Outgoing | undefined>(undefined);
+  const composer = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     if (!transcript.running) saveHistory(storage(), ids.conversationId, transcript);
@@ -235,22 +241,32 @@ export function App() {
         : { type: "postback", value: action.value, label: action.label },
     );
 
-  const items = transcript.items.flatMap((entry, i) => {
-    const before = shownBefore(transcript.items, i);
+  /** Quotes an answer in the message box and opens the keyboard, inside the same tap (iOS needs that). */
+  const reply = (text: string) => {
+    setReplyTo(text.length > QUOTE_CHARS ? `${text.slice(0, QUOTE_CHARS)}…` : text);
+    composer.current?.focus();
+  };
+
+  // Each answer in reading order: its picture first, its question and buttons last.
+  const ordered = orderAnswers(transcript.items);
+  const items = ordered.flatMap((entry, i) => {
+    const before = shownBefore(ordered, i);
+    const next = ordered.slice(i + 1).find((e) => e.kind !== "footer");
     // Only the newest entry offers a retry: an older one would resend whatever was sent last.
     // The turn's footer entry is never shown, so it does not count as newer.
-    const latest = !transcript.running && transcript.items.slice(i + 1).every((later) => later.kind === "footer");
+    const latest = !transcript.running && next === undefined;
+    // Copy and reply sit once under a whole answer, and take all of it; not while it is being written.
+    const endsAnswer = isBot(entry) && !isBot(next) && !(transcript.running && next === undefined);
     const node = renderEntry({
       entry,
       before,
-      after: transcript.items.slice(i + 1).find((e) => e.kind === "message"),
+      after: ordered.slice(i + 1).find((e) => e.kind === "message"),
       running: transcript.running,
       onAction: send,
       onRetry: latest ? retry : undefined,
       onRestart: restart,
-      onReply: (text) => setReplyTo(text.length > QUOTE_CHARS ? `${text.slice(0, QUOTE_CHARS)}…` : text),
-      // Copy and reply sit once under a run of answers, and under any long one.
-      tools: !isBot(transcript.items.slice(i + 1).find((e) => e.kind !== "footer")),
+      onReply: reply,
+      answer: endsAnswer ? answerText(answerAt(ordered, i)) : undefined,
     });
     if (node === null) return [];
     const side =
@@ -333,6 +349,7 @@ export function App() {
           busy={transcript.running}
           replyTo={replyTo}
           onCancelReply={() => setReplyTo(undefined)}
+          inputRef={composer}
         />
       ) : null}
     </div>
@@ -520,14 +537,16 @@ function ChatComposer({
   busy,
   replyTo,
   onCancelReply,
+  inputRef: ref,
 }: {
   onSend: (text: string) => void;
   busy: boolean;
   replyTo: string | undefined;
   onCancelReply: () => void;
+  /** The box itself, so replying to an answer can put the cursor in it. */
+  inputRef: RefObject<HTMLTextAreaElement | null>;
 }) {
   const [text, setText] = useState("");
-  const ref = useRef<HTMLTextAreaElement>(null);
   const ready = !busy && text.trim() !== "";
   const send = () => {
     if (!ready) return;
@@ -649,7 +668,7 @@ function renderEntry({
   before,
   after,
   running,
-  tools,
+  answer,
   onAction,
   onRetry,
   onRestart,
@@ -661,8 +680,8 @@ function renderEntry({
   after: TranscriptEntry | undefined;
   /** While a reply is still being written its buttons wait; they work the moment it is done. */
   running: boolean;
-  /** Whether this message is the last of its run of answers. */
-  tools: boolean;
+  /** On the last message of an answer: the words of the whole answer, for copy and reply. */
+  answer: string | undefined;
   onReply: (text: string) => void;
   onAction: Parameters<typeof MessageBubble>[0]["onAction"];
   onRetry: (() => void) | undefined;
@@ -676,7 +695,6 @@ function renderEntry({
   const alert = <CircleAlert className="size-icon" strokeWidth={1.75} aria-hidden="true" />;
   switch (entry.kind) {
     case "message": {
-      const text = payloadText(entry.payload);
       const bubble = (
         <MessageBubble
           variant="chat"
@@ -691,16 +709,17 @@ function renderEntry({
         />
       );
       // Copy and reply belong under the bot's answers; the visitor's own words need neither.
-      if (!text || entry.direction === "in" || !(tools || text.length > LONG_ANSWER)) return bubble;
+      if (!answer || entry.direction === "in") return bubble;
       return (
-        <div className="group flex flex-col gap-1">
+        <div className="flex flex-col gap-1">
           {bubble}
-          <MessageTools text={text} onReply={() => onReply(text)} />
+          <MessageTools text={answer} onReply={() => onReply(answer)} />
         </div>
       );
     }
     case "partial":
-      // Text still being written (ADR-062); the final message replaces it.
+      // Text still being written (ADR-062); the final message replaces it. It ends an answer only
+      // while the answer is being written, when copy and reply wait.
       return (
         <MessageBubble
           variant="chat"
@@ -775,51 +794,29 @@ function WaitedFor({ waited }: { waited: { firstMs?: number; totalMs: number } }
   );
 }
 
-/** The words of a message, for copying and quoting: text, a card's title and lines, an image's caption. */
-function payloadText(payload: Parameters<typeof MessageBubble>[0]["payload"]): string {
-  const p = payload as {
-    type: string;
-    text?: string;
-    title?: string;
-    subtitle?: string;
-    caption?: string;
-    alt?: string;
-    items?: unknown[];
-  };
-  if (p.type === "text" || p.type === "choice") return (p.text ?? "").trim();
-  if (p.type === "card") return [p.title, p.subtitle].filter(Boolean).join("\n").trim();
-  if (p.type === "image") return (p.caption ?? p.alt ?? "").trim();
-  if (p.type === "carousel")
-    return (p.items ?? [])
-      .map((i) => payloadText(i as never))
-      .filter(Boolean)
-      .join("\n\n");
-  return "";
-}
-
 /** Copy and reply under a message. Copy says it worked for a moment; reply quotes it in the box. */
 function MessageTools({ text, onReply }: { text: string; onReply: () => void }) {
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<"yes" | "failed" | undefined>(undefined);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1500);
-    } catch {
-      // Clipboard blocked (insecure context or permission): nothing to undo.
-    }
+    const ok = await copyText(text);
+    setCopied(ok ? "yes" : "failed");
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setCopied(undefined), 2000);
   };
   const tool =
-    "inline-flex h-control-sm items-center gap-1 rounded-full px-2 text-micro text-tertiary wk-press hover:bg-subtle hover:text-secondary";
+    // Phone-sized: the old compact buttons were easy to miss with a thumb.
+    "inline-flex h-control items-center gap-1 rounded-full px-3 text-small text-tertiary wk-press hover:bg-subtle hover:text-secondary";
   return (
     <div className="flex items-center gap-1">
       <button type="button" onClick={() => void copy()} className={tool} aria-label="نسخ الرسالة" title="نسخ الرسالة">
-        {copied ? (
+        {copied === "yes" ? (
           <Check className="size-icon-sm" strokeWidth={1.75} aria-hidden="true" />
         ) : (
           <Copy className="size-icon-sm" strokeWidth={1.75} aria-hidden="true" />
         )}
-        {copied ? "اتنسخت" : "نسخ"}
+        <span aria-live="polite">{copied === "yes" ? "اتنسخت" : copied === "failed" ? "تعذّر النسخ" : "نسخ"}</span>
       </button>
       <button type="button" onClick={onReply} className={tool} aria-label="رد على الرسالة" title="رد على الرسالة">
         <Reply className="size-icon-sm" strokeWidth={1.75} aria-hidden="true" />

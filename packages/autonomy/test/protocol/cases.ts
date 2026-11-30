@@ -236,9 +236,9 @@ export const CASES: ParserCase[] = [
     exit: LISTEN,
   },
   {
-    name: "body with x:::end not at column 0",
-    input: lines(":::say text", "x:::end", "y :::exit listen", ":::exit listen"),
-    says: [text("x:::end\ny :::exit listen")],
+    name: "a marker followed by something that is not a directive stays text",
+    input: lines(":::say text", "x:::ending", "ratio 1:::2", "y ::: exit", ":::exit listen"),
+    says: [text("x:::ending\nratio 1:::2\ny ::: exit")],
     exit: LISTEN,
   },
   {
@@ -513,10 +513,159 @@ export const CASES: ParserCase[] = [
     issueLine: 2,
   },
   {
-    name: "text before the first directive",
+    name: "text before the first say is its own message in a conversational node (ADR-069)",
     input: lines("Sure!", ":::say text", "Hi", ":::exit listen"),
+    says: [text("Sure!"), text("Hi")],
+    exit: LISTEN,
+    recovered: true,
+  },
+  {
+    name: "text before the first say is still a protocol error when not conversational",
+    ctx: { conversational: false },
+    input: lines("Sure!", ":::say text", "Hi", ":::exit done"),
     issue: "text_before_directive",
     issueLine: 1,
+  },
+
+  /* ------------------------------------------------------------ glued directives (ADR-069) */
+  {
+    name: "production: a question with its choice and exit glued to the ends of its lines",
+    input: lines(
+      'ولا يهمك، يا باشمهندس. تحب أعرّفك على الخيارات، أم جئت تبحث عن شيء معيّن؟:::choice {"options":[{"label":"أعرّفني بالخيارات","value":"explore"},{"label":"أبحث عن دورة","value":"course"}]}',
+      "ما اسمك الكريم؟:::exit listen",
+      ":::end",
+    ),
+    says: [
+      {
+        type: "choice",
+        text: "ولا يهمك، يا باشمهندس. تحب أعرّفك على الخيارات، أم جئت تبحث عن شيء معيّن؟",
+        options: [
+          { label: "أعرّفني بالخيارات", value: "explore" },
+          { label: "أبحث عن دورة", value: "course" },
+        ],
+      },
+      text("ما اسمك الكريم؟"),
+    ],
+    exit: LISTEN,
+    recovered: true,
+  },
+  {
+    name: "production: a question with its choice glued, and the exit on its own line",
+    input: lines(
+      'هل تبحث عن دورة في مجال معيّن؟:::choice {"options":[{"label":"نعم، أبحث","value":"yes"},{"label":"لا، فقط أستفسر","value":"no"}]}',
+      ":::exit listen",
+    ),
+    says: [
+      {
+        type: "choice",
+        text: "هل تبحث عن دورة في مجال معيّن؟",
+        options: [
+          { label: "نعم، أبحث", value: "yes" },
+          { label: "لا، فقط أستفسر", value: "no" },
+        ],
+      },
+    ],
+    exit: LISTEN,
+    recovered: true,
+  },
+  {
+    name: "production: an answer with its exit glued to the last sentence",
+    input: "لا، الدورة المسجّلة متاحة لمدة سنة من تاريخ التفعيل.:::exit listen",
+    says: [text("لا، الدورة المسجّلة متاحة لمدة سنة من تاريخ التفعيل.")],
+    exit: LISTEN,
+    recovered: true,
+  },
+  {
+    name: "a glued choice after a statement keeps the statement as text and asks the next lines",
+    input: lines(
+      'Here are the tracks.:::say choice {"options":[{"label":"Revit","value":"revit"}]}',
+      "Which one suits you?",
+      ":::exit listen",
+    ),
+    says: [
+      text("Here are the tracks."),
+      { type: "choice", text: "Which one suits you?", options: [{ label: "Revit", value: "revit" }] },
+    ],
+    exit: LISTEN,
+    recovered: true,
+  },
+  {
+    name: "a glued question with nothing after its buttons line",
+    input: lines('Which one?:::say choice {"options":[{"label":"A","value":"a"}]}', ":::exit listen"),
+    says: [{ type: "choice", text: "Which one?", options: [{ label: "A", value: "a" }] }],
+    exit: LISTEN,
+    recovered: true,
+  },
+  {
+    name: "blank lines after a glued question are not a message",
+    input: lines('Which one?:::choice{"options":[{"label":"A","value":"a"}]}', "", "  ", ":::exit listen"),
+    says: [{ type: "choice", text: "Which one?", options: [{ label: "A", value: "a" }] }],
+    exit: LISTEN,
+    recovered: true,
+  },
+  {
+    name: "a glued say text inside a say body starts the next message",
+    input: lines(":::say text", "First.:::say text", "Second.", ":::exit listen"),
+    says: [text("First."), text("Second.")],
+    exit: LISTEN,
+    recovered: true,
+  },
+  {
+    name: "a glued run after a say",
+    input: lines(":::say text", "Let me check.:::run", "return 1"),
+    says: [text("Let me check.")],
+    run: "return 1",
+    recovered: true,
+  },
+  {
+    name: "code is never split at a marker",
+    input: lines(":::run", 'const s = "a:::exit listen";', "return s"),
+    run: 'const s = "a:::exit listen";\nreturn s',
+  },
+  {
+    name: "a glued exit in a non-conversational node is still text before a directive",
+    ctx: { conversational: false },
+    input: "Done.:::exit done",
+    issue: "text_before_directive",
+    issueLine: 1,
+    recovered: true,
+  },
+  {
+    name: "a glued choice of a type the node does not allow is reported",
+    input: lines('Which city?:::dropdown {"options":[{"label":"Cairo","value":"cairo"}]}', ":::exit listen"),
+    issue: "say_type_not_allowed",
+    issueLine: 1,
+    recovered: true,
+  },
+  {
+    name: "text glued to :::end after an exit is still exit body",
+    input: lines(":::say text", "Bye.", ":::exit done", "", "x:::end"),
+    says: [text("Bye.")],
+    issue: "exit_body",
+    recovered: true,
+  },
+
+  /* ------------------------------------------------------------ say shorthand (ADR-069) */
+  {
+    name: "a message type written as the directive is read as its say",
+    input: lines(':::choice {"options":[{"label":"Yes","value":"y"}]}', "Shall we start?", ":::exit listen"),
+    says: [{ type: "choice", text: "Shall we start?", options: [{ label: "Yes", value: "y" }] }],
+    exit: LISTEN,
+    recovered: true,
+  },
+  {
+    name: "a text shorthand with no properties",
+    input: lines(":::text", "مرحبا Majed", ":::exit listen"),
+    says: [text("مرحبا Majed")],
+    exit: LISTEN,
+    recovered: true,
+  },
+  {
+    name: "a shorthand of a type the node does not allow is reported",
+    input: lines(':::image {"url":"https://example.com/a.png"}', ":::exit listen"),
+    issue: "say_type_not_allowed",
+    issueLine: 1,
+    recovered: true,
   },
   {
     name: "parsing stops at the first error",
