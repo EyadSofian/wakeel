@@ -5,9 +5,11 @@ import {
   catalogueTracks,
   courseAliases,
   courseProfile,
+  courseSummary,
   lectureOutline,
   PROFILE_MAX_BYTES,
   professionalTracks,
+  SUMMARY_MAX_CHARS,
   tracksOf,
 } from "../pilot/engosoft/course-profiles";
 
@@ -85,6 +87,24 @@ describe("course profile", () => {
   });
 });
 
+describe("course summary", () => {
+  test("facts, about, three outcomes, audience, instructors and lecture count, under the cap", () => {
+    const summary = courseSummary(courseProfile(page()));
+    expect(summary).toContain("نبذة: دورة عملية في تصميم الأنظمة.");
+    expect(summary).toContain("ستتعلم: تصميم نظام كامل.");
+    expect(summary).toContain("المحاضرون: م.سامي التجريبي");
+    expect(summary).toContain("عدد المحاضرات: 4");
+    expect(summary).not.toContain("السعر");
+  });
+
+  test("five summaries fit one 12,000-character run result", () => {
+    const long = `## نبذة\n${"دورة طويلة جدًا في التصميم. ".repeat(400)}\n\n## ماذا ستتعلم\n${"- مهارة مهمة جدًا في العمل.\n".repeat(40)}`;
+    const summary = courseSummary(courseProfile(page(long)));
+    expect(summary.length).toBeLessThanOrEqual(SUMMARY_MAX_CHARS + 2);
+    expect(5 * summary.length).toBeLessThan(12_000);
+  });
+});
+
 describe("aliases", () => {
   test("Arabic spellings of product names and bracketed acronyms", () => {
     const aliases = courseAliases({ nameAr: "برنامج تخطيط المشاريع ( Primavera P6 )", nameEn: "Primavera P6" });
@@ -146,7 +166,7 @@ describe("tracks", () => {
   test("the catalogue section lists a course under each of its tracks, with exact track names", () => {
     const tracks = catalogueTracks(entries);
     const section = catalogueSection(entries, tracks);
-    expect(section).toContain("مسار كهرباء: 20 دورة 20 [م]؛ 23 دورة 23 [م]");
+    expect(section).toContain("مسار كهرباء: 20 دورة 20؛ 23 دورة 23");
     // Named once, then by code: the instructions have a size limit.
     expect(section).toContain("مسار الأكثر مبيعاً: 23\n");
     expect(section).toContain("- حزم دورات الكهرباء: 20، 23");
