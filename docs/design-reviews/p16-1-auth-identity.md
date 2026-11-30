@@ -160,3 +160,21 @@ Two alternatives, if this is still not light enough:
 2. **Brand `#EC4D25` with white text at 19px/700.** At that size WCAG treats it as large text, where the bar is 3:1 and 3.71:1 passes. Compliant, but it leans on the large-text exemption for a primary control, and the label becomes noticeably bigger than everything around it.
 
 I have shipped the version that needs no caveat. Say the word and either alternative is one token.
+
+---
+
+# Release pass — the `conversations` baseline, settled
+
+Not updated, and now proven not to be ours.
+
+`tests/conversations.spec.ts` fails with **71,528 differing pixels**. Checking out `6d31da55` — the inherited ADR-065 dashboard work, before the first auth commit — and running the same spec gives **71,528 differing pixels**. The same number to the pixel.
+
+That is the proof: the difference predates every auth change, and nothing in this branch moves that screen by a single pixel. The cause is the ADR-065 commit changing `fonts.css` to self-hosted Plus Jakarta Sans and regenerating only the 28 `home-*` baselines, leaving every other screenshot stale against the new typography.
+
+It is left failing on purpose. Regenerating it here would sign off someone else's unreviewed visual change under this task's name, and the design review process exists to stop exactly that. It belongs to whoever finishes ADR-065, along with the other stale baselines.
+
+# Release pass — full screen sweep
+
+42 screenshots: seven screens (sign in, sign up, forgot, reset, verify, new workspace, invitation) across light and dark, English and Arabic, desktop and mobile.
+
+**measured** on every one: no horizontal overflow, no unexpected page scroll, the shell centred within 4px top to bottom on desktop, the document direction matching the locale, a heading present, and no console errors. The two session-gated screens were captured with a mocked session, since they redirect without one.
