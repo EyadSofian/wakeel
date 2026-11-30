@@ -139,10 +139,27 @@ function finalBlock(input: PromptInput): string {
     readable.length > 0 ? dataBlock("variables", readable.join("\n")) : "No variables are available to you.",
     `Now: ${input.now}. Step ${input.iteration} of ${input.node.maxIterations}.`,
     ...input.feedback.map((f) => dataBlock(`feedback:${f.kind}`, f.text)),
+    ...fitCheck(input),
     ...lastStep(input),
     `Respond with directives and finish with ${M}end.`,
   ];
   return parts.join("\n\n");
+}
+
+/** Feedback kinds that carry data the model fetched in this turn. */
+const DATA_FEEDBACK = new Set(["run_result", "tool_resumed"]);
+
+/**
+ * ADR-072: with automatic thinking, the step that fetched data did not weigh it against the customer;
+ * the step that answers from it does. Without this line the mechanical engineer of ADR-065 was offered
+ * a facility-management course because that was what the lookup had found.
+ */
+function fitCheck(input: PromptInput): string[] {
+  if (input.node.reasoning !== "auto" || !input.feedback.some((f) => DATA_FEEDBACK.has(f.kind))) return [];
+  return [
+    "Before you answer from this data, check that it fits what the user has told you, such as their field, level, goal, budget and country. " +
+      `If it does not, fetch what fits in a new ${M}run block instead of offering what does not fit.`,
+  ];
 }
 
 /**

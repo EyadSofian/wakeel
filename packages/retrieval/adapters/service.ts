@@ -25,7 +25,13 @@ import type { RetrievalRecord } from "@wakeel/contracts";
 
 /** The card, explicit tool and Code API share this bot-scoped retrieval service (ADR-043). */
 export function turnKnowledge(
-  deps: { db: Database; llm: Pick<LlmClient, "embed" | "rerank">; now?: () => number },
+  deps: {
+    db: Database;
+    llm: Pick<LlmClient, "embed" | "rerank">;
+    now?: () => number;
+    /** Tests supply their own; live searches share one per process. */
+    rerankGate?: ReturnType<typeof createRerankGate>;
+  },
   turn: CallContext & { botId: string },
   record: (trace: RetrievalRecord) => void,
 ) {
@@ -50,6 +56,7 @@ export function turnKnowledge(
           reranked: [],
           returned: 0,
         };
+        let rerankSkipped = false;
         const context = {
           workspaceId: turn.workspaceId,
           botId: turn.botId,
@@ -76,18 +83,23 @@ export function turnKnowledge(
             },
             candidates: (input) =>
               deps.db.withWorkspace(turn.workspaceId, (tx) => searchCandidates(tx, turn.botId, input)),
-            rerank: (query, candidates) =>
-              withinDeadline(
+            rerank: async (query, candidates) => {
+              const model = modelId(rerankModel);
+              const gated = await (deps.rerankGate ?? liveRerankGate).run(model, () =>
                 deps.llm.rerank({
-                  model: modelId(rerankModel),
+                  model,
                   query,
                   documents: candidates.map((c) => [...c.headingPath, c.text].join("\n")),
                   purpose: "kb_rerank",
                   context,
                 }),
-                RERANK_DEADLINE_MS,
-                modelId(rerankModel),
-              ),
+              );
+              if (gated.skipped || !gated.order) {
+                rerankSkipped = true;
+                throw new AppError("model_unavailable", { model });
+              }
+              return gated.order;
+            },
             trace: (trace) => {
               attrs = trace;
             },
@@ -103,8 +115,11 @@ export function turnKnowledge(
             ...searched,
             startedAt: new Date(start).toISOString(),
             durationMs: Math.max(0, now() - start),
-            // The search answered from the fused order; the span still shows what failed.
-            ...(rerankError ? { error: `rerank_fallback: ${rerankError}` } : {}),
+            // The search answered from the fused order; the span still shows what failed, and
+            // whether the reranker was skipped after an earlier miss rather than waited on.
+            ...(rerankError
+              ? { error: rerankSkipped ? `rerank_skipped: ${rerankError}` : `rerank_fallback: ${rerankError}` }
+              : {}),
             ...(options.trigger ? { trigger: options.trigger } : {}),
           });
           return result;
@@ -135,6 +150,56 @@ export function turnKnowledge(
  * it is fast and stops paying for it when it is not.
  */
 export const RERANK_DEADLINE_MS = 2_500;
+
+/** How long a reranker that missed its deadline is skipped before a background probe tries it. */
+export const RERANK_COOLDOWN_MS = 5 * 60_000;
+
+/** Failures that mean "too slow or too busy", which the search answers from the fused order. */
+const SLOW_CODES = new Set(["model_unavailable", "rate_limited"]);
+
+/**
+ * Stops waiting on a reranker that cannot answer in time (ADR-072). On 2026-11-30 every live search
+ * from 11:00 waited the full 2.5 s deadline and then used the fused order anyway, so the wait bought
+ * nothing and the abandoned requests kept the CPU reranker busy. After a missed deadline the model is
+ * skipped at once for `cooldownMs`; then one background probe, which no search waits for, decides
+ * whether searches use it again. Every skip is visible on the search's span. State is per process
+ * and per model.
+ */
+export function createRerankGate(options: { cooldownMs: number; deadlineMs: number; now: () => number }) {
+  const skipUntil = new Map<string, number>();
+  const probing = new Set<string>();
+  const isSlow = (error: unknown) => error instanceof AppError && SLOW_CODES.has(error.code);
+  return {
+    async run<T>(model: string, work: () => Promise<T>): Promise<{ order: T | undefined; skipped: boolean }> {
+      const until = skipUntil.get(model);
+      if (until !== undefined) {
+        if (options.now() >= until && !probing.has(model)) {
+          probing.add(model);
+          withinDeadline(work(), options.deadlineMs, model)
+            .then(
+              () => skipUntil.delete(model),
+              () => skipUntil.set(model, options.now() + options.cooldownMs),
+            )
+            .finally(() => probing.delete(model));
+        }
+        return { order: undefined, skipped: true };
+      }
+      try {
+        return { order: await withinDeadline(work(), options.deadlineMs, model), skipped: false };
+      } catch (error) {
+        if (isSlow(error)) skipUntil.set(model, options.now() + options.cooldownMs);
+        throw error;
+      }
+    },
+  };
+}
+
+/** The live searches' gate; one per process, as the reranker it guards is shared. */
+const liveRerankGate = createRerankGate({
+  cooldownMs: RERANK_COOLDOWN_MS,
+  deadlineMs: RERANK_DEADLINE_MS,
+  now: () => Date.now(),
+});
 
 /** Rejects with model_unavailable after `ms`; the late answer is ignored. */
 export function withinDeadline<T>(work: Promise<T>, ms: number, model: string): Promise<T> {

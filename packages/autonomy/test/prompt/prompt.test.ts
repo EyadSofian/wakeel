@@ -166,6 +166,31 @@ describe("buildPrompt", () => {
     expect(system).not.toContain(":::say carousel");
   });
 
+  describe("the fit check after fetched data (ADR-072)", () => {
+    const FIT = "check that it fits what the user has told you";
+    const auto = { ...node, reasoning: "auto" as const };
+    const lastText = (p: PromptInput) => JSON.stringify(buildPrompt(p).messages.at(-1));
+
+    test.each([
+      ["auto, after a run result", input(2, { node: auto }), true],
+      ["auto, after a resumed tool", input(2, { node: auto, feedback: [{ kind: "tool_resumed", text: "{}" }] }), true],
+      ["auto, without data", input(1, { node: auto }), false],
+      ["auto, after a failed run", input(2, { node: auto, feedback: [{ kind: "run_error", text: "boom" }] }), false],
+      ["a fixed effort, after a run result", input(2, { node: { ...node, reasoning: "low" } }), false],
+      ["no effort, after a run result", input(2), false],
+    ])("%s → %s", (_name, p, shown) => {
+      expect(lastText(p).includes(FIT)).toBe(shown);
+    });
+
+    test("it is engine text outside the data block, and the system text does not change", () => {
+      const withData = buildPrompt(input(2, { node: auto }));
+      expect(withData.system).toBe(buildPrompt(input(1, { node: auto })).system);
+      expect(withData.system).not.toContain(FIT);
+      const last = JSON.stringify(withData.messages.at(-1));
+      expect(last.indexOf(FIT)).toBeGreaterThan(last.lastIndexOf("</data>"));
+    });
+  });
+
   test("consecutive messages of one role are joined", () => {
     const built = buildPrompt(input(1, { summary: "s" }));
     for (let i = 1; i < built.messages.length; i++)
