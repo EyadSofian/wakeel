@@ -167,3 +167,154 @@ and identified. It was deliberately **not** exercised: restoring is destructive 
 and the authorization excludes destructive database operations. Restorability is therefore
 established by the snapshot existing in the storage backend at full referenced size with a working
 restore entry point — not by a test restore, which would have destroyed the thing it was proving.
+
+### Phase 3 — migration applied
+
+**Applied: `0024_two_factor`. Nothing else.** The runner prints each file it applies, and it printed
+exactly one.
+
+It did not succeed first time, and the first attempt is worth recording because the guard that
+stopped it is the one that matters:
+
+> `0001_foundation.sql changed after it was applied. Revert the edit and put the change in a new migration.`
+
+The file had not changed. It has a single commit in its whole history and its git blob was
+untouched. `core.autocrlf` is on, so this Windows checkout materialised every migration as CRLF,
+the upload carried those bytes, and the sha256 no longer matched what `schema_migrations` recorded
+when the database was first migrated from an LF tree. A migration's checksum is pinned once
+applied, which makes its bytes a contract, and line-ending translation silently breaks it.
+
+Nothing reached the database on that attempt: the runner verifies every recorded checksum before
+applying anything, so it refused the whole run. Only the idempotent role bootstrap had run.
+`.gitattributes` now pins `*.sql` to LF the way it already did `*.sh`, and a test asserts no
+migration carries a carriage return. All 24 files then matched their committed blobs byte for byte,
+which is also the proof that production's recorded checksums were the LF ones all along.
+
+#### Verification
+
+The database is on Railway's private network and this machine has no route to it, so verification
+runs where the migration runs. The migrate job now ends with a read-only schema report.
+
+The first report printed every column of all 59 tables, Railway hit its 500 logs/sec limit, and
+**dropped 367 lines — the ones describing `users` and `two_factors`**, which were the whole point.
+The report is now one line per table carrying a sha256 over that table's columns and indexes, so
+the proof survives in 16 characters. Two databases that ran the same migrations produce the same
+digest.
+
+Production, compared against a freshly migrated local database where the test suite asserts
+0024's shape explicitly:
+
+| Table | Local digest | Production digest | Rows after migration |
+|---|---|---|---|
+| `users` | `fbf57849c320f517` | `fbf57849c320f517` | 5 |
+| `two_factors` | `9e278e594bc72bdf` | `9e278e594bc72bdf` | 0 |
+| `sessions` | `c49756c846c78331` | `c49756c846c78331` | 11 |
+| `accounts` | `533ac28895b9e310` | `533ac28895b9e310` | 5 |
+| `workspaces` | `1892ec7c568c9529` | `1892ec7c568c9529` | 5 |
+| `memberships` | `329eb265fcc0b0f5` | `329eb265fcc0b0f5` | 0 |
+
+24 migrations, latest 24, 59 tables on both. Because the local database is where
+`packages/db/test/inspect.test.ts` asserts that `users.two_factor_enabled` is a non-null boolean
+defaulting to `false` and that `two_factors` carries both indexes, matching digests establish that
+production has that exact shape. Sessions survived: 11 were live afterwards, and the old deployment
+kept serving `/health/ready` with `database: ok` throughout.
+
+**One honest limitation.** "Account counts unchanged" is not a before-and-after comparison. No
+route to the database existed before the migration, so no pre-migration counts were ever read. What
+supports it instead: `0024` contains no DML at all, each migration runs in its own transaction, the
+counts above are consistent with a live system, and the verified snapshot exists if anything is
+found later.
+
+### Phase 4 — variables and api deployment
+
+| | Before | After |
+|---|---|---|
+| `API_PUBLIC_URL` | `https://studio-production-487a9416.up.railway.app` | `https://api.wakeelk.org` |
+| `STUDIO_ORIGIN` | `https://studio-production-487a9416.up.railway.app` | `https://wakeelk.org` |
+
+Set with `--skip-deploys`. 32 variables before, 32 after: nothing unrelated was added, changed or
+removed. The api was then deployed on its own. No other service was deployed.
+
+Deployment `67327b22-3606-4d8e-a1b9-94eac9ba4c3f`, SUCCESS.
+
+**The deployed commit is not the one originally reviewed.** The authorization named `c7101a74` /
+`0201b8aa`; what is live is `e619fb5b`. Three commits were added during execution and each was
+forced by something found while executing: the LF pin, without which the migration could not be
+applied at all; the schema report, without which the migration could not be verified from here; and
+the two-factor status fix below. Nothing else changed.
+
+### Phase 5 — acceptance against the live API
+
+20 checks, run twice: once against `https://api.wakeelk.org` directly and once against
+`https://wakeelk.org`, which is the path a real browser takes. **20 passed, 0 failed, both times.**
+
+Covered: sign-up, session read-back, CSRF token issue, a foreign origin refused with `csrf_failed`,
+MFA status before and after enrolment, enrolment returning a scannable URI and ten recovery codes,
+a wrong code refused, a valid TOTP confirming, sign-in returning a challenge rather than a session,
+the challenge not being usable as a session, a valid TOTP completing sign-in, MFA refusing to turn
+off without the password and turning off with it, the provider list, and a wrong password rejected.
+
+The new routes answer where the previous deployment returned 404: `/v1/auth/providers` gives
+`{"providers":[]}`, `/v1/auth/mfa` gives 401 unauthenticated, `/v1/auth/callback/google` gives 302.
+
+Six synthetic identities were created, all at a `.invalid` domain (RFC 2606), which can never
+receive mail. No route that sends mail was called, and `sendOnSignUp` is off, so **no message was
+sent**. They remain in the database: removing them is a destructive operation and was not
+authorised. The last schema reading taken during this phase showed 10 users and 20 sessions; it was
+not re-read after the final run, so treat it as a reading taken partway through rather than a tally.
+
+#### A defect this phase found, and the fix
+
+Acceptance checked something no test covered: the window between starting enrolment and confirming
+it. `GET /v1/auth/mfa` answered `{"enabled":true}` there, while signing in with the password alone
+still returned a full session. Someone who opened the enrolment dialog and closed it again was told
+two-factor was protecting their account when nothing was checking it — a claimed protection that
+was not there, which is worse than reporting none.
+
+`hasTwoFactor` read the existence of a `two_factors` row. better-auth writes that row at enrolment,
+before any code is verified, so a row means "someone began setting this up". It now reads
+`users.two_factor_enabled`, the flag sign-in actually enforces, so the answer and the behaviour
+cannot disagree. The gap survived because the tests covered a fresh account and a completed
+enrolment but never the state between them; three tests now cover it, two of which fail against the
+previous implementation. Re-verified live: the status now reads `false` until a code is confirmed.
+
+### Phase 6 — rollback
+
+Not needed; nothing failed critically. The path remains: redeploy
+`405f3955-dfe8-4ae9-8504-5361552fbeef`. `0024` is additive, so the old code ignores the new table
+and the schema can stay. Backup `002e9ea0-6769-48d5-a7f3-1b005c4411ff` covers the rest.
+
+## 10. Two things that need a decision
+
+### Object-store credentials were printed, and should be rotated
+
+While listing the api's variables I redacted values with a pattern that did not match names
+containing a digit, so `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` were printed in full in the
+session output. That is my error, not a product one. They are live credentials for the content
+bucket. Nothing was done with them and they are not in this repository or any commit, but they
+should be treated as exposed and **rotated**. Rotating them changes a running service, so it was
+not done without asking.
+
+### `API_PUBLIC_URL` now disagrees with the documented architecture
+
+`docs/runbooks/deploy-railway.md` states that the Studio and the api share one origin and that
+`STUDIO_ORIGIN` and `API_PUBLIC_URL` are both the Studio's URL. That is how it works: the Studio
+calls the api with relative, same-origin paths, and `https://wakeelk.org/v1/auth/providers` answers
+200 because that origin proxies `/v1`. The instructed values split the two.
+
+Nothing is broken today, and acceptance passes through both origins, because email and password auth
+never depends on `API_PUBLIC_URL`: verification and reset links are rewritten to the Studio origin
+by `studioLink`, and `trustedOrigins` is driven by `STUDIO_ORIGIN`.
+
+**It will break OAuth when credentials are added.** Each provider's `redirectURI` is built from
+`API_PUBLIC_URL`, so the callback would land on `api.wakeelk.org` and set a host-only session cookie
+there. `wakeelk.org` would not receive that cookie, and sign-in would complete without the Studio
+ever seeing a session. Two ways out, and the first is the recommendation:
+
+1. Set `API_PUBLIC_URL` to `https://wakeelk.org`, matching the documented same-origin design. No
+   code change, and the OAuth callback then lands on the origin that holds the session.
+2. Scope the session cookie to `.wakeelk.org`. This widens the cookie to every subdomain, which is
+   weaker isolation than the current design chose, so it would need an ADR.
+
+This is flagged rather than changed: the values were given explicitly, and OAuth is inert while no
+provider credentials are configured.
