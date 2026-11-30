@@ -1,5 +1,6 @@
 import { BRAND } from "@wakeel/config/brand";
 import type { ReactNode } from "react";
+import { SignOut } from "./SignOut";
 import { ThemeToggle } from "./ThemeToggle";
 
 /**
@@ -12,6 +13,7 @@ export function TopBar({ title, actions }: { title: ReactNode; actions?: ReactNo
       <span aria-hidden="true" className="h-control-sm border-s border-hairline" />
       <div className="min-w-0 flex-1 truncate text-body font-medium text-primary">{title}</div>
       <ThemeToggle />
+      <SignOut />
       {actions ? <div className="flex items-center gap-4">{actions}</div> : null}
     </header>
   );

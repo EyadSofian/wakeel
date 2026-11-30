@@ -27,6 +27,8 @@ export const ar: Record<MessageKey, string> = {
   "auth.signIn.remember": "تذكرني",
   "auth.signIn.forgot": "هل نسيت كلمة المرور؟",
   "auth.signIn.submit": "تسجيل الدخول",
+  "auth.signOut.action": "تسجيل الخروج",
+  "auth.signOut.pending": "جارٍ تسجيل الخروج…",
   "auth.signIn.pending": "جارٍ تسجيل الدخول…",
   "auth.signIn.social": "أو تابع باستخدام",
   "auth.signIn.withGoogle": "المتابعة باستخدام Google",

@@ -31,6 +31,8 @@ export const en = {
   "auth.signIn.forgot": "Forgot password?",
   "auth.signIn.submit": "Sign in",
   "auth.signIn.pending": "Signing in…",
+  "auth.signOut.action": "Sign out",
+  "auth.signOut.pending": "Signing out…",
   "auth.signIn.social": "Or continue with",
   "auth.signIn.withGoogle": "Continue with Google",
   "auth.signIn.withGithub": "Continue with GitHub",
