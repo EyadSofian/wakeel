@@ -127,10 +127,15 @@ if (config) {
    * itself. Reporting whichever is present makes a source-drifted deployment visible from outside
    * instead of having to be inferred from which routes answer.
    */
-  const revision = process.env["WAKEEL_REVISION"] ?? process.env["RAILWAY_GIT_COMMIT_SHA"];
+  const fromGit = process.env["RAILWAY_GIT_COMMIT_SHA"];
+  const fromUpload = process.env["WAKEEL_REVISION"];
+  // Railway's own value wins: it describes the build that actually happened, while WAKEEL_REVISION
+  // is a variable that outlives the deploy that set it.
+  const revision = fromGit ?? fromUpload;
+  const revisionSource = fromGit === undefined || fromGit === "" ? "upload" : "git";
 
   const app = buildApp({
-    ...(revision === undefined || revision === "" ? {} : { revision }),
+    ...(revision === undefined || revision === "" ? {} : { revision, revisionSource }),
     evals: {
       enqueue: async (input) => {
         await evalQueue.add("run", input, {

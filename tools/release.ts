@@ -115,12 +115,16 @@ async function probe(base: string, path: string): Promise<Answer> {
 }
 
 /** Reads the revision the running service reports, or undefined when it cannot say. */
+/** Where the last-read revision came from: Railway built it ("git"), or a build was uploaded. */
+let lastSource = "unknown";
+
 async function liveRevision(base: string): Promise<string | undefined> {
   try {
     const res = await fetch(new URL("/health/version", base));
     if (!res.ok) return undefined;
     if (!(res.headers.get("content-type") ?? "").includes("json")) return undefined;
-    const body = (await res.json()) as { revision?: string };
+    const body = (await res.json()) as { revision?: string; source?: string };
+    if (body.source !== undefined) lastSource = body.source;
     return body.revision;
   } catch {
     return undefined;
