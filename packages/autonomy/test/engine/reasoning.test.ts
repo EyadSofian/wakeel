@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { effortFor, fastModelAllowed } from "../../src/reasoning";
+import { effortFor, fastModelAllowed, isSmallTalk } from "../../src/reasoning";
 
 /** ADR-065: `reasoning: "auto"` thinks only where a reply needs judgement. */
 describe("effortFor", () => {
@@ -34,14 +34,75 @@ describe("effortFor", () => {
   });
 });
 
-/** ADR-072 keeps ADR-068's scope: the fast model only answers the first two customer messages. */
+/** ADR-072 keeps ADR-068's scope to the first two customer messages; ADR-073 to small talk. */
 describe("fastModelAllowed", () => {
   test.each([
-    [1, true],
-    [2, true],
-    [3, false],
-    [7, false],
-  ])("customer message %i → %s", (inboundCount, allowed) => {
-    expect(fastModelAllowed({ afterData: false, inboundCount, latest: "ميكانيكا" })).toBe(allowed);
+    [1, "السلام عليكم", true],
+    [2, "شكرا", true],
+    [3, "شكرا", false],
+    [7, "السلام عليكم", false],
+    [1, "ميكانيكا", false],
+  ])("customer message %i, %s → %s", (inboundCount, latest, allowed) => {
+    expect(fastModelAllowed({ afterData: false, inboundCount, latest })).toBe(allowed);
+  });
+});
+
+/**
+ * ADR-073. The first four "asks for something" rows are production messages the fast model answered
+ * without looking anything up on 2026-12-01: it invented a track's courses, ignored an unknown course,
+ * and promised prices it never showed.
+ */
+describe("isSmallTalk", () => {
+  test.each([
+    "ايه الكورسات اللي في مسار الكهرباء؟",
+    "عندكم كورس جراحة القلب المفتوح؟",
+    "السلام عليكم، أنا من مصر. بكام كورس البريمافيرا؟",
+    "إيه الكورسات اللي في مسار BIM؟",
+    // A yes to "shall I show the prices?" needs the lookup.
+    "تمام",
+    "ماشي",
+    "ok",
+    "اوك ورني",
+    // Discovery answers lead to a recommendation.
+    "ميكانيكا",
+    "أنا من مصر",
+    "مهندس مدني خبرة ٥ سنين",
+    "Revit",
+    "hi, how much is PMP?",
+    "",
+    "   ",
+    "اسمي أحمد وعايز كورس ريفيت",
+  ])("asks for something: %s", (message) => {
+    expect(isSmallTalk(message)).toBe(false);
+  });
+
+  test.each([
+    "السلام عليكم",
+    "السلام عليكم ورحمة الله وبركاته",
+    "السلام عليكم 🌹",
+    "أهلاً",
+    "اهلا وسهلا!",
+    "مرحبا",
+    "هلا والله",
+    "صباح الخير",
+    "ازيك عامل ايه",
+    "كيفك",
+    "شكراً جزيلاً",
+    "شكرا شكرا",
+    "متشكر جدا يا ماجد",
+    "تسلم",
+    "يعطيك العافية",
+    "جزاك الله خير",
+    "مع السلامة",
+    "Hi",
+    "hello!",
+    "Thanks",
+    "thank you",
+    "good morning",
+    "اسمي أحمد",
+    "انا اسمي محمد علي",
+    "My name is Sara",
+  ])("small talk: %s", (message) => {
+    expect(isSmallTalk(message)).toBe(true);
   });
 });

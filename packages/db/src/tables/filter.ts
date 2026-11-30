@@ -1,4 +1,4 @@
-import { AppError, type Column, Identifier, Json } from "@wakeel/contracts";
+import { AppError, type Column, conditionShorthand, Identifier, Json } from "@wakeel/contracts";
 import { type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import { canonicalValue } from "./validation";
@@ -23,7 +23,7 @@ const invalid = (detail = "Use a known column and an operator for its type.") =>
 const OPERATORS = "eq, ne, gt, gte, lt, lte, in, contains, startsWith, isNull";
 
 function predicate(column: Column, raw: unknown): SQL {
-  const condition = comparison.safeParse(raw);
+  const condition = comparison.safeParse(conditionShorthand(raw));
   // The detail reaches model-written code (sandbox-client `failure`): name the shape to write, since
   // the usual mistake is a bare value, `{ code: "861" }`.
   if (!condition.success || Object.keys(condition.data).length !== 1)
