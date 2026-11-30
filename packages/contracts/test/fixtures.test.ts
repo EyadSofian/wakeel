@@ -311,6 +311,18 @@ describe("conversation state rejects", () => {
   ]);
 });
 
+describe("table filter shorthand (ADR-074)", () => {
+  test("a bare value, an array and null read as eq, in and isNull", () => {
+    expect(RowFilter.parse({ code: "861" })).toEqual({ code: { eq: "861" } });
+    expect(RowFilter.parse({ price: 5000 })).toEqual({ price: { eq: 5000 } });
+    expect(RowFilter.parse({ code: ["861", "106"] })).toEqual({ code: { in: ["861", "106"] } });
+    expect(RowFilter.parse({ code: null })).toEqual({ code: { isNull: true } });
+    expect(RowFilter.parse({ or: [{ code: "861" }, { nameAr: "ريفيت" }] })).toEqual({
+      or: [{ code: { eq: "861" } }, { nameAr: { eq: "ريفيت" } }],
+    });
+  });
+});
+
 describe("table filter rejects", () => {
   rejects(RowFilter, "table-filter.json", [
     ["two operators in one condition", () => ({ status: { eq: "a", ne: "b" } })],
