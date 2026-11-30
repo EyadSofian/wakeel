@@ -17,6 +17,7 @@ type Payload = { type: string; text?: string; title?: string; subtitle?: string;
  * ("what is your name?") would then read before it.
  */
 function rank(e: TranscriptEntry): number {
+  if (e.kind === "partial") return e.image ? 0 : 1;
   return e.kind === "message" && (e.payload as Payload).type === "image" ? 0 : 1;
 }
 

@@ -5,6 +5,7 @@ export {
   applyEvent,
   describeError,
   emptyTranscript,
+  partialPayload,
   requestFailed,
   startTurn,
   type Transcript,

@@ -71,6 +71,49 @@ export function MessageBubble({
   );
 }
 
+/** A failed picture is asked for once more, on a fresh request (`retry` is a query parameter). */
+export function retryUrl(url: string): string {
+  try {
+    const u = new URL(url);
+    u.searchParams.set("retry", "1");
+    return u.toString();
+  } catch {
+    return url;
+  }
+}
+
+/**
+ * A picture the bot sent. In the chat it loads at once, not when scrolled near: the newest answer
+ * is where the reader is, and its picture may sit just above the fold. Until it arrives it keeps
+ * the `waiting` height on a quiet background, so the text under it does not jump far when it
+ * comes. A picture that fails is asked for once more; a host that drops a connection (on
+ * 2026-11-30 engosoft.com dropped about one in six) otherwise leaves an empty frame. A second
+ * failure leaves the frame out.
+ */
+function Picture({ url, alt, className, waiting }: { url: string; alt: string; className: string; waiting?: string }) {
+  const look = useContext(Look);
+  const [state, setState] = useState<{ url: string; attempt: 0 | 1; status: "loading" | "loaded" | "failed" }>({
+    url,
+    attempt: 0,
+    status: "loading",
+  });
+  // A new address starts over (a reused element, or a streamed picture replaced by its message).
+  const current = state.url === url ? state : { url, attempt: 0 as const, status: "loading" as const };
+  if (current.status === "failed") return null;
+  return (
+    <img
+      src={current.attempt === 0 ? url : retryUrl(url)}
+      alt={alt}
+      loading={look === "chat" ? "eager" : "lazy"}
+      decoding="async"
+      referrerPolicy="no-referrer"
+      onLoad={() => setState({ ...current, status: "loaded" })}
+      onError={() => setState({ ...current, ...(current.attempt === 0 ? { attempt: 1 } : { status: "failed" }) })}
+      className={`${className} ${current.status === "loading" && waiting ? waiting : ""}`}
+    />
+  );
+}
+
 const BUBBLE = {
   studio: {
     user: "max-w-4/5 rounded-lg bg-accent-subtle px-5 py-4 text-primary",
@@ -133,12 +176,11 @@ function Body({
     case "image":
       return (
         <figure className={`flex flex-col gap-2 ${look === "chat" ? "w-node max-w-full" : "max-w-4/5"}`}>
-          <img
-            src={payload.url}
+          <Picture
+            url={payload.url}
             alt={payload.alt ?? ""}
-            loading="lazy"
-            referrerPolicy="no-referrer"
             className={`max-h-picker-height w-full border border-hairline bg-subtle object-cover ${look === "chat" ? "rounded-xl" : "rounded-lg"}`}
+            waiting="min-h-card-media"
           />
           {payload.caption ? (
             <figcaption dir="auto" className="text-small text-secondary">
@@ -390,13 +432,7 @@ function CardView({ card, onAction }: { card: CardData; onAction: ((a: BubbleAct
     >
       {card.imageUrl ? (
         <div className="relative h-card-media w-full overflow-hidden border-b border-hairline bg-subtle">
-          <img
-            src={card.imageUrl}
-            alt=""
-            loading="lazy"
-            referrerPolicy="no-referrer"
-            className="size-full object-cover"
-          />
+          <Picture url={card.imageUrl} alt="" className="size-full object-cover" />
           {discount ? (
             // On the end side: course pictures put their own labels at the start.
             <span className="absolute end-3 top-3 inline-flex h-control-sm items-center rounded-full bg-accent px-3 text-small font-semibold text-on-accent tabular-nums">

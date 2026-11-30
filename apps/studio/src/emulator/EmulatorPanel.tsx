@@ -4,7 +4,7 @@ import {
   EmptyState,
   HandoffBanner,
   MessageBubble,
-  settledText,
+  partialPayload,
   TranscriptError,
   type TranscriptItem,
   TranscriptList,
@@ -176,15 +176,10 @@ function Entry({
         />
       );
     case "partial":
-      // Text still being written (ADR-062): drawn as the bot's bubble; the final message replaces it.
+      // Text still being written (ADR-062), or a finished picture (ADR-070): drawn as the bot's
+      // message; the final message replaces it.
       return (
-        <MessageBubble
-          direction="out"
-          payload={{ type: "text", text: settledText(entry.text) || "…", format: "markdown" }}
-          citations={[]}
-          onAction={onAction}
-          disabled
-        />
+        <MessageBubble direction="out" payload={partialPayload(entry)} citations={[]} onAction={onAction} disabled />
       );
     case "error":
       return (

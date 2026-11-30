@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { BotId, ConnectionId, ConversationId, EndUserId, EventId, IsoDateTime, Json, Locale, TurnId } from "./common";
-import { BotMessagePayload, Message, UserMessagePayload } from "./message";
+import { BotMessagePayload, ImageMessage, Message, UserMessagePayload } from "./message";
 
 export const API_VERSION = "2026-11-01" as const;
 
@@ -121,7 +121,9 @@ export type TypingActivity = NonNullable<z.infer<typeof TypingEvent>["data"]["ac
 /**
  * Part of a text message the bot is still writing (ADR-062). SSE only: never stored, never sent to
  * a webhook, always `ephemeral`. `text` is the whole message so far, so a client only replaces; the
- * `message.created` that follows is the validated final text.
+ * `message.created` that follows is the validated final text. When `image` is set the message is a
+ * picture whose line the model has finished (ADR-070): `text` is its caption so far, and a client
+ * can start loading the picture before the reply ends.
  */
 export const MessageDeltaEvent = z.object({
   ...envelope,
@@ -132,6 +134,7 @@ export const MessageDeltaEvent = z.object({
     /** Its position among the messages of this model reply. */
     index: z.number().int().nonnegative(),
     text: z.string().max(16_000),
+    image: ImageMessage.pick({ url: true, alt: true }).optional(),
   }),
 });
 

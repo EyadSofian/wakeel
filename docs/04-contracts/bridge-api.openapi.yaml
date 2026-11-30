@@ -879,7 +879,8 @@ components:
       description: >-
         Part of a text message the bot is still writing (ADR-062). Sent over SSE only, always
         ephemeral, never to a webhook. `text` is the whole message so far; the `message.created`
-        that follows replaces it.
+        that follows replaces it. With `image`, the message is a picture whose line the model has
+        finished (ADR-070); `text` is its caption so far.
       allOf:
         - $ref: "#/components/schemas/EventEnvelope"
         - type: object
@@ -892,6 +893,12 @@ components:
                 key: { type: string, minLength: 1, maxLength: 200 }
                 index: { type: integer, minimum: 0 }
                 text: { type: string, maxLength: 16000 }
+                image:
+                  type: object
+                  required: [url]
+                  properties:
+                    url: { type: string, format: uri }
+                    alt: { type: string, maxLength: 300 }
     TypingEvent:
       allOf:
         - $ref: "#/components/schemas/EventEnvelope"

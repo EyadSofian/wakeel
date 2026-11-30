@@ -41,6 +41,25 @@ describe("partial text deltas", () => {
     expect(event).not.toHaveProperty("seq");
   });
 
+  test("a picture's delta carries its address, so the page loads it before the reply ends (ADR-070)", () => {
+    const delta = {
+      turnId,
+      key: `${turnId}:1:0`,
+      index: 0,
+      text: "",
+      image: { url: "https://engosoft.com/web/image/product.template/1109/image_512", alt: "دورة CFM" },
+    };
+    const parsed = parseDeltaMessage(deltaMessage(delta));
+    expect(parsed).toEqual(delta);
+    const event = toDeltaEvent(parsed as NonNullable<typeof parsed>, ctx, new Date("2026-11-30T21:00:00.000Z"));
+    expect(BridgeEvent.parse(event)).toMatchObject({ data: { image: delta.image, text: "" } });
+  });
+
+  test("a picture with an address that is not http(s) is dropped", () => {
+    const raw = JSON.stringify({ turnId, key: "k", index: 0, text: "", image: { url: "javascript:alert(1)" } });
+    expect(parseDeltaMessage(raw)).toBeUndefined();
+  });
+
   test.each([
     "",
     "not json",

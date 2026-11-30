@@ -6,6 +6,7 @@ import {
   type TypingActivity,
   type UserMessagePayload,
 } from "@wakeel/contracts";
+import { settledText } from "./parse-markdown";
 
 /**
  * A Bridge conversation's transcript as pure data, shared by the Studio emulator (task 4.6) and the
@@ -41,9 +42,10 @@ export type TranscriptEntry =
   | { kind: "problem"; key: string; title: string; fix: string }
   /**
    * A bot text message still being written (ADR-062). Rendered like a bot text bubble; the final
-   * `message.created` takes its place. `key` is the delta's `<turnId>:<iteration>:<index>`.
+   * `message.created` takes its place. `key` is the delta's `<turnId>:<iteration>:<index>`. With
+   * `image` it is a finished picture (ADR-070), shown at once; `text` is its caption.
    */
-  | { kind: "partial"; key: string; text: string };
+  | { kind: "partial"; key: string; text: string; image?: { url: string; alt?: string | undefined } };
 
 export interface Transcript {
   items: TranscriptEntry[];
@@ -120,6 +122,21 @@ export function requestFailed(t: Transcript, problem: { title: string; fix?: str
   };
 }
 
+/**
+ * What a partial entry shows: a finished picture as the image message it will be (ADR-070), or the
+ * text so far with an unfinished Markdown tail held back (ADR-062).
+ */
+export function partialPayload(entry: Extract<TranscriptEntry, { kind: "partial" }>): BotMessagePayload {
+  if (entry.image)
+    return {
+      type: "image",
+      url: entry.image.url,
+      ...(entry.image.alt ? { alt: entry.image.alt } : {}),
+      ...(entry.text ? { caption: entry.text } : {}),
+    };
+  return { type: "text", text: settledText(entry.text) || "…", format: "markdown" };
+}
+
 const withoutPartials = (items: TranscriptEntry[]) => items.filter((i) => i.kind !== "partial");
 /** `<turnId>:<iteration>` of a delta key: one model reply. */
 const attemptOf = (key: string) => key.slice(0, key.lastIndexOf(":"));
@@ -138,11 +155,11 @@ export function applyEvent(t: Transcript, event: BridgeEvent, now?: number): Tra
     }
     case "message.delta": {
       if (!t.running) return next;
-      const { key, text } = event.data;
+      const { key, text, image } = event.data;
       // A new model reply (the previous one was rejected and retried) replaces the old partial text.
       const items = t.items.filter((i) => i.kind !== "partial" || attemptOf(i.key) === attemptOf(key));
       const at = items.findIndex((i) => i.kind === "partial" && i.key === key);
-      const entry: TranscriptEntry = { kind: "partial", key, text };
+      const entry: TranscriptEntry = { kind: "partial", key, text, ...(image ? { image } : {}) };
       const clock = firstWords(t, now);
       return {
         ...next,

@@ -230,7 +230,7 @@ export interface AutonomyDeps {
    * `<turnId>:<iteration>:<index>`; `text` is the whole message so far, citation tokens removed.
    * For display only: the validated message still comes back in the step result.
    */
-  partial?(p: { key: string; index: number; text: string }): void;
+  partial?(p: { key: string; index: number; text: string; image?: { url: string; alt?: string } }): void;
   /**
    * What the node is doing, for the client's waiting words (ADR-067): `thinking` as each model call
    * starts, `looking_up` before a search or code that calls tools. Best-effort and for display only.
@@ -386,10 +386,25 @@ export function createAutonomy(deps: AutonomyDeps): { step(input: AutonomyStepIn
       const reader = protocol.createReader(contextFromNode(node));
       let response = "";
       let lastPartial = "";
+      let said = 0;
       for await (const chunk of handle.textStream) {
         response += chunk;
-        reader.push(chunk);
+        const events = reader.push(chunk);
         if (!deps.partial) continue;
+        // ADR-070: a picture goes out as soon as its message is complete, so the page loads it while
+        // the rest of the reply is written instead of after the step ends.
+        for (const event of events) {
+          if (event.type !== "say") continue;
+          const index = said++;
+          if (event.message.type !== "image") continue;
+          const { url, alt, caption } = event.message;
+          deps.partial({
+            key: `${input.turnId}:${memory.iteration}:${index}`,
+            index,
+            text: (caption ?? "").replace(CITATION_TOKEN, "").replace(OPEN_CITATION, ""),
+            image: { url, ...(alt ? { alt } : {}) },
+          });
+        }
         const p = reader.partial();
         if (!p) continue;
         const text = p.text.replace(CITATION_TOKEN, "").replace(OPEN_CITATION, "");

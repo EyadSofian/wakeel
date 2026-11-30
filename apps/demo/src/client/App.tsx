@@ -3,9 +3,9 @@ import {
   applyEvent,
   emptyTranscript,
   MessageBubble,
+  partialPayload,
   requestFailed,
   Sheet,
-  settledText,
   startTurn,
   type Transcript,
   type TranscriptEntry,
@@ -93,6 +93,27 @@ const TURN_FAILED = {
   fix: "أعد المحاولة بعد لحظات. إذا تكرر ذلك، ابدأ محادثة جديدة.",
 };
 
+/** Where the bot's pictures come from (course pictures on the shop). */
+const PICTURE_ORIGIN = "https://engosoft.com";
+
+/**
+ * Opens a connection to the pictures' host while the bot thinks, so a course picture starts at once
+ * when its address arrives. A browser closes an idle preconnection after a few seconds, so the one in
+ * the page's head is long gone by the second question; each message asks again.
+ */
+function warmPictures(): void {
+  try {
+    document.head.querySelector("link[data-warm]")?.remove();
+    const link = document.createElement("link");
+    link.rel = "preconnect";
+    link.href = PICTURE_ORIGIN;
+    link.dataset["warm"] = "";
+    document.head.appendChild(link);
+  } catch {
+    // Only a speed-up.
+  }
+}
+
 type Ids = { conversationId: string; userId: string; mode?: Mode };
 
 const freshId = () => `demo_${crypto.randomUUID().replaceAll("-", "")}`;
@@ -175,6 +196,7 @@ export function App() {
       if (busy.current) return;
       busy.current = true;
       last.current = message;
+      warmPictures();
       setTranscript((t) => {
         const shown = echo
           ? message.type === "text"
@@ -836,17 +858,10 @@ function renderEntry({
       );
     }
     case "partial":
-      // Text still being written (ADR-062); the final message replaces it. It ends an answer only
-      // while the answer is being written, when copy and reply wait.
-      return (
-        <MessageBubble
-          variant="chat"
-          direction="out"
-          payload={{ type: "text", text: settledText(entry.text) || "…", format: "markdown" }}
-          citations={[]}
-          disabled
-        />
-      );
+      // Text still being written (ADR-062), or a picture whose line is done (ADR-070), so it loads
+      // while the rest is written; the final message replaces it. It ends an answer only while the
+      // answer is being written, when copy and reply wait.
+      return <MessageBubble variant="chat" direction="out" payload={partialPayload(entry)} citations={[]} disabled />;
     case "error":
       // The bot has already apologised in its own words; a second notice would only repeat it, so
       // only the way forward is offered.

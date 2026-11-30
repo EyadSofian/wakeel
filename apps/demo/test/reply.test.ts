@@ -83,6 +83,18 @@ describe("answer order", () => {
     expect(types(orderAnswers([user("1"), partial("أنصحك"), picture]))).toEqual(["text", "image", "partial"]);
   });
 
+  test("a picture streamed before its message is final goes above the text too (ADR-070)", () => {
+    const streamed: TranscriptEntry = {
+      kind: "partial",
+      key: "turn_1:3:1",
+      text: "",
+      image: { url: "https://engosoft.com/web/image/product.template/1109/image_512" },
+    };
+    const text = partial("دورة CFM");
+    const out = orderAnswers([user("1"), text, streamed]);
+    expect(out.slice(1)).toEqual([streamed, text]);
+  });
+
   test("pictures keep their order, and so does everything else", () => {
     const card = bot({ type: "card", title: "Revit", actions: [] });
     const carousel = bot({ type: "carousel", items: [] });

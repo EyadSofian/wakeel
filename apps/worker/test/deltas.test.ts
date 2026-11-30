@@ -7,13 +7,13 @@ import { createDeltaPublisher } from "../src/turn/deltas";
 
 function setup() {
   const clock = new FakeClock();
-  const sent: { channel: string; text: string; key: string }[] = [];
+  const sent: { channel: string; text: string; key: string; image?: { url: string } }[] = [];
   const publisher = createDeltaPublisher({
     conversationId: "conv_1",
     turnId: "turn_1",
     publish: async (channel, message) => {
       const d = parseDeltaMessage(message);
-      if (d) sent.push({ channel, text: d.text, key: d.key });
+      if (d) sent.push({ channel, text: d.text, key: d.key, ...(d.image ? { image: d.image } : {}) });
     },
     clock,
     onError: () => {},
@@ -42,6 +42,19 @@ describe("delta publisher", () => {
       ["turn_1:1:0", "أهلاً"],
       ["turn_1:1:0", "أهلاً بيك"],
       ["turn_1:1:1", "تحب"],
+    ]);
+  });
+
+  test("a picture goes at once, inside the 250 ms window, after the text before it (ADR-070)", async () => {
+    const { sent, publisher } = setup();
+    const image = { url: "https://engosoft.com/web/image/product.template/1109/image_512" };
+    publisher.partial({ key: "turn_1:1:0", index: 0, text: "دورة" });
+    publisher.partial({ key: "turn_1:1:0", index: 0, text: "دورة CFM" });
+    publisher.partial({ key: "turn_1:1:1", index: 1, text: "", image });
+    expect(sent.map((s) => [s.key, s.text, s.image?.url])).toEqual([
+      ["turn_1:1:0", "دورة", undefined],
+      ["turn_1:1:0", "دورة CFM", undefined],
+      ["turn_1:1:1", "", image.url],
     ]);
   });
 
