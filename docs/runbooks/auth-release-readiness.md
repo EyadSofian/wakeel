@@ -496,3 +496,46 @@ Replacement before revocation. The owner sets the new pair on `api` and `worker`
 `--skip-deploys`, then each is redeployed with `railway redeploy` so neither rebuilds from source.
 Uploads and downloads are checked while both pairs are still valid, and only then is the old pair
 revoked. Registration and OAuth do not touch object storage, so neither is interrupted by this.
+
+## Two defects the browser found that the api could not
+
+**There was no way to sign out.** `useSignOut` existed in `queries.ts` and nothing called it; no
+"sign out" copy existed anywhere in the Studio. A signed-in person could only leave by clearing the
+cookie. Every api test for `/v1/auth/sign-out` passed throughout.
+
+**Adding the control exposed a second one.** The server answered 204, the cookie went, and the
+workspace carried on rendering as though nothing had happened. `useSignOut` empties the query cache
+and only then writes the null session, so the observer `RequireSession` reads is detached from the
+cleared cache and never learns the session ended. A screen that says you are signed in when you are
+not is worse than no control, so the control now navigates explicitly rather than relying on that
+side effect.
+
+Both are covered by `apps/studio/e2e/auth.e2e.ts`, the first auth end-to-end suite. The api suites
+prove the endpoints answer; they cannot prove a person can reach them, and that is the gap both
+bugs lived in.
+
+## Final results, live on wakeelk.org
+
+Driven in Chromium against the deployed Studio and api. 12 of 12.
+
+| # | Result | Evidence |
+|---|---|---|
+| 1 | Create account — **PASS** | Registered through the form, `201`, reached New workspace |
+| 2 | Email and password sign-in — **PASS** | Signed out and back in through the UI, reached the workspace |
+| 3 | Forgot and reset password — **PARTIAL** | Both screens render, an invalid token is refused, no-enumeration holds, and a transport failure is now reported. Redeeming a real link end to end needs the Mailtrap credentials and is **not** claimed |
+| 4 | Google register and sign-in — **BLOCKED** | No credential exists. No round trip performed, none claimed |
+| 5 | GitHub register and sign-in — **BLOCKED** | No credential and no OAuth App. The mark is now in the repository, so the button will render when one exists |
+| 6 | Two-factor — **PASS at the api, UI not driven** | 20-check acceptance covers enrol, a wrong code, confirm, challenge on sign-in, verify, and disable with and without the password, through `wakeelk.org`. The challenge screen was not driven in a browser |
+| 7 | Session and navigation — **PASS** | Survives a reload; the workspace is refused once signed out |
+| 8 | Mobile and desktop — **PASS** | iPhone 13: no horizontal overflow (390 = 390), primary action visible. Desktop 1440×900 throughout |
+| 9 | English/Arabic and light/dark — **PASS** | Arabic sets `dir="rtl"` and `lang="ar"`; both themes render, and the GitHub mark is black on light and white on dark |
+| 10 | No P0/P1 errors — **PASS for what was found** | The P0 is fixed and four further defects were fixed. The console is clean apart from the expected 401 session probe |
+
+Six synthetic `.invalid` identities were created during this work, on top of those from the
+migration release. No mail was sent.
+
+### What a formal review would still want
+
+The sign-out control is a visible change and has **not** been through the 19-question review in
+design system §8. It was verified in a browser in both themes, in Arabic and at phone width, which
+is not the same thing.
