@@ -1,9 +1,19 @@
 import { timingSafeEqual } from "node:crypto";
 import { AppError, type AuthUser, newId, type SignInRequest, type SignUpRequest } from "@wakeel/contracts";
-import { accounts, type Database, deleteSessionsForUser, sessions, users, verifications } from "@wakeel/db";
+import {
+  accounts,
+  type Database,
+  deleteSessionsForUser,
+  hasTwoFactor,
+  sessions,
+  twoFactors,
+  users,
+  verifications,
+} from "@wakeel/db";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError } from "better-auth/api";
+import { twoFactor } from "better-auth/plugins";
 import type { Redis } from "ioredis";
 import { csrfTokenFor } from "./csrf";
 import { emailLocale, passwordResetEmail, verificationEmail } from "./email/templates";
@@ -31,6 +41,13 @@ export interface SessionView {
   csrfToken: string;
 }
 
+/**
+ * What signing in produced. With two-factor on, better-auth stops after the password and issues a
+ * short-lived challenge cookie instead of a session, so the caller has to be told which happened
+ * rather than handed a session that is not there.
+ */
+export type SignInOutcome = { kind: "session"; session: SessionView } | { kind: "two_factor" };
+
 export interface AuthResult<T> {
   value: T;
   /** `Set-Cookie` values to send with the response. */
@@ -39,7 +56,7 @@ export interface AuthResult<T> {
 
 export interface AuthService {
   signUp(input: SignUpRequest, ctx: RequestContext): Promise<AuthResult<SessionView>>;
-  signIn(input: SignInRequest, ctx: RequestContext): Promise<AuthResult<SessionView>>;
+  signIn(input: SignInRequest, ctx: RequestContext): Promise<AuthResult<SignInOutcome>>;
   signOut(ctx: RequestContext): Promise<AuthResult<void>>;
   /** The signed-in session, or `undefined` without a valid cookie. May refresh the cookie. */
   getSession(ctx: RequestContext): Promise<AuthResult<SessionView | undefined>>;
@@ -60,6 +77,26 @@ export interface AuthService {
   revokeOtherSessions(ctx: RequestContext): Promise<void>;
   /** Whether this deployment can actually send mail, for the readiness endpoint. */
   emailReadiness(): EmailReadiness;
+  /** Whether two-factor is on for the signed-in account. */
+  twoFactorStatus(ctx: RequestContext): Promise<{ enabled: boolean }>;
+  /**
+   * Step one of enrolment: proves the password, then returns the `otpauth://` URI to scan and
+   * the recovery codes to keep. The codes are shown once; after this only their hashes exist.
+   * Two-factor is not on yet — a code has to be verified first, or a mistyped secret would lock
+   * the account out.
+   */
+  startTwoFactorEnrolment(
+    password: string,
+    ctx: RequestContext,
+  ): Promise<{ totpUri: string; backupCodes: readonly string[] }>;
+  /** Step two: a real code from the authenticator turns it on. */
+  confirmTwoFactorEnrolment(code: string, ctx: RequestContext): Promise<AuthResult<void>>;
+  /** Turns it off. Needs the password again, because this weakens the account. */
+  disableTwoFactor(password: string, ctx: RequestContext): Promise<AuthResult<void>>;
+  /** Answers a sign-in challenge with a TOTP code. */
+  verifyTwoFactorCode(code: string, ctx: RequestContext): Promise<AuthResult<void>>;
+  /** Answers a sign-in challenge with a recovery code, which is then spent. */
+  verifyTwoFactorBackupCode(code: string, ctx: RequestContext): Promise<AuthResult<void>>;
   /** Which OAuth providers have credentials. Empty when none are configured. */
   configuredProviders(): readonly SocialProvider[];
   /**
@@ -152,7 +189,18 @@ export function studioLink(studioOrigin: string, path: string, generated: string
 
 const SESSION_DAYS = 7;
 const DAY_SECONDS = 86_400;
-const ID_PREFIX = { user: "usr", session: "ses", account: "acc", verification: "vrf" } as const;
+const ID_PREFIX = { user: "usr", session: "ses", account: "acc", verification: "vrf", twoFactor: "tfa" } as const;
+
+/**
+ * Two-factor failures, narrowed. A wrong password and a wrong code are different problems and get
+ * different codes, but neither message says anything the caller did not already supply.
+ */
+function mapTwoFactorError(e: unknown): AppError {
+  if (e instanceof AppError) return e;
+  const message = e instanceof APIError ? String(e.body?.message ?? e.message) : "";
+  if (/password/i.test(message)) return new AppError("invalid_credentials");
+  return new AppError("two_factor_failed");
+}
 
 export function createAuthService(options: AuthOptions): AuthService {
   const limiter = createSignInLimiter(options.redis, { maxFailures: options.signInFailuresPerMinute });
@@ -166,7 +214,7 @@ export function createAuthService(options: AuthOptions): AuthService {
     secret: options.secret,
     database: drizzleAdapter(options.db.platform, {
       provider: "pg",
-      schema: { users, sessions, accounts, verifications },
+      schema: { users, sessions, accounts, verifications, twoFactors },
       usePlural: true,
       transaction: true,
     }),
@@ -271,6 +319,22 @@ export function createAuthService(options: AuthOptions): AuthService {
         },
       },
     },
+    plugins: [
+      /**
+       * TOTP and backup codes (ADR-066 §D). The plugin owns the shared secret, the time window,
+       * the code comparison and the hashing of recovery codes; none of that is written here.
+       *
+       * `skipVerificationOnEnable` stays false, so enrolment only completes once the person has
+       * produced a real code from their authenticator. Turning it on would let someone enable
+       * two-factor with a secret they never successfully scanned and lock themselves out.
+       */
+      twoFactor({
+        issuer: "Wakeelk",
+        skipVerificationOnEnable: false,
+        totpOptions: { digits: 6, period: 30 },
+        backupCodeOptions: { amount: 10, length: 10 },
+      }),
+    ],
     telemetry: { enabled: false },
     logger: { disabled: true },
   });
@@ -327,7 +391,7 @@ export function createAuthService(options: AuthOptions): AuthService {
     async signIn(input, ctx) {
       await limiter.check(input.email);
       try {
-        const { headers } = await auth.api.signInEmail({
+        const { headers, response } = await auth.api.signInEmail({
           // `rememberMe: false` makes better-auth issue a browser-session cookie with no Expires,
           // so closing the browser ends it. The row's own expiry is unchanged either way.
           body: { email: input.email, password: input.password, rememberMe: input.rememberMe },
@@ -336,7 +400,11 @@ export function createAuthService(options: AuthOptions): AuthService {
         });
         await limiter.reset(input.email);
         const setCookie = headers.getSetCookie();
-        return { value: await sessionFromCookies(setCookie, ctx), setCookie };
+        // The password was right either way, so the failure limiter is already reset above.
+        if ((response as { twoFactorRedirect?: boolean } | null)?.twoFactorRedirect === true) {
+          return { value: { kind: "two_factor" }, setCookie };
+        }
+        return { value: { kind: "session", session: await sessionFromCookies(setCookie, ctx) }, setCookie };
       } catch (e) {
         const mapped = mapError(e);
         if (mapped instanceof AppError && mapped.code === "invalid_credentials")
@@ -393,6 +461,78 @@ export function createAuthService(options: AuthOptions): AuthService {
     },
 
     emailReadiness: () => options.email.readiness(),
+
+    async twoFactorStatus(ctx) {
+      const { value: session } = await this.getSession(ctx);
+      if (!session) throw new AppError("unauthenticated");
+      return { enabled: await hasTwoFactor(options.db.platform, session.user.id) };
+    },
+
+    async startTwoFactorEnrolment(password, ctx) {
+      try {
+        const result = await auth.api.enableTwoFactor({ body: { password }, headers: forward(ctx) });
+        const { totpURI, backupCodes } = result as { totpURI?: string; backupCodes?: string[] };
+        if (totpURI === undefined || backupCodes === undefined) throw new AppError("two_factor_failed");
+        return { totpUri: totpURI, backupCodes };
+      } catch (e) {
+        throw mapTwoFactorError(e);
+      }
+    },
+
+    async confirmTwoFactorEnrolment(code, ctx) {
+      try {
+        // Verifying rotates the session, so the caller must be given the new cookie or its next
+        // request arrives with a token that no longer exists.
+        const { headers } = await auth.api.verifyTOTP({
+          body: { code },
+          headers: forward(ctx),
+          returnHeaders: true,
+        });
+        return { value: undefined, setCookie: headers.getSetCookie() };
+      } catch (e) {
+        throw mapTwoFactorError(e);
+      }
+    },
+
+    async disableTwoFactor(password, ctx) {
+      try {
+        // Disabling rotates the session too, for the same reason enabling does.
+        const { headers } = await auth.api.disableTwoFactor({
+          body: { password },
+          headers: forward(ctx),
+          returnHeaders: true,
+        });
+        return { value: undefined, setCookie: headers.getSetCookie() };
+      } catch (e) {
+        throw mapTwoFactorError(e);
+      }
+    },
+
+    async verifyTwoFactorCode(code, ctx) {
+      try {
+        const { headers } = await auth.api.verifyTOTP({
+          body: { code },
+          headers: forward(ctx),
+          returnHeaders: true,
+        });
+        return { value: undefined, setCookie: headers.getSetCookie() };
+      } catch (e) {
+        throw mapTwoFactorError(e);
+      }
+    },
+
+    async verifyTwoFactorBackupCode(code, ctx) {
+      try {
+        const { headers } = await auth.api.verifyBackupCode({
+          body: { code },
+          headers: forward(ctx),
+          returnHeaders: true,
+        });
+        return { value: undefined, setCookie: headers.getSetCookie() };
+      } catch (e) {
+        throw mapTwoFactorError(e);
+      }
+    },
 
     configuredProviders: () => SOCIAL_PROVIDERS.filter((name) => options.social?.[name] !== undefined),
 

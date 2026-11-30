@@ -57,8 +57,11 @@ export function useSignIn() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (body: { email: string; password: string; rememberMe: boolean }) =>
-      api<SessionResponse>("POST", "/v1/auth/sign-in", body),
-    onSuccess: (s) => acceptSession(qc, s),
+      api<SessionResponse | { twoFactorRequired: true }>("POST", "/v1/auth/sign-in", body),
+    // With two-factor on there is no session yet, only a challenge; nothing to accept.
+    onSuccess: (s) => {
+      if (!("twoFactorRequired" in s)) acceptSession(qc, s);
+    },
   });
 }
 
@@ -127,6 +130,24 @@ export function useStartSocialSignIn() {
     onSuccess: ({ url }) => {
       window.location.assign(url);
     },
+  });
+}
+
+/** Answers the two-factor challenge with a code from the authenticator. */
+export function useVerifyTwoFactor() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { code: string }) => api<void>("POST", "/v1/auth/mfa/verify", body),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: keys.session }),
+  });
+}
+
+/** Answers it with a recovery code, which is spent in the process. */
+export function useRecoverTwoFactor() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { code: string }) => api<void>("POST", "/v1/auth/mfa/recover", body),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: keys.session }),
   });
 }
 

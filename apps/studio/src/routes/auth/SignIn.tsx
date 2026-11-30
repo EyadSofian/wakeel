@@ -8,6 +8,7 @@ import { ProblemBanner } from "../../shell/ProblemBanner";
 import { AuthLayout } from "./AuthLayout";
 import { useAfterAuth } from "./redirect";
 import { SocialProviders } from "./SocialProviders";
+import { TwoFactorChallenge } from "./TwoFactorChallenge";
 import { type AuthField, type FieldProblems, validateSignIn, validateSignUp } from "./validation";
 
 const linkClass = "text-body font-medium text-accent-text hover:underline";
@@ -39,6 +40,7 @@ export function SignIn({ redirect }: { redirect?: string }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(false);
+  const [challenge, setChallenge] = useState(false);
   const { errorFor, setLocal, clear } = useFieldErrors(signIn.error);
 
   const submit = (e: FormEvent) => {
@@ -46,8 +48,20 @@ export function SignIn({ redirect }: { redirect?: string }) {
     const problems = validateSignIn({ email, password });
     setLocal(problems);
     if (Object.keys(problems).length > 0) return;
-    signIn.mutate({ email: email.trim(), password, rememberMe }, { onSuccess: () => after(redirect) });
+    signIn.mutate(
+      { email: email.trim(), password, rememberMe },
+      {
+        // Two-factor accounts stop here: the password was right, but there is no session until a
+        // code is accepted, so the form is replaced by the challenge rather than navigating away.
+        onSuccess: (result) => {
+          if ("twoFactorRequired" in result) setChallenge(true);
+          else after(redirect);
+        },
+      },
+    );
   };
+
+  if (challenge) return <TwoFactorChallenge onDone={() => after(redirect)} />;
 
   return (
     <AuthLayout heading={t("auth.signIn.heading")} subtitle={t("auth.signIn.subtitle")}>

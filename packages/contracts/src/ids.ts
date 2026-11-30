@@ -35,6 +35,8 @@ export const ENTITY_PREFIXES = [
   "ses",
   "acc",
   "vrf",
+  // ADR-066: a two-factor enrolment (TOTP secret and backup codes).
+  "tfa",
   "mem",
   "inv",
   "key",

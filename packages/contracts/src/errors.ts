@@ -33,6 +33,16 @@ export const ERRORS = {
     title: "This verification link no longer works",
     fix: "Verification links last one hour. Request a new one.",
   },
+  two_factor_required: {
+    status: 401,
+    title: "Enter your two-factor code",
+    fix: "Open your authenticator app and enter the current code, or use a recovery code.",
+  },
+  two_factor_failed: {
+    status: 401,
+    title: "That two-factor code is not correct",
+    fix: "Codes change every 30 seconds. Wait for the next one and try again.",
+  },
   provider_not_configured: {
     status: 404,
     title: "That sign-in method is not available",

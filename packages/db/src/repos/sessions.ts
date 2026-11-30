@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import { sessions } from "../schema/platform";
+import { sessions, twoFactors } from "../schema/platform";
 
 /**
  * Session rows for the account lifecycle (ADR-066 §2.5).
@@ -26,4 +26,13 @@ export async function deleteSessionsForUser(db: NodePgDatabase, userId: string):
 export async function countSessionsForUser(db: NodePgDatabase, userId: string): Promise<number> {
   const rows = await db.select({ id: sessions.id }).from(sessions).where(eq(sessions.userId, userId));
   return rows.length;
+}
+
+/**
+ * Whether an account has a two-factor enrolment (ADR-066 §D). Selects the id only: the secret and
+ * the backup codes are never read outside better-auth.
+ */
+export async function hasTwoFactor(db: NodePgDatabase, userId: string): Promise<boolean> {
+  const rows = await db.select({ id: twoFactors.id }).from(twoFactors).where(eq(twoFactors.userId, userId));
+  return rows.length > 0;
 }

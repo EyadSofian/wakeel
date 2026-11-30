@@ -93,6 +93,17 @@ export type ResetPasswordRequest = z.infer<typeof ResetPasswordRequest>;
 export const VerifyEmailRequest = z.strictObject({ token: z.string().min(1).max(512) });
 export type VerifyEmailRequest = z.infer<typeof VerifyEmailRequest>;
 
+/** POST /v1/auth/mfa/enrol and /disable: the account password, re-entered. */
+export const StartTwoFactorRequest = z.strictObject({ password: z.string().min(1).max(PASSWORD_MAX_LENGTH) });
+export type StartTwoFactorRequest = z.infer<typeof StartTwoFactorRequest>;
+
+/**
+ * A six-digit TOTP code, or a recovery code. Kept loose on length because the two differ, and
+ * narrow on characters so nothing else is forwarded to the verifier.
+ */
+export const TwoFactorCodeRequest = z.strictObject({ code: z.string().regex(/^[A-Za-z0-9-]{6,32}$/) });
+export type TwoFactorCodeRequest = z.infer<typeof TwoFactorCodeRequest>;
+
 export const AuthUser = z.object({
   id: z.string(),
   email: z.string(),
@@ -109,6 +120,17 @@ export const SessionResponse = z.object({
   csrfToken: z.string(),
 });
 export type SessionResponse = z.infer<typeof SessionResponse>;
+
+/**
+ * What POST /v1/auth/sign-in answers when the account has two-factor on: no session yet, only a
+ * short-lived challenge cookie. Answer it at /v1/auth/mfa/verify or /v1/auth/mfa/recover.
+ */
+export const TwoFactorChallenge = z.object({ twoFactorRequired: z.literal(true) });
+export type TwoFactorChallenge = z.infer<typeof TwoFactorChallenge>;
+
+/** Either a signed-in session or the challenge above. */
+export const SignInResponse = z.union([SessionResponse, TwoFactorChallenge]);
+export type SignInResponse = z.infer<typeof SignInResponse>;
 
 // Workspaces, members and invitations API (task 1.3). Lists use ADR-012's `{ data, nextCursor }`.
 

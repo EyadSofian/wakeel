@@ -103,6 +103,18 @@ export const en = {
   "auth.invite.submit": "Join workspace",
   "auth.invite.pending": "Joining…",
 
+  // Two-step verification (ADR-066 §D).
+  "auth.mfa.challengeHeading": "Two-step verification",
+  "auth.mfa.challengeSubtitle": "Enter the code from your authenticator app",
+  "auth.mfa.code": "Six-digit code",
+  "auth.mfa.verify": "Verify",
+  "auth.mfa.pending": "Checking…",
+  "auth.mfa.useRecovery": "Use a recovery code instead",
+  "auth.mfa.useCode": "Use your authenticator instead",
+  "auth.mfa.recoveryCode": "Recovery code",
+  "auth.mfa.recoveryHeading": "Use a recovery code",
+  "auth.mfa.recoverySubtitle": "Each code works once",
+  "auth.error.mfaInvalid": "That code is not correct. Codes change every 30 seconds.",
   // Validation and errors.
   "auth.error.required": "This field is required.",
   "auth.error.invalidEmail": "Enter a valid email address.",

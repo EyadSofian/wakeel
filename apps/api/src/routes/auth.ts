@@ -6,6 +6,8 @@ import {
   SessionResponse,
   SignInRequest,
   SignUpRequest,
+  StartTwoFactorRequest,
+  TwoFactorCodeRequest,
   VerifyEmailRequest,
 } from "@wakeel/contracts";
 import type { FastifyInstance } from "fastify";
@@ -42,7 +44,12 @@ export async function authRoutes(app: FastifyInstance, options: AuthRoutesOption
     requireStudioOrigin(request, studioOrigin);
     const body = SignInRequest.parse(request.body);
     const { value, setCookie } = await auth.signIn(body, requestContext(request));
-    return reply.code(200).header("set-cookie", setCookie).send(toResponse(value));
+    // With two-factor on there is no session yet, only a short-lived challenge cookie. Saying so
+    // is not an information leak: the caller already proved the password to get here.
+    if (value.kind === "two_factor") {
+      return reply.code(200).header("set-cookie", setCookie).send({ twoFactorRequired: true });
+    }
+    return reply.code(200).header("set-cookie", setCookie).send(toResponse(value.session));
   });
 
   app.post("/v1/auth/sign-out", async (request, reply) => {
@@ -56,6 +63,61 @@ export async function authRoutes(app: FastifyInstance, options: AuthRoutesOption
     // A session response must never be cached by a browser or proxy.
     return reply.header("cache-control", "no-store").send(toResponse(session));
   });
+  /** Whether two-factor is on for this account. */
+  app.get("/v1/auth/mfa", async (request, reply) => {
+    await requireSession(auth, studioOrigin, request, reply);
+    const status = await auth.twoFactorStatus(requestContext(request));
+    return reply.header("cache-control", "no-store").send(status);
+  });
+
+  /**
+   * Begins enrolment. The password is required again because turning two-factor on is a
+   * security-sensitive change, and a borrowed open session should not be enough to do it.
+   *
+   * The response carries the only plaintext copy of the recovery codes there will ever be.
+   */
+  app.post("/v1/auth/mfa/enrol", async (request, reply) => {
+    await requireSession(auth, studioOrigin, request, reply);
+    const body = StartTwoFactorRequest.parse(request.body);
+    const result = await auth.startTwoFactorEnrolment(body.password, requestContext(request));
+    return reply.code(200).header("cache-control", "no-store").send(result);
+  });
+
+  /** Finishes enrolment once a real code from the authenticator proves the secret was stored. */
+  app.post("/v1/auth/mfa/confirm", async (request, reply) => {
+    await requireSession(auth, studioOrigin, request, reply);
+    const body = TwoFactorCodeRequest.parse(request.body);
+    const { setCookie } = await auth.confirmTwoFactorEnrolment(body.code, requestContext(request));
+    return reply.code(204).header("set-cookie", setCookie).send();
+  });
+
+  /** Turns two-factor off. The password is required again, for the same reason as enrolling. */
+  app.post("/v1/auth/mfa/disable", async (request, reply) => {
+    await requireSession(auth, studioOrigin, request, reply);
+    const body = StartTwoFactorRequest.parse(request.body);
+    const { setCookie } = await auth.disableTwoFactor(body.password, requestContext(request));
+    return reply.code(204).header("set-cookie", setCookie).send();
+  });
+
+  /**
+   * Answers a sign-in challenge. No session yet, so this is origin-checked like sign-in: the
+   * caller holds only the half-finished sign-in cookie better-auth issued.
+   */
+  app.post("/v1/auth/mfa/verify", async (request, reply) => {
+    requireStudioOrigin(request, studioOrigin);
+    const body = TwoFactorCodeRequest.parse(request.body);
+    const { setCookie } = await auth.verifyTwoFactorCode(body.code, requestContext(request));
+    return reply.code(204).header("set-cookie", setCookie).send();
+  });
+
+  /** Answers a sign-in challenge with a recovery code, which is spent in the process. */
+  app.post("/v1/auth/mfa/recover", async (request, reply) => {
+    requireStudioOrigin(request, studioOrigin);
+    const body = TwoFactorCodeRequest.parse(request.body);
+    const { setCookie } = await auth.verifyTwoFactorBackupCode(body.code, requestContext(request));
+    return reply.code(204).header("set-cookie", setCookie).send();
+  });
+
   /**
    * Which sign-in providers this deployment actually has credentials for. The Studio draws a
    * provider button only for what this returns, so a button is never shown that cannot work.

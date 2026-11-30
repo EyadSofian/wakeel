@@ -95,6 +95,18 @@ export const ar: Record<MessageKey, string> = {
   "auth.invite.submit": "الانضمام إلى مساحة العمل",
   "auth.invite.pending": "جارٍ الانضمام…",
 
+  // Two-step verification (ADR-066 §D).
+  "auth.mfa.challengeHeading": "التحقق بخطوتين",
+  "auth.mfa.challengeSubtitle": "أدخل الرمز من تطبيق المصادقة",
+  "auth.mfa.code": "رمز من ستة أرقام",
+  "auth.mfa.verify": "تحقق",
+  "auth.mfa.pending": "جارٍ التحقق…",
+  "auth.mfa.useRecovery": "استخدم رمز استرداد بدلًا من ذلك",
+  "auth.mfa.useCode": "استخدم تطبيق المصادقة بدلًا من ذلك",
+  "auth.mfa.recoveryCode": "رمز الاسترداد",
+  "auth.mfa.recoveryHeading": "استخدام رمز استرداد",
+  "auth.mfa.recoverySubtitle": "كل رمز يعمل مرة واحدة",
+  "auth.error.mfaInvalid": "هذا الرمز غير صحيح. تتغير الرموز كل ٣٠ ثانية.",
   "auth.error.required": "هذا الحقل مطلوب.",
   "auth.error.invalidEmail": "أدخل بريدًا إلكترونيًا صحيحًا.",
   "auth.error.passwordTooShort": "استخدم ٨ أحرف على الأقل.",
