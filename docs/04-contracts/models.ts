@@ -16,7 +16,13 @@ export const ModelSummary = z.object({
   provider: ModelProvider,
   kind: z.enum(["chat", "embedding"]),
   contextWindow: z.number().int(),
-  capabilities: z.object({ vision: z.boolean(), caching: z.boolean(), structuredOutput: z.boolean() }),
+  capabilities: z.object({
+    vision: z.boolean(),
+    caching: z.boolean(),
+    structuredOutput: z.boolean(),
+    /** Reasoning efforts the provider accepts, least to most (ADR-058); empty without reasoning. */
+    reasoningEfforts: z.array(z.string()).default([]),
+  }),
   autonomy: z.enum(["supported", "experimental", "unsupported", "untested"]),
   /** USD per million tokens, input and output; null when unpriced. */
   prices: z.object({ inputPerMTok: z.number(), outputPerMTok: z.number() }).nullable(),

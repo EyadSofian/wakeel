@@ -83,7 +83,8 @@
         "caching": true,
         "structuredOutput": true,
         "temperature": false,
-        "stopSequences": false
+        "stopSequences": false,
+        "reasoningEfforts": ["low", "medium", "high", "xhigh", "max"]
       },
       "prices": {
         "inputPerMTok": 2,
@@ -100,6 +101,29 @@
       "fallback": ["gpt-6-luna"]
     },
     {
+      "id": "gpt-6.1-terra",
+      "provider": "openai",
+      "providerModel": "gpt-6.1-terra",
+      "kind": "chat",
+      "contextWindow": 1050000,
+      "maxOutput": 128000,
+      "capabilities": {
+        "vision": false,
+        "caching": true,
+        "structuredOutput": true,
+        "temperature": false,
+        "stopSequences": false,
+        "reasoningEfforts": ["none", "low", "medium", "high", "xhigh", "max"]
+      },
+      "prices": {
+        "inputPerMTok": 1,
+        "outputPerMTok": 5
+      },
+      "priceCheckedAt": "2026-11-30",
+      "autonomy": "untested",
+      "fallback": ["gpt-6-luna"]
+    },
+    {
       "id": "gpt-6-luna",
       "provider": "openai",
       "providerModel": "gpt-6-luna",
@@ -111,7 +135,8 @@
         "caching": true,
         "structuredOutput": true,
         "temperature": false,
-        "stopSequences": false
+        "stopSequences": false,
+        "reasoningEfforts": ["none", "low", "medium", "high", "xhigh", "max"]
       },
       "prices": {
         "inputPerMTok": 0.1,

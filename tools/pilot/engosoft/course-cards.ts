@@ -4,7 +4,9 @@
  * table and renders one card per course (a carousel for several) with the website's own prices,
  * the next cohorts and the course page. A code the table does not have is said plainly.
  */
+
 import type { Market } from "./catalog";
+import { sandboxSource } from "./sandbox-source";
 
 export const CURRENCY_LABELS: Record<string, string> = { EGP: "جنيه", SAR: "ريال", AED: "درهم", USD: "دولار" };
 export const MARKET_CODES: readonly Market[] = ["EG", "SA", "AE", "INTL"];
@@ -19,7 +21,7 @@ export function courseImageUrl(pageUrl: string): string | undefined {
 }
 
 /** Kept as a string so the same source runs in the sandbox (no imports there) and in tests. */
-export const COURSE_CARDS_SOURCE = `const courseImageUrl = ${courseImageUrl.toString()};
+export const COURSE_CARDS_SOURCE = `${sandboxSource("courseImageUrl", courseImageUrl)}
 const data = (event.exit && event.exit.data) || {};
 const MARKETS = ${JSON.stringify(MARKET_CODES)};
 const CURRENCY = ${JSON.stringify(CURRENCY_LABELS)};

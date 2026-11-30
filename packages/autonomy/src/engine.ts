@@ -108,6 +108,9 @@ export interface LlmCallTrace {
   usage?: { inputTokens: number; cachedInputTokens: number; outputTokens: number };
   costMicroUsd?: number;
   ttftMs?: number;
+  /** ADR-058: the effort asked for and sent, and how many output tokens were hidden reasoning. */
+  reasoning?: { requested: string; sent: string | null };
+  reasoningTokens?: number;
   finishReason: string;
   prompt: Json;
   startedAt: string;
@@ -138,6 +141,8 @@ export interface AutonomyModel {
     messages: { role: "user" | "assistant"; content: string }[];
     stop: string[];
     temperature: number;
+    /** The node's reasoning effort (ADR-058); absent leaves the provider's default. */
+    reasoning?: "none" | "low" | "medium" | "high";
     purpose: "autonomy";
   }): {
     textStream: AsyncIterable<string>;
@@ -147,9 +152,11 @@ export interface AutonomyModel {
       /** The model that answered (a fallback, perhaps) and what it cost, for the trace. */
       model?: string;
       provider?: string;
-      usage?: { inputTokens: number; cachedInputTokens?: number; outputTokens: number };
+      usage?: { inputTokens: number; cachedInputTokens?: number; outputTokens: number; reasoningTokens?: number };
       costMicroUsd?: number;
       ttftMs?: number;
+      /** The effort asked for and the one the model was sent (ADR-058). */
+      reasoning?: { requested: string; sent: string | null };
     }>;
   };
 }
@@ -344,6 +351,7 @@ export function createAutonomy(deps: AutonomyDeps): { step(input: AutonomyStepIn
         messages: prompt.messages,
         stop: [...protocol.stopSequences],
         temperature: node.temperature,
+        ...(node.reasoning ? { reasoning: node.reasoning } : {}),
         purpose: "autonomy",
       });
       const reader = protocol.createReader(contextFromNode(node));
@@ -382,6 +390,8 @@ export function createAutonomy(deps: AutonomyDeps): { step(input: AutonomyStepIn
             : {}),
           ...(answered.costMicroUsd !== undefined ? { costMicroUsd: answered.costMicroUsd } : {}),
           ...(answered.ttftMs !== undefined ? { ttftMs: answered.ttftMs } : {}),
+          ...(answered.reasoning ? { reasoning: answered.reasoning } : {}),
+          ...(answered.usage?.reasoningTokens ? { reasoningTokens: answered.usage.reasoningTokens } : {}),
           finishReason,
           prompt: {
             system: prompt.system,
@@ -716,7 +726,9 @@ const trim = (text: string, max = FEEDBACK_MAX_CHARS) => (text.length > max ? `$
  */
 export function fitResult(value: Json, max = RUN_RESULT_MAX_CHARS): string {
   const json = JSON.stringify(value);
-  if (json.length <= max || !Array.isArray(value)) return trim(json, max);
+  if (json.length <= max) return json;
+  if (!Array.isArray(value))
+    return (value !== null && typeof value === "object" && shrinkLists(value, max)) || trim(json, max);
   const kept: Json[] = [];
   let size = 2;
   for (const item of value) {
@@ -726,6 +738,54 @@ export function fitResult(value: Json, max = RUN_RESULT_MAX_CHARS): string {
     size += cost;
   }
   return `${JSON.stringify(kept)}\n${value.length - kept.length} of ${value.length} items were left out: the result is over the size limit. Return fewer or shorter items to see them.`;
+}
+
+/** Lists this deep in a result are shortened; deeper ones are rare and are cut with their parent. */
+const LIST_DEPTH = 3;
+
+/**
+ * An object over the budget whose size is in its lists (a dashboard read: `{ summary, rows: [...] }`).
+ * Lists are shortened from the end, largest first, until the whole fits; every other field stays.
+ * The note names each shortened list with "k of n items shown", so the model knows it saw part of
+ * the data and how much. `undefined` when shortening lists cannot make it fit.
+ */
+function shrinkLists(value: { [key: string]: Json } | Json[], max: number): string | undefined {
+  const copy = structuredClone(value) as { [key: string]: Json };
+  const lists: { path: string; list: Json[]; total: number }[] = [];
+  const walk = (node: Json, path: string, depth: number) => {
+    if (depth > LIST_DEPTH || node === null || typeof node !== "object") return;
+    if (Array.isArray(node)) {
+      if (path) lists.push({ path, list: node, total: node.length });
+      return;
+    }
+    for (const [key, child] of Object.entries(node)) walk(child, path ? `${path}.${key}` : key, depth + 1);
+  };
+  walk(copy, "", 0);
+  if (lists.length === 0) return undefined;
+  // Room for the note, so the text with it stays near the budget.
+  const budget = max - 300;
+  const size = () => JSON.stringify(copy).length;
+  let current = size();
+  while (current > budget) {
+    let largest: (typeof lists)[number] | undefined;
+    let largestSize = 0;
+    for (const l of lists) {
+      if (l.list.length === 0) continue;
+      const s = JSON.stringify(l.list).length;
+      if (s > largestSize) {
+        largest = l;
+        largestSize = s;
+      }
+    }
+    if (!largest) return undefined;
+    // Drop about as many items as the overflow needs, at least one.
+    const per = largestSize / largest.list.length;
+    largest.list.splice(Math.max(0, largest.list.length - Math.max(1, Math.ceil((current - budget) / per))));
+    current = size();
+  }
+  const shortened = lists.filter((l) => l.list.length < l.total);
+  const counts = shortened.map((l) => `${l.path}: ${l.list.length} of ${l.total} items shown`).join("; ");
+  return `${JSON.stringify(copy)}\nOver the size limit, so not everything is shown (${counts}; items kept from the start). Return only the fields and items you need to see the rest.`;
 }
 
 function asFinishReason(reason: string): FinishReason {

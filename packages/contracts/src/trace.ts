@@ -102,6 +102,10 @@ const attrs = {
     provider: z.string(),
     usage: Usage,
     ttftMs: z.number().int().nonnegative().optional(),
+    /** ADR-058: the effort asked for and the one sent (`null`: the model takes none). */
+    reasoning: z.object({ requested: z.string(), sent: z.string().nullable() }).optional(),
+    /** Of the output tokens, the hidden reasoning: billed, and it delays the first visible token. */
+    reasoningTokens: z.number().int().nonnegative().optional(),
     finishReason: z.string().optional(),
     attempt: z.number().int().positive().default(1),
     prompt: Payload.optional(),

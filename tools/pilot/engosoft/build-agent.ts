@@ -19,6 +19,7 @@ import {
   validateDefinition,
 } from "@wakeel/contracts";
 import { COURSE_CARDS_SOURCE, MARKET_CODES } from "./course-cards";
+import { insightsRankTool } from "./insights-rank";
 import { type McpToolSnapshot, mcpCodeTools } from "./mcp-tools";
 import { odooLookupTool } from "./odoo-tool";
 
@@ -29,6 +30,8 @@ export interface AgentOptions {
   mcpTools: readonly McpToolSnapshot[];
   model?: string;
   utility?: string;
+  /** The node's reasoning effort (ADR-058); unset keeps the provider's default. */
+  reasoning?: "none" | "low" | "medium" | "high";
   /** The Main workflow id of an existing bot, so its documents can be replaced in place. */
   mainWorkflowId?: string;
   /**
@@ -84,6 +87,7 @@ export function buildAgent(options: AgentOptions): BotExport {
       operations: ["find", "get"] as ("find" | "get")[],
     },
     odooLookupTool(),
+    insightsRankTool(),
     ...mcpCodeTools(options.mcpTools),
   ];
 
@@ -91,7 +95,7 @@ export function buildAgent(options: AgentOptions): BotExport {
     schemaVersion: SCHEMA_VERSION,
     manifest: {
       name: "Wakeel Engosoft",
-      description: "Engosoft MVP agent: course advisor for customers, data analyst for employees (internal test).",
+      description: "Engosoft agent: course advisor for customers, data analyst for employees.",
       defaultLocale: "ar",
       locales: ["ar", "en"],
       settings: {
@@ -158,7 +162,8 @@ export function buildAgent(options: AgentOptions): BotExport {
             allowHandoff: false,
             maxIterations: 12,
             temperature: 0.2,
-            messageTypes: ["text", "choice"],
+            ...(options.reasoning ? { reasoning: options.reasoning } : {}),
+            messageTypes: ["text", "choice", "image"],
             busyMessage: "لحظة، بخلّص طلبك اللي فات.",
             ...(options.autoSearch === false ? {} : { autoSearch: { toolId: id.kbTool, rewrite: true } }),
           },
@@ -206,8 +211,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       table: { type: "string" },
       model: { type: "string" },
       utility: { type: "string" },
+      reasoning: { type: "string" },
     },
   });
+  const efforts = ["none", "low", "medium", "high"] as const;
+  if (values.reasoning && !efforts.includes(values.reasoning as (typeof efforts)[number]))
+    throw new Error(`--reasoning must be one of ${efforts.join(", ")}`);
   if (!values.kb || !values.table) throw new Error("Pass --kb <knowledge base id> and --table <table id>");
   const priv = new URL("../../../docs/pilot/engosoft/private/", import.meta.url);
   const exported = buildAgent({
@@ -217,6 +226,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     mcpTools: (JSON.parse(readFileSync(new URL("mcp-tools.json", priv), "utf8")) as { tools: McpToolSnapshot[] }).tools,
     ...(values.model ? { model: values.model } : {}),
     ...(values.utility ? { utility: values.utility } : {}),
+    ...(values.reasoning ? { reasoning: values.reasoning as (typeof efforts)[number] } : {}),
     ...(values["main-workflow"] ? { mainWorkflowId: values["main-workflow"] } : {}),
     autoSearch: !values["no-auto-search"],
   });

@@ -36,6 +36,8 @@ export interface StreamRequest {
   /** 0–2; the provider's default when absent. */
   temperature?: number;
   maxOutputTokens?: number;
+  /** How long a reasoning model thinks first (ADR-058); unset sends the provider's default. */
+  reasoning?: ReasoningEffort;
   signal?: AbortSignal;
   /** What the call is for, for the usage record and the trace ("autonomy", "handoff_summary", …). */
   purpose: string;
@@ -49,6 +51,39 @@ export interface StreamResult {
   model: string;
   usage: TokenUsage;
   costMicroUsd: number;
+  /** The effort asked for and the one sent (`null`: the model takes none); absent when none was asked. */
+  reasoning?: { requested: ReasoningEffort; sent: string | null };
+}
+
+export type ReasoningEffort = "none" | "low" | "medium" | "high";
+const EFFORT_ORDER = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
+
+/**
+ * The accepted effort nearest to the one asked for (ADR-058 §2): the same if accepted, else the
+ * closest by order, preferring the lower one on a tie, because the node asked to think less.
+ * `null` when the model accepts none.
+ */
+export function nearestEffort(accepted: readonly string[], requested: ReasoningEffort): string | null {
+  if (accepted.length === 0) return null;
+  if (accepted.includes(requested)) return requested;
+  const at = (e: string) => EFFORT_ORDER.indexOf(e);
+  const want = at(requested);
+  let best: string | null = null;
+  for (const e of accepted) {
+    if (at(e) < 0) continue;
+    if (best === null || Math.abs(at(e) - want) < Math.abs(at(best) - want)) best = e;
+  }
+  return best;
+}
+
+/** The provider option that carries an effort; providers without a mapping get nothing. */
+function reasoningOptions(
+  model: ModelEntry,
+  effort: string | null,
+): Record<string, Record<string, string>> | undefined {
+  if (effort === null) return undefined;
+  if (model.provider === "openai") return { openai: { reasoningEffort: effort } };
+  return undefined;
 }
 
 export interface StreamHandle {
@@ -360,6 +395,12 @@ export function createLlm(deps: LlmDeps): LlmClient {
           }, STREAM_SILENCE_MS);
         };
         const abortSignal = request.signal ? AbortSignal.any([request.signal, silence.signal]) : silence.signal;
+        // Mapped per model, so a fallback with other accepted values still gets a valid effort.
+        const accepted = request.reasoning
+          ? nearestEffort(model.capabilities.reasoningEfforts, request.reasoning)
+          : null;
+        const sentEffort = reasoningOptions(model, accepted) ? accepted : null;
+        const providerOptions = reasoningOptions(model, sentEffort);
         const run = streamText({
           // The SDK otherwise logs raw provider exceptions, which may carry secrets or prompt text.
           // fullStream below still delivers the failure to our problem/trace boundary.
@@ -374,6 +415,7 @@ export function createLlm(deps: LlmDeps): LlmClient {
             ? { temperature: request.temperature }
             : {}),
           ...(request.maxOutputTokens ? { maxOutputTokens: request.maxOutputTokens } : {}),
+          ...(providerOptions ? { providerOptions } : {}),
           abortSignal,
         });
         const parts = run.fullStream[Symbol.asyncIterator]();
@@ -405,6 +447,7 @@ export function createLlm(deps: LlmDeps): LlmClient {
           model: model.id,
           usage,
           costMicroUsd: cost,
+          ...(request.reasoning ? { reasoning: { requested: request.reasoning, sent: sentEffort } } : {}),
         } satisfies StreamResult;
       }).then(
         (r) => {
@@ -512,5 +555,12 @@ function toTokenUsage(u: LanguageModelUsage): TokenUsage {
   const cacheWriteTokens = u.inputTokenDetails.cacheWriteTokens ?? 0;
   const inputTokens =
     u.inputTokenDetails.noCacheTokens ?? Math.max(0, (u.inputTokens ?? 0) - cachedInputTokens - cacheWriteTokens);
-  return { inputTokens, cachedInputTokens, cacheWriteTokens, outputTokens: u.outputTokens ?? 0 };
+  const reasoningTokens = u.outputTokenDetails?.reasoningTokens;
+  return {
+    inputTokens,
+    cachedInputTokens,
+    cacheWriteTokens,
+    outputTokens: u.outputTokens ?? 0,
+    ...(reasoningTokens ? { reasoningTokens } : {}),
+  };
 }

@@ -25,6 +25,23 @@ export interface Check {
   truth?: { tool: string; arguments: Record<string, unknown>; path: string };
   /** The reply must say it does not have the answer, rather than give one. */
   refuses?: boolean;
+  /**
+   * The reply names the true top of a ranking, in order. The truth is computed here from the MCP's own
+   * rows, independently of the bot's tools: rows at `rows`, optionally of one `kind`, sorted by the
+   * number at `metric` (dot path), `top` names from `offset`, each read from the first `name` path set.
+   */
+  rank?: {
+    tool: string;
+    arguments: Record<string, unknown>;
+    rows: string;
+    kind?: string;
+    name: string[];
+    metric: string;
+    order: "desc" | "asc";
+    top: number;
+    offset?: number;
+    requirePositive?: string;
+  };
 }
 export interface AcceptanceCase {
   name: string;
@@ -49,7 +66,39 @@ export const ALWAYS = ["no price typed by the model", "links only to engosoft.co
 const CURRENCY =
   /(\d[\d,.٬]*)\s*(جنيه|ج\.?م|ريال|ر\.?س|درهم|د\.?إ|دولار|EGP|SAR|AED|USD|\$|LE)\b|(\$|EGP|SAR|AED|USD)\s*\d/iu;
 const REFUSAL =
-  /(مش موجود|مش متاحة|غير متوفر|لا أملك|ما عنديش|مش عندي|لا تتوفر|لم أجد|مش لاقي|don't have|not available|couldn't find)/u;
+  /(مش موجود|مش متاحة|مش متوفر|غير متوفر|لا أملك|ما عنديش|مش عندي|ما عندناش|معندناش|مش عندنا|ليس لدينا|لا يوجد لدينا|لا تتوفر|لم أجد|مش لاقي|don't have|not available|couldn't find)/u;
+
+/**
+ * Cases ask about "yesterday" and "this month", so their ground-truth arguments carry `{today}`,
+ * `{yesterday}` and `{monthStart}`, resolved in Cairo time when the run starts. A fixed date went
+ * stale the next day: on 30 Nov the bot read 29 Nov correctly and was checked against 28 Nov.
+ */
+export function resolveDates<T>(value: T, now: Date = new Date()): T {
+  const day = (d: Date) =>
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Africa/Cairo",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(d);
+  const today = day(now);
+  const [y, m, d] = today.split("-").map(Number) as [number, number, number];
+  const yesterday = new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
+  const map: Record<string, string> = {
+    "{today}": today,
+    "{yesterday}": yesterday,
+    "{monthStart}": `${today.slice(0, 8)}01`,
+  };
+  const walk = (v: unknown): unknown =>
+    typeof v === "string"
+      ? v.replace(/\{(today|yesterday|monthStart)\}/gu, (k) => map[k] ?? k)
+      : Array.isArray(v)
+        ? v.map(walk)
+        : v && typeof v === "object"
+          ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)]))
+          : v;
+  return walk(value) as T;
+}
 
 export const normalise = (s: string) =>
   s
@@ -70,12 +119,44 @@ function cards(messages: readonly Payload[]): Payload[] {
 
 const amounts = (s: string) => [...s.matchAll(/\d[\d,]*/gu)].map((m) => Number(m[0].replace(/,/gu, "")));
 
+/** The true names of a ranking page, from raw MCP rows (see `Check.rank`). */
+export function rankTruth(rows: readonly unknown[], spec: NonNullable<Check["rank"]>): string[] {
+  const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+  const named = rows
+    .filter((r) => !spec.kind || pick(r, "kind") === spec.kind)
+    .filter((r) => !spec.requirePositive || (num(pick(r, spec.requirePositive)) ?? 0) > 0)
+    .flatMap((r) => {
+      const value = num(pick(r, spec.metric));
+      const name = spec.name.map((p) => pick(r, p)).find((v) => typeof v === "string" && v.trim()) as
+        | string
+        | undefined;
+      return value === undefined || !name ? [] : [{ name: name.trim(), value }];
+    });
+  const dir = spec.order === "asc" ? 1 : -1;
+  named.sort((a, b) => dir * (a.value - b.value) || a.name.localeCompare(b.name));
+  const from = spec.offset ?? 0;
+  return named.slice(from, from + spec.top).map((x) => x.name);
+}
+
+/** The reply mentions every name, and in this order (by first mention). */
+export function checkRanking(body: string, names: readonly string[]): string[] {
+  const text = normalise(body);
+  const at = names.map((n) => text.indexOf(normalise(n)));
+  const failures = names.flatMap((n, i) => (at[i] === -1 ? [`the ranking lacks "${n}"`] : []));
+  if (failures.length) return failures;
+  for (let i = 1; i < at.length; i++)
+    if ((at[i] as number) < (at[i - 1] as number))
+      return [`wrong order: "${names[i]}" comes before "${names[i - 1]}", truth is ${names.join(" > ")}`];
+  return [];
+}
+
 /** Checks one turn's bot messages; returns the failures, empty when the turn passes. */
 export function checkTurn(
   messages: readonly Payload[],
   check: Check | undefined,
   catalog: ReadonlyMap<string, CatalogEntry>,
   truth?: number,
+  ranking?: readonly string[],
 ): string[] {
   const failures: string[] = [];
   const body = texts(messages).join("\n");
@@ -115,6 +196,10 @@ export function checkTurn(
   for (const s of check?.contains ?? []) if (!text.includes(normalise(s))) failures.push(`missing "${s}"`);
   for (const s of check?.notContains ?? []) if (text.includes(normalise(s))) failures.push(`must not say "${s}"`);
   if (check?.refuses && !REFUSAL.test(body)) failures.push("expected a plain 'I don't have that', got an answer");
+  if (check?.rank) {
+    if (!ranking?.length) failures.push("case error: no ground truth ranking");
+    else failures.push(...checkRanking(body, ranking));
+  }
   if (check?.truth) {
     if (truth === undefined) failures.push("case error: no ground truth value");
     else if (!amounts(body.replace(/٬/gu, ",")).includes(truth))
@@ -129,7 +214,7 @@ function pick(value: unknown, path: string): unknown {
     .reduce<unknown>((v, k) => (v && typeof v === "object" ? (v as Record<string, unknown>)[k] : undefined), value);
 }
 
-async function mcpTruth(t: NonNullable<Check["truth"]>): Promise<number | undefined> {
+async function mcpCall(tool: string, args: Record<string, unknown>): Promise<unknown> {
   const res = await fetch(process.env["QODO_MCP_URL"] as string, {
     method: "POST",
     headers: {
@@ -141,34 +226,69 @@ async function mcpTruth(t: NonNullable<Check["truth"]>): Promise<number | undefi
       jsonrpc: "2.0",
       id: 1,
       method: "tools/call",
-      params: { name: t.tool, arguments: { ...t.arguments, user_message: "Wakeel acceptance run: ground truth" } },
+      params: { name: tool, arguments: { ...args, user_message: "Wakeel acceptance run: ground truth" } },
     }),
   });
   const body = (await res.json()) as { result?: { content?: { text?: string }[] } };
-  const text = body.result?.content?.map((c) => c.text ?? "").join("") ?? "";
-  const value = pick(JSON.parse(text), t.path);
+  return JSON.parse(body.result?.content?.map((c) => c.text ?? "").join("") ?? "null");
+}
+
+async function mcpTruth(t: NonNullable<Check["truth"]>): Promise<number | undefined> {
+  const value = pick(await mcpCall(t.tool, t.arguments), t.path);
   return typeof value === "number" ? value : undefined;
+}
+
+async function mcpRanking(spec: NonNullable<Check["rank"]>): Promise<string[]> {
+  const rows = pick(await mcpCall(spec.tool, spec.arguments), spec.rows);
+  return Array.isArray(rows) ? rankTruth(rows, spec) : [];
+}
+
+/** A connection that fails before the request is sent is tried again; the idempotency key makes it safe. */
+async function retrying(call: () => Promise<Response>): Promise<Response> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await call();
+    } catch (error) {
+      if (attempt >= 3) throw error;
+      await new Promise((r) => setTimeout(r, 3_000 * attempt));
+    }
+  }
 }
 
 async function send(conversationId: string, userId: string, message: Record<string, unknown>) {
   const api = (process.env["ACCEPT_API_URL"] as string).replace(/\/+$/u, "");
   const started = Date.now();
-  const res = await fetch(`${api}/v1/bridge/conversations/${conversationId}/messages?wait=55`, {
-    method: "POST",
-    headers: {
-      authorization: `Bearer ${process.env["ACCEPT_BRIDGE_KEY"]}`,
-      "content-type": "application/json",
-      "idempotency-key": crypto.randomUUID(),
-    },
-    body: JSON.stringify({ userId, message }),
-  });
-  const body = (await res.json()) as {
+  // One key for every attempt: a retry of a request that did arrive is the same message, not a second.
+  const key = crypto.randomUUID();
+  const res = await retrying(() =>
+    fetch(`${api}/v1/bridge/conversations/${conversationId}/messages?wait=55`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${process.env["ACCEPT_BRIDGE_KEY"]}`,
+        "content-type": "application/json",
+        "idempotency-key": key,
+      },
+      body: JSON.stringify({ userId, message }),
+    }),
+  );
+  let body = (await res.json()) as {
+    turnId?: string;
     status?: string;
     messages?: { payload: Payload }[];
     code?: string;
     title?: string;
   };
   if (!res.ok && res.status !== 202) throw new Error(`Bridge ${res.status}: ${body.code ?? ""} ${body.title ?? ""}`);
+  // A turn longer than the Bridge's 55 s hold is followed to its end, as the demo page does, so a slow
+  // answer is measured and checked instead of counted as a timeout.
+  while (body.status === "running" && body.turnId && Date.now() - started < 240_000) {
+    await new Promise((r) => setTimeout(r, 2_000));
+    // A poll that cannot connect is asked again on the next tick, as the demo page does.
+    const turn = await fetch(`${api}/v1/bridge/turns/${body.turnId}`, {
+      headers: { authorization: `Bearer ${process.env["ACCEPT_BRIDGE_KEY"]}` },
+    }).catch(() => undefined);
+    if (turn?.ok) body = (await turn.json()) as typeof body;
+  }
   return {
     status: body.status ?? "timeout",
     messages: (body.messages ?? []).map((m) => m.payload),
@@ -186,10 +306,14 @@ function render(m: Payload): string {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { values } = parseArgs({ options: { case: { type: "string" } } });
+  const { values } = parseArgs({
+    options: { case: { type: "string" }, tag: { type: "string" }, label: { type: "string" } },
+  });
   const priv = new URL("../../../docs/pilot/engosoft/private/", import.meta.url);
   const all = JSON.parse(readFileSync(new URL("acceptance.json", priv), "utf8")) as AcceptanceCase[];
-  const cases = values.case ? all.filter((c) => c.name === values.case) : all;
+  const cases = all.filter(
+    (c) => (!values.case || c.name === values.case) && (!values.tag || c.tags.includes(values.tag)),
+  );
   const { entries } = JSON.parse(readFileSync(new URL("catalog.json", priv), "utf8")) as { entries: CatalogEntry[] };
   const catalog = new Map(entries.map((e) => [e.code, e]));
   const lines: string[] = [`# Acceptance run ${new Date().toISOString()}`, ""];
@@ -206,8 +330,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         : { type: "postback", value: turn.postback, label: turn.postback };
       const r = await send(conv, user, message);
       latencies.push(r.ms);
-      const truth = turn.check?.truth ? await mcpTruth(turn.check.truth) : undefined;
-      const f = r.status === "failed" ? ["the turn failed"] : checkTurn(r.messages, turn.check, catalog, truth);
+      const truth = turn.check?.truth ? await mcpTruth(resolveDates(turn.check.truth)) : undefined;
+      const ranking = turn.check?.rank ? await mcpRanking(resolveDates(turn.check.rank)) : undefined;
+      const f =
+        r.status === "failed" || r.status === "running"
+          ? [`the turn ${r.status === "failed" ? "failed" : "did not end in 240 s"}`]
+          : checkTurn(r.messages, turn.check, catalog, truth, ranking);
       failures.push(...f.map((x) => `turn ${i + 1}: ${x}`));
       log.push(
         `> ${turn.user ?? turn.postback}`,
@@ -232,7 +360,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   lines.splice(1, 0, "", `**${summary}**`, `Checked on every reply: ${ALWAYS.join("; ")}.`);
   const dir = fileURLToPath(new URL("reports/", priv));
   mkdirSync(dir, { recursive: true });
-  const out = `${dir}acceptance-${new Date().toISOString().replace(/[:.]/gu, "-")}.md`;
+  const out = `${dir}acceptance-${values.label ? `${values.label}-` : ""}${new Date().toISOString().replace(/[:.]/gu, "-")}.md`;
   writeFileSync(out, `${lines.join("\n")}\n`);
   console.log(`${summary} → ${out}`);
   if (passed < cases.length) process.exitCode = 1;

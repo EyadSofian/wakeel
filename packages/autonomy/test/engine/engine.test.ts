@@ -172,6 +172,62 @@ describe("one iteration", () => {
     expect(text.length).toBeLessThanOrEqual(RUN_RESULT_MAX_CHARS + 200);
   });
 
+  /**
+   * The Engosoft pilot (2026-11-30): a dashboard read returned `{ summary, rows: [67 people] }`. It was
+   * cut mid-row with "… (cut)", and the agent ranked the few rows it saw as if they were everyone.
+   */
+  test("an object holding a long list keeps whole rows and says how many of that list it saw", async () => {
+    const row = (i: number) => ({
+      kind: "salesperson",
+      label: `مندوب ${i}`,
+      line: `مندوب ${i} — ${"تفاصيل الأداء ".repeat(25)}`,
+      metrics: { paidRevenue: 1000 + i, cleanLeads: i },
+    });
+    const value = {
+      status: "OK",
+      summary: { revenue: 123_456.78 },
+      rows: Array.from({ length: 67 }, (_, i) => row(i)),
+    };
+    const s = setup(
+      [`${M}run\nreturn await tools.insightsRead({ surface: "teams" })\n${M}end`],
+      [{ ok: true, returned: true, value, patches: {} }],
+    );
+    const r = await s.autonomy.step(s.input());
+    const text = r.memory.feedback.find((f) => f.kind === "run_result")?.text ?? "";
+    const [json = "", note = ""] = text.split("\n");
+    const seen = JSON.parse(json) as typeof value;
+    expect(seen.status).toBe("OK");
+    expect(seen.summary).toEqual(value.summary);
+    expect(seen.rows.length).toBeGreaterThan(5);
+    expect(seen.rows).toEqual(value.rows.slice(0, seen.rows.length));
+    expect(note).toContain(`rows: ${seen.rows.length} of 67 items shown`);
+    expect(note).toContain("not everything");
+    expect(text).not.toContain("(cut)");
+    expect(text.length).toBeLessThanOrEqual(RUN_RESULT_MAX_CHARS + 400);
+  });
+
+  test("several lists in one object are shortened largest first, and each is reported", async () => {
+    const value = {
+      big: Array.from({ length: 40 }, (_, i) => ({ i, text: "ب".repeat(400) })),
+      small: Array.from({ length: 3 }, (_, i) => ({ i })),
+      nested: { items: Array.from({ length: 30 }, (_, i) => ({ i, text: "ج".repeat(200) })) },
+    };
+    const s = setup(
+      [`${M}run\nreturn await tools.insightsGet({ endpoint: "/api/x" })\n${M}end`],
+      [{ ok: true, returned: true, value, patches: {} }],
+    );
+    const r = await s.autonomy.step(s.input());
+    const text = r.memory.feedback.find((f) => f.kind === "run_result")?.text ?? "";
+    const [json = "", note = ""] = text.split("\n");
+    const seen = JSON.parse(json) as typeof value;
+    expect(seen.small).toEqual(value.small);
+    expect(note).toContain(`big: ${seen.big.length} of 40 items shown`);
+    if (seen.nested.items.length < 30)
+      expect(note).toContain(`nested.items: ${seen.nested.items.length} of 30 items shown`);
+    expect(note).not.toContain("small:");
+    expect(text.length).toBeLessThanOrEqual(RUN_RESULT_MAX_CHARS + 400);
+  });
+
   test("a value over the size limit that is not a list is cut at the limit", async () => {
     const s = setup(
       [`${M}run\nreturn await tools.lookupOrder({ orderNumber: "5678" })\n${M}end`],
@@ -716,5 +772,57 @@ describe("the iteration's trace (task 6.9)", () => {
     const s = setup([reply], [...(runs as unknown as RunOutcome[])]);
     const r = await s.autonomy.step(s.input());
     expect(r.iteration).toMatchObject(expected);
+  });
+});
+
+/** ADR-058 §2: the node's reasoning effort reaches the model call, and the trace records what was sent. */
+describe("reasoning effort", () => {
+  const reply = `${M}say text\nتمام\n${M}exit listen\n${M}end`;
+  function withModel(result: Record<string, unknown>) {
+    const requests: Record<string, unknown>[] = [];
+    const autonomy = createAutonomy({
+      model: () => ({
+        stream: (r) => {
+          requests.push(r);
+          return {
+            textStream: (async function* () {
+              yield reply;
+            })(),
+            result: Promise.resolve({ text: reply, finishReason: "stop", ...result }),
+          };
+        },
+      }),
+      code: { run: async () => ({ ok: true, returned: false, patches: {} }) },
+      context: async () => ({ definition, bot: {}, env: {}, transcript: [], now: "2026-11-14T10:00:00.000Z" }),
+    });
+    return { autonomy, requests };
+  }
+  const input = (n: AutonomousNode): AutonomyStepInput => ({
+    node: n,
+    location: { workflowId: definition.manifest.mainWorkflowId, nodeId: n.id },
+    memory: undefined,
+    scopes: { user: {}, conversation: {}, workflow: {}, turn: {} },
+    turnId: "turn_01m7a256m0a13warwhczsjhx9b",
+    stepSeq: 1,
+    idempotencyKey: "turn_x:1",
+    deadline: Date.parse("2026-11-14T10:02:00.000Z"),
+  });
+
+  test("a node's effort is asked for, and the requested and sent values are traced", async () => {
+    const m = withModel({
+      model: "gpt-6.1-sol",
+      reasoning: { requested: "none", sent: "low" },
+      usage: { inputTokens: 10, outputTokens: 30, reasoningTokens: 24 },
+    });
+    const r = await m.autonomy.step(input({ ...node, reasoning: "none" }));
+    expect(m.requests[0]).toMatchObject({ reasoning: "none" });
+    expect(r.iteration?.llm).toMatchObject({ reasoning: { requested: "none", sent: "low" }, reasoningTokens: 24 });
+  });
+
+  test("a node without an effort asks for none, so the provider default stays", async () => {
+    const m = withModel({ model: "gpt-6.1-sol" });
+    const r = await m.autonomy.step(input(node));
+    expect(m.requests[0]).not.toHaveProperty("reasoning");
+    expect(r.iteration?.llm).not.toHaveProperty("reasoning");
   });
 });

@@ -217,3 +217,58 @@ describe("configuration", () => {
     expect(limiter.take("a")).toBe(false);
   });
 });
+
+/**
+ * A phone that drops the stream (the visitor switched apps, the network changed) used to show
+ * "try again" while the bot was still answering. The page now asks for the same turn and keeps going.
+ * It may read only turns of its own conversation.
+ */
+describe("following a turn after the stream dropped", () => {
+  const TURN = "turn_01m8mw0yct4sn94dagtgeh3pr2";
+  const event = (externalId: string, type = "message.created") => ({
+    id: `evt_${Math.random().toString(36).slice(2)}`,
+    type,
+    conversation: { id: "conv_01m8mw0yct4sn94dagtgeh3pr2", externalId },
+  });
+  const turn = (events: unknown[], status = "completed") =>
+    new Response(JSON.stringify({ turnId: TURN, conversationId: "conv_x", status, messages: [], events }), {
+      headers: { "content-type": "application/json" },
+    });
+  const get = (base: string, turnId: string, conversation: string, token = TOKEN) =>
+    fetch(`${base}/try/${token}/api/turns/${turnId}?conversation=${conversation}`);
+
+  test("the visitor's own turn comes back with its status and events, read with the server's key", async () => {
+    const { base, calls } = await start(() => turn([event(ids.conversationId)]));
+    const res = await get(base, TURN, ids.conversationId);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { status: string; events: unknown[] };
+    expect(body.status).toBe("completed");
+    expect(body.events).toHaveLength(1);
+    expect(calls[0]?.url).toBe(`http://bridge.test/v1/bridge/turns/${TURN}`);
+    expect(((calls[0]?.init.headers ?? {}) as Record<string, string>)["authorization"]).toBe("Bearer wk_bridge_secret");
+  });
+
+  test("another conversation's turn is a bare 404, even when its id is known", async () => {
+    const { base } = await start(() => turn([event("demo_someoneelseeeeeeeeeeee")]));
+    const res = await get(base, TURN, ids.conversationId);
+    expect(res.status).toBe(404);
+    expect(await res.text()).toBe("");
+  });
+
+  test("a running turn with nothing stored yet says only that it is running", async () => {
+    const { base } = await start(() => turn([], "running"));
+    expect(await (await get(base, TURN, ids.conversationId)).json()).toEqual({ status: "running", events: [] });
+  });
+
+  test("malformed ids never reach the Bridge", async () => {
+    const { base, calls } = await start(() => turn([]));
+    for (const [t, c] of [
+      ["turn_nope", ids.conversationId],
+      [TURN, "conv_not_a_demo_id"],
+      ["../conversations", ids.conversationId],
+    ] as const)
+      expect((await get(base, t, c)).status).toBe(404);
+    expect((await get(base, TURN, ids.conversationId, "wrong_token_wrong_token_wrong")).status).toBe(404);
+    expect(calls).toHaveLength(0);
+  });
+});

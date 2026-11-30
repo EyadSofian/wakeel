@@ -1,3 +1,4 @@
+import type { BridgeEvent } from "@wakeel/contracts";
 import {
   applyEvent,
   emptyTranscript,
@@ -12,19 +13,35 @@ import {
   userMessage,
   userPostback,
 } from "@wakeel/ui";
-import { ArrowUp, ArrowUpLeft, Bot, CircleAlert, Headset, RotateCcw, SquarePen } from "lucide-react";
+import {
+  ArrowUp,
+  ArrowUpLeft,
+  Bot,
+  ChartColumn,
+  CircleAlert,
+  Headset,
+  type LucideIcon,
+  Megaphone,
+  RotateCcw,
+  Scale,
+  SquarePen,
+  Tag,
+} from "lucide-react";
 import { type FormEvent, type KeyboardEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { DemoProblem, type Outgoing, sendMessage } from "./api";
+import { DemoProblem, followTurn, type Outgoing, sendMessage } from "./api";
+import markUrl from "./assets/wakeelk-mark.png";
 import { clearHistory, loadHistory, saveHistory } from "./history";
 
 const STORAGE_KEY = "wakeel-demo-ids";
 /** Starters on the welcome screen: one per thing the bot does (prices, courses, figures, marketing). */
-const SUGGESTIONS = [
-  "بكام كورس البريمافيرا؟ أنا من مصر",
-  "قارن لي بين كورس Revit وكورس AutoCAD",
-  "كام lead جالنا امبارح؟",
-  "إيه أكتر البوستات تفاعلاً الشهر ده؟",
+const SUGGESTIONS: readonly { text: string; icon: LucideIcon }[] = [
+  { text: "بكام كورس البريمافيرا؟ أنا من مصر", icon: Tag },
+  { text: "قارن لي بين كورس Revit وكورس AutoCAD", icon: Scale },
+  { text: "كام lead جالنا امبارح؟", icon: ChartColumn },
+  { text: "إيه أكتر البوستات تفاعلاً الشهر ده؟", icon: Megaphone },
 ];
+/** The platform's own name under the message box (brand identity, ADR-054). */
+const POWERED_BY = "يعمل بواسطة وكيلك";
 const SLOW_TURN = {
   title: "تأخر الرد أكثر من المعتاد",
   fix: "أعد إرسال رسالتك، أو ابدأ محادثة جديدة.",
@@ -105,14 +122,27 @@ export function App({ title }: { title: string }) {
           : { ...t, items: t.items.filter((i) => i.kind !== "problem" && i.kind !== "error") };
         return startTurn(shown);
       });
+      // The turn the stream belongs to, and whether it ended: a dropped stream is followed, not failed.
+      let turnId: string | undefined;
+      let ended = false;
+      const onEvent = (event: BridgeEvent) => {
+        if (event.turnId) turnId = event.turnId;
+        if (event.type === "turn.completed") ended = true;
+        setTranscript((t) => applyEvent(t, event));
+      };
       try {
-        await sendMessage(ids, message, (event) => setTranscript((t) => applyEvent(t, event)));
-        // A stream that closed without turn.completed (the server's follow-up limit passed) leaves the
-        // turn open; say so rather than stopping the dots in silence.
-        setTranscript((t) => (t.running ? requestFailed(t, SLOW_TURN) : t));
-      } catch (error) {
-        const problem = error instanceof DemoProblem ? error.problem : TURN_FAILED;
-        setTranscript((t) => requestFailed(t, problem));
+        let refused: DemoProblem | undefined;
+        try {
+          await sendMessage(ids, message, onEvent);
+        } catch (error) {
+          // The server refused the message (limits, validation): nothing is running to follow.
+          if (error instanceof DemoProblem) refused = error;
+        }
+        // The phone dropped the stream (app switched, network changed) while the bot kept answering:
+        // follow the same turn instead of telling the visitor to try again.
+        if (!refused && !ended && turnId) ended = await followTurn(ids, turnId, onEvent);
+        if (refused) setTranscript((t) => requestFailed(t, refused.problem));
+        else if (!ended) setTranscript((t) => (t.running ? requestFailed(t, turnId ? SLOW_TURN : TURN_FAILED) : t));
       } finally {
         busy.current = false;
       }
@@ -208,13 +238,12 @@ export function App({ title }: { title: string }) {
 
 function Avatar({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
   const box = { sm: "size-tile-sm", md: "size-control-lg", lg: "size-tile-lg" }[size];
-  const icon = { sm: "size-icon-sm", md: "size-icon", lg: "size-icon-lg" }[size];
   return (
     <span
       aria-hidden="true"
-      className={`flex shrink-0 items-center justify-center rounded-full bg-accent-subtle text-accent-text ${box}`}
+      className={`flex shrink-0 items-center justify-center rounded-full border border-hairline bg-surface p-1 ${box}`}
     >
-      <Bot className={icon} strokeWidth={1.75} />
+      <img src={markUrl} alt="" className="h-full w-full object-contain" />
     </span>
   );
 }
@@ -238,9 +267,7 @@ function Welcome({ title, onPick }: { title: string; onPick: (text: string) => v
   return (
     <div className="flex flex-col gap-8 px-2 py-8">
       <div className="flex flex-col items-center gap-5 text-center">
-        <span className="flex size-tile-lg items-center justify-center rounded-full bg-accent-subtle text-accent-text">
-          <Bot className="size-icon-lg" strokeWidth={1.75} aria-hidden="true" />
-        </span>
+        <img src={markUrl} alt="" aria-hidden="true" className="size-rail object-contain" />
         <div className="flex flex-col gap-2">
           <p dir="auto" className="text-heading text-primary">
             أهلاً، أنا {title}
@@ -250,15 +277,20 @@ function Welcome({ title, onPick }: { title: string; onPick: (text: string) => v
       </div>
       <div className="flex flex-col gap-3">
         <p className="text-small font-medium text-tertiary">جرّب أن تسأل</p>
-        <ul className="flex flex-col gap-3">
-          {SUGGESTIONS.map((s) => (
-            <li key={s}>
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {SUGGESTIONS.map(({ text, icon: Icon }) => (
+            <li key={text} className="flex">
               <button
                 type="button"
-                onClick={() => onPick(s)}
-                className="flex min-h-control-lg w-full items-center justify-between gap-4 rounded-lg border border-hairline bg-surface px-5 py-4 text-start text-content text-primary wk-press hover:border-accent-border hover:bg-subtle"
+                onClick={() => onPick(text)}
+                className="flex min-h-control-lg w-full items-center gap-4 rounded-lg border border-hairline bg-surface px-4 py-4 text-start text-content text-primary wk-press hover:border-accent-border hover:bg-subtle"
               >
-                <span dir="auto">{s}</span>
+                <span className="flex size-tile shrink-0 items-center justify-center rounded-md bg-accent-subtle text-accent-text">
+                  <Icon className="size-icon" strokeWidth={1.75} aria-hidden="true" />
+                </span>
+                <span dir="auto" className="flex-1">
+                  {text}
+                </span>
                 <ArrowUpLeft className="size-icon-sm shrink-0 text-tertiary" strokeWidth={1.75} aria-hidden="true" />
               </button>
             </li>
@@ -318,8 +350,12 @@ function ChatComposer({ onSend, busy }: { onSend: (text: string) => void; busy: 
           <ArrowUp className="size-icon" strokeWidth={2} aria-hidden="true" />
         </button>
       </div>
-      <p className="mx-auto max-w-chat-column py-3 text-center text-micro text-tertiary">
-        قد يخطئ المساعد أحيانًا، فتحقّق من المعلومات المهمة.
+      <p className="mx-auto flex max-w-chat-column flex-wrap items-center justify-center gap-x-3 gap-y-1 py-3 text-center text-micro text-tertiary">
+        <span>قد يخطئ المساعد أحيانًا، فتحقّق من المعلومات المهمة.</span>
+        <span className="inline-flex items-center gap-1">
+          <img src={markUrl} alt="" aria-hidden="true" className="size-icon-sm object-contain" />
+          {POWERED_BY}
+        </span>
       </p>
     </form>
   );

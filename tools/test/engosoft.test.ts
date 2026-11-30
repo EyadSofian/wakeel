@@ -1,5 +1,6 @@
 import { checkJsonSchema } from "@wakeel/contracts";
 import { describe, expect, test } from "vitest";
+import { checkRanking, checkTurn, rankTruth, resolveDates } from "../pilot/engosoft/acceptance";
 import {
   buildCatalog,
   cleanName,
@@ -319,6 +320,12 @@ describe("MCP tools", () => {
     expect(toolName("pulse_list_endpoints")).toBe("pulseListEndpoints");
   });
 
+  test("a read that times out is asked once more; a write is never repeated", () => {
+    const [read, , write] = tools;
+    expect(read?.source).toContain("if (!true) throw error;");
+    expect(write?.source).toContain("if (!false) throw error;");
+  });
+
   test("the model never supplies user_message: the tool sends the user's own words", () => {
     for (const t of tools) {
       expect(JSON.stringify(t.input)).not.toContain("user_message");
@@ -361,5 +368,70 @@ describe("Odoo lookup", () => {
     expect(tool.source).toContain("MODELS.includes(input.model)");
     expect(tool.source).not.toMatch(/"(write|create|unlink)"/u);
     expect(checkJsonSchema(tool.input)).toEqual([]);
+  });
+});
+
+describe("acceptance: unanswerable questions", () => {
+  test.each([
+    "مش متوفر عندنا كورس Terraform للأزياء.",
+    "الدورة دي مش متوفرة عندنا.",
+    "لأ، ما عندناش كورس جراحة القلب المفتوح. أقرب كورس هو تصميم أنظمة الغازات الطبية.",
+    "معندناش الكورس ده حالياً.",
+  ])("accepts an explicit Egyptian Arabic refusal: %s", (text) => {
+    expect(checkTurn([{ type: "text", text }], { refuses: true }, new Map())).toEqual([]);
+  });
+
+  test("rejects an answer that claims the course is available", () => {
+    const reply = [{ type: "text", text: "كورس Terraform للأزياء متوفر عندنا." }];
+    expect(checkTurn(reply, { refuses: true }, new Map())).toHaveLength(1);
+  });
+});
+
+describe("acceptance: relative dates", () => {
+  // 00:30 Cairo on 30 Nov is still 29 Nov in UTC: "yesterday" is Cairo's.
+  const now = new Date("2026-11-29T22:30:00Z");
+  test("placeholders become Cairo dates, deep inside the arguments", () => {
+    expect(
+      resolveDates(
+        { filters: { from: "{yesterday}", to: "{yesterday}" }, also: ["{monthStart}", "{today}", "fixed"] },
+        now,
+      ),
+    ).toEqual({ filters: { from: "2026-11-29", to: "2026-11-29" }, also: ["2026-11-01", "2026-11-30", "fixed"] });
+  });
+  test("yesterday on the first of a month is the last day of the month before", () => {
+    expect(resolveDates("{yesterday}", new Date("2026-12-01T08:00:00Z"))).toBe("2026-11-30");
+  });
+});
+
+describe("acceptance: ranking ground truth", () => {
+  const rows = [
+    { kind: "salesperson", label: "Amal", metrics: { displayName: "Amal", paidRevenue: 8_365 } },
+    { kind: "salesperson", label: "Basem", metrics: { displayName: "Basem", paidRevenue: 9_447 } },
+    { kind: "team", label: "Blue", metrics: { name: "Blue", paidRevenue: 50_000 } },
+    { kind: "salesperson", label: "Dina", metrics: { displayName: "Dina", paidRevenue: 7_939 } },
+    { kind: "salesperson", label: "Fady", metrics: { displayName: "Fady" } },
+  ];
+  const spec = {
+    tool: "insights_read",
+    arguments: {},
+    rows: "rows",
+    kind: "salesperson",
+    name: ["metrics.displayName", "label"],
+    metric: "metrics.paidRevenue",
+    order: "desc" as const,
+    top: 3,
+  };
+
+  test("the truth is computed from the MCP rows of one kind, sorted by the metric", () => {
+    expect(rankTruth(rows, spec)).toEqual(["Basem", "Amal", "Dina"]);
+    expect(rankTruth(rows, { ...spec, order: "asc", top: 1 })).toEqual(["Dina"]);
+    expect(rankTruth(rows, { ...spec, offset: 2 })).toEqual(["Dina"]);
+  });
+
+  test("a reply passes only with every name, in the true order", () => {
+    const names = ["Basem", "Amal", "Dina"];
+    expect(checkRanking("| 1 | Basem | 9,447 |\n| 2 | Amal |\n| 3 | Dina |", names)).toEqual([]);
+    expect(checkRanking("1. Amal\n2. Basem\n3. Dina", names)[0]).toContain("wrong order");
+    expect(checkRanking("1. Basem\n2. Amal", names)).toEqual(['the ranking lacks "Dina"']);
   });
 });
