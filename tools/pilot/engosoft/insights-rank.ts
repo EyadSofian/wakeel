@@ -12,6 +12,7 @@
 import { newElementId } from "@wakeel/contracts";
 import { MCP_RESULT_SOURCE } from "./mcp-result";
 import type { CodeTool } from "./mcp-tools";
+import { sandboxSource } from "./sandbox-source";
 
 /** How a board is read and what it can be ranked by. Metric descriptions are shown to the model. */
 export interface Board {
@@ -221,7 +222,7 @@ function boardsText(): string {
  */
 function source(): string {
   return `const BOARDS = ${JSON.stringify(BOARDS)};
-const rankRows = ${rankRows.toString()};
+${sandboxSource("rankRows", rankRows)}
 ${MCP_RESULT_SOURCE}
 const board = BOARDS[input.board];
 if (!board) throw new Error("Unknown board " + input.board + ". Use one of: " + Object.keys(BOARDS).join(", ") + ".");

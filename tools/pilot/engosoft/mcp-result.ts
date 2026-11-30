@@ -1,3 +1,5 @@
+import { sandboxSource } from "./sandbox-source";
+
 /**
  * Reads one MCP `tools/call` result for the Engosoft agent's code tools.
  *
@@ -55,4 +57,4 @@ export const readMcpResult = (result: unknown): unknown => {
 };
 
 /** The same function as sandbox source, for a code tool's body. */
-export const MCP_RESULT_SOURCE = `const readMcpResult = ${readMcpResult.toString()};`;
+export const MCP_RESULT_SOURCE = sandboxSource("readMcpResult", readMcpResult);
