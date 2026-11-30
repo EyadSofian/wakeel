@@ -2,6 +2,8 @@
 
 Normative for everything in `apps/studio` and `packages/ui`. The bar: a pro tool that looks designed by people who use it eight hours a day. Calm surface, dense information, motion only where it explains something.
 
+Dashboard direction update, 30 November 2026: [ADR-065](adr/065-dashboard-shell-direction.md) supersedes the earlier English font, shell dimensions, chrome color restriction and Lucide-only shell icon rules for the dashboard rollout. Use Plus Jakarta Sans with IBM Plex Sans Arabic, a 72px dark rail, a 64px context bar, the custom Wakeelk icon family and the branded workspace overview. Existing editor-specific rules remain in force.
+
 Botpress Studio is the functional reference. Its branding, colours, icons and layouts are **not** to be copied. Dify's layout is legally off limits (see `01-research-report.md` §5).
 
 ## 1. Principles

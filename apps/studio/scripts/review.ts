@@ -31,7 +31,13 @@ for (let i = 0; i < args.length; i++) {
   }
 }
 
-const result = spawnSync("pnpm", playwrightArgs, {
+// pnpm's extensionless executable is a shell shim on Windows. Reuse the lifecycle's real CLI.
+const pnpmCli = process.env["npm_execpath"];
+if (!pnpmCli) {
+  process.stderr.write("Run this review through pnpm studio:shots or pnpm studio:motion.\n");
+  process.exit(2);
+}
+const result = spawnSync(process.execPath, [pnpmCli, ...playwrightArgs], {
   cwd: fileURLToPath(new URL("..", import.meta.url)),
   env,
   stdio: "inherit",

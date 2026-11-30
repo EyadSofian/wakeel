@@ -3,9 +3,8 @@ import { LeftRail } from "./LeftRail";
 import { TopBar } from "./TopBar";
 
 /**
- * The Studio frame (design system §5.1, ADR-017): a full-width top bar with the brand, then the
- * rail, an optional resource panel, the screen and an optional inspector. Docked panels are
- * separated by hairlines, not shadows.
+ * ADR-065: a full-height navigation spine, then the context bar and existing workspace panels.
+ * No route key or animation wrapper remounts the editor's state.
  */
 export function AppShell({
   title,
@@ -32,17 +31,19 @@ export function AppShell({
   children: ReactNode;
 }) {
   return (
-    <div className="wk-ambient flex h-dvh flex-col text-primary">
-      <TopBar title={title} actions={actions} {...(workspaceId === undefined ? {} : { workspaceId })} />
-      <div className="flex min-h-0 flex-1">
-        <LeftRail
-          {...(active === undefined ? {} : { active })}
-          {...(workspaceId === undefined ? {} : { workspaceId })}
-          {...(botId === undefined ? {} : { botId })}
-        />
-        {panel}
-        <main className="min-h-0 min-w-0 flex-1 overflow-auto">{children}</main>
-        {inspector}
+    <div className="wk-dashboard-shell flex h-dvh text-primary">
+      <LeftRail
+        {...(active === undefined ? {} : { active })}
+        {...(workspaceId === undefined ? {} : { workspaceId })}
+        {...(botId === undefined ? {} : { botId })}
+      />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <TopBar title={title} actions={actions} />
+        <div className="flex min-h-0 flex-1">
+          {panel}
+          <main className="min-h-0 min-w-0 flex-1 overflow-auto">{children}</main>
+          {inspector}
+        </div>
       </div>
     </div>
   );

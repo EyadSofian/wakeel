@@ -108,7 +108,7 @@
   --cat-flow-border: oklch(0.85 0.01 270);
 
   /* §2.2 Type */
-  --font-sans: "IBM Plex Sans", "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", "IBM Plex Sans Arabic", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
   --font-size-micro: 11px;
   --font-size-small: 12px;
@@ -157,8 +157,22 @@
   --size-row: 32px;
   --size-row-table: 52px;
   --size-row-card: 36px;
-  --size-topbar: 52px;
-  --size-rail: 60px;
+  --size-topbar: 64px;
+  --size-rail: 72px;
+  --size-rail-item: 44px;
+  --size-rail-marker: 3px;
+  --size-dashboard-count: 48px;
+  --size-dashboard-title: 28px;
+  --rail-surface: var(--neutral-950);
+  --rail-border: var(--neutral-800);
+  --rail-text: var(--neutral-300);
+  --rail-hover: var(--neutral-800);
+  --rail-selected: color-mix(in srgb, var(--brand-turquoise) 18%, var(--neutral-950));
+  --rail-selected-border: color-mix(in srgb, var(--brand-turquoise) 34%, var(--neutral-950));
+  --dashboard-wash: color-mix(in srgb, var(--brand-turquoise) 7%, var(--bg-surface));
+  --dashboard-feature-surface: var(--brand-turquoise);
+  --dashboard-feature-ink: var(--neutral-950);
+  --dashboard-edge: color-mix(in srgb, var(--brand-turquoise) 24%, var(--border-hairline));
   --size-resource-panel: 272px;
   --size-node: 288px;
   --size-inspector: 360px;

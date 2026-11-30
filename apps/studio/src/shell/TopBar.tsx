@@ -1,31 +1,14 @@
-import { Link } from "@tanstack/react-router";
 import { BRAND } from "@wakeel/config/brand";
-import { Brand } from "@wakeel/ui";
 import type { ReactNode } from "react";
 import { ThemeToggle } from "./ThemeToggle";
 
 /**
- * Top bar (design system §5.1, ADR-017): the brand over the rail, a hairline, the breadcrumb, and
- * the screen's actions on the end side.
+ * ADR-065: an opaque context bar aligned with the work surface; actions retain their existing roles.
  */
-export function TopBar({
-  title,
-  actions,
-  workspaceId,
-}: {
-  title: ReactNode;
-  actions?: ReactNode;
-  workspaceId?: string;
-}) {
+export function TopBar({ title, actions }: { title: ReactNode; actions?: ReactNode }) {
   return (
-    <header className="flex h-topbar shrink-0 items-center gap-6 wk-glass-bar border-b border-hairline pe-6 ps-5">
-      {workspaceId === undefined ? (
-        <Brand name={BRAND.name} markSrc={BRAND.logo.mark} />
-      ) : (
-        <Link to="/w/$workspaceId" params={{ workspaceId }} aria-label={`${BRAND.name} home`} className="rounded-sm">
-          <Brand name={BRAND.name} markSrc={BRAND.logo.mark} />
-        </Link>
-      )}
+    <header className="wk-dashboard-topbar flex h-topbar shrink-0 items-center gap-6 border-b border-hairline px-8">
+      <span className="wk-dashboard-wordmark text-title font-semibold">{BRAND.name}</span>
       <span aria-hidden="true" className="h-control-sm border-s border-hairline" />
       <div className="min-w-0 flex-1 truncate text-body font-medium text-primary">{title}</div>
       <ThemeToggle />

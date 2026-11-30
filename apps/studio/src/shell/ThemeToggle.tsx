@@ -1,4 +1,4 @@
-import { Moon, Sun } from "lucide-react";
+import { WakeelkIcon } from "@wakeel/ui";
 import { useEffect, useState } from "react";
 
 const STORAGE_KEY = "wakeel-studio-theme";
@@ -41,9 +41,9 @@ export function ThemeToggle() {
       }}
     >
       {theme === "light" ? (
-        <Moon className="size-icon" aria-hidden="true" />
+        <WakeelkIcon name="moon" className="size-icon" />
       ) : (
-        <Sun className="size-icon" aria-hidden="true" />
+        <WakeelkIcon name="sun" className="size-icon" />
       )}
     </button>
   );

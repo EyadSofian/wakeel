@@ -7,6 +7,7 @@ export * from "./components/Sheet";
 export * from "./components/Table";
 export * from "./components/Tabs";
 export * from "./components/Tile";
+export * from "./components/WakeelkIcon";
 export * from "./conversation";
 export * from "./editors";
 export * from "./motion";

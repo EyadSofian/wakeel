@@ -25,7 +25,7 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 
 <!-- BEGIN GENERATED: pnpm licences --write -->
 
-465 packages installed by `pnpm install` (runtime and development), not counting platform builds.
+466 packages installed by `pnpm install` (runtime and development), not counting platform builds.
 
 ### MIT (319)
 
@@ -500,11 +500,12 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - package-json-from-dist 1.0.1
 - path-scurry 1.11.1
 
-### OFL-1.1 (3)
+### OFL-1.1 (4)
 
 - @fontsource/ibm-plex-mono 5.3.0 — https://fontsource.org/fonts/ibm-plex-mono
 - @fontsource/ibm-plex-sans 5.3.0 — https://fontsource.org/fonts/ibm-plex-sans
 - @fontsource/ibm-plex-sans-arabic 5.3.0 — https://fontsource.org/fonts/ibm-plex-sans-arabic
+- @fontsource/plus-jakarta-sans 5.3.0 — https://fontsource.org/fonts/plus-jakarta-sans
 
 ### Unlicense (2)
 
