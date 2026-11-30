@@ -1,4 +1,4 @@
-import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import pg from "pg";
@@ -34,6 +34,17 @@ describe("the migrated schema", () => {
     const rows = await withClient(urls.migrator, async (c) => (await c.query("select * from schema_migrations")).rows);
     expect(rows[0]).toMatchObject({ version: 1, name: "foundation" });
     expect(rows[0].checksum).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  test("no migration file contains a carriage return, so its checksum is the same on every platform", () => {
+    // Once a migration is applied its sha256 is pinned in schema_migrations, so its bytes are a
+    // contract. With core.autocrlf a Windows checkout would otherwise hand the runner CRLF, every
+    // recorded checksum would mismatch, and the whole run would be refused. `.gitattributes` pins
+    // *.sql to LF; this is the assertion that notices if that pin is ever lost.
+    const offenders = readdirSync(MIGRATIONS_DIR)
+      .filter((f) => f.endsWith(".sql"))
+      .filter((f) => readFileSync(join(MIGRATIONS_DIR, f), "utf8").includes("\r"));
+    expect(offenders).toEqual([]);
   });
 });
 
