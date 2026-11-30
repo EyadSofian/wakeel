@@ -326,9 +326,14 @@ function formatLetters(entry: CatalogEntry): string {
  */
 export function catalogueSection(entries: readonly CatalogEntry[], tracks: readonly TrackRow[]): string {
   const byCode = new Map(entries.map((e) => [e.code, e]));
+  // A course is named the first time it appears and listed by code after that: the instructions have a
+  // 16,000-character limit, and the best-sellers track alone repeats 28 names.
+  const named = new Set<string>();
   const course = (code: string) => {
     const e = byCode.get(code);
-    return e ? `${e.code} ${clean(e.nameAr)}${formatLetters(e) ? ` [${formatLetters(e)}]` : ""}` : code;
+    if (!e || named.has(code)) return code;
+    named.add(code);
+    return `${e.code} ${clean(e.nameAr)}${formatLetters(e) ? ` [${formatLetters(e)}]` : ""}`;
   };
   const listed = new Set<string>();
   const website = tracks
@@ -340,21 +345,22 @@ export function catalogueSection(entries: readonly CatalogEntry[], tracks: reado
     });
   const others = entries.filter((e) => !listed.has(e.code));
   if (others.length) website.push(`أخرى: ${others.map((e) => course(e.code)).join("؛ ")}`);
-  const named = (kind: TrackRow["kind"]) =>
+  const byKind = (kind: TrackRow["kind"]) =>
     tracks
       .filter((t) => t.kind === kind)
-      .map((t) => `- ${t.name}${t.url ? ` (${t.url})` : ""}: ${t.codes}`)
+      // Pages are in the tracks table; the instructions have a size limit.
+      .map((t) => `- ${t.name}: ${t.codes}`)
       .join("\n");
   return [
     "# Catalogue (code, name, formats: م مسجّل، أ أونلاين، ح حضوري في الرياض)",
-    "Website tracks (a course appears under every track it belongs to):",
+    "Website tracks (a course appears under every track it belongs to; named once, then by code):",
     website.join("\n"),
     "",
     "Professional tracks (levels of courses, in order):",
-    named("professional_track"),
+    byKind("professional_track"),
     "",
     "Packages (حزم):",
-    named("package"),
+    byKind("package"),
   ].join("\n");
 }
 

@@ -147,7 +147,8 @@ describe("tracks", () => {
     const tracks = catalogueTracks(entries);
     const section = catalogueSection(entries, tracks);
     expect(section).toContain("مسار كهرباء: 20 دورة 20 [م]؛ 23 دورة 23 [م]");
-    expect(section).toContain("مسار الأكثر مبيعاً: 23 دورة 23 [م]");
+    // Named once, then by code: the instructions have a size limit.
+    expect(section).toContain("مسار الأكثر مبيعاً: 23\n");
     expect(section).toContain("- حزم دورات الكهرباء: 20، 23");
   });
 });
