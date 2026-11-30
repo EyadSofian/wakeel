@@ -171,6 +171,31 @@ export const authEnv = defineEnv({
   },
 });
 
+/**
+ * Transactional email for the account lifecycle (ADR-066 WP4). Every variable is optional: a
+ * deployment without them still starts, and the email service reports itself as not ready rather
+ * than pretending to send. Verification and password reset are unavailable until they are set.
+ */
+export const emailEnv = defineEnv({
+  resendApiKey: {
+    env: "RESEND_API_KEY",
+    schema: z.string().min(1).optional(),
+    description: "Resend API key. Without it, verification and password-reset email cannot be sent.",
+    secret: true,
+  },
+  emailFrom: {
+    env: "EMAIL_FROM",
+    schema: z.string().min(3).optional(),
+    description:
+      "Sender for account email, for example Wakeelk <no-reply@wakeelk.org>. Its domain must be verified with the provider.",
+  },
+  emailReplyTo: {
+    env: "EMAIL_REPLY_TO",
+    schema: z.string().min(3).optional(),
+    description: "Optional reply-to address for account email, for example help@wakeelk.org.",
+  },
+});
+
 /** Queues from architecture §11. */
 export const QUEUE_NAMES = ["turn", "webhook", "kb-ingest", "kb-sync", "eval", "maintenance"] as const;
 export type QueueName = (typeof QUEUE_NAMES)[number];

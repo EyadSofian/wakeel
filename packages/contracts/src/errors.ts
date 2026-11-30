@@ -23,6 +23,26 @@ export const ERRORS = {
     title: "An account with this email already exists",
     fix: "Sign in instead, or use a different email.",
   },
+  reset_link_invalid: {
+    status: 400,
+    title: "This password reset link no longer works",
+    fix: "Reset links last one hour and can be used once. Request a new one.",
+  },
+  verification_link_invalid: {
+    status: 400,
+    title: "This verification link no longer works",
+    fix: "Verification links last one hour. Request a new one.",
+  },
+  email_not_configured: {
+    status: 503,
+    title: "We cannot send email yet",
+    fix: "Email delivery is not configured on this deployment. Ask an administrator to set it up.",
+  },
+  email_send_failed: {
+    status: 502,
+    title: "We could not send that email",
+    fix: "Try again in a minute. If it keeps failing, ask an administrator to check email delivery.",
+  },
   last_owner: {
     status: 409,
     title: "A workspace needs at least one owner",
