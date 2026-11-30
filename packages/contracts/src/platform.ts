@@ -69,8 +69,29 @@ export const SignInRequest = z.strictObject({
   email: EmailAddress,
   // Any length is accepted here, so a too-short password is "not correct", not a validation error.
   password: z.string().min(1).max(PASSWORD_MAX_LENGTH),
+  /**
+   * Keep the session cookie after the browser closes (ADR-066 §2.5). The server-side session
+   * lifetime is the same either way; what changes is whether the cookie survives the browser.
+   * Defaults to false, so an unticked box on a shared machine leaves nothing behind.
+   */
+  rememberMe: z.boolean().default(false),
 });
 export type SignInRequest = z.infer<typeof SignInRequest>;
+
+/** POST /v1/auth/password/forgot. Answers the same way whether or not the address is registered. */
+export const ForgotPasswordRequest = z.strictObject({ email: EmailAddress });
+export type ForgotPasswordRequest = z.infer<typeof ForgotPasswordRequest>;
+
+/** POST /v1/auth/password/reset. The token comes from the emailed link and works once. */
+export const ResetPasswordRequest = z.strictObject({
+  token: z.string().min(1).max(512),
+  password: Password,
+});
+export type ResetPasswordRequest = z.infer<typeof ResetPasswordRequest>;
+
+/** POST /v1/auth/email/verify. */
+export const VerifyEmailRequest = z.strictObject({ token: z.string().min(1).max(512) });
+export type VerifyEmailRequest = z.infer<typeof VerifyEmailRequest>;
 
 export const AuthUser = z.object({
   id: z.string(),

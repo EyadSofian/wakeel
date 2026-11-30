@@ -1,0 +1,170 @@
+import { Link, useNavigate } from "@tanstack/react-router";
+import { Button, Field, Input, PasswordInput } from "@wakeel/ui";
+import { type FormEvent, useState } from "react";
+import { fieldErrors } from "../../api/client";
+import { useForgotPassword, useResetPassword } from "../../api/queries";
+import { useT } from "../../i18n";
+import { ProblemBanner } from "../../shell/ProblemBanner";
+import { AuthLayout } from "./AuthLayout";
+import { MIN_PASSWORD_LENGTH } from "./validation";
+
+const linkClass = "text-body font-medium text-accent-text hover:underline";
+
+/**
+ * `/forgot-password` (ADR-066 §2.4). The confirmation is deliberately the same whether or not the
+ * address has an account: a different screen here would turn the form into a way to find out which
+ * addresses are registered.
+ */
+export function ForgotPassword() {
+  const t = useT();
+  const ask = useForgotPassword();
+  const [email, setEmail] = useState("");
+  const errors = fieldErrors(ask.error);
+
+  if (ask.isSuccess) {
+    return (
+      <AuthLayout heading={t("auth.forgot.sentHeading")} subtitle={t("auth.forgot.subtitle")}>
+        <p className="text-content text-secondary">{t("auth.forgot.sentBody", { email: email.trim() })}</p>
+        <p className="text-body text-secondary">
+          <Link to="/sign-in" className={linkClass}>
+            {t("auth.forgot.back")}
+          </Link>
+        </p>
+      </AuthLayout>
+    );
+  }
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    ask.mutate({ email: email.trim() });
+  };
+
+  return (
+    <AuthLayout heading={t("auth.forgot.heading")} subtitle={t("auth.forgot.subtitle")}>
+      <form className="flex flex-col gap-6" onSubmit={submit} noValidate>
+        {ask.isError && Object.keys(errors).length === 0 ? <ProblemBanner error={ask.error} /> : null}
+        <Field label={t("auth.forgot.email")} error={errors["email"]}>
+          {(p) => (
+            <Input
+              {...p}
+              size="large"
+              type="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          )}
+        </Field>
+        <Button type="submit" variant="primary" size="large" className="wk-auth-cta" disabled={ask.isPending}>
+          {ask.isPending ? t("auth.forgot.pending") : t("auth.forgot.submit")}
+        </Button>
+      </form>
+      <p className="text-body text-secondary">
+        <Link to="/sign-in" className={linkClass}>
+          {t("auth.forgot.back")}
+        </Link>
+      </p>
+    </AuthLayout>
+  );
+}
+
+/** `/reset-password?token=…`: the page the emailed link lands on. */
+export function ResetPassword({ token }: { token: string | undefined }) {
+  const t = useT();
+  const reset = useResetPassword();
+  const navigate = useNavigate();
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [problem, setProblem] = useState<"short" | "mismatch" | undefined>();
+
+  // A link with no token never reached the form; say so rather than failing on submit.
+  if (token === undefined || token === "") {
+    return (
+      <AuthLayout heading={t("auth.reset.invalidHeading")} subtitle={t("auth.reset.subtitle")}>
+        <p className="text-content text-secondary">{t("auth.reset.invalidBody")}</p>
+        <p className="text-body text-secondary">
+          <Link to="/forgot-password" className={linkClass}>
+            {t("auth.reset.requestNew")}
+          </Link>
+        </p>
+      </AuthLayout>
+    );
+  }
+
+  if (reset.isSuccess) {
+    return (
+      <AuthLayout heading={t("auth.reset.doneHeading")} subtitle={t("auth.reset.subtitle")}>
+        <p className="text-content text-secondary">{t("auth.reset.doneBody")}</p>
+        <Button
+          variant="primary"
+          size="large"
+          className="wk-auth-cta"
+          onClick={() => void navigate({ to: "/sign-in" })}
+        >
+          {t("auth.signIn.submit")}
+        </Button>
+      </AuthLayout>
+    );
+  }
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (password.length < MIN_PASSWORD_LENGTH) return setProblem("short");
+    if (password !== confirm) return setProblem("mismatch");
+    setProblem(undefined);
+    reset.mutate({ token, password });
+  };
+
+  return (
+    <AuthLayout heading={t("auth.reset.heading")} subtitle={t("auth.reset.subtitle")}>
+      <form className="flex flex-col gap-6" onSubmit={submit} noValidate>
+        {reset.isError ? <ProblemBanner error={reset.error} /> : null}
+        <Field
+          label={t("auth.reset.password")}
+          help={t("auth.signUp.passwordHelp")}
+          error={problem === "short" ? t("auth.error.passwordTooShort") : undefined}
+        >
+          {(p) => (
+            <PasswordInput
+              {...p}
+              size="large"
+              autoComplete="new-password"
+              required
+              showLabel={t("auth.password.show")}
+              hideLabel={t("auth.password.hide")}
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                setProblem(undefined);
+              }}
+            />
+          )}
+        </Field>
+        <Field
+          label={t("auth.reset.confirm")}
+          error={problem === "mismatch" ? t("auth.error.passwordMismatch") : undefined}
+        >
+          {(p) => (
+            <PasswordInput
+              {...p}
+              size="large"
+              autoComplete="new-password"
+              required
+              showLabel={t("auth.password.show")}
+              hideLabel={t("auth.password.hide")}
+              value={confirm}
+              onChange={(e) => {
+                setConfirm(e.target.value);
+                setProblem(undefined);
+              }}
+            />
+          )}
+        </Field>
+        <Button type="submit" variant="primary" size="large" className="wk-auth-cta" disabled={reset.isPending}>
+          {reset.isPending ? t("auth.reset.pending") : t("auth.reset.submit")}
+        </Button>
+      </form>
+    </AuthLayout>
+  );
+}

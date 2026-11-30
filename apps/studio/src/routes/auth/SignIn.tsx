@@ -37,6 +37,7 @@ export function SignIn({ redirect }: { redirect?: string }) {
   const after = useAfterAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [rememberMe, setRememberMe] = useState(false);
   const { errorFor, setLocal, clear } = useFieldErrors(signIn.error);
 
   const submit = (e: FormEvent) => {
@@ -44,7 +45,7 @@ export function SignIn({ redirect }: { redirect?: string }) {
     const problems = validateSignIn({ email, password });
     setLocal(problems);
     if (Object.keys(problems).length > 0) return;
-    signIn.mutate({ email: email.trim(), password }, { onSuccess: () => after(redirect) });
+    signIn.mutate({ email: email.trim(), password, rememberMe }, { onSuccess: () => after(redirect) });
   };
 
   return (
@@ -86,6 +87,21 @@ export function SignIn({ redirect }: { redirect?: string }) {
             />
           )}
         </Field>
+        {/* Both of these now have real behaviour behind them (ADR-066 §2.4, §2.5). */}
+        <div className="flex items-center justify-between gap-5">
+          <label className="flex cursor-pointer items-center gap-4 text-body text-secondary">
+            <input
+              type="checkbox"
+              className="wk-auth-checkbox"
+              checked={rememberMe}
+              onChange={(e) => setRememberMe(e.target.checked)}
+            />
+            {t("auth.signIn.remember")}
+          </label>
+          <Link to="/forgot-password" className={linkClass}>
+            {t("auth.signIn.forgot")}
+          </Link>
+        </div>
         <Button type="submit" variant="primary" size="large" className="wk-auth-cta" disabled={signIn.isPending}>
           {signIn.isPending ? t("auth.signIn.pending") : t("auth.signIn.submit")}
         </Button>

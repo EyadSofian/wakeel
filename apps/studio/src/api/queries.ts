@@ -56,7 +56,8 @@ const acceptSession = (qc: QueryClient, s: SessionResponse) => {
 export function useSignIn() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: { email: string; password: string }) => api<SessionResponse>("POST", "/v1/auth/sign-in", body),
+    mutationFn: (body: { email: string; password: string; rememberMe: boolean }) =>
+      api<SessionResponse>("POST", "/v1/auth/sign-in", body),
     onSuccess: (s) => acceptSession(qc, s),
   });
 }
@@ -79,6 +80,34 @@ export function useSignOut() {
       qc.clear();
       qc.setQueryData(keys.session, null);
     },
+  });
+}
+
+/** Asks for a reset link. Resolves the same way whether or not the address has an account. */
+export function useForgotPassword() {
+  return useMutation({
+    mutationFn: (body: { email: string }) => api<void>("POST", "/v1/auth/password/forgot", body),
+  });
+}
+
+/** Finishes a reset with the token from the emailed link. */
+export function useResetPassword() {
+  return useMutation({
+    mutationFn: (body: { token: string; password: string }) => api<void>("POST", "/v1/auth/password/reset", body),
+  });
+}
+
+/** Sends or resends the verification link for the signed-in account. */
+export function useSendVerification() {
+  return useMutation({ mutationFn: () => api<void>("POST", "/v1/auth/email/send-verification") });
+}
+
+/** Confirms an address from the emailed link. */
+export function useVerifyEmail() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { token: string }) => api<void>("POST", "/v1/auth/email/verify", body),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: keys.session }),
   });
 }
 

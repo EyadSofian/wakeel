@@ -1,5 +1,5 @@
 /** api service entry: load config, check dependencies, listen, shut down cleanly. */
-import { createAuthService } from "@wakeel/auth";
+import { createAuthService, createEmailService } from "@wakeel/auth";
 import { egressSender } from "@wakeel/bridge";
 import {
   API_LIMITS,
@@ -8,6 +8,7 @@ import {
   commonEnv,
   databaseEnv,
   egressClientEnv,
+  emailEnv,
   loadConfigOrExit,
   masterKeyEnv,
   objectStoreEnv,
@@ -28,6 +29,7 @@ const config = loadConfigOrExit({
   ...redisEnv,
   ...apiEnv,
   ...authEnv,
+  ...emailEnv,
   // testWebhook signs and sends through egress (ADR-029 §4).
   ...egressClientEnv,
   ...masterKeyEnv,
@@ -53,9 +55,23 @@ if (config) {
     process.exit(1);
   }
 
+  // Verification and password reset need a provider. Without one the service reports itself not
+  // ready and those two flows fail with email_not_configured; the api still starts.
+  const email = createEmailService({
+    resendApiKey: config.resendApiKey?.reveal(),
+    from: config.emailFrom,
+    replyTo: config.emailReplyTo,
+  });
+  const emailReadiness = email.readiness();
+  logger.info(
+    { transport: emailReadiness.transport, ready: emailReadiness.ready },
+    emailReadiness.ready ? "transactional email ready" : "transactional email not configured",
+  );
+
   const auth = createAuthService({
     db,
     redis,
+    email,
     secret: config.authSecret.reveal(),
     baseUrl: config.apiPublicUrl,
     studioOrigin: config.studioOrigin,

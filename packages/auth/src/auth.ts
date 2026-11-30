@@ -1,11 +1,13 @@
 import { timingSafeEqual } from "node:crypto";
 import { AppError, type AuthUser, newId, type SignInRequest, type SignUpRequest } from "@wakeel/contracts";
-import { accounts, type Database, sessions, users, verifications } from "@wakeel/db";
+import { accounts, type Database, deleteSessionsForUser, sessions, users, verifications } from "@wakeel/db";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError } from "better-auth/api";
 import type { Redis } from "ioredis";
 import { csrfTokenFor } from "./csrf";
+import { emailLocale, passwordResetEmail, verificationEmail } from "./email/templates";
+import type { EmailReadiness, EmailService } from "./email/transport";
 import { createSignInLimiter } from "./rate-limit";
 
 /**
@@ -43,6 +45,21 @@ export interface AuthService {
   getSession(ctx: RequestContext): Promise<AuthResult<SessionView | undefined>>;
   /** Checks an `X-CSRF-Token` value against the session. */
   verifyCsrf(session: SessionView, presented: string | undefined): boolean;
+  /**
+   * Starts a password reset. Always resolves, whether or not the address has an account, so the
+   * caller cannot learn which addresses are registered (ADR-066 §2.4).
+   */
+  requestPasswordReset(email: string, ctx: RequestContext): Promise<void>;
+  /** Finishes a reset. An expired, unknown or already-used token is `reset_link_invalid`. */
+  resetPassword(token: string, password: string, ctx: RequestContext): Promise<void>;
+  /** Sends (or resends) a verification link to the signed-in user's address. */
+  sendVerificationEmail(ctx: RequestContext): Promise<void>;
+  /** Confirms an address. An expired or already-used token is `verification_link_invalid`. */
+  verifyEmail(token: string, ctx: RequestContext): Promise<void>;
+  /** Ends every other session for the signed-in user; the current one survives. */
+  revokeOtherSessions(ctx: RequestContext): Promise<void>;
+  /** Whether this deployment can send mail at all, for the readiness endpoint. */
+  emailReadiness(): EmailReadiness;
 }
 
 export interface AuthOptions {
@@ -56,6 +73,39 @@ export interface AuthOptions {
   studioOrigin: string;
   /** `limits.signInFailuresPerMinute`. */
   signInFailuresPerMinute: number;
+  /**
+   * Sends verification and password-reset mail. A deployment without a provider passes an
+   * unconfigured service, and those two flows then fail with `email_not_configured` instead of
+   * appearing to work (ADR-066 WP4).
+   */
+  email: EmailService;
+}
+
+/** How long a verification or reset link stays usable. One hour, and each link works once. */
+const LINK_TTL_SECONDS = 3600;
+
+/**
+ * Rewrites better-auth's own link to point at the Studio.
+ *
+ * better-auth builds `{baseURL}/reset-password/{token}` against its router, and this application
+ * never mounts that router: `auth.api.*` is called directly so the public surface stays the
+ * hand-written one. The person must land on a Studio page that collects the new password, so the
+ * token is lifted out and re-attached to a Studio route, which then calls our own endpoint.
+ *
+ * Throws rather than guessing if the token cannot be found, because a reset email with no usable
+ * token is worse than no email: the person would ask for another and get the same thing.
+ */
+export function studioLink(studioOrigin: string, path: string, generated: string): string {
+  const parsed = new URL(generated);
+  const fromQuery = parsed.searchParams.get("token");
+  const fromPath = parsed.pathname.split("/").filter(Boolean).at(-1);
+  const token = fromQuery ?? fromPath;
+  if (token === undefined || token === "" || token === "reset-password" || token === "verify-email") {
+    throw new Error("Could not find the token in the generated link.");
+  }
+  const link = new URL(path, studioOrigin);
+  link.searchParams.set("token", token);
+  return link.toString();
 }
 
 const SESSION_DAYS = 7;
@@ -86,6 +136,46 @@ export function createAuthService(options: AuthOptions): AuthService {
       requireEmailVerification: false,
       minPasswordLength: 8,
       maxPasswordLength: 128,
+      resetPasswordTokenExpiresIn: LINK_TTL_SECONDS,
+      /**
+       * better-auth builds the link and answers the caller identically whether or not the address
+       * exists, so this never reveals whether an account is there. The reply is already sent by
+       * the time we get here.
+       */
+      sendResetPassword: async ({ user, url }) => {
+        await options.email.send(
+          passwordResetEmail({
+            to: user.email,
+            name: user.name,
+            url: studioLink(options.studioOrigin, "/reset-password", url),
+            locale: emailLocale((user as { locale?: string }).locale),
+          }),
+        );
+      },
+      /**
+       * Every live session for that account is deleted, so one stolen before the reset cannot
+       * outlive the password it was taken with. better-auth does not do this itself, and there is
+       * no session on this request to act through — a reset happens while signed out — so the rows
+       * go directly. Sessions are platform-level, not workspace-scoped, so no tenant context
+       * applies.
+       */
+      onPasswordReset: async ({ user }) => {
+        await deleteSessionsForUser(options.db.platform, user.id);
+      },
+    },
+    emailVerification: {
+      expiresIn: LINK_TTL_SECONDS,
+      autoSignInAfterVerification: false,
+      sendVerificationEmail: async ({ user, url }) => {
+        await options.email.send(
+          verificationEmail({
+            to: user.email,
+            name: user.name,
+            url: studioLink(options.studioOrigin, "/verify-email", url),
+            locale: emailLocale((user as { locale?: string }).locale),
+          }),
+        );
+      },
     },
     session: { expiresIn: SESSION_DAYS * DAY_SECONDS, updateAge: DAY_SECONDS },
     trustedOrigins: [options.studioOrigin],
@@ -161,7 +251,9 @@ export function createAuthService(options: AuthOptions): AuthService {
       await limiter.check(input.email);
       try {
         const { headers } = await auth.api.signInEmail({
-          body: { email: input.email, password: input.password, rememberMe: true },
+          // `rememberMe: false` makes better-auth issue a browser-session cookie with no Expires,
+          // so closing the browser ends it. The row's own expiry is unchanged either way.
+          body: { email: input.email, password: input.password, rememberMe: input.rememberMe },
           headers: forward(ctx),
           returnHeaders: true,
         });
@@ -175,6 +267,55 @@ export function createAuthService(options: AuthOptions): AuthService {
         throw mapped;
       }
     },
+
+    async requestPasswordReset(email, ctx) {
+      // better-auth answers identically for a known and an unknown address, and sends the mail in
+      // the background. Any failure below is swallowed for the same reason: a caller must not be
+      // able to tell a registered address from an unregistered one by timing or by an error.
+      try {
+        await auth.api.requestPasswordReset({
+          body: { email, redirectTo: options.studioOrigin },
+          headers: forward(ctx),
+        });
+      } catch {
+        // Deliberately silent. Delivery problems surface in the email service's own logs.
+      }
+    },
+
+    async resetPassword(token, password, ctx) {
+      try {
+        await auth.api.resetPassword({ body: { token, newPassword: password }, headers: forward(ctx) });
+      } catch (e) {
+        const mapped = mapError(e);
+        if (mapped instanceof AppError && mapped.code === "validation_failed") throw mapped;
+        throw new AppError("reset_link_invalid");
+      }
+    },
+
+    async sendVerificationEmail(ctx) {
+      const { value: session } = await this.getSession(ctx);
+      if (!session) throw new AppError("unauthenticated");
+      await auth.api.sendVerificationEmail({
+        body: { email: session.user.email, callbackURL: options.studioOrigin },
+        headers: forward(ctx),
+      });
+    },
+
+    async verifyEmail(token, ctx) {
+      try {
+        await auth.api.verifyEmail({ query: { token }, headers: forward(ctx) });
+      } catch {
+        throw new AppError("verification_link_invalid");
+      }
+    },
+
+    async revokeOtherSessions(ctx) {
+      const { value: session } = await this.getSession(ctx);
+      if (!session) throw new AppError("unauthenticated");
+      await auth.api.revokeOtherSessions({ headers: forward(ctx) });
+    },
+
+    emailReadiness: () => options.email.readiness(),
 
     async signOut(ctx) {
       try {

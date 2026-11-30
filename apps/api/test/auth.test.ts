@@ -1,5 +1,5 @@
 import { RedisContainer, type StartedRedisContainer } from "@testcontainers/redis";
-import { createAuthService } from "@wakeel/auth";
+import { createAuthService, memoryEmail } from "@wakeel/auth";
 import { API_LIMITS as limits } from "@wakeel/config";
 import { createDatabase, type Database, memoryObjectStore } from "@wakeel/db";
 import { type StartedTestDatabase, startTestDatabase, superuserQuery } from "@wakeel/db/testing";
@@ -20,6 +20,7 @@ const SECRET = "test-only-auth-secret-0123456789abcdef";
 let pgc: StartedTestDatabase;
 let redisContainer: StartedRedisContainer;
 let db: Database;
+let email: ReturnType<typeof memoryEmail>;
 let redis: Redis;
 let app: App;
 
@@ -27,9 +28,11 @@ beforeAll(async () => {
   [pgc, redisContainer] = await Promise.all([startTestDatabase(), new RedisContainer(REDIS_IMAGE).start()]);
   db = createDatabase({ url: pgc.urls.rw });
   redis = new Redis(redisContainer.getConnectionUrl(), { maxRetriesPerRequest: 1 });
+  email = memoryEmail();
   const service = createAuthService({
     db,
     redis,
+    email,
     secret: SECRET,
     baseUrl: "https://api.wakeel.test",
     studioOrigin: STUDIO,

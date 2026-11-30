@@ -13,7 +13,9 @@ import { z } from "zod";
 import { useSession, useWorkspaces } from "./api/queries";
 import { AcceptInvite } from "./routes/auth/AcceptInvite";
 import { NewWorkspace } from "./routes/auth/NewWorkspace";
+import { ForgotPassword, ResetPassword } from "./routes/auth/PasswordRecovery";
 import { SignIn, SignUp } from "./routes/auth/SignIn";
+import { VerifyEmail } from "./routes/auth/VerifyEmail";
 import type { ConnectionTab } from "./routes/connections/ConnectionDetail";
 import { AppShell } from "./shell/AppShell";
 import { RequireSession } from "./shell/RequireSession";
@@ -99,6 +101,34 @@ const signUpRoute = createRoute({
   component: function SignUpRoute() {
     const { redirect: to } = signUpRoute.useSearch();
     return <SignUp {...(to === undefined ? {} : { redirect: to })} />;
+  },
+});
+
+const tokenSearch = z.object({ token: z.string().max(512).optional() });
+
+const forgotPasswordRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/forgot-password",
+  component: ForgotPassword,
+});
+
+const resetPasswordRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/reset-password",
+  validateSearch: tokenSearch,
+  component: function ResetPasswordRoute() {
+    const { token } = resetPasswordRoute.useSearch();
+    return <ResetPassword token={token} />;
+  },
+});
+
+const verifyEmailRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/verify-email",
+  validateSearch: tokenSearch,
+  component: function VerifyEmailRoute() {
+    const { token } = verifyEmailRoute.useSearch();
+    return <VerifyEmail token={token} />;
   },
 });
 
@@ -343,6 +373,9 @@ export const router = createRouter({
     indexRoute,
     signInRoute,
     signUpRoute,
+    forgotPasswordRoute,
+    resetPasswordRoute,
+    verifyEmailRoute,
     newWorkspaceRoute,
     inviteRoute,
     workspaceRoute.addChildren([

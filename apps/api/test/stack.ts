@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { RedisContainer, type StartedRedisContainer } from "@testcontainers/redis";
-import { createAuthService } from "@wakeel/auth";
+import { createAuthService, memoryEmail } from "@wakeel/auth";
 import type { SendResult, WebhookRequest } from "@wakeel/bridge";
 import { API_LIMITS } from "@wakeel/config";
 import { createDatabase, type Database, type Keyring, memoryObjectStore } from "@wakeel/db";
@@ -34,6 +34,8 @@ export interface Stack {
   keyring: Keyring;
   /** The in-memory object store uploads are presigned against. */
   objectStore: ReturnType<typeof memoryObjectStore>;
+  /** Every message the account lifecycle tried to send. Nothing leaves the process. */
+  email: ReturnType<typeof memoryEmail>;
   stop(): Promise<void>;
 }
 
@@ -51,7 +53,9 @@ export async function startStack(
   ]);
   const db = createDatabase({ url: pg.urls.rw });
   const redis = new Redis(redisContainer.getConnectionUrl(), { maxRetriesPerRequest: 1 });
+  const email = memoryEmail();
   const auth = createAuthService({
+    email,
     db,
     redis,
     secret: "test-only-auth-secret-0123456789abcdef",
@@ -117,6 +121,7 @@ export async function startStack(
     webhook,
     keyring,
     objectStore,
+    email,
     async stop() {
       await app.close();
       await Promise.allSettled([db.close(), redis.quit(), publisher?.quit(), subscriber?.quit()]);
