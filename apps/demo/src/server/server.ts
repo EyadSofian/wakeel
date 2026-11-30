@@ -134,6 +134,9 @@ export function createDemoServer(deps: DemoDeps): Server {
         return res.end();
       }
       if (req.method === "POST" && rest === "/api/messages") return await onMessage(deps, req, res);
+      const turn = /^\/api\/turns\/([^/]+)$/u.exec(rest);
+      if (req.method === "GET" && turn)
+        return await onTurn(deps, req, res, turn[1] ?? "", url.searchParams.get("conversation"));
       if (req.method !== "GET" && req.method !== "HEAD") return send(res, 404);
       if (rest === "/" || rest === "/index.html") return await serveIndex(deps, res);
       if (rest.startsWith("/assets/")) return await serveAsset(deps, res, rest);
@@ -248,6 +251,44 @@ async function onMessage(deps: DemoDeps, req: IncomingMessage, res: ServerRespon
 
   if (!completed && turnId && !gone) await followTurn(deps, res, turnId, seen, () => gone);
   res.end();
+}
+
+const TurnIdParam = z.string().regex(/^turn_[0-9a-hjkmnp-tv-z]{26}$/u);
+/** Polls are cheap and come every two seconds while a phone catches up; they have their own limit. */
+const POLLS_PER_MINUTE = 90;
+const polls = new Map<string, { minute: number; count: number }>();
+
+/**
+ * `GET /try/<token>/api/turns/<turnId>?conversation=<id>`: a turn the page lost its stream for. The
+ * Bridge key can read any turn of the bot's connection, so the answer is given only when every stored
+ * event belongs to the visitor's own conversation; anything else is a bare 404.
+ */
+async function onTurn(
+  deps: DemoDeps,
+  req: IncomingMessage,
+  res: ServerResponse,
+  turnId: string,
+  conversation: string | null,
+): Promise<void> {
+  if (!TurnIdParam.safeParse(turnId).success || !LocalId.safeParse(conversation).success) return send(res, 404);
+  const address = visitorAddress(req);
+  const minute = Math.floor(Date.now() / 60_000);
+  const window = polls.get(address);
+  const count = window && window.minute === minute ? window.count + 1 : 1;
+  polls.set(address, { minute, count });
+  if (polls.size > 10_000) for (const [k, v] of polls) if (v.minute !== minute) polls.delete(k);
+  if (count > POLLS_PER_MINUTE) return problem(res, "rate_limited", { retryAfter: 60 });
+  const reply = await deps.fetch(`${deps.config.apiUrl}/v1/bridge/turns/${encodeURIComponent(turnId)}`, {
+    headers: { authorization: `Bearer ${deps.config.bridgeKey}`, accept: "application/json" },
+  });
+  if (!reply.ok) return send(res, 404);
+  const body = (await reply.json()) as { status?: unknown; events?: unknown };
+  const events = Array.isArray(body.events) ? body.events : [];
+  const mine = events.every(
+    (e) => (e as { conversation?: { externalId?: unknown } })?.conversation?.externalId === conversation,
+  );
+  if (!mine) return send(res, 404);
+  send(res, 200, JSON.stringify({ status: String(body.status ?? "running"), events }), "application/json");
 }
 
 /** Polls a turn the Bridge stopped streaming and writes its unsent events, until it ends or the limit passes. */

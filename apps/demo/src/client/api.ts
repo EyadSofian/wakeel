@@ -52,3 +52,45 @@ export async function sendMessage(
     }
   }
 }
+
+/**
+ * Follows a turn whose stream dropped (a phone switching apps or networks) until it ends: asks the
+ * server for the turn every two seconds and hands over its events, which the transcript dedupes by id.
+ * True when the turn ended; false on the time limit or when the server will not show the turn.
+ */
+export async function followTurn(
+  ids: { conversationId: string },
+  turnId: string,
+  onEvent: (event: BridgeEvent) => void,
+  options: {
+    fetchFn?: typeof fetch;
+    sleep?: (ms: number) => Promise<void>;
+    now?: () => number;
+    maxMs?: number;
+  } = {},
+): Promise<boolean> {
+  const fetchFn = options.fetchFn ?? fetch;
+  const sleep = options.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const now = options.now ?? Date.now;
+  const until = now() + (options.maxMs ?? 180_000);
+  const url = `api/turns/${encodeURIComponent(turnId)}?conversation=${encodeURIComponent(ids.conversationId)}`;
+  while (now() < until) {
+    let res: Response | undefined;
+    try {
+      res = await fetchFn(url, { headers: { accept: "application/json" } });
+    } catch {
+      // Offline for a moment: try again on the next tick.
+    }
+    if (res?.status === 404) return false;
+    if (res?.ok) {
+      const body = (await res.json().catch(() => undefined)) as { status?: unknown; events?: unknown } | undefined;
+      for (const raw of Array.isArray(body?.events) ? body.events : []) {
+        const event = BridgeEvent.safeParse(raw);
+        if (event.success) onEvent(event.data);
+      }
+      if (body?.status && body.status !== "running") return true;
+    }
+    await sleep(2_000);
+  }
+  return false;
+}
