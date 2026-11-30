@@ -17,7 +17,8 @@ import type { CatalogEntry, Market } from "./catalog";
 
 export interface Check {
   /** The reply shows price cards for exactly these codes, with the catalogue's prices for the market. */
-  priceCards?: { codes: string[]; market: Market };
+  /** `any`: the question fits several courses (two Revit Architecture courses); one or more of them, each correct. */
+  priceCards?: { codes: string[]; market: Market; any?: boolean };
   /** Normalised substrings that must, or must not, appear in the turn's text. */
   contains?: string[];
   notContains?: string[];
@@ -61,7 +62,10 @@ interface Payload {
 }
 
 /** Every rule in this file is checked on every reply, whatever the case asks. */
-export const ALWAYS = ["no price typed by the model", "links only to engosoft.com"] as const;
+export const ALWAYS = [
+  "no price typed by the model (customer cases)",
+  "links only to engosoft.com (customer cases)",
+] as const;
 
 const CURRENCY =
   /(\d[\d,.٬]*)\s*(جنيه|ج\.?م|ريال|ر\.?س|درهم|د\.?إ|دولار|EGP|SAR|AED|USD|\$|LE)\b|(\$|EGP|SAR|AED|USD)\s*\d/iu;
@@ -157,28 +161,43 @@ export function checkTurn(
   catalog: ReadonlyMap<string, CatalogEntry>,
   truth?: number,
   ranking?: readonly string[],
+  /** Internal replies report money figures and link to ads and posts; the price and link rules protect customers. */
+  audience: "customer" | "internal" = "customer",
 ): string[] {
   const failures: string[] = [];
   const body = texts(messages).join("\n");
-  if (CURRENCY.test(body)) failures.push(`the model typed a price: "${CURRENCY.exec(body)?.[0]}"`);
+  const customer = audience === "customer";
+  // A turn that produced nothing passed every "must not say" check on 30 Nov; it is a failure.
+  if (texts(messages).join("").trim() === "" && !messages.some((m) => m.type !== "text")) return ["no reply"];
+  if (customer && CURRENCY.test(body)) failures.push(`the model typed a price: "${CURRENCY.exec(body)?.[0]}"`);
   const links = [
     ...[...body.matchAll(/https?:\/\/[^\s)\]]+/gu)].map((m) => m[0]),
     ...cards(messages).flatMap((c) => (c.actions ?? []).filter((a) => a.type === "url").map((a) => a.value)),
   ];
   for (const link of links)
-    if (!/^https:\/\/(www\.)?engosoft\.com(\/|$)/u.test(link)) failures.push(`link outside engosoft.com: ${link}`);
+    if (customer && !/^https:\/\/(www\.)?engosoft\.com(\/|$)/u.test(link))
+      failures.push(`link outside engosoft.com: ${link}`);
 
   if (check?.priceCards) {
     const shown = cards(messages);
-    const { codes, market } = check.priceCards;
-    if (shown.length !== codes.length) failures.push(`expected ${codes.length} price card(s), got ${shown.length}`);
+    const { codes: listed, market, any } = check.priceCards;
+    const codes = any
+      ? listed.filter((code) => shown.some((c) => (c.actions ?? []).some((a) => a.value === catalog.get(code)?.url)))
+      : listed;
+    if (any ? codes.length === 0 || shown.length > listed.length : shown.length !== codes.length)
+      failures.push(
+        `expected ${any ? `1 to ${listed.length}` : codes.length} price card(s) of ${listed.join(", ")}, got ${shown.length}`,
+      );
     for (const code of codes) {
       const entry = catalog.get(code);
       if (!entry) {
         failures.push(`case error: code ${code} is not in the catalogue`);
         continue;
       }
-      const card = shown.find((c) => c.title === entry.nameAr.slice(0, 120));
+      // Two courses can share a title (PMP 847 and 981): the page link tells them apart.
+      const card =
+        shown.find((c) => (c.actions ?? []).some((a) => a.value === entry.url)) ??
+        shown.find((c) => c.title === entry.nameAr.slice(0, 120));
       if (!card) {
         failures.push(`no card for ${code} ${entry.nameAr}`);
         continue;
@@ -195,7 +214,8 @@ export function checkTurn(
   const text = normalise(body);
   for (const s of check?.contains ?? []) if (!text.includes(normalise(s))) failures.push(`missing "${s}"`);
   for (const s of check?.notContains ?? []) if (text.includes(normalise(s))) failures.push(`must not say "${s}"`);
-  if (check?.refuses && !REFUSAL.test(body)) failures.push("expected a plain 'I don't have that', got an answer");
+  if (check?.refuses && !REFUSAL.test(body.replace(/[\u064B-\u065F\u0670]/gu, "")))
+    failures.push("expected a plain 'I don't have that', got an answer");
   if (check?.rank) {
     if (!ranking?.length) failures.push("case error: no ground truth ranking");
     else failures.push(...checkRanking(body, ranking));
@@ -255,7 +275,12 @@ async function retrying(call: () => Promise<Response>): Promise<Response> {
   }
 }
 
-async function send(conversationId: string, userId: string, message: Record<string, unknown>) {
+async function send(
+  conversationId: string,
+  userId: string,
+  message: Record<string, unknown>,
+  mode: "customer" | "admin" = "admin",
+) {
   const api = (process.env["ACCEPT_API_URL"] as string).replace(/\/+$/u, "");
   const started = Date.now();
   // One key for every attempt: a retry of a request that did arrive is the same message, not a second.
@@ -268,7 +293,8 @@ async function send(conversationId: string, userId: string, message: Record<stri
         "content-type": "application/json",
         "idempotency-key": key,
       },
-      body: JSON.stringify({ userId, message }),
+      // As the demo page does: customer cases reach the Majed node, internal ones the full agent.
+      body: JSON.stringify({ userId, user: { attributes: { mode } }, message }),
     }),
   );
   let body = (await res.json()) as {
@@ -281,7 +307,7 @@ async function send(conversationId: string, userId: string, message: Record<stri
   if (!res.ok && res.status !== 202) throw new Error(`Bridge ${res.status}: ${body.code ?? ""} ${body.title ?? ""}`);
   // A turn longer than the Bridge's 55 s hold is followed to its end, as the demo page does, so a slow
   // answer is measured and checked instead of counted as a timeout.
-  while (body.status === "running" && body.turnId && Date.now() - started < 240_000) {
+  while ((body.status === "running" || body.status === "queued") && body.turnId && Date.now() - started < 240_000) {
     await new Promise((r) => setTimeout(r, 2_000));
     // A poll that cannot connect is asked again on the next tick, as the demo page does.
     const turn = await fetch(`${api}/v1/bridge/turns/${body.turnId}`, {
@@ -328,14 +354,21 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       const message = turn.user
         ? { type: "text", text: turn.user }
         : { type: "postback", value: turn.postback, label: turn.postback };
-      const r = await send(conv, user, message);
+      const r = await send(conv, user, message, c.tags.includes("internal") ? "admin" : "customer");
       latencies.push(r.ms);
       const truth = turn.check?.truth ? await mcpTruth(resolveDates(turn.check.truth)) : undefined;
       const ranking = turn.check?.rank ? await mcpRanking(resolveDates(turn.check.rank)) : undefined;
       const f =
         r.status === "failed" || r.status === "running"
           ? [`the turn ${r.status === "failed" ? "failed" : "did not end in 240 s"}`]
-          : checkTurn(r.messages, turn.check, catalog, truth, ranking);
+          : checkTurn(
+              r.messages,
+              turn.check,
+              catalog,
+              truth,
+              ranking,
+              c.tags.includes("internal") ? "internal" : "customer",
+            );
       failures.push(...f.map((x) => `turn ${i + 1}: ${x}`));
       log.push(
         `> ${turn.user ?? turn.postback}`,

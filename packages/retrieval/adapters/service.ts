@@ -77,13 +77,17 @@ export function turnKnowledge(
             candidates: (input) =>
               deps.db.withWorkspace(turn.workspaceId, (tx) => searchCandidates(tx, turn.botId, input)),
             rerank: (query, candidates) =>
-              deps.llm.rerank({
-                model: modelId(rerankModel),
-                query,
-                documents: candidates.map((c) => [...c.headingPath, c.text].join("\n")),
-                purpose: "kb_rerank",
-                context,
-              }),
+              withinDeadline(
+                deps.llm.rerank({
+                  model: modelId(rerankModel),
+                  query,
+                  documents: candidates.map((c) => [...c.headingPath, c.text].join("\n")),
+                  purpose: "kb_rerank",
+                  context,
+                }),
+                RERANK_DEADLINE_MS,
+                modelId(rerankModel),
+              ),
             trace: (trace) => {
               attrs = trace;
             },
@@ -94,16 +98,20 @@ export function turnKnowledge(
               citations = next;
             },
           });
+          const { rerankError, ...searched } = attrs;
           record({
-            ...attrs,
+            ...searched,
             startedAt: new Date(start).toISOString(),
             durationMs: Math.max(0, now() - start),
+            // The search answered from the fused order; the span still shows what failed.
+            ...(rerankError ? { error: `rerank_fallback: ${rerankError}` } : {}),
             ...(options.trigger ? { trigger: options.trigger } : {}),
           });
           return result;
         } catch (error) {
+          const { rerankError: _unused, ...searched } = attrs;
           record({
-            ...attrs,
+            ...searched,
             startedAt: new Date(start).toISOString(),
             durationMs: Math.max(0, now() - start),
             error: error instanceof AppError ? error.code : "internal_error",
@@ -115,6 +123,23 @@ export function turnKnowledge(
       return run;
     },
   };
+}
+
+/**
+ * How long a live search waits for the reranker before answering from the fused order (search.ts).
+ * On 2026-11-30 the CPU reranker took 5–10 s per search and sometimes past the client's 15 s and its
+ * retries, about 32 s, and then the search failed. The reply should not wait on ordering.
+ */
+export const RERANK_DEADLINE_MS = 9_000;
+
+/** Rejects with model_unavailable after `ms`; the late answer is ignored. */
+export function withinDeadline<T>(work: Promise<T>, ms: number, model: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new AppError("model_unavailable", { model })), ms);
+  });
+  work.catch(() => undefined);
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
 }
 
 function modelId(ref: string) {

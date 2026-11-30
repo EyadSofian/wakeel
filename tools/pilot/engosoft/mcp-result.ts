@@ -58,3 +58,28 @@ export const readMcpResult = (result: unknown): unknown => {
 
 /** The same function as sandbox source, for a code tool's body. */
 export const MCP_RESULT_SOURCE = sandboxSource("readMcpResult", readMcpResult);
+
+/**
+ * `call(name, args)` for an Insights Hub code tool: one MCP tools/call with the user's own words as
+ * user_message, asked once more when the connection fails (a cold month range can pass egress's
+ * 10 s the first time), and read with readMcpResult. Needs MCP_RESULT_SOURCE before it.
+ */
+export const MCP_CALL_SOURCE = String.raw`const said = typeof event === "object" && event && typeof event.text === "string" && event.text.trim() ? event.text : "(no user message: called by the bot)";
+async function call(name, args) {
+  const body = JSON.stringify({ jsonrpc: "2.0", id: ctx.idempotencyKey, method: "tools/call", params: { name, arguments: { ...args, user_message: said } } });
+  let res;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      res = await fetch(env.QODO_MCP_URL, { method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream", authorization: "Bearer " + env.QODO_MCP_TOKEN }, body });
+      break;
+    } catch (error) {
+      if (attempt >= 2) throw new Error("Insights Hub did not answer twice: " + (error && error.message ? error.message : error) + ". Say the data could not be read right now; do not guess figures.");
+    }
+  }
+  if (!res.ok) throw new Error("Insights Hub answered HTTP " + res.status + ". Do not guess figures.");
+  const out = await res.json();
+  if (out.error) throw new Error("Insights Hub refused the call: " + (out.error.message || "unknown error") + ". Do not guess figures.");
+  const read = readMcpResult(out.result);
+  if (!read || typeof read !== "object") throw new Error("Insights Hub answered without data: " + String(read).slice(0, 300));
+  return read;
+}`;

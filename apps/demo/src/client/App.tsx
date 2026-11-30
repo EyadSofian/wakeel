@@ -18,14 +18,19 @@ import {
   ArrowUpLeft,
   Bot,
   ChartColumn,
+  Check,
   CircleAlert,
+  Copy,
   Headset,
   type LucideIcon,
   Megaphone,
+  Reply,
   RotateCcw,
   Scale,
   SquarePen,
   Tag,
+  UserRound,
+  X,
 } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { DemoProblem, followTurn, type Outgoing, sendMessage } from "./api";
@@ -34,12 +39,24 @@ import { clearHistory, loadHistory, saveHistory } from "./history";
 
 const STORAGE_KEY = "wakeel-demo-ids";
 /** Starters on the welcome screen: one per thing the bot does (prices, courses, figures, marketing). */
-const SUGGESTIONS: readonly { text: string; icon: LucideIcon }[] = [
-  { text: "بكام كورس البريمافيرا؟ أنا من مصر", icon: Tag },
-  { text: "قارن لي بين كورس Revit وكورس AutoCAD", icon: Scale },
-  { text: "كام lead جالنا امبارح؟", icon: ChartColumn },
-  { text: "إيه أكتر البوستات تفاعلاً الشهر ده؟", icon: Megaphone },
-];
+/** Who the visitor talks as (server: DemoMode). Customers meet Majed; the team gets the full agent. */
+type Mode = "customer" | "admin";
+const MAJED = "ماجد";
+const SUGGESTIONS: Record<Mode, readonly { text: string; icon: LucideIcon }[]> = {
+  customer: [
+    { text: "بكام كورس البريمافيرا؟ أنا من مصر", icon: Tag },
+    { text: "قارن لي بين كورس Revit وكورس AutoCAD", icon: Scale },
+    { text: "أنا مهندس كهرباء حديث التخرج، أبدأ بإيه؟", icon: UserRound },
+  ],
+  admin: [
+    { text: "جبنا كام إيراد وصرفنا كام امبارح؟", icon: ChartColumn },
+    { text: "إيه الإعلانات الشغالة؟ وابعتلي الكريتيف", icon: Megaphone },
+    { text: "رتّبلي السيلز حسب التحصيل الشهر ده", icon: Scale },
+  ],
+};
+/** How a reply to an earlier message reaches the bot; both agents are told to read it this way. */
+const quoteFor = (quoted: string, text: string) => `↩️ ردًا على: «${quoted}»\n\n${text}`;
+const QUOTE_CHARS = 280;
 /** The platform's own name under the message box (brand identity, ADR-054). */
 const POWERED_BY = "يعمل بواسطة وكيلك";
 const SLOW_TURN = {
@@ -56,7 +73,7 @@ const TURN_FAILED = {
   fix: "أعد المحاولة بعد لحظات. إذا تكرر ذلك، ابدأ محادثة جديدة.",
 };
 
-type Ids = { conversationId: string; userId: string };
+type Ids = { conversationId: string; userId: string; mode?: Mode };
 
 const freshId = () => `demo_${crypto.randomUUID().replaceAll("-", "")}`;
 
@@ -68,15 +85,35 @@ function storage(): Storage | undefined {
   }
 }
 
+/** A link may name the mode (?mode=customer sends a customer straight to Majed, without the choice). */
+function linkMode(): Mode | undefined {
+  try {
+    const mode = new URLSearchParams(window.location.search).get("mode");
+    return mode === "customer" || mode === "admin" ? mode : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Ids survive a reload so the conversation continues; storage may be blocked, then they are per tab. */
 function loadIds(): Ids {
+  const linked = linkMode();
   try {
     const saved = JSON.parse(storage()?.getItem(STORAGE_KEY) ?? "null") as Ids | null;
-    if (saved?.conversationId?.startsWith("demo_") && saved.userId?.startsWith("demo_")) return saved;
+    if (
+      saved?.conversationId?.startsWith("demo_") &&
+      saved.userId?.startsWith("demo_") &&
+      (linked === undefined || saved.mode === linked)
+    )
+      return {
+        conversationId: saved.conversationId,
+        userId: saved.userId,
+        ...(saved.mode === "customer" || saved.mode === "admin" ? { mode: saved.mode } : {}),
+      };
   } catch {
     // Private windows and blocked storage fall through to new ids.
   }
-  return saveIds({ conversationId: freshId(), userId: freshId() });
+  return saveIds({ conversationId: freshId(), userId: freshId(), ...(linked ? { mode: linked } : {}) });
 }
 
 function saveIds(ids: Ids): Ids {
@@ -154,9 +191,26 @@ export function App({ title }: { title: string }) {
     if (busy.current) return;
     clearHistory(storage());
     last.current = undefined;
-    setIds(saveIds({ conversationId: freshId(), userId: freshId() }));
+    setIds(saveIds({ conversationId: freshId(), userId: freshId(), ...(ids.mode ? { mode: ids.mode } : {}) }));
     setTranscript(emptyTranscript());
+    setReplyTo(undefined);
   };
+  /** A new conversation in the chosen mode; `undefined` goes back to the choice. */
+  const chooseMode = (mode: Mode | undefined) => {
+    if (busy.current) return;
+    clearHistory(storage());
+    last.current = undefined;
+    setIds(saveIds({ conversationId: freshId(), userId: freshId(), ...(mode ? { mode } : {}) }));
+    setTranscript(emptyTranscript());
+    setReplyTo(undefined);
+  };
+  const [replyTo, setReplyTo] = useState<string | undefined>(undefined);
+  const sendText = (text: string) => {
+    const quoted = replyTo;
+    setReplyTo(undefined);
+    void run({ type: "text", text: quoted ? quoteFor(quoted, text) : text });
+  };
+  const shownTitle = ids.mode === "customer" ? MAJED : title;
   const retry = last.current ? () => void run(last.current as Outgoing, false) : undefined;
 
   const send = (action: Parameters<NonNullable<Parameters<typeof MessageBubble>[0]["onAction"]>>[0]) =>
@@ -177,6 +231,7 @@ export function App({ title }: { title: string }) {
       onAction: send,
       onRetry: latest ? retry : undefined,
       onRestart: restart,
+      onReply: (text) => setReplyTo(text.length > QUOTE_CHARS ? `${text.slice(0, QUOTE_CHARS)}…` : text),
     });
     if (node === null) return [];
     const side =
@@ -196,13 +251,32 @@ export function App({ title }: { title: string }) {
           <Avatar />
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <h1 dir="auto" className="truncate text-title text-primary">
-              {title}
+              {shownTitle}
             </h1>
             <p className="flex items-center gap-2 text-small text-secondary">
               <span className="size-status-dot shrink-0 rounded-full bg-success" aria-hidden="true" />
-              {transcript.running ? "يكتب الآن…" : "متاح الآن"}
+              {transcript.running
+                ? "يكتب الآن…"
+                : ids.mode === "admin"
+                  ? "وضع فريق إنجوسوفت"
+                  : ids.mode === "customer"
+                    ? "مستشار الكورسات"
+                    : "متاح الآن"}
             </p>
           </div>
+          {ids.mode ? (
+            <button
+              type="button"
+              onClick={() => chooseMode(undefined)}
+              disabled={transcript.running}
+              aria-label="تغيير الوضع"
+              title="تغيير الوضع"
+              className="inline-flex h-control-lg shrink-0 items-center justify-center gap-2 rounded-full border border-hairline bg-surface px-4 text-body font-medium text-primary wk-press hover:bg-subtle disabled:text-tertiary"
+            >
+              <UserRound className="size-icon" strokeWidth={1.75} aria-hidden="true" />
+              <span className="demo-wide-only">تغيير الوضع</span>
+            </button>
+          ) : null}
           <button
             type="button"
             onClick={restart}
@@ -228,10 +302,23 @@ export function App({ title }: { title: string }) {
               </BotTurn>
             ) : null
           }
-          empty={<Welcome title={title} onPick={(text) => void run({ type: "text", text })} />}
+          empty={
+            ids.mode ? (
+              <Welcome title={shownTitle} mode={ids.mode} onPick={(text) => void run({ type: "text", text })} />
+            ) : (
+              <ModePicker onPick={chooseMode} />
+            )
+          }
         />
       </main>
-      <ChatComposer onSend={(text) => void run({ type: "text", text })} busy={transcript.running} />
+      {ids.mode ? (
+        <ChatComposer
+          onSend={sendText}
+          busy={transcript.running}
+          replyTo={replyTo}
+          onCancelReply={() => setReplyTo(undefined)}
+        />
+      ) : null}
     </div>
   );
 }
@@ -263,7 +350,52 @@ function BotTurn({ first, children }: { first: boolean; children: ReactNode }) {
   );
 }
 
-function Welcome({ title, onPick }: { title: string; onPick: (text: string) => void }) {
+/** The first screen: who is talking, as two plain choices. */
+function ModePicker({ onPick }: { onPick: (mode: Mode) => void }) {
+  const choice = (mode: Mode, icon: ReactNode, heading: string, body: string) => (
+    <button
+      type="button"
+      onClick={() => onPick(mode)}
+      className="flex w-full items-center gap-4 rounded-lg border border-hairline bg-surface px-5 py-5 text-start wk-press hover:border-accent-border hover:bg-subtle"
+    >
+      <span className="flex size-tile-lg shrink-0 items-center justify-center rounded-md bg-accent-subtle text-accent-text">
+        {icon}
+      </span>
+      <span className="flex flex-1 flex-col gap-1">
+        <span className="text-content font-medium text-primary">{heading}</span>
+        <span className="text-small text-secondary">{body}</span>
+      </span>
+      <ArrowUpLeft className="size-icon-sm shrink-0 text-tertiary" strokeWidth={1.75} aria-hidden="true" />
+    </button>
+  );
+  return (
+    <div className="flex flex-col gap-8 px-2 py-8">
+      <div className="flex flex-col items-center gap-5 text-center">
+        <img src={markUrl} alt="" aria-hidden="true" className="size-rail object-contain" />
+        <div className="flex flex-col gap-2">
+          <p className="text-heading text-primary">أهلاً بيك</p>
+          <p className="text-content text-secondary">اختار هتتكلم بصفتك إيه.</p>
+        </div>
+      </div>
+      <div className="flex flex-col gap-3">
+        {choice(
+          "customer",
+          <UserRound className="size-icon-lg" strokeWidth={1.75} aria-hidden="true" />,
+          "أنا عميل",
+          "اسأل ماجد عن الكورسات والمسارات والباقات والأسعار.",
+        )}
+        {choice(
+          "admin",
+          <ChartColumn className="size-icon-lg" strokeWidth={1.75} aria-hidden="true" />,
+          "فريق إنجوسوفت",
+          "الأرقام والإعلانات والمبيعات والفريق من داخل الداشبورد.",
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Welcome({ title, mode, onPick }: { title: string; mode: Mode; onPick: (text: string) => void }) {
   return (
     <div className="flex flex-col gap-8 px-2 py-8">
       <div className="flex flex-col items-center gap-5 text-center">
@@ -272,13 +404,17 @@ function Welcome({ title, onPick }: { title: string; onPick: (text: string) => v
           <p dir="auto" className="text-heading text-primary">
             أهلاً، أنا {title}
           </p>
-          <p className="text-content text-secondary">اسأل عن أي دورة أو سعر، أو عن أرقام الشركة.</p>
+          <p className="text-content text-secondary">
+            {mode === "customer"
+              ? "أساعدك توصل للكورس المناسب ليك: المجالات والمسارات والباقات والأسعار."
+              : "اسأل عن الإيراد والصرف والإعلانات والليدز والسيلز، وهديك الأرقام واقتراحاتي."}
+          </p>
         </div>
       </div>
       <div className="flex flex-col gap-3">
         <p className="text-small font-medium text-tertiary">جرّب أن تسأل</p>
         <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {SUGGESTIONS.map(({ text, icon: Icon }) => (
+          {SUGGESTIONS[mode].map(({ text, icon: Icon }) => (
             <li key={text} className="flex">
               <button
                 type="button"
@@ -305,7 +441,17 @@ function Welcome({ title, onPick }: { title: string; onPick: (text: string) => v
  * The message box, docked at the bottom above the phone's home bar. Sending is refused while a reply
  * is being written, and the text stays in the box instead of being lost.
  */
-function ChatComposer({ onSend, busy }: { onSend: (text: string) => void; busy: boolean }) {
+function ChatComposer({
+  onSend,
+  busy,
+  replyTo,
+  onCancelReply,
+}: {
+  onSend: (text: string) => void;
+  busy: boolean;
+  replyTo: string | undefined;
+  onCancelReply: () => void;
+}) {
   const [text, setText] = useState("");
   const ref = useRef<HTMLTextAreaElement>(null);
   const ready = !busy && text.trim() !== "";
@@ -327,6 +473,23 @@ function ChatComposer({ onSend, busy }: { onSend: (text: string) => void; busy: 
   };
   return (
     <form onSubmit={onSubmit} className="demo-safe-bottom shrink-0 border-t border-hairline bg-surface px-5 pt-4">
+      {replyTo ? (
+        <div className="mx-auto mb-2 flex max-w-chat-column items-start gap-3 rounded-lg border border-hairline bg-subtle px-4 py-2">
+          <Reply className="mt-1 size-icon-sm shrink-0 text-accent-text" strokeWidth={1.75} aria-hidden="true" />
+          <p dir="auto" className="line-clamp-2 flex-1 text-small text-secondary">
+            {replyTo}
+          </p>
+          <button
+            type="button"
+            onClick={onCancelReply}
+            aria-label="إلغاء الرد"
+            title="إلغاء الرد"
+            className="flex size-tile-sm shrink-0 items-center justify-center rounded-full text-tertiary wk-press hover:bg-muted"
+          >
+            <X className="size-icon-sm" strokeWidth={1.75} aria-hidden="true" />
+          </button>
+        </div>
+      ) : null}
       <div className="mx-auto flex max-w-chat-column items-end gap-3 rounded-xl border border-hairline bg-subtle p-2 focus-within:border-accent-border focus-within:bg-surface">
         <textarea
           ref={ref}
@@ -410,9 +573,11 @@ function renderEntry({
   onAction,
   onRetry,
   onRestart,
+  onReply,
 }: {
   entry: TranscriptEntry;
   before: TranscriptEntry | undefined;
+  onReply: (text: string) => void;
   onAction: Parameters<typeof MessageBubble>[0]["onAction"];
   onRetry: (() => void) | undefined;
   onRestart: () => void;
@@ -424,8 +589,9 @@ function renderEntry({
   ) : null;
   const alert = <CircleAlert className="size-icon" strokeWidth={1.75} aria-hidden="true" />;
   switch (entry.kind) {
-    case "message":
-      return (
+    case "message": {
+      const text = payloadText(entry.payload);
+      const bubble = (
         <MessageBubble
           variant="chat"
           direction={entry.direction}
@@ -435,6 +601,14 @@ function renderEntry({
           disabled={!entry.live}
         />
       );
+      if (!text) return bubble;
+      return (
+        <div className={`group flex flex-col gap-1 ${entry.direction === "in" ? "items-end" : ""}`}>
+          {bubble}
+          <MessageTools text={text} onReply={() => onReply(text)} />
+        </div>
+      );
+    }
     case "partial":
       // Text still being written (ADR-062); the final message replaces it.
       return (
@@ -479,4 +653,58 @@ function renderEntry({
     case "footer":
       return null;
   }
+}
+
+/** The words of a message, for copying and quoting: text, a card's title and lines, an image's caption. */
+function payloadText(payload: Parameters<typeof MessageBubble>[0]["payload"]): string {
+  const p = payload as {
+    type: string;
+    text?: string;
+    title?: string;
+    subtitle?: string;
+    caption?: string;
+    alt?: string;
+    items?: unknown[];
+  };
+  if (p.type === "text" || p.type === "choice") return (p.text ?? "").trim();
+  if (p.type === "card") return [p.title, p.subtitle].filter(Boolean).join("\n").trim();
+  if (p.type === "image") return (p.caption ?? p.alt ?? "").trim();
+  if (p.type === "carousel")
+    return (p.items ?? [])
+      .map((i) => payloadText(i as never))
+      .filter(Boolean)
+      .join("\n\n");
+  return "";
+}
+
+/** Copy and reply under a message. Copy says it worked for a moment; reply quotes it in the box. */
+function MessageTools({ text, onReply }: { text: string; onReply: () => void }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // Clipboard blocked (insecure context or permission): nothing to undo.
+    }
+  };
+  const tool =
+    "inline-flex h-control-sm items-center gap-1 rounded-full px-2 text-micro text-tertiary wk-press hover:bg-subtle hover:text-secondary";
+  return (
+    <div className="flex items-center gap-1">
+      <button type="button" onClick={() => void copy()} className={tool} aria-label="نسخ الرسالة" title="نسخ الرسالة">
+        {copied ? (
+          <Check className="size-icon-sm" strokeWidth={1.75} aria-hidden="true" />
+        ) : (
+          <Copy className="size-icon-sm" strokeWidth={1.75} aria-hidden="true" />
+        )}
+        {copied ? "اتنسخت" : "نسخ"}
+      </button>
+      <button type="button" onClick={onReply} className={tool} aria-label="رد على الرسالة" title="رد على الرسالة">
+        <Reply className="size-icon-sm" strokeWidth={1.75} aria-hidden="true" />
+        رد
+      </button>
+    </div>
+  );
 }

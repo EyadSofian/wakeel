@@ -14,9 +14,13 @@ const MAX_BODY_BYTES = 16 * 1024;
 
 /** The ids the page makes up for itself (ADR-061); anything else is refused before the Bridge sees it. */
 const LocalId = z.string().regex(/^demo_[A-Za-z0-9_-]{16,64}$/u);
+/** Who the page talks as: a customer (the bot's Majed node) or Engosoft's own team (the full agent). */
+export const DemoMode = z.enum(["customer", "admin"]);
+
 export const DemoMessage = z.strictObject({
   conversationId: LocalId,
   userId: LocalId,
+  mode: DemoMode.optional(),
   message: z.discriminatedUnion("type", [
     z.strictObject({ type: z.literal("text"), text: z.string().trim().min(1).max(MAX_TEXT) }),
     z.strictObject({
@@ -194,7 +198,12 @@ async function onMessage(deps: DemoDeps, req: IncomingMessage, res: ServerRespon
         accept: "text/event-stream",
         "idempotency-key": randomUUID(),
       },
-      body: JSON.stringify({ userId: parsed.userId, user: { locale: "ar" }, message }),
+      // The mode travels as a user attribute the bot routes on, never as text a visitor could type.
+      body: JSON.stringify({
+        userId: parsed.userId,
+        user: { locale: "ar", ...(parsed.mode ? { attributes: { mode: parsed.mode } } : {}) },
+        message,
+      }),
     },
   );
   const type = upstream.headers.get("content-type") ?? "";

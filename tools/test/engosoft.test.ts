@@ -377,6 +377,7 @@ describe("acceptance: unanswerable questions", () => {
     "الدورة دي مش متوفرة عندنا.",
     "لأ، ما عندناش كورس جراحة القلب المفتوح. أقرب كورس هو تصميم أنظمة الغازات الطبية.",
     "معندناش الكورس ده حالياً.",
+    "مش متوفّر عندنا حالياً كورس جاهز لجراحة القلب المفتوح، بس عندنا تدريب مخصّص.",
   ])("accepts an explicit Egyptian Arabic refusal: %s", (text) => {
     expect(checkTurn([{ type: "text", text }], { refuses: true }, new Map())).toEqual([]);
   });
@@ -384,6 +385,27 @@ describe("acceptance: unanswerable questions", () => {
   test("rejects an answer that claims the course is available", () => {
     const reply = [{ type: "text", text: "كورس Terraform للأزياء متوفر عندنا." }];
     expect(checkTurn(reply, { refuses: true }, new Map())).toHaveLength(1);
+  });
+});
+
+describe("acceptance: an empty reply", () => {
+  test("is a failure even when the only checks are things the reply must not say", () => {
+    expect(checkTurn([], { notContains: ["تعذّر"] }, new Map(), undefined, undefined, "internal")).toEqual(["no reply"]);
+  });
+});
+
+describe("acceptance: customer-only rules", () => {
+  const reply = [
+    {
+      type: "text",
+      text: "أبعد سيلز عن التارجت: Sara، محققة $3,120 من $6,750. الإعلان: https://www.facebook.com/ads/1",
+    },
+  ];
+  test("an internal reply may carry money figures and ad links", () => {
+    expect(checkTurn(reply, undefined, new Map(), undefined, undefined, "internal")).toEqual([]);
+  });
+  test("a customer reply may not", () => {
+    expect(checkTurn(reply, undefined, new Map())).toHaveLength(2);
   });
 });
 

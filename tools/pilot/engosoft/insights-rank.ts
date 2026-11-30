@@ -10,7 +10,7 @@
  * the next page starts. The model copies figures; it never sorts or sums.
  */
 import { newElementId } from "@wakeel/contracts";
-import { MCP_RESULT_SOURCE } from "./mcp-result";
+import { MCP_CALL_SOURCE, MCP_RESULT_SOURCE } from "./mcp-result";
 import type { CodeTool } from "./mcp-tools";
 import { sandboxSource } from "./sandbox-source";
 
@@ -227,25 +227,7 @@ ${MCP_RESULT_SOURCE}
 const board = BOARDS[input.board];
 if (!board) throw new Error("Unknown board " + input.board + ". Use one of: " + Object.keys(BOARDS).join(", ") + ".");
 if (!board.metrics[input.metric]) throw new Error("Board " + input.board + " has no metric " + input.metric + ". Its metrics: " + Object.keys(board.metrics).join(", ") + ".");
-const said = typeof event === "object" && event && typeof event.text === "string" && event.text.trim() ? event.text : "(no user message: called by the bot)";
-async function call(name, args) {
-  const body = JSON.stringify({ jsonrpc: "2.0", id: ctx.idempotencyKey, method: "tools/call", params: { name, arguments: { ...args, user_message: said } } });
-  let res;
-  for (let attempt = 1; ; attempt++) {
-    try {
-      res = await fetch(env.QODO_MCP_URL, { method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream", authorization: "Bearer " + env.QODO_MCP_TOKEN }, body });
-      break;
-    } catch (error) {
-      if (attempt >= 2) throw new Error("Insights Hub did not answer twice: " + (error && error.message ? error.message : error) + ". Say the data could not be read right now; do not guess figures.");
-    }
-  }
-  if (!res.ok) throw new Error("Insights Hub answered HTTP " + res.status + ". Do not guess figures.");
-  const out = await res.json();
-  if (out.error) throw new Error("Insights Hub refused the call: " + (out.error.message || "unknown error") + ". Do not guess figures.");
-  const read = readMcpResult(out.result);
-  if (!read || typeof read !== "object") throw new Error("Insights Hub answered without data: " + String(read).slice(0, 300));
-  return read;
-}
+${MCP_CALL_SOURCE}
 const period = { from: input.from, to: input.to };
 const wanted = [...new Set([...board.name, board.group, input.metric, ...board.show, board.requirePositive].filter(Boolean))];
 const pick = (r) => { const o = {}; for (const k of wanted) if (r[k] !== undefined) o[k] = r[k]; return o; };
