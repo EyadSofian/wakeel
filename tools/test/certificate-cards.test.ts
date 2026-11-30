@@ -1,6 +1,6 @@
 import { checkJsonSchema } from "@wakeel/contracts";
 import { describe, expect, test } from "vitest";
-import { buildAgent } from "../pilot/engosoft/build-agent";
+import { buildAgent, chatModel } from "../pilot/engosoft/build-agent";
 import { CERTIFICATE_CARDS_SOURCE, certificateCards, showCertificatesExit } from "../pilot/engosoft/certificate-cards";
 
 /** Certificate cards come from the catalogue; the model only picks codes and names the exam. */
@@ -83,6 +83,27 @@ describe("the bot", () => {
   test("the exit's schema uses only keywords the platform accepts", () => {
     // The Studio refused maxItems when the exit was added to the live bot on 2026-11-30.
     expect(checkJsonSchema(showCertificatesExit("exit_x").schema)).toEqual([]);
+  });
+
+  test("the chat answers on terra, greets on luna, and never on Sol, whatever flags are missing", () => {
+    const bot = buildAgent({
+      kbId: "kb_01m7a256m0a13warwhczsjhx9k",
+      tableId: "tbl_01m7a256m0a13warwhczsjhx9t",
+      instructions: "x",
+      customerInstructions: "y",
+      mcpTools: [],
+    });
+    expect(bot.definition.manifest.settings.models).toEqual({
+      default: "openai:gpt-6.1-terra",
+      utility: "openai:gpt-6-luna",
+    });
+    const majed = bot.definition.workflows[0]?.nodes.find((n) => n.name === "Majed");
+    expect(majed).toMatchObject({ reasoning: "auto", fastModel: "openai:gpt-6-luna" });
+    const build = (model: string) => () =>
+      buildAgent({ kbId: "kb_x", tableId: "tbl_x", instructions: "x", customerInstructions: "y", mcpTools: [], model });
+    expect(build("openai:gpt-6.1-sol")).toThrow(/not used for chat replies/);
+    expect(() => chatModel("gpt-6.1-sol")).toThrow();
+    expect(chatModel("openai:gpt-6.1-terra")).toBe("openai:gpt-6.1-terra");
   });
 
   test("Majed can leave through showCertificates into the certificate cards node", () => {

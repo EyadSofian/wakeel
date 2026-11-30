@@ -35,7 +35,7 @@ export interface AgentOptions {
   utility?: string;
   /** The node's reasoning effort (ADR-058); `auto` thinks only where needed (ADR-065). */
   reasoning?: "none" | "low" | "medium" | "high" | "auto";
-  /** With `reasoning: "auto"`, the customer node's model for replies that need no judgement (ADR-068). */
+  /** With `reasoning: "auto"`, the customer node's model for replies that need no judgement (ADR-068); luna by default. */
   fastModel?: string;
   /** The Main workflow id of an existing bot, so its documents can be replaced in place. */
   mainWorkflowId?: string;
@@ -49,6 +49,23 @@ export interface AgentOptions {
    * model to search first either way.
    */
   autoSearch?: boolean;
+}
+
+/**
+ * The models that answer in the chat, as the live bot has them since 2026-11-30: terra writes the
+ * replies, luna answers greetings and short replies (ADR-068) and is the utility model.
+ */
+export const REPLY_MODEL = "openai:gpt-6.1-terra";
+export const FAST_MODEL = "openai:gpt-6-luna";
+
+/**
+ * Sol never answers a chat (Eyad, 2026-11-30): replies are terra's and greetings luna's. A build that
+ * names Sol for the chat stops here, so the bot is never rebuilt on it by a missing flag.
+ */
+export function chatModel(model: string): string {
+  if (/(^|:)gpt-[\d.]+-sol$/.test(model))
+    throw new Error(`${model} is not used for chat replies; use ${REPLY_MODEL} or ${FAST_MODEL}`);
+  return model;
 }
 
 export function buildAgent(options: AgentOptions): BotExport {
@@ -141,7 +158,7 @@ export function buildAgent(options: AgentOptions): BotExport {
       defaultLocale: "ar",
       locales: ["ar", "en"],
       settings: {
-        models: { default: options.model ?? "openai:gpt-6.1-sol", utility: options.utility ?? "openai:gpt-6-luna" },
+        models: { default: chatModel(options.model ?? REPLY_MODEL), utility: options.utility ?? FAST_MODEL },
         inactivityTimeoutMinutes: 0,
         errorMessage: "حصلت مشكلة وأنا بجهّز الرد. جرّب تبعت رسالتك تاني بعد شوية.",
         quotaMessage: "المساعد مش متاح دلوقتي. جرّب تاني بعد شوية.",
@@ -223,8 +240,9 @@ export function buildAgent(options: AgentOptions): BotExport {
                   allowHandoff: false,
                   maxIterations: 8,
                   temperature: 0.3,
-                  ...(options.reasoning ? { reasoning: options.reasoning } : {}),
-                  ...(options.fastModel ? { fastModel: options.fastModel } : {}),
+                  // Greetings and short replies on the fast model (ADR-068), everything else on terra.
+                  reasoning: options.reasoning ?? "auto",
+                  fastModel: chatModel(options.fastModel ?? FAST_MODEL),
                   messageTypes: ["text", "choice", "image"] as ("text" | "choice" | "image")[],
                   busyMessage: "لحظة، بخلّص ردي على رسالتك اللي فاتت.",
                 },
