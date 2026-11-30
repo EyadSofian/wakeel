@@ -283,10 +283,11 @@ async function send(conversationId: string, userId: string, message: Record<stri
   // answer is measured and checked instead of counted as a timeout.
   while (body.status === "running" && body.turnId && Date.now() - started < 240_000) {
     await new Promise((r) => setTimeout(r, 2_000));
+    // A poll that cannot connect is asked again on the next tick, as the demo page does.
     const turn = await fetch(`${api}/v1/bridge/turns/${body.turnId}`, {
       headers: { authorization: `Bearer ${process.env["ACCEPT_BRIDGE_KEY"]}` },
-    });
-    if (turn.ok) body = (await turn.json()) as typeof body;
+    }).catch(() => undefined);
+    if (turn?.ok) body = (await turn.json()) as typeof body;
   }
   return {
     status: body.status ?? "timeout",
