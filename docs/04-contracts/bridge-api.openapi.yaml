@@ -903,6 +903,10 @@ components:
               required: [state]
               properties:
                 state: { type: string, enum: ["on", "off"] }
+                activity:
+                  type: string
+                  enum: [thinking, looking_up]
+                  description: What the bot is doing while it types (ADR-067). SSE only; never on a webhook delivery.
     HandoffRequestedEvent:
       allOf:
         - $ref: "#/components/schemas/EventEnvelope"

@@ -1,4 +1,4 @@
-import type { BridgeEvent } from "@wakeel/contracts";
+import type { BridgeEvent, TypingActivity } from "@wakeel/contracts";
 import {
   applyEvent,
   emptyTranscript,
@@ -30,6 +30,7 @@ import {
   Scale,
   SquarePen,
   Tag,
+  Timer,
   UserRound,
   X,
 } from "lucide-react";
@@ -166,7 +167,7 @@ export function App() {
             ? userMessage(t, message.text)
             : userPostback(t, message.value, message.label)
           : { ...t, items: t.items.filter((i) => i.kind !== "problem" && i.kind !== "error") };
-        return startTurn(shown);
+        return startTurn(shown, performance.now());
       });
       // The turn the stream belongs to, and whether it ended: a dropped stream is followed, not failed.
       let turnId: string | undefined;
@@ -174,7 +175,8 @@ export function App() {
       const onEvent = (event: BridgeEvent) => {
         if (event.turnId) turnId = event.turnId;
         if (event.type === "turn.completed") ended = true;
-        setTranscript((t) => applyEvent(t, event));
+        const now = performance.now();
+        setTranscript((t) => applyEvent(t, event, now));
       };
       try {
         let refused: DemoProblem | undefined;
@@ -284,7 +286,7 @@ export function App() {
             </h1>
             <p className="truncate text-small text-secondary">
               {transcript.running
-                ? "يكتب الآن…"
+                ? waitingWords(transcript.activity, ids.mode)
                 : ids.mode === "admin"
                   ? "الأرقام والإعلانات والمبيعات"
                   : "مستشار تعليمي · إنجوسوفت"}
@@ -312,7 +314,7 @@ export function App() {
                 name={botName}
                 mode={ids.mode}
               >
-                <TypingIndicator label="يكتب…" />
+                <TypingIndicator label="يكتب…" words={waitingWords(transcript.activity, ids.mode)} />
               </BotTurn>
             ) : null
           }
@@ -739,8 +741,38 @@ function renderEntry({
         />
       );
     case "footer":
-      return null;
+      // How long the visitor waited, measured in this browser; a restored or followed turn has none.
+      return entry.waited ? <WaitedFor waited={entry.waited} /> : null;
   }
+}
+
+/**
+ * What the bot is doing, in words, while the visitor waits (ADR-067). Before the server says, the
+ * turn is in its first model call, so "thinking" is what is true.
+ */
+function waitingWords(activity: TypingActivity | undefined, mode: Mode | undefined): string {
+  if (activity === "looking_up") return mode === "admin" ? "يجمع البيانات…" : "يراجع الدورات…";
+  return "يفكّر…";
+}
+
+const seconds = (ms: number) =>
+  `${(ms / 1000).toLocaleString("ar-EG", { maximumFractionDigits: 1, minimumFractionDigits: 1 })} ث`;
+
+/** Under a reply: when its first words came and when it was complete, counted from sending. */
+function WaitedFor({ waited }: { waited: { firstMs?: number; totalMs: number } }) {
+  const first = waited.firstMs;
+  return (
+    <p dir="rtl" className="flex items-center gap-2 px-1 text-micro text-tertiary tabular-nums">
+      <Timer className="size-icon-sm" strokeWidth={1.75} aria-hidden="true" />
+      {first !== undefined && waited.totalMs - first >= 500 ? (
+        <span>
+          بدأ الرد بعد {seconds(first)} · اكتمل في {seconds(waited.totalMs)}
+        </span>
+      ) : (
+        <span>ردّ في {seconds(waited.totalMs)}</span>
+      )}
+    </p>
+  );
 }
 
 /** The words of a message, for copying and quoting: text, a card's title and lines, an image's caption. */

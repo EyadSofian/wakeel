@@ -116,8 +116,17 @@ export const MessageCreatedEvent = z.object({
 export const TypingEvent = z.object({
   ...envelope,
   type: z.literal("typing"),
-  data: z.object({ state: z.enum(["on", "off"]) }),
+  data: z.object({
+    state: z.enum(["on", "off"]),
+    /**
+     * What the bot is doing while it types (ADR-067): `thinking` while the model writes its reply,
+     * `looking_up` while its code calls tools or the knowledge base. SSE only and best-effort; a
+     * webhook delivery never carries it.
+     */
+    activity: z.enum(["thinking", "looking_up"]).optional(),
+  }),
 });
+export type TypingActivity = NonNullable<z.infer<typeof TypingEvent>["data"]["activity"]>;
 
 export const HandoffRequestedEvent = z.object({
   ...envelope,

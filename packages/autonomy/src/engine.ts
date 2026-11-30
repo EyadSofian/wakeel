@@ -229,7 +229,15 @@ export interface AutonomyDeps {
    * For display only: the validated message still comes back in the step result.
    */
   partial?(p: { key: string; index: number; text: string }): void;
+  /**
+   * What the node is doing, for the client's waiting words (ADR-067): `thinking` as each model call
+   * starts, `looking_up` before a search or code that calls tools. Best-effort and for display only.
+   */
+  activity?(activity: "thinking" | "looking_up"): void;
 }
+
+/** Code that calls one of the node's tools; plain variable writes are not "looking up". */
+const CALLS_TOOLS = /\btools\s*\./;
 
 /** Citation tokens, and a token still being written at the end, never reach the user (§6.5). */
 const CITATION_TOKEN = /\s*\[\[c\d+\]\]/g;
@@ -304,6 +312,7 @@ export function createAutonomy(deps: AutonomyDeps): { step(input: AutonomyStepIn
           ? searchableMessage(input.resume?.kind === "message" ? input.resume.event : input.scopes.event)
           : undefined;
       if (asked !== undefined) {
+        deps.activity?.("looking_up");
         const found = await runAutoSearch(
           {
             node,
@@ -354,6 +363,7 @@ export function createAutonomy(deps: AutonomyDeps): { step(input: AutonomyStepIn
       });
 
       const llmStarted = now();
+      deps.activity?.("thinking");
       const handle = deps.model(input).stream({
         system: prompt.system,
         messages: prompt.messages,
@@ -461,6 +471,7 @@ export function createAutonomy(deps: AutonomyDeps): { step(input: AutonomyStepIn
       let turn: Record<string, Json> | undefined;
       if (result.run) {
         trace.code = result.run.code;
+        if (CALLS_TOOLS.test(result.run.code)) deps.activity?.("looking_up");
         const run = await deps.code.run({
           node,
           ...(retrievalCitations ? { retrievalCitations } : {}),
