@@ -36,6 +36,8 @@ export interface Stack {
   objectStore: ReturnType<typeof memoryObjectStore>;
   /** Every message the account lifecycle tried to send. Nothing leaves the process. */
   email: EmailService & { readonly sent?: readonly EmailMessage[] };
+  /** Mail the api could not hand to the transport. A reset still answers 202, so this is the only sign. */
+  emailFailures: { flow: string; code: string; transport: string }[];
   stop(): Promise<void>;
 }
 
@@ -56,8 +58,10 @@ export async function startStack(
   const db = createDatabase({ url: pg.urls.rw });
   const redis = new Redis(redisContainer.getConnectionUrl(), { maxRetriesPerRequest: 1 });
   const email = options.email ?? memoryEmail();
+  const emailFailures: Stack["emailFailures"] = [];
   const auth = createAuthService({
     email,
+    onEmailFailure: (event) => emailFailures.push(event),
     db,
     redis,
     secret: "test-only-auth-secret-0123456789abcdef",
@@ -125,6 +129,7 @@ export async function startStack(
     keyring,
     objectStore,
     email,
+    emailFailures,
     async stop() {
       await app.close();
       await Promise.allSettled([db.close(), redis.quit(), publisher?.quit(), subscriber?.quit()]);

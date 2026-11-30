@@ -171,6 +171,23 @@ describe("migrate", () => {
     ]);
   });
 
+  test("rewriting a file's line endings is not an edit", async () => {
+    // The checksum is pinned once a migration is applied, so its bytes are a contract. git's
+    // core.autocrlf rewrites those bytes on a Windows checkout, which made a production run refuse
+    // every migration although no file had changed. CRLF and LF are the same SQL, so the runner
+    // hashes the normalised form and the same commit means the same checksum on every platform.
+    await freshDatabase();
+    write("0001_a.sql", "create table a (id int);\ncreate table a2 (id int);\n");
+    expect((await migrate(migratorUrl, { dir })).applied).toEqual(["0001_a"]);
+
+    write("0001_a.sql", "create table a (id int);\r\ncreate table a2 (id int);\r\n");
+    expect((await migrate(migratorUrl, { dir })).applied, "CRLF is not a change").toEqual([]);
+
+    // And a real edit is still caught, so the guard has not been loosened into uselessness.
+    write("0001_a.sql", "create table a (id int);\r\ncreate table a3 (id int);\r\n");
+    expect((await failure(migrate(migratorUrl, { dir }))).code).toBe("checksum_mismatch");
+  });
+
   test("an edited migration that already ran stops the runner", async () => {
     await freshDatabase();
     write("0001_a.sql", "create table a (id int);");

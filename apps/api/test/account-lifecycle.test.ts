@@ -1,3 +1,4 @@
+import { unconfiguredEmail } from "@wakeel/auth";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { STUDIO, type Stack, signUp, startStack, uniqueEmail } from "./stack";
 
@@ -252,5 +253,68 @@ describe("no secret reaches the wire", () => {
     await post("/v1/auth/password/forgot", { email: user.email });
     const mail = sentMail().at(-1);
     expect(`${mail?.html} ${mail?.text}`).not.toContain(PASSWORD);
+  });
+});
+
+/**
+ * What happens when mail cannot be sent at all.
+ *
+ * A reset answers 202 for a registered and an unregistered address alike, which is right: a
+ * different answer would let someone enumerate accounts. The cost is that a broken transport looks
+ * exactly like a delivered message, and the person waiting has nothing to report. The response must
+ * stay identical; the failure has to reach the operator instead.
+ */
+describe("when the email transport is not configured", () => {
+  let broken: Stack;
+
+  beforeAll(async () => {
+    broken = await startStack({ email: unconfiguredEmail("RESEND_API_KEY is not set.") });
+  }, 180_000);
+
+  afterAll(async () => {
+    await broken?.stop();
+  });
+
+  test("a reset still answers 202, and the reason is reported", async () => {
+    const user = await signUp(broken.app, uniqueEmail());
+    broken.emailFailures.length = 0;
+
+    const asked = await broken.app.inject({
+      method: "POST",
+      url: "/v1/auth/password/forgot",
+      headers: { origin: STUDIO },
+      payload: { email: user.email },
+    });
+
+    expect(asked.statusCode, "the caller must not be able to tell").toBe(202);
+    expect(broken.emailFailures, "but the operator must").toEqual([
+      { flow: "password_reset", code: "email_not_configured", transport: "unconfigured" },
+    ]);
+  });
+
+  test("the report carries no address, token or link", async () => {
+    const user = await signUp(broken.app, uniqueEmail());
+    broken.emailFailures.length = 0;
+    await broken.app.inject({
+      method: "POST",
+      url: "/v1/auth/password/forgot",
+      headers: { origin: STUDIO },
+      payload: { email: user.email },
+    });
+
+    const reported = JSON.stringify(broken.emailFailures);
+    expect(reported).not.toContain(user.email);
+    expect(reported).not.toContain("token");
+    expect(reported).not.toContain("http");
+  });
+
+  test("an unknown address is still indistinguishable from a known one", async () => {
+    const unknown = await broken.app.inject({
+      method: "POST",
+      url: "/v1/auth/password/forgot",
+      headers: { origin: STUDIO },
+      payload: { email: uniqueEmail() },
+    });
+    expect(unknown.statusCode).toBe(202);
   });
 });

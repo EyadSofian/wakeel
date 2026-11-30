@@ -17,7 +17,7 @@ import { twoFactor } from "better-auth/plugins";
 import type { Redis } from "ioredis";
 import { csrfTokenFor } from "./csrf";
 import { emailLocale, passwordResetEmail, verificationEmail } from "./email/templates";
-import type { EmailReadiness, EmailService } from "./email/transport";
+import type { EmailMessage, EmailReadiness, EmailService } from "./email/transport";
 import { createSignInLimiter } from "./rate-limit";
 
 /**
@@ -130,6 +130,17 @@ export interface AuthOptions {
    * appearing to work (ADR-066 WP4).
    */
   email: EmailService;
+  /**
+   * Called when a message could not be handed to the transport.
+   *
+   * A password reset must answer the same way for a registered and an unregistered address, so the
+   * caller is never told anything went wrong. That silence is right for the response and wrong for
+   * the operator: a misconfigured transport then looks exactly like a delivered message, and the
+   * person waiting for mail that will never arrive has nothing to report. This is how the failure
+   * reaches the log without reaching the caller. It is given a code and a transport, never an
+   * address, a token or a link.
+   */
+  onEmailFailure?: (event: { flow: "password_reset" | "verification"; code: string; transport: string }) => void;
 }
 
 /** The providers this release supports. Apple is out of scope (ADR-066 revision, 2026-11-30). */
@@ -205,6 +216,28 @@ function mapTwoFactorError(e: unknown): AppError {
 export function createAuthService(options: AuthOptions): AuthService {
   const limiter = createSignInLimiter(options.redis, { maxFailures: options.signInFailuresPerMinute });
 
+  /**
+   * Sends, and reports a failure before rethrowing.
+   *
+   * better-auth calls these senders after it has already answered the caller, and swallows
+   * whatever they throw, so a failure here reaches nobody by default: an unconfigured or broken
+   * transport is indistinguishable from a delivered message, including to the operator. Reporting
+   * at the send itself covers every flow, rather than at each caller, most of which never see the
+   * error. The event carries a code and a transport only — never the address, token or link.
+   */
+  const sendOrReport = async (flow: "password_reset" | "verification", message: EmailMessage): Promise<void> => {
+    try {
+      await options.email.send(message);
+    } catch (e) {
+      options.onEmailFailure?.({
+        flow,
+        code: e instanceof AppError ? e.code : "email_send_failed",
+        transport: options.email.readiness().transport,
+      });
+      throw e;
+    }
+  };
+
   const auth = betterAuth({
     appName: "wakeel",
     // better-auth's own router lives under this prefix, and exactly one of its paths is
@@ -236,7 +269,8 @@ export function createAuthService(options: AuthOptions): AuthService {
        * the time we get here.
        */
       sendResetPassword: async ({ user, url }) => {
-        await options.email.send(
+        await sendOrReport(
+          "password_reset",
           passwordResetEmail({
             to: user.email,
             name: user.name,
@@ -260,7 +294,8 @@ export function createAuthService(options: AuthOptions): AuthService {
       expiresIn: LINK_TTL_SECONDS,
       autoSignInAfterVerification: false,
       sendVerificationEmail: async ({ user, url }) => {
-        await options.email.send(
+        await sendOrReport(
+          "verification",
           verificationEmail({
             to: user.email,
             name: user.name,
@@ -423,7 +458,9 @@ export function createAuthService(options: AuthOptions): AuthService {
           headers: forward(ctx),
         });
       } catch {
-        // Deliberately silent. Delivery problems surface in the email service's own logs.
+        // Silent to the caller, on purpose: a different answer, or a slower one, would tell an
+        // attacker which addresses are registered. The operator is not left in the dark — the
+        // send itself reports through onEmailFailure before it rethrows.
       }
     },
 

@@ -90,6 +90,10 @@ if (config) {
     baseUrl: config.apiPublicUrl,
     studioOrigin: config.studioOrigin,
     signInFailuresPerMinute: API_LIMITS.signInFailuresPerMinute,
+    // A reset answers 202 whether or not the address exists, so a transport that is unconfigured
+    // or failing looks exactly like a delivered message from outside. This is the only place it
+    // is visible, so it is logged at error: someone is waiting for mail that is not coming.
+    onEmailFailure: (event) => logger.error(event, "auth email could not be sent"),
   });
 
   // The Bridge API enqueues turns and waits on their signals (§4.2, §9.3).
