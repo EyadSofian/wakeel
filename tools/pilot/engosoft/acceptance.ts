@@ -66,7 +66,39 @@ export const ALWAYS = ["no price typed by the model", "links only to engosoft.co
 const CURRENCY =
   /(\d[\d,.٬]*)\s*(جنيه|ج\.?م|ريال|ر\.?س|درهم|د\.?إ|دولار|EGP|SAR|AED|USD|\$|LE)\b|(\$|EGP|SAR|AED|USD)\s*\d/iu;
 const REFUSAL =
-  /(مش موجود|مش متاحة|مش متوفر|غير متوفر|لا أملك|ما عنديش|مش عندي|لا تتوفر|لم أجد|مش لاقي|don't have|not available|couldn't find)/u;
+  /(مش موجود|مش متاحة|مش متوفر|غير متوفر|لا أملك|ما عنديش|مش عندي|ما عندناش|معندناش|مش عندنا|ليس لدينا|لا يوجد لدينا|لا تتوفر|لم أجد|مش لاقي|don't have|not available|couldn't find)/u;
+
+/**
+ * Cases ask about "yesterday" and "this month", so their ground-truth arguments carry `{today}`,
+ * `{yesterday}` and `{monthStart}`, resolved in Cairo time when the run starts. A fixed date went
+ * stale the next day: on 30 Nov the bot read 29 Nov correctly and was checked against 28 Nov.
+ */
+export function resolveDates<T>(value: T, now: Date = new Date()): T {
+  const day = (d: Date) =>
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Africa/Cairo",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(d);
+  const today = day(now);
+  const [y, m, d] = today.split("-").map(Number) as [number, number, number];
+  const yesterday = new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
+  const map: Record<string, string> = {
+    "{today}": today,
+    "{yesterday}": yesterday,
+    "{monthStart}": `${today.slice(0, 8)}01`,
+  };
+  const walk = (v: unknown): unknown =>
+    typeof v === "string"
+      ? v.replace(/\{(today|yesterday|monthStart)\}/gu, (k) => map[k] ?? k)
+      : Array.isArray(v)
+        ? v.map(walk)
+        : v && typeof v === "object"
+          ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)]))
+          : v;
+  return walk(value) as T;
+}
 
 export const normalise = (s: string) =>
   s
@@ -297,8 +329,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         : { type: "postback", value: turn.postback, label: turn.postback };
       const r = await send(conv, user, message);
       latencies.push(r.ms);
-      const truth = turn.check?.truth ? await mcpTruth(turn.check.truth) : undefined;
-      const ranking = turn.check?.rank ? await mcpRanking(turn.check.rank) : undefined;
+      const truth = turn.check?.truth ? await mcpTruth(resolveDates(turn.check.truth)) : undefined;
+      const ranking = turn.check?.rank ? await mcpRanking(resolveDates(turn.check.rank)) : undefined;
       const f =
         r.status === "failed" || r.status === "running"
           ? [`the turn ${r.status === "failed" ? "failed" : "did not end in 240 s"}`]

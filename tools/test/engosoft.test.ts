@@ -1,6 +1,6 @@
 import { checkJsonSchema } from "@wakeel/contracts";
 import { describe, expect, test } from "vitest";
-import { checkRanking, checkTurn, rankTruth } from "../pilot/engosoft/acceptance";
+import { checkRanking, checkTurn, rankTruth, resolveDates } from "../pilot/engosoft/acceptance";
 import {
   buildCatalog,
   cleanName,
@@ -372,16 +372,34 @@ describe("Odoo lookup", () => {
 });
 
 describe("acceptance: unanswerable questions", () => {
-  test.each(["مش متوفر عندنا كورس Terraform للأزياء.", "الدورة دي مش متوفرة عندنا."])(
-    "accepts an explicit Egyptian Arabic refusal: %s",
-    (text) => {
-      expect(checkTurn([{ type: "text", text }], { refuses: true }, new Map())).toEqual([]);
-    },
-  );
+  test.each([
+    "مش متوفر عندنا كورس Terraform للأزياء.",
+    "الدورة دي مش متوفرة عندنا.",
+    "لأ، ما عندناش كورس جراحة القلب المفتوح. أقرب كورس هو تصميم أنظمة الغازات الطبية.",
+    "معندناش الكورس ده حالياً.",
+  ])("accepts an explicit Egyptian Arabic refusal: %s", (text) => {
+    expect(checkTurn([{ type: "text", text }], { refuses: true }, new Map())).toEqual([]);
+  });
 
   test("rejects an answer that claims the course is available", () => {
     const reply = [{ type: "text", text: "كورس Terraform للأزياء متوفر عندنا." }];
     expect(checkTurn(reply, { refuses: true }, new Map())).toHaveLength(1);
+  });
+});
+
+describe("acceptance: relative dates", () => {
+  // 00:30 Cairo on 30 Nov is still 29 Nov in UTC: "yesterday" is Cairo's.
+  const now = new Date("2026-11-29T22:30:00Z");
+  test("placeholders become Cairo dates, deep inside the arguments", () => {
+    expect(
+      resolveDates(
+        { filters: { from: "{yesterday}", to: "{yesterday}" }, also: ["{monthStart}", "{today}", "fixed"] },
+        now,
+      ),
+    ).toEqual({ filters: { from: "2026-11-29", to: "2026-11-29" }, also: ["2026-11-01", "2026-11-30", "fixed"] });
+  });
+  test("yesterday on the first of a month is the last day of the month before", () => {
+    expect(resolveDates("{yesterday}", new Date("2026-12-01T08:00:00Z"))).toBe("2026-11-30");
   });
 });
 
