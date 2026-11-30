@@ -30,8 +30,17 @@
   --auth-font-size-lede: 15px;
   --auth-line-height-lede: 24px;
 
-  /* How far the page's copy of the artwork is drained of colour behind the shell. */
-  --auth-page-saturate: 0.9;
+  /*
+   * How far the page's copy of the artwork is drained of colour behind the shell.
+   *
+   * It was 0.9 under a 22% near-white veil, which together read like a photograph left in the sun:
+   * the turquoise and orange the artwork is built around barely survived. Nothing is written on
+   * this layer — the brand panel carries its own scrim, and that is what the hero text's contrast
+   * depends on — so draining it bought no legibility, only flatness. The artwork now shows at its
+   * own saturation and the veil does only the small amount of work actually needed to keep the
+   * card reading as the front surface.
+   */
+  --auth-page-saturate: 1;
   /*
    * How the shared artwork is framed. Both layers read these, so they stay identical and the
    * seam at the panel edge stays invisible. `cover` is the safe default for a phone; a wide
@@ -55,12 +64,12 @@
  * every other colour, in all three theme selectors. Only that file defines colour.
  */
 :root[data-theme="dark"] {
-  --auth-page-saturate: 0.85;
+  --auth-page-saturate: 0.95;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --auth-page-saturate: 0.85;
+    --auth-page-saturate: 0.95;
   }
 }
 
@@ -423,6 +432,37 @@
   }
   .wk-auth-form-body {
     padding-block: var(--space-6);
+  }
+}
+
+/*
+ * Create account at 720px of viewport height, which is what a 1920x1080 screen reports at the 150%
+ * scaling Windows picks by default. The four-field form made the card 707px; with the page gutter
+ * that is 731px in a 720px viewport, so the page scrolled by eleven. Eleven pixels of scroll is the
+ * worst kind: too small to look deliberate, enough to put a bar down the side of a sign-up screen.
+ *
+ * The space comes back from the form side, which is the taller of the two panels here, and it is
+ * taken from the gaps and the display size rather than from the card's padding, so the composition
+ * stays as drawn instead of looking cramped at its edges. Below this the page still scrolls, and it
+ * should: the alternative is content a keyboard cannot reach.
+ */
+@media (max-height: 740px) {
+  :root {
+    --auth-font-size-display: 30px;
+    --auth-line-height-display: 36px;
+  }
+  .wk-auth-form-panel {
+    gap: var(--space-6);
+  }
+  .wk-auth-form-column {
+    gap: var(--space-7);
+  }
+  .wk-auth-form-body {
+    padding-block: var(--space-4);
+  }
+  /* The form declares this gap as a utility; at this height it is one step tighter. */
+  .wk-auth-form-column > form {
+    gap: var(--space-5);
   }
 }
 

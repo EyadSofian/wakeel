@@ -1,9 +1,11 @@
 import { Link } from "@tanstack/react-router";
-import { Button, Field, Input, PasswordInput } from "@wakeel/ui";
+import { Banner, Button, Field, Input, PasswordInput } from "@wakeel/ui";
 import { type FormEvent, useState } from "react";
 import { fieldErrors } from "../../api/client";
 import { useSignIn, useSignUp } from "../../api/queries";
+import type { MessageKey } from "../../i18n";
 import { useT } from "../../i18n";
+import type { AuthNotice } from "../../router";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 import { AuthLayout } from "./AuthLayout";
 import { useAfterAuth } from "./redirect";
@@ -33,7 +35,20 @@ function useFieldErrors(error: unknown) {
   };
 }
 
-export function SignIn({ redirect }: { redirect?: string }) {
+/*
+ * A notice is what the screen the user came from asked this one to say: the password was changed,
+ * the address was verified, the session ended. It is shown here rather than on the screen that did
+ * the work, because that screen is on its way out and a message the user has to read before a
+ * redirect is a message they will miss.
+ */
+const NOTICE_TITLE: Record<AuthNotice, MessageKey> = {
+  "password-updated": "auth.notice.passwordUpdated",
+  "email-verified": "auth.notice.emailVerified",
+  "signed-out": "auth.notice.signedOut",
+  "session-expired": "auth.notice.sessionExpired",
+};
+
+export function SignIn({ redirect, notice }: { redirect?: string; notice?: AuthNotice }) {
   const t = useT();
   const signIn = useSignIn();
   const after = useAfterAuth();
@@ -65,6 +80,9 @@ export function SignIn({ redirect }: { redirect?: string }) {
 
   return (
     <AuthLayout heading={t("auth.signIn.heading")} subtitle={t("auth.signIn.subtitle")}>
+      {notice === undefined ? null : (
+        <Banner tone={notice === "session-expired" ? "warning" : "success"} title={t(NOTICE_TITLE[notice])} />
+      )}
       <form className="flex flex-col gap-6" onSubmit={submit} noValidate>
         {signIn.isError && Object.keys(fieldErrors(signIn.error)).length === 0 ? (
           <ProblemBanner error={signIn.error} />

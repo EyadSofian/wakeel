@@ -5,6 +5,7 @@ import { useSession, useVerifyEmail } from "../../api/queries";
 import { useT } from "../../i18n";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 import { AuthLayout } from "./AuthLayout";
+import { useConfirmedRedirect } from "./redirect";
 
 const linkClass = "text-body font-medium text-accent-text hover:underline";
 
@@ -22,6 +23,19 @@ export function VerifyEmail({ token }: { token: string | undefined }) {
   const navigate = useNavigate();
   // StrictMode mounts twice in development; the token is only worth sending once.
   const sent = useRef(false);
+
+  /*
+   * Where a verified address goes next depends on whether this browser is signed in: a person who
+   * verified from the same session continues into the product, and one who opened the link in a
+   * different browser is sent to sign in and told why. Waiting for the session query to settle
+   * first stops the second case being sent to the wrong one of those.
+   */
+  const signedOut = session.data === null;
+  useConfirmedRedirect(
+    verify.isSuccess && !session.isPending,
+    signedOut ? "email-verified" : undefined,
+    signedOut ? "/sign-in" : "/",
+  );
 
   useEffect(() => {
     if (token === undefined || token === "" || sent.current) return;

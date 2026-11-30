@@ -82,15 +82,26 @@ function Landing() {
 
 const indexRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: Landing });
 
-const redirectSearch = z.object({ redirect: z.string().max(2000).optional() });
+/*
+ * What a screen may say after a redirect. An enum, not a message and not a URL: the sending screen
+ * names an outcome and the receiving screen owns the words, so nothing arrives from the address bar
+ * that can be rendered, translated wrongly, or used to point somewhere else.
+ */
+export const AUTH_NOTICES = ["password-updated", "email-verified", "signed-out", "session-expired"] as const;
+export type AuthNotice = (typeof AUTH_NOTICES)[number];
+
+const redirectSearch = z.object({
+  redirect: z.string().max(2000).optional(),
+  notice: z.enum(AUTH_NOTICES).optional(),
+});
 
 const signInRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/sign-in",
   validateSearch: redirectSearch,
   component: function SignInRoute() {
-    const { redirect: to } = signInRoute.useSearch();
-    return <SignIn {...(to === undefined ? {} : { redirect: to })} />;
+    const { redirect: to, notice } = signInRoute.useSearch();
+    return <SignIn {...(to === undefined ? {} : { redirect: to })} {...(notice === undefined ? {} : { notice })} />;
   },
 });
 

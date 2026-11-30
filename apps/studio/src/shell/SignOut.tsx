@@ -1,6 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useSignOut } from "../api/queries";
 import { useT } from "../i18n";
+import { markSignOut } from "./sign-out-intent";
 
 /**
  * Ends the session.
@@ -26,12 +27,15 @@ export function SignOut() {
       type="button"
       className="wk-press wk-quiet-control flex h-control items-center rounded-sm px-4 text-body text-secondary transition-colors hover:text-primary disabled:cursor-not-allowed disabled:opacity-50"
       disabled={signOut.isPending}
-      onClick={() =>
+      onClick={() => {
+        // Claimed before the request goes, so RequireSession does not race in and call a
+        // deliberate sign-out an expiry.
+        markSignOut();
         signOut.mutate(undefined, {
           // Replace, so Back does not return to a workspace this session can no longer read.
-          onSettled: () => void navigate({ to: "/sign-in", replace: true }),
-        })
-      }
+          onSettled: () => void navigate({ to: "/sign-in", search: { notice: "signed-out" }, replace: true }),
+        });
+      }}
     >
       {label}
     </button>

@@ -31,6 +31,10 @@ export const en = {
   "auth.signIn.forgot": "Forgot password?",
   "auth.signIn.submit": "Sign in",
   "auth.signIn.pending": "Signing in…",
+  "auth.notice.passwordUpdated": "Password updated. Sign in with your new password.",
+  "auth.notice.emailVerified": "Email verified. Sign in to continue.",
+  "auth.notice.signedOut": "You are signed out.",
+  "auth.notice.sessionExpired": "Your session expired. Sign in again.",
   "auth.signOut.action": "Sign out",
   "auth.signOut.pending": "Signing out…",
   "auth.signIn.social": "Or continue with",
@@ -126,6 +130,8 @@ export const en = {
   "auth.error.tooManyAttempts": "Too many sign-in attempts. Wait a minute and try again.",
 
   // Generic.
+  "common.unexpectedTitle": "Something went wrong on our side",
+  "common.unexpectedFix": "Reload the page and try again.",
   "common.retry": "Try again",
   "common.dismiss": "Dismiss",
 } as const;

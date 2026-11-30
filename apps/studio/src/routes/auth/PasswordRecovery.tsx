@@ -6,6 +6,7 @@ import { useForgotPassword, useResetPassword } from "../../api/queries";
 import { useT } from "../../i18n";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 import { AuthLayout } from "./AuthLayout";
+import { useConfirmedRedirect } from "./redirect";
 import { MIN_PASSWORD_LENGTH } from "./validation";
 
 const linkClass = "text-body font-medium text-accent-text hover:underline";
@@ -20,6 +21,8 @@ export function ForgotPassword() {
   const ask = useForgotPassword();
   const [email, setEmail] = useState("");
   const errors = fieldErrors(ask.error);
+  // Enumeration-safe: the confirmation and this redirect happen for any address, registered or not.
+  useConfirmedRedirect(ask.isSuccess, undefined);
 
   if (ask.isSuccess) {
     return (
@@ -77,6 +80,7 @@ export function ResetPassword({ token }: { token: string | undefined }) {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [problem, setProblem] = useState<"short" | "mismatch" | undefined>();
+  useConfirmedRedirect(reset.isSuccess, "password-updated");
 
   // A link with no token never reached the form; say so rather than failing on submit.
   if (token === undefined || token === "") {
