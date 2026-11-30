@@ -19,6 +19,7 @@ import {
   validateDefinition,
 } from "@wakeel/contracts";
 import { COURSE_CARDS_SOURCE, MARKET_CODES } from "./course-cards";
+import { insightsAdsTool } from "./insights-ads";
 import { insightsRankTool } from "./insights-rank";
 import { insightsSummaryTool } from "./insights-summary";
 import { type McpToolSnapshot, mcpCodeTools } from "./mcp-tools";
@@ -89,6 +90,7 @@ export function buildAgent(options: AgentOptions): BotExport {
     },
     odooLookupTool(),
     insightsSummaryTool(),
+    insightsAdsTool(),
     insightsRankTool(),
     ...mcpCodeTools(options.mcpTools),
   ];

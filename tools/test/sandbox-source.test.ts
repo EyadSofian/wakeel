@@ -22,7 +22,9 @@ function builtSources(): Record<string, string> {
 import { insightsRankTool, rankRows } from ${JSON.stringify(join(root, "tools/pilot/engosoft/insights-rank.ts"))};
 import { sandboxSource } from ${JSON.stringify(join(root, "tools/pilot/engosoft/sandbox-source.ts"))};
 import { COURSE_CARDS_SOURCE } from ${JSON.stringify(join(root, "tools/pilot/engosoft/course-cards.ts"))};
-console.log(JSON.stringify({ mcp: MCP_RESULT_SOURCE, rank: insightsRankTool().source, cards: COURSE_CARDS_SOURCE, rankRows: sandboxSource("rankRows", rankRows) }));`,
+import { insightsAdsTool } from ${JSON.stringify(join(root, "tools/pilot/engosoft/insights-ads.ts"))};
+import { insightsSummaryTool } from ${JSON.stringify(join(root, "tools/pilot/engosoft/insights-summary.ts"))};
+console.log(JSON.stringify({ mcp: MCP_RESULT_SOURCE, rank: insightsRankTool().source, cards: COURSE_CARDS_SOURCE, ads: insightsAdsTool().source, summary: insightsSummaryTool().source, rankRows: sandboxSource("rankRows", rankRows) }));`,
   );
   const out = execFileSync(process.execPath, ["--import", "tsx", script], { cwd: root, encoding: "utf8" });
   return JSON.parse(out.trim().split("\n").at(-1) as string) as Record<string, string>;
