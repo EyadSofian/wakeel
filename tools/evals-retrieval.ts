@@ -17,15 +17,7 @@ import {
 } from "@wakeel/db";
 import { startTestDatabase, superuserQuery } from "@wakeel/db/testing";
 import { createLlm, registry, type UsageEvent } from "@wakeel/llm";
-import {
-  createSearch,
-  embedAll,
-  lexicalTokens,
-  normalizeArabic,
-  RERANK_TEXT_CHARS,
-  type RetrievalTrace,
-  rerankText,
-} from "@wakeel/retrieval";
+import { createSearch, embedAll, lexicalTokens, normalizeArabic, type RetrievalTrace } from "@wakeel/retrieval";
 import { rewriteRequest } from "../packages/autonomy/src/knowledge/auto-search";
 import { corpus } from "../packages/retrieval/evals/corpus";
 import { realisticChunks, runRealisticSuite } from "../packages/retrieval/evals/realistic/index";
@@ -74,8 +66,6 @@ async function main() {
       "env-file": { type: "string", multiple: true },
       embedding: { type: "string" },
       reranker: { type: "string" },
-      /** Characters of each candidate the reranker reads; 0 reads it whole (for before/after runs). */
-      "rerank-chars": { type: "string" },
       /** "synthetic" (8.7, the default) or "realistic" (8.9). */
       set: { type: "string", default: "synthetic" },
       /** A chat model id: rewrite realistic follow-ups with ADR-055's prompt before searching them. */
@@ -95,10 +85,6 @@ async function main() {
   const embedding = values.embedding
     ? registry.get(values.embedding)
     : registry.models().find((m) => m.kind === "embedding");
-  const rerankChars =
-    values["rerank-chars"] === undefined
-      ? RERANK_TEXT_CHARS
-      : Number(values["rerank-chars"]) || Number.POSITIVE_INFINITY;
   const reranker = values.reranker
     ? registry.get(values.reranker)
     : registry.models().find((m) => m.kind === "rerank" && m.provider === "tei");
@@ -219,7 +205,7 @@ async function main() {
           llm.rerank({
             model: reranker.id,
             query: text,
-            documents: candidates.map((c) => rerankText(c, rerankChars)),
+            documents: candidates.map((c) => [...c.headingPath, c.text].join("\n")),
             purpose: "kb_rerank",
             context,
           }),

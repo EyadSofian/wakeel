@@ -17,7 +17,6 @@ import {
 } from "@wakeel/db";
 import type { CallContext, LlmClient, RerankHttpRequest, UsageEvent } from "@wakeel/llm";
 import { queryTokens } from "../src/arabic";
-import { rerankText } from "../src/rerank-text";
 import { createSearch, type RetrievalTrace } from "../src/search";
 
 export type { RetrievalRecord } from "@wakeel/contracts";
@@ -81,7 +80,7 @@ export function turnKnowledge(
               deps.llm.rerank({
                 model: modelId(rerankModel),
                 query,
-                documents: candidates.map((c) => rerankText(c)),
+                documents: candidates.map((c) => [...c.headingPath, c.text].join("\n")),
                 purpose: "kb_rerank",
                 context,
               }),

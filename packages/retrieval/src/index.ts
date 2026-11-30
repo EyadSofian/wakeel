@@ -4,5 +4,4 @@ export * from "./crawl/index";
 export { type EmbedBatch, EmbeddingDimensionError, embedAll, fitVector, INDEX_DIMS } from "./embed";
 export { type IndexRow, toIndexRows } from "./indexer";
 export * from "./parse/index";
-export { RERANK_TEXT_CHARS, rerankText } from "./rerank-text";
 export * from "./search";
