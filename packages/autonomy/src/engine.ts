@@ -19,7 +19,7 @@ import { describeMessage, type TranscriptMessage } from "./prompt/transcript";
 import { afterRun, feedbackFor } from "./protocol/outcome";
 import { contextFromNode, protocolV1 } from "./protocol/protocol-v1";
 import type { AutonomyProtocol, FinishReason, ResolvedExit } from "./protocol/types";
-import { effortFor } from "./reasoning";
+import { effortFor, fastModelAllowed } from "./reasoning";
 import { mapCitations } from "./tools/citations";
 import { resumedFeedback, type ToolResolution } from "./tools/feedback";
 import type { PendingToolCall } from "./tools/suspension";
@@ -358,17 +358,22 @@ export function createAutonomy(deps: AutonomyDeps): { step(input: AutonomyStepIn
       memory.feedback = [];
       // ADR-065: with `auto`, think only where this reply needs judgement.
       const inbound = ctx.transcript.filter((m) => m.direction === "in");
-      const effort = effortFor(node.reasoning, {
+      const signals = {
         afterData: answering.length > 0,
         inboundCount: inbound.length,
         latest: inbound.length > 0 ? describeMessage((inbound.at(-1) as TranscriptMessage).payload) : "",
-      });
+      };
+      const effort = effortFor(node.reasoning, signals);
 
       // ADR-068: the turn's first call, when it needs no judgement, may go to a faster model. Any call
       // that composes from data, retries a rejected reply or needs judgement stays on the node's model,
       // so the fast model never writes a fact it was given.
       const fastModel =
-        node.reasoning === "auto" && node.fastModel && effort === "none" && memory.iteration === 1
+        node.reasoning === "auto" &&
+        node.fastModel &&
+        effort === "none" &&
+        memory.iteration === 1 &&
+        fastModelAllowed(signals)
           ? node.fastModel
           : undefined;
 

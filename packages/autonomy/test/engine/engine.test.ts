@@ -918,16 +918,29 @@ describe("reasoning effort", () => {
     expect(m.requests[0]).toMatchObject({ reasoning: "none" });
   });
 
-  test("auto thinks once the customer has said enough to recommend (ADR-065)", async () => {
-    const m = withModel({ model: "gpt-6.1-terra" }, [
-      said("السلام عليكم"),
-      asked("ما اسمك الكريم؟"),
-      said("اياد"),
-      asked("في أي مجال تعمل؟"),
-      said("ميكانيكا"),
-    ]);
-    await m.autonomy.step(input({ ...node, reasoning: "auto" }));
+  const mechanical = [
+    said("السلام عليكم"),
+    asked("ما اسمك الكريم؟"),
+    said("اياد"),
+    asked("في أي مجال تعمل؟"),
+    said("ميكانيكا"),
+  ];
+
+  test("auto fetches without thinking once the customer has said enough, on the node's model (ADR-072)", async () => {
+    const m = withModel({ model: "gpt-6.1-terra" }, mechanical);
+    await m.autonomy.step(input({ ...node, reasoning: "auto", fastModel: "openai:gpt-6-luna" }));
+    expect(m.requests[0]).toMatchObject({ reasoning: "none" });
+    expect(m.requests[0]).not.toHaveProperty("model");
+  });
+
+  test("auto thinks when it answers from fetched data, and is told to check the fit (ADR-072)", async () => {
+    const m = withModel({ model: "gpt-6.1-terra" }, mechanical);
+    await m.autonomy.step({
+      ...input({ ...node, reasoning: "auto" }),
+      memory: { iteration: 1, memo: {}, feedback: [{ kind: "run_result", text: '[{"code":"64","name":"CFM"}]' }] },
+    });
     expect(m.requests[0]).toMatchObject({ reasoning: "low" });
+    expect(JSON.stringify(m.requests[0])).toContain("check that it fits what the user has told you");
   });
 
   describe("a fast model for replies that need no judgement (ADR-068)", () => {

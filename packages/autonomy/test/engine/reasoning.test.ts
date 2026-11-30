@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { effortFor } from "../../src/reasoning";
+import { effortFor, fastModelAllowed } from "../../src/reasoning";
 
 /** ADR-065: `reasoning: "auto"` thinks only where a reply needs judgement. */
 describe("effortFor", () => {
@@ -16,8 +16,11 @@ describe("effortFor", () => {
     ["auto", { ...quiet, inboundCount: 2, latest: "ميكانيكا" }, "none"],
     // auto: composing from search or tool results is where judgement is needed.
     ["auto", { ...quiet, afterData: true }, "low"],
-    // auto: from the third message the customer has given enough to recommend.
-    ["auto", { ...quiet, inboundCount: 3, latest: "ميكانيكا" }, "low"],
+    // auto: a short answer later in the conversation fetches without thinking; the step that answers
+    // from what it fetched thinks and checks the fit (ADR-072, which drops ADR-065's third-message rule).
+    ["auto", { ...quiet, inboundCount: 3, latest: "ميكانيكا" }, "none"],
+    ["auto", { ...quiet, inboundCount: 6, latest: "تفاصيل عن سي اف ام" }, "none"],
+    ["auto", { ...quiet, inboundCount: 6, latest: "ميكانيكا", afterData: true }, "low"],
     // auto: a comparison or a request for advice, in Arabic, dialect or English, at any point.
     ["auto", { ...quiet, latest: "قارن لي بين Revit و AutoCAD" }, "low"],
     ["auto", { ...quiet, latest: "إيه الأنسب ليا؟" }, "low"],
@@ -28,5 +31,17 @@ describe("effortFor", () => {
     ["auto", { ...quiet, latest: "اياد بدور على شهادات احترافيه انا خمس سنين خبره في الصيانة والتشغيل" }, "low"],
   ] as const)("%s %j → %s", (setting, signals, effort) => {
     expect(effortFor(setting, signals)).toBe(effort);
+  });
+});
+
+/** ADR-072 keeps ADR-068's scope: the fast model only answers the first two customer messages. */
+describe("fastModelAllowed", () => {
+  test.each([
+    [1, true],
+    [2, true],
+    [3, false],
+    [7, false],
+  ])("customer message %i → %s", (inboundCount, allowed) => {
+    expect(fastModelAllowed({ afterData: false, inboundCount, latest: "ميكانيكا" })).toBe(allowed);
   });
 });
