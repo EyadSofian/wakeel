@@ -85,11 +85,26 @@ function storage(): Storage | undefined {
   }
 }
 
+/** A link may name the mode (?mode=customer sends a customer straight to Majed, without the choice). */
+function linkMode(): Mode | undefined {
+  try {
+    const mode = new URLSearchParams(window.location.search).get("mode");
+    return mode === "customer" || mode === "admin" ? mode : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Ids survive a reload so the conversation continues; storage may be blocked, then they are per tab. */
 function loadIds(): Ids {
+  const linked = linkMode();
   try {
     const saved = JSON.parse(storage()?.getItem(STORAGE_KEY) ?? "null") as Ids | null;
-    if (saved?.conversationId?.startsWith("demo_") && saved.userId?.startsWith("demo_"))
+    if (
+      saved?.conversationId?.startsWith("demo_") &&
+      saved.userId?.startsWith("demo_") &&
+      (linked === undefined || saved.mode === linked)
+    )
       return {
         conversationId: saved.conversationId,
         userId: saved.userId,
@@ -98,7 +113,7 @@ function loadIds(): Ids {
   } catch {
     // Private windows and blocked storage fall through to new ids.
   }
-  return saveIds({ conversationId: freshId(), userId: freshId() });
+  return saveIds({ conversationId: freshId(), userId: freshId(), ...(linked ? { mode: linked } : {}) });
 }
 
 function saveIds(ids: Ids): Ids {
