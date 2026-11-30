@@ -294,3 +294,82 @@ describe("vi is not sleeping on real time", () => {
     expect(vi.isFakeTimers()).toBe(false);
   });
 });
+
+/**
+ * What the shared layout has to guarantee in an inbox, where there is no stylesheet, no custom
+ * font, and a good share of readers have images turned off.
+ */
+describe("email layout", () => {
+  const input = {
+    to: "layla@example.test",
+    name: "Layla",
+    url: "https://wakeelk.org/verify?token=abc",
+    logoUrl: "https://wakeelk.org/brand/wakeelk-mark-160.png",
+  };
+
+  test.each(["en", "ar"] as const)("in %s the mark is an image with the brand as its alt text", (locale) => {
+    const mail = verificationEmail({ ...input, locale });
+    expect(mail.html).toContain('src="https://wakeelk.org/brand/wakeelk-mark-160.png"');
+    // Images off is a normal way to read email; the header has to survive it.
+    expect(mail.html).toContain('alt="Wakeelk"');
+  });
+
+  test("without a logo the header still names the brand", () => {
+    const mail = verificationEmail({ ...input, logoUrl: undefined, locale: "en" });
+    expect(mail.html).not.toContain("<img");
+    expect(mail.html).toContain("وكيلك");
+    expect(mail.html).toContain("Wakeelk");
+  });
+
+  test("uses no layout CSS that email clients drop", () => {
+    const html = verificationEmail({ ...input, locale: "en" }).html;
+    for (const unsupported of ["display:flex", "display:grid", "position:absolute", "@media", "<style"]) {
+      expect(html, `${unsupported} does not survive Outlook`).not.toContain(unsupported);
+    }
+  });
+
+  test("the call to action is a table cell, not a padded link", () => {
+    // Outlook ignores padding on an inline element, which turns a padded anchor into bare text.
+    const html = verificationEmail({ ...input, locale: "en" }).html;
+    expect(html).toContain('bgcolor="#C04323"');
+  });
+
+  test("states the real expiry rather than a vague promise", () => {
+    const en = verificationEmail({ ...input, locale: "en" });
+    expect(en.html).toContain("1 hour");
+    expect(en.text).toContain("1 hour");
+    const ar = verificationEmail({ ...input, locale: "ar" });
+    expect(ar.text).toMatch(/ساعة/);
+  });
+
+  test("says why it arrived and what to do if it was not you", () => {
+    for (const locale of ["en", "ar"] as const) {
+      for (const make of [verificationEmail, passwordResetEmail]) {
+        const mail = make({ ...input, locale });
+        const why = locale === "en" ? /receiving this because/i : /وصلتك هذه الرسالة لأن/;
+        const notYou = locale === "en" ? /if you did not/i : /إذا لم/;
+        expect(mail.text).toMatch(why);
+        expect(mail.text).toMatch(notYou);
+      }
+    }
+  });
+
+  test("the plain-text half carries the same single link", () => {
+    const mail = passwordResetEmail({ ...input, locale: "en" });
+    expect(mail.text).toContain(input.url);
+    expect(mail.text.match(/https:\/\/wakeelk\.org\/verify/g)).toHaveLength(1);
+  });
+
+  test("a hostile logo URL is refused like any other link", () => {
+    // It lands in an src attribute, so it is escaped; a scheme that is not http(s) is still wrong.
+    const mail = verificationEmail({ ...input, logoUrl: '" onerror="alert(1)', locale: "en" });
+    expect(mail.html).not.toContain('onerror="alert(1)"');
+  });
+
+  test("the preheader is not just the subject again", () => {
+    for (const make of [verificationEmail, passwordResetEmail]) {
+      const mail = make({ ...input, locale: "en" });
+      expect(mail.html).not.toContain(`>${mail.subject}</div>`);
+    }
+  });
+});

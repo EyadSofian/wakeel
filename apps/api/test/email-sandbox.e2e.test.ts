@@ -58,7 +58,7 @@ describe.skipIf(!configured)("email verification through the sandbox", () => {
     expect(sent.statusCode, sent.body).toBe(202);
 
     const captured = await box.waitFor(user.email);
-    expect(captured.subject).toContain("Verify");
+    expect(captured.subject.toLowerCase()).toContain("confirm");
     expect(captured.from).toContain("accounts@notify.wakeelk.org");
 
     const body = await box.text(captured.id);

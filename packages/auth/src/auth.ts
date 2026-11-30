@@ -225,6 +225,13 @@ export function createAuthService(options: AuthOptions): AuthService {
    * at the send itself covers every flow, rather than at each caller, most of which never see the
    * error. The event carries a code and a transport only — never the address, token or link.
    */
+  /*
+   * The approved mark, served by the Studio over https. An email cannot read a local file and must
+   * not try: a broken image in an account email looks like a forgery. Derived from the Studio
+   * origin rather than hard-coded, so it follows the deployment instead of naming a host.
+   */
+  const logoUrl = new URL("/brand/wakeelk-mark-160.png", options.studioOrigin).toString();
+
   const sendOrReport = async (flow: "password_reset" | "verification", message: EmailMessage): Promise<void> => {
     try {
       await options.email.send(message);
@@ -276,6 +283,7 @@ export function createAuthService(options: AuthOptions): AuthService {
             name: user.name,
             url: studioLink(options.studioOrigin, "/reset-password", url),
             locale: emailLocale((user as { locale?: string }).locale),
+            logoUrl,
           }),
         );
       },
@@ -301,6 +309,7 @@ export function createAuthService(options: AuthOptions): AuthService {
             name: user.name,
             url: studioLink(options.studioOrigin, "/verify-email", url),
             locale: emailLocale((user as { locale?: string }).locale),
+            logoUrl,
           }),
         );
       },

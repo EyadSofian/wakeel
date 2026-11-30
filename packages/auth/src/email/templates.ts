@@ -1,50 +1,21 @@
+import { type EmailLocale, escapeHtml, renderHtml, renderText } from "./layout";
 import type { EmailMessage } from "./transport";
 
 /**
- * Verification and password-reset emails (ADR-066 WP4), in English and Arabic.
+ * The account emails Wakeelk actually sends (ADR-066 §2.3–2.4): confirm an address, and reset a
+ * password. There are exactly two, because exactly two are implemented — nothing here announces a
+ * sign-in from a new device or a change to two-factor, because the product does not send those,
+ * and an email template is a promise that something will arrive.
  *
- * Written as a small inline-styled table rather than with the design tokens: email clients have no
- * CSS custom properties, no external stylesheets and no dark-mode variables, so the design system
- * cannot reach here. The brand colours are repeated as literals for that reason and that reason
- * only; they are the same values as `--brand-*` in tokens.css.
+ * Every message says the same five things: why it arrived, what to do, how long the link lasts,
+ * what to do if it was not you, and the link in full for when the button cannot be used.
  */
 
-export type EmailLocale = "en" | "ar";
+export type { EmailLocale } from "./layout";
+export { assertSafeLink, escapeHtml } from "./layout";
 
-const BRAND_TURQUOISE = "#2bcfce";
-const BRAND_INK = "#111a1b";
-const BRAND_MUTED = "#5b6a6b";
-const BORDER = "#e3e6e6";
-/** Matches `--auth-cta-surface`: brand orange darkened until white text passes AA. */
-const CTA = "#c04323";
-
-/** Everything interpolated into the HTML goes through this. A name is user-controlled text. */
-export function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
-/**
- * Refuses any link that is not http(s). The URL is built by better-auth from our own base URL, so
- * this is a guard against a misconfigured base rather than against user input — but an email is
- * the one place a `javascript:` or `data:` link would be most damaging, so it is checked anyway.
- */
-export function assertSafeLink(url: string): string {
-  let parsed: URL;
-  try {
-    parsed = new URL(url);
-  } catch {
-    throw new Error("Email link is not a valid URL.");
-  }
-  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
-    throw new Error(`Email link must be http or https, got ${parsed.protocol}`);
-  }
-  return parsed.toString();
-}
+/** One hour, matching `LINK_TTL_SECONDS` in auth.ts. Stated because a vague promise is worse. */
+const EXPIRY_HOURS = 1;
 
 interface Copy {
   subject: string;
@@ -59,112 +30,81 @@ interface Copy {
 
 const VERIFY: Record<EmailLocale, Copy> = {
   en: {
-    subject: "Verify your email for Wakeelk",
-    preheader: "One tap confirms your address and finishes setting up your account.",
+    subject: "Confirm your email address",
+    preheader: "One link confirms your address and finishes setting up your account.",
     greeting: (name) => `Hello ${name},`,
-    body: "Confirm this address so we know we can reach you about your Wakeelk account.",
-    action: "Verify email",
+    body: "You are receiving this because this address was used to create a Wakeelk account. Confirm it so we can reach you about that account.",
+    action: "Confirm email address",
     fallback: "If the button does not work, copy this link into your browser:",
-    ignore: "If you did not create a Wakeelk account, you can ignore this email.",
-    expires: "This link works once and expires in one hour.",
+    ignore: "If you did not create a Wakeelk account, ignore this email and nothing will happen.",
+    expires: `This link works once and expires ${EXPIRY_HOURS} hour after it was sent.`,
   },
   ar: {
-    subject: "تأكيد بريدك الإلكتروني في وكيلك",
-    preheader: "نقرة واحدة تؤكد عنوانك وتكمل إعداد حسابك.",
+    subject: "أكّد عنوان بريدك الإلكتروني",
+    preheader: "رابط واحد يؤكد عنوانك ويكمل إعداد حسابك.",
     greeting: (name) => `مرحبًا ${name}،`,
-    body: "أكّد هذا العنوان حتى نتمكن من التواصل معك بشأن حسابك في وكيلك.",
-    action: "تأكيد البريد الإلكتروني",
+    body: "وصلتك هذه الرسالة لأن هذا العنوان استُخدم لإنشاء حساب في وكيلك. أكّده حتى نتمكن من مراسلتك بشأن الحساب.",
+    action: "تأكيد عنوان البريد",
     fallback: "إذا لم يعمل الزر، انسخ هذا الرابط إلى متصفحك:",
-    ignore: "إذا لم تنشئ حسابًا في وكيلك، يمكنك تجاهل هذه الرسالة.",
-    expires: "يعمل هذا الرابط مرة واحدة وتنتهي صلاحيته خلال ساعة.",
+    ignore: "إذا لم تنشئ حسابًا في وكيلك، تجاهل هذه الرسالة ولن يحدث شيء.",
+    expires: `يعمل هذا الرابط مرة واحدة وتنتهي صلاحيته بعد ساعة واحدة من إرساله.`,
   },
 };
 
 const RESET: Record<EmailLocale, Copy> = {
   en: {
-    subject: "Reset your Wakeelk password",
+    subject: "Reset your password",
     preheader: "Choose a new password for your Wakeelk account.",
     greeting: (name) => `Hello ${name},`,
-    body: "Someone asked to reset the password for this account. If that was you, choose a new one.",
+    body: "You are receiving this because someone asked to reset the password for this Wakeelk account. If that was you, choose a new password.",
     action: "Choose a new password",
     fallback: "If the button does not work, copy this link into your browser:",
-    ignore: "If you did not ask for this, you can ignore this email. Your password stays as it is.",
-    expires: "This link works once and expires in one hour.",
+    ignore: "If you did not ask for this, ignore this email. Your password stays as it is until you use this link.",
+    expires: `This link works once and expires ${EXPIRY_HOURS} hour after it was sent.`,
   },
   ar: {
-    subject: "إعادة تعيين كلمة المرور في وكيلك",
+    subject: "إعادة تعيين كلمة المرور",
     preheader: "اختر كلمة مرور جديدة لحسابك في وكيلك.",
     greeting: (name) => `مرحبًا ${name}،`,
-    body: "طلب أحدهم إعادة تعيين كلمة المرور لهذا الحساب. إذا كنت أنت، اختر كلمة مرور جديدة.",
+    body: "وصلتك هذه الرسالة لأن أحدهم طلب إعادة تعيين كلمة المرور لهذا الحساب في وكيلك. إذا كنت أنت، اختر كلمة مرور جديدة.",
     action: "اختيار كلمة مرور جديدة",
     fallback: "إذا لم يعمل الزر، انسخ هذا الرابط إلى متصفحك:",
-    ignore: "إذا لم تطلب ذلك، يمكنك تجاهل هذه الرسالة. ستبقى كلمة مرورك كما هي.",
-    expires: "يعمل هذا الرابط مرة واحدة وتنتهي صلاحيته خلال ساعة.",
+    ignore: "إذا لم تطلب ذلك، تجاهل هذه الرسالة. ستبقى كلمة مرورك كما هي حتى تستخدم هذا الرابط.",
+    expires: `يعمل هذا الرابط مرة واحدة وتنتهي صلاحيته بعد ساعة واحدة من إرساله.`,
   },
 };
-
-function render(copy: Copy, name: string, url: string, locale: EmailLocale): EmailMessage {
-  const safeUrl = assertSafeLink(url);
-  const dir = locale === "ar" ? "rtl" : "ltr";
-  const align = locale === "ar" ? "right" : "left";
-  const font =
-    locale === "ar"
-      ? "'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, sans-serif"
-      : "'Plus Jakarta Sans', 'Segoe UI', Helvetica, Arial, sans-serif";
-  const u = escapeHtml(safeUrl);
-
-  const html = `<!doctype html>
-<html lang="${locale}" dir="${dir}">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(copy.subject)}</title></head>
-<body style="margin:0;padding:24px;background:#f4f6f6;font-family:${font};color:${BRAND_INK};">
-<span style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(copy.preheader)}</span>
-<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid ${BORDER};border-radius:14px;">
-<tr><td style="padding:32px;text-align:${align};">
-<p style="margin:0 0 4px;font-size:20px;font-weight:600;color:${BRAND_INK};">وكيلك</p>
-<p style="margin:0 0 24px;font-size:14px;font-weight:600;letter-spacing:-0.01em;color:${BRAND_MUTED};">Wakeelk</p>
-<div style="width:40px;height:3px;background:${BRAND_TURQUOISE};border-radius:999px;margin:0 0 24px;"></div>
-<p style="margin:0 0 12px;font-size:16px;">${escapeHtml(copy.greeting(name))}</p>
-<p style="margin:0 0 24px;font-size:15px;line-height:24px;color:${BRAND_MUTED};">${escapeHtml(copy.body)}</p>
-<a href="${u}" style="display:inline-block;padding:12px 24px;background:${CTA};color:#ffffff;text-decoration:none;border-radius:8px;font-size:15px;font-weight:600;">${escapeHtml(copy.action)}</a>
-<p style="margin:24px 0 8px;font-size:13px;color:${BRAND_MUTED};">${escapeHtml(copy.fallback)}</p>
-<p style="margin:0 0 24px;font-size:13px;word-break:break-all;"><a href="${u}" style="color:${BRAND_INK};">${u}</a></p>
-<p style="margin:0 0 8px;font-size:13px;color:${BRAND_MUTED};">${escapeHtml(copy.expires)}</p>
-<p style="margin:0;font-size:13px;color:${BRAND_MUTED};">${escapeHtml(copy.ignore)}</p>
-</td></tr></table>
-</body></html>`;
-
-  const text = [
-    copy.greeting(name),
-    "",
-    copy.body,
-    "",
-    `${copy.action}: ${safeUrl}`,
-    "",
-    copy.expires,
-    copy.ignore,
-    "",
-    "Wakeelk — وكيلك",
-  ].join("\n");
-
-  return { to: "", subject: copy.subject, html, text };
-}
 
 export interface TemplateInput {
   to: string;
   name: string;
   url: string;
   locale: EmailLocale;
+  /** Absolute https URL of the approved mark. Omitted, the header is the wordmark alone. */
+  logoUrl?: string | undefined;
 }
 
-export function verificationEmail({ to, name, url, locale }: TemplateInput): EmailMessage {
-  return { ...render(VERIFY[locale], name, url, locale), to };
+function build(copy: Copy, input: TemplateInput): EmailMessage {
+  const layout = {
+    locale: input.locale,
+    subject: copy.subject,
+    preheader: copy.preheader,
+    logoUrl: input.logoUrl,
+    paragraphs: [copy.greeting(input.name), copy.body],
+    action: { label: copy.action, url: input.url },
+    fallbackLabel: copy.fallback,
+    notes: [copy.expires, copy.ignore],
+  };
+  return { to: input.to, subject: copy.subject, html: renderHtml(layout), text: renderText(layout) };
 }
 
-export function passwordResetEmail({ to, name, url, locale }: TemplateInput): EmailMessage {
-  return { ...render(RESET[locale], name, url, locale), to };
+export function verificationEmail(input: TemplateInput): EmailMessage {
+  return build(VERIFY[input.locale], input);
 }
 
-/** Falls back to English for anything we have no catalogue for. */
+export function passwordResetEmail(input: TemplateInput): EmailMessage {
+  return build(RESET[input.locale], input);
+}
+
 export function emailLocale(value: string | undefined): EmailLocale {
   return value === "ar" ? "ar" : "en";
 }
