@@ -29,12 +29,33 @@ export function describeMessage(payload: Record<string, Json>): string {
         : "";
       return `${String(payload["text"] ?? "")}\n[${type}: ${options}]`.trim();
     }
+    case "postback":
+      // A tapped button is the customer's answer: the model must read the words on it, or it asks again.
+      return String(payload["label"] ?? payload["value"] ?? "");
+    case "card":
+      return `[card: ${cardLine(payload)}]`;
+    case "carousel": {
+      // The titles are enough for the model to know which courses it showed and to refer back to them.
+      const items = Array.isArray(payload["items"]) ? (payload["items"] as Record<string, Json>[]) : [];
+      return `[carousel: ${items.map((i) => String(i["title"] ?? "")).join(" | ")}]`;
+    }
     case "image":
     case "file":
       return `[${type}${payload["caption"] ? `: ${String(payload["caption"])}` : payload["name"] ? `: ${String(payload["name"])}` : ""}]`;
     default:
       return `[${String(type ?? "message")}]`;
   }
+}
+
+/** A card as one line: its title, and its subtitle's lines joined, so the model knows what was offered. */
+function cardLine(payload: Record<string, Json>): string {
+  const title = String(payload["title"] ?? "");
+  const subtitle = String(payload["subtitle"] ?? "")
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .join("; ");
+  return subtitle ? `${title} — ${subtitle}` : title;
 }
 
 /**
