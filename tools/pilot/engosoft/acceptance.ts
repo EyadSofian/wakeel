@@ -17,7 +17,8 @@ import type { CatalogEntry, Market } from "./catalog";
 
 export interface Check {
   /** The reply shows price cards for exactly these codes, with the catalogue's prices for the market. */
-  priceCards?: { codes: string[]; market: Market };
+  /** `any`: the question fits several courses (two Revit Architecture courses); one or more of them, each correct. */
+  priceCards?: { codes: string[]; market: Market; any?: boolean };
   /** Normalised substrings that must, or must not, appear in the turn's text. */
   contains?: string[];
   notContains?: string[];
@@ -179,15 +180,24 @@ export function checkTurn(
 
   if (check?.priceCards) {
     const shown = cards(messages);
-    const { codes, market } = check.priceCards;
-    if (shown.length !== codes.length) failures.push(`expected ${codes.length} price card(s), got ${shown.length}`);
+    const { codes: listed, market, any } = check.priceCards;
+    const codes = any
+      ? listed.filter((code) => shown.some((c) => (c.actions ?? []).some((a) => a.value === catalog.get(code)?.url)))
+      : listed;
+    if (any ? codes.length === 0 || shown.length > listed.length : shown.length !== codes.length)
+      failures.push(
+        `expected ${any ? `1 to ${listed.length}` : codes.length} price card(s) of ${listed.join(", ")}, got ${shown.length}`,
+      );
     for (const code of codes) {
       const entry = catalog.get(code);
       if (!entry) {
         failures.push(`case error: code ${code} is not in the catalogue`);
         continue;
       }
-      const card = shown.find((c) => c.title === entry.nameAr.slice(0, 120));
+      // Two courses can share a title (PMP 847 and 981): the page link tells them apart.
+      const card =
+        shown.find((c) => (c.actions ?? []).some((a) => a.value === entry.url)) ??
+        shown.find((c) => c.title === entry.nameAr.slice(0, 120));
       if (!card) {
         failures.push(`no card for ${code} ${entry.nameAr}`);
         continue;
