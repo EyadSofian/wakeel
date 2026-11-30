@@ -550,6 +550,50 @@ function ExitView({ node, exit, edit, onDeleted }: { node: Auto; exit: Exit; edi
 
 const MESSAGE_TYPES = ["text", "image", "file", "choice", "dropdown", "card", "carousel", "location"] as const;
 
+/** The node's thinking before it answers (ADR-058), with Automatic first (ADR-065). */
+const REASONING: readonly { value: NonNullable<Auto["reasoning"]> | ""; label: string }[] = [
+  { value: "", label: "Model default" },
+  { value: "auto", label: "Automatic: thinks only when a reply needs it" },
+  { value: "none", label: "None: fastest" },
+  { value: "low", label: "Low" },
+  { value: "medium", label: "Medium" },
+  { value: "high", label: "High: most careful, slowest" },
+];
+
+function ReasoningField({
+  value,
+  onChange,
+}: {
+  value: Auto["reasoning"];
+  onChange: (value: Auto["reasoning"]) => void;
+}) {
+  const id = useId();
+  const noteId = `${id}-note`;
+  return (
+    <div className="flex flex-col gap-3">
+      <label htmlFor={id} className="text-small font-medium text-primary">
+        Thinking
+      </label>
+      <Select
+        id={id}
+        aria-describedby={noteId}
+        value={value ?? ""}
+        onChange={(e) => onChange((e.target.value || undefined) as Auto["reasoning"])}
+      >
+        {REASONING.map((r) => (
+          <option key={r.value} value={r.value}>
+            {r.label}
+          </option>
+        ))}
+      </Select>
+      <span id={noteId} className="text-small text-tertiary">
+        Automatic answers greetings at once and thinks for recommendations, comparisons and replies built from search
+        results.
+      </span>
+    </div>
+  );
+}
+
 function AdvancedSection({ node, edit }: { node: Auto; edit: Edit }) {
   return (
     <Section id="advanced" nodeType={node.type} title="Advanced">
@@ -559,6 +603,15 @@ function AdvancedSection({ node, edit }: { node: Auto; edit: Edit }) {
           edit((n) => {
             const { model: _old, ...rest } = n;
             return model ? { ...rest, model } : rest;
+          })
+        }
+      />
+      <ReasoningField
+        value={node.reasoning}
+        onChange={(reasoning) =>
+          edit((n) => {
+            const { reasoning: _old, ...rest } = n;
+            return reasoning ? { ...rest, reasoning } : rest;
           })
         }
       />
