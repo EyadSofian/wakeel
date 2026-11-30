@@ -176,3 +176,16 @@ trigger without it.** It fixes the fallback without giving up git as the source 
 **Neither addresses cause 2.** Concurrent sessions deploying to production is not a Railway setting;
 it is a question of who is allowed to run `railway up` against this project. That one needs an
 answer from the owner, not a configuration change.
+
+## Verify against the api's own origin
+
+`pnpm release:verify https://api.wakeelk.org` — not `https://wakeelk.org`.
+
+The Studio's Caddy forwards only `/v1/*` and falls back to `index.html` for everything else, so
+`https://wakeelk.org/health/ready` answers **200 with a page**, having never reached the api. A
+check that reads only the status code passes on that, which is worse than no check: it reports
+health for a service it did not reach. An earlier reading in this runbook was taken that way and
+was wrong about the api being healthy — it was the Studio answering.
+
+`release:verify` now requires a JSON body, and says "a page, not the api" when it gets HTML. The
+`/v1` checks are meaningful through either origin; health and version only through the api's.

@@ -64,12 +64,27 @@ const API_CHECKS: Check[] = [
 const run = (args: string[]): string =>
   execFileSync(RAILWAY, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 
-async function probe(base: string, path: string): Promise<number> {
+interface Answer {
+  status: number;
+  /** False when the body is HTML, which on the Studio origin means the SPA answered, not the api. */
+  fromApi: boolean;
+}
+
+/**
+ * Asks for one path and reports whether the api answered it.
+ *
+ * The Studio serves a single-page app and falls back to index.html for anything it does not
+ * recognise, so /health/ready on that origin returns 200 and a page. A check that only reads the
+ * status code passes on that, which makes the check worse than no check: it reports health for a
+ * service it never reached. Only JSON counts as the api answering.
+ */
+async function probe(base: string, path: string): Promise<Answer> {
   try {
     const res = await fetch(new URL(path, base), { redirect: "manual" });
-    return res.status;
+    const type = res.headers.get("content-type") ?? "";
+    return { status: res.status, fromApi: type.includes("json") || res.status === 302 };
   } catch {
-    return 0;
+    return { status: 0, fromApi: false };
   }
 }
 
@@ -78,6 +93,7 @@ async function liveRevision(base: string): Promise<string | undefined> {
   try {
     const res = await fetch(new URL("/health/version", base));
     if (!res.ok) return undefined;
+    if (!(res.headers.get("content-type") ?? "").includes("json")) return undefined;
     const body = (await res.json()) as { revision?: string };
     return body.revision;
   } catch {
@@ -101,11 +117,12 @@ async function verify(base: string, expectedRevision?: string): Promise<boolean>
   }
 
   for (const check of API_CHECKS) {
-    const status = await probe(base, check.path);
-    const good = check.expect.includes(status);
+    const answer = await probe(base, check.path);
+    const good = answer.fromApi && check.expect.includes(answer.status);
     if (!good) ok = false;
+    const reached = answer.fromApi ? "" : " (a page, not the api: this origin never reached it)";
     process.stdout.write(
-      `  ${good ? "." : "X"}  ${check.name.padEnd(16)} ${check.path.padEnd(28)} ${status} (expected ${check.expect.join(" or ")})${good ? "" : `\n       ${check.why}`}\n`,
+      `  ${good ? "." : "X"}  ${check.name.padEnd(16)} ${check.path.padEnd(28)} ${answer.status}${reached} (expected ${check.expect.join(" or ")})${good ? "" : `\n       ${check.why}`}\n`,
     );
   }
 
