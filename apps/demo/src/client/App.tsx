@@ -680,7 +680,9 @@ function renderEntry({
           variant="chat"
           direction={entry.direction}
           payload={entry.payload}
-          citations={entry.citations}
+          // Sources are for builders (the trace keeps them); on the customer page the numbered
+          // chips under an answer read as unexplained buttons.
+          citations={[]}
           onAction={onAction}
           disabled={!entry.live || running}
           picked={pickedValue(after)}
