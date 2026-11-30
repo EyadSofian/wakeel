@@ -32,6 +32,8 @@ export const en = {
   "auth.signIn.submit": "Sign in",
   "auth.signIn.pending": "Signing in…",
   "auth.signIn.social": "Or continue with",
+  "auth.signIn.withGoogle": "Continue with Google",
+  "auth.signIn.withGithub": "Continue with GitHub",
   "auth.signIn.createQuestion": "New to Wakeelk?",
   "auth.signIn.createAction": "Create an account",
 

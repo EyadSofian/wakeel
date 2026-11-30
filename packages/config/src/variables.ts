@@ -196,6 +196,36 @@ export const emailEnv = defineEnv({
   },
 });
 
+/**
+ * OAuth providers (ADR-066 §4). All optional: a provider with no credentials is not registered,
+ * and the Studio is told which exist so it never draws a button that cannot work. Apple is out of
+ * scope for this release; GitHub replaces it.
+ */
+export const oauthEnv = defineEnv({
+  googleClientId: {
+    env: "GOOGLE_CLIENT_ID",
+    schema: z.string().min(1).optional(),
+    description: "Google OAuth client id. Both it and the secret are needed for Google sign-in.",
+  },
+  googleClientSecret: {
+    env: "GOOGLE_CLIENT_SECRET",
+    schema: z.string().min(1).optional(),
+    description: "Google OAuth client secret.",
+    secret: true,
+  },
+  githubClientId: {
+    env: "GITHUB_CLIENT_ID",
+    schema: z.string().min(1).optional(),
+    description: "GitHub OAuth app client id. Both it and the secret are needed for GitHub sign-in.",
+  },
+  githubClientSecret: {
+    env: "GITHUB_CLIENT_SECRET",
+    schema: z.string().min(1).optional(),
+    description: "GitHub OAuth app client secret.",
+    secret: true,
+  },
+});
+
 /** Queues from architecture §11. */
 export const QUEUE_NAMES = ["turn", "webhook", "kb-ingest", "kb-sync", "eval", "maintenance"] as const;
 export type QueueName = (typeof QUEUE_NAMES)[number];

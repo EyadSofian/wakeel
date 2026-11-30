@@ -1,5 +1,6 @@
-import type { SessionView } from "@wakeel/auth";
+import { isSocialProvider, type SessionView } from "@wakeel/auth";
 import {
+  AppError,
   ForgotPasswordRequest,
   ResetPasswordRequest,
   SessionResponse,
@@ -11,14 +12,24 @@ import type { FastifyInstance } from "fastify";
 import { requestContext, requireSession, requireStudioOrigin } from "../session";
 import type { StudioDeps } from "../studio";
 
-export type AuthRoutesOptions = Pick<StudioDeps, "auth" | "studioOrigin">;
+export type AuthRoutesOptions = Pick<StudioDeps, "auth" | "studioOrigin" | "apiPublicUrl">;
+
+/** Fastify's header bag to the Headers a Request wants. */
+const toHeaders = (raw: Record<string, string | string[] | undefined>): Headers => {
+  const headers = new Headers();
+  for (const [name, value] of Object.entries(raw)) {
+    if (typeof value === "string") headers.set(name, value);
+    else if (Array.isArray(value)) for (const v of value) headers.append(name, v);
+  }
+  return headers;
+};
 
 const toResponse = (s: SessionView): SessionResponse =>
   SessionResponse.parse({ user: s.user, expiresAt: s.expiresAt.toISOString(), csrfToken: s.csrfToken });
 
 /** `/v1/auth/*`: sign up, sign in, sign out and the current session (task 1.2). */
 export async function authRoutes(app: FastifyInstance, options: AuthRoutesOptions): Promise<void> {
-  const { auth, studioOrigin } = options;
+  const { auth, studioOrigin, apiPublicUrl } = options;
 
   app.post("/v1/auth/sign-up", async (request, reply) => {
     requireStudioOrigin(request, studioOrigin);
@@ -45,6 +56,51 @@ export async function authRoutes(app: FastifyInstance, options: AuthRoutesOption
     // A session response must never be cached by a browser or proxy.
     return reply.header("cache-control", "no-store").send(toResponse(session));
   });
+  /**
+   * Which sign-in providers this deployment actually has credentials for. The Studio draws a
+   * provider button only for what this returns, so a button is never shown that cannot work.
+   */
+  app.get("/v1/auth/providers", async (_request, reply) => {
+    return reply.header("cache-control", "no-store").send({ providers: auth.configuredProviders() });
+  });
+
+  /**
+   * Starts an OAuth sign-in and answers with the provider's authorization URL. The browser is not
+   * redirected from here: the Studio follows the URL itself, so a failure is a normal problem
+   * document rather than a redirect into an error page.
+   */
+  app.post("/v1/auth/social/:provider", async (request, reply) => {
+    requireStudioOrigin(request, studioOrigin);
+    const { provider } = request.params as { provider: string };
+    if (!isSocialProvider(provider)) throw new AppError("provider_not_configured");
+    const { url } = await auth.startSocialSignIn(provider, requestContext(request));
+    return reply.code(200).send({ url });
+  });
+
+  /**
+   * The provider sends the browser back here. The request is handed to better-auth untouched: it
+   * owns the state check, the PKCE verifier, the code exchange and the session cookie. This is the
+   * only path of better-auth's router that is reachable, which is why its basePath can sit on
+   * /v1/auth without exposing anything else.
+   */
+  app.get("/v1/auth/callback/:provider", async (request, reply) => {
+    const { provider } = request.params as { provider: string };
+    if (!isSocialProvider(provider)) throw new AppError("not_found");
+
+    const url = new URL(request.url, apiPublicUrl);
+    const answer = await auth.handleOAuthCallback(
+      new Request(url.toString(), { method: "GET", headers: toHeaders(request.headers) }),
+    );
+
+    for (const cookie of answer.headers.getSetCookie()) reply.header("set-cookie", cookie);
+    const location = answer.headers.get("location");
+    if (location !== null) return reply.code(answer.status === 200 ? 302 : answer.status).redirect(location);
+    return reply
+      .code(answer.status)
+      .header("content-type", answer.headers.get("content-type") ?? "application/json")
+      .send(await answer.text());
+  });
+
   /**
    * Starts a password reset. Always 202, whether or not the address has an account: a different
    * answer here would turn this endpoint into a way to enumerate registered addresses.

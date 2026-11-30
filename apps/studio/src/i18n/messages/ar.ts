@@ -29,6 +29,8 @@ export const ar: Record<MessageKey, string> = {
   "auth.signIn.submit": "تسجيل الدخول",
   "auth.signIn.pending": "جارٍ تسجيل الدخول…",
   "auth.signIn.social": "أو تابع باستخدام",
+  "auth.signIn.withGoogle": "المتابعة باستخدام Google",
+  "auth.signIn.withGithub": "المتابعة باستخدام GitHub",
   "auth.signIn.createQuestion": "جديد في وكيلك؟",
   "auth.signIn.createAction": "إنشاء حساب",
 

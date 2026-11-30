@@ -17,6 +17,8 @@ import { requireSession } from "./session";
 export interface StudioDeps {
   auth: AuthService;
   studioOrigin: string;
+  /** API_PUBLIC_URL: the origin providers redirect back to. */
+  apiPublicUrl: string;
   db: Database;
   /** Defaults to the system clock; tests pass a fake one. */
   now: () => Date;

@@ -11,6 +11,7 @@ import {
   emailEnv,
   loadConfigOrExit,
   masterKeyEnv,
+  oauthEnv,
   objectStoreEnv,
   redisEnv,
 } from "@wakeel/config";
@@ -30,6 +31,7 @@ const config = loadConfigOrExit({
   ...apiEnv,
   ...authEnv,
   ...emailEnv,
+  ...oauthEnv,
   // testWebhook signs and sends through egress (ADR-029 §4).
   ...egressClientEnv,
   ...masterKeyEnv,
@@ -68,10 +70,22 @@ if (config) {
     emailReadiness.ready ? "transactional email ready" : "transactional email not configured",
   );
 
+  // A provider needs both halves of its credentials; one without the other is not registered,
+  // so a half-finished setup offers nothing rather than a button that fails at the provider.
+  const pair = (id: string | undefined, secret: string | undefined) =>
+    id !== undefined && id !== "" && secret !== undefined && secret !== ""
+      ? { clientId: id, clientSecret: secret }
+      : undefined;
+  const google = pair(config.googleClientId, config.googleClientSecret?.reveal());
+  const github = pair(config.githubClientId, config.githubClientSecret?.reveal());
+  const social = { ...(google ? { google } : {}), ...(github ? { github } : {}) };
+  logger.info({ providers: Object.keys(social) }, "oauth providers configured");
+
   const auth = createAuthService({
     db,
     redis,
     email,
+    social,
     secret: config.authSecret.reveal(),
     baseUrl: config.apiPublicUrl,
     studioOrigin: config.studioOrigin,
@@ -129,7 +143,7 @@ if (config) {
     },
     role: config.role,
     logger,
-    studio: { auth, studioOrigin: config.studioOrigin, db, keyring, objectStore },
+    studio: { auth, studioOrigin: config.studioOrigin, apiPublicUrl: config.apiPublicUrl, db, keyring, objectStore },
     bridge: {
       db,
       signals: new Signals(subscriber),

@@ -67,6 +67,7 @@ export async function startStack(
   const objectStore = memoryObjectStore();
   const deps: StudioDeps = {
     auth,
+    apiPublicUrl: "https://api.wakeel.test",
     studioOrigin: STUDIO,
     db,
     now: options.now ?? (() => new Date()),

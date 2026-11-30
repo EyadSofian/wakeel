@@ -33,6 +33,16 @@ export const ERRORS = {
     title: "This verification link no longer works",
     fix: "Verification links last one hour. Request a new one.",
   },
+  provider_not_configured: {
+    status: 404,
+    title: "That sign-in method is not available",
+    fix: "Sign in with your email and password, or ask an administrator to set this provider up.",
+  },
+  provider_sign_in_failed: {
+    status: 502,
+    title: "That sign-in did not complete",
+    fix: "Try again, or sign in with your email and password.",
+  },
   email_not_configured: {
     status: 503,
     title: "We cannot send email yet",

@@ -44,6 +44,7 @@ beforeAll(async () => {
     studio: {
       auth: service,
       studioOrigin: STUDIO,
+      apiPublicUrl: "https://api.wakeel.test",
       db,
       keyring: { current: { version: 1, key: new Uint8Array(32) } },
       objectStore: memoryObjectStore(),

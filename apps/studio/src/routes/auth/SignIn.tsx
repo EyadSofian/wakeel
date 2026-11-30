@@ -7,6 +7,7 @@ import { useT } from "../../i18n";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 import { AuthLayout } from "./AuthLayout";
 import { useAfterAuth } from "./redirect";
+import { SocialProviders } from "./SocialProviders";
 import { type AuthField, type FieldProblems, validateSignIn, validateSignUp } from "./validation";
 
 const linkClass = "text-body font-medium text-accent-text hover:underline";
@@ -106,6 +107,7 @@ export function SignIn({ redirect }: { redirect?: string }) {
           {signIn.isPending ? t("auth.signIn.pending") : t("auth.signIn.submit")}
         </Button>
       </form>
+      <SocialProviders />
       <p className="text-body text-secondary">
         {t("auth.signIn.createQuestion")}{" "}
         <Link to="/sign-up" search={redirect === undefined ? {} : { redirect }} className={linkClass}>
@@ -213,6 +215,7 @@ export function SignUp({ redirect }: { redirect?: string }) {
           {signUp.isPending ? t("auth.signUp.pending") : t("auth.signUp.submit")}
         </Button>
       </form>
+      <SocialProviders />
       <p className="text-body text-secondary">
         {t("auth.signUp.haveAccountQuestion")}{" "}
         <Link to="/sign-in" search={redirect === undefined ? {} : { redirect }} className={linkClass}>

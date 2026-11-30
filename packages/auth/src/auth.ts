@@ -58,8 +58,20 @@ export interface AuthService {
   verifyEmail(token: string, ctx: RequestContext): Promise<void>;
   /** Ends every other session for the signed-in user; the current one survives. */
   revokeOtherSessions(ctx: RequestContext): Promise<void>;
-  /** Whether this deployment can send mail at all, for the readiness endpoint. */
+  /** Whether this deployment can actually send mail, for the readiness endpoint. */
   emailReadiness(): EmailReadiness;
+  /** Which OAuth providers have credentials. Empty when none are configured. */
+  configuredProviders(): readonly SocialProvider[];
+  /**
+   * Begins an OAuth sign-in and returns the provider's authorization URL for the browser to
+   * follow. better-auth owns the state and PKCE values behind it.
+   */
+  startSocialSignIn(provider: SocialProvider, ctx: RequestContext): Promise<{ url: string }>;
+  /**
+   * Hands one OAuth callback to better-auth and returns its raw answer, normally a redirect that
+   * also sets the session cookie. Only the callback path reaches this.
+   */
+  handleOAuthCallback(request: Request): Promise<Response>;
 }
 
 export interface AuthOptions {
@@ -71,6 +83,8 @@ export interface AuthOptions {
   baseUrl: string;
   /** `STUDIO_ORIGIN`: the only origin allowed to use cookies. */
   studioOrigin: string;
+  /** OAuth credentials, per provider. A provider with none is not registered at all. */
+  social?: SocialProviderConfig;
   /** `limits.signInFailuresPerMinute`. */
   signInFailuresPerMinute: number;
   /**
@@ -79,6 +93,34 @@ export interface AuthOptions {
    * appearing to work (ADR-066 WP4).
    */
   email: EmailService;
+}
+
+/** The providers this release supports. Apple is out of scope (ADR-066 revision, 2026-11-30). */
+export const SOCIAL_PROVIDERS = ["google", "github"] as const;
+export type SocialProvider = (typeof SOCIAL_PROVIDERS)[number];
+
+export interface SocialProviderCredentials {
+  clientId: string;
+  clientSecret: string;
+}
+
+/** Credentials per provider. A provider with none is simply not registered. */
+export type SocialProviderConfig = Partial<Record<SocialProvider, SocialProviderCredentials>>;
+
+export function isSocialProvider(value: unknown): value is SocialProvider {
+  return typeof value === "string" && (SOCIAL_PROVIDERS as readonly string[]).includes(value);
+}
+
+/**
+ * The callback better-auth sends the provider to, and the path this api serves for it. Both come
+ * from one function so the registered redirect URI and the mounted route can never disagree.
+ */
+export function callbackPath(provider: SocialProvider): string {
+  return `/v1/auth/callback/${provider}`;
+}
+
+export function callbackUrl(apiPublicUrl: string, provider: SocialProvider): string {
+  return new URL(callbackPath(provider), apiPublicUrl).toString();
 }
 
 /** How long a verification or reset link stays usable. One hour, and each link works once. */
@@ -117,6 +159,9 @@ export function createAuthService(options: AuthOptions): AuthService {
 
   const auth = betterAuth({
     appName: "wakeel",
+    // better-auth's own router lives under this prefix, and exactly one of its paths is
+    // mounted: the OAuth callback. Every other /v1/auth route is this package's own.
+    basePath: "/v1/auth",
     baseURL: options.baseUrl,
     secret: options.secret,
     database: drizzleAdapter(options.db.platform, {
@@ -175,6 +220,38 @@ export function createAuthService(options: AuthOptions): AuthService {
             locale: emailLocale((user as { locale?: string }).locale),
           }),
         );
+      },
+    },
+    /**
+     * Only providers that actually have credentials are registered, so a half-configured
+     * deployment offers nothing rather than a button that fails at the provider.
+     */
+    socialProviders: Object.fromEntries(
+      SOCIAL_PROVIDERS.filter((name) => options.social?.[name] !== undefined).map((name) => [
+        name,
+        {
+          clientId: options.social?.[name]?.clientId ?? "",
+          clientSecret: options.social?.[name]?.clientSecret ?? "",
+          // Pinned rather than inferred, so the value registered in the provider console and the
+          // route this api serves are the same string.
+          redirectURI: callbackUrl(options.baseUrl, name),
+        },
+      ]),
+    ),
+    account: {
+      /**
+       * Linking policy (ADR-066 §4). An email address from a provider is a claim, not proof, so
+       * none of these providers is trusted to bypass the checks:
+       *  - trustedProviders [] keeps the provider's own email_verified the deciding factor.
+       *  - allowDifferentEmails false refuses to attach an identity to a different address.
+       *  - requireLocalEmailVerified true means an unverified local account cannot be taken over
+       *    by signing in with a provider that merely claims the same address.
+       */
+      accountLinking: {
+        enabled: true,
+        trustedProviders: [],
+        allowDifferentEmails: false,
+        requireLocalEmailVerified: true,
       },
     },
     session: { expiresIn: SESSION_DAYS * DAY_SECONDS, updateAge: DAY_SECONDS },
@@ -316,6 +393,33 @@ export function createAuthService(options: AuthOptions): AuthService {
     },
 
     emailReadiness: () => options.email.readiness(),
+
+    configuredProviders: () => SOCIAL_PROVIDERS.filter((name) => options.social?.[name] !== undefined),
+
+    async startSocialSignIn(provider, ctx) {
+      if (options.social?.[provider] === undefined) throw new AppError("provider_not_configured");
+      try {
+        const result = await auth.api.signInSocial({
+          body: {
+            provider,
+            // Where the browser lands afterwards. Both are Studio pages, and better-auth only
+            // accepts origins in trustedOrigins, so these cannot be redirected off-site.
+            callbackURL: options.studioOrigin,
+            errorCallbackURL: new URL("/sign-in", options.studioOrigin).toString(),
+            disableRedirect: true,
+          },
+          headers: forward(ctx),
+        });
+        const url = (result as { url?: string }).url;
+        if (url === undefined) throw new AppError("provider_sign_in_failed");
+        return { url };
+      } catch (e) {
+        if (e instanceof AppError) throw e;
+        throw new AppError("provider_sign_in_failed");
+      }
+    },
+
+    handleOAuthCallback: (request) => auth.handler(request),
 
     async signOut(ctx) {
       try {

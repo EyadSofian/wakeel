@@ -1,6 +1,6 @@
 # EXTERNAL-AUTH-HANDOFF
 
-For the agent configuring Google Cloud and Apple Developer. Companion to `auth-provider-setup.md`, which has the step-by-step console walkthrough. This page is the short version: the values, and what is still missing.
+For the agent configuring Google Cloud and GitHub Developer. Companion to `auth-provider-setup.md`, which has the step-by-step console walkthrough. This page is the short version: the values, and what is still missing.
 
 Nothing here is a secret. Secrets go into Railway's service variables, never into this repository.
 
@@ -28,17 +28,18 @@ Both must also be set as the api's `API_PUBLIC_URL` and `STUDIO_ORIGIN` environm
 
 ## 3. Callback URIs to register
 
-These assume the decision recorded in `auth-provider-setup.md` §2: the app serves two narrow callback routes of its own rather than publishing better-auth's whole router. That decision is still open for owner confirmation; if it flips, these paths change.
+**This is settled and built.** better-auth is mounted at basePath `/v1/auth`, but only one of its paths is registered with Fastify: the callback. Its own sign-in, sign-up, session-listing, update-user and delete-user endpoints all return 404, and a test asserts each one, so the public surface stays the hand-written one. The library still owns the OAuth state, the PKCE verifier, the code exchange and the session cookie. These paths are final.
 
 | Provider | Environment | Redirect / return URI |
 |---|---|---|
 | Google | production | `<API_ORIGIN>/v1/auth/callback/google` |
 | Google | local | `http://localhost:3000/v1/auth/callback/google` |
-| Apple | production | `<API_ORIGIN>/v1/auth/callback/apple` |
+| GitHub | production | `<API_ORIGIN>/v1/auth/callback/github` |
+| GitHub | local | `http://localhost:3000/v1/auth/callback/github` |
 
 Google also needs authorised JavaScript origins: `<STUDIO_ORIGIN>` and, for local work, `http://127.0.0.1:5173`.
 
-Apple rejects `http://` and rejects `localhost`, so Apple cannot be tested locally without a public HTTPS tunnel. Expect to verify Apple in the deployed environment only.
+GitHub accepts a localhost callback, so it can be tested locally without a tunnel.
 
 ## 4. Environment variables to set on the api service
 
@@ -46,12 +47,9 @@ Apple rejects `http://` and rejects `localhost`, so Apple cannot be tested local
 |---|---|---|
 | `GOOGLE_CLIENT_ID` | no | ends `.apps.googleusercontent.com` |
 | `GOOGLE_CLIENT_SECRET` | yes | |
-| `APPLE_CLIENT_ID` | no | the **Services ID**, e.g. `org.wakeelk.studio` — not the App ID |
-| `APPLE_TEAM_ID` | no | 10 characters |
-| `APPLE_KEY_ID` | no | 10 characters |
-| `APPLE_PRIVATE_KEY` | yes | contents of the `.p8`, newlines preserved |
+| `GITHUB_CLIENT_ID` | no | from the OAuth app |
+| `GITHUB_CLIENT_SECRET` | yes | |
 
-Apple issues no static client secret; it is a short-lived JWT the app signs with that key.
 
 Already set, per your Resend report, and not to be changed: `RESEND_API_KEY`, `AUTH_EMAIL_FROM` (`Wakeelk Accounts <accounts@notify.wakeelk.org>`). The repository now reads exactly those two names — it previously expected `EMAIL_FROM`, which has been corrected to match what you configured.
 
@@ -62,25 +60,22 @@ Google: `openid`, `userinfo.email`, `userinfo.profile`. **Nothing else** — any
 ## 6. Test accounts needed
 
 - A Google account added as a test user on the consent screen.
-- An Apple ID that has **never** authorised this Services ID, because Apple sends the user's name only on first authorisation. To retest, remove the app under Apple ID settings → Sign in with Apple first.
-- An approved recipient address for email delivery testing. **Not a real customer address.** No mail has been sent yet and none will be until you name one.
+- A GitHub account that is not already linked, to test first-time sign-up.
 
 ## 7. Expected cookie and callback behaviour
 
 - The session cookie is `HttpOnly`, `SameSite=Lax`, `Secure`, path `/`, prefix `wakeel`, issued by the api origin.
 - `SameSite=Lax` allows the cookie on the top-level redirect back from a provider, which is what OAuth needs.
 - If the api and the Studio end up on different registrable domains, the session cookie will be third-party to the Studio and browsers will block it. **If `<API_ORIGIN>` and `<STUDIO_ORIGIN>` are not subdomains of one parent domain, say so**, because that changes the deployment, not just the configuration.
-- Apple posts its callback as `form_post`, not a GET with query parameters. That is handled by the library, but it means the callback route must accept POST.
-
+- GitHub may withhold a public email. The callback asks for the user:email scope, and an account with no usable address is refused rather than guessed at.
 ## 8. Current blockers
 
 | Blocker | Owner | Blocks |
 |---|---|---|
-| api public origin unknown | browser agent | every callback URI, Google and Apple registration |
+| api public origin unknown | browser agent | every callback URI, Google and GitHub registration |
 | Studio public origin for this project unconfirmed | browser agent | Google JavaScript origins, cookie scoping |
-| Callback architecture decision unconfirmed | product owner | final URI paths |
 | Google credentials not issued | browser agent | real Google sign-in |
-| Apple Services ID and key not issued | browser agent | real Apple sign-in |
+| GitHub OAuth app not created | browser agent | real GitHub sign-in |
 | No approved test recipient | product owner | any real email delivery |
 
 Until the first two are answered, provider registration cannot proceed and both OAuth gates stay **BLOCKED**. The repository-side work that does not depend on them continues.

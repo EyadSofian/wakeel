@@ -111,6 +111,25 @@ export function useVerifyEmail() {
   });
 }
 
+/** Which OAuth providers this deployment has credentials for. Drives whether a button exists. */
+export function useProviders() {
+  return useQuery({
+    queryKey: ["auth", "providers"],
+    queryFn: async () => (await api<{ providers: string[] }>("GET", "/v1/auth/providers")).providers,
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+}
+
+/** Asks the api where to send the browser, then follows it. */
+export function useStartSocialSignIn() {
+  return useMutation({
+    mutationFn: (provider: string) => api<{ url: string }>("POST", `/v1/auth/social/${provider}`),
+    onSuccess: ({ url }) => {
+      window.location.assign(url);
+    },
+  });
+}
+
 export function useWorkspaces(enabled = true) {
   return useQuery({
     queryKey: keys.workspaces,
