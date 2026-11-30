@@ -106,11 +106,16 @@ describe("the insightsRank tool", () => {
     expect(checkJsonSchema(tool.input)).toEqual([]);
   });
 
-  test("every board's metrics are named in the description the model reads", () => {
+  test("every board's metrics are named on the metric field the model reads", () => {
+    const metric = (tool.input as { properties: { metric: { description: string } } }).properties.metric.description;
     for (const [id, board] of Object.entries(BOARDS)) {
-      expect(tool.description).toContain(`${id}:`);
-      for (const m of Object.keys(board.metrics)) expect(tool.description).toContain(m);
+      expect(metric).toContain(`${id}:`);
+      for (const m of Object.keys(board.metrics)) expect(metric).toContain(m);
     }
+  });
+
+  test("its description fits the platform's 1,000-character limit", () => {
+    expect(tool.description.length).toBeLessThanOrEqual(1_000);
   });
 
   test("the sandbox source carries rankRows and is valid JavaScript", () => {

@@ -280,15 +280,14 @@ export function insightsRankTool(): CodeTool {
     type: "code",
     name: "insightsRank",
     description:
-      "Ranks a whole Insights Hub board by one metric for a period, and returns one page (10 by default) with each row's rank and figures, the total, and nextOffset for the next page. " +
-      "Use it for every 'best / worst / top / bottom / rank / compare everyone / who leads' question: it reads every row, so the answer is complete. " +
-      "Show the page you got and say how many there are; when the person asks for the rest, call it again with offset = nextOffset, never from the start. " +
-      `Boards and metrics: ${boardsText()}.`,
+      "Ranks a whole Insights Hub board (salespeople, teams, courses, campaigns, ads) by one metric for a period and returns one page, 10 rows by default, with each row's rank and figures, the total and nextOffset. " +
+      "Use it for every best / worst / top / bottom / rank / compare-everyone question: it reads every row, so the answer is complete. " +
+      "Show the page and say how many there are; when the person asks for more, call it again with offset = nextOffset, never from the start. The metrics of each board are listed on the metric field.",
     input: {
       type: "object",
       properties: {
         board: { type: "string", enum: Object.keys(BOARDS), description: "What to rank." },
-        metric: { type: "string", description: "One metric of that board, as listed in the description." },
+        metric: { type: "string", description: `One metric of the chosen board. ${boardsText()}.` },
         from: { type: "string", format: "date", description: "First day, Cairo time." },
         to: { type: "string", format: "date", description: "Last day, Cairo time." },
         order: {
