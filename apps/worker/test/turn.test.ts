@@ -39,7 +39,7 @@ import type { LlmClient } from "@wakeel/llm";
 import { createLogger, sampleStorageUsage } from "@wakeel/telemetry";
 import { FakeLlm } from "@wakeel/testing";
 import { Queue } from "bullmq";
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { evalProcessor } from "../src/eval/run";
 import { turnKnowledge } from "../src/kb/search";
 import {
@@ -259,6 +259,39 @@ describe("traces (task 4.7)", () => {
     ]);
     expect(spans[0]?.attrs).toMatchObject({ trigger: "message", mode: "emulator", outcome: "completed", stepCount: 2 });
     expect(spans[1]?.attrs).toMatchObject({ nodeType: "standard", leftBy: "next" });
+  });
+
+  test("the reply reaches listeners before its trace is written, and the trace is complete when the drain ends", async () => {
+    // On 2026-11-30 each reply waited ~0.5 s after the model for its trace payloads to upload.
+    const c = await seed([card({ type: "say", message: { type: "text", text: "أهلاً" } })]);
+    await send(c, "مرحبا");
+    const order: string[] = [];
+    let release: () => void = () => {};
+    const slowStore = new Promise<void>((r) => {
+      release = r;
+    });
+    const written: string[] = [];
+    const { d } = deps({
+      publish: async (channel) => {
+        if (channel.startsWith("conversation-events:")) order.push("notify");
+      },
+      writeSpans: async (_ws, spans) => {
+        order.push(`spans:${spans.map((s) => s.kind).join(",")}`);
+        // The first span write is slow, as an object-store upload can be.
+        if (written.length === 0) await slowStore;
+        written.push(...spans.map((s) => s.kind));
+      },
+    });
+    const drained = drainConversation(d, c.conversationId);
+    await vi.waitFor(() => expect(order.filter((o) => o === "notify").length).toBeGreaterThanOrEqual(1));
+    expect(written).toEqual([]);
+    release();
+    await drained;
+    expect(written).toContain("turn");
+    expect(written).toContain("card");
+    // Spans keep their order: the turn opens first and closes last.
+    expect(written[0]).toBe("turn");
+    expect(written.at(-1)).toBe("turn");
   });
 
   test("a failing trace store never fails the turn", async () => {
@@ -1430,9 +1463,11 @@ describe("knowledge search in committed turns", () => {
       knowledge.search({ query: "الاسترجاع", kbIds, topK: 1 }),
       knowledge.search({ query: "refund", kbIds, topK: 1 }),
     ]);
-    expect(a.passages[0]?.cite).toBe("[[c2]]");
-    expect(b.passages[0]?.cite).toBe("[[c3]]");
-    expect(Object.keys(b.citations.sources)).toEqual(["c1", "c2", "c3"]);
+    // Two searches at once never take the same label. Which one finishes first, and so gets c2, is a
+    // race between their queries, so only the pair is fixed.
+    expect([a.passages[0]?.cite, b.passages[0]?.cite].sort()).toEqual(["[[c2]]", "[[c3]]"]);
+    const last = a.citations.next > b.citations.next ? a : b;
+    expect(Object.keys(last.citations.sources)).toEqual(["c1", "c2", "c3"]);
   });
   test("an explicitly declared knowledge tool carries citations across autonomy iterations", async () => {
     const c = await knowledgeFixture("tool");
