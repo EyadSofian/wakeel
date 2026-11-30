@@ -2,9 +2,11 @@ import {
   conversationDeltasChannel,
   type EnvelopeContext,
   externalMessageKey,
+  parseActivityMessage,
   parseDeltaMessage,
   requestFingerprint,
   sseFrame,
+  toActivityEvent,
   toBridgeEvent,
   toDeltaEvent,
   toMessage,
@@ -412,8 +414,14 @@ async function stream(
   const stopDeltas = await deps.signals.listen(conversationDeltasChannel(event.conversationId), (raw) => {
     if (finished || res.destroyed || !envelope) return;
     const delta = parseDeltaMessage(raw);
-    if (!delta || delta.turnId !== currentTurn) return;
-    res.write(sseFrame("message.delta", toDeltaEvent(delta, envelope, deps.now())));
+    if (delta) {
+      if (delta.turnId === currentTurn) res.write(sseFrame("message.delta", toDeltaEvent(delta, envelope, deps.now())));
+      return;
+    }
+    // What the bot is doing (ADR-067): an SSE-only typing frame, never stored or delivered.
+    const activity = parseActivityMessage(raw);
+    if (activity?.turnId === currentTurn)
+      res.write(sseFrame("typing", toActivityEvent(activity, envelope, deps.now())));
   });
   const deadline = Date.now() + seconds * 1000;
   try {

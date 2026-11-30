@@ -1,4 +1,4 @@
-import { API_VERSION, type BridgeEvent, MessageDeltaEvent, newId } from "@wakeel/contracts";
+import { API_VERSION, type BridgeEvent, MessageDeltaEvent, newId, TypingEvent } from "@wakeel/contracts";
 import { z } from "zod";
 import type { EnvelopeContext } from "./envelope";
 
@@ -48,5 +48,50 @@ export function toDeltaEvent(delta: Delta, ctx: EnvelopeContext, now: Date): Bri
     ephemeral: true,
     type: "message.delta",
     data: { key: delta.key, index: delta.index, text: delta.text },
+  });
+}
+
+/**
+ * What the bot is doing while it types (ADR-067), on the same channel as the partial text: the API
+ * writes it as an SSE-only `typing` event with `activity`. Like a delta it is never stored, so a
+ * webhook receiver never sees it.
+ */
+const Activity = z.object({
+  turnId: z.string().min(1),
+  activity: z.enum(["thinking", "looking_up"]),
+});
+export type Activity = z.infer<typeof Activity>;
+
+/** The Redis message for one activity change. */
+export function activityMessage(activity: Activity): string {
+  return JSON.stringify({ kind: "activity", ...activity });
+}
+
+/** Reads an activity message back; a delta or anything malformed is `undefined`. */
+export function parseActivityMessage(raw: string): Activity | undefined {
+  try {
+    const json = JSON.parse(raw) as { kind?: unknown };
+    if (json?.kind !== "activity") return undefined;
+    const parsed = Activity.safeParse(json);
+    return parsed.success ? parsed.data : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The SSE event for an activity: a `typing` that is on, ephemeral, with a fresh id. */
+export function toActivityEvent(activity: Activity, ctx: EnvelopeContext, now: Date): BridgeEvent {
+  return TypingEvent.parse({
+    id: newId("evt"),
+    apiVersion: API_VERSION,
+    createdAt: now.toISOString(),
+    connectionId: ctx.connectionId,
+    botId: ctx.botId,
+    conversation: ctx.conversation,
+    user: ctx.user,
+    turnId: activity.turnId,
+    ephemeral: true,
+    type: "typing",
+    data: { state: "on", activity: activity.activity },
   });
 }

@@ -255,3 +255,49 @@ describe("changedVariables", () => {
     expect(changedVariables(undefined, snapshot({ var_a: "1" }))).toEqual(new Set());
   });
 });
+
+describe("waiting words and waiting time (ADR-067)", () => {
+  const typing = (activity?: "thinking" | "looking_up", state: "on" | "off" = "on"): BridgeEvent => ({
+    ...envelope(undefined),
+    type: "typing",
+    data: { state, ...(activity ? { activity } : {}) },
+  });
+
+  test("the activity follows the server, is kept by a bare typing-on, and clears when the turn ends", () => {
+    let t = startTurn(userMessage(emptyTranscript(), "عايز شهادة معتمدة"));
+    t = applyEvent(t, { ...typing("thinking"), id: "evt_01m7a256m0a13warwhczsjhxa1" });
+    expect(t.activity).toBe("thinking");
+    t = applyEvent(t, { ...typing("looking_up"), id: "evt_01m7a256m0a13warwhczsjhxa2" });
+    expect(t.activity).toBe("looking_up");
+    t = applyEvent(t, { ...typing(), id: "evt_01m7a256m0a13warwhczsjhxa3" });
+    expect(t.activity).toBe("looking_up");
+    t = applyEvent(t, completed());
+    expect(t.activity).toBeUndefined();
+    expect(startTurn(t).activity).toBeUndefined();
+  });
+
+  test("the footer says how long the person waited for the first words and for the whole reply", () => {
+    let t = startTurn(userMessage(emptyTranscript(), "اياد"), 1_000);
+    t = applyEvent(t, { ...typing("thinking"), id: "evt_01m7a256m0a13warwhczsjhxb1" }, 1_200);
+    t = applyEvent(
+      t,
+      {
+        ...envelope(undefined),
+        id: "evt_01m7a256m0a13warwhczsjhxb2",
+        type: "message.delta",
+        data: { key: "turn_01m7a256m0a13warwhczsjhx9t:1:0", index: 0, text: "تشرفنا" },
+      },
+      2_100,
+    );
+    t = applyEvent(t, botText(2, "تشرفنا يا باشمهندس إياد"), 3_000);
+    t = applyEvent(t, completed(), 3_400);
+    expect(t.items.at(-1)).toMatchObject({ kind: "footer", waited: { firstMs: 1_100, totalMs: 2_400 } });
+  });
+
+  test("without the clock the footer keeps only the server's duration", () => {
+    const t = run([botText(2, "أهلاً"), completed()]);
+    const footer = t.items.at(-1);
+    expect(footer).toMatchObject({ kind: "footer", durationMs: 1820 });
+    expect(footer).not.toHaveProperty("waited");
+  });
+});

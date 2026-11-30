@@ -1,4 +1,4 @@
-import { conversationDeltasChannel, deltaMessage } from "@wakeel/bridge";
+import { activityMessage, conversationDeltasChannel, deltaMessage } from "@wakeel/bridge";
 
 /** At most one partial-text publish per message in this window (ADR-062). */
 export const DELTA_INTERVAL_MS = 250;
@@ -12,6 +12,8 @@ export interface DeltaClock {
 export interface DeltaPublisher {
   /** The engine's `partial` port: the whole text so far of the message being written. */
   partial(p: { key: string; index: number; text: string }): void;
+  /** What the node is doing (ADR-067); sent at once when it changes, never throttled. */
+  activity(activity: "thinking" | "looking_up"): void;
   /** Sends what is still pending; later calls are ignored. Call when the step ends. */
   close(): void;
 }
@@ -36,6 +38,7 @@ export function createDeltaPublisher(opts: {
   let lastSentAt = Number.NEGATIVE_INFINITY;
   let timer: unknown;
   let closed = false;
+  let lastActivity: "thinking" | "looking_up" | undefined;
 
   const send = (p: { key: string; index: number; text: string }) => {
     lastKey = p.key;
@@ -63,6 +66,13 @@ export function createDeltaPublisher(opts: {
       }
       pending = p;
       timer ??= opts.clock.setTimeout(flush, wait);
+    },
+    activity(activity) {
+      if (closed || activity === lastActivity) return;
+      lastActivity = activity;
+      opts
+        .publish(channel, activityMessage({ turnId: opts.turnId, activity }))
+        .catch((err: unknown) => opts.onError(err));
     },
     close() {
       if (closed) return;

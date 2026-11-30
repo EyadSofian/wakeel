@@ -3,6 +3,7 @@ import {
   type BridgeEvent,
   type Citation,
   ERRORS,
+  type TypingActivity,
   type UserMessagePayload,
 } from "@wakeel/contracts";
 
@@ -24,7 +25,18 @@ export type TranscriptEntry =
   | { kind: "error"; key: string; code: string; title: string; fix: string; turnId: string | undefined }
   | { kind: "handoff"; key: string; reason: string }
   | { kind: "ended"; key: string; reason: string }
-  | { kind: "footer"; key: string; durationMs: number; status: string; turnId: string | undefined }
+  | {
+      kind: "footer";
+      key: string;
+      durationMs: number;
+      status: string;
+      turnId: string | undefined;
+      /**
+       * What the person waited, measured where they are: from sending to the first words, and to
+       * the turn's end. Present only when the caller passed the clock (`startTurn(t, now)`).
+       */
+      waited?: { firstMs?: number; totalMs: number };
+    }
   /** The request itself failed (network, validation, permission): the API's problem document. */
   | { kind: "problem"; key: string; title: string; fix: string }
   /**
@@ -38,6 +50,10 @@ export interface Transcript {
   /** A turn is in flight: from the user's message until `turn.completed` (or a failed request). */
   running: boolean;
   typing: boolean;
+  /** What the bot is doing while it types (ADR-067), when the server says; reset with each turn. */
+  activity?: TypingActivity;
+  /** When this turn was sent and when its first words arrived, on the caller's clock (ms). */
+  clock?: { sentAt: number; firstAt?: number };
   /** The conversation's status as the events tell it. */
   status: "active" | "handed_off" | "ended";
   /** Event ids already applied; SSE, retries and replays may repeat one. */
@@ -78,13 +94,22 @@ function appendUser(t: Transcript, payload: UserMessagePayload): Transcript {
   };
 }
 
-export const startTurn = (t: Transcript): Transcript => ({ ...t, running: true, typing: false });
+/** A turn starts. Pass `now` (ms) to have the turn's footer say how long the person waited. */
+export function startTurn(t: Transcript, now?: number): Transcript {
+  const { activity: _activity, clock: _clock, ...rest } = t;
+  return { ...rest, running: true, typing: false, ...(now !== undefined ? { clock: { sentAt: now } } : {}) };
+}
+
+/** The first words of the turn, a partial or a whole message, mark when the waiting ended. */
+const firstWords = (t: Transcript, now: number | undefined): Transcript["clock"] =>
+  t.clock && t.clock.firstAt === undefined && now !== undefined ? { ...t.clock, firstAt: now } : t.clock;
 
 /** The request failed before or during the turn; the transcript says why and the turn stops. */
 export function requestFailed(t: Transcript, problem: { title: string; fix?: string | undefined }): Transcript {
   const counter = t.counter + 1;
+  const { activity: _activity, clock: _clock, ...rest } = t;
   return {
-    ...t,
+    ...rest,
     counter,
     running: false,
     typing: false,
@@ -99,14 +124,18 @@ const withoutPartials = (items: TranscriptEntry[]) => items.filter((i) => i.kind
 /** `<turnId>:<iteration>` of a delta key: one model reply. */
 const attemptOf = (key: string) => key.slice(0, key.lastIndexOf(":"));
 
-/** One Bridge event from the turn's stream. */
-export function applyEvent(t: Transcript, event: BridgeEvent): Transcript {
+/** One Bridge event from the turn's stream. `now` (ms, the caller's clock) times the turn. */
+export function applyEvent(t: Transcript, event: BridgeEvent, now?: number): Transcript {
   if (t.seen.has(event.id)) return t;
   const seen = new Set(t.seen).add(event.id);
   const next = { ...t, seen };
   switch (event.type) {
-    case "typing":
-      return { ...next, typing: event.data.state === "on" && t.running };
+    case "typing": {
+      const on = event.data.state === "on" && t.running;
+      const activity = on ? (event.data.activity ?? t.activity) : undefined;
+      const { activity: _previous, ...rest } = next;
+      return { ...rest, typing: on, ...(activity ? { activity } : {}) };
+    }
     case "message.delta": {
       if (!t.running) return next;
       const { key, text } = event.data;
@@ -114,8 +143,10 @@ export function applyEvent(t: Transcript, event: BridgeEvent): Transcript {
       const items = t.items.filter((i) => i.kind !== "partial" || attemptOf(i.key) === attemptOf(key));
       const at = items.findIndex((i) => i.kind === "partial" && i.key === key);
       const entry: TranscriptEntry = { kind: "partial", key, text };
+      const clock = firstWords(t, now);
       return {
         ...next,
+        ...(clock ? { clock } : {}),
         typing: false,
         items: at === -1 ? [...items, entry] : items.map((i, n) => (n === at ? entry : i)),
       };
@@ -138,8 +169,10 @@ export function applyEvent(t: Transcript, event: BridgeEvent): Transcript {
       };
       // The oldest partial bubble is this message being written: the final text takes its place.
       const at = items.findIndex((i) => i.kind === "partial");
+      const clock = t.running ? firstWords(t, now) : t.clock;
       return {
         ...next,
+        ...(clock ? { clock } : {}),
         typing: false,
         items: at === -1 ? [...items, entry] : items.map((i, n) => (n === at ? entry : i)),
       };
@@ -164,9 +197,17 @@ export function applyEvent(t: Transcript, event: BridgeEvent): Transcript {
         status: "ended",
         items: [...t.items, { kind: "ended", key: event.id, reason: event.data.reason }],
       };
-    case "turn.completed":
+    case "turn.completed": {
+      const { activity: _activity, clock, ...done } = next;
+      const waited =
+        clock && now !== undefined
+          ? {
+              ...(clock.firstAt !== undefined ? { firstMs: Math.max(0, clock.firstAt - clock.sentAt) } : {}),
+              totalMs: Math.max(0, now - clock.sentAt),
+            }
+          : undefined;
       return {
-        ...next,
+        ...done,
         running: false,
         typing: false,
         items: [
@@ -177,9 +218,11 @@ export function applyEvent(t: Transcript, event: BridgeEvent): Transcript {
             durationMs: event.data.durationMs,
             status: event.data.status,
             turnId: event.turnId,
+            ...(waited ? { waited } : {}),
           },
         ],
       };
+    }
   }
 }
 

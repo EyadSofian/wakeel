@@ -1,4 +1,4 @@
-import { parseDeltaMessage } from "@wakeel/bridge";
+import { parseActivityMessage, parseDeltaMessage } from "@wakeel/bridge";
 import { FakeClock } from "@wakeel/testing";
 import { describe, expect, test } from "vitest";
 import { createDeltaPublisher } from "../src/turn/deltas";
@@ -71,5 +71,27 @@ describe("delta publisher", () => {
     expect(() => publisher.partial({ key: "turn_1:1:0", index: 0, text: "x" })).not.toThrow();
     await clock.advance(0);
     expect(errors).toHaveLength(1);
+  });
+});
+
+describe("activity (ADR-067)", () => {
+  test("goes at once, only when it changes, and not after close", () => {
+    const sent: string[] = [];
+    const publisher = createDeltaPublisher({
+      conversationId: "conv_1",
+      turnId: "turn_1",
+      publish: async (_channel, message) => {
+        const a = parseActivityMessage(message);
+        if (a) sent.push(a.activity);
+      },
+      clock: new FakeClock(),
+      onError: () => {},
+    });
+    publisher.activity("thinking");
+    publisher.activity("thinking");
+    publisher.activity("looking_up");
+    publisher.close();
+    publisher.activity("thinking");
+    expect(sent).toEqual(["thinking", "looking_up"]);
   });
 });

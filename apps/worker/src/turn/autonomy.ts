@@ -362,7 +362,12 @@ export function autonomyPort(w: AutonomyWiring, turn: AutonomyTurn, code: CodePo
     context,
     now,
     ...(knowledge ? { knowledge } : {}),
-    ...(streams ? { partial: (p: { key: string; index: number; text: string }) => deltas?.partial(p) } : {}),
+    ...(streams
+      ? {
+          partial: (p: { key: string; index: number; text: string }) => deltas?.partial(p),
+          activity: (a: "thinking" | "looking_up") => deltas?.activity(a),
+        }
+      : {}),
   });
   return {
     step: async (input) => {

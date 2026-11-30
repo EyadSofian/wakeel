@@ -66,6 +66,7 @@ function setup(
   replies: string[],
   runs: RunOutcome[] = [],
   partial?: (p: { key: string; index: number; text: string }) => void,
+  activity?: (a: "thinking" | "looking_up") => void,
 ) {
   const llm = new FakeLlm();
   for (const r of replies) llm.scriptText(r);
@@ -88,6 +89,7 @@ function setup(
       now: "2026-11-14T10:00:00.000Z",
     }),
     ...(partial ? { partial } : {}),
+    ...(activity ? { activity } : {}),
   });
   const input = (memory?: AutonomyMemory, extra: Partial<AutonomyStepInput> = {}): AutonomyStepInput => ({
     node,
@@ -367,6 +369,39 @@ describe("partial text while the model writes (ADR-062)", () => {
     );
     await s.autonomy.step(s.input());
     expect(seen).toEqual([]);
+  });
+});
+
+describe("what the bot is doing, for the waiting words (ADR-067)", () => {
+  test("thinking before the model writes, looking up while its code calls tools", async () => {
+    const seen: string[] = [];
+    const s = setup(
+      [`${M}run\nreturn await tools.lookupOrder({ orderNumber: "5678" })\n${M}end`],
+      [{ ok: true, returned: true, value: { status: "shipped" }, patches: {} }],
+      undefined,
+      (a) => seen.push(a),
+    );
+    await s.autonomy.step(s.input());
+    expect(seen).toEqual(["thinking", "looking_up"]);
+  });
+
+  test("code that calls no tool is not called looking up", async () => {
+    const seen: string[] = [];
+    const s = setup(
+      [`${M}run\nconversation.market = "EG";\n${M}end`],
+      [{ ok: true, returned: false, patches: { conversation: { set: { market: "EG" } } } }],
+      undefined,
+      (a) => seen.push(a),
+    );
+    await s.autonomy.step(s.input());
+    expect(seen).toEqual(["thinking"]);
+  });
+
+  test("a reply with no code is only thinking", async () => {
+    const seen: string[] = [];
+    const s = setup([`${M}say text\nأهلاً\n${M}exit listen\n${M}end`], [], undefined, (a) => seen.push(a));
+    await s.autonomy.step(s.input());
+    expect(seen).toEqual(["thinking"]);
   });
 });
 
