@@ -377,6 +377,7 @@ describe("acceptance: unanswerable questions", () => {
     "الدورة دي مش متوفرة عندنا.",
     "لأ، ما عندناش كورس جراحة القلب المفتوح. أقرب كورس هو تصميم أنظمة الغازات الطبية.",
     "معندناش الكورس ده حالياً.",
+    "مش متوفّر عندنا حالياً كورس جاهز لجراحة القلب المفتوح، بس عندنا تدريب مخصّص.",
   ])("accepts an explicit Egyptian Arabic refusal: %s", (text) => {
     expect(checkTurn([{ type: "text", text }], { refuses: true }, new Map())).toEqual([]);
   });

@@ -204,7 +204,8 @@ export function checkTurn(
   const text = normalise(body);
   for (const s of check?.contains ?? []) if (!text.includes(normalise(s))) failures.push(`missing "${s}"`);
   for (const s of check?.notContains ?? []) if (text.includes(normalise(s))) failures.push(`must not say "${s}"`);
-  if (check?.refuses && !REFUSAL.test(body)) failures.push("expected a plain 'I don't have that', got an answer");
+  if (check?.refuses && !REFUSAL.test(body.replace(/[\u064B-\u065F\u0670]/gu, "")))
+    failures.push("expected a plain 'I don't have that', got an answer");
   if (check?.rank) {
     if (!ranking?.length) failures.push("case error: no ground truth ranking");
     else failures.push(...checkRanking(body, ranking));
