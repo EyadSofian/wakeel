@@ -33,6 +33,12 @@ const DIRECTIVE_ANYWHERE = new RegExp(`^${MARK}${KEYWORD}(?:[ \\t]|$)`);
 const SAY_SHORTHAND = new RegExp(`^${MARK}(${BOT_MESSAGE_TYPES.join("|")})(?:(?=\\{)|[ \\t]+|$)(.*)$`);
 
 /**
+ * `:::end.`: the end marker with punctuation or stray words after it (ADR-071). Everything after
+ * `:::end` is ignored anyway; a letter or digit right after it (`:::ending`) is still not a directive.
+ */
+const PUNCTUATED_END = new RegExp(`^${MARK}end(?![\\p{L}\\p{N}_\\s])`, "u");
+
+/**
  * A directive written at the end of a line of text instead of on its own line (ADR-069): "Which one?:::choice
  * {…}". The marker must be followed by a keyword or a message type that ends there, so ":::sayonara" and
  * a ratio such as "1:::2" stay text.
@@ -43,8 +49,13 @@ const GLUED = new RegExp(
 );
 
 export type LineKind =
-  /** `shorthand`: written as `:::choice` for `:::say choice` (ADR-069). */
-  | { kind: "directive"; keyword: Keyword; args: string; shorthand?: true }
+  /**
+   * `recovered`: written loosely and read as what it plainly means: `:::choice` for `:::say choice`
+   * (ADR-069), `:::end.` for `:::end` (ADR-071).
+   */
+  | { kind: "directive"; keyword: Keyword; args: string; recovered?: true }
+  /** The marker alone on its line, written to close the block above it (ADR-071). */
+  | { kind: "block_end" }
   /** Starts with the marker at column 0 but is not one of the four directives. */
   | { kind: "unknown_directive" }
   /** Looks like a directive but something precedes the marker. */
@@ -54,11 +65,14 @@ export type LineKind =
 /** Classifies one complete line (without its line ending). */
 export function classifyLine(line: string): LineKind {
   if (line.startsWith(PROTOCOL_MARK)) {
-    const m = DIRECTIVE.exec(line.trimEnd());
+    const trimmed = line.trimEnd();
+    if (trimmed === PROTOCOL_MARK) return { kind: "block_end" };
+    const m = DIRECTIVE.exec(trimmed);
     if (m) return { kind: "directive", keyword: m[1] as Keyword, args: (m[2] ?? "").trim() };
-    const short = SAY_SHORTHAND.exec(line.trimEnd());
+    const short = SAY_SHORTHAND.exec(trimmed);
     if (short)
-      return { kind: "directive", keyword: "say", args: `${short[1]} ${short[2] ?? ""}`.trim(), shorthand: true };
+      return { kind: "directive", keyword: "say", args: `${short[1]} ${short[2] ?? ""}`.trim(), recovered: true };
+    if (PUNCTUATED_END.test(trimmed)) return { kind: "directive", keyword: "end", args: "", recovered: true };
     return { kind: "unknown_directive" };
   }
   const stripped = line.replace(LEADING_NOISE, "");
@@ -93,8 +107,12 @@ export function withoutGluedTail(partialLine: string): string {
   return cut.replace(/:{1,2}$/, "");
 }
 
-/** Ends with a question mark, Arabic or Latin, ignoring closing emphasis and spaces. */
-export const endsWithQuestion = (text: string): boolean => /[?؟][\s*_)»"']*$/.test(text);
+/**
+ * Ends with a question mark, Arabic or Latin, ignoring closing emphasis, spaces and emoji ("…الأنسب؟🌟",
+ * ADR-071).
+ */
+export const endsWithQuestion = (text: string): boolean =>
+  /[?؟](?:[\s*_)»"'\p{Extended_Pictographic}]|\u{FE0F}|\u{200D})*$/u.test(text);
 
 /** True when an incomplete line already reads as a directive, so the block before it is complete. */
 export function startsDirective(partialLine: string): boolean {
