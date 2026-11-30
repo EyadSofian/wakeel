@@ -80,8 +80,15 @@ const API_CHECKS: Check[] = [
 ];
 
 const WIN_SHIM = RAILWAY.endsWith(".cmd");
+/*
+ * A .cmd shim has to go through a shell, and the path to it contains a space on a normal Windows
+ * install ("C:\\Users\\Firstname Lastname\\..."), which the shell splits into a command and a
+ * stray argument. Quoting the command is the whole fix; the arguments stay separate values and are
+ * never concatenated into the command line.
+ */
+const COMMAND = WIN_SHIM ? `"${RAILWAY}"` : RAILWAY;
 const run = (args: string[]): string =>
-  execFileSync(RAILWAY, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], shell: WIN_SHIM });
+  execFileSync(COMMAND, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], shell: WIN_SHIM });
 
 interface Answer {
   status: number;
@@ -188,7 +195,7 @@ async function main(): Promise<void> {
     run(["variables", "-s", service, "--skip-deploys", "--set", `WAKEEL_REVISION=${revision}`]);
 
     process.stdout.write("Uploading this working tree\n");
-    execFileSync(RAILWAY, ["up", "-s", service, "--ci"], { stdio: "inherit", shell: WIN_SHIM });
+    execFileSync(COMMAND, ["up", "-s", service, "--ci"], { stdio: "inherit", shell: WIN_SHIM });
 
     process.stdout.write("\nWaiting for the new build to answer\n");
     for (let i = 0; i < 20; i++) {
