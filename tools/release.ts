@@ -18,9 +18,27 @@
  *   node --import tsx tools/release.ts verify <base-url>
  *   node --import tsx tools/release.ts deploy <service> <base-url>
  */
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 
-const RAILWAY = "railway";
+/*
+ * The Railway CLI, resolved rather than named.
+ *
+ * On Windows the thing on PATH is railway.cmd, a shell shim, and spawning without a shell cannot
+ * run it: the deploy failed with ENOENT on a machine where `railway` works fine in a terminal.
+ * Finding it first keeps the call shell-free, so nothing here goes through a command line that
+ * could reinterpret an argument.
+ */
+function railwayBin(): string {
+  if (process.platform !== "win32") return "railway";
+  const where = spawnSync("where", ["railway"], { encoding: "utf8" });
+  const found = (where.stdout ?? "")
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l.endsWith(".cmd") || l.endsWith(".exe"));
+  return found[0] ?? "railway.cmd";
+}
+
+const RAILWAY = railwayBin();
 
 interface Check {
   name: string;
@@ -61,8 +79,9 @@ const API_CHECKS: Check[] = [
   { name: "session", path: "/v1/auth/session", expect: [401], why: "sign-in is broken" },
 ];
 
+const WIN_SHIM = RAILWAY.endsWith(".cmd");
 const run = (args: string[]): string =>
-  execFileSync(RAILWAY, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  execFileSync(RAILWAY, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], shell: WIN_SHIM });
 
 interface Answer {
   status: number;
@@ -169,7 +188,7 @@ async function main(): Promise<void> {
     run(["variables", "-s", service, "--skip-deploys", "--set", `WAKEEL_REVISION=${revision}`]);
 
     process.stdout.write("Uploading this working tree\n");
-    execFileSync(RAILWAY, ["up", "-s", service, "--ci"], { stdio: "inherit" });
+    execFileSync(RAILWAY, ["up", "-s", service, "--ci"], { stdio: "inherit", shell: WIN_SHIM });
 
     process.stdout.write("\nWaiting for the new build to answer\n");
     for (let i = 0; i < 20; i++) {
