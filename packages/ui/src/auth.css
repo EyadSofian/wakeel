@@ -1,0 +1,279 @@
+/*
+ * Authentication shell (ADR-066). Every value is a token; the only new ones are the `--auth-*`
+ * group below, which exists because the shared type scale stops at 24px and the approved auth
+ * composition is larger than any in-product screen.
+ *
+ * Artwork continuity: one artwork, declared twice at `position: fixed; inset: 0` with the same
+ * `cover` sizing — once for the page and once inside the brand panel, where the panel's rounded
+ * `overflow: hidden` clips it. Both layers therefore resolve against the viewport and line up
+ * exactly at any size, with no second asset to keep aligned and nothing to recompute on resize.
+ * Neither layer may sit under a transformed ancestor, which would re-anchor the fixed position.
+ */
+
+:root {
+  /* The one artwork layer, shared by the page and the brand panel. */
+  --auth-artwork: url("/auth/wakeelk-auth-artwork.webp");
+  --auth-shell-max: 1120px;
+  --auth-shell-min-height: 660px;
+  --auth-shell-radius: 24px;
+  --auth-panel-radius: 20px;
+  --auth-gutter: var(--space-9);
+  --auth-brand-mark: 44px;
+
+  /* Type above the shared scale; auth only. */
+  --auth-font-size-display: 38px;
+  --auth-line-height-display: 44px;
+  --auth-font-size-hero: 32px;
+  --auth-line-height-hero: 40px;
+  --auth-font-size-lede: 15px;
+  --auth-line-height-lede: 24px;
+
+  /* How far the page's copy of the artwork is drained of colour behind the shell. */
+  --auth-page-saturate: 0.55;
+  /*
+   * How the shared artwork is framed. Both layers read these, so they stay identical and the
+   * seam at the panel edge stays invisible. `cover` is the safe default for a phone; a wide
+   * window crops in a little so the flowing curve falls inside the brand panel rather than the
+   * flat corner of the artwork.
+   */
+  --auth-art-position: center;
+  --auth-art-size: cover;
+}
+
+@media (min-width: 921px) {
+  :root {
+    --auth-art-position: 56% 52%;
+    --auth-art-size: 150% auto;
+  }
+}
+
+/*
+ * The auth colour tokens (`--auth-page-veil`, `--auth-brand-scrim`, `--auth-brand-ink`,
+ * `--auth-form-surface`, `--auth-shell-border`, `--auth-shell-shadow`) live in tokens.css with
+ * every other colour, in all three theme selectors. Only that file defines colour.
+ */
+:root[data-theme="dark"] {
+  --auth-page-saturate: 0.5;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --auth-page-saturate: 0.5;
+  }
+}
+
+/* ---- page ---- */
+
+.wk-auth {
+  position: relative;
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  padding: var(--space-9);
+  isolation: isolate;
+}
+
+.wk-auth-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--auth-artwork) var(--auth-art-position) / var(--auth-art-size) no-repeat;
+  filter: saturate(var(--auth-page-saturate));
+  pointer-events: none;
+}
+
+.wk-auth-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--auth-page-veil);
+}
+
+/* ---- shell ---- */
+
+.wk-auth-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1fr);
+  width: 100%;
+  max-width: var(--auth-shell-max);
+  min-height: var(--auth-shell-min-height);
+  overflow: hidden;
+  border: var(--size-hairline) solid var(--auth-shell-border);
+  border-radius: var(--auth-shell-radius);
+  background: var(--bg-surface);
+  box-shadow: var(--auth-shell-shadow);
+}
+
+/* ---- brand panel ---- */
+
+/*
+ * The window onto the shared artwork. `background-attachment: fixed` resolves both the position
+ * and the `cover` sizing against the viewport — exactly as `.wk-auth-backdrop` does — so the
+ * artwork inside the panel continues the artwork behind the page with no second asset and nothing
+ * to recompute on resize. It also paints only inside this box, which a fixed-position *element*
+ * would not: `overflow: hidden` does not clip fixed descendants.
+ */
+.wk-auth-brand {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-10);
+  overflow: hidden;
+  padding: var(--auth-gutter);
+  background: var(--auth-artwork) var(--auth-art-position) / var(--auth-art-size) no-repeat fixed;
+  color: var(--auth-brand-ink);
+}
+
+.wk-auth-brand-scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--auth-brand-scrim);
+  pointer-events: none;
+}
+
+.wk-auth-brand > :not(.wk-auth-brand-scrim) {
+  position: relative;
+}
+
+.wk-auth-mark {
+  width: auto;
+  height: var(--auth-brand-mark);
+  object-fit: contain;
+}
+
+/* The deliberate bilingual lockup (ADR-066): Arabic name, English name beneath it. */
+.wk-auth-lockup-ar {
+  font-family: "IBM Plex Sans Arabic", var(--font-sans);
+  font-size: var(--auth-font-size-hero);
+  line-height: var(--auth-line-height-hero);
+  font-weight: var(--type-weight-semibold);
+  color: var(--auth-brand-ink);
+}
+
+.wk-auth-lockup-en {
+  font-size: var(--font-size-heading);
+  line-height: var(--line-height-heading);
+  font-weight: var(--type-weight-semibold);
+  letter-spacing: -0.01em;
+  color: var(--auth-brand-ink);
+}
+
+.wk-auth-rule {
+  width: var(--space-10);
+  height: 3px;
+  border-radius: var(--radius-full);
+  background: var(--brand-orange);
+}
+
+.wk-auth-hero-heading {
+  font-size: var(--auth-font-size-hero);
+  line-height: var(--auth-line-height-hero);
+  font-weight: var(--type-weight-semibold);
+  letter-spacing: -0.02em;
+  color: var(--auth-brand-ink);
+  text-wrap: balance;
+}
+
+.wk-auth-hero-description {
+  max-width: 38ch;
+  font-size: var(--auth-font-size-lede);
+  line-height: var(--auth-line-height-lede);
+  color: var(--auth-brand-ink-muted);
+}
+
+/* ---- form panel ---- */
+
+.wk-auth-form-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  padding: var(--auth-gutter);
+  background: var(--auth-form-surface);
+}
+
+.wk-auth-form-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+}
+
+.wk-auth-form-column {
+  display: flex;
+  width: 100%;
+  max-width: var(--size-sign-in);
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.wk-auth-heading {
+  font-size: var(--auth-font-size-display);
+  line-height: var(--auth-line-height-display);
+  font-weight: var(--type-weight-semibold);
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+  text-wrap: balance;
+}
+
+.wk-auth-subtitle {
+  font-size: var(--auth-font-size-lede);
+  line-height: var(--auth-line-height-lede);
+  color: var(--text-secondary);
+}
+
+/* ---- narrow screens ---- */
+
+@media (max-width: 920px) {
+  .wk-auth {
+    padding: 0;
+  }
+  .wk-auth-shell {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 100dvh;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .wk-auth-brand {
+    gap: var(--space-8);
+    padding: var(--space-8);
+    /* iOS Safari ignores fixed attachment; on one column there is no seam to preserve anyway. */
+    background-attachment: scroll;
+  }
+  /* The headline is the brand panel's job on a phone; the description costs a third of the screen. */
+  .wk-auth-hero-description {
+    display: none;
+  }
+  .wk-auth-form-panel {
+    padding: var(--space-8);
+  }
+}
+
+@media (max-width: 920px) and (max-height: 620px) {
+  /* Short viewport, usually the on-screen keyboard: give the whole screen to the form. */
+  .wk-auth-brand {
+    display: none;
+  }
+}
+
+@media (max-width: 380px) {
+  .wk-auth-brand,
+  .wk-auth-form-panel {
+    padding: var(--space-7);
+  }
+}
+
+/* Accessibility preferences. The scrim stays: it is what makes the brand copy readable. */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --auth-form-surface: var(--bg-surface);
+  }
+  .wk-auth-backdrop {
+    display: none;
+  }
+  .wk-auth {
+    background: var(--bg-canvas);
+  }
+}

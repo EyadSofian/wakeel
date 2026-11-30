@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./effects.css": "./src/effects.css",
+    "./auth.css": "./src/auth.css",
     "./dashboard.css": "./src/dashboard.css",
     "./fonts.css": "./src/fonts.css",
     "./motion": "./src/motion.ts",

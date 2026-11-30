@@ -4,10 +4,21 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/png" href="/brand/wakeelk-favicon.png" />
+    <!--
+      Theme and locale before first paint, so neither flashes. Both read the same storage keys as
+      apps/studio/src/shell/ThemeToggle.tsx and apps/studio/src/i18n/locales.ts.
+    -->
     <script>
       try {
         const theme = localStorage.getItem("wakeel-studio-theme");
         if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+      } catch {}
+      try {
+        const locale = localStorage.getItem("wakeel-studio-locale");
+        if (locale === "en" || locale === "ar") {
+          document.documentElement.lang = locale;
+          document.documentElement.dir = locale === "ar" ? "rtl" : "ltr";
+        }
       } catch {}
     </script>
     <title>Wakeelk Studio</title>

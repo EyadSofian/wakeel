@@ -1,23 +1,17 @@
-import { Link, useNavigate } from "@tanstack/react-router";
-import { Button, Field, Input } from "@wakeel/ui";
+import { Link } from "@tanstack/react-router";
+import { Button, Field, Input, PasswordInput } from "@wakeel/ui";
 import { type FormEvent, useState } from "react";
 import { fieldErrors } from "../../api/client";
 import { useSignIn, useSignUp } from "../../api/queries";
+import { useT } from "../../i18n";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 import { AuthLayout } from "./AuthLayout";
+import { useAfterAuth } from "./redirect";
 
 const linkClass = "text-body font-medium text-accent-text hover:underline";
 
-/** After signing in, go back to where the user was sent from (an invitation link), else home. */
-function useAfterAuth() {
-  const navigate = useNavigate();
-  return (redirect: string | undefined) => {
-    const safe = redirect?.startsWith("/") && !redirect.startsWith("//") ? redirect : "/";
-    void navigate({ to: safe });
-  };
-}
-
 export function SignIn({ redirect }: { redirect?: string }) {
+  const t = useT();
   const signIn = useSignIn();
   const after = useAfterAuth();
   const [email, setEmail] = useState("");
@@ -30,10 +24,10 @@ export function SignIn({ redirect }: { redirect?: string }) {
   };
 
   return (
-    <AuthLayout heading="Sign in">
+    <AuthLayout heading={t("auth.signIn.heading")} subtitle={t("auth.signIn.subtitle")}>
       <form className="flex flex-col gap-6" onSubmit={submit} noValidate>
         {signIn.isError && Object.keys(errors).length === 0 ? <ProblemBanner error={signIn.error} /> : null}
-        <Field label="Email" error={errors["email"]}>
+        <Field label={t("auth.signIn.email")} error={errors["email"]}>
           {(p) => (
             <Input
               {...p}
@@ -46,27 +40,28 @@ export function SignIn({ redirect }: { redirect?: string }) {
             />
           )}
         </Field>
-        <Field label="Password" error={errors["password"]}>
+        <Field label={t("auth.signIn.password")} error={errors["password"]}>
           {(p) => (
-            <Input
+            <PasswordInput
               {...p}
               size="large"
-              type="password"
               autoComplete="current-password"
               required
+              showLabel={t("auth.password.show")}
+              hideLabel={t("auth.password.hide")}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
           )}
         </Field>
         <Button type="submit" variant="primary" size="large" disabled={signIn.isPending}>
-          Sign in
+          {signIn.isPending ? t("auth.signIn.pending") : t("auth.signIn.submit")}
         </Button>
       </form>
       <p className="text-body text-secondary">
-        New here?{" "}
+        {t("auth.signIn.createQuestion")}{" "}
         <Link to="/sign-up" search={redirect === undefined ? {} : { redirect }} className={linkClass}>
-          Create an account
+          {t("auth.signIn.createAction")}
         </Link>
       </p>
     </AuthLayout>
@@ -74,6 +69,7 @@ export function SignIn({ redirect }: { redirect?: string }) {
 }
 
 export function SignUp({ redirect }: { redirect?: string }) {
+  const t = useT();
   const signUp = useSignUp();
   const after = useAfterAuth();
   const [name, setName] = useState("");
@@ -87,10 +83,10 @@ export function SignUp({ redirect }: { redirect?: string }) {
   };
 
   return (
-    <AuthLayout heading="Create an account">
+    <AuthLayout heading={t("auth.signUp.heading")} subtitle={t("auth.signUp.subtitle")}>
       <form className="flex flex-col gap-6" onSubmit={submit} noValidate>
         {signUp.isError && Object.keys(errors).length === 0 ? <ProblemBanner error={signUp.error} /> : null}
-        <Field label="Name" error={errors["name"]}>
+        <Field label={t("auth.signUp.name")} error={errors["name"]}>
           {(p) => (
             <Input
               {...p}
@@ -103,7 +99,7 @@ export function SignUp({ redirect }: { redirect?: string }) {
             />
           )}
         </Field>
-        <Field label="Email" error={errors["email"]}>
+        <Field label={t("auth.signUp.email")} error={errors["email"]}>
           {(p) => (
             <Input
               {...p}
@@ -116,27 +112,28 @@ export function SignUp({ redirect }: { redirect?: string }) {
             />
           )}
         </Field>
-        <Field label="Password" help="At least 8 characters." error={errors["password"]}>
+        <Field label={t("auth.signUp.password")} help={t("auth.signUp.passwordHelp")} error={errors["password"]}>
           {(p) => (
-            <Input
+            <PasswordInput
               {...p}
               size="large"
-              type="password"
               autoComplete="new-password"
               required
+              showLabel={t("auth.password.show")}
+              hideLabel={t("auth.password.hide")}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
           )}
         </Field>
         <Button type="submit" variant="primary" size="large" disabled={signUp.isPending}>
-          Create account
+          {signUp.isPending ? t("auth.signUp.pending") : t("auth.signUp.submit")}
         </Button>
       </form>
       <p className="text-body text-secondary">
-        Have an account?{" "}
+        {t("auth.signUp.haveAccountQuestion")}{" "}
         <Link to="/sign-in" search={redirect === undefined ? {} : { redirect }} className={linkClass}>
-          Sign in
+          {t("auth.signUp.haveAccountAction")}
         </Link>
       </p>
     </AuthLayout>

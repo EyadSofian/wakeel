@@ -227,6 +227,20 @@
   --shadow-halo: 0 0 0 3px var(--accent-border);
   --shadow-press: 0 1px 0 oklch(1 0 0 / 0.28) inset, 0 1px 2px oklch(0.21 0.02 275 / 0.2);
   --run-sweep: var(--brand-turquoise);
+  /* ADR-066 authentication surfaces. The scrim is a legibility layer over the brand artwork,
+     not decoration: WCAG 2.2 contrast on the brand panel depends on it. */
+  --auth-page-veil: oklch(0.97 0.005 220 / 0.9);
+  --auth-brand-scrim: linear-gradient(
+    to bottom,
+    oklch(0.22 0.045 210 / 0.82) 0%,
+    oklch(0.22 0.045 210 / 0.4) 44%,
+    oklch(0.22 0.045 210 / 0.8) 100%
+  );
+  --auth-brand-ink: var(--neutral-white);
+  --auth-brand-ink-muted: oklch(1 0 0 / 0.86);
+  --auth-form-surface: oklch(1 0 0 / 0.97);
+  --auth-shell-border: oklch(1 0 0 / 0.5);
+  --auth-shell-shadow: 0 32px 80px -24px oklch(0.21 0.02 275 / 0.28);
 
   /* §2.6 Motion for CSS transitions; must equal packages/ui/src/motion.ts (a test checks). */
   --duration-instant: 80ms;
@@ -321,6 +335,17 @@
     --shadow-halo: 0 0 0 3px var(--accent-border);
     --shadow-press: 0 1px 0 oklch(1 0 0 / 0.16) inset, 0 1px 2px oklch(0 0 0 / 0.4);
     --run-sweep: var(--brand-turquoise);
+    /* ADR-066 authentication surfaces, dark. */
+    --auth-page-veil: oklch(0.17 0.02 215 / 0.9);
+    --auth-brand-scrim: linear-gradient(
+      to bottom,
+      oklch(0.16 0.04 210 / 0.86) 0%,
+      oklch(0.16 0.04 210 / 0.46) 44%,
+      oklch(0.16 0.04 210 / 0.78) 100%
+    );
+    --auth-form-surface: oklch(0.22 0.014 215 / 0.97);
+    --auth-shell-border: oklch(1 0 0 / 0.1);
+    --auth-shell-shadow: 0 32px 80px -24px oklch(0 0 0 / 0.6);
   }
 }
 
@@ -382,6 +407,17 @@
   --shadow-halo: 0 0 0 3px var(--accent-border);
   --shadow-press: 0 1px 0 oklch(1 0 0 / 0.16) inset, 0 1px 2px oklch(0 0 0 / 0.4);
   --run-sweep: var(--brand-turquoise);
+  /* ADR-066 authentication surfaces, dark. */
+  --auth-page-veil: oklch(0.17 0.02 215 / 0.9);
+  --auth-brand-scrim: linear-gradient(
+    to bottom,
+    oklch(0.16 0.04 210 / 0.86) 0%,
+    oklch(0.16 0.04 210 / 0.46) 44%,
+    oklch(0.16 0.04 210 / 0.78) 100%
+  );
+  --auth-form-surface: oklch(0.22 0.014 215 / 0.97);
+  --auth-shell-border: oklch(1 0 0 / 0.1);
+  --auth-shell-shadow: 0 32px 80px -24px oklch(0 0 0 / 0.6);
 }
 
 /* §2.2: Arabic content gets more line height and no tracking; §2.7: one focus ring everywhere. */

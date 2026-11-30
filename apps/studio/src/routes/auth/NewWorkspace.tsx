@@ -3,12 +3,14 @@ import { Button, Field, Input } from "@wakeel/ui";
 import { type FormEvent, useState } from "react";
 import { fieldErrors } from "../../api/client";
 import { useCreateWorkspace } from "../../api/queries";
+import { useT } from "../../i18n";
 import { slugFrom } from "../../lib/slug";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 import { AuthLayout } from "./AuthLayout";
 
 /** First run: a signed-in user with no workspace creates one and becomes its owner. */
 export function NewWorkspace() {
+  const t = useT();
   const create = useCreateWorkspace();
   const navigate = useNavigate();
   const [name, setName] = useState("");
@@ -25,10 +27,10 @@ export function NewWorkspace() {
   };
 
   return (
-    <AuthLayout heading="New workspace">
+    <AuthLayout heading={t("auth.newWorkspace.heading")} subtitle={t("auth.newWorkspace.subtitle")}>
       <form className="flex flex-col gap-6" onSubmit={submit} noValidate>
         {create.isError && Object.keys(errors).length === 0 ? <ProblemBanner error={create.error} /> : null}
-        <Field label="Name" help="Usually your company or team." error={errors["name"]}>
+        <Field label={t("auth.newWorkspace.name")} help={t("auth.newWorkspace.nameHelp")} error={errors["name"]}>
           {(p) => (
             <Input
               {...p}
@@ -43,7 +45,7 @@ export function NewWorkspace() {
             />
           )}
         </Field>
-        <Field label="Address" help="Lower-case letters, digits and dashes." error={errors["slug"]}>
+        <Field label={t("auth.newWorkspace.slug")} help={t("auth.newWorkspace.slugHelp")} error={errors["slug"]}>
           {(p) => (
             <Input
               {...p}
@@ -60,7 +62,7 @@ export function NewWorkspace() {
           )}
         </Field>
         <Button type="submit" variant="primary" size="large" disabled={create.isPending}>
-          Create workspace
+          {create.isPending ? t("auth.newWorkspace.pending") : t("auth.newWorkspace.submit")}
         </Button>
       </form>
     </AuthLayout>

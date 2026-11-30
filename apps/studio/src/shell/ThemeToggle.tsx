@@ -11,8 +11,14 @@ function effectiveTheme(): Theme {
   return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
+/** Already-translated labels. Optional, so the shell's existing call sites are unchanged. */
+export interface ThemeToggleLabels {
+  toLight: string;
+  toDark: string;
+}
+
 /** Uses the existing data-theme contract; the inline boot script applies a saved theme before paint. */
-export function ThemeToggle() {
+export function ThemeToggle({ labels }: { labels?: ThemeToggleLabels } = {}) {
   const [theme, setTheme] = useState<Theme>(effectiveTheme);
 
   useEffect(() => {
@@ -23,7 +29,7 @@ export function ThemeToggle() {
   }, []);
 
   const next = theme === "light" ? "dark" : "light";
-  const label = `Switch to ${next} theme`;
+  const label = labels === undefined ? `Switch to ${next} theme` : next === "light" ? labels.toLight : labels.toDark;
   return (
     <button
       type="button"

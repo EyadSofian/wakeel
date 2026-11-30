@@ -1,10 +1,11 @@
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Eye, EyeOff } from "lucide-react";
 import {
   type InputHTMLAttributes,
   type ReactNode,
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
   useId,
+  useState,
 } from "react";
 
 /**
@@ -55,6 +56,51 @@ export function Input({
       className={[control, size === "large" ? "h-control-lg" : "", className].filter(Boolean).join(" ")}
       {...rest}
     />
+  );
+}
+
+/**
+ * A password box with a reveal control (ADR-066). Used by sign in, sign up and password reset, so
+ * the toggle lives here rather than being rebuilt per screen.
+ *
+ * The labels are props: this package holds no catalogue, so the caller passes already-translated
+ * text. The control stays a real `<button>` inside the field, after the input in the tab order.
+ */
+export function PasswordInput({
+  showLabel,
+  hideLabel,
+  className,
+  size = "default",
+  ...rest
+}: Omit<InputHTMLAttributes<HTMLInputElement>, "size" | "type"> & {
+  size?: "default" | "large";
+  showLabel: string;
+  hideLabel: string;
+}) {
+  const [revealed, setRevealed] = useState(false);
+  const label = revealed ? hideLabel : showLabel;
+  return (
+    <span className={["relative flex items-center", className].filter(Boolean).join(" ")}>
+      <input
+        type={revealed ? "text" : "password"}
+        className={[control, size === "large" ? "h-control-lg" : "", "pe-12"].filter(Boolean).join(" ")}
+        {...rest}
+      />
+      <button
+        type="button"
+        aria-label={label}
+        aria-pressed={revealed}
+        title={label}
+        className="absolute end-3 flex size-control items-center justify-center rounded-xs text-tertiary transition-colors hover:text-primary"
+        onClick={() => setRevealed((on) => !on)}
+      >
+        {revealed ? (
+          <EyeOff className="size-icon" strokeWidth={1.75} aria-hidden="true" />
+        ) : (
+          <Eye className="size-icon" strokeWidth={1.75} aria-hidden="true" />
+        )}
+      </button>
+    </span>
   );
 }
 
