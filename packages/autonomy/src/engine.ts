@@ -15,10 +15,11 @@ import {
   searchableMessage,
 } from "./knowledge/auto-search";
 import { buildPrompt } from "./prompt/build";
-import type { TranscriptMessage } from "./prompt/transcript";
+import { describeMessage, type TranscriptMessage } from "./prompt/transcript";
 import { afterRun, feedbackFor } from "./protocol/outcome";
 import { contextFromNode, protocolV1 } from "./protocol/protocol-v1";
 import type { AutonomyProtocol, FinishReason, ResolvedExit } from "./protocol/types";
+import { effortFor } from "./reasoning";
 import { mapCitations } from "./tools/citations";
 import { resumedFeedback, type ToolResolution } from "./tools/feedback";
 import type { PendingToolCall } from "./tools/suspension";
@@ -344,6 +345,13 @@ export function createAutonomy(deps: AutonomyDeps): { step(input: AutonomyStepIn
       // Data the model was answering from; kept if this reply is rejected (ADR-063).
       const answering = memory.feedback.filter((f) => f.kind === "run_result" || f.kind === "tool_resumed");
       memory.feedback = [];
+      // ADR-065: with `auto`, think only where this reply needs judgement.
+      const inbound = ctx.transcript.filter((m) => m.direction === "in");
+      const effort = effortFor(node.reasoning, {
+        afterData: answering.length > 0,
+        inboundCount: inbound.length,
+        latest: inbound.length > 0 ? describeMessage((inbound.at(-1) as TranscriptMessage).payload) : "",
+      });
 
       const llmStarted = now();
       const handle = deps.model(input).stream({
@@ -351,7 +359,7 @@ export function createAutonomy(deps: AutonomyDeps): { step(input: AutonomyStepIn
         messages: prompt.messages,
         stop: [...protocol.stopSequences],
         temperature: node.temperature,
-        ...(node.reasoning ? { reasoning: node.reasoning } : {}),
+        ...(effort ? { reasoning: effort } : {}),
         purpose: "autonomy",
       });
       const reader = protocol.createReader(contextFromNode(node));

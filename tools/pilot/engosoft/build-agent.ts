@@ -32,8 +32,8 @@ export interface AgentOptions {
   mcpTools: readonly McpToolSnapshot[];
   model?: string;
   utility?: string;
-  /** The node's reasoning effort (ADR-058); unset keeps the provider's default. */
-  reasoning?: "none" | "low" | "medium" | "high";
+  /** The node's reasoning effort (ADR-058); `auto` thinks only where needed (ADR-065). */
+  reasoning?: "none" | "low" | "medium" | "high" | "auto";
   /** The Main workflow id of an existing bot, so its documents can be replaced in place. */
   mainWorkflowId?: string;
   /**
@@ -286,7 +286,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       reasoning: { type: "string" },
     },
   });
-  const efforts = ["none", "low", "medium", "high"] as const;
+  const efforts = ["none", "low", "medium", "high", "auto"] as const;
   if (values.reasoning && !efforts.includes(values.reasoning as (typeof efforts)[number]))
     throw new Error(`--reasoning must be one of ${efforts.join(", ")}`);
   if (!values.kb || !values.table) throw new Error("Pass --kb <knowledge base id> and --table <table id>");
