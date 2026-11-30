@@ -331,8 +331,8 @@ class ConversationRun {
       stored,
     );
     this.#before = { state, user: { vars: user.vars, attributes: user.attributes } };
-    await this.#writeSpans(this.#trace.turnStarted(new Date(clock.now())));
-    if (migrated) await this.#writeSpans(this.#trace.versionMigrated(migrated, new Date(clock.now())));
+    this.#queueSpans(this.#trace.turnStarted(new Date(clock.now())));
+    if (migrated) this.#queueSpans(this.#trace.versionMigrated(migrated, new Date(clock.now())));
     const summarize = this.deps.summarizeHandoff;
     const modelTurn: AutonomyTurn = {
       workspaceId: this.workspaceId,
@@ -496,7 +496,7 @@ class ConversationRun {
     }
 
     observeMetric("wakeel_turn_duration_seconds", { mode: modelTurn.mode }, durationMs / 1000);
-    await this.#writeSpans(
+    this.#queueSpans(
       this.#trace.turnFinished(
         { status: result?.status ?? "failed", stepSeq: result?.stepSeq ?? turn.stepCount },
         new Date(clock.now()),
@@ -510,6 +510,8 @@ class ConversationRun {
         .publish(turnDoneChannel(this.conversationId, e.seq), JSON.stringify({ turnId: turn.id, status }))
         .catch((err: unknown) => log.warn({ err }, "turn-done publish failed"));
     }
+    // The person has the reply; the trace is finished before this turn's work is over.
+    await this.#spanWrites;
     return true;
   }
 
@@ -539,6 +541,17 @@ class ConversationRun {
    * Writes spans outside any step transaction (ADR-009): a failing trace store is logged and the
    * turn goes on. Readers are told afterwards with the step's own notification.
    */
+  /**
+   * Span writes of the current turn, in order. They run behind the turn instead of in front of the
+   * reply: a step's payloads go to the object store (up to 2 s), and on 2026-11-30 that held every
+   * reply back by about half a second after the model had finished. The turn awaits them at its end.
+   */
+  #spanWrites: Promise<void> = Promise.resolve();
+
+  #queueSpans(written: readonly Span[]): void {
+    this.#spanWrites = this.#spanWrites.then(() => this.#writeSpans(written));
+  }
+
   async #writeSpans(written: readonly Span[]): Promise<void> {
     if (written.length === 0) return;
     // The redaction set (task 7.3): no secret config value is ever stored in a span.
@@ -656,11 +669,11 @@ class ConversationRun {
       await recordTurnProgress(tx, turnId, commit.stepSeq);
       if (conversation.mode === "live") await clearTableReceipts(tx, turnId, commit.stepSeq);
     });
+    // The step's messages reach SSE listeners first; its spans follow in the background (below).
+    await this.#notify();
     // The step's spans, after its commit: an uncommitted step never appears in the trace.
     if (this.#trace && this.#before) {
-      await this.#writeSpans(
-        this.#trace.stepCommitted(commit, this.#before, new Date((this.deps.clock ?? Date).now())),
-      );
+      this.#queueSpans(this.#trace.stepCommitted(commit, this.#before, new Date((this.deps.clock ?? Date).now())));
       this.#before = {
         state: commit.state,
         user: {
@@ -669,7 +682,6 @@ class ConversationRun {
         },
       };
     }
-    await this.#notify();
   }
 }
 
