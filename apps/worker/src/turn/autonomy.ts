@@ -313,6 +313,10 @@ export function autonomyPort(w: AutonomyWiring, turn: AutonomyTurn, code: CodePo
   const autonomy = createAutonomy({
     model: (input) => ({
       stream: (r) => {
+        // Time to the first visible text, for the `llm.call` span: hidden reasoning, the queue at the
+        // provider and the network all show up here, not in the generation time after it.
+        const calledAt = now();
+        let firstTextAt: number | undefined;
         // The handle is returned at once; the model is resolved (one workspace read) inside it.
         const started = defaultModel().then((ws) =>
           w.llm.stream({
@@ -335,7 +339,10 @@ export function autonomyPort(w: AutonomyWiring, turn: AutonomyTurn, code: CodePo
         return {
           textStream: {
             async *[Symbol.asyncIterator]() {
-              yield* (await started).textStream;
+              for await (const chunk of (await started).textStream) {
+                if (firstTextAt === undefined && chunk !== "") firstTextAt = now();
+                yield chunk;
+              }
             },
           },
           // What answered and what it cost, for the iteration's `llm.call` span (task 6.9).
@@ -354,6 +361,7 @@ export function autonomyPort(w: AutonomyWiring, turn: AutonomyTurn, code: CodePo
               },
               costMicroUsd: r.costMicroUsd,
               ...(r.reasoning ? { reasoning: r.reasoning } : {}),
+              ...(firstTextAt !== undefined ? { ttftMs: Math.max(0, firstTextAt - calledAt) } : {}),
             })),
         };
       },

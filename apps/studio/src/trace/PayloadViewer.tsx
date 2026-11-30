@@ -103,6 +103,8 @@ function Summary({ span, spans }: { span: Span; spans: readonly Span[] }) {
   const facts: string[] = [formatDuration(span.durationMs)];
   if (span.kind === "llm.call") {
     facts.unshift(span.attrs.model || "Model");
+    // How long before the model's first words: waiting at the provider and hidden reasoning.
+    if (span.attrs.ttftMs !== undefined) facts.push(`first words after ${formatDuration(span.attrs.ttftMs)}`);
     facts.push(`${tokensOf(span).toLocaleString("en-US")} tokens`, formatCost(span.attrs.usage.costMicroUsd));
     if (span.attrs.finishReason && span.attrs.finishReason !== "stop")
       facts.push(`stopped: ${span.attrs.finishReason}`);

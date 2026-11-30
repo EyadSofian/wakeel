@@ -842,6 +842,8 @@ describe("the Autonomous Node (task 6.6)", () => {
     expect(spans.find((s) => s.kind === "llm.call")?.attrs).toMatchObject({
       purpose: "autonomy",
       usage: { inputTokens: expect.any(Number) },
+      // Time to the first visible text, so a slow reply can be split into waiting and writing.
+      ttftMs: expect.any(Number),
     });
   });
 });
