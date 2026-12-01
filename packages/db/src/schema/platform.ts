@@ -10,6 +10,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 
 /**
@@ -33,6 +34,8 @@ export const users = pgTable("users", {
   emailVerified: boolean("email_verified").notNull().default(false),
   image: text("image"),
   locale: text("locale").notNull().default("en"),
+  /** ADR-066: set by better-auth when an account finishes two-factor enrolment. */
+  twoFactorEnabled: boolean("two_factor_enabled").notNull().default(false),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -52,6 +55,31 @@ export const sessions = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [index("sessions_user_id_idx").on(t.userId)],
+);
+
+/**
+ * Two-factor enrolment (ADR-066). Platform-level like users and sessions: it belongs to a person,
+ * not a workspace, and must be readable while signing in, before any workspace is chosen.
+ *
+ * Neither secret nor backupCodes is ever returned by an endpoint; better-auth marks both
+ * `returned: false` and no route selects them.
+ */
+export const twoFactors = pgTable(
+  "two_factors",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    secret: text("secret").notNull(),
+    backupCodes: text("backup_codes").notNull(),
+    verified: boolean("verified").notNull().default(true),
+    failedVerificationCount: integer("failed_verification_count").notNull().default(0),
+    lockedUntil: at("locked_until"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("two_factors_user_id_key").on(t.userId), index("two_factors_secret_idx").on(t.secret)],
 );
 
 export const accounts = pgTable(

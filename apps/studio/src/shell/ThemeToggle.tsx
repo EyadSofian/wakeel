@@ -1,4 +1,4 @@
-import { Moon, Sun } from "lucide-react";
+import { WakeelkIcon } from "@wakeel/ui";
 import { useEffect, useState } from "react";
 
 const STORAGE_KEY = "wakeel-studio-theme";
@@ -11,8 +11,23 @@ function effectiveTheme(): Theme {
   return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
+/** Already-translated labels. Optional, so the shell's existing call sites are unchanged. */
+export interface ThemeToggleLabels {
+  toLight: string;
+  toDark: string;
+}
+
 /** Uses the existing data-theme contract; the inline boot script applies a saved theme before paint. */
-export function ThemeToggle() {
+export function ThemeToggle({
+  labels,
+  size = "default",
+  quiet = false,
+}: {
+  labels?: ThemeToggleLabels;
+  size?: "default" | "large";
+  /** Drops the border and resting fill: a toolbar control, not a form row (ADR-066 V4). */
+  quiet?: boolean;
+} = {}) {
   const [theme, setTheme] = useState<Theme>(effectiveTheme);
 
   useEffect(() => {
@@ -23,13 +38,13 @@ export function ThemeToggle() {
   }, []);
 
   const next = theme === "light" ? "dark" : "light";
-  const label = `Switch to ${next} theme`;
+  const label = labels === undefined ? `Switch to ${next} theme` : next === "light" ? labels.toLight : labels.toDark;
   return (
     <button
       type="button"
       aria-label={label}
       title={label}
-      className="wk-press flex size-control items-center justify-center rounded-sm border border-hairline bg-surface text-secondary hover:bg-subtle hover:text-primary"
+      className={`wk-press wk-quiet-control flex ${size === "large" ? "size-control-lg" : "size-control"} items-center justify-center rounded-sm text-secondary transition-colors hover:text-primary ${quiet ? "" : "border border-hairline bg-surface hover:border-strong hover:bg-subtle"}`}
       onClick={() => {
         document.documentElement.dataset["theme"] = next;
         try {
@@ -41,9 +56,9 @@ export function ThemeToggle() {
       }}
     >
       {theme === "light" ? (
-        <Moon className="size-icon" aria-hidden="true" />
+        <WakeelkIcon name="moon" className="size-icon" />
       ) : (
-        <Sun className="size-icon" aria-hidden="true" />
+        <WakeelkIcon name="sun" className="size-icon" />
       )}
     </button>
   );

@@ -56,8 +56,12 @@ const acceptSession = (qc: QueryClient, s: SessionResponse) => {
 export function useSignIn() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: { email: string; password: string }) => api<SessionResponse>("POST", "/v1/auth/sign-in", body),
-    onSuccess: (s) => acceptSession(qc, s),
+    mutationFn: (body: { email: string; password: string; rememberMe: boolean }) =>
+      api<SessionResponse | { twoFactorRequired: true }>("POST", "/v1/auth/sign-in", body),
+    // With two-factor on there is no session yet, only a challenge; nothing to accept.
+    onSuccess: (s) => {
+      if (!("twoFactorRequired" in s)) acceptSession(qc, s);
+    },
   });
 }
 
@@ -79,6 +83,71 @@ export function useSignOut() {
       qc.clear();
       qc.setQueryData(keys.session, null);
     },
+  });
+}
+
+/** Asks for a reset link. Resolves the same way whether or not the address has an account. */
+export function useForgotPassword() {
+  return useMutation({
+    mutationFn: (body: { email: string }) => api<void>("POST", "/v1/auth/password/forgot", body),
+  });
+}
+
+/** Finishes a reset with the token from the emailed link. */
+export function useResetPassword() {
+  return useMutation({
+    mutationFn: (body: { token: string; password: string }) => api<void>("POST", "/v1/auth/password/reset", body),
+  });
+}
+
+/** Sends or resends the verification link for the signed-in account. */
+export function useSendVerification() {
+  return useMutation({ mutationFn: () => api<void>("POST", "/v1/auth/email/send-verification") });
+}
+
+/** Confirms an address from the emailed link. */
+export function useVerifyEmail() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { token: string }) => api<void>("POST", "/v1/auth/email/verify", body),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: keys.session }),
+  });
+}
+
+/** Which OAuth providers this deployment has credentials for. Drives whether a button exists. */
+export function useProviders() {
+  return useQuery({
+    queryKey: ["auth", "providers"],
+    queryFn: async () => (await api<{ providers: string[] }>("GET", "/v1/auth/providers")).providers,
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+}
+
+/** Asks the api where to send the browser, then follows it. */
+export function useStartSocialSignIn() {
+  return useMutation({
+    mutationFn: (provider: string) => api<{ url: string }>("POST", `/v1/auth/social/${provider}`),
+    onSuccess: ({ url }) => {
+      window.location.assign(url);
+    },
+  });
+}
+
+/** Answers the two-factor challenge with a code from the authenticator. */
+export function useVerifyTwoFactor() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { code: string }) => api<void>("POST", "/v1/auth/mfa/verify", body),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: keys.session }),
+  });
+}
+
+/** Answers it with a recovery code, which is spent in the process. */
+export function useRecoverTwoFactor() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { code: string }) => api<void>("POST", "/v1/auth/mfa/recover", body),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: keys.session }),
   });
 }
 

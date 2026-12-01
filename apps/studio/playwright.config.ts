@@ -10,6 +10,8 @@ export default defineConfig({
   outputDir: "./test-results",
   snapshotPathTemplate: "{testDir}/__baselines__/{arg}{ext}",
   fullyParallel: true,
+  // Leave CPU headroom for Vite and the local runtime during visual reviews.
+  workers: 2,
   forbidOnly: !!process.env["CI"],
   reporter: [["list"]],
   expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.001, animations: "disabled" } },
@@ -20,7 +22,7 @@ export default defineConfig({
   },
   projects: [
     { name: "shots", testMatch: /(shots|content)\.spec\.ts/, use: { contextOptions: { reducedMotion: "reduce" } } },
-    { name: "motion", testMatch: /motion(-canvas|-emulator|-models|-evals)?\.spec\.ts/ },
+    { name: "motion", testMatch: /motion(-canvas|-emulator|-models|-evals|-dashboard)?\.spec\.ts/ },
     // Flows on the mock API that need no dev stack: trace playback of a recorded turn (task 6.9).
     {
       name: "flows",

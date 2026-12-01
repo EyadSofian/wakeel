@@ -13,6 +13,7 @@ None. Concepts studied in other projects (research report §5) were reimplemente
 | IBM Plex Sans, IBM Plex Sans Arabic, IBM Plex Mono (weights 400, 500, 600) | SIL Open Font License 1.1 | https://github.com/IBM/plex, packaged by @fontsource | Studio type (design system §2.2) |
 | Almarai (weights 400, 700, 800), Plus Jakarta Sans (weights 400, 500, 600) | SIL Open Font License 1.1 | https://fonts.google.com/specimen/Almarai, https://github.com/tokotype/PlusJakartaSans, packaged by @fontsource | Engosoft's brand type on the demo chat page |
 | Lucide icons | ISC | https://lucide.dev | Studio icons (design system §2.3) |
+| GitHub Mark (`mark-github-16.svg`) | MIT, Copyright (c) 2026 GitHub Inc. | https://github.com/primer/octicons, `icons/mark-github-16.svg` | The GitHub button on the sign-in screen (ADR-066 §4) |
 
 ## Development infrastructure (not distributed)
 
@@ -26,9 +27,9 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 
 <!-- BEGIN GENERATED: pnpm licences --write -->
 
-467 packages installed by `pnpm install` (runtime and development), not counting platform builds.
+481 packages installed by `pnpm install` (runtime and development), not counting platform builds.
 
-### MIT (319)
+### MIT (333)
 
 - @acemir/cssom 0.9.33
 - @babel/helper-string-parser 7.29.14 — https://babel.dev/docs/en/next/babel-helper-string-parser
@@ -52,6 +53,10 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - @fastify/forwarded 3.1.2 — https://github.com/fastify/forwarded#readme
 - @fastify/merge-json-schemas 0.2.2 — https://github.com/fastify/merge-json-schemas#readme
 - @fastify/proxy-addr 5.1.2 — https://github.com/fastify/proxy-addr#readme
+- @floating-ui/core 1.8.0 — https://floating-ui.com
+- @floating-ui/dom 1.8.0 — https://floating-ui.com
+- @floating-ui/react-dom 2.1.9 — https://floating-ui.com/docs/react-dom
+- @floating-ui/utils 0.2.12 — https://floating-ui.com
 - @ioredis/commands 2.0.0 — https://github.com/ioredis/commands
 - @jitl/quickjs-ffi-types 0.32.0
 - @jitl/quickjs-wasmfile-release-sync 0.32.0
@@ -68,22 +73,32 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - @parcel/watcher 2.6.0
 - @pinojs/redact 0.4.0 — https://github.com/pinojs/redact#readme
 - @pkgjs/parseargs 0.11.0 — https://github.com/pkgjs/parseargs#readme
+- @radix-ui/number 1.1.3 — https://radix-ui.com/primitives
 - @radix-ui/primitive 1.2.0 — https://radix-ui.com/primitives
+- @radix-ui/react-arrow 1.1.17 — https://radix-ui.com/primitives
+- @radix-ui/react-collection 1.2.0 — https://radix-ui.com/primitives
 - @radix-ui/react-compose-refs 1.1.5 — https://radix-ui.com/primitives
 - @radix-ui/react-context 1.3.0 — https://radix-ui.com/primitives
 - @radix-ui/react-dialog 1.3.1 — https://radix-ui.com/primitives
+- @radix-ui/react-direction 1.2.0 — https://radix-ui.com/primitives
 - @radix-ui/react-dismissable-layer 1.2.1 — https://radix-ui.com/primitives
 - @radix-ui/react-focus-guards 1.2.0 — https://radix-ui.com/primitives
 - @radix-ui/react-focus-scope 1.3.1 — https://radix-ui.com/primitives
 - @radix-ui/react-id 1.1.4 — https://radix-ui.com/primitives
+- @radix-ui/react-popper 1.4.0 — https://radix-ui.com/primitives
 - @radix-ui/react-portal 1.2.0 — https://radix-ui.com/primitives
 - @radix-ui/react-presence 1.1.11 — https://radix-ui.com/primitives
 - @radix-ui/react-primitive 2.2.0 — https://radix-ui.com/primitives
+- @radix-ui/react-select 2.4.1 — https://radix-ui.com/primitives
 - @radix-ui/react-slot 1.5.0 — https://radix-ui.com/primitives
 - @radix-ui/react-use-callback-ref 1.1.5 — https://radix-ui.com/primitives
 - @radix-ui/react-use-controllable-state 1.3.0 — https://radix-ui.com/primitives
 - @radix-ui/react-use-effect-event 0.0.5 — https://radix-ui.com/primitives
 - @radix-ui/react-use-layout-effect 1.1.4 — https://radix-ui.com/primitives
+- @radix-ui/react-use-rect 1.1.4 — https://radix-ui.com/primitives
+- @radix-ui/react-use-size 1.1.5 — https://radix-ui.com/primitives
+- @radix-ui/react-visually-hidden 1.2.13 — https://radix-ui.com/primitives
+- @radix-ui/rect 1.1.3 — https://radix-ui.com/primitives
 - @rolldown/pluginutils 1.1.1 — https://github.com/rolldown/plugins/tree/main/packages/pluginutils#readme
 - @standard-schema/spec 1.1.0 — https://standardschema.dev
 - @tailwindcss/cli 4.3.5 — https://tailwindcss.com
@@ -558,3 +573,13 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - Commit: `5ae1fc0cfa7c2097ba2303c8a0db443d0597b3a7`
 - Licence: Apache-2.0, recorded in the pinned model card.
 - Use: CPU-compatible ONNX export of the BAAI cross-encoder, loaded by the pinned TEI service.
+
+## Provider marks
+
+The Google G and the GitHub Mark are each shipped as the provider's own file and are never redrawn
+or approximated. The Google G is multicolour and is displayed exactly as supplied. The GitHub Mark
+is a single shape and is displayed in black on the light theme and white on the dark theme, which
+are both colours GitHub's brand guidance permits; that guidance also asks for the highest-contrast
+option and rules out backgrounds with insufficient contrast, which a black mark on the dark theme's
+surface would be. Both are used only to link to the provider's own sign-in, which that guidance
+lists as a permitted use. Nothing here is a grant of trademark rights.

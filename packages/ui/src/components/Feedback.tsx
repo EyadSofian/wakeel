@@ -20,14 +20,20 @@ const toneIcon: Record<Tone, ReactNode> = {
   error: <CircleAlert className="size-icon shrink-0 text-error" strokeWidth={1.5} aria-hidden="true" />,
 };
 
-/** An inline status line. Errors show the title and the fix together (§3.3). */
+/**
+ * An inline status line. Errors show the title and the fix together (§3.3).
+ *
+ * The icon sits in a box one line tall, matching the title beside it, and is centred inside it, so
+ * it lands on the optical centre of the first line whether the text wraps or not. See
+ * `.wk-line-icon` for why the height is a line box rather than a number.
+ */
 export function Banner({ tone = "info", title, children }: { tone?: Tone; title: string; children?: ReactNode }) {
   return (
     <div
       role={tone === "error" ? "alert" : "status"}
-      className={`flex gap-4 rounded-md px-6 py-5 ${toneClasses[tone]}`}
+      className={`flex items-start gap-4 rounded-md px-6 py-5 ${toneClasses[tone]}`}
     >
-      {toneIcon[tone]}
+      <span className="wk-line-icon text-body">{toneIcon[tone]}</span>
       <div className="flex min-w-0 flex-col gap-1">
         <p className="text-body font-medium">{title}</p>
         {children ? <div className="text-body text-secondary">{children}</div> : null}

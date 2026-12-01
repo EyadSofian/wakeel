@@ -2,39 +2,66 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  lazyRouteComponent,
   Navigate,
   Outlet,
   redirect,
   useParams,
 } from "@tanstack/react-router";
+import { Suspense } from "react";
 import { z } from "zod";
 import { useSession, useWorkspaces } from "./api/queries";
 import { AcceptInvite } from "./routes/auth/AcceptInvite";
 import { NewWorkspace } from "./routes/auth/NewWorkspace";
+import { ForgotPassword, ResetPassword } from "./routes/auth/PasswordRecovery";
 import { SignIn, SignUp } from "./routes/auth/SignIn";
-import { BotCanvas } from "./routes/bot/BotCanvas";
-import { BotLayout } from "./routes/bot/BotLayout";
-import { ConnectionDetail, type ConnectionTab } from "./routes/connections/ConnectionDetail";
-import { ConnectionsScreen } from "./routes/connections/ConnectionsScreen";
-import { ConversationsScreen } from "./routes/conversations/ConversationsScreen";
-import { EvalsScreen } from "./routes/evals/EvalsScreen";
-import { Gallery } from "./routes/Gallery";
-import { KnowledgeScreen } from "./routes/knowledge/KnowledgeScreen";
-import { ModelsSettings } from "./routes/settings/models/ModelsSettings";
-import { TablesScreen } from "./routes/tables/TablesScreen";
-import { VariablesScreen } from "./routes/variables/VariablesScreen";
-import { CompareScreen } from "./routes/versions/CompareScreen";
-import { VersionsScreen } from "./routes/versions/VersionsScreen";
-import { ApiKeys } from "./routes/workspace/ApiKeys";
-import { General } from "./routes/workspace/General";
-import { Home } from "./routes/workspace/Home";
-import { Members } from "./routes/workspace/Members";
+import { VerifyEmail } from "./routes/auth/VerifyEmail";
+import type { ConnectionTab } from "./routes/connections/ConnectionDetail";
 import { AppShell } from "./shell/AppShell";
 import { RequireSession } from "./shell/RequireSession";
 import { ErrorState, NotFoundState } from "./shell/States";
 
+/*
+ * Everything behind sign-in loads on demand (ADR-066). The authentication routes are the only
+ * screens an anonymous visitor can reach, and they were paying to download the canvas, the
+ * editors, the trace viewer and every workspace screen before showing a password box.
+ *
+ * The auth screens themselves stay eagerly imported: they are the entry point, and a lazy chunk
+ * there would only add a round trip to the thing the visitor is waiting for.
+ */
+const BotCanvas = lazyRouteComponent(() => import("./routes/bot/BotCanvas"), "BotCanvas");
+const BotLayout = lazyRouteComponent(() => import("./routes/bot/BotLayout"), "BotLayout");
+const ConnectionDetail = lazyRouteComponent(() => import("./routes/connections/ConnectionDetail"), "ConnectionDetail");
+const ConnectionsScreen = lazyRouteComponent(
+  () => import("./routes/connections/ConnectionsScreen"),
+  "ConnectionsScreen",
+);
+const ConversationsScreen = lazyRouteComponent(
+  () => import("./routes/conversations/ConversationsScreen"),
+  "ConversationsScreen",
+);
+const EvalsScreen = lazyRouteComponent(() => import("./routes/evals/EvalsScreen"), "EvalsScreen");
+const Gallery = lazyRouteComponent(() => import("./routes/Gallery"), "Gallery");
+const KnowledgeScreen = lazyRouteComponent(() => import("./routes/knowledge/KnowledgeScreen"), "KnowledgeScreen");
+const ModelsSettings = lazyRouteComponent(() => import("./routes/settings/models/ModelsSettings"), "ModelsSettings");
+const TablesScreen = lazyRouteComponent(() => import("./routes/tables/TablesScreen"), "TablesScreen");
+const VariablesScreen = lazyRouteComponent(() => import("./routes/variables/VariablesScreen"), "VariablesScreen");
+const CompareScreen = lazyRouteComponent(() => import("./routes/versions/CompareScreen"), "CompareScreen");
+const VersionsScreen = lazyRouteComponent(() => import("./routes/versions/VersionsScreen"), "VersionsScreen");
+const ApiKeys = lazyRouteComponent(() => import("./routes/workspace/ApiKeys"), "ApiKeys");
+const General = lazyRouteComponent(() => import("./routes/workspace/General"), "General");
+const Home = lazyRouteComponent(() => import("./routes/workspace/Home"), "Home");
+const Members = lazyRouteComponent(() => import("./routes/workspace/Members"), "Members");
+
+/** One boundary for every lazily-loaded screen. Blank, because a flash of spinner is worse. */
 const rootRoute = createRootRoute({
-  component: Outlet,
+  component: function Root() {
+    return (
+      <Suspense fallback={null}>
+        <Outlet />
+      </Suspense>
+    );
+  },
   notFoundComponent: NotFoundState,
   errorComponent: () => <ErrorState />,
 });
@@ -55,15 +82,26 @@ function Landing() {
 
 const indexRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: Landing });
 
-const redirectSearch = z.object({ redirect: z.string().max(2000).optional() });
+/*
+ * What a screen may say after a redirect. An enum, not a message and not a URL: the sending screen
+ * names an outcome and the receiving screen owns the words, so nothing arrives from the address bar
+ * that can be rendered, translated wrongly, or used to point somewhere else.
+ */
+export const AUTH_NOTICES = ["password-updated", "email-verified", "signed-out", "session-expired"] as const;
+export type AuthNotice = (typeof AUTH_NOTICES)[number];
+
+const redirectSearch = z.object({
+  redirect: z.string().max(2000).optional(),
+  notice: z.enum(AUTH_NOTICES).optional(),
+});
 
 const signInRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/sign-in",
   validateSearch: redirectSearch,
   component: function SignInRoute() {
-    const { redirect: to } = signInRoute.useSearch();
-    return <SignIn {...(to === undefined ? {} : { redirect: to })} />;
+    const { redirect: to, notice } = signInRoute.useSearch();
+    return <SignIn {...(to === undefined ? {} : { redirect: to })} {...(notice === undefined ? {} : { notice })} />;
   },
 });
 
@@ -74,6 +112,34 @@ const signUpRoute = createRoute({
   component: function SignUpRoute() {
     const { redirect: to } = signUpRoute.useSearch();
     return <SignUp {...(to === undefined ? {} : { redirect: to })} />;
+  },
+});
+
+const tokenSearch = z.object({ token: z.string().max(512).optional() });
+
+const forgotPasswordRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/forgot-password",
+  component: ForgotPassword,
+});
+
+const resetPasswordRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/reset-password",
+  validateSearch: tokenSearch,
+  component: function ResetPasswordRoute() {
+    const { token } = resetPasswordRoute.useSearch();
+    return <ResetPassword token={token} />;
+  },
+});
+
+const verifyEmailRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/verify-email",
+  validateSearch: tokenSearch,
+  component: function VerifyEmailRoute() {
+    const { token } = verifyEmailRoute.useSearch();
+    return <VerifyEmail token={token} />;
   },
 });
 
@@ -318,6 +384,9 @@ export const router = createRouter({
     indexRoute,
     signInRoute,
     signUpRoute,
+    forgotPasswordRoute,
+    resetPasswordRoute,
+    verifyEmailRoute,
     newWorkspaceRoute,
     inviteRoute,
     workspaceRoute.addChildren([

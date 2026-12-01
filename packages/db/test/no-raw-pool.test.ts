@@ -7,7 +7,15 @@ import { describe, expect, test } from "vitest";
 import { TEST_POSTGRES_IMAGE } from "../src/testing/index";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
-const biome = fileURLToPath(new URL("../../../node_modules/.bin/biome", import.meta.url));
+/**
+ * Biome's own launcher, run through Node rather than through the `.bin` shim.
+ *
+ * The shim is not portable from `spawnSync`: on Windows the extensionless file is not executable
+ * (ENOENT) and the `.CMD` beside it cannot be spawned without a shell (EINVAL, since Node's fix
+ * for CVE-2024-27980). Either way the linter never ran, and this suite reported that the rule had
+ * not fired — the opposite of the truth, and the more dangerous direction for a security lint.
+ */
+const biome = fileURLToPath(new URL("../../../node_modules/@biomejs/biome/bin/biome", import.meta.url));
 
 /**
  * Lints `source` as if it lived at `path` in this repository: copies biome.json into a temporary
@@ -20,7 +28,10 @@ const lint = (path: string, source: string) => {
     copyFileSync(join(root, "biome.json"), join(dir, "biome.json"));
     mkdirSync(dirname(join(dir, path)), { recursive: true });
     writeFileSync(join(dir, path), source);
-    const result = spawnSync(biome, ["lint", "--vcs-enabled=false", path], { cwd: dir, encoding: "utf8" });
+    const result = spawnSync(process.execPath, [biome, "lint", "--vcs-enabled=false", path], {
+      cwd: dir,
+      encoding: "utf8",
+    });
     return { status: result.status, output: result.stdout + result.stderr };
   } finally {
     rmSync(dir, { recursive: true, force: true });

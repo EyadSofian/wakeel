@@ -1,5 +1,5 @@
 /** api service entry: load config, check dependencies, listen, shut down cleanly. */
-import { createAuthService } from "@wakeel/auth";
+import { createAuthService, createEmailService } from "@wakeel/auth";
 import { egressSender } from "@wakeel/bridge";
 import {
   API_LIMITS,
@@ -8,8 +8,10 @@ import {
   commonEnv,
   databaseEnv,
   egressClientEnv,
+  emailEnv,
   loadConfigOrExit,
   masterKeyEnv,
+  oauthEnv,
   objectStoreEnv,
   redisEnv,
 } from "@wakeel/config";
@@ -28,6 +30,8 @@ const config = loadConfigOrExit({
   ...redisEnv,
   ...apiEnv,
   ...authEnv,
+  ...emailEnv,
+  ...oauthEnv,
   // testWebhook signs and sends through egress (ADR-029 §4).
   ...egressClientEnv,
   ...masterKeyEnv,
@@ -53,13 +57,43 @@ if (config) {
     process.exit(1);
   }
 
+  // Verification and password reset need a provider. Without one the service reports itself not
+  // ready and those two flows fail with email_not_configured; the api still starts.
+  const email = createEmailService({
+    resendApiKey: config.resendApiKey?.reveal(),
+    from: config.emailFrom,
+    replyTo: config.emailReplyTo,
+  });
+  const emailReadiness = email.readiness();
+  logger.info(
+    { transport: emailReadiness.transport, ready: emailReadiness.ready },
+    emailReadiness.ready ? "transactional email ready" : "transactional email not configured",
+  );
+
+  // A provider needs both halves of its credentials; one without the other is not registered,
+  // so a half-finished setup offers nothing rather than a button that fails at the provider.
+  const pair = (id: string | undefined, secret: string | undefined) =>
+    id !== undefined && id !== "" && secret !== undefined && secret !== ""
+      ? { clientId: id, clientSecret: secret }
+      : undefined;
+  const google = pair(config.googleClientId, config.googleClientSecret?.reveal());
+  const github = pair(config.githubClientId, config.githubClientSecret?.reveal());
+  const social = { ...(google ? { google } : {}), ...(github ? { github } : {}) };
+  logger.info({ providers: Object.keys(social) }, "oauth providers configured");
+
   const auth = createAuthService({
     db,
     redis,
+    email,
+    social,
     secret: config.authSecret.reveal(),
     baseUrl: config.apiPublicUrl,
     studioOrigin: config.studioOrigin,
     signInFailuresPerMinute: API_LIMITS.signInFailuresPerMinute,
+    // A reset answers 202 whether or not the address exists, so a transport that is unconfigured
+    // or failing looks exactly like a delivered message from outside. This is the only place it
+    // is visible, so it is logged at error: someone is waiting for mail that is not coming.
+    onEmailFailure: (event) => logger.error(event, "auth email could not be sent"),
   });
 
   // The Bridge API enqueues turns and waits on their signals (§4.2, §9.3).
@@ -87,7 +121,21 @@ if (config) {
     onUsage: recordUsage(db),
     rerankFetch: rerankThroughEgress({ egressUrl: config.egressUrl, egressToken: config.egressToken.reveal() }),
   });
+  /*
+   * The revision this image was built from. WAKEEL_REVISION is set by the release script just
+   * before the upload; RAILWAY_GIT_COMMIT_SHA is what Railway sets when it builds from GitHub
+   * itself. Reporting whichever is present makes a source-drifted deployment visible from outside
+   * instead of having to be inferred from which routes answer.
+   */
+  const fromGit = process.env["RAILWAY_GIT_COMMIT_SHA"];
+  const fromUpload = process.env["WAKEEL_REVISION"];
+  // Railway's own value wins: it describes the build that actually happened, while WAKEEL_REVISION
+  // is a variable that outlives the deploy that set it.
+  const revision = fromGit ?? fromUpload;
+  const revisionSource = fromGit === undefined || fromGit === "" ? "upload" : "git";
+
   const app = buildApp({
+    ...(revision === undefined || revision === "" ? {} : { revision, revisionSource }),
     evals: {
       enqueue: async (input) => {
         await evalQueue.add("run", input, {
@@ -113,7 +161,7 @@ if (config) {
     },
     role: config.role,
     logger,
-    studio: { auth, studioOrigin: config.studioOrigin, db, keyring, objectStore },
+    studio: { auth, studioOrigin: config.studioOrigin, apiPublicUrl: config.apiPublicUrl, db, keyring, objectStore },
     bridge: {
       db,
       signals: new Signals(subscriber),

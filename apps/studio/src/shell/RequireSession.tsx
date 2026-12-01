@@ -3,6 +3,7 @@ import type { SessionResponse } from "@wakeel/contracts";
 import { type ReactNode, useEffect, useRef } from "react";
 import { useSession } from "../api/queries";
 import { ErrorState } from "./States";
+import { consumeSignOut } from "./sign-out-intent";
 
 /**
  * Renders children with the session, or sends a signed-out user to sign in and back.
@@ -19,10 +20,26 @@ export function RequireSession({ children }: { children: (session: SessionRespon
   const requested = useRef(href);
   const redirected = useRef(false);
   const signedOut = session.data === null;
+  /*
+   * Whether a session was ever in hand here. Without it, someone who simply opened a protected
+   * address while signed out would be told their session expired, which is both untrue and the
+   * kind of message that makes people doubt the ones that are true.
+   */
+  const hadSession = useRef(false);
+  if (session.data) hadSession.current = true;
   useEffect(() => {
     if (!signedOut || redirected.current) return;
     redirected.current = true;
-    void navigate({ to: "/sign-in", search: { redirect: requested.current }, replace: true });
+    // The user asked to leave: the sign-out control is already navigating and knows why.
+    if (consumeSignOut()) return;
+    void navigate({
+      to: "/sign-in",
+      search: {
+        redirect: requested.current,
+        ...(hadSession.current ? { notice: "session-expired" as const } : {}),
+      },
+      replace: true,
+    });
   }, [signedOut, navigate]);
   if (session.isError) return <ErrorState />;
   if (session.isPending || session.data === null) return null;

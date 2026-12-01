@@ -1,150 +1,111 @@
 import { Link } from "@tanstack/react-router";
-import {
-  BookOpen,
-  Braces,
-  Cable,
-  Database,
-  FlaskConical,
-  GitCommitHorizontal,
-  House,
-  type LucideIcon,
-  MessagesSquare,
-  Settings,
-  Workflow,
-} from "lucide-react";
+import { BRAND } from "@wakeel/config/brand";
+import { WakeelkIcon, type WakeelkIconName } from "@wakeel/ui";
 
-/**
- * Left rail destinations (design system §5.1), in order; Settings sits at the bottom. Inside a bot,
- * those with a screen already are links; the rest arrive with their phases.
- */
-const DESTINATIONS: {
-  label: string;
-  icon: LucideIcon;
-  to?:
-    | "/w/$workspaceId/b/$botId"
-    | "/w/$workspaceId/b/$botId/variables"
-    | "/w/$workspaceId/b/$botId/versions"
-    | "/w/$workspaceId/b/$botId/knowledge"
-    | "/w/$workspaceId/b/$botId/tables"
-    | "/w/$workspaceId/b/$botId/evals"
-    | "/w/$workspaceId/b/$botId/conversations"
-    | "/w/$workspaceId/b/$botId/connections";
-}[] = [
-  { label: "Workflows", icon: Workflow, to: "/w/$workspaceId/b/$botId" },
-  { label: "Knowledge", icon: BookOpen, to: "/w/$workspaceId/b/$botId/knowledge" },
-  { label: "Tables", icon: Database, to: "/w/$workspaceId/b/$botId/tables" },
-  { label: "Variables", icon: Braces, to: "/w/$workspaceId/b/$botId/variables" },
-  { label: "Versions", icon: GitCommitHorizontal, to: "/w/$workspaceId/b/$botId/versions" },
-  { label: "Evals", icon: FlaskConical, to: "/w/$workspaceId/b/$botId/evals" },
-  { label: "Conversations", icon: MessagesSquare, to: "/w/$workspaceId/b/$botId/conversations" },
-  // Task 5.5 (ADR-030): the bridges that talk to this bot.
-  { label: "Connections", icon: Cable, to: "/w/$workspaceId/b/$botId/connections" },
-];
+const DESTINATIONS = [
+  { label: "Workflows", icon: "workflows", to: "/w/$workspaceId/b/$botId" },
+  { label: "Knowledge", icon: "knowledge", to: "/w/$workspaceId/b/$botId/knowledge" },
+  { label: "Tables", icon: "tables", to: "/w/$workspaceId/b/$botId/tables" },
+  { label: "Variables", icon: "variables", to: "/w/$workspaceId/b/$botId/variables" },
+  { label: "Versions", icon: "versions", to: "/w/$workspaceId/b/$botId/versions" },
+  { label: "Evals", icon: "evals", to: "/w/$workspaceId/b/$botId/evals" },
+  { label: "Conversations", icon: "conversations", to: "/w/$workspaceId/b/$botId/conversations" },
+  { label: "Connections", icon: "connections", to: "/w/$workspaceId/b/$botId/connections" },
+] as const;
 
-/** The active destination is a filled accent tile (ADR-017); the rest stay quiet. */
-const railClasses = (active: boolean) =>
-  [
-    "wk-press flex size-tile-lg items-center justify-center rounded-md",
-    active ? "wk-primary bg-accent text-on-accent" : "text-secondary hover:bg-subtle hover:text-primary",
-  ].join(" ");
+type RailRoute = (typeof DESTINATIONS)[number]["to"] | "/w/$workspaceId" | "/w/$workspaceId/settings/general";
 
-function RailButton({ label, icon: Icon, active = false }: { label: string; icon: LucideIcon; active?: boolean }) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      aria-current={active ? "page" : undefined}
-      className={railClasses(active)}
-    >
-      <Icon className="size-icon-lg" strokeWidth={1.75} aria-hidden="true" />
-    </button>
-  );
-}
-
-function RailLink({
+function RailItem({
+  label,
+  icon,
   to,
   workspaceId,
-  botId = "",
-  label,
-  icon: Icon,
+  botId,
   active,
 }: {
-  to:
-    | "/w/$workspaceId"
-    | "/w/$workspaceId/b/$botId/versions"
-    | "/w/$workspaceId/settings/general"
-    | "/w/$workspaceId/b/$botId"
-    | "/w/$workspaceId/b/$botId/variables"
-    | "/w/$workspaceId/b/$botId/knowledge"
-    | "/w/$workspaceId/b/$botId/tables"
-    | "/w/$workspaceId/b/$botId/evals"
-    | "/w/$workspaceId/b/$botId/conversations"
-    | "/w/$workspaceId/b/$botId/connections";
+  label: string;
+  icon: WakeelkIconName;
+  to: RailRoute;
   workspaceId: string;
   botId?: string;
-  label: string;
-  icon: LucideIcon;
   active: boolean;
 }) {
   return (
-    <Link
-      to={to}
-      params={{ workspaceId, botId }}
-      aria-label={label}
-      title={label}
-      aria-current={active ? "page" : undefined}
-      className={railClasses(active)}
-    >
-      <Icon className="size-icon-lg" strokeWidth={1.75} aria-hidden="true" />
-    </Link>
+    <div className="wk-rail-item">
+      <Link
+        to={to}
+        activeOptions={{ exact: true }}
+        params={{ workspaceId, botId: botId ?? "" }}
+        aria-label={label}
+        aria-current={active ? "page" : undefined}
+        className="wk-rail-link"
+      >
+        <WakeelkIcon name={icon} className="wk-rail-icon" />
+      </Link>
+      <span className="wk-rail-tooltip" aria-hidden="true">
+        {label}
+      </span>
+    </div>
   );
 }
 
-/**
- * `active` is the destination the current screen belongs to; screens outside them (the gallery) pass
- * none. With a workspace, Home and Settings are links; the bot destinations arrive with their phases.
- */
+/** Contextual destinations: bot sections only appear when a bot is actually open. */
 export function LeftRail({ active, workspaceId, botId }: { active?: string; workspaceId?: string; botId?: string }) {
+  const brand = <img src={BRAND.logo.mark} alt={BRAND.name} className="wk-rail-mark" />;
   return (
-    <nav
-      aria-label="Studio"
-      className="flex w-rail shrink-0 flex-col items-center gap-3 wk-glass-bar border-e border-hairline py-5"
-    >
-      {workspaceId === undefined ? (
-        <RailButton label="Home" icon={House} active={active === "Home"} />
-      ) : (
-        <RailLink to="/w/$workspaceId" workspaceId={workspaceId} label="Home" icon={House} active={active === "Home"} />
-      )}
-      <span aria-hidden="true" className="my-2 w-control-sm border-t border-hairline" />
-      {DESTINATIONS.map((d) =>
-        d.to && workspaceId !== undefined && botId !== undefined ? (
-          <RailLink
-            key={d.label}
-            to={d.to}
-            workspaceId={workspaceId}
-            botId={botId}
-            label={d.label}
-            icon={d.icon}
-            active={d.label === active}
-          />
+    <aside className="wk-rail">
+      <div className="wk-rail-brand">
+        {workspaceId ? (
+          <Link
+            to="/w/$workspaceId"
+            params={{ workspaceId }}
+            aria-label={`${BRAND.name} home`}
+            className="wk-rail-brand-link"
+          >
+            {brand}
+          </Link>
         ) : (
-          <RailButton key={d.label} label={d.label} icon={d.icon} active={d.label === active} />
-        ),
-      )}
-      <div className="mt-auto">
-        {workspaceId === undefined ? (
-          <RailButton label="Settings" icon={Settings} active={active === "Settings"} />
-        ) : (
-          <RailLink
-            to="/w/$workspaceId/settings/general"
-            workspaceId={workspaceId}
-            label="Settings"
-            icon={Settings}
-            active={active === "Settings"}
-          />
+          brand
         )}
       </div>
-    </nav>
+      <nav aria-label="Studio" className="wk-rail-navigation">
+        {workspaceId ? (
+          <>
+            <RailItem
+              label="Home"
+              icon="home"
+              to="/w/$workspaceId"
+              workspaceId={workspaceId}
+              active={active === "Home"}
+            />
+            {botId ? (
+              <>
+                <span className="wk-rail-divider" aria-hidden="true" />
+                <div className="wk-rail-sections">
+                  {DESTINATIONS.map((item) => (
+                    <RailItem
+                      key={item.label}
+                      {...item}
+                      workspaceId={workspaceId}
+                      botId={botId}
+                      active={active === item.label}
+                    />
+                  ))}
+                </div>
+              </>
+            ) : null}
+            <div className="wk-rail-bottom">
+              <RailItem
+                label="Settings"
+                icon="settings"
+                to="/w/$workspaceId/settings/general"
+                workspaceId={workspaceId}
+                active={active === "Settings"}
+              />
+            </div>
+          </>
+        ) : null}
+      </nav>
+    </aside>
   );
 }

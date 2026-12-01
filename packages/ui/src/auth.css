@@ -1,0 +1,556 @@
+/*
+ * Authentication shell (ADR-066). Every value is a token; the only new ones are the `--auth-*`
+ * group below, which exists because the shared type scale stops at 24px and the approved auth
+ * composition is larger than any in-product screen.
+ *
+ * Artwork continuity: one artwork, declared twice at `position: fixed; inset: 0` with the same
+ * `cover` sizing — once for the page and once inside the brand panel, where the panel's rounded
+ * `overflow: hidden` clips it. Both layers therefore resolve against the viewport and line up
+ * exactly at any size, with no second asset to keep aligned and nothing to recompute on resize.
+ * Neither layer may sit under a transformed ancestor, which would re-anchor the fixed position.
+ */
+
+:root {
+  /* The one artwork layer, shared by the page and the brand panel. */
+  --auth-artwork: url("/auth/wakeelk-auth-artwork.webp");
+  --auth-shell-max: 1120px;
+  --auth-shell-min-height: 660px;
+  --auth-shell-radius: 24px;
+  --auth-panel-radius: 20px;
+  --auth-gutter: var(--space-9);
+  --auth-brand-mark: 44px;
+  --auth-card-mark: 32px;
+  --auth-card-max: 440px;
+
+  /* Type above the shared scale; auth only. */
+  --auth-font-size-display: 38px;
+  --auth-line-height-display: 44px;
+  --auth-font-size-hero: 32px;
+  --auth-line-height-hero: 40px;
+  --auth-font-size-lede: 15px;
+  --auth-line-height-lede: 24px;
+
+  /*
+   * How far the page's copy of the artwork is drained of colour behind the shell.
+   *
+   * It was 0.9 under a 22% near-white veil, which together read like a photograph left in the sun:
+   * the turquoise and orange the artwork is built around barely survived. Nothing is written on
+   * this layer — the brand panel carries its own scrim, and that is what the hero text's contrast
+   * depends on — so draining it bought no legibility, only flatness. The artwork now shows at its
+   * own saturation and the veil does only the small amount of work actually needed to keep the
+   * card reading as the front surface.
+   */
+  --auth-page-saturate: 1;
+  /*
+   * How the shared artwork is framed. Both layers read these, so they stay identical and the
+   * seam at the panel edge stays invisible. `cover` is the safe default for a phone; a wide
+   * window crops in a little so the flowing curve falls inside the brand panel rather than the
+   * flat corner of the artwork.
+   */
+  --auth-art-position: center;
+  --auth-art-size: cover;
+}
+
+@media (min-width: 921px) {
+  :root {
+    --auth-art-position: 56% 52%;
+    --auth-art-size: 150% auto;
+  }
+}
+
+/*
+ * The auth colour tokens (`--auth-page-veil`, `--auth-brand-scrim`, `--auth-brand-ink`,
+ * `--auth-form-surface`, `--auth-shell-shadow`) live in tokens.css with
+ * every other colour, in all three theme selectors. Only that file defines colour.
+ */
+:root[data-theme="dark"] {
+  --auth-page-saturate: 0.95;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --auth-page-saturate: 0.95;
+  }
+}
+
+/* ---- page ---- */
+
+.wk-auth {
+  position: relative;
+  display: grid;
+  min-height: 100dvh;
+  justify-items: center;
+  /*
+   * `safe center` is the whole trick (E1): the shell is centred while it fits, and falls back to
+   * the start edge only when it is taller than the viewport. Plain `center` would centre the
+   * overflow too, putting the top of the form above the scroll origin where it cannot be reached.
+   * Nothing is pinned to the top merely to avoid a scrollbar.
+   */
+  align-content: safe center;
+  padding: var(--space-9);
+  isolation: isolate;
+}
+
+.wk-auth-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--auth-artwork) var(--auth-art-position) / var(--auth-art-size) no-repeat;
+  filter: saturate(var(--auth-page-saturate));
+  pointer-events: none;
+}
+
+.wk-auth-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--auth-page-veil);
+}
+
+/* ---- shell ---- */
+
+.wk-auth-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1fr);
+  width: 100%;
+  max-width: var(--auth-shell-max);
+  min-height: var(--auth-shell-min-height);
+  overflow: hidden;
+  border-radius: var(--auth-shell-radius);
+  background: var(--bg-surface);
+  box-shadow: var(--auth-shell-shadow);
+}
+
+/* ---- brand panel ---- */
+
+/*
+ * The window onto the shared artwork. `background-attachment: fixed` resolves both the position
+ * and the `cover` sizing against the viewport — exactly as `.wk-auth-backdrop` does — so the
+ * artwork inside the panel continues the artwork behind the page with no second asset and nothing
+ * to recompute on resize. It also paints only inside this box, which a fixed-position *element*
+ * would not: `overflow: hidden` does not clip fixed descendants.
+ */
+.wk-auth-brand {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-10);
+  overflow: hidden;
+  padding: var(--auth-gutter);
+  background: var(--auth-artwork) var(--auth-art-position) / var(--auth-art-size) no-repeat fixed;
+  color: var(--auth-brand-ink);
+}
+
+.wk-auth-brand-scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--auth-brand-scrim);
+  pointer-events: none;
+}
+
+.wk-auth-brand > :not(.wk-auth-brand-scrim) {
+  position: relative;
+}
+
+/*
+ * The headline block sits low in the panel but is not pinned to its floor. Pinning it left a gap
+ * whose size depended on how many lines the copy wrapped to, so Arabic — which wraps shorter than
+ * English — opened a hole in the middle of the panel. Centring inside a flexible row, biased
+ * downwards, holds the same composition whatever the copy does.
+ */
+.wk-auth-brand-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-6);
+  padding-block-start: var(--space-10);
+}
+
+.wk-auth-mark {
+  width: auto;
+  height: var(--auth-brand-mark);
+  object-fit: contain;
+}
+
+/* The deliberate bilingual lockup (ADR-066): Arabic name, English name beneath it. */
+.wk-auth-lockup-ar {
+  font-family: "IBM Plex Sans Arabic", var(--font-sans);
+  font-size: var(--auth-font-size-hero);
+  line-height: var(--auth-line-height-hero);
+  font-weight: var(--type-weight-semibold);
+  color: var(--auth-brand-ink);
+}
+
+.wk-auth-lockup-en {
+  font-size: var(--font-size-heading);
+  line-height: var(--line-height-heading);
+  font-weight: var(--type-weight-semibold);
+  letter-spacing: -0.01em;
+  color: var(--auth-brand-ink);
+}
+
+.wk-auth-rule {
+  width: var(--space-10);
+  height: 3px;
+  border-radius: var(--radius-full);
+  background: var(--brand-orange);
+}
+
+.wk-auth-hero-heading {
+  font-size: var(--auth-font-size-hero);
+  line-height: var(--auth-line-height-hero);
+  font-weight: var(--type-weight-semibold);
+  letter-spacing: -0.02em;
+  color: var(--auth-brand-ink);
+  text-wrap: balance;
+}
+
+.wk-auth-hero-description {
+  max-width: 38ch;
+  font-size: var(--auth-font-size-lede);
+  line-height: var(--auth-line-height-lede);
+  color: var(--auth-brand-ink-muted);
+}
+
+/* ---- form panel ---- */
+
+.wk-auth-form-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  padding: var(--auth-gutter);
+  background: var(--auth-form-surface);
+}
+
+.wk-auth-form-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+}
+
+.wk-auth-form-column {
+  display: flex;
+  width: 100%;
+  max-width: var(--size-sign-in);
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.wk-auth-heading {
+  font-size: var(--auth-font-size-display);
+  line-height: var(--auth-line-height-display);
+  font-weight: var(--type-weight-semibold);
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+  text-wrap: balance;
+}
+
+.wk-auth-subtitle {
+  font-size: var(--auth-font-size-lede);
+  line-height: var(--auth-line-height-lede);
+  color: var(--text-secondary);
+}
+
+/*
+ * The auth call to action (VR-06). Scoped to these routes: ADR-054 keeps turquoise as the product's
+ * action colour everywhere else, and this does not touch it. Reverting is one token.
+ */
+.wk-auth-cta {
+  background: var(--auth-cta-surface);
+  color: var(--auth-cta-ink);
+}
+
+.wk-auth-cta:hover:not(:disabled) {
+  background: var(--auth-cta-surface-hover);
+}
+
+.wk-auth-cta:disabled:hover {
+  background: var(--auth-cta-surface);
+}
+
+/* ---- the card's top row (V8) ---- */
+
+/*
+ * On desktop this row holds only the language and theme controls, pushed to the end edge. On a
+ * phone the brand mark joins it at the start edge, because the brand panel that normally carries
+ * the mark is not rendered there.
+ */
+.wk-auth-form-top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+}
+
+.wk-auth-form-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
+.wk-auth-card-mark {
+  display: none;
+  width: auto;
+  height: var(--auth-card-mark);
+  object-fit: contain;
+}
+
+/* The remember-me box. A real checkbox, tinted to the accent, with the shared focus ring. */
+.wk-auth-checkbox {
+  width: var(--space-6);
+  height: var(--space-6);
+  flex-shrink: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+/* ---- social providers (ADR-066 §4) ---- */
+
+/* A rule with the label sitting in it. Hidden from assistive tech: the buttons name themselves. */
+.wk-auth-divider {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  color: var(--text-tertiary);
+  font-size: var(--font-size-small);
+}
+
+.wk-auth-divider::before,
+.wk-auth-divider::after {
+  content: "";
+  flex: 1;
+  height: var(--size-hairline);
+  background: var(--border-hairline);
+}
+
+/* Icon only, equal in every dimension, and large enough for a finger. */
+.wk-auth-provider {
+  display: flex;
+  height: var(--size-control-lg);
+  align-items: center;
+  justify-content: center;
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  transition:
+    border-color var(--duration-instant) var(--ease-out),
+    background-color var(--duration-instant) var(--ease-out);
+}
+
+.wk-auth-provider:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  background: var(--bg-subtle);
+}
+
+.wk-auth-provider:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/*
+ * A single-colour provider mark, drawn through a mask so the shape comes from the official file
+ * and only the colour changes with the theme. An <img> cannot do this: the Studio has its own
+ * theme toggle, so the page, not the viewer's system, decides which colour is legible. GitHub's
+ * guidance permits white and black and asks for the highest-contrast option, which is what the
+ * token resolves to on each theme.
+ */
+.wk-auth-provider-mark {
+  display: block;
+  width: var(--size-icon-lg);
+  height: var(--size-icon-lg);
+  background-color: var(--auth-provider-mark);
+  mask-repeat: no-repeat;
+  mask-position: center;
+  mask-size: contain;
+}
+
+.wk-auth-provider-mark[data-provider="github"] {
+  mask-image: url("/auth/github-mark.svg");
+}
+
+/* ---- field states (VR-05) ---- */
+
+/*
+ * Chrome paints autofilled inputs with its own yellow and ignores `background-color`. The usual
+ * fix is a very long inset shadow, which is what this is; `-webkit-text-fill-color` carries the
+ * text colour because `color` is ignored too. Without it an autofilled field is unreadable in the
+ * dark theme.
+ */
+.wk-auth input:-webkit-autofill,
+.wk-auth input:-webkit-autofill:hover,
+.wk-auth input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--text-primary);
+  -webkit-box-shadow: 0 0 0 1000px var(--bg-surface) inset;
+  caret-color: var(--text-primary);
+}
+
+/* A read-only field is legible but visibly not for typing, which `disabled` opacity would hide. */
+.wk-auth input:read-only:not([type="checkbox"]) {
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  cursor: default;
+}
+
+/*
+ * The border is 1px in every state, including invalid, so validation never reflows the form. The
+ * invalid state is carried by colour plus the message the field already renders, never by width.
+ */
+.wk-auth input,
+.wk-auth .wk-dropdown-trigger {
+  border-width: var(--size-hairline);
+}
+
+/* While a form is submitting its controls are inert; say so with the pointer as well as `disabled`. */
+.wk-auth form:has(button[type="submit"]:disabled) input {
+  cursor: progress;
+}
+
+/* ---- short desktop viewports (V7) ---- */
+
+/*
+ * Create account has four fields, so at 768px of viewport height the fixed 660px shell plus the
+ * page gutter pushed the page into scrolling. The gutter shrinks first, then the shell stops
+ * enforcing a minimum and sizes to its content. Nothing is hidden and nothing is clipped: on a
+ * genuinely short screen the page still scrolls, which is what a keyboard user needs.
+ */
+@media (max-height: 860px) {
+  .wk-auth {
+    padding: var(--space-6);
+  }
+}
+
+@media (max-height: 780px) {
+  :root {
+    --auth-shell-min-height: auto;
+    --auth-gutter: var(--space-8);
+  }
+  .wk-auth {
+    padding: var(--space-5);
+  }
+  .wk-auth-form-body {
+    padding-block: var(--space-6);
+  }
+}
+
+/*
+ * Create account at 720px of viewport height, which is what a 1920x1080 screen reports at the 150%
+ * scaling Windows picks by default. The four-field form made the card 707px; with the page gutter
+ * that is 731px in a 720px viewport, so the page scrolled by eleven. Eleven pixels of scroll is the
+ * worst kind: too small to look deliberate, enough to put a bar down the side of a sign-up screen.
+ *
+ * The space comes back from the form side, which is the taller of the two panels here, and it is
+ * taken from the gaps and the display size rather than from the card's padding, so the composition
+ * stays as drawn instead of looking cramped at its edges. Below this the page still scrolls, and it
+ * should: the alternative is content a keyboard cannot reach.
+ */
+@media (max-height: 740px) {
+  :root {
+    --auth-font-size-display: 30px;
+    --auth-line-height-display: 36px;
+  }
+  .wk-auth-form-panel {
+    gap: var(--space-6);
+  }
+  .wk-auth-form-column {
+    gap: var(--space-7);
+  }
+  .wk-auth-form-body {
+    padding-block: var(--space-4);
+  }
+  /* The form declares this gap as a utility; at this height it is one step tighter. */
+  .wk-auth-form-column > form {
+    gap: var(--space-5);
+  }
+}
+
+/* ---- phones and small tablets (V8) ---- */
+
+/*
+ * A different composition, not the desktop one scaled. The split shell collapses to a single card
+ * floating on the full-screen artwork: the brand mark and the language and theme controls share
+ * the card's top row, and the form follows directly. The large brand panel is dropped entirely —
+ * on a phone it was an oversized marketing block sitting above the only thing the user came for.
+ */
+@media (max-width: 920px) {
+  .wk-auth {
+    align-items: center;
+    padding: var(--space-6);
+  }
+  .wk-auth-shell {
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+    max-width: var(--auth-card-max);
+    min-height: auto;
+    border-radius: var(--auth-shell-radius);
+  }
+  .wk-auth-brand {
+    display: none;
+  }
+  .wk-auth-card-mark {
+    display: block;
+  }
+  .wk-auth-form-panel {
+    gap: var(--space-7);
+    padding: var(--space-8);
+  }
+  .wk-auth-form-body {
+    padding-block: 0;
+  }
+  .wk-auth-form-column {
+    max-width: 100%;
+  }
+  /* The display size is a desktop proportion; on a card it is simply too large. */
+  .wk-auth-heading {
+    font-size: var(--font-size-heading);
+    line-height: var(--line-height-heading);
+  }
+}
+
+/* The safe area matters once the card reaches the edges of the screen. */
+@media (max-width: 560px) {
+  .wk-auth {
+    padding: max(var(--space-5), env(safe-area-inset-top)) max(var(--space-5), env(safe-area-inset-right))
+      max(var(--space-5), env(safe-area-inset-bottom)) max(var(--space-5), env(safe-area-inset-left));
+  }
+  .wk-auth-form-panel {
+    padding: var(--space-7);
+  }
+}
+
+@media (max-width: 360px) {
+  .wk-auth {
+    padding: var(--space-4);
+  }
+  .wk-auth-form-panel {
+    padding: var(--space-6);
+  }
+}
+
+/*
+ * Short and narrow at once is the on-screen keyboard. Tighten the stack rather than hide fields,
+ * and let the page scroll so every control stays reachable.
+ */
+@media (max-width: 920px) and (max-height: 620px) {
+  .wk-auth-form-panel {
+    gap: var(--space-6);
+  }
+  .wk-auth-form-column {
+    gap: var(--space-6);
+  }
+}
+
+/* Accessibility preferences. The scrim stays: it is what makes the brand copy readable. */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --auth-form-surface: var(--bg-surface);
+  }
+  .wk-auth-backdrop {
+    display: none;
+  }
+  .wk-auth {
+    background: var(--bg-canvas);
+  }
+}

@@ -33,6 +33,8 @@ export const UserId = entityId("usr");
 export const SessionId = entityId("ses");
 export const AccountId = entityId("acc");
 export const VerificationId = entityId("vrf");
+/** ADR-066: a two-factor enrolment (TOTP secret and backup codes). */
+export const TwoFactorId = entityId("tfa");
 export const MembershipId = entityId("mem");
 export const InvitationId = entityId("inv");
 export const ApiKeyId = entityId("key");

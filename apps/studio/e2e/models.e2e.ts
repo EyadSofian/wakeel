@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { expect, test } from "@playwright/test";
+import { fillSignUp } from "./helpers";
 
 /**
  * Task 6.2 acceptance: add a key (write-only), pick defaults; the key is never returned by the api.
@@ -14,10 +15,11 @@ test("add a provider key, pick defaults, and the key never comes back", async ({
   });
 
   await page.goto("/sign-up");
-  await page.getByLabel("Name").fill("Models owner");
-  await page.getByLabel("Email").fill(`models-${run}@example.test`);
-  await page.getByLabel("Password").fill(`e2e only ${run} pw`);
-  await page.getByRole("button", { name: "Create account" }).click();
+  await fillSignUp(page, {
+    name: "Models owner",
+    email: `models-${run}@example.test`,
+    password: `e2e only ${run} pw`,
+  });
   await expect(page.getByRole("heading", { name: "New workspace" })).toBeVisible();
   await page.getByLabel("Name").fill(`Models ${run}`);
   await page.getByRole("button", { name: "Create workspace" }).click();

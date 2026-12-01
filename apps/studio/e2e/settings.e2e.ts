@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { type Browser, expect, type Page, test } from "@playwright/test";
+import { fillSignUp } from "./helpers";
 
 /**
  * Task 1.7 acceptance: invite a member, change their role, create and revoke a key, through the
@@ -11,10 +12,7 @@ const PASSWORD = `e2e only ${run} pw`;
 async function signUp(browser: Browser, name: string, email: string): Promise<Page> {
   const page = await (await browser.newContext()).newPage();
   await page.goto("/sign-up");
-  await page.getByLabel("Name").fill(name);
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(PASSWORD);
-  await page.getByRole("button", { name: "Create account" }).click();
+  await fillSignUp(page, { name, email, password: PASSWORD });
   return page;
 }
 
@@ -50,10 +48,7 @@ test("an owner invites a member, changes their role, and creates and revokes a k
   const member = await (await browser.newContext()).newPage();
   await member.goto(path);
   await member.getByRole("link", { name: "Create an account" }).click();
-  await member.getByLabel("Name").fill("عضو Member");
-  await member.getByLabel("Email").fill(memberEmail);
-  await member.getByLabel("Password").fill(PASSWORD);
-  await member.getByRole("button", { name: "Create account" }).click();
+  await fillSignUp(member, { name: "عضو Member", email: memberEmail, password: PASSWORD });
   await member.getByRole("button", { name: "Join workspace" }).click();
   await expect(member.getByRole("heading", { name: "Bots" })).toBeVisible();
 

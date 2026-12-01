@@ -1,0 +1,12 @@
+# Shell entry points are mounted into Linux containers during local development.
+*.sh text eol=lf
+
+# A migration's sha256 is pinned in schema_migrations once it has been applied, so its bytes are a
+# contract. Line-ending translation on a Windows checkout changes those bytes and the runner
+# correctly refuses the whole run, so SQL is always LF regardless of core.autocrlf.
+*.sql text eol=lf
+
+# The reference receiver is compared byte for byte against the snippet the Studio shows, so that
+# the documentation cannot drift from the code. That makes its bytes a contract too, and a CRLF
+# checkout breaks the comparison on Windows while passing everywhere else.
+examples/bridge-receiver-node/src/verify.mjs text eol=lf

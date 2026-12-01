@@ -1,122 +1,114 @@
 import { BRAND } from "@wakeel/config/brand";
-import { Brand, type Category, IconTile } from "@wakeel/ui";
-import { ArrowRight, type LucideIcon, MessageSquare, Play, Sparkles } from "lucide-react";
 import type { ReactNode } from "react";
+import { useT } from "../../i18n";
 import { ThemeToggle } from "../../shell/ThemeToggle";
+import { LanguageSwitcher } from "./LanguageSwitcher";
 
 /**
- * Sign in and its siblings (design system §5.14, ADR-017): the form on the start side, and on the
- * end side a still of what the Studio builds, a small flow and the conversation it produces, in
- * Arabic, because that is what this product is for. The still is static markup, not a screenshot.
+ * The shell every authentication screen shares (ADR-066, which supersedes design system §5.14 for
+ * these routes): one artwork layer behind a rounded split shell, the brand on the start side and
+ * the form on the end side.
+ *
+ * `AuthBackdrop` and the brand panel's artwork are the same image declared twice at the same
+ * viewport-fixed position, so the artwork inside the panel continues the artwork behind the page
+ * exactly. See the note at the top of `packages/ui/src/auth.css`.
  */
-export function AuthLayout({ heading, children }: { heading: string; children: ReactNode }) {
+export function AuthLayout({ heading, subtitle, children }: AuthLayoutProps) {
+  const t = useT();
   return (
-    <main className="wk-auth-layout grid min-h-dvh grid-cols-2 bg-surface">
-      <div className="wk-auth-content flex min-w-0 flex-col px-11 py-9">
-        <div className="flex items-center justify-between gap-4">
-          <Brand name={BRAND.name} markSrc={BRAND.logo.mark} />
-          <ThemeToggle />
-        </div>
-        <div className="flex flex-1 items-center justify-center py-11">
-          <div className="wk-auth-form flex w-sign-in flex-col gap-8">
-            <div className="flex flex-col gap-3">
-              <h1 className="text-display text-primary">{heading}</h1>
-              <p className="text-content text-secondary">Build, test and run agents that speak Arabic and English.</p>
+    <main className="wk-auth">
+      <AuthBackdrop />
+      <div className="wk-auth-shell">
+        <AuthBrandPanel />
+        <section className="wk-auth-form-panel">
+          {/*
+            On a phone the brand panel is not rendered, so the mark joins this row (V8). Both
+            controls are the same height, borderless and visually equal weight (V4).
+          */}
+          <div className="wk-auth-form-top">
+            <img
+              src={BRAND.logo.markSmall}
+              srcSet={`${BRAND.logo.markSmall} 160w, ${BRAND.logo.markSmall2x} 320w`}
+              sizes="64px"
+              width={160}
+              height={96}
+              alt=""
+              className="wk-auth-card-mark"
+              decoding="async"
+            />
+            <div className="wk-auth-form-controls">
+              <LanguageSwitcher label={t("auth.language.label")} />
+              <ThemeToggle
+                size="large"
+                quiet
+                labels={{ toLight: t("auth.theme.toLight"), toDark: t("auth.theme.toDark") }}
+              />
             </div>
-            {children}
           </div>
-        </div>
+          <div className="wk-auth-form-body">
+            <div className="wk-auth-form-column">
+              <div className="flex flex-col gap-5">
+                <h1 className="wk-auth-heading">{heading}</h1>
+                <p className="wk-auth-subtitle">{subtitle}</p>
+                <span aria-hidden="true" className="wk-auth-rule" />
+              </div>
+              {children}
+            </div>
+          </div>
+        </section>
       </div>
-      <Preview />
     </main>
   );
 }
 
-function PreviewNode({
-  category,
-  icon,
-  title,
-  subtitle,
-  children,
-}: {
-  category: Category;
-  icon: LucideIcon;
-  title: string;
+export interface AuthLayoutProps {
+  heading: string;
   subtitle: string;
-  children?: ReactNode;
-}) {
-  return (
-    <div className="flex w-node flex-col rounded-lg border border-hairline bg-surface shadow-node">
-      <div className="flex items-center gap-4 px-6 py-5">
-        <IconTile category={category} icon={icon} />
-        <div className="flex min-w-0 flex-col">
-          <span className="truncate text-body font-semibold text-primary">{title}</span>
-          <span className="truncate text-small text-secondary">{subtitle}</span>
-        </div>
-      </div>
-      {children ? <div className="flex flex-col gap-2 border-t border-hairline p-4">{children}</div> : null}
-    </div>
-  );
+  children: ReactNode;
 }
 
-function Row({ children, port }: { children: ReactNode; port?: Category }) {
-  return (
-    <div className="flex h-row-card items-center justify-between gap-4 rounded-sm bg-subtle px-5 text-small text-secondary">
-      <span dir="auto" className="truncate">
-        {children}
-      </span>
-      {port ? <span aria-hidden="true" className={`size-status-dot shrink-0 rounded-full ${dotClass[port]}`} /> : null}
-    </div>
-  );
+/** Decorative only: hidden from assistive technology and never in the way of the pointer. */
+function AuthBackdrop() {
+  return <div className="wk-auth-backdrop" aria-hidden="true" />;
 }
 
-const dotClass: Record<Category, string> = {
-  trigger: "bg-cat-trigger",
-  logic: "bg-cat-logic",
-  ai: "bg-cat-ai",
-  tool: "bg-cat-tool",
-  human: "bg-cat-human",
-  flow: "bg-cat-flow",
-};
-
-function Bubble({ from, children }: { from: "user" | "bot"; children: ReactNode }) {
+function AuthBrandPanel() {
+  const t = useT();
   return (
-    <p
-      dir="auto"
-      className={[
-        "max-w-node rounded-lg px-6 py-4 text-content",
-        from === "user"
-          ? "self-end bg-accent text-on-accent"
-          : "self-start border border-hairline bg-surface text-primary",
-      ].join(" ")}
-    >
-      {children}
-    </p>
-  );
-}
-
-function Preview() {
-  return (
-    <aside
-      aria-hidden="true"
-      className="wk-auth-preview flex flex-col justify-center gap-9 overflow-hidden border-s border-hairline bg-canvas px-11 py-11"
-    >
-      <div className="flex items-start gap-5">
-        <PreviewNode category="trigger" icon={Play} title="Start" subtitle="A customer writes in" />
-        <ArrowRight className="mt-9 size-icon shrink-0 text-tertiary" strokeWidth={1.75} />
-        <PreviewNode category="ai" icon={Sparkles} title="مساعد الطلبات" subtitle="Autonomous node">
-          <Row>ساعد العميل يتابع طلبه</Row>
-          <Row port="ai">resolved</Row>
-          <Row port="ai">needs_person</Row>
-        </PreviewNode>
-      </div>
-      <div className="flex max-w-inspector-max flex-col gap-4 rounded-xl border border-hairline bg-subtle p-6">
-        <span className="flex items-center gap-3 text-small text-secondary">
-          <MessageSquare className="size-icon-sm" strokeWidth={1.75} />
-          Test chat
+    <aside className="wk-auth-brand">
+      <div className="wk-auth-brand-scrim" aria-hidden="true" />
+      <div className="flex items-center gap-6">
+        {/*
+          The approved mark, unaltered — resolution derivatives of the master, never a redraw
+          (ADR-066 B1). Two of them, chosen by the browser: the 14 KB one is enough at 44px on a
+          normal display, and only a dense screen pays for the 44 KB one. Width and height are
+          declared so the box is reserved before either arrives.
+        */}
+        <img
+          src={BRAND.logo.markSmall}
+          srcSet={`${BRAND.logo.markSmall} 160w, ${BRAND.logo.markSmall2x} 320w`}
+          sizes="88px"
+          width={160}
+          height={96}
+          alt=""
+          className="wk-auth-mark"
+          decoding="async"
+          fetchPriority="high"
+        />
+        {/* The one deliberate bilingual lockup; the rest of the screen is in a single language. */}
+        <span className="flex flex-col">
+          <span lang="ar" dir="rtl" className="wk-auth-lockup-ar">
+            {t("brand.nameAr")}
+          </span>
+          <span lang="en" dir="ltr" className="wk-auth-lockup-en">
+            {t("brand.name")}
+          </span>
         </span>
-        <Bubble from="user">طلبي رقم ٤٨٢١٣ وصل لفين؟</Bubble>
-        <Bubble from="bot">طلبك خرج من المخزن النهارده، ومتوقع يوصلك خلال يومين.</Bubble>
+      </div>
+      <div className="wk-auth-brand-copy">
+        <span aria-hidden="true" className="wk-auth-rule" />
+        <h2 className="wk-auth-hero-heading">{t("auth.hero.heading")}</h2>
+        <p className="wk-auth-hero-description">{t("auth.hero.description")}</p>
       </div>
     </aside>
   );

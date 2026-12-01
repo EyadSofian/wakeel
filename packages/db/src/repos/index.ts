@@ -14,6 +14,7 @@ export * from "./scope";
 export * from "./search";
 export * from "./secret-values";
 export * from "./secrets";
+export * from "./sessions";
 export * from "./traces";
 export * from "./usage";
 export * from "./usage-daily";

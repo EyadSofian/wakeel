@@ -1,13 +1,18 @@
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 /** Compiles theme.css with the real Tailwind CLI against sample markup and inspects the CSS. */
-const theme = fileURLToPath(new URL("../src/theme.css", import.meta.url));
-const tailwind = fileURLToPath(new URL("../node_modules/.bin/tailwindcss", import.meta.url));
+const theme = fileURLToPath(new URL("../src/theme.css", import.meta.url)).replaceAll("\\", "/");
+// Invoke the actual Node entry: extensionless pnpm shell shims cannot spawn on Windows.
+const tailwind = join(
+  dirname(createRequire(import.meta.url).resolve("@tailwindcss/cli/package.json")),
+  "dist/index.mjs",
+);
 
 const TOKEN_CLASSES =
   "bg-canvas bg-surface text-primary text-secondary border-hairline p-4 gap-5 h-control w-inspector size-icon rounded-md rounded-full shadow-pop text-body text-title font-sans font-mono font-medium";
@@ -20,7 +25,9 @@ beforeAll(() => {
   dir = mkdtempSync(join(tmpdir(), "wakeel-theme-"));
   writeFileSync(join(dir, "app.css"), `@import "tailwindcss";\n@import "${theme}";\n@source "./sample.html";\n`);
   writeFileSync(join(dir, "sample.html"), `<div class="${TOKEN_CLASSES}"></div><div class="${DEFAULT_CLASSES}"></div>`);
-  const result = spawnSync(tailwind, ["-i", join(dir, "app.css"), "-o", join(dir, "out.css")], { encoding: "utf8" });
+  const result = spawnSync(process.execPath, [tailwind, "-i", join(dir, "app.css"), "-o", join(dir, "out.css")], {
+    encoding: "utf8",
+  });
   if (result.status !== 0) throw new Error(`tailwindcss failed: ${result.stderr}`);
   css = readFileSync(join(dir, "out.css"), "utf8");
 });
@@ -67,7 +74,7 @@ describe("only tokens exist", () => {
     expect(css).not.toMatch(/--color-red-500/);
   });
 
-  test("the page base uses Plex at 13/20", () => {
+  test("the page base uses shared typography at 13/20", () => {
     const html = /html, :host \{([^}]*)\}/g;
     const blocks = [...css.matchAll(html)].map((m) => m[1] ?? "");
     expect(

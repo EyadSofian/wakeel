@@ -1,14 +1,37 @@
 import { randomBytes } from "node:crypto";
 import { expect, type Locator, type Page } from "@playwright/test";
 
+/**
+ * Fills whatever the sign-up form currently asks for and submits it.
+ *
+ * Every suite that needs an account had its own copy of these four lines, and when sign-up gained
+ * a confirm field and show/hide controls, `getByLabel("Password")` started matching four elements
+ * and all of them broke at once. The sequence lives here now so there is one place to change.
+ *
+ * The password fields are addressed by input type rather than by label, because that is the thing
+ * that is actually unambiguous. The sign-up screen itself is covered by auth.e2e.ts.
+ */
+export async function fillSignUp(
+  page: Page,
+  { name, email, password }: { name: string; email: string; password: string },
+): Promise<void> {
+  await page.getByLabel(/name/i).first().fill(name);
+  await page.getByLabel(/email/i).fill(email);
+  const fields = page.locator('input[type="password"]');
+  await fields.nth(0).fill(password);
+  if ((await fields.count()) > 1) await fields.nth(1).fill(password);
+  await page.getByRole("button", { name: "Create account" }).click();
+}
+
 /** Shared by the canvas end-to-end tests: a fresh account, workspace and bot on the real api. */
 export async function openNewBot(page: Page, label: string): Promise<{ ws: string; bot: string }> {
   const run = randomBytes(4).toString("hex");
   await page.goto("/sign-up");
-  await page.getByLabel("Name").fill("Canvas builder");
-  await page.getByLabel("Email").fill(`${label}-${run}@example.test`);
-  await page.getByLabel("Password").fill(`e2e only ${run} pw`);
-  await page.getByRole("button", { name: "Create account" }).click();
+  await fillSignUp(page, {
+    name: "Canvas builder",
+    email: `${label}-${run}@example.test`,
+    password: `e2e only ${run} pw`,
+  });
   await expect(page.getByRole("heading", { name: "New workspace" })).toBeVisible();
   await page.getByLabel("Name").fill(`Canvas ${run}`);
   await page.getByRole("button", { name: "Create workspace" }).click();

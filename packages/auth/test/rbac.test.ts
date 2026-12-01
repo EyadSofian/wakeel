@@ -47,6 +47,9 @@ eval.run            Y Y Y .
   .map((line) => line.trim().split(/\s+/))
   .map(([permission, ...cells]) => ({ permission: permission ?? "", cells }));
 
+/** Line endings are a property of the checkout, not of the content being compared. */
+const normaliseEol = (text: string): string => text.split("\r\n").join("\n");
+
 describe("permission matrix", () => {
   test("lists exactly the expected permissions, in order", () => {
     expect(PERMISSION_NAMES).toEqual(EXPECTED.map((r) => r.permission));
@@ -73,7 +76,10 @@ describe("permission matrix", () => {
 
   test("docs/security/rbac.md shows the same matrix", () => {
     const doc = readFileSync(new URL("../../../docs/security/rbac.md", import.meta.url), "utf8");
-    expect(doc).toContain(renderPermissionTable());
+    // A Windows checkout with core.autocrlf writes CRLF, while the table is generated with LF, so
+    // the comparison has to be line-ending agnostic. The assertion is unchanged: the whole matrix,
+    // every row, in order, must still be present in the document.
+    expect(normaliseEol(doc)).toContain(normaliseEol(renderPermissionTable()));
   });
 });
 

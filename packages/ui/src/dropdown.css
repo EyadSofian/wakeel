@@ -1,0 +1,174 @@
+/*
+ * Dropdown (ADR-066 VR-04), the Studio's styled select. The state-dependent rules live here rather
+ * than as Tailwind `data-[…]` variants so that every value stays a token and the design-system
+ * lint can see it.
+ *
+ * Radix sets `data-state`, `data-highlighted` and `data-disabled` on these elements; this file
+ * only paints them.
+ */
+
+.wk-dropdown-trigger {
+  display: inline-flex;
+  /* Hugs its content by default; `block` makes it fill a form row. */
+  width: auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  padding-inline: var(--space-5);
+  color: var(--text-primary);
+  font-size: var(--font-size-body);
+  font-weight: var(--type-weight-medium);
+  transition:
+    border-color var(--duration-instant) var(--ease-out),
+    background-color var(--duration-instant) var(--ease-out);
+}
+
+.wk-dropdown-trigger:hover:not(:disabled) {
+  border-color: var(--border-strong);
+}
+
+.wk-dropdown-trigger[data-state="open"] {
+  border-color: var(--accent);
+}
+
+.wk-dropdown-trigger[aria-invalid="true"] {
+  border-color: var(--error);
+}
+
+.wk-dropdown-trigger:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.wk-dropdown-trigger-default {
+  height: var(--size-control);
+  padding-inline: var(--space-4);
+}
+
+.wk-dropdown-trigger-large {
+  height: var(--size-control-lg);
+  padding-inline: var(--space-4);
+}
+
+.wk-dropdown-trigger-block {
+  width: 100%;
+}
+
+.wk-dropdown-value {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.wk-dropdown-value-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wk-dropdown-chevron {
+  flex-shrink: 0;
+  color: var(--text-tertiary);
+}
+
+.wk-dropdown-content {
+  z-index: 50;
+  overflow: hidden;
+  /*
+   * Content-aware (E4): as wide as the trigger it belongs to, never wider than the viewport can
+   * hold. No arbitrary minimum — a two-item language menu should not be as wide as a form field.
+   */
+  min-width: var(--radix-select-trigger-width);
+  max-width: min(var(--size-picker), var(--radix-select-content-available-width));
+  max-height: var(--size-picker-height);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-pop);
+}
+
+.wk-dropdown-viewport {
+  padding: var(--space-1);
+}
+
+.wk-dropdown-scroll {
+  display: flex;
+  height: var(--size-row);
+  align-items: center;
+  justify-content: center;
+  color: var(--text-tertiary);
+}
+
+.wk-dropdown-item {
+  display: flex;
+  height: var(--size-row);
+  white-space: nowrap;
+  cursor: default;
+  user-select: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-6);
+  border-radius: var(--radius-xs);
+  padding-inline: var(--space-4);
+  color: var(--text-primary);
+  font-size: var(--font-size-body);
+  outline: none;
+}
+
+/* Radix drives the list from the keyboard as well as the pointer, so one highlighted style serves both. */
+.wk-dropdown-item[data-highlighted] {
+  background: var(--bg-subtle);
+}
+
+.wk-dropdown-item[data-state="checked"] {
+  color: var(--accent-text);
+  font-weight: var(--type-weight-medium);
+}
+
+.wk-dropdown-item[data-disabled] {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.wk-dropdown-check {
+  flex-shrink: 0;
+  color: var(--accent-text);
+}
+
+/* Comfortable targets where the pointer is a finger. */
+@media (pointer: coarse) {
+  .wk-dropdown-item {
+    height: var(--size-control-lg);
+  }
+}
+
+/* A toolbar control rather than a form row: no resting border or fill, affordance on hover. */
+.wk-dropdown-trigger-quiet {
+  border-color: transparent;
+  background: transparent;
+}
+
+.wk-dropdown-trigger-quiet:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--bg-subtle);
+}
+
+.wk-dropdown-trigger-quiet[data-state="open"] {
+  border-color: transparent;
+  background: var(--bg-subtle);
+}
+
+/* Matches the chevron: the leading icon is a quiet marker, not a second focal point. */
+.wk-dropdown-icon {
+  flex-shrink: 0;
+  color: var(--text-tertiary);
+}
+
+.wk-dropdown-trigger:hover .wk-dropdown-icon,
+.wk-dropdown-trigger[data-state="open"] .wk-dropdown-icon {
+  color: var(--text-secondary);
+}
