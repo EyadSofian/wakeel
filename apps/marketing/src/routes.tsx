@@ -1,4 +1,5 @@
 import type { ReactElement } from "react";
+import { legalIsEffective } from "./content/commercial";
 import { integrations } from "./content/integrations";
 import { legalDocs } from "./content/legal";
 import { featuresFor, integrationFor, solutionsFor } from "./content/localized";
@@ -130,7 +131,8 @@ function routesFor(l: Locale): RouteDef[] {
           const { LegalDocPage } = await import("./pages/Legal");
           return <LegalDocPage slug={d.slug} />;
         },
-        { draft: true },
+        // Policies are indexable once they bind; before that they stay out of search.
+        { draft: !legalIsEffective() },
       ),
     ),
   ];
