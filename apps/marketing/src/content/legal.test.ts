@@ -255,3 +255,61 @@ describe("what Paddle's domain review looks for", () => {
     }
   });
 });
+
+/**
+ * What Paddle's domain review looks for (https://www.paddle.com/help/start/account-verification/what-is-domain-approval
+ * and its seller-policy guidance, read 2026-12-01). These pin the minimums so a later edit cannot
+ * quietly remove one and cost the account a second review.
+ */
+describe("Paddle's minimums are present", () => {
+  const text = allText();
+  const doc = (slug: string) =>
+    legalDocs
+      .find((d) => d.slug === slug)
+      ?.sections.flatMap((s) => [...s.body, ...(s.list ?? [])])
+      .join("\n") ?? "";
+
+  test("the terms name Paddle as reseller and Merchant of Record", () => {
+    expect(doc("terms")).toMatch(
+      /online reseller Paddle\.com\. Paddle\.com is the Merchant of Record for all our orders/,
+    );
+  });
+
+  test("the terms cover acceptance, IP, availability, suspension, takedown and liability", () => {
+    const t = doc("terms");
+    expect(t).toMatch(/you agree to these terms/i);
+    expect(t).toMatch(/We own Wakeelk/);
+    expect(t).toMatch(/do not guarantee that it will be uninterrupted/i);
+    expect(t).toMatch(/payment fails/i);
+    expect(t).toMatch(/infringes your rights/i);
+    expect(t).toMatch(/do not guarantee that any output is accurate/i);
+    expect(t).toMatch(/limited to the fees you paid/i);
+  });
+
+  test("the terms say who the seller is and how to reach them", () => {
+    const t = doc("terms");
+    expect(t).toMatch(/your agreement is with that individual/i);
+    expect(t).toContain("contact@wakeelk.org");
+  });
+
+  test("the privacy policy names Paddle, states legal bases, transfers and rights", () => {
+    const p = doc("privacy");
+    expect(p).toMatch(/Paddle/);
+    expect(p).toMatch(/Basis:/);
+    expect(p).toMatch(/other countries/i);
+    expect(p).toMatch(/portable format/i);
+    expect(p).toMatch(/within one month|within one month\./i);
+    expect(p).toMatch(/complain to the data protection authority/i);
+  });
+
+  test("the refund window is inside Paddle's 14 to 90 days and nothing says 'no refunds'", () => {
+    expect(legalTerms.refundWindowDays).toBeGreaterThanOrEqual(14);
+    expect(legalTerms.refundWindowDays).toBeLessThanOrEqual(90);
+    expect(text).not.toMatch(/all sales are final|no refunds|non-?refundable/i);
+    expect(doc("refunds")).toMatch(/paddle\.net/);
+  });
+
+  test("a suspended workspace is not a ground for refusing a refund", () => {
+    expect(doc("refunds")).not.toMatch(/suspended for breaking/i);
+  });
+});

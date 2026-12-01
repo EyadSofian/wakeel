@@ -59,7 +59,6 @@ const refundExceptions: string[] | null =
     ? [
         "Charges older than the refund period. Cancelling instead stops the next renewal.",
         "Charges made by model providers, inboxes, channel providers or other services you connect. Those are not ours to refund; ask that provider.",
-        "A workspace suspended for breaking the acceptable use policy.",
       ]
     : null;
 
@@ -93,7 +92,7 @@ export const legalDocs: readonly LegalDoc[] = [
         heading: "Who we are",
         body: [
           `Wakeelk is a hosted platform for building, running and debugging conversational AI agents. ${operatorSentence} Wakeelk is not an incorporated company, and there is no company behind it: your agreement is with that individual.`,
-          "In these terms, “we” means that operator and “you” means the person or organisation using Wakeelk.",
+          "In these terms, “we” means that operator and “you” means the person or organisation using Wakeelk. By creating an account or using Wakeelk you agree to these terms. If you do not agree, do not use it.",
           contact,
         ],
       },
@@ -120,9 +119,22 @@ export const legalDocs: readonly LegalDoc[] = [
         ],
       },
       {
+        heading: "Our intellectual property",
+        body: [
+          "We own Wakeelk: the platform, its software, documentation, designs and brand. Your subscription gives you a limited, non-exclusive right to use the platform for as long as it is active. Nothing in these terms transfers any of our intellectual property to you.",
+        ],
+      },
+      {
+        heading: "Infringing or unlawful content",
+        body: [
+          `If you believe content in a Wakeelk workspace infringes your rights or is unlawful, write to ${SUPPORT_EMAIL} with what it is and where it is. We may remove or disable the content or the workspace while we look into it, and we may end the access of an account that repeatedly infringes.`,
+        ],
+      },
+      {
         heading: "AI output and human oversight",
         body: [
-          "Agents use language models that can produce wrong, incomplete or inappropriate answers. You are responsible for testing your agents, deciding what they may do, and keeping a person involved where an answer or action matters.",
+          "Agents use language models that can produce wrong, incomplete or inappropriate answers. We do not guarantee that any output is accurate, complete or suitable for your purpose. You are responsible for testing your agents, deciding what they may do, and keeping a person involved where an answer or action matters.",
+          "You are responsible for what your agents say and do, including to your own customers.",
         ],
       },
       {
@@ -135,7 +147,8 @@ export const legalDocs: readonly LegalDoc[] = [
         heading: "Fees and billing",
         body: [
           "Prices are shown in US dollars on the pricing page. Monthly plans are charged each month; annual plans are charged once a year in advance. The plan, limits, included usage and billing method for your subscription are confirmed in your order before any payment.",
-          "Payments are taken by Paddle, which acts as the merchant of record and is the seller of record for the transaction. Paddle collects the payment, charges any tax that applies and issues your receipt, under Paddle’s own buyer terms, which you accept at checkout. Your subscription to the platform remains an agreement with us.",
+          "Our order process is conducted by our online reseller Paddle.com. Paddle.com is the Merchant of Record for all our orders.",
+          "Payments are taken by Paddle, which acts as the merchant of record and is the seller of record for the transaction. Paddle collects the payment, charges any tax that applies and issues your receipt, under Paddle’s own buyer terms (paddle.com/legal/checkout-buyer-terms), which you accept at checkout. Your subscription to the platform remains an agreement with us.",
           "We never receive or store your card details. Changing a payment method, and the invoices and billing history for your subscription, are handled through Paddle.",
         ],
       },
@@ -146,13 +159,27 @@ export const legalDocs: readonly LegalDoc[] = [
       {
         heading: "Acceptable use",
         body: [
-          "You must follow the acceptable use policy. We may suspend a workspace that puts others or the platform at risk, and will tell you why unless the law or safety prevents it.",
+          "You must follow the acceptable use policy. In particular you must not use Wakeelk for anything unlawful, for fraud or spam, to infringe anyone’s intellectual property, or to interfere with the security of the platform or of other people’s systems, for example by distributing malware, probing for weaknesses or scraping.",
         ],
       },
       {
-        heading: "Ending the service",
+        heading: "Availability",
         body: [
+          "We work to keep Wakeelk running, but we do not guarantee that it will be uninterrupted, error-free or available at any particular time. We may change or maintain it, and we will try to warn you beforehand when that will affect you.",
+        ],
+      },
+      {
+        heading: "Suspension and termination",
+        body: [
+          "We may suspend or end your access if you materially breach these terms, if a payment fails and is not put right, if your use puts the security of the platform or other customers at risk or looks fraudulent, or if you repeatedly or seriously break the acceptable use policy. Where we can, we will tell you why and give you the chance to put it right first, unless the law or safety prevents it.",
           "You can stop using Wakeelk at any time. When a subscription ends, you can ask us to export or delete your workspace content.",
+        ],
+      },
+      {
+        heading: "Our liability",
+        body: [
+          "Wakeelk is provided as it is. To the extent the law allows, we are not liable for indirect or consequential loss, lost profit, lost data or lost business, and our total liability for any claim connected with the platform is limited to the fees you paid us for it in the twelve months before the event that gave rise to the claim.",
+          "Nothing in these terms limits a liability that the law does not allow to be limited.",
         ],
       },
       {
@@ -177,6 +204,7 @@ export const legalDocs: readonly LegalDoc[] = [
         heading: "Who is responsible",
         body: [
           `Wakeelk is a service of one individual trading on their own account in ${legalIdentity.country}${legalIdentity.operatorLegalName ? `, ${legalIdentity.operatorLegalName}` : ""}, who is the data controller for it. For data about our own customers and website visitors, we decide how it is used. For the content our customers put into the platform, including their end users’ conversations, we process it on our customers’ behalf and follow their instructions.`,
+          ...(legalIdentity.businessAddress ? [`Address: ${legalIdentity.businessAddress}.`] : []),
           contact,
         ],
       },
@@ -195,10 +223,10 @@ export const legalDocs: readonly LegalDoc[] = [
         heading: "Why we use it",
         body: [],
         list: [
-          "To provide the platform you signed up for.",
-          "To secure the service, prevent abuse and investigate problems.",
-          "To measure usage for your workspace.",
-          "To reply to you when you contact us.",
+          "To provide the platform you signed up for. Basis: performing our contract with you.",
+          "To secure the service, prevent abuse and investigate problems. Basis: our legitimate interest in keeping the service safe.",
+          "To measure usage for your workspace and to bill for it. Basis: performing our contract with you, and our legal duty to keep payment records.",
+          "To reply to you when you contact us. Basis: our legitimate interest in answering you, or steps you ask for before a contract.",
         ],
       },
       {
@@ -210,7 +238,7 @@ export const legalDocs: readonly LegalDoc[] = [
         list: [
           "Railway — hosting for the platform and its database.",
           "Resend — delivery of account email, such as verification and password-reset messages, sent from accounts@notify.wakeelk.org.",
-          "Paddle — payment, tax and invoicing as merchant of record.",
+          "Paddle — payment, tax and invoicing as merchant of record. Paddle receives the details it needs to take payment and issue invoices, and handles them under its own privacy notice.",
         ],
       },
       {
@@ -222,6 +250,18 @@ export const legalDocs: readonly LegalDoc[] = [
         ],
       },
       {
+        heading: "Who receives your data",
+        body: [
+          "We share personal data only with the services listed above, with professional advisers where we need their advice, and with authorities where the law requires it. We do not sell personal data.",
+        ],
+      },
+      {
+        heading: "Where your data is processed",
+        body: [
+          "Our service providers may process data in other countries than the one you are in. Where the law requires safeguards for such a transfer, we rely on the safeguards our providers offer, such as standard contractual clauses, or on your instructions.",
+        ],
+      },
+      {
         heading: "This website",
         body: [
           "wakeelk.org does not set cookies and does not use analytics or advertising trackers. See the cookie notice.",
@@ -230,7 +270,8 @@ export const legalDocs: readonly LegalDoc[] = [
       {
         heading: "Your rights",
         body: [
-          `You can ask for access to, correction of, or deletion of your personal data by writing to ${SUPPORT_EMAIL}. If your data is in a Wakeelk customer’s bot, contact that customer first; we will help them respond.`,
+          `You can ask for access to your personal data, for it to be corrected or deleted, to restrict or object to how we use it, to receive a copy of it in a portable format, and to withdraw consent where we rely on it, by writing to ${SUPPORT_EMAIL}. We answer within one month. If your data is in a Wakeelk customer’s bot, contact that customer first; we will help them respond.`,
+          "If you are not satisfied with our answer, you can complain to the data protection authority where you live or work.",
         ],
       },
       {
@@ -271,6 +312,7 @@ export const legalDocs: readonly LegalDoc[] = [
         body: stated(
           `To ask for a refund, write to ${SUPPORT_EMAIL} from the email address on your account, with your workspace name, the charge you mean and the reason.`,
           refundWindowSentence,
+          "You can also ask Paddle directly, as merchant of record, at paddle.net, using the email address on the order.",
           "We answer every request. We will tell you whether it is refunded and why, and we do not refuse a request on a ground that is not written here.",
           "An approved refund is paid by Paddle, as the merchant of record, back to the card or account the payment came from. It normally reaches you within a few working days of approval, though the time depends on your bank.",
           consumerRightsSentence,
