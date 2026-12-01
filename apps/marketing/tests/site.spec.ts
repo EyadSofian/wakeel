@@ -71,11 +71,12 @@ test("home has no overflow at tablet and wide widths", async ({ page }) => {
 test.describe("hero", () => {
   const base = (page: Page) => page.locator(".mk-stage__layer[data-role='base'] .mk-stage__phrase");
 
-  test("Next message wipes in exactly one new phrase and announces it", async ({ page }) => {
+  test("Enter on the mark wipes in exactly one new phrase and announces it", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/");
     await expect(base(page)).toHaveText("Customers waiting on WhatsApp?");
-    await page.getByRole("button", { name: "Next message" }).click();
+    // The mark is the stage's only control (owner review): pointer clicks end a drag, Enter advances.
+    await page.getByRole("button", { name: "Next message" }).press("Enter");
     await page.waitForTimeout(500);
     await page.screenshot({ path: `${SHOTS}/hero-wiping-1440.png` });
     await expect(base(page)).toHaveText("Your agent answers right away.", { timeout: 3000 });
@@ -103,12 +104,12 @@ test.describe("hero", () => {
     await expect(base(page)).not.toHaveText("Customers waiting on WhatsApp?", { timeout: 3000 });
   });
 
-  test("rapid Next presses never leave a half-wiped phrase once settled", async ({ page }) => {
+  test("rapid Enter presses never leave a half-wiped phrase once settled", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/");
     const next = page.getByRole("button", { name: "Next message" });
     for (let i = 0; i < 6; i++) {
-      await next.click();
+      await next.press("Enter");
       await page.waitForTimeout(120);
     }
     await page.waitForTimeout(4000);
@@ -127,7 +128,7 @@ test.describe("hero", () => {
     await page.waitForTimeout(800);
     const after = await page.locator(".mk-stage__rope").evaluate((el) => el.style.transform);
     expect(after).toBe(before);
-    await page.getByRole("button", { name: "Next message" }).click();
+    await page.getByRole("button", { name: "Next message" }).press("Enter");
     await expect(base(page)).toHaveText("Your agent answers right away.", { timeout: 200 });
     await ctx.close();
   });
