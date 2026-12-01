@@ -139,7 +139,7 @@ async function verify(base: string, expectedRevision?: string): Promise<boolean>
   if (revision === undefined) {
     process.stdout.write("  !  /health/version did not answer: this build predates revision reporting\n");
   } else {
-    process.stdout.write(`  .  live revision ${revision}\n`);
+    process.stdout.write(`  .  live revision ${revision} (source: ${lastSource})\n`);
     if (expectedRevision !== undefined && revision !== expectedRevision && revision !== "unknown") {
       process.stdout.write(`  X  expected ${expectedRevision}; something else is deployed\n`);
       ok = false;
