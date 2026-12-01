@@ -189,3 +189,47 @@ was wrong about the api being healthy — it was the Studio answering.
 
 `release:verify` now requires a JSON body, and says "a page, not the api" when it gets HTML. The
 `/v1` checks are meaningful through either origin; health and version only through the api's.
+
+---
+
+## Pinning the branch does not hold. Disconnecting the source is the only thing that will.
+
+Tested on the live services, not reasoned about. `serviceConnect` was used to point `api` and
+`studio` at `release/wakeelk-auth-integration`. Four deployments followed, in this order:
+
+| Deployment | Time | Built from | |
+|---|---|---|---|
+| `a1c7caad` | 23:51:38 | `release/wakeelk-auth-integration` | the deploy `serviceConnect` triggered |
+| `e6c180e0` | 00:01:06 | **`main` @ `1978d875`** | after a variable change without `--skip-deploys` |
+| `564a2e2e` | 00:09:44 | `release/wakeelk-auth-integration` @ `b72afec4` | `railway redeploy --from-source` |
+| `d73c0f42` | 00:09:48 | **`main` @ `1978d875`** | four seconds later |
+
+The branch given to `serviceConnect` applies to the deployment that call starts, and to nothing
+after it. Every rebuild Railway begins on its own goes to the repository's default branch. Neither
+`main` build carries an `agent`, a `cliCaller` or a session id, so neither came from a person or
+another session: they are the platform rebuilding its configured source.
+
+That is the whole mechanism, and it explains the original report exactly. `railway up` uploads a
+build but leaves the source pointing at the repository, so the next platform-initiated rebuild —
+a variable change, a restart, anything — replaces it with `main`. The service looks healthy
+throughout, because `main` is a working build of an older product.
+
+**So the two options are not equally good, and the first one does not work:**
+
+- **Pin the branch.** Tried. Does not survive. Keep it only as a way to make the *next* deploy come
+  from the right place, never as protection.
+- **Disconnect the GitHub source** (`serviceDisconnect` on `api` and `studio`). With no repository
+  attached there is nothing to fall back to: a variable change redeploys the image that is already
+  there. This is the only arrangement tested here that cannot silently substitute older code.
+
+The cost of disconnecting is real and should be said plainly: builds then come only from an
+uploaded working tree, so the deployed artefact is no longer reproducible from a commit alone.
+`WAKEEL_REVISION` and `/health/version` exist precisely to close that gap — the release script
+records the commit it uploaded, and the running service reports it, so a build can still be traced
+to a revision even though the platform did not build it from one.
+
+### Until it is disconnected
+
+Every configuration change must use `--skip-deploys`, and `pnpm release:verify
+https://api.wakeelk.org` must be run afterwards. Not because the procedure is good, but because the
+platform will otherwise reach for `main` and nothing will say so.
