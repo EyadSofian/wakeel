@@ -297,3 +297,25 @@
     display: flex;
   }
 }
+
+/* The shared Dropdown is sized by utility classes in the Studio; the site has none, so its icons are sized here. */
+.mk-dropdown-icon,
+.wk-dropdown-chevron,
+.wk-dropdown-check {
+  width: 16px;
+  height: 16px;
+}
+
+/* The picker sits in the header at the same size and weight as the other header actions. */
+.mk-header .wk-dropdown-trigger {
+  min-height: var(--mk-control);
+  font-family: inherit;
+  font-size: var(--font-size-content);
+  font-weight: var(--type-weight-medium);
+  color: var(--text-primary);
+}
+
+.mk-header__ctas {
+  align-items: center;
+  margin-inline-start: var(--space-5);
+}

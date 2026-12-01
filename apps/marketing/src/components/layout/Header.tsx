@@ -1,9 +1,10 @@
 import { BRAND } from "@wakeel/config/brand";
-import { ChevronDown, Languages, Menu, X } from "lucide-react";
+import { Dropdown, type DropdownOption, WakeelkIcon } from "@wakeel/ui";
+import { ChevronDown, Menu, X } from "lucide-react";
 import { type KeyboardEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { useStrings } from "../../content/localized";
 import { ctasFor, isGroup, type NavGroup, navFor } from "../../content/nav";
-import { alternatePath, localePath, useLocale } from "../../i18n";
+import { alternatePath, type Locale, localePath, useLocale } from "../../i18n";
 import { menu } from "../../motion";
 import { Button } from "../Button";
 import { Icon } from "../Icon";
@@ -20,19 +21,32 @@ export function Brand() {
   );
 }
 
+/**
+ * Same control as the Studio's language picker (`LanguageSwitcher` in apps/studio): the shared
+ * Dropdown with a globe, each language written in its own script. Choosing the other language is a
+ * navigation, because every page exists in both locales as its own URL.
+ */
+const LANG_OPTIONS: readonly DropdownOption<Locale>[] = [
+  { value: "en", label: "English", lang: "en" },
+  { value: "ar", label: "العربية", lang: "ar" },
+];
+
 function LangSwitch({ current }: { current: string }) {
+  const l = useLocale();
   const s = useStrings();
   return (
-    <a
-      className="mk-lang"
-      href={alternatePath(current)}
-      hrefLang={s.langSwitch.lang}
-      lang={s.langSwitch.lang}
-      aria-label={s.langSwitch.aria}
-    >
-      <Languages size={16} strokeWidth={1.75} aria-hidden="true" />
-      {s.langSwitch.label}
-    </a>
+    <Dropdown
+      value={l}
+      options={LANG_OPTIONS}
+      onChange={(next) => {
+        if (next !== l) window.location.assign(alternatePath(current));
+      }}
+      label={s.langSwitch.menuLabel}
+      dir={l === "ar" ? "rtl" : "ltr"}
+      size="large"
+      quiet
+      icon={<WakeelkIcon name="globe" className="wk-dropdown-icon mk-dropdown-icon" />}
+    />
   );
 }
 
@@ -309,9 +323,9 @@ export function Header({ current }: { current: string }) {
           <LangSwitch current={current} />
           {/* Customers sign in to the Studio; "Explore the platform" stays in the hero, and the nav
               already opens Platform, so the header's quiet action is sign-in. */}
-          <a className="mk-lang" href={ctas.signIn.href}>
+          <Button href={ctas.signIn.href} variant="secondary">
             {ctas.signIn.label}
-          </a>
+          </Button>
           <Button href={ctas.primary.href}>{ctas.primary.label}</Button>
         </div>
         <MobileNav current={current} />
