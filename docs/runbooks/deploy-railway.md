@@ -233,3 +233,55 @@ to a revision even though the platform did not build it from one.
 Every configuration change must use `--skip-deploys`, and `pnpm release:verify
 https://api.wakeelk.org` must be run afterwards. Not because the procedure is good, but because the
 platform will otherwise reach for `main` and nothing will say so.
+
+---
+
+## The fix, and the deployment that proves it
+
+`api` and `studio` no longer have a GitHub repository attached. With no source to fall back to,
+Railway answers a configuration change by redeploying the image that is already running.
+
+Tested by repeating the exact action that destroyed the release twice:
+
+```
+BEFORE  revision b72afec4  startedAt 00:16:41
+        railway variables -s api --set WAKEEL_RELEASE_CHANNEL=production   (no --skip-deploys)
+AFTER   revision b72afec4  startedAt 00:21:04     held for five minutes
+```
+
+The service restarted — `startedAt` moved — so the change was applied. The revision did not move,
+because there was nothing to rebuild from. The same command half an hour earlier produced
+`main@1978d875` and took every `/v1/auth` route with it.
+
+`worker`, `migrate`, `sandbox`, `parser` and `egress` still have the repository attached. They were
+out of the approved scope and were left alone, but the same thing can happen to them: a variable
+change on `worker` will rebuild it from `main`. Worth deciding on separately.
+
+### What this costs, and what covers it
+
+A deployed build is no longer reproducible from a commit by the platform. `/health/version` is what
+covers it: the release script records the commit it uploaded in `WAKEEL_REVISION`, the service
+reports it, and `pnpm release:verify` compares it. The endpoint also says whether the answer came
+from Railway's own git metadata or from that variable, so a stale variable cannot quietly vouch for
+code it never built.
+
+### Deployed
+
+| | |
+|---|---|
+| Integration branch | `release/wakeelk-auth-integration` |
+| api revision | `b72afec4`, `source: upload` |
+| Studio | built from `9bf3ee8e`; identical to `b72afec4` apart from this document |
+| Rollback, api | `24af4c22` (the pre-release build) |
+| Rollback, Studio | `7ff474f6` |
+| Migration state | 24 applied, latest `0024`. Nothing to run; main added none |
+
+### Acceptance, on the public site
+
+`pnpm release:verify https://api.wakeelk.org` passes: health, `/v1/auth/providers`, `/v1/auth/mfa`,
+`/v1/auth/callback/google` and `/v1/auth/session` all answer as the auth build should.
+
+Twelve checks through the deployed Studio in a browser, all passing: register, workspace, session
+across a reload, sign out with its notice, sign back in, a wrong password refused with the right
+message, the forgot-password screen, an invalid reset link, Arabic switching to RTL, the dark
+theme, and a phone viewport with no horizontal overflow.
