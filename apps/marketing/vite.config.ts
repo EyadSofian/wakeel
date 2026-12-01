@@ -6,6 +6,12 @@ export default defineConfig({
   plugins: [react()],
   // One stylesheet: pages are pre-rendered HTML, so every page's CSS must be in <head> before any
   // script runs. Split route CSS would only arrive with the route's lazy chunk (a flash of unstyled page).
-  build: { cssCodeSplit: false, cssTarget: ["chrome120", "edge120", "firefox128", "safari16.4"] },
+  // Built files live under /site-assets/ because the site shares wakeelk.org with the Studio, whose own
+  // Vite build owns /assets/ (apps/studio/Caddyfile routes the site's paths here).
+  build: {
+    assetsDir: "site-assets",
+    cssCodeSplit: false,
+    cssTarget: ["chrome120", "edge120", "firefox128", "safari16.4"],
+  },
   server: { host: "127.0.0.1", port: 5180, strictPort: true },
 });

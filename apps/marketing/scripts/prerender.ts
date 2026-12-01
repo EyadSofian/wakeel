@@ -2,7 +2,7 @@
  * Writes one static HTML file per route from the SSR build (ADR-076), plus sitemap.xml and robots.txt.
  *
  *   tsx scripts/prerender.ts               preview build: every page noindex, robots disallows all
- *   tsx scripts/prerender.ts --production  fails while owner decisions are open (commercial.ts)
+ *   tsx scripts/prerender.ts --production  indexable; policy drafts stay noindex (owner, 2026-12-01)
  */
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -29,13 +29,14 @@ interface ServerEntry {
 
 const entry = (await import(pathToFileURL(join(root, "dist-ssr", "entry-server.js")).href)) as ServerEntry;
 
+// The owner put the site in search on 2026-12-01 with these still open (ADR-076, fourth amendment).
+// They no longer block the build; the pages they affect are drafts, which stay noindex and say so.
 if (production) {
   const missing = entry.missingOwnerDecisions();
   if (missing.length > 0) {
     process.stderr.write(
-      `Production build refused. Open owner decisions:\n${missing.map((m) => `  - ${m}`).join("\n")}\nSee docs/marketing/commercial-decisions.md.\n`,
+      `Open owner decisions (policy drafts stay noindex):\n${missing.map((m) => `  - ${m}`).join("\n")}\n`,
     );
-    process.exit(1);
   }
 }
 

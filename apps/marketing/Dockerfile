@@ -3,18 +3,17 @@
 # The public site (ADR-076): pre-rendered static pages served by Caddy (apps/marketing/Caddyfile).
 # Build from the repository root:
 #
-#   docker build -f apps/marketing/Dockerfile -t wakeel-marketing .
+#   docker build -f apps/marketing/Dockerfile -t wakeelk-site .
 #   docker run -p 8080:8080 wakeel-marketing
 #
-# BUILD_MODE=production runs the publication gate (scripts/prerender.ts --production), which refuses
-# to build while owner decisions in src/content/commercial.ts are open. The default is the preview
-# build: every page is served, with noindex and a robots file that disallows crawling.
+# BUILD_MODE=production (the default) makes the site indexable, with a sitemap; policy drafts stay
+# noindex. BUILD_MODE=preview marks every page noindex and disallows crawling.
 
 ARG BUILD_IMAGE=node:22.23.2-bookworm-slim@sha256:48e4b67d85f87bd551df43704e24d252f56cc5f8e9718841aace50f19948f0f9
 ARG RUNTIME_IMAGE=caddy:2.10.2-alpine
 
 FROM ${BUILD_IMAGE} AS build
-ARG BUILD_MODE=preview
+ARG BUILD_MODE=production
 ENV CI=1
 RUN corepack enable && corepack prepare pnpm@9.12.0 --activate
 WORKDIR /repo

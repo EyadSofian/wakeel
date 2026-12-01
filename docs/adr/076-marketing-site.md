@@ -56,3 +56,9 @@ The repository has two front-ends: `apps/studio` (signed-in workbench, React 19 
 - **Use-case imagery.** People photos are removed. Each use case is drawn as an original vector (`SolutionArt.tsx`: brand-palette shapes, the use case's Lucide icon, a wordless conversation and the marks of the systems it connects to). The "Photos are illustrative" note goes with the photos. Seven concept still lifes remain.
 - **Arabic register.** All Arabic copy is Modern Standard Arabic; the colloquial hero phrases and knowledge example were rewritten.
 - **Font.** `main` moved the Latin brand face to Plus Jakarta Sans (ADR-065); the hero loads its 700 weight instead of IBM Plex Sans 700.
+
+## Amendment, 2026-12-01 (owner: publish on wakeelk.org and in search)
+
+- **One domain, like other agent platforms.** `wakeelk.org` shows the public site to visitors and search engines; "Log in" goes to `/sign-in` and the Studio, on the same domain. The Studio's Caddy forwards the site's paths to the `wakeelk-site` service on the private network and serves `/` from the Studio only when the request carries the session cookie (`__Secure-wakeel.session_token`). No DNS, OAuth callback or cookie change was needed. The site's built files moved to `/site-assets/` because the Studio owns `/assets/`.
+- **Indexing.** The production build no longer waits for the owner decisions in `commercial.ts`; it lists them instead. Policy drafts stay `noindex` and keep their draft notice; pricing CTAs still lead to the contact page, so nothing is sold before those decisions.
+- **Deployment.** Railway service `wakeelk-site` (`apps/marketing/Dockerfile`), no public address of its own.

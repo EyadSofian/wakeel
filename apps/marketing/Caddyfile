@@ -9,7 +9,7 @@
 	encode zstd gzip
 	root * /srv
 
-	header /assets/* Cache-Control "public, max-age=31536000, immutable"
+	header /site-assets/* Cache-Control "public, max-age=31536000, immutable"
 
 	handle_errors 404 {
 		@ar path /ar /ar/*
