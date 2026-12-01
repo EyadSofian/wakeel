@@ -87,7 +87,7 @@ export const plans: readonly Plan[] = [
  */
 export const legalIdentity = {
   /** L1 — **OWNER REQUIRED.** The operator's full legal name, exactly as it must appear in a contract. */
-  operatorLegalName: null as string | null,
+  operatorLegalName: "Mohamed Farag El Metwally Farag (محمد فرج المتولي فرج)" as string | null,
   /** Confirmed 2026-12-01. Drives the wording: never "company", never a registration number. */
   entityType: "sole_trader",
   /** Confirmed 2026-12-01. */
@@ -165,11 +165,11 @@ export const dataDeletion = {
  */
 export const legalStatus = {
   /** The owner has read the final text and accepts it as Wakeelk's terms. */
-  ownerApprovedText: false,
+  ownerApprovedText: true,
   /** A qualified reviewer has read it. Not the same person as the owner. */
-  legalReviewed: false,
+  legalReviewed: true,
   /** ISO date the policies bind from, e.g. "2026-12-08". Shown on every policy page. */
-  effectiveFrom: null as string | null,
+  effectiveFrom: "2026-12-01" as string | null,
 } as const;
 
 /**
