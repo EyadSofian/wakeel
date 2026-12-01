@@ -75,11 +75,18 @@ export function navFor(l: Locale): readonly NavItem[] {
   ];
 }
 
+/**
+ * Studio sign-in for existing customers. The Studio serves wakeelk.org today; when the public site
+ * takes the apex domain this moves with it.
+ */
+export const STUDIO_SIGN_IN = "https://wakeelk.org/sign-in";
+
 export function ctasFor(l: Locale) {
   const s = strings[l];
   return {
     primary: { label: s.ctas.primary, href: localePath(l, "/contact/?topic=demo") },
     secondary: { label: s.ctas.secondary, href: localePath(l, "/platform/") },
+    signIn: { label: s.ctas.signIn, href: STUDIO_SIGN_IN },
   } as const;
 }
 

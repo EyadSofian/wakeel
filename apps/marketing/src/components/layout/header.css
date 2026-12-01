@@ -252,12 +252,6 @@
   gap: var(--space-4);
 }
 
-@media (max-width: 1199px) {
-  .mk-header__ctas .mk-btn--secondary {
-    display: none;
-  }
-}
-
 @media (max-width: 1023px) {
   .mk-nav,
   .mk-header__ctas {

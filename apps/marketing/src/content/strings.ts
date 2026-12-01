@@ -5,7 +5,7 @@ const en = {
   langSwitch: { label: "العربية", aria: "اقرأ الموقع بالعربية", lang: "ar" },
   skip: "Skip to content",
   brandHome: "Wakeelk home",
-  ctas: { primary: "Book a demo", secondary: "Explore the platform", pricing: "See pricing" },
+  ctas: { primary: "Book a demo", secondary: "Explore the platform", pricing: "See pricing", signIn: "Log in" },
   nav: {
     platform: "Platform",
     solutions: "Solutions",
@@ -296,7 +296,7 @@ const ar: Strings = {
   langSwitch: { label: "English", aria: "Read the site in English", lang: "en" },
   skip: "انتقل إلى المحتوى",
   brandHome: "الصفحة الرئيسية لوكيلك",
-  ctas: { primary: "احجز عرضًا", secondary: "استكشف المنصة", pricing: "شاهد الأسعار" },
+  ctas: { primary: "احجز عرضًا", secondary: "استكشف المنصة", pricing: "شاهد الأسعار", signIn: "تسجيل الدخول" },
   nav: {
     platform: "المنصة",
     solutions: "الحلول",

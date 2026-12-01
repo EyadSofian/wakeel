@@ -289,8 +289,8 @@ function MobileNav({ current }: { current: string }) {
           <Button href={ctas.primary.href} size="large">
             {ctas.primary.label}
           </Button>
-          <Button href={ctas.secondary.href} variant="secondary" size="large">
-            {ctas.secondary.label}
+          <Button href={ctas.signIn.href} variant="secondary" size="large">
+            {ctas.signIn.label}
           </Button>
         </div>
       </div>
@@ -307,9 +307,11 @@ export function Header({ current }: { current: string }) {
         <DesktopNav current={current} />
         <div className="mk-header__ctas">
           <LangSwitch current={current} />
-          <Button href={ctas.secondary.href} variant="secondary">
-            {ctas.secondary.label}
-          </Button>
+          {/* Customers sign in to the Studio; "Explore the platform" stays in the hero, and the nav
+              already opens Platform, so the header's quiet action is sign-in. */}
+          <a className="mk-lang" href={ctas.signIn.href}>
+            {ctas.signIn.label}
+          </a>
           <Button href={ctas.primary.href}>{ctas.primary.label}</Button>
         </div>
         <MobileNav current={current} />
