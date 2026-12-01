@@ -19,6 +19,7 @@ public address; everything else talks over Railway's private network (`<service>
 | `migrate` | `packages/db/Dockerfile` | none; runs `db:bootstrap`, then `db:migrate`, then prints a read-only schema report, then exits | no |
 | `postgres` | `pgvector/pgvector:0.8.7-pg17-bookworm` (pinned digest, as in `docker-compose.yml`) with a volume | 5432 | no |
 | `Redis` | Railway's Redis template | 6379 | no |
+| `marketing` | `apps/marketing/Dockerfile` (pre-rendered static site + Caddy, ADR-076) | 8080 | yes; generated `*.up.railway.app` address until the public site takes a domain |
 
 The Studio and the api share one origin, so the session cookie is first-party and the Origin header
 is the Studio's (task 1.2). `STUDIO_ORIGIN` and `API_PUBLIC_URL` are both the Studio's URL.
@@ -53,6 +54,18 @@ railway up -s api --ci
 railway up -s worker --ci
 railway up -s studio --ci
 ```
+
+The public site has no repository source, so Railway never rebuilds it from `main` on its own. Deploy
+it from a minimal `git archive` copy, run from a checkout linked to `wakeel-production` (the CLI picks
+the project from the current directory, not from the uploaded path):
+
+```bash
+railway up "$COPY" --path-as-root -s marketing --ci
+```
+
+The default image is the preview build (every page `noindex`). `BUILD_MODE=production` runs the
+publication gate in `apps/marketing/scripts/prerender.ts`, which refuses while owner decisions in
+`apps/marketing/src/content/commercial.ts` are open.
 
 Upload one service at a time; parallel uploads time out.
 
