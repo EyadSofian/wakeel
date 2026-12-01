@@ -39,6 +39,12 @@ export interface SessionView {
   sessionId: string;
   expiresAt: Date;
   csrfToken: string;
+  /**
+   * When the account was created. Deliberately here and not on `AuthUser`: it exists so the api
+   * can tell an account made before email verification was enforced from one made after, which is
+   * nobody else's business and no reason to widen the public session shape.
+   */
+  userCreatedAt: Date;
 }
 
 /**
@@ -411,6 +417,12 @@ export function createAuthService(options: AuthOptions): AuthService {
     return headers;
   };
 
+  /** A date from the adapter, which may hand back a Date or a string. */
+  const readDate = (value: unknown): Date => {
+    const at = value instanceof Date ? value : new Date(String(value));
+    return Number.isNaN(at.getTime()) ? new Date(0) : at;
+  };
+
   const view = (user: Record<string, unknown>, session: { id: string; token: string; expiresAt: Date }) => ({
     user: {
       id: String(user["id"]),
@@ -422,6 +434,9 @@ export function createAuthService(options: AuthOptions): AuthService {
     sessionId: session.id,
     expiresAt: new Date(session.expiresAt),
     csrfToken: csrfTokenFor(options.secret, session.token),
+    // better-auth carries the row's createdAt; an unreadable one is treated as old, which fails
+    // towards letting an existing user through rather than locking one out.
+    userCreatedAt: readDate(user["createdAt"]),
   });
 
   /** Reads the session that a sign-up or sign-in response cookie just created. */
