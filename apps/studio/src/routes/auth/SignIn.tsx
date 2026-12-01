@@ -8,7 +8,7 @@ import { useT } from "../../i18n";
 import type { AuthNotice } from "../../router";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 import { AuthLayout } from "./AuthLayout";
-import { useAfterAuth } from "./redirect";
+import { useAfterAuth, useRedirectIfSignedIn } from "./redirect";
 import { SocialProviders } from "./SocialProviders";
 import { TwoFactorChallenge } from "./TwoFactorChallenge";
 import { type AuthField, type FieldProblems, validateSignIn, validateSignUp } from "./validation";
@@ -52,6 +52,8 @@ export function SignIn({ redirect, notice }: { redirect?: string; notice?: AuthN
   const t = useT();
   const signIn = useSignIn();
   const after = useAfterAuth();
+  // Already signed in, arriving here by Back, a bookmark or a typed address: move on.
+  const leaving = useRedirectIfSignedIn(redirect);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(false);
@@ -76,6 +78,7 @@ export function SignIn({ redirect, notice }: { redirect?: string; notice?: AuthN
     );
   };
 
+  if (leaving) return null;
   if (challenge) return <TwoFactorChallenge onDone={() => after(redirect)} />;
 
   return (
@@ -154,6 +157,7 @@ export function SignUp({ redirect }: { redirect?: string }) {
   const t = useT();
   const signUp = useSignUp();
   const after = useAfterAuth();
+  const leaving = useRedirectIfSignedIn(redirect);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -169,6 +173,8 @@ export function SignUp({ redirect }: { redirect?: string }) {
     // copy of the password has no reason to cross the network.
     signUp.mutate({ name: name.trim(), email: email.trim(), password }, { onSuccess: () => after(redirect) });
   };
+
+  if (leaving) return null;
 
   return (
     <AuthLayout heading={t("auth.signUp.heading")} subtitle={t("auth.signUp.subtitle")}>

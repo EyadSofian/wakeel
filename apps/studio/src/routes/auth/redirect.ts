@@ -1,5 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
+import { useSession } from "../../api/queries";
 import type { AuthNotice } from "../../router";
 
 /**
@@ -23,12 +24,57 @@ export function safeRedirect(value: string | undefined): string {
   return value;
 }
 
-/** After signing in, go back where the user was sent from (an invitation link), else home. */
+/** The screens that mean nothing to someone who is already signed in. */
+const AUTH_PATHS = ["/sign-in", "/sign-up"];
+
+/**
+ * Where to go after signing in, never back to an auth screen.
+ *
+ * `?redirect=` can name any same-origin path, including the one the user just came from. Sending
+ * them back to /sign-in would be a loop they cannot leave by any means except editing the address
+ * bar, so an auth path is treated the same way as a hostile one: it falls back to home.
+ */
+function afterAuthTarget(redirect: string | undefined): string {
+  const target = safeRedirect(redirect);
+  const path = target.split("?")[0] ?? target;
+  return AUTH_PATHS.includes(path) ? "/" : target;
+}
+
+/**
+ * After signing in, go back where the user was sent from (an invitation link), else home.
+ *
+ * It replaces rather than pushes. Pushing left the sign-in screen in history, so Back after a
+ * successful sign-in put the form up again — with its stale "you are signed out" notice — while
+ * the session was alive the whole time. That reads as the sign-in not having worked.
+ */
 export function useAfterAuth() {
   const navigate = useNavigate();
   return (redirect: string | undefined) => {
-    void navigate({ to: safeRedirect(redirect) });
+    void navigate({ to: afterAuthTarget(redirect), replace: true });
   };
+}
+
+/**
+ * Sends someone who is already signed in away from an auth screen.
+ *
+ * Replacing history covers the ordinary Back, but not a bookmark, a typed address, a restored tab
+ * or a Back that crosses a full page load. Those are all ways to arrive at /sign-in holding a
+ * valid session, and the form is not just useless there, it is misleading. This is the mirror of
+ * RequireSession: that one keeps signed-out people out of the product, this one keeps signed-in
+ * people out of the door.
+ *
+ * Returns true while the move is pending, so the caller can render nothing instead of flashing a
+ * form the person is about to be taken away from.
+ */
+export function useRedirectIfSignedIn(redirect?: string): boolean {
+  const session = useSession();
+  const navigate = useNavigate();
+  const signedIn = Boolean(session.data);
+  useEffect(() => {
+    if (!signedIn) return;
+    void navigate({ to: afterAuthTarget(redirect), replace: true });
+  }, [signedIn, redirect, navigate]);
+  return signedIn;
 }
 
 /**

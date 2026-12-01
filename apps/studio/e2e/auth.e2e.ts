@@ -118,3 +118,43 @@ test("Arabic switches the page to right to left", async ({ page }) => {
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(page.locator("html")).toHaveAttribute("lang", "ar");
 });
+
+/**
+ * Being signed in has to survive the Back button.
+ *
+ * Reported from use: sign in, press Back, and the sign-in form is there again — with its "you are
+ * signed out" notice — while the session is alive the whole time. It reads as the sign-in having
+ * failed. Two things were missing: the auth screen was pushed onto history rather than replacing
+ * it, and nothing sent an already-signed-in person away from it.
+ */
+test("Back after signing in does not show the form again", async ({ page }) => {
+  const { email } = await register(page, "backbtn");
+
+  await page
+    .getByRole("button", { name: /sign out/i })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/\/sign-in/);
+  await page.getByLabel(/email/i).fill(email);
+  await page.locator('input[type="password"]').first().fill(PASSWORD);
+  await page.getByRole("button", { name: /^sign in$/i }).click();
+  await expect(page).not.toHaveURL(/\/sign-in/);
+
+  await page.goBack();
+  await expect(page.getByRole("button", { name: /^sign in$/i })).toHaveCount(0);
+});
+
+test("an auth screen reached while signed in moves on", async ({ page }) => {
+  // Replacing history covers Back; it cannot cover a bookmark, a typed address or a restored tab.
+  await register(page, "guarded");
+
+  await page.goto("/sign-in");
+  await expect(page).not.toHaveURL(/\/sign-in/);
+
+  await page.goto("/sign-up");
+  await expect(page).not.toHaveURL(/\/sign-up/);
+
+  // And the session was never disturbed by any of it.
+  const session = await page.request.get("/v1/auth/session");
+  expect(session.status()).toBe(200);
+});
