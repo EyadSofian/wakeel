@@ -1,6 +1,6 @@
 @import "@wakeel/ui/fonts.css";
-/* Hero phrases only: the brand family at its heaviest cut (IBM Plex Sans, OFL). */
-@import "@fontsource/ibm-plex-sans/latin-700.css";
+/* Hero phrases only: the brand families at their bold cut (Plus Jakarta Sans and IBM Plex Sans Arabic, OFL). */
+@import "@fontsource/plus-jakarta-sans/latin-700.css";
 @import "@fontsource/ibm-plex-sans-arabic/arabic-700.css";
 @import "./tokens.css";
 

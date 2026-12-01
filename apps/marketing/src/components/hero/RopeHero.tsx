@@ -1,4 +1,3 @@
-import { ArrowRight } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { Phrase } from "../../content/hero";
 import { heroFor, useStrings } from "../../content/localized";
@@ -53,7 +52,7 @@ export function RopeHero({ children }: { children: ReactNode }) {
   const heroPhrases = heroFor(locale);
   const stage = useRef<HTMLDivElement>(null);
   const rope = useRef<HTMLDivElement>(null);
-  const bob = useRef<HTMLSpanElement>(null);
+  const bob = useRef<HTMLButtonElement>(null);
   const nextRequest = useRef<() => void>(() => {});
   const [announcement, setAnnouncement] = useState("");
 
@@ -290,11 +289,12 @@ export function RopeHero({ children }: { children: ReactNode }) {
 
   return (
     <section className="mk-hero" aria-labelledby="hero-title">
-      <div ref={stage} className="mk-stage" aria-hidden="true">
+      <div ref={stage} className="mk-stage">
         {heroPhrases.map((p, i) => (
           <div
             key={p.text}
             className="mk-stage__layer"
+            aria-hidden="true"
             data-layer=""
             data-kind={p.kind}
             data-tone={p.tone}
@@ -305,20 +305,23 @@ export function RopeHero({ children }: { children: ReactNode }) {
             </p>
           </div>
         ))}
-        <span className="mk-stage__pin" />
         <div ref={rope} className="mk-stage__rope">
-          <span className="mk-stage__line" />
-          <span ref={bob} className="mk-stage__bob">
+          <span className="mk-stage__line" aria-hidden="true" />
+          {/* The mark is the control: drag or throw it with a pointer; Enter or Space shows the next
+              message from the keyboard (owner review: no separate buttons on the stage). */}
+          <button
+            ref={bob}
+            type="button"
+            className="mk-stage__bob"
+            aria-label={s.hero.next}
+            onClick={(e) => {
+              // Pointer clicks end a drag; only keyboard activation (detail 0) advances.
+              if (e.detail === 0) nextRequest.current();
+            }}
+          >
             <img src="/brand/wakeelk-mark.png" alt="" width={1000} height={600} draggable={false} />
-          </span>
+          </button>
         </div>
-      </div>
-      <div className="mk-hero__top mk-container">
-        <p className="mk-hero__hint">{s.hero.hint}</p>
-        <button type="button" className="mk-hero__next" onClick={() => nextRequest.current()}>
-          {s.hero.next}
-          <ArrowRight size={16} strokeWidth={1.75} aria-hidden="true" className="mk-flip-rtl" />
-        </button>
       </div>
       <div className="mk-hero__dock-wrap mk-container">
         <div className="mk-hero__dock">{children}</div>

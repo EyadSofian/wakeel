@@ -1,6 +1,7 @@
 import { Icon } from "../components/Icon";
 import { BrandLogo } from "../components/integrations/BrandLogo";
-import { Checklist, CtaBand, FaqList, Illustrative, PageHero, PhotoFigure, StatusBadge } from "../components/Sections";
+import { Checklist, CtaBand, FaqList, Illustrative, PageHero, StatusBadge } from "../components/Sections";
+import { SolutionArt } from "../components/SolutionArt";
 import { integration, integrationHref } from "../content/integrations";
 import { integrationFor, solutionsFor, useStrings } from "../content/localized";
 import { pages } from "../content/pages";
@@ -16,13 +17,13 @@ export function SolutionsPage() {
       <section className="mk-section mk-section--surface">
         <div className="mk-container">
           <div className="mk-grid">
-            {solutionsFor(l).map((x) => (
+            {solutionsFor(l).map((x, i) => (
               <a
                 key={x.slug}
                 className="mk-card mk-card--link mk-card--photo"
                 href={localePath(l, `/solutions/${x.slug}/`)}
               >
-                <PhotoFigure id={x.slug} />
+                <SolutionArt solution={x} index={i} />
                 <span className="mk-icon-tile">
                   <Icon name={x.icon} />
                 </span>
@@ -32,7 +33,6 @@ export function SolutionsPage() {
               </a>
             ))}
           </div>
-          <p className="mk-small mk-muted mk-more">{s.solutions.note}</p>
         </div>
       </section>
       <CtaBand />
@@ -58,7 +58,7 @@ export function SolutionDetail({ slug }: { slug: string }) {
       <PageHero kicker={x.name} title={x.title} lead={x.lead} />
       <section className="mk-section--tight">
         <div className="mk-container">
-          <PhotoFigure id={x.slug} priority className="mk-photo--wide" />
+          <SolutionArtWide slug={x.slug} />
         </div>
       </section>
       <section className="mk-section mk-section--tint" aria-labelledby="problem-title">
@@ -129,5 +129,18 @@ export function SolutionDetail({ slug }: { slug: string }) {
       </section>
       <CtaBand />
     </>
+  );
+}
+
+function SolutionArtWide({ slug }: { slug: string }) {
+  const l = useLocale();
+  const all = solutionsFor(l);
+  const i = all.findIndex((x) => x.slug === slug);
+  const x = all[i];
+  if (!x) return null;
+  return (
+    <div className="mk-sart-wide">
+      <SolutionArt solution={x} index={i} />
+    </div>
   );
 }

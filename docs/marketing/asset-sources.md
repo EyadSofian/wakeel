@@ -9,11 +9,11 @@ Every file under `apps/marketing/public/` is listed here with its source and lic
 | `brand/wakeelk-favicon.png` | Copy of `apps/studio/public/brand/wakeelk-favicon.png` | Owner's brand | Unchanged |
 | `product/*.jpg` | Screenshots of the real Studio from its own screenshot harness and mock API, with the workspace and people renamed to synthetic ones | Own work | See "Product screenshots" below |
 | `logos/*.svg` | Brand marks, one per integration; source, URL and licence per file in `apps/marketing/src/content/logos.json` | See "Third-party logos" | Sanitised: no scripts, event handlers or external references (unit-tested) |
-| `photos/*.webp` | Illustrative photos generated with OpenAI `gpt-image-2` from `apps/marketing/scripts/image-prompts.json` | Generated for Wakeelk; see "Photography" | Reviewed by eye; labelled "Illustrative photo" wherever shown |
+| `photos/concept-*.webp` | Concept still lifes generated with OpenAI `gpt-image-2` from `apps/marketing/scripts/image-prompts.json` | Generated for Wakeelk; see "Photography" | Reviewed by eye; no people, no text |
 
 ## Fonts
 
-IBM Plex Sans and IBM Plex Sans Arabic through `@fontsource` (SIL OFL 1.1), the same packages and licence as the Studio (design system §2.2). The hero phrases also load Plex Sans 700 (Latin), from the same package. No other fonts.
+The brand fonts from `packages/ui` (ADR-065 on `main`: Plus Jakarta Sans for Latin, IBM Plex Sans Arabic, IBM Plex Mono), through `@fontsource` (SIL OFL 1.1). The hero phrases also load the 700 weight of Plus Jakarta Sans (Latin) and IBM Plex Sans Arabic (Arabic). No other fonts.
 
 ## Third-party logos
 
@@ -38,7 +38,7 @@ The collection licences cover the files, not the trademarks. Each mark belongs t
 
 The owner supplied an API key on 2026-12-01 and asked for generated images. `scripts/generate-images.ts` ran with `OPENAI_IMAGE_MODEL=gpt-image-2`, `quality: high`, 1536×1024, WebP, cap eight per run, existing files skipped. First run: six people photos, replaced after the owner found them too "AI-looking". Second run (two capped calls): seven concept still lifes (`concept-*`: clay and paper objects in the brand palette, no text, no UI) and six documentary-style people photos. Nineteen images were generated in total; thirteen ship. The key was kept in a private file outside the repository and passed only through the environment; it is not in any committed file, log or build output. The key was pasted into a chat, so the owner should rotate it.
 
-Each image was checked at full size and at its card crop: no readable text or logos, plausible hands and faces, settings that fit the use case. People shown are generated, not customers or staff. At the owner's request there is no badge on each photo; the sections that show people carry one "Photos are illustrative" note. No product UI was generated.
+Each image was checked at full size and at its card crop: no readable text or logos, plausible hands and faces, settings that fit the use case. People shown are generated, not customers or staff. No product UI was generated. Third owner review (2026-12-01): the six people photos were removed; seven concept still lifes ship, and use cases are drawn as original vectors in code (`SolutionArt.tsx`) from the brand palette, Lucide icons and the integration marks already listed below.
 
 ## Product screenshots
 

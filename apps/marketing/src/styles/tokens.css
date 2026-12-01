@@ -41,11 +41,11 @@
   --mk-pin: 10px;
 
   /* Hero geometry: rope length as a share of the hero's height, and the mark's tile. */
-  --mk-rope-length: 54%;
+  --mk-rope-length: 69%;
   /* How far above the hero the rope is anchored (read by the hero script). */
   --mk-anchor-offset: 720px;
-  --mk-bob: 112px;
-  --mk-bob-pad: 20px;
+  --mk-bob: 72px;
+  --mk-bob-pad: 16px;
 
   /* Pricing book. */
   --mk-book-height: 600px;
@@ -54,16 +54,16 @@
 @media (max-width: 1023px) {
   :root {
     --mk-anchor-offset: 520px;
-    --mk-bob: 92px;
-    --mk-bob-pad: 16px;
+    --mk-bob: 64px;
+    --mk-bob-pad: 14px;
   }
 }
 
 @media (max-width: 559px) {
   :root {
-    --mk-rope-length: 48%;
+    --mk-rope-length: 60%;
     --mk-anchor-offset: 360px;
-    --mk-bob: 72px;
-    --mk-bob-pad: 12px;
+    --mk-bob: 52px;
+    --mk-bob-pad: 11px;
   }
 }

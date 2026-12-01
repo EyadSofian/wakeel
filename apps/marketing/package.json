@@ -14,8 +14,8 @@
     "e2e": "playwright test"
   },
   "dependencies": {
-    "@fontsource/ibm-plex-sans": "5.3.0",
     "@fontsource/ibm-plex-sans-arabic": "5.3.0",
+    "@fontsource/plus-jakarta-sans": "5.3.0",
     "@wakeel/config": "workspace:*",
     "@wakeel/ui": "workspace:*",
     "lucide-react": "1.72.0",

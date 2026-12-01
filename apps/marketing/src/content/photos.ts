@@ -1,7 +1,7 @@
 /**
  * Illustrative photography, generated at build time with scripts/generate-images.ts (OpenAI GPT Image)
- * and reviewed by a person before it is listed here. People shown are not customers or employees;
- * sections that show them carry one short "photos are illustrative" note (owner asked for no badge on each photo).
+ * and reviewed by a person before it is listed here. Only concept still lifes ship: the people photos were
+ * removed in the third owner review, and use cases are drawn as vectors (components/SolutionArt.tsx).
  */
 export interface Photo {
   id: string;
@@ -64,48 +64,6 @@ export const photos: Record<string, Photo> = {
     height: H,
     alt: "Nested boxes protecting a small key.",
   },
-  "customer-support": {
-    id: "customer-support",
-    file: "/photos/customer-support.webp",
-    width: W,
-    height: H,
-    alt: "A support agent answering customers at a shared office desk.",
-  },
-  sales: {
-    id: "sales",
-    file: "/photos/sales.webp",
-    width: W,
-    height: H,
-    alt: "A salesperson on a call while checking a laptop.",
-  },
-  ecommerce: {
-    id: "ecommerce",
-    file: "/photos/ecommerce.webp",
-    width: W,
-    height: H,
-    alt: "An online-shop owner packing an order next to a laptop.",
-  },
-  education: {
-    id: "education",
-    file: "/photos/education.webp",
-    width: W,
-    height: H,
-    alt: "A course advisor and a student looking at a laptop.",
-  },
-  enterprise: {
-    id: "enterprise",
-    file: "/photos/enterprise.webp",
-    width: W,
-    height: H,
-    alt: "Colleagues discussing a process at a whiteboard.",
-  },
-  agencies: {
-    id: "agencies",
-    file: "/photos/agencies.webp",
-    width: W,
-    height: H,
-    alt: "Two agency colleagues reviewing work on monitors.",
-  },
 };
 
 /**
@@ -121,12 +79,6 @@ export const reviewedPhotos: readonly string[] = [
   "concept-languages",
   "concept-observe",
   "concept-security",
-  "customer-support",
-  "sales",
-  "ecommerce",
-  "education",
-  "enterprise",
-  "agencies",
 ];
 
 export function photo(id: string): Photo | null {

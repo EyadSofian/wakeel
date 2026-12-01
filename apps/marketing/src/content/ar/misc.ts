@@ -3,13 +3,13 @@ import type { Phrase } from "../hero";
 import type { Faq } from "../platform";
 
 export const heroPhrasesAr: readonly Phrase[] = [
-  { kind: "question", tone: "orange", text: "عملاؤك منتظرين على واتساب؟" },
-  { kind: "answer", tone: "ink", text: "وكيلك يرد فورًا.", accent: "فورًا" },
-  { kind: "question", tone: "paper", text: "عملاء بيضيعوا بعد مواعيد العمل؟" },
-  { kind: "answer", tone: "turquoise", text: "أهّلهم وسلّمهم لفريقك." },
-  { kind: "question", tone: "ink", text: "أسئلة بالعربي ومستندات بالإنجليزي؟" },
+  { kind: "question", tone: "orange", text: "هل ينتظرك عملاؤك على واتساب؟" },
+  { kind: "answer", tone: "ink", text: "وكيلك يردّ عليهم فورًا.", accent: "فورًا" },
+  { kind: "question", tone: "paper", text: "هل تخسر عملاء بعد ساعات العمل؟" },
+  { kind: "answer", tone: "turquoise", text: "أهّلهم ثم سلّمهم لفريقك." },
+  { kind: "question", tone: "ink", text: "أسئلة بالعربية ومستندات بالإنجليزية؟" },
   { kind: "answer", tone: "orange", text: "إجابات من معرفتك أنت." },
-  { kind: "question", tone: "turquoise", text: "ليه البوت قال كده؟" },
+  { kind: "question", tone: "turquoise", text: "لماذا أجاب الوكيل بهذا؟" },
   { kind: "answer", tone: "ink", text: "تتبّع كل قرار.", accent: "كل قرار" },
 ];
 

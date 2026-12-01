@@ -14,6 +14,7 @@ import { Icon } from "../components/Icon";
 import { BrandLogo } from "../components/integrations/BrandLogo";
 import { PricingBook } from "../components/pricing/PricingBook";
 import { Checklist, CtaBand, FaqList, PhotoFigure, ProductFigure, SectionHead } from "../components/Sections";
+import { SolutionArt } from "../components/SolutionArt";
 import { integration, integrationHref, integrations, SHOWCASE } from "../content/integrations";
 import { claimFor, faqsFor, solutionsFor, useStrings } from "../content/localized";
 import { ctasFor } from "../content/nav";
@@ -274,9 +275,9 @@ export function HomePage() {
         <div className="mk-container">
           <SectionHead id="solutions-title" kicker={s.solutions.kicker} title={s.solutions.title} />
           <div className="mk-grid">
-            {solutionsFor(l).map((x) => (
+            {solutionsFor(l).map((x, i) => (
               <a key={x.slug} className="mk-card mk-card--link mk-card--photo" href={p(`/solutions/${x.slug}/`)}>
-                <PhotoFigure id={x.slug} />
+                <SolutionArt solution={x} index={i} />
                 <span className="mk-icon-tile">
                   <Icon name={x.icon} />
                 </span>
@@ -286,7 +287,6 @@ export function HomePage() {
               </a>
             ))}
           </div>
-          <p className="mk-small mk-muted mk-more">{s.solutions.note}</p>
         </div>
       </section>
 

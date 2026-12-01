@@ -35,7 +35,7 @@ The repository has two front-ends: `apps/studio` (signed-in workbench, React 19 
 
 ## Amendment, 2026-12-01 (owner review of the first preview)
 
-- **Hero.** The hero is a full-bleed stage, like the owner's reference video: the whole first screen is colour-blocked (brand orange, turquoise, ink, off-white) with large uppercase phrases in IBM Plex Sans 700, the mark hanging from the top edge on a rope, and the H1 and calls to action in a bar at the bottom. This is a scoped exception to design system §1 (no decorative colour, no all-caps); it applies only to `.mk-hero`.
+- **Hero.** The hero is a full-bleed stage, like the owner's reference video: the whole first screen is colour-blocked (brand orange, turquoise, ink, off-white) with large uppercase phrases in the brand sans at 700 (Plus Jakarta Sans since ADR-065 on `main`; IBM Plex Sans Arabic for Arabic), the mark hanging from the top edge on a rope, and the H1 and calls to action in a bar at the bottom. This is a scoped exception to design system §1 (no decorative colour, no all-caps); it applies only to `.mk-hero`.
 - **Logos.** Integrations show each platform's own mark (66 SVGs from Simple Icons, LobeHub Icons, svgl and respond.io's site), sanitised and listed with source and licence in `apps/marketing/src/content/logos.json`. Vendor logos are excluded from Biome (`apps/marketing/public/logos`) because they are third-party files shown as images.
 - **Statuses.** The directory uses "Ready to use", "API connection" and "Added on request"; no "Planned" or "Not supported" labels (docs/marketing/feature-claims.md).
 - **Photos.** Six illustrative photos were generated once with `gpt-image-2` by `scripts/generate-images.ts` (opt-in, capped, key from the environment only).
@@ -49,3 +49,10 @@ The repository has two front-ends: `apps/studio` (signed-in workbench, React 19 
 - **Menus** open on hover (mouse only, with a short intent delay) as well as on click and keyboard.
 - **Product overview** is a guided tour that advances on its own while visible, pauses on hover or focus, stops once the visitor picks a tab, has a pause button, and never runs with reduced motion.
 - **Imagery.** Seven concept still lifes in the brand palette and six documentary-style photos (second generation run, `gpt-image-2`). Per the owner, photos carry no per-image badge; sections that show them carry one "Photos are illustrative" note.
+
+## Amendment, 2026-12-01 (third owner review)
+
+- **Hero controls.** The hint text and the "Next message" button over the stage are removed. The mark itself is the control: drag or throw it with a pointer; it is a `button`, so Enter or Space shows the next message from the keyboard. The mark is smaller and hangs lower, below the phrase, so it no longer covers the words.
+- **Use-case imagery.** People photos are removed. Each use case is drawn as an original vector (`SolutionArt.tsx`: brand-palette shapes, the use case's Lucide icon, a wordless conversation and the marks of the systems it connects to). The "Photos are illustrative" note goes with the photos. Seven concept still lifes remain.
+- **Arabic register.** All Arabic copy is Modern Standard Arabic; the colloquial hero phrases and knowledge example were rewritten.
+- **Font.** `main` moved the Latin brand face to Plus Jakarta Sans (ADR-065); the hero loads its 700 weight instead of IBM Plex Sans 700.

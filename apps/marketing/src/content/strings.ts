@@ -53,7 +53,6 @@ const en = {
   hero: {
     title: "Build AI agents that work with your business.",
     lead: "Design intelligent conversational agents, connect them to the systems you already use, and understand every decision they make.",
-    hint: "Grab the mark and throw it",
     next: "Next message",
   },
   logos: {
@@ -218,7 +217,6 @@ const en = {
     kicker: "Solutions",
     title: "Agents for the work your team repeats every day.",
     see: "See the workflow",
-    note: "Photos are illustrative.",
   },
   security: {
     kicker: "Security and control",
@@ -346,7 +344,6 @@ const ar: Strings = {
   hero: {
     title: "ابنِ وكلاء ذكاء اصطناعي يعملون مع أنظمة أعمالك.",
     lead: "صمّم وكلاء محادثة أذكياء، واربطهم بالأنظمة التي تستخدمها بالفعل، وافهم كل قرار يتخذونه.",
-    hint: "امسك الشعار وارمِه",
     next: "الرسالة التالية",
   },
   logos: {
@@ -438,7 +435,7 @@ const ar: Strings = {
     search: "بحث بالكلمات وبالمعنى مع إعادة ترتيب",
     link: "استكشف قواعد المعرفة",
     demoTitle: "من السؤال إلى إجابة موثّقة",
-    question: "ينفع أرجّع منتج فتحته؟",
+    question: "هل يمكنني إرجاع منتج فتحته؟",
     passages: [
       [
         "returns-policy.pdf · المقطع 3",
@@ -446,7 +443,7 @@ const ar: Strings = {
       ],
       ["help.example.com/returns · المقطع 1", "ابدأ الإرجاع من صفحة الطلب، ويُرد المبلغ لوسيلة الدفع الأصلية."],
     ],
-    answer: "أيوه، تقدر ترجّع المنتج حتى لو فتحته طالما كامل بكل أجزائه وتغليفه. ابدأ الإرجاع من صفحة الطلب.",
+    answer: "نعم، يمكنك إرجاع المنتج المفتوح ما دام مكتملًا بجميع أجزائه وتغليفه. ابدأ الإرجاع من صفحة الطلب.",
     sourcesLabel: "المصادر: returns-policy.pdf، help.example.com/returns",
   },
   connect: {
@@ -502,7 +499,6 @@ const ar: Strings = {
     kicker: "الحلول",
     title: "وكلاء للعمل الذي يكرره فريقك كل يوم.",
     see: "شاهد المسار",
-    note: "الصور توضيحية.",
   },
   security: {
     kicker: "الأمان والتحكم",
