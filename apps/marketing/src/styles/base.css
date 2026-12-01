@@ -419,6 +419,20 @@ button {
   max-width: var(--mk-prose);
 }
 
+/* Shown in place of the draft notice once the policies are in effect: a date, not a warning. */
+.mk-policy-effective {
+  color: var(--text-secondary);
+  font-size: var(--mk-text-small);
+  max-width: var(--mk-prose);
+}
+
+/* The Arabic pages' note that the policy text itself is English. Shown in both states. */
+.mk-policy-language {
+  color: var(--text-secondary);
+  font-size: var(--mk-text-small);
+  max-width: var(--mk-prose);
+}
+
 .mk-status-legend {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
