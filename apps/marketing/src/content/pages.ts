@@ -1,0 +1,376 @@
+/** Copy for the inner pages, in both locales. Shapes match exactly. */
+import type { ByLocale } from "../i18n";
+
+const en = {
+  meta: {
+    home: [
+      "Wakeelk — Build AI agents that work with your business",
+      "Design conversational AI agents, connect them to the systems you already use, and understand every decision they make. Arabic-aware, with human handoff.",
+    ],
+    platform: [
+      "Platform — Wakeelk",
+      "Studio, autonomous nodes, knowledge bases, tables, the Bridge API, handoff, traces, evaluations and models.",
+    ],
+    solutions: [
+      "Solutions — Wakeelk",
+      "How teams use Wakeelk for support, sales, e-commerce, education, enterprise and agency work.",
+    ],
+    integrations: ["Integrations — Wakeelk", "Connect Wakeelk to inboxes, channels, CRMs, stores and model providers."],
+    channels: [
+      "Channels — Wakeelk integrations",
+      "Reach customers on WhatsApp, Instagram, web chat and more through the inbox you already use.",
+    ],
+    models: [
+      "Model providers — Wakeelk integrations",
+      "Anthropic and OpenAI today; Gemini, Llama, Mistral, DeepSeek and others on request.",
+    ],
+    pricing: ["Pricing — Wakeelk", "Standard at $600 a month, or $6,840 billed yearly. Enterprise by quote."],
+    security: [
+      "Security — Wakeelk",
+      "How Wakeelk is designed to separate tenants, protect secrets and contain code, and what is not yet in place.",
+    ],
+    about: ["About — Wakeelk", "Wakeelk is the agent in the middle: built for teams that already own their channels."],
+    contact: ["Contact — Wakeelk", "Book a demo or ask a question about Wakeelk."],
+    legal: ["Legal — Wakeelk", "Terms of service, privacy, refunds, acceptable use and cookies."],
+    notFound: ["Page not found — Wakeelk", "This page does not exist."],
+  },
+  platform: {
+    kicker: "Platform",
+    title: "Everything an agent needs, nothing it should not have.",
+    lead: "Wakeelk has three parts that matter: a Studio to build in, a runtime that runs turns and records them, and a Bridge API that connects your channels. It is in private preview.",
+    groupLead: {
+      Build: "Design conversations and decide where a model may act.",
+      Know: "Give agents your documents and your structured data.",
+      Connect: "Plug agents into your inbox and your systems, and hand off to people.",
+      Observe: "See what happened, test before you publish, and choose models.",
+    },
+  },
+  solutions: {
+    kicker: "Solutions",
+    title: "Agents for the conversations your team has every day.",
+    lead: "Each use case shows an illustrative workflow, the systems it can connect to and where a person takes over.",
+  },
+  integrations: {
+    all: [
+      "Integrations",
+      "Connect Wakeelk to the tools you already use.",
+      "Wakeelk is the agent in the middle. Your inbox, channels, CRM and store stay where they are. Each entry shows how it connects.",
+    ],
+    channels: [
+      "Channels",
+      "Reach customers on their channels, through your inbox.",
+      "Your inbox or provider connects WhatsApp, Instagram, web chat and others, and sends conversations to your agent through the Bridge API.",
+    ],
+    models: [
+      "Model providers",
+      "Every major model provider, with your own keys.",
+      "Anthropic and OpenAI are ready today. Gemini, Llama, Mistral, DeepSeek, Grok and the others are added to your workspace on request. Your provider bills you directly for model usage.",
+    ],
+    reviewed: (d: string) =>
+      `Statuses reviewed on ${d}. Product names and logos belong to their owners; listing a product does not mean it endorses Wakeelk or that we are partners.`,
+    ctaTitle: "Need a system that is not listed?",
+    ctaLead: "If it has an HTTPS API, your agent can call it. Tell us what you need to connect.",
+  },
+  pricing: {
+    kicker: "Pricing",
+    title: "Simple plans, straight to work.",
+    lead: "Standard for teams building their own agents. Enterprise for specific requirements. Model provider charges are separate: you use your own keys.",
+    todayTitle: "What the platform does today",
+    todayBody:
+      "Wakeelk is in private preview. These capabilities are built and running in the preview; what your order includes, and any limits, are confirmed in writing before you buy.",
+    caption: "Platform capabilities and what each does",
+    capability: "Capability",
+    whatItDoes: "What it does",
+    othersTitle: "Charged separately, by others",
+    othersBody:
+      "Model usage is billed to you by your model provider. Inbox, channel and messaging fees, such as WhatsApp conversation charges, are billed by those providers under their own terms.",
+    buyTitle: "How to buy",
+    buyBody:
+      "Online checkout is not active yet. Book a demo or write to us, and we will confirm the order, limits and terms in writing before any payment.",
+    faqTitle: "Pricing questions",
+  },
+  security: {
+    kicker: "Security",
+    title: "How Wakeelk is designed to protect your data.",
+    lead: "This page describes controls that are built into the platform’s code and covered by its tests, and what is not yet in place. Wakeelk is in private preview.",
+    controls: "Controls in the platform",
+    extra: [
+      [
+        "Explicit tools.",
+        "A model can only call the tools listed on its node and can only leave through declared exits; the engine validates both.",
+      ],
+      [
+        "User text stays out of instructions.",
+        "What users, documents and tools write is never placed in a system prompt.",
+      ],
+      [
+        "Network egress.",
+        "Requests from bot code to the internet go through an egress service that blocks private and internal addresses.",
+      ],
+    ],
+    notYet: "What is not in place yet",
+    notYetItems: [
+      "No independent security audit or penetration test has been completed.",
+      "We hold no security or compliance certifications.",
+      "Production hardening items, including sandbox isolation for the hosted service and backups, are still open.",
+      "Single sign-on and custom roles are not available.",
+      "A data processing agreement, service level agreement and subprocessor list will be published only once approved.",
+    ],
+    yours: "Your responsibilities",
+    yoursItems: [
+      "Keep bridge keys, API keys and signing secrets private, and rotate them if exposed.",
+      "Verify webhook signatures and timestamps before trusting a delivery.",
+      "Give integrations the narrowest access they need.",
+      "Review what your agents may say and do; keep a person in the loop where decisions matter.",
+    ],
+    report: "Report a security issue",
+    reportBody:
+      "Write to us with “Security report” in the subject. Please include steps to reproduce and do not access data that is not yours.",
+    ctaTitle: "Reviewing Wakeelk for your organisation?",
+    ctaLead: "We answer security questionnaires factually, including what is not yet in place.",
+  },
+  about: {
+    kicker: "About",
+    title: "The agent in the middle.",
+    lead: "Wakeelk (وكيلك, “your agent”) is a platform for building, running and debugging conversational AI agents, for teams that already own their customer channels.",
+    sections: [
+      [
+        "Why it exists",
+        "Teams that build support, sales and education bots for the Middle East and North Africa often end up stitching together a bot builder, a hand-written bridge server, an automation tool and a helpdesk. Handoff becomes a flag in a database, Arabic search is an afterthought, and when a bot says something wrong nobody can see why. Wakeelk treats those problems as the product: a first-class API between your inbox and your agent, explicit handoff, Arabic-aware retrieval that is tested, and a full trace of every turn.",
+      ],
+      [
+        "What it is not",
+        "Wakeelk is not a helpdesk, not a channel provider and not a general automation tool. Those already exist where our customers work. We build the agent that sits between them.",
+      ],
+      [
+        "Where it is today",
+        "Wakeelk is in private preview: the platform is built and running in a private pilot, and production hardening is in progress. Wakeelk is operated by an individual, not an incorporated company.",
+      ],
+    ],
+    contact: "Contact",
+    contactBody: "Write to us or use the contact page.",
+    contactLink: "contact page",
+  },
+  contact: {
+    kicker: "Contact",
+    title: "Book a demo or ask a question.",
+    lead: "Tell us what your agent needs to do, which channels and systems it must work with, and the languages your customers write in.",
+    prefer: "Prefer email? Write to",
+    privacy:
+      "Please do not send passwords, API keys, identity documents or customer conversations. We use what you send only to reply to you.",
+    topics: {
+      demo: "Book a demo",
+      standard: "Standard plan",
+      enterprise: "Enterprise quote",
+      integration: "An integration question",
+      other: "Something else",
+    },
+    name: "Name",
+    email: "Work email",
+    company: "Company",
+    optional: "(optional)",
+    topic: "Topic",
+    message: "Message",
+    submit: "Write the email",
+    note: "This opens your own email app. Nothing is sent until you send it there.",
+    errRequired: "Enter your name, your email and a message, then try again.",
+    errEmail: "Enter an email address like name@example.com.",
+    opened: (email: string) =>
+      `Your email app should now open with this message. Send it from there. If nothing opened, write to ${email}.`,
+    labels: { name: "Name", email: "Email", company: "Company" },
+  },
+  legal: {
+    kicker: "Legal",
+    title: "Terms and policies",
+    lead: "The documents that govern using Wakeelk. All are readable without signing in.",
+    draft: "Draft for review.",
+    draftBody:
+      "This policy is not yet in effect. It will be published after review by the operator and a qualified legal reviewer. Questions:",
+    englishOnly: "",
+  },
+  notFound: {
+    title: "This page does not exist.",
+    lead: "Check the address, or go back to the home page.",
+    home: "Go to the home page",
+  },
+};
+
+export type PageCopy = typeof en;
+
+const ar: PageCopy = {
+  meta: {
+    home: [
+      "وكيلك — ابنِ وكلاء ذكاء اصطناعي يعملون مع أعمالك",
+      "صمّم وكلاء محادثة بالذكاء الاصطناعي، واربطهم بأنظمتك الحالية، وافهم كل قرار يتخذونه. مصمم للعربية مع التسليم لموظفيك.",
+    ],
+    platform: [
+      "المنصة — وكيلك",
+      "الاستوديو والعُقد الذاتية وقواعد المعرفة والجداول وBridge API والتسليم والتتبّع والتقييمات والنماذج.",
+    ],
+    solutions: ["الحلول — وكيلك", "كيف تستخدم الفرق وكيلك في الدعم والمبيعات والتجارة والتعليم والمؤسسات والوكالات."],
+    integrations: ["التكاملات — وكيلك", "اربط وكيلك بصناديق الوارد والقنوات وأنظمة العملاء والمتاجر ومزودي النماذج."],
+    channels: ["القنوات — تكاملات وكيلك", "تواصل مع عملائك على واتساب وإنستجرام ودردشة الموقع وغيرها عبر صندوقك."],
+    models: [
+      "مزودو النماذج — تكاملات وكيلك",
+      "Anthropic وOpenAI اليوم، وGemini وLlama وMistral وDeepSeek وغيرها عند الطلب.",
+    ],
+    pricing: ["الأسعار — وكيلك", "الباقة القياسية 600 دولار شهريًا أو 6,840 دولار سنويًا. باقة المؤسسات بعرض سعر."],
+    security: ["الأمان — وكيلك", "كيف صُمم وكيلك لعزل البيانات وحماية الأسرار واحتواء الكود، وما لم يكتمل بعد."],
+    about: ["من نحن — وكيلك", "وكيلك هو الوكيل في المنتصف، للفرق التي تملك قنواتها بالفعل."],
+    contact: ["تواصل معنا — وكيلك", "احجز عرضًا أو اسأل سؤالًا عن وكيلك."],
+    legal: ["القانونية — وكيلك", "شروط الخدمة والخصوصية والاسترداد والاستخدام المقبول وملفات تعريف الارتباط."],
+    notFound: ["الصفحة غير موجودة — وكيلك", "هذه الصفحة غير موجودة."],
+  },
+  platform: {
+    kicker: "المنصة",
+    title: "كل ما يحتاجه الوكيل، ولا شيء لا يجب أن يملكه.",
+    lead: "لوكيلك ثلاثة أجزاء مهمة: استوديو للبناء، ومحرك تشغيل يشغّل الجولات ويسجّلها، وBridge API تربط قنواتك. المنصة في مرحلة معاينة خاصة.",
+    groupLead: {
+      Build: "صمّم المحادثات وحدّد أين يتصرف النموذج.",
+      Know: "أعطِ الوكيل مستنداتك وبياناتك المنظمة.",
+      Connect: "اربط الوكيل بصندوقك وأنظمتك، وسلّم للموظفين.",
+      Observe: "اعرف ما حدث، واختبر قبل النشر، واختر النماذج.",
+    },
+  },
+  solutions: {
+    kicker: "الحلول",
+    title: "وكلاء للمحادثات التي يخوضها فريقك كل يوم.",
+    lead: "كل حالة استخدام تعرض مسارًا توضيحيًا، والأنظمة التي تتصل بها، ومتى يتولى موظف.",
+  },
+  integrations: {
+    all: [
+      "التكاملات",
+      "اربط وكيلك بالأدوات التي تستخدمها.",
+      "وكيلك هو الوكيل في المنتصف. صندوقك وقنواتك ونظام عملائك ومتجرك يبقون حيث هم، وكل تكامل يوضح طريقة الربط.",
+    ],
+    channels: [
+      "القنوات",
+      "تواصل مع عملائك على قنواتهم، عبر صندوقك.",
+      "صندوقك أو مزودك يربط واتساب وإنستجرام ودردشة الموقع وغيرها، ويرسل المحادثات لوكيلك عبر Bridge API.",
+    ],
+    models: [
+      "مزودو النماذج",
+      "كل مزودي النماذج الكبار، بمفاتيحك أنت.",
+      "Anthropic وOpenAI جاهزة اليوم، وGemini وLlama وMistral وDeepSeek وGrok وغيرها تُضاف لمساحة عملك عند الطلب. المزود يحاسبك مباشرة على الاستخدام.",
+    ],
+    reviewed: (d: string) =>
+      `رُوجعت الحالات في ${d}. أسماء المنتجات وشعاراتها ملك لأصحابها، وذكرها لا يعني تأييدًا أو شراكة.`,
+    ctaTitle: "تحتاج نظامًا غير موجود؟",
+    ctaLead: "إن كان له HTTPS API فوكيلك يستطيع استدعاءه. أخبرنا بما تريد ربطه.",
+  },
+  pricing: {
+    kicker: "الأسعار",
+    title: "باقات بسيطة، وتبدأ العمل مباشرة.",
+    lead: "القياسية للفرق التي تبني وكلاءها، والمؤسسات للمتطلبات الخاصة. تكلفة مزودي النماذج منفصلة: تستخدم مفاتيحك.",
+    todayTitle: "ما تقدمه المنصة اليوم",
+    todayBody:
+      "وكيلك في مرحلة معاينة خاصة. هذه الإمكانات مبنية وتعمل في المعاينة، وما يتضمنه طلبك وأي حدود يُؤكَّد كتابيًا قبل الشراء.",
+    caption: "إمكانات المنصة وما تفعله كل منها",
+    capability: "الإمكانية",
+    whatItDoes: "ماذا تفعل",
+    othersTitle: "تكاليف يحاسبك عليها آخرون",
+    othersBody:
+      "استخدام النماذج يحاسبك عليه مزود النموذج، ورسوم الصناديق والقنوات والرسائل مثل محادثات واتساب يحاسبك عليها مزودوها وفق شروطهم.",
+    buyTitle: "طريقة الشراء",
+    buyBody: "الدفع الإلكتروني غير مفعّل بعد. احجز عرضًا أو راسلنا، وسنؤكد الطلب والحدود والشروط كتابيًا قبل أي دفع.",
+    faqTitle: "أسئلة عن الأسعار",
+  },
+  security: {
+    kicker: "الأمان",
+    title: "كيف صُمم وكيلك لحماية بياناتك.",
+    lead: "هذه الصفحة تصف الضوابط المبنية في كود المنصة والمغطاة باختباراتها، وما لم يكتمل بعد. وكيلك في مرحلة معاينة خاصة.",
+    controls: "الضوابط في المنصة",
+    extra: [
+      [
+        "أدوات صريحة.",
+        "النموذج يستدعي فقط الأدوات المدرجة على عقدته ويخرج فقط من المخارج المعلنة، والمحرك يتحقق من الاثنين.",
+      ],
+      ["نص المستخدم خارج التعليمات.", "ما يكتبه المستخدمون والمستندات والأدوات لا يوضع أبدًا في تعليمات النظام."],
+      ["الخروج للشبكة.", "طلبات كود الوكيل للإنترنت تمر عبر خدمة خروج تحجب العناوين الخاصة والداخلية."],
+    ],
+    notYet: "ما لم يكتمل بعد",
+    notYetItems: [
+      "لم يُستكمل أي تدقيق أمني مستقل أو اختبار اختراق.",
+      "لا نحمل شهادات أمنية أو شهادات امتثال.",
+      "بنود تقوية الإنتاج، ومنها عزل البيئة المعزولة في الخدمة المستضافة والنسخ الاحتياطي، ما زالت مفتوحة.",
+      "تسجيل الدخول الموحد والأدوار المخصصة غير متاحين.",
+      "اتفاقية معالجة البيانات واتفاقية مستوى الخدمة وقائمة المعالجين الفرعيين تُنشر بعد اعتمادها فقط.",
+    ],
+    yours: "مسؤولياتك",
+    yoursItems: [
+      "احفظ مفاتيح Bridge ومفاتيح API وأسرار التوقيع، ودوّرها إن انكشفت.",
+      "تحقق من توقيع الـ webhook وطابعه الزمني قبل الوثوق بالإرسال.",
+      "أعطِ التكاملات أقل صلاحية تحتاجها.",
+      "راجع ما يقوله وكلاؤك ويفعلونه، وأبقِ شخصًا في الحلقة حيث تهم القرارات.",
+    ],
+    report: "الإبلاغ عن مشكلة أمنية",
+    reportBody: "راسلنا وضع «Security report» في العنوان، مع خطوات إعادة المشكلة، ولا تصل إلى بيانات ليست لك.",
+    ctaTitle: "تراجع وكيلك لمؤسستك؟",
+    ctaLead: "نجيب استبيانات الأمن بدقة، بما فيها ما لم يكتمل بعد.",
+  },
+  about: {
+    kicker: "من نحن",
+    title: "الوكيل في المنتصف.",
+    lead: "وكيلك (Wakeelk) منصة لبناء وتشغيل وتصحيح وكلاء المحادثة بالذكاء الاصطناعي، للفرق التي تملك قنوات عملائها بالفعل.",
+    sections: [
+      [
+        "لماذا وُجد",
+        "الفرق التي تبني وكلاء دعم ومبيعات وتعليم في الشرق الأوسط وشمال أفريقيا تنتهي غالبًا بتجميع أداة بناء وخادم ربط يدوي وأداة أتمتة ونظام دعم. التسليم يصبح علامة في قاعدة بيانات، والبحث بالعربية فكرة لاحقة، وحين يخطئ الوكيل لا يعرف أحد السبب. وكيلك يجعل هذه المشاكل هي المنتج: واجهة أساسية بين صندوقك ووكيلك، وتسليم صريح، واسترجاع عربي مختبر، وتتبّع كامل لكل جولة.",
+      ],
+      [
+        "ما ليس هو",
+        "وكيلك ليس نظام دعم ولا مزود قنوات ولا أداة أتمتة عامة؛ فهذه موجودة حيث يعمل عملاؤنا. نحن نبني الوكيل الذي يقف بينها.",
+      ],
+      [
+        "أين هو اليوم",
+        "وكيلك في مرحلة معاينة خاصة: المنصة مبنية وتعمل في تجربة خاصة، وتقوية الإنتاج جارية. يشغّل وكيلك فرد وليس شركة مسجلة.",
+      ],
+    ],
+    contact: "تواصل",
+    contactBody: "راسلنا أو استخدم صفحة التواصل.",
+    contactLink: "صفحة التواصل",
+  },
+  contact: {
+    kicker: "تواصل معنا",
+    title: "احجز عرضًا أو اسأل سؤالًا.",
+    lead: "أخبرنا بما يجب أن يفعله وكيلك، والقنوات والأنظمة التي يعمل معها، واللغات التي يكتب بها عملاؤك.",
+    prefer: "تفضّل البريد؟ راسلنا على",
+    privacy: "من فضلك لا ترسل كلمات مرور أو مفاتيح API أو وثائق هوية أو محادثات عملاء. نستخدم ما ترسله فقط للرد عليك.",
+    topics: {
+      demo: "حجز عرض",
+      standard: "الباقة القياسية",
+      enterprise: "عرض سعر للمؤسسات",
+      integration: "سؤال عن تكامل",
+      other: "موضوع آخر",
+    },
+    name: "الاسم",
+    email: "بريد العمل",
+    company: "الشركة",
+    optional: "(اختياري)",
+    topic: "الموضوع",
+    message: "الرسالة",
+    submit: "اكتب الرسالة",
+    note: "هذا يفتح تطبيق البريد لديك، ولا يُرسل شيء حتى ترسله من هناك.",
+    errRequired: "اكتب اسمك وبريدك ورسالتك ثم حاول مرة أخرى.",
+    errEmail: "اكتب بريدًا مثل name@example.com.",
+    opened: (email: string) =>
+      `يُفترض أن يفتح تطبيق البريد الآن بهذه الرسالة؛ أرسلها من هناك. إن لم يفتح شيء، راسلنا على ${email}.`,
+    labels: { name: "الاسم", email: "البريد", company: "الشركة" },
+  },
+  legal: {
+    kicker: "القانونية",
+    title: "الشروط والسياسات",
+    lead: "المستندات التي تحكم استخدام وكيلك، وكلها متاحة دون تسجيل دخول.",
+    draft: "مسودة للمراجعة.",
+    draftBody:
+      "هذه السياسة غير سارية بعد، وتُنشر بعد مراجعة المشغّل ومراجع قانوني مؤهل. النص الحالي متاح بالإنجليزية فقط. للاستفسار:",
+    englishOnly: "النص القانوني متاح حاليًا بالإنجليزية.",
+  },
+  notFound: {
+    title: "هذه الصفحة غير موجودة.",
+    lead: "تأكد من العنوان أو عد إلى الصفحة الرئيسية.",
+    home: "الصفحة الرئيسية",
+  },
+};
+
+export const pages: ByLocale<PageCopy> = { en, ar };

@@ -7,7 +7,8 @@
  *   inline-style     style={{ … }} setting colour, spacing or shadow
  *   motion-value     animation numbers (duration: 0.2, ease: [ … ], transition: 200ms …)
  *
- * Token files are exempt: packages/ui/src/tokens.css, theme.css (values) and motion.ts (motion).
+ * Token files are exempt: packages/ui/src/tokens.css, theme.css (values) and motion.ts (motion), and
+ * the marketing site's tokens.css and motion.ts (ADR-076).
  * So are tests (test/, tests/, *.test.*, *.spec.*): they assert the token values and computed
  * colours, and they never ship. Comments are ignored. Run: node tools/lint-rules/tokens-only.ts [root]
  */
@@ -27,7 +28,7 @@ export interface Finding {
 }
 
 /** Folders checked, relative to the repository root. */
-export const SCOPES = ["apps/studio", "packages/ui"];
+export const SCOPES = ["apps/studio", "packages/ui", "apps/marketing"];
 const EXTENSIONS = new Set([".ts", ".tsx", ".css", ".html"]);
 const SKIP_DIRS = new Set(["node_modules", "dist", ".turbo", "coverage", ".shots", ".motion", "test-results"]);
 
@@ -35,6 +36,9 @@ const EXEMPT: Record<string, RuleId[]> = {
   "packages/ui/src/tokens.css": ["raw-colour", "arbitrary-value", "motion-value"],
   "packages/ui/src/theme.css": ["raw-colour", "arbitrary-value"],
   "packages/ui/src/motion.ts": ["motion-value"],
+  // Marketing (ADR-076): its own size tokens and motion values, on top of packages/ui tokens.
+  "apps/marketing/src/styles/tokens.css": ["arbitrary-value"],
+  "apps/marketing/src/motion.ts": ["motion-value"],
 };
 
 interface Rule {

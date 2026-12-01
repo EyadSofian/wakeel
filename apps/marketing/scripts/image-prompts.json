@@ -1,0 +1,80 @@
+[
+  {
+    "id": "concept-build",
+    "size": "1536x1024",
+    "alt": "Clay tiles arranged like a flowchart on a grid.",
+    "prompt": "Modular rounded clay tiles arranged on a pegboard grid like a flowchart, joined by short turquoise and orange connector pieces, one tile being placed by an unseen hand from above out of frame. Art direction: tactile editorial still life of matte clay and paper objects on a seamless studio backdrop. Palette strictly limited to warm orange (#EC4D25), turquoise (#2BCFCE), deep ink (#111A1B) and off-white (#FAFAFA), with soft neutral greys. Soft directional studio light, gentle realistic shadows, shallow depth of field, premium minimal composition with generous negative space, 3:2 landscape. Absolutely no text, letters, numbers, logos, screens, user interfaces, robots or faces."
+  },
+  {
+    "id": "concept-knowledge",
+    "size": "1536x1024",
+    "alt": "Documents connected by threads to a single speech bubble.",
+    "prompt": "A neat stack of off-white paper documents and folders, thin turquoise threads run from a few highlighted pages to a single smooth orange speech-bubble shaped object beside the stack. Art direction: tactile editorial still life of matte clay and paper objects on a seamless studio backdrop. Palette strictly limited to warm orange (#EC4D25), turquoise (#2BCFCE), deep ink (#111A1B) and off-white (#FAFAFA), with soft neutral greys. Soft directional studio light, gentle realistic shadows, shallow depth of field, premium minimal composition with generous negative space, 3:2 landscape. Absolutely no text, letters, numbers, logos, screens, user interfaces, robots or faces."
+  },
+  {
+    "id": "concept-connect",
+    "size": "1536x1024",
+    "alt": "Several blocks plugged into one central hub.",
+    "prompt": "Several rounded clay blocks of different shapes, each a different muted colour, plugged with chunky cables into one central deep-ink hub block; the cables curve gracefully across the frame. Art direction: tactile editorial still life of matte clay and paper objects on a seamless studio backdrop. Palette strictly limited to warm orange (#EC4D25), turquoise (#2BCFCE), deep ink (#111A1B) and off-white (#FAFAFA), with soft neutral greys. Soft directional studio light, gentle realistic shadows, shallow depth of field, premium minimal composition with generous negative space, 3:2 landscape. Absolutely no text, letters, numbers, logos, screens, user interfaces, robots or faces."
+  },
+  {
+    "id": "concept-handoff",
+    "size": "1536x1024",
+    "alt": "A speech bubble crossing a bridge between two platforms.",
+    "prompt": "A small orange clay speech bubble travelling across a narrow paper bridge from a turquoise platform to an off-white platform, as if being handed over; a gentle motion blur on the bubble. Art direction: tactile editorial still life of matte clay and paper objects on a seamless studio backdrop. Palette strictly limited to warm orange (#EC4D25), turquoise (#2BCFCE), deep ink (#111A1B) and off-white (#FAFAFA), with soft neutral greys. Soft directional studio light, gentle realistic shadows, shallow depth of field, premium minimal composition with generous negative space, 3:2 landscape. Absolutely no text, letters, numbers, logos, screens, user interfaces, robots or faces."
+  },
+  {
+    "id": "concept-languages",
+    "size": "1536x1024",
+    "alt": "Two interlocking speech bubbles with abstract strokes.",
+    "prompt": "Two smooth interlocking speech-bubble sculptures, one turquoise and one off-white, each decorated with abstract flowing carved strokes that resemble calligraphy but contain no letters at all. Art direction: tactile editorial still life of matte clay and paper objects on a seamless studio backdrop. Palette strictly limited to warm orange (#EC4D25), turquoise (#2BCFCE), deep ink (#111A1B) and off-white (#FAFAFA), with soft neutral greys. Soft directional studio light, gentle realistic shadows, shallow depth of field, premium minimal composition with generous negative space, 3:2 landscape. Absolutely no text, letters, numbers, logos, screens, user interfaces, robots or faces."
+  },
+  {
+    "id": "concept-observe",
+    "size": "1536x1024",
+    "alt": "A magnifying lens over a timeline of beads.",
+    "prompt": "A chain of clay beads of different sizes on a taut thread, laid out left to right like a timeline, with a large magnifying lens resting over one orange bead. Art direction: tactile editorial still life of matte clay and paper objects on a seamless studio backdrop. Palette strictly limited to warm orange (#EC4D25), turquoise (#2BCFCE), deep ink (#111A1B) and off-white (#FAFAFA), with soft neutral greys. Soft directional studio light, gentle realistic shadows, shallow depth of field, premium minimal composition with generous negative space, 3:2 landscape. Absolutely no text, letters, numbers, logos, screens, user interfaces, robots or faces."
+  },
+  {
+    "id": "concept-security",
+    "size": "1536x1024",
+    "alt": "Nested boxes protecting a small key.",
+    "prompt": "A set of nested rounded clay boxes, each slightly smaller inside the other, the innermost holding a small turquoise key; deep-ink outer box, calm and solid. Art direction: tactile editorial still life of matte clay and paper objects on a seamless studio backdrop. Palette strictly limited to warm orange (#EC4D25), turquoise (#2BCFCE), deep ink (#111A1B) and off-white (#FAFAFA), with soft neutral greys. Soft directional studio light, gentle realistic shadows, shallow depth of field, premium minimal composition with generous negative space, 3:2 landscape. Absolutely no text, letters, numbers, logos, screens, user interfaces, robots or faces."
+  },
+  {
+    "id": "customer-support",
+    "size": "1536x1024",
+    "alt": "A support agent answering customers at a shared office desk.",
+    "prompt": "A support agent in her late twenties wearing a hijab and a headset answers customers on a laptop at a shared desk in a busy Cairo office, coffee mug and sticky notes around, a colleague slightly out of focus behind her. Documentary photograph on 35mm film, natural film grain, available light only, slightly imperfect framing, muted true-to-life colours, real lived-in workplace with ordinary clutter, candid unposed moment, natural skin texture with pores and asymmetry, no retouching look, 3:2 landscape. No readable text, no logos, no brand names, no watermark."
+  },
+  {
+    "id": "sales",
+    "size": "1536x1024",
+    "alt": "A salesperson on a call while checking a laptop.",
+    "prompt": "A salesman in his thirties on a phone call while checking a laptop at a small Riyadh office, sleeve rolled up, notebook open, afternoon light through blinds casting stripes. Documentary photograph on 35mm film, natural film grain, available light only, slightly imperfect framing, muted true-to-life colours, real lived-in workplace with ordinary clutter, candid unposed moment, natural skin texture with pores and asymmetry, no retouching look, 3:2 landscape. No readable text, no logos, no brand names, no watermark."
+  },
+  {
+    "id": "ecommerce",
+    "size": "1536x1024",
+    "alt": "An online-shop owner packing an order next to a laptop.",
+    "prompt": "A small online-shop owner in a crowded stockroom taping a parcel shut while glancing at an order on a laptop balanced on a cardboard box, shelves of folded clothes behind. Documentary photograph on 35mm film, natural film grain, available light only, slightly imperfect framing, muted true-to-life colours, real lived-in workplace with ordinary clutter, candid unposed moment, natural skin texture with pores and asymmetry, no retouching look, 3:2 landscape. No readable text, no logos, no brand names, no watermark."
+  },
+  {
+    "id": "education",
+    "size": "1536x1024",
+    "alt": "A course advisor and a student looking at a laptop.",
+    "prompt": "A course advisor at an Alexandria training centre talks with a student across a desk, both looking at a laptop, a corridor with other students blurred behind. Documentary photograph on 35mm film, natural film grain, available light only, slightly imperfect framing, muted true-to-life colours, real lived-in workplace with ordinary clutter, candid unposed moment, natural skin texture with pores and asymmetry, no retouching look, 3:2 landscape. No readable text, no logos, no brand names, no watermark."
+  },
+  {
+    "id": "enterprise",
+    "size": "1536x1024",
+    "alt": "Colleagues discussing a process at a whiteboard.",
+    "prompt": "Four colleagues from Dubai and Cairo stand around a whiteboard covered in boxes and arrows with no words, mid-discussion, one pointing, laptops on a long table. Documentary photograph on 35mm film, natural film grain, available light only, slightly imperfect framing, muted true-to-life colours, real lived-in workplace with ordinary clutter, candid unposed moment, natural skin texture with pores and asymmetry, no retouching look, 3:2 landscape. No readable text, no logos, no brand names, no watermark."
+  },
+  {
+    "id": "agencies",
+    "size": "1536x1024",
+    "alt": "Two agency colleagues reviewing work on monitors.",
+    "prompt": "Two people at a small Cairo digital studio sit side by side at a long desk reviewing work on two monitors showing only abstract colour blocks, plants and cables around. Documentary photograph on 35mm film, natural film grain, available light only, slightly imperfect framing, muted true-to-life colours, real lived-in workplace with ordinary clutter, candid unposed moment, natural skin texture with pores and asymmetry, no retouching look, 3:2 landscape. No readable text, no logos, no brand names, no watermark."
+  }
+]

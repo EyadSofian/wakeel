@@ -25,3 +25,8 @@ docs/pilot/*/private/
 
 # AI quality gate measurements (pnpm evals:gate, ADR-056)
 .gate/
+
+# Marketing site build and review output
+apps/marketing/dist-ssr
+apps/marketing/tests/.shots
+apps/marketing/test-results

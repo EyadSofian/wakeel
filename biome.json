@@ -16,7 +16,10 @@
       "!**/coverage",
       "!**/dist",
       "!examples/bridge-receiver-node/src/verify.mjs",
-      "!**/__snapshots__"
+      "!**/__snapshots__",
+      "!apps/marketing/public/logos",
+      "!apps/marketing/tests/.shots",
+      "!apps/marketing/test-results"
     ]
   },
   "css": {
@@ -81,6 +84,10 @@
     }
   },
   "overrides": [
+    {
+      "includes": ["apps/marketing/**/*.css"],
+      "linter": { "rules": { "style": { "noDescendingSpecificity": "off" } } }
+    },
     {
       "includes": ["**/*.tsx"],
       "linter": {

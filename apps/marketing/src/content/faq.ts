@@ -1,0 +1,65 @@
+/** FAQ answers. They must agree with commercial.ts, claims.ts and the legal drafts. */
+import { SUPPORT_EMAIL } from "./commercial";
+import type { Faq } from "./platform";
+
+export const generalFaqs: readonly Faq[] = [
+  {
+    q: "What is Wakeelk?",
+    a: "A hosted platform for building, running and debugging conversational AI agents. You design an agent in the Studio, connect it to your inbox or app through the Bridge API, and inspect every turn in its trace. It is in private preview.",
+  },
+  {
+    q: "How is it different from an inbox or helpdesk?",
+    a: "Wakeelk is the agent, not the inbox. Your channels, contacts and human agents stay in the tool you already use, such as Chatwoot. Wakeelk answers, and hands the conversation to your team when a person is needed.",
+  },
+  {
+    q: "Which channels does it support?",
+    a: "Any channel your inbox or provider supports, through the Bridge API. A tested reference adapter connects Chatwoot. Wakeelk does not connect to WhatsApp or other channels directly.",
+  },
+  {
+    q: "Do I need my own model keys?",
+    a: "Yes. You add your own Anthropic or OpenAI keys, and the provider bills you directly for model usage. The Wakeelk plan price does not include model charges.",
+  },
+  {
+    q: "How well does it handle Arabic?",
+    a: "Arabic is engineered in: search normalises Arabic the same way at index and query time, and the retrieval tests include Egyptian, Gulf and mixed Arabic–English text. It is tested, not perfect, so test it on your own content.",
+  },
+  {
+    q: "Can I test before going live?",
+    a: "Yes. The emulator runs your draft beside the canvas and evaluations run test suites before you publish. Test and evaluation traffic is not counted as conversations.",
+  },
+  {
+    q: "What happens when a person needs to take over?",
+    a: "A handoff pauses the bot and sends your system an event with a reason and summary. Your team answers in your inbox, and releasing the handoff resumes the bot.",
+  },
+  {
+    q: "What support do you offer?",
+    a: `Email support at ${SUPPORT_EMAIL}. Support scope for Enterprise is agreed in writing.`,
+  },
+];
+
+export const pricingFaqs: readonly Faq[] = [
+  {
+    q: "What is the difference between monthly and annual billing?",
+    a: "Monthly billing is $600 each month. Annual billing is one payment of $6,840 a year, which is $570 a month and $360 less than twelve monthly payments: a 5% discount.",
+  },
+  {
+    q: "Does the price include model usage?",
+    a: "No. You use your own Anthropic or OpenAI keys and the provider bills you directly. Your inbox, channel and messaging providers also charge you under their own terms.",
+  },
+  {
+    q: "What limits apply?",
+    a: "Limits and included usage are agreed in writing before you buy. We do not offer unlimited plans.",
+  },
+  {
+    q: "Can I buy online?",
+    a: `Not yet. Online checkout is not active while Wakeelk is in private preview. Book a demo or write to ${SUPPORT_EMAIL} and we will send an order form.`,
+  },
+  {
+    q: "How do cancellation and refunds work?",
+    a: "Cancellation and refund terms are set out in the refunds policy and confirmed in your order before you pay.",
+  },
+  {
+    q: "Is Enterprise priced differently?",
+    a: "Enterprise is quoted for each customer, based on capacity, deployment, integration and support requirements.",
+  },
+];
