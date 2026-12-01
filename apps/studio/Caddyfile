@@ -1,6 +1,10 @@
 # Serves the built Studio and forwards /v1 to the api on the same origin, so the session cookie is
 # first-party and the Origin header is the Studio's (task 1.2). API_UPSTREAM is host:port on the
 # private network, for example api.railway.internal:3000.
+#
+# The public site (apps/marketing, ADR-076) shares this domain: its pages are forwarded to
+# SITE_UPSTREAM. The root shows the site to visitors and search engines, and the Studio to anyone
+# who has a session cookie, so signing in still lands in the Studio at "/".
 {
 	admin off
 	auto_https off
@@ -12,6 +16,24 @@
 			# Turn waits stream; do not buffer them.
 			flush_interval -1
 		}
+	}
+
+	# better-auth's session cookie (packages/auth: cookiePrefix "wakeel", secure cookies on).
+	@signedInRoot {
+		path /
+		header_regexp Cookie (^|;\s*)(__Secure-)?wakeel\.session_token=
+	}
+	handle @signedInRoot {
+		root * /srv
+		rewrite * /index.html
+		file_server
+	}
+
+	# Site routes; none of them is a Studio route (apps/studio/src/router.tsx).
+	@site path / /ar /ar/* /about /about/* /contact /contact/* /integrations /integrations/* /legal /legal/* /platform /platform/* /pricing /pricing/* /product /product/* /security /security/* /solutions /solutions/* /logos/* /photos/* /site-assets/* /robots.txt /sitemap.xml
+	handle @site {
+		encode zstd gzip
+		reverse_proxy {$SITE_UPSTREAM:wakeelk-site.railway.internal:8080}
 	}
 
 	handle {

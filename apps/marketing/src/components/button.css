@@ -1,0 +1,103 @@
+.mk-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--mk-control);
+  max-width: 100%;
+  padding: var(--space-4) var(--space-7);
+  border: 0;
+  background: none;
+  color: var(--text-primary);
+  font-size: var(--font-size-content);
+  line-height: var(--line-height-content);
+  font-weight: var(--type-weight-medium);
+  text-decoration: none;
+  text-align: center;
+  cursor: pointer;
+  isolation: isolate;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mk-btn--large {
+  min-height: var(--mk-control-large);
+  padding-inline: var(--space-9);
+  font-size: var(--mk-text-body);
+}
+
+.mk-btn__bg {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: var(--radius-sm);
+  transition: background-color var(--duration-instant) var(--ease-out);
+}
+
+.mk-btn--primary {
+  color: var(--text-on-accent);
+}
+
+.mk-btn--primary .mk-btn__bg {
+  background: var(--accent);
+}
+
+.mk-btn--primary:hover .mk-btn__bg {
+  background: var(--accent-hover);
+}
+
+.mk-btn--secondary .mk-btn__bg {
+  background: var(--bg-surface);
+  border: var(--mk-hairline) solid var(--border-strong);
+}
+
+.mk-btn--secondary:hover .mk-btn__bg {
+  background: var(--bg-subtle);
+}
+
+.mk-btn--ink {
+  color: var(--brand-off-white);
+}
+
+.mk-btn--ink .mk-btn__bg {
+  background: var(--neutral-950);
+}
+
+.mk-btn--ink:hover .mk-btn__bg {
+  background: var(--neutral-800);
+}
+
+/* The window shows one label; the stack holds the label and its copy, one above the other. */
+.mk-btn__window {
+  display: block;
+  overflow: hidden;
+  max-width: 100%;
+}
+
+.mk-btn__stack {
+  position: relative;
+  display: block;
+}
+
+.mk-btn__label--copy {
+  position: absolute;
+  top: 100%;
+  inset-inline: 0;
+}
+
+.mk-btn__label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  overflow-wrap: break-word;
+}
+
+.mk-btn__label svg {
+  flex: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mk-btn__bg {
+    transition: none;
+  }
+}

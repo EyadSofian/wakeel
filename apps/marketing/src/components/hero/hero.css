@@ -1,0 +1,246 @@
+/*
+ * Full-bleed hero (owner review 2026-12-01): the whole first screen is the stage. Bold, colour-blocked
+ * phrases fill the screen; the brand mark hangs from the top edge on a rope; the H1 and calls to
+ * action sit in a bar at the bottom. The colour blocks are an owner-approved exception to the
+ * Studio's quiet-chrome rules, scoped to this section (ADR-076).
+ */
+.mk-hero {
+  position: relative;
+  isolation: isolate;
+  height: calc(100svh - var(--mk-header));
+  min-height: 600px;
+  max-height: 1000px;
+  /* The swinging mark may pass the edge; it must never widen the page. */
+  overflow: clip;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.mk-stage {
+  position: absolute;
+  inset: 0;
+}
+
+.mk-stage__layer {
+  position: absolute;
+  inset: 0;
+  background: var(--mk-stage-bg);
+  color: var(--mk-stage-fg);
+}
+
+.mk-stage__layer[data-tone="orange"] {
+  --mk-stage-bg: var(--brand-orange);
+  --mk-stage-fg: var(--neutral-950);
+  --mk-stage-accent: var(--brand-off-white);
+}
+
+.mk-stage__layer[data-tone="ink"] {
+  --mk-stage-bg: var(--neutral-950);
+  --mk-stage-fg: var(--brand-off-white);
+  --mk-stage-accent: var(--brand-turquoise);
+}
+
+.mk-stage__layer[data-tone="turquoise"] {
+  --mk-stage-bg: var(--brand-turquoise);
+  --mk-stage-fg: var(--neutral-950);
+  --mk-stage-accent: var(--brand-off-white);
+}
+
+.mk-stage__layer[data-tone="paper"] {
+  --mk-stage-bg: var(--brand-off-white);
+  --mk-stage-fg: var(--neutral-950);
+  --mk-stage-accent: var(--brand-orange);
+}
+
+.mk-stage__layer[data-role="off"] {
+  visibility: hidden;
+}
+
+.mk-stage__layer[data-role="next"] {
+  z-index: 1;
+  clip-path: polygon(0px 0px, 0px 0px, 0px 0px);
+}
+
+/* Sized to its text, so the script measures exactly what the rope must clear. */
+.mk-stage__phrase {
+  position: absolute;
+  top: 42%;
+  left: 50%;
+  width: max-content;
+  max-width: min(64%, 1000px);
+  transform: translate(-50%, -50%);
+  font-size: var(--mk-stage-phrase);
+  line-height: 0.94;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: -0.025em;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.mk-stage__accent {
+  color: var(--mk-stage-accent);
+}
+
+/* The anchor is above the hero; the pin is only a fallback marker and stays hidden. */
+.mk-stage__pin {
+  display: none;
+  position: absolute;
+  top: calc(-1 * var(--mk-pin) / 2);
+  left: 50%;
+  z-index: 3;
+  width: var(--mk-pin);
+  height: var(--mk-pin);
+  border-radius: var(--radius-full);
+  background: var(--neutral-950);
+  transform: translateX(-50%);
+}
+
+.mk-stage__rope {
+  position: absolute;
+  top: calc(-1 * var(--mk-anchor-offset));
+  left: 50%;
+  z-index: 3;
+  width: 0;
+  height: calc(var(--mk-anchor-offset) + var(--mk-rope-length));
+  transform-origin: 50% 0;
+  pointer-events: none;
+}
+
+/* Dark rope with a light edge, so it reads on every background. */
+.mk-stage__line {
+  position: absolute;
+  top: 0;
+  left: calc(-1 * var(--mk-rope) / 2);
+  width: var(--mk-rope);
+  height: calc(100% - var(--mk-bob) / 2);
+  border-radius: var(--radius-full);
+  background: var(--neutral-950);
+}
+
+/* A small floating disc that rests below the phrase, so it only crosses the words while it swings. */
+.mk-stage__bob {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: var(--mk-bob);
+  height: var(--mk-bob);
+  padding: var(--mk-bob-pad);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--neutral-white);
+  box-shadow: var(--shadow-drag);
+  transform: translate(-50%, -50%);
+  touch-action: none;
+  pointer-events: auto;
+}
+
+.mk-stage[data-ready] .mk-stage__bob {
+  cursor: grab;
+}
+
+.mk-stage[data-dragging] .mk-stage__bob {
+  cursor: grabbing;
+}
+
+.mk-stage__bob img {
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+}
+
+.mk-stage__bob:focus-visible {
+  outline: 3px solid var(--neutral-950);
+  outline-offset: 3px;
+  border-radius: var(--radius-full);
+}
+
+/* Bottom bar: the page's H1, its description and the calls to action. */
+.mk-hero__dock-wrap {
+  position: absolute;
+  inset-inline: 0;
+  bottom: var(--space-8);
+  z-index: 4;
+  pointer-events: none;
+}
+
+.mk-hero__dock {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-6) var(--space-10);
+  align-items: center;
+  padding: var(--space-8) var(--space-9);
+  border: var(--mk-hairline) solid var(--neutral-600);
+  border-radius: var(--radius-xl);
+  background: var(--neutral-950);
+  color: var(--brand-off-white);
+  box-shadow: var(--shadow-modal);
+  pointer-events: auto;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.mk-hero__title {
+  font-size: var(--mk-hero-title);
+  line-height: 1.2;
+  font-weight: var(--type-weight-semibold);
+  text-wrap: balance;
+}
+
+.mk-hero__lead {
+  margin-top: var(--space-3);
+  color: var(--neutral-300);
+  font-size: var(--font-size-content);
+  line-height: var(--line-height-content);
+  max-width: 64ch;
+}
+
+.mk-hero__ctas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+@media (max-width: 1023px) {
+  .mk-hero__dock {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 559px) {
+  .mk-stage__phrase {
+    top: 34%;
+    max-width: 84%;
+  }
+
+  .mk-hero__dock-wrap {
+    bottom: var(--space-6);
+  }
+
+  .mk-hero__dock {
+    padding: var(--space-7);
+  }
+
+  .mk-hero__lead {
+    display: none;
+  }
+
+  .mk-hero__ctas .mk-btn {
+    flex: 1 1 auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mk-stage__bob {
+    cursor: default;
+  }
+}
+
+/* Arabic phrases: no tracking, taller lines for the script's ascenders and descenders. */
+[dir="rtl"] .mk-stage__phrase {
+  letter-spacing: 0;
+  line-height: 1.22;
+  text-transform: none;
+}

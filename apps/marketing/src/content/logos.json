@@ -1,0 +1,530 @@
+[
+  {
+    "id": "chatwoot",
+    "file": "/logos/chatwoot.svg",
+    "source": "simple-icons 16.39.0",
+    "sourceUrl": "https://github.com/simple-icons/simple-icons/blob/16.39.0/icons/chatwoot.svg",
+    "licence": "CC0-1.0 (icon data); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "respond-io",
+    "file": "/logos/respond-io.svg",
+    "source": "respond.io official site asset",
+    "sourceUrl": "https://assets.respond.io/favicon/favicon.svg",
+    "licence": "Official asset; trademark of respond.io",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "zendesk",
+    "file": "/logos/zendesk.svg",
+    "source": "simple-icons 16.39.0",
+    "sourceUrl": "https://github.com/simple-icons/simple-icons/blob/16.39.0/icons/zendesk.svg",
+    "licence": "CC0-1.0 (icon data); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "intercom",
+    "file": "/logos/intercom.svg",
+    "source": "simple-icons 16.39.0",
+    "sourceUrl": "https://github.com/simple-icons/simple-icons/blob/16.39.0/icons/intercom.svg",
+    "licence": "CC0-1.0 (icon data); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "front",
+    "file": "/logos/front.svg",
+    "source": "svgl",
+    "sourceUrl": "https://github.com/pheralb/svgl/blob/main/static/library/front.svg",
+    "licence": "MIT (collection); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "help-scout",
+    "file": "/logos/help-scout.svg",
+    "source": "simple-icons 16.39.0",
+    "sourceUrl": "https://github.com/simple-icons/simple-icons/blob/16.39.0/icons/helpscout.svg",
+    "licence": "CC0-1.0 (icon data); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "whatsapp",
+    "file": "/logos/whatsapp.svg",
+    "source": "simple-icons 16.39.0",
+    "sourceUrl": "https://github.com/simple-icons/simple-icons/blob/16.39.0/icons/whatsapp.svg",
+    "licence": "CC0-1.0 (icon data); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "messenger",
+    "file": "/logos/messenger.svg",
+    "source": "simple-icons 16.39.0",
+    "sourceUrl": "https://github.com/simple-icons/simple-icons/blob/16.39.0/icons/messenger.svg",
+    "licence": "CC0-1.0 (icon data); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "instagram",
+    "file": "/logos/instagram.svg",
+    "source": "simple-icons 16.39.0",
+    "sourceUrl": "https://github.com/simple-icons/simple-icons/blob/16.39.0/icons/instagram.svg",
+    "licence": "CC0-1.0 (icon data); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "facebook",
+    "file": "/logos/facebook.svg",
+    "source": "simple-icons 16.39.0",
+    "sourceUrl": "https://github.com/simple-icons/simple-icons/blob/16.39.0/icons/facebook.svg",
+    "licence": "CC0-1.0 (icon data); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "meta",
+    "file": "/logos/meta.svg",
+    "source": "simple-icons 16.39.0",
+    "sourceUrl": "https://github.com/simple-icons/simple-icons/blob/16.39.0/icons/meta.svg",
+    "licence": "CC0-1.0 (icon data); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "telegram",
+    "file": "/logos/telegram.svg",
+    "source": "simple-icons 16.39.0",
+    "sourceUrl": "https://github.com/simple-icons/simple-icons/blob/16.39.0/icons/telegram.svg",
+    "licence": "CC0-1.0 (icon data); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "slack",
+    "file": "/logos/slack.svg",
+    "source": "svgl",
+    "sourceUrl": "https://github.com/pheralb/svgl/blob/main/static/library/slack.svg",
+    "licence": "MIT (collection); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "microsoft-teams",
+    "file": "/logos/microsoft-teams.svg",
+    "source": "svgl",
+    "sourceUrl": "https://github.com/pheralb/svgl/blob/main/static/library/microsoft-teams.svg",
+    "licence": "MIT (collection); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "discord",
+    "file": "/logos/discord.svg",
+    "source": "simple-icons 16.39.0",
+    "sourceUrl": "https://github.com/simple-icons/simple-icons/blob/16.39.0/icons/discord.svg",
+    "licence": "CC0-1.0 (icon data); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "line",
+    "file": "/logos/line.svg",
+    "source": "simple-icons 16.39.0",
+    "sourceUrl": "https://github.com/simple-icons/simple-icons/blob/16.39.0/icons/line.svg",
+    "licence": "CC0-1.0 (icon data); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "viber",
+    "file": "/logos/viber.svg",
+    "source": "simple-icons 16.39.0",
+    "sourceUrl": "https://github.com/simple-icons/simple-icons/blob/16.39.0/icons/viber.svg",
+    "licence": "CC0-1.0 (icon data); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "twilio",
+    "file": "/logos/twilio.svg",
+    "source": "svgl",
+    "sourceUrl": "https://github.com/pheralb/svgl/blob/main/static/library/twilio.svg",
+    "licence": "MIT (collection); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "youtube",
+    "file": "/logos/youtube.svg",
+    "source": "simple-icons 16.39.0",
+    "sourceUrl": "https://github.com/simple-icons/simple-icons/blob/16.39.0/icons/youtube.svg",
+    "licence": "CC0-1.0 (icon data); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "gmail",
+    "file": "/logos/gmail.svg",
+    "source": "simple-icons 16.39.0",
+    "sourceUrl": "https://github.com/simple-icons/simple-icons/blob/16.39.0/icons/gmail.svg",
+    "licence": "CC0-1.0 (icon data); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "n8n",
+    "file": "/logos/n8n.svg",
+    "source": "simple-icons 16.39.0",
+    "sourceUrl": "https://github.com/simple-icons/simple-icons/blob/16.39.0/icons/n8n.svg",
+    "licence": "CC0-1.0 (icon data); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "make",
+    "file": "/logos/make.svg",
+    "source": "simple-icons 16.39.0",
+    "sourceUrl": "https://github.com/simple-icons/simple-icons/blob/16.39.0/icons/make.svg",
+    "licence": "CC0-1.0 (icon data); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "zapier",
+    "file": "/logos/zapier.svg",
+    "source": "simple-icons 16.39.0",
+    "sourceUrl": "https://github.com/simple-icons/simple-icons/blob/16.39.0/icons/zapier.svg",
+    "licence": "CC0-1.0 (icon data); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "odoo",
+    "file": "/logos/odoo.svg",
+    "source": "simple-icons 16.39.0",
+    "sourceUrl": "https://github.com/simple-icons/simple-icons/blob/16.39.0/icons/odoo.svg",
+    "licence": "CC0-1.0 (icon data); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "salesforce",
+    "file": "/logos/salesforce.svg",
+    "source": "svgl",
+    "sourceUrl": "https://github.com/pheralb/svgl/blob/main/static/library/salesforce.svg",
+    "licence": "MIT (collection); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "hubspot",
+    "file": "/logos/hubspot.svg",
+    "source": "simple-icons 16.39.0",
+    "sourceUrl": "https://github.com/simple-icons/simple-icons/blob/16.39.0/icons/hubspot.svg",
+    "licence": "CC0-1.0 (icon data); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "zoho-crm",
+    "file": "/logos/zoho-crm.svg",
+    "source": "simple-icons 16.39.0",
+    "sourceUrl": "https://github.com/simple-icons/simple-icons/blob/16.39.0/icons/zoho.svg",
+    "licence": "CC0-1.0 (icon data); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "microsoft-dynamics",
+    "file": "/logos/microsoft-dynamics.svg",
+    "source": "@lobehub/icons-static-svg 1.107.0",
+    "sourceUrl": "https://github.com/lobehub/lobe-icons/blob/master/packages/static-svg/icons/microsoft-color.svg",
+    "licence": "MIT (icon set); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "erpnext",
+    "file": "/logos/erpnext.svg",
+    "source": "simple-icons 16.39.0",
+    "sourceUrl": "https://github.com/simple-icons/simple-icons/blob/16.39.0/icons/erpnext.svg",
+    "licence": "CC0-1.0 (icon data); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "attio",
+    "file": "/logos/attio.svg",
+    "source": "svgl",
+    "sourceUrl": "https://github.com/pheralb/svgl/blob/main/static/library/attio-light.svg",
+    "licence": "MIT (collection); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "shopify",
+    "file": "/logos/shopify.svg",
+    "source": "simple-icons 16.39.0",
+    "sourceUrl": "https://github.com/simple-icons/simple-icons/blob/16.39.0/icons/shopify.svg",
+    "licence": "CC0-1.0 (icon data); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "woocommerce",
+    "file": "/logos/woocommerce.svg",
+    "source": "simple-icons 16.39.0",
+    "sourceUrl": "https://github.com/simple-icons/simple-icons/blob/16.39.0/icons/woocommerce.svg",
+    "licence": "CC0-1.0 (icon data); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "bigcommerce",
+    "file": "/logos/bigcommerce.svg",
+    "source": "simple-icons 16.39.0",
+    "sourceUrl": "https://github.com/simple-icons/simple-icons/blob/16.39.0/icons/bigcommerce.svg",
+    "licence": "CC0-1.0 (icon data); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "salla",
+    "file": "/logos/salla.svg",
+    "source": "simple-icons 16.39.0",
+    "sourceUrl": "https://github.com/simple-icons/simple-icons/blob/16.39.0/icons/salla.svg",
+    "licence": "CC0-1.0 (icon data); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "google-sheets",
+    "file": "/logos/google-sheets.svg",
+    "source": "simple-icons 16.39.0",
+    "sourceUrl": "https://github.com/simple-icons/simple-icons/blob/16.39.0/icons/googlesheets.svg",
+    "licence": "CC0-1.0 (icon data); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "google-drive",
+    "file": "/logos/google-drive.svg",
+    "source": "simple-icons 16.39.0",
+    "sourceUrl": "https://github.com/simple-icons/simple-icons/blob/16.39.0/icons/googledrive.svg",
+    "licence": "CC0-1.0 (icon data); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "google-calendar",
+    "file": "/logos/google-calendar.svg",
+    "source": "simple-icons 16.39.0",
+    "sourceUrl": "https://github.com/simple-icons/simple-icons/blob/16.39.0/icons/googlecalendar.svg",
+    "licence": "CC0-1.0 (icon data); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "google-workspace",
+    "file": "/logos/google-workspace.svg",
+    "source": "simple-icons 16.39.0",
+    "sourceUrl": "https://github.com/simple-icons/simple-icons/blob/16.39.0/icons/google.svg",
+    "licence": "CC0-1.0 (icon data); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "airtable",
+    "file": "/logos/airtable.svg",
+    "source": "simple-icons 16.39.0",
+    "sourceUrl": "https://github.com/simple-icons/simple-icons/blob/16.39.0/icons/airtable.svg",
+    "licence": "CC0-1.0 (icon data); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "notion",
+    "file": "/logos/notion.svg",
+    "source": "simple-icons 16.39.0",
+    "sourceUrl": "https://github.com/simple-icons/simple-icons/blob/16.39.0/icons/notion.svg",
+    "licence": "CC0-1.0 (icon data); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "microsoft-excel",
+    "file": "/logos/microsoft-excel.svg",
+    "source": "svgl",
+    "sourceUrl": "https://github.com/pheralb/svgl/blob/main/static/library/microsoft-excel.svg",
+    "licence": "MIT (collection); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "sharepoint",
+    "file": "/logos/sharepoint.svg",
+    "source": "svgl",
+    "sourceUrl": "https://github.com/pheralb/svgl/blob/main/static/library/microsoft-sharepoint.svg",
+    "licence": "MIT (collection); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "openai",
+    "file": "/logos/openai.svg",
+    "source": "@lobehub/icons-static-svg 1.107.0",
+    "sourceUrl": "https://github.com/lobehub/lobe-icons/blob/master/packages/static-svg/icons/openai.svg",
+    "licence": "MIT (icon set); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "anthropic",
+    "file": "/logos/anthropic.svg",
+    "source": "@lobehub/icons-static-svg 1.107.0",
+    "sourceUrl": "https://github.com/lobehub/lobe-icons/blob/master/packages/static-svg/icons/anthropic.svg",
+    "licence": "MIT (icon set); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "google-gemini",
+    "file": "/logos/google-gemini.svg",
+    "source": "@lobehub/icons-static-svg 1.107.0",
+    "sourceUrl": "https://github.com/lobehub/lobe-icons/blob/master/packages/static-svg/icons/gemini-color.svg",
+    "licence": "MIT (icon set); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "mistral",
+    "file": "/logos/mistral.svg",
+    "source": "@lobehub/icons-static-svg 1.107.0",
+    "sourceUrl": "https://github.com/lobehub/lobe-icons/blob/master/packages/static-svg/icons/mistral-color.svg",
+    "licence": "MIT (icon set); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "deepseek",
+    "file": "/logos/deepseek.svg",
+    "source": "@lobehub/icons-static-svg 1.107.0",
+    "sourceUrl": "https://github.com/lobehub/lobe-icons/blob/master/packages/static-svg/icons/deepseek-color.svg",
+    "licence": "MIT (icon set); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "xai",
+    "file": "/logos/xai.svg",
+    "source": "@lobehub/icons-static-svg 1.107.0",
+    "sourceUrl": "https://github.com/lobehub/lobe-icons/blob/master/packages/static-svg/icons/xai.svg",
+    "licence": "MIT (icon set); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "meta-llama",
+    "file": "/logos/meta-llama.svg",
+    "source": "@lobehub/icons-static-svg 1.107.0",
+    "sourceUrl": "https://github.com/lobehub/lobe-icons/blob/master/packages/static-svg/icons/meta-color.svg",
+    "licence": "MIT (icon set); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "cohere",
+    "file": "/logos/cohere.svg",
+    "source": "@lobehub/icons-static-svg 1.107.0",
+    "sourceUrl": "https://github.com/lobehub/lobe-icons/blob/master/packages/static-svg/icons/cohere-color.svg",
+    "licence": "MIT (icon set); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "groq",
+    "file": "/logos/groq.svg",
+    "source": "@lobehub/icons-static-svg 1.107.0",
+    "sourceUrl": "https://github.com/lobehub/lobe-icons/blob/master/packages/static-svg/icons/groq.svg",
+    "licence": "MIT (icon set); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "openrouter",
+    "file": "/logos/openrouter.svg",
+    "source": "@lobehub/icons-static-svg 1.107.0",
+    "sourceUrl": "https://github.com/lobehub/lobe-icons/blob/master/packages/static-svg/icons/openrouter.svg",
+    "licence": "MIT (icon set); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "perplexity",
+    "file": "/logos/perplexity.svg",
+    "source": "@lobehub/icons-static-svg 1.107.0",
+    "sourceUrl": "https://github.com/lobehub/lobe-icons/blob/master/packages/static-svg/icons/perplexity-color.svg",
+    "licence": "MIT (icon set); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "azure-openai",
+    "file": "/logos/azure-openai.svg",
+    "source": "@lobehub/icons-static-svg 1.107.0",
+    "sourceUrl": "https://github.com/lobehub/lobe-icons/blob/master/packages/static-svg/icons/azure-color.svg",
+    "licence": "MIT (icon set); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "ollama",
+    "file": "/logos/ollama.svg",
+    "source": "@lobehub/icons-static-svg 1.107.0",
+    "sourceUrl": "https://github.com/lobehub/lobe-icons/blob/master/packages/static-svg/icons/ollama.svg",
+    "licence": "MIT (icon set); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "together",
+    "file": "/logos/together.svg",
+    "source": "@lobehub/icons-static-svg 1.107.0",
+    "sourceUrl": "https://github.com/lobehub/lobe-icons/blob/master/packages/static-svg/icons/together-color.svg",
+    "licence": "MIT (icon set); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "huggingface",
+    "file": "/logos/huggingface.svg",
+    "source": "@lobehub/icons-static-svg 1.107.0",
+    "sourceUrl": "https://github.com/lobehub/lobe-icons/blob/master/packages/static-svg/icons/huggingface-color.svg",
+    "licence": "MIT (icon set); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "calendly",
+    "file": "/logos/calendly.svg",
+    "source": "simple-icons 16.39.0",
+    "sourceUrl": "https://github.com/simple-icons/simple-icons/blob/16.39.0/icons/calendly.svg",
+    "licence": "CC0-1.0 (icon data); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "cal-com",
+    "file": "/logos/cal-com.svg",
+    "source": "simple-icons 16.39.0",
+    "sourceUrl": "https://github.com/simple-icons/simple-icons/blob/16.39.0/icons/caldotcom.svg",
+    "licence": "CC0-1.0 (icon data); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "stripe",
+    "file": "/logos/stripe.svg",
+    "source": "simple-icons 16.39.0",
+    "sourceUrl": "https://github.com/simple-icons/simple-icons/blob/16.39.0/icons/stripe.svg",
+    "licence": "CC0-1.0 (icon data); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "resend",
+    "file": "/logos/resend.svg",
+    "source": "simple-icons 16.39.0",
+    "sourceUrl": "https://github.com/simple-icons/simple-icons/blob/16.39.0/icons/resend.svg",
+    "licence": "CC0-1.0 (icon data); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "jira",
+    "file": "/logos/jira.svg",
+    "source": "simple-icons 16.39.0",
+    "sourceUrl": "https://github.com/simple-icons/simple-icons/blob/16.39.0/icons/jira.svg",
+    "licence": "CC0-1.0 (icon data); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "linear",
+    "file": "/logos/linear.svg",
+    "source": "simple-icons 16.39.0",
+    "sourceUrl": "https://github.com/simple-icons/simple-icons/blob/16.39.0/icons/linear.svg",
+    "licence": "CC0-1.0 (icon data); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "github",
+    "file": "/logos/github.svg",
+    "source": "simple-icons 16.39.0",
+    "sourceUrl": "https://github.com/simple-icons/simple-icons/blob/16.39.0/icons/github.svg",
+    "licence": "CC0-1.0 (icon data); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "asana",
+    "file": "/logos/asana.svg",
+    "source": "simple-icons 16.39.0",
+    "sourceUrl": "https://github.com/simple-icons/simple-icons/blob/16.39.0/icons/asana.svg",
+    "licence": "CC0-1.0 (icon data); trademark of its owner",
+    "retrieved": "2026-12-01"
+  },
+  {
+    "id": "clickup",
+    "file": "/logos/clickup.svg",
+    "source": "simple-icons 16.39.0",
+    "sourceUrl": "https://github.com/simple-icons/simple-icons/blob/16.39.0/icons/clickup.svg",
+    "licence": "CC0-1.0 (icon data); trademark of its owner",
+    "retrieved": "2026-12-01"
+  }
+]
