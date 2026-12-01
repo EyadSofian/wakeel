@@ -18,6 +18,7 @@ import { type KnowledgeDeps, knowledgeRoutes } from "./routes/knowledge";
 import { memberRoutes } from "./routes/members";
 import { modelRoutes } from "./routes/models";
 import { portableRoutes } from "./routes/portable";
+import { type PublicContactDeps, publicContactRoutes } from "./routes/public-contact";
 import { tableRowRoutes } from "./routes/table-rows";
 import { tableRoutes } from "./routes/tables";
 import { traceRoutes } from "./routes/traces";
@@ -61,6 +62,8 @@ export interface AppOptions {
   studio?: Omit<StudioDeps, "now"> & { now?: () => Date };
   /** The Bridge API (task 4.5); mounted for roles bridge and all. */
   bridge?: Omit<BridgeDeps, "now"> & { now?: () => Date };
+  /** The public site's contact form (POST /v1/public/contact); mounted for roles studio and all. */
+  publicContact?: PublicContactDeps;
   /** Fastify `trustProxy`: which proxies may set X-Forwarded-For. Off by default. */
   trustProxy?: boolean | string | string[];
 }
@@ -143,6 +146,10 @@ export function buildApp(options: AppOptions) {
   // Bridge API under /v1/bridge (roles bridge, all).
   app.decorate("role", options.role);
   app.get("/metrics", (_request, reply) => reply.type(METRICS_CONTENT_TYPE).send(renderMetrics()));
+
+  if (options.publicContact && options.role !== "bridge") {
+    void app.register(publicContactRoutes, options.publicContact);
+  }
 
   if (options.studio && options.role !== "bridge") {
     const deps: StudioDeps = { ...options.studio, now: options.studio.now ?? (() => new Date()) };

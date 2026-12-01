@@ -16,6 +16,8 @@ export interface EmailMessage {
   html: string;
   /** Always sent alongside the HTML: some clients refuse HTML, and spam filters expect both. */
   text: string;
+  /** Where a reply should go, when it is not the transport's default. Used by the contact form. */
+  replyTo?: string;
 }
 
 export interface EmailTransport {
@@ -106,7 +108,9 @@ export function resendEmail(options: ResendOptions): EmailService {
               subject: message.subject,
               html: message.html,
               text: message.text,
-              ...(options.replyTo === undefined ? {} : { reply_to: options.replyTo }),
+              ...((message.replyTo ?? options.replyTo) === undefined
+                ? {}
+                : { reply_to: message.replyTo ?? options.replyTo }),
             }),
           });
         } catch {
