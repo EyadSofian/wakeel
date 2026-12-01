@@ -30,9 +30,10 @@ Arithmetic (unit-tested in `apps/marketing/src/content/pricing.test.ts`): 600 ×
 | C4 | Hard caps and non-billable test usage as commercial promises. | Test traffic exclusion is described as product behaviour (implemented). Hard caps are not mentioned (not on `main`). |
 | C5 | Support scope and response times. | "Email support at contact@wakeelk.org." No response-time promise. |
 | ~~C6~~ | ~~Billing provider and merchant of record.~~ **Answered 2026-12-01: Paddle,** as merchant of record. Named in the terms and the refunds policy. | Still no checkout: every pricing CTA goes to `/contact` until C1 and C7 are decided and ADR-077 is approved. |
-| **C7** | **Refund window and cancellation mechanics.** Paddle requires a stated refund policy; "confirmed in your order" does not satisfy it. Set `legalTerms.refundWindowDays` and `legalTerms.cancellationTakesEffect`. | The refunds policy states how to ask, and omits the window sentence entirely rather than inventing days. A unit test fails if a window ever appears while unset. |
+| ~~C7~~ | ~~Refund windows, cancellation mechanics~~ — **answered 2026-12-01: 14 days from the charge; cancellation at the end of the paid period, no further renewal charged.** The policy also lists the only grounds for refusing a refund, and says no other ground will be used. Renewal reminders are still not promised (see C12). | Published in the refunds policy, as a draft until approval. |
 | **C8** | **Legal operator identity.** Entity and country answered 2026-12-01: **individual / sole trader, Egypt.** The **legal name is still missing** and is the blocker for Paddle's domain review, which requires the sole proprietor's name in the Terms. Set `legalIdentity.operatorLegalName`. | Policy pages carry the draft notice and stay `noindex`; `legalIsEffective()` is false. |
 | C9 | Trial or pilot offer. | None shown. |
+| C12 | **New.** Renewal reminders before an annual charge: send them, and how long before. | Not mentioned in any policy. |
 | C10 | Arabic site. | English only. |
 
 ## Enterprise differentiation (copy uses only these, all "to discuss")
@@ -48,6 +49,10 @@ Custom capacity and deployment requirements, onboarding and support scope, integ
 | Official contact | contact@wakeelk.org |
 | Transactional email | accounts@notify.wakeelk.org, via Resend |
 | Billing provider and merchant of record | Paddle (answers C6) |
+| Refund window | 14 days from the charge (answers C7, L5) |
+| Cancellation | End of the current paid period; no further renewal charged (answers C7, L5) |
+| Customers | Business and professional only, not consumers (answers L9) |
+| Data deletion | Proposed as 30 days after termination, **subject to technical verification**. The verification found that no workspace or account deletion path exists, so nothing is triggered by a termination. Published instead as deletion **within 30 days of a written request**. See `docs/marketing/data-deletion-audit.md` for the audit and for the four pieces of work that would make the original promise true. |
 
 Pricing unchanged: Standard $600/month, Enterprise custom quotation.
 

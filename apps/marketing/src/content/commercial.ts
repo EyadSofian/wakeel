@@ -105,18 +105,53 @@ export const TRANSACTIONAL_EMAIL = "accounts@notify.wakeelk.org";
 
 /**
  * The commercial terms the policies state as promises. Each is a number or a mechanic a customer
- * could hold us to, so each is the owner's to set and `null` until then. The refunds policy renders
- * a sentence only for the ones that are set, which is why an unset value cannot become a promise.
+ * could hold us to. The refunds and privacy sections are assembled from these, so a `null` produces
+ * no sentence at all rather than a vague one — an unset value cannot become a promise.
+ *
+ * Approved by the owner on 2026-12-01: the refund window, when cancellation takes effect, and
+ * business-only sale. Deletion is deliberately **not** the shape the owner proposed; see
+ * `dataDeletion` below and docs/marketing/data-deletion-audit.md for why.
  */
 export const legalTerms = {
-  /** L5 — **OWNER REQUIRED.** Days after a charge within which a refund is given. */
-  refundWindowDays: null as number | null,
-  /** L5 — **OWNER REQUIRED.** Whether cancelling ends access at the period's end or at once. */
-  cancellationTakesEffect: null as "end_of_period" | "immediately" | null,
-  /** L9 — **OWNER REQUIRED.** Selling to consumers brings statutory rights that change this text. */
-  sellsToConsumers: null as boolean | null,
-  /** L8 — **OWNER REQUIRED.** Days after a subscription ends before content is deleted. */
-  contentDeletedAfterDays: null as number | null,
+  /** L5 — approved 2026-12-01: 14 days from the charge. */
+  refundWindowDays: 14 as number | null,
+  /** L5 — approved 2026-12-01: cancelling stops the next renewal; paid access runs out the period. */
+  cancellationTakesEffect: "end_of_period" as "end_of_period" | "immediately" | null,
+  /** L9 — approved 2026-12-01: business and professional customers only. */
+  sellsToConsumers: false as boolean | null,
+} as const;
+
+/**
+ * What deletion the platform can actually carry out, audited against the code on 2026-12-01
+ * (docs/marketing/data-deletion-audit.md). The owner approved "30 days after account termination,
+ * subject to technical verification". That verification did not pass as stated, so the promise is
+ * reshaped rather than published as proposed:
+ *
+ *  - There is **no workspace or account deletion path at all** — no `DELETE /v1/workspaces/:id` and
+ *    no account closure route. Nothing can be promised to happen *automatically on termination*,
+ *    because a termination triggers nothing.
+ *  - `PLAN_DEFAULTS.conversationRetentionDays` is 90 and is referenced nowhere in the tree, so
+ *    conversations and messages are never deleted on a timer.
+ *  - Trace spans and their object-store payloads **are** deleted, 30 days by default, by an hourly
+ *    worker (`apps/worker/src/turn/trace-retention.ts`). That one is real and verified.
+ *  - Object keys are workspace-prefixed (`ws/<id>/files/...`, `traces/<id>/...`), so an operator can
+ *    remove a workspace's stored files by prefix. Deletion **on request** is therefore genuinely
+ *    deliverable by hand, which is what the policy now says.
+ *  - The Postgres volume has no scheduled backup (docs/runbooks/deploy-railway.md §3). One manual
+ *    snapshot from the auth release exists and would still hold data until it is removed, so the
+ *    policy allows for backup copies rather than claiming none exist.
+ */
+export const dataDeletion = {
+  /** Days within which workspace content is deleted after a written request. A request-based promise. */
+  withinDaysOfRequest: 30,
+  /** Automatic deletion when a subscription ends. **False**: there is no deletion path to trigger. */
+  automaticOnTermination: false,
+  /** A customer deleting their own workspace from the product. **False**: no route exists. */
+  selfService: false,
+  /** Verified: trace spans and payloads expire after this many days by default. */
+  traceRetentionDays: 30,
+  /** OWNER / OPS REQUIRED: how long a backup copy may hold deleted content. Unset, so nothing is published. */
+  backupRetentionDays: null as number | null,
 } as const;
 
 /**
@@ -177,8 +212,8 @@ export function missingOwnerDecisions(): string[] {
   if (legalTerms.refundWindowDays === null) missing.push("refund window in days (L5, C7)");
   if (legalTerms.cancellationTakesEffect === null) missing.push("when cancellation takes effect (L5, C7)");
   if (legalTerms.sellsToConsumers === null) missing.push("whether customers include consumers (L9)");
-  if (legalTerms.contentDeletedAfterDays === null)
-    missing.push("content deletion period after a subscription ends (L8)");
+  if (dataDeletion.backupRetentionDays === null)
+    missing.push("how long a backup copy may hold deleted content (L8, ops)");
   if (!legalStatus.ownerApprovedText) missing.push("owner approval of the final policy text");
   if (!legalStatus.legalReviewed) missing.push("legal review of the policy text");
   if (!legalStatus.effectiveFrom) missing.push("effective date for the policies");

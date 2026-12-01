@@ -12,7 +12,7 @@
  * mechanic as a promise are omitted rather than guessed, which is why several sections below are
  * assembled instead of written out. Open points stay in docs/marketing/legal-review-notes.md.
  */
-import { legalIdentity, legalTerms, SUPPORT_EMAIL } from "./commercial";
+import { dataDeletion, legalIdentity, legalTerms, SUPPORT_EMAIL } from "./commercial";
 
 export interface LegalSection {
   heading: string;
@@ -50,7 +50,17 @@ const cancellationSentence =
 
 const refundWindowSentence =
   legalTerms.refundWindowDays !== null
-    ? `If you ask within ${legalTerms.refundWindowDays} days of a charge, that charge is refunded in full.`
+    ? `The refund period is ${legalTerms.refundWindowDays} days, counted from the date of the charge you are asking about — not from the date you signed up. A request made inside that period is refunded in full for that charge.`
+    : null;
+
+/** What we will not refund. Stated plainly so a request is never refused on an unwritten ground. */
+const refundExceptions: string[] | null =
+  legalTerms.refundWindowDays !== null
+    ? [
+        "Charges older than the refund period. Cancelling instead stops the next renewal.",
+        "Charges made by model providers, inboxes, channel providers or other services you connect. Those are not ours to refund; ask that provider.",
+        "A workspace suspended for breaking the acceptable use policy.",
+      ]
     : null;
 
 const consumerRightsSentence =
@@ -60,10 +70,18 @@ const consumerRightsSentence =
       ? "Wakeelk is sold for business use. This policy is the whole of what is offered on refunds."
       : null;
 
-const deletionSentence =
-  legalTerms.contentDeletedAfterDays !== null
-    ? `After a subscription ends, workspace content is deleted ${legalTerms.contentDeletedAfterDays} days later, or sooner if you ask.`
-    : null;
+/**
+ * Deletion, as the platform can actually do it. Three sentences rather than one, because the honest
+ * answer has three parts: what happens on its own, what happens when you ask, and what a backup or
+ * the tax law keeps regardless. See the note on `dataDeletion` in commercial.ts.
+ */
+const deletionSentences: string[] = [
+  `Write to ${SUPPORT_EMAIL} to have your workspace content deleted, and we delete it within ${dataDeletion.withinDaysOfRequest} days of the request.`,
+  dataDeletion.automaticOnTermination
+    ? "Content is also deleted automatically when a subscription ends."
+    : "Ending a subscription does not delete your content by itself, so that you do not lose it by letting a plan lapse. Ask us when you want it gone.",
+  "A copy may remain in a database backup for a period after deletion, and records we must keep for tax or accounting, such as the fact and amount of a payment, are kept for as long as the law requires.",
+];
 
 export const legalDocs: readonly LegalDoc[] = [
   {
@@ -84,6 +102,7 @@ export const legalDocs: readonly LegalDoc[] = [
         body: [
           "You need an account to use the platform. You are responsible for the members you invite to your workspace, for what they do there, and for keeping credentials, API keys, bridge keys and signing secrets private.",
           "You must be able to enter into a binding agreement to use Wakeelk, and you must give accurate account information.",
+          "Wakeelk is sold to businesses and to people acting for business or professional purposes. It is not offered to consumers, and by subscribing you confirm you are not buying as one.",
         ],
       },
       {
@@ -196,11 +215,11 @@ export const legalDocs: readonly LegalDoc[] = [
       },
       {
         heading: "How long we keep it",
-        body: stated(
-          "Turn traces are deleted automatically after a retention period, 30 days by default. Other customer content is kept while your workspace exists and can be deleted on request when your subscription ends.",
-          deletionSentence,
-          "Records we have to keep for tax or accounting, such as the fact and amount of a payment, are kept for as long as the law requires.",
-        ),
+        body: [
+          `Turn traces, and the stored payloads behind them, are deleted automatically after a retention period, ${dataDeletion.traceRetentionDays} days by default. That one runs on its own.`,
+          "Everything else — bots, knowledge-base sources, tables, conversations and uploaded files — is kept for as long as your workspace exists.",
+          ...deletionSentences,
+        ],
       },
       {
         heading: "This website",
@@ -243,21 +262,34 @@ export const legalDocs: readonly LegalDoc[] = [
         body: stated(
           `Write to ${SUPPORT_EMAIL} from the email address on your account, or cancel yourself from the billing portal when your subscription was bought through checkout. We confirm the cancellation and the date your access ends.`,
           cancellationSentence,
-          "Your workspace stays readable to its members after a cancellation takes effect, and you can ask us to export your content.",
+          "No further renewal is charged once a cancellation has taken effect.",
+          "Your workspace stays readable to its members after that date, and you can ask us to export your content. It is not deleted unless you ask; see the privacy policy.",
         ),
       },
       {
         heading: "Refunds",
         body: stated(
-          `To ask for a refund, write to ${SUPPORT_EMAIL} with your workspace name and the reason.`,
+          `To ask for a refund, write to ${SUPPORT_EMAIL} from the email address on your account, with your workspace name, the charge you mean and the reason.`,
           refundWindowSentence,
-          "A refund is paid back to the card or account the payment came from, by Paddle, and normally reaches you within a few working days of being approved.",
+          "We answer every request. We will tell you whether it is refunded and why, and we do not refuse a request on a ground that is not written here.",
+          "An approved refund is paid by Paddle, as the merchant of record, back to the card or account the payment came from. It normally reaches you within a few working days of approval, though the time depends on your bank.",
           consumerRightsSentence,
         ),
       },
       {
+        heading: "What is not refunded",
+        body: stated(
+          refundExceptions === null
+            ? "The exceptions to a refund are confirmed in your order before you pay."
+            : "These are the only grounds on which a refund is refused:",
+        ),
+        ...(refundExceptions === null ? {} : { list: refundExceptions }),
+      },
+      {
         heading: "Charges from other providers",
-        body: ["Model provider, inbox and channel fees are charged by those providers. Ask them about refunds."],
+        body: [
+          "Model provider, inbox and channel fees are charged by those providers under their own terms. Ask them about refunds.",
+        ],
       },
     ],
   },

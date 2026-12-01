@@ -12,6 +12,22 @@ import { localePath, useLocale, useT } from "../i18n";
  * requires the operator's legal name, the owner's approval, a legal review and a date, so the
  * switch is a single owner action in `commercial.ts` and no page needs editing.
  */
+/**
+ * Tells an Arabic reader that the policy itself is in English. It has to be separate from
+ * `PolicyStatus`: the Arabic draft notice used to carry this sentence, so the day the owner approves
+ * the text the notice disappears and an Arabic reader would be left with English legal prose and no
+ * explanation. Empty for English, so it renders nothing there.
+ */
+function LanguageNote() {
+  const c = useT(pages).legal;
+  if (c.englishOnly.length === 0) return null;
+  return (
+    <p className="mk-policy-language" role="note">
+      {c.englishOnly}
+    </p>
+  );
+}
+
 function PolicyStatus() {
   const c = useT(pages).legal;
   if (legalIsEffective()) {
@@ -49,6 +65,7 @@ export function LegalIndexPage() {
       <div className="mk-container mk-stack">
         <SectionHead level={1} kicker={c.kicker} title={c.title} lead={c.lead} />
         <PolicyStatus />
+        <LanguageNote />
         <ul className="mk-related">
           {legalDocs.map((d) => (
             <li key={d.slug}>
@@ -84,6 +101,7 @@ export function LegalDocPage({ slug }: { slug: string }) {
           </ol>
         </nav>
         <PolicyStatus />
+        <LanguageNote />
         <article className="mk-prose mk-section-tight-top" lang="en" dir="ltr">
           <h1 className="mk-display-2">{d.title}</h1>
           {d.sections.map((x) => (

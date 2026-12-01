@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+  dataDeletion,
   legalIdentity,
   legalIsEffective,
   legalStatus,
@@ -8,6 +9,7 @@ import {
   SUPPORT_EMAIL,
 } from "./commercial";
 import { legalDocs } from "./legal";
+import { pages } from "./pages";
 
 /**
  * The policies are a contract, so the tests here are about what may not reach a reader rather than
@@ -75,9 +77,31 @@ describe("no undecided term is stated as a promise", () => {
     }
   });
 
-  test("no deletion period is stated while none is set", () => {
-    if (legalTerms.contentDeletedAfterDays === null) {
-      expect(text).not.toMatch(/deleted \d+ days later/i);
+  test("deletion is never promised to happen automatically while nothing triggers it", () => {
+    if (!dataDeletion.automaticOnTermination) {
+      // The one wording that would be false: content going on its own when a subscription ends.
+      expect(text).not.toMatch(/deleted \d+ days (after|later).{0,40}(subscription|account) (ends|end|terminat)/i);
+      expect(text).toMatch(/does not delete your content by itself/i);
+    }
+  });
+
+  test("a self-service delete is not implied while no route exists", () => {
+    if (!dataDeletion.selfService) {
+      expect(text).not.toMatch(/delete your workspace from (the )?settings/i);
+      // The only deletion route offered must be writing to us.
+      expect(text).toMatch(
+        new RegExp(`write to ${SUPPORT_EMAIL.replace(".", "\\.")} to have your workspace content deleted`, "i"),
+      );
+    }
+  });
+
+  test("backup copies are disclosed rather than denied", () => {
+    expect(text).toMatch(/copy may remain in a database backup/i);
+  });
+
+  test("no backup retention figure is published while none is set", () => {
+    if (dataDeletion.backupRetentionDays === null) {
+      expect(text).not.toMatch(/backup[^.]{0,60}\b\d+ days/i);
     }
   });
 
@@ -92,6 +116,46 @@ describe("no undecided term is stated as a promise", () => {
     for (const bad of ["TBD", "TODO", "XXX", "Lorem", "[name]", "<name>", "Company Name", "Your Company"]) {
       expect(text.toLowerCase()).not.toContain(bad.toLowerCase());
     }
+  });
+});
+
+describe("the owner's approved commercial decisions reach the text", () => {
+  const text = allText();
+
+  test("the refund window is 14 days, counted from the charge", () => {
+    expect(legalTerms.refundWindowDays).toBe(14);
+    expect(text).toMatch(/refund period is 14 days/i);
+    expect(text).toMatch(/from the date of the charge/i);
+    // The commonest way to get this wrong is to count from sign-up.
+    expect(text).toMatch(/not from the date you signed up/i);
+  });
+
+  test("the refund exceptions are written down, and refusal on other grounds is ruled out", () => {
+    const refunds = legalDocs.find((d) => d.slug === "refunds");
+    const section = refunds?.sections.find((x) => x.heading === "What is not refunded");
+    expect(section, "the refunds policy must say what is not refunded").toBeDefined();
+    expect(section?.list?.length ?? 0).toBeGreaterThan(0);
+    expect(text).toMatch(/do not refuse a request on a ground that is not written here/i);
+  });
+
+  test("a refund is never promised automatically", () => {
+    expect(text).not.toMatch(/refunds? (are|is) (always|automatically) (given|approved|granted)/i);
+    expect(text).toMatch(/whether it is refunded and why/i);
+  });
+
+  test("cancellation stops the next renewal and runs out the paid period", () => {
+    expect(legalTerms.cancellationTakesEffect).toBe("end_of_period");
+    expect(text).toMatch(/stops the next renewal/i);
+    expect(text).toMatch(/until the end of the period you have already paid for/i);
+    expect(text).toMatch(/no further renewal is charged/i);
+  });
+
+  test("the sale is business-only, stated in both the terms and the refunds policy", () => {
+    expect(legalTerms.sellsToConsumers).toBe(false);
+    const terms = legalDocs.find((d) => d.slug === "terms");
+    const termsBody = terms?.sections.flatMap((x) => x.body).join(" ") ?? "";
+    expect(termsBody).toMatch(/not offered to consumers/i);
+    expect(text).toMatch(/sold for business use/i);
   });
 });
 
@@ -117,6 +181,29 @@ describe("the individual trader model is stated consistently", () => {
   test("the terms name a governing law", () => {
     const terms = legalDocs.find((d) => d.slug === "terms");
     expect(terms?.sections.some((s) => s.heading === "Governing law")).toBe(true);
+  });
+});
+
+describe("the Arabic pages stay honest about the text's language", () => {
+  test("Arabic has a standalone English-only note, and English has none", () => {
+    expect(pages.ar.legal.englishOnly.length).toBeGreaterThan(0);
+    expect(pages.en.legal.englishOnly.length).toBe(0);
+  });
+
+  /**
+   * The note used to live inside the Arabic draft banner, so approving the text would have removed
+   * it and left an Arabic reader with English legal prose and no explanation. It is now rendered
+   * separately; this keeps it from drifting back.
+   */
+  test("the note does not depend on the policies being drafts", () => {
+    expect(pages.ar.legal.draftBody).not.toContain(pages.ar.legal.englishOnly);
+    expect(pages.ar.legal.englishOnly).not.toContain("مسودة");
+  });
+
+  test("both locales translate the effective-date label", () => {
+    expect(pages.en.legal.effective.length).toBeGreaterThan(0);
+    expect(pages.ar.legal.effective.length).toBeGreaterThan(0);
+    expect(pages.ar.legal.effective).not.toBe(pages.en.legal.effective);
   });
 });
 
