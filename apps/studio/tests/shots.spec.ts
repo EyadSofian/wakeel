@@ -16,6 +16,34 @@ const SHOTS_DIR = fileURLToPath(new URL("../.shots", import.meta.url));
 /** The moment every shot is taken at: the mock bots then read "10 hours ago", "yesterday", "3 days ago". */
 const SHOT_TIME = new Date("2026-11-13T18:40:00.000Z");
 
+/**
+ * Marketing screenshots (apps/marketing, ADR-076) must not show the pilot customer's name. With
+ * MARKETING_SAMPLE_NAMES=1 the fixture workspace and store names are swapped for synthetic ones in the
+ * rendered page just before the shot. Off by default, so committed baselines are unaffected.
+ */
+async function applySampleNames(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const swaps: [RegExp, string][] = [
+      [/شركة إنجوسوفت للحلول الرقمية|متجر إنجوسوفت|إنجوسوفت/g, "متجر تجريبي"],
+      [/Engosoft store/g, "Sample Store"],
+      [/Engosoft/g, "Sample Store"],
+      [/engosoft/gi, "example"],
+      [/Eyad Sofian|Eyad/g, "Sample Builder"],
+    ];
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      let t = n.nodeValue ?? "";
+      for (const [re, to] of swaps) t = t.replace(re, to);
+      if (t !== n.nodeValue) n.nodeValue = t;
+    }
+    for (const el of document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea, option")) {
+      let v = el.value;
+      for (const [re, to] of swaps) v = v.replace(re, to);
+      if (v !== el.value) el.value = v;
+    }
+  });
+}
+
 const MOCK_STATES: readonly MockState[] = ["default", "empty", "loading", "error", "rtl", "signed-out"];
 
 /** Screen states that only change what is on screen use the default data. */
@@ -491,6 +519,7 @@ for (const screen of selectedScreens()) {
           });
           if (hidden > 0) await page.setViewportSize({ width, height: height + hidden });
           await prepare(page, screen, state);
+          if (process.env["MARKETING_SAMPLE_NAMES"] === "1") await applySampleNames(page);
 
           mkdirSync(`${SHOTS_DIR}/${screen.id}`, { recursive: true });
           await page.screenshot({ path: `${SHOTS_DIR}/${screen.id}/${name}.png`, fullPage: true });
