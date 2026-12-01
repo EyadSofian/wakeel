@@ -33,6 +33,11 @@ export const ERRORS = {
     title: "This verification link no longer works",
     fix: "Verification links last one hour. Request a new one.",
   },
+  email_not_verified: {
+    status: 403,
+    title: "Confirm your email address first",
+    fix: "Open the link we sent when you signed up, or ask for a new one.",
+  },
   two_factor_required: {
     status: 401,
     title: "Enter your two-factor code",

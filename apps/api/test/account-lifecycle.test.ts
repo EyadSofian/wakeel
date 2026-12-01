@@ -1,5 +1,6 @@
 import { unconfiguredEmail } from "@wakeel/auth";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { requireVerifiedEmail } from "../src/studio";
 import { STUDIO, type Stack, signUp, startStack, uniqueEmail } from "./stack";
 
 /**
@@ -386,5 +387,70 @@ describe("verification at registration", () => {
     }
     const other = await post("/v1/auth/email/send-verification", {}, { cookie: b.cookie, "x-csrf-token": b.csrf });
     expect(other.statusCode).toBe(202);
+  });
+});
+
+/**
+ * The gate, and who it applies to.
+ *
+ * Every account that existed when this shipped was unverified — registration never sent a link, so
+ * there was nothing to act on. A flat rule would have locked all of them out, the owner included,
+ * for a bug none of them caused. The cut-off is what makes the gate shippable.
+ */
+describe("the email verification gate", () => {
+  let gated: Stack;
+
+  beforeAll(async () => {
+    gated = await startStack({ enforceEmailVerification: true });
+  }, 180_000);
+
+  afterAll(async () => {
+    await gated?.stop();
+  });
+
+  const gatedMail = () => {
+    const recorded = gated.email.sent;
+    if (recorded === undefined) throw new Error("expected the in-process transport");
+    return recorded;
+  };
+
+  test("a new, unverified account cannot create a workspace", async () => {
+    const user = await signUp(gated.app, uniqueEmail());
+    const res = await user.send("POST", "/v1/workspaces", { name: "Blocked", slug: `blocked-${Date.now()}` });
+
+    expect(res.statusCode).toBe(403);
+    expect(res.json().code).toBe("email_not_verified");
+    // The message has to say what to do, because the link is already in their inbox.
+    expect(res.json().fix.toLowerCase()).toContain("link");
+  });
+
+  test("confirming the address opens it", async () => {
+    const user = await signUp(gated.app, uniqueEmail());
+    const token = tokenFrom(gatedMail().at(-1)?.text ?? "");
+    const verified = await gated.app.inject({
+      method: "POST",
+      url: "/v1/auth/email/verify",
+      headers: { origin: STUDIO },
+      payload: { token },
+    });
+    expect(verified.statusCode, verified.body).toBe(204);
+
+    const res = await user.send("POST", "/v1/workspaces", { name: "Allowed", slug: `allowed-${Date.now()}` });
+    expect(res.statusCode, res.body).toBe(201);
+  });
+
+  test("an account older than the cut-off is left alone", () => {
+    // Nothing about this user is verified, and it still passes, because it predates the rule.
+    const cutoff = new Date("2026-06-01T00:00:00.000Z");
+    const before = new Date(cutoff.getTime() - 1000);
+    expect(() => requireVerifiedEmail({ user: { emailVerified: false }, userCreatedAt: before }, cutoff)).not.toThrow();
+  });
+
+  test("an account created once the rule applies is held to it", () => {
+    const cutoff = new Date("2026-06-01T00:00:00.000Z");
+    const after = new Date(cutoff.getTime() + 1000);
+    expect(() => requireVerifiedEmail({ user: { emailVerified: false }, userCreatedAt: after }, cutoff)).toThrow();
+    // Verified is verified, whenever it was made.
+    expect(() => requireVerifiedEmail({ user: { emailVerified: true }, userCreatedAt: after }, cutoff)).not.toThrow();
   });
 });

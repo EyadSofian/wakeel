@@ -59,6 +59,12 @@ export const ar: Record<MessageKey, string> = {
   "auth.forgot.submit": "إرسال رابط إعادة التعيين",
   "auth.forgot.pending": "جارٍ الإرسال…",
   "auth.forgot.sentHeading": "تحقق من بريدك الإلكتروني",
+  "auth.verifyRequired.heading": "أكّد عنوان بريدك الإلكتروني",
+  "auth.verifyRequired.subtitle": "خطوة أخيرة قبل مساحة عملك",
+  "auth.verifyRequired.body": "أرسلنا رابطًا إلى {email}. افتحه لإكمال إعداد مساحة العمل.",
+  "auth.verifyRequired.resend": "إرسال الرابط مرة أخرى",
+  "auth.verifyRequired.sent": "تم الإرسال. قد يستغرق الوصول دقيقة.",
+  "auth.verifyRequired.pending": "جارٍ الإرسال…",
   "auth.forgot.sentBody":
     "إذا كان هناك حساب مرتبط بـ {email}، فسيصلك رابط إعادة التعيين. تنتهي صلاحية الرابط خلال ساعة.",
   "auth.forgot.back": "العودة إلى تسجيل الدخول",
