@@ -1,12 +1,26 @@
 import { SectionHead } from "../components/Sections";
-import { SUPPORT_EMAIL } from "../content/commercial";
+import { legalIsEffective, legalStatus, SUPPORT_EMAIL } from "../content/commercial";
 import { legalDocs } from "../content/legal";
 import { useStrings } from "../content/localized";
 import { pages } from "../content/pages";
 import { localePath, useLocale, useT } from "../i18n";
 
-function DraftNotice() {
+/**
+ * Says whether the policies bind. One component for both states on purpose: the page can never be
+ * built without saying which it is, so the draft notice cannot be dropped by forgetting to render
+ * it, and an effective date cannot be shown for text nobody has approved. `legalIsEffective()`
+ * requires the operator's legal name, the owner's approval, a legal review and a date, so the
+ * switch is a single owner action in `commercial.ts` and no page needs editing.
+ */
+function PolicyStatus() {
   const c = useT(pages).legal;
+  if (legalIsEffective()) {
+    return (
+      <p className="mk-policy-effective">
+        {c.effective} <time dateTime={legalStatus.effectiveFrom ?? undefined}>{legalStatus.effectiveFrom}</time>
+      </p>
+    );
+  }
   return (
     <div className="mk-notice" role="note">
       <p>
@@ -34,7 +48,7 @@ export function LegalIndexPage() {
     <section className="mk-page-hero">
       <div className="mk-container mk-stack">
         <SectionHead level={1} kicker={c.kicker} title={c.title} lead={c.lead} />
-        <DraftNotice />
+        <PolicyStatus />
         <ul className="mk-related">
           {legalDocs.map((d) => (
             <li key={d.slug}>
@@ -69,7 +83,7 @@ export function LegalDocPage({ slug }: { slug: string }) {
             <li aria-current="page">{d.title}</li>
           </ol>
         </nav>
-        <DraftNotice />
+        <PolicyStatus />
         <article className="mk-prose mk-section-tight-top" lang="en" dir="ltr">
           <h1 className="mk-display-2">{d.title}</h1>
           {d.sections.map((x) => (

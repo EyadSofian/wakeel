@@ -1,11 +1,18 @@
 /**
- * Policy DRAFTS (owner brief §8). Original Wakeelk text; nothing is taken from another company's
- * policies. They describe only processing the repository shows, and leave out what is not decided
- * (governing law, liability limits, refund windows, subprocessors). Open points are listed in
- * docs/marketing/legal-review-notes.md, not as placeholders here. A production build refuses to run
- * until the owner and a qualified reviewer approve them (commercial.ts ownerDecisions).
+ * The policy text. Original Wakeelk wording; nothing is taken from another company's policies, and
+ * it describes only processing the repository actually shows.
+ *
+ * It is written for an **individual trading on their own account** (owner, 2026-12-01), so it never
+ * says "company", never claims a registration number, and never implies a separate legal person
+ * stands behind it.
+ *
+ * Whether it is in effect is `legalIsEffective()`, not a constant here: until the owner's name, the
+ * commercial terms, the owner's approval, a legal review and an effective date are all set, every
+ * page carries the draft notice and stays `noindex`. Sentences that would state an unset number or
+ * mechanic as a promise are omitted rather than guessed, which is why several sections below are
+ * assembled instead of written out. Open points stay in docs/marketing/legal-review-notes.md.
  */
-import { SUPPORT_EMAIL } from "./commercial";
+import { legalIdentity, legalTerms, SUPPORT_EMAIL } from "./commercial";
 
 export interface LegalSection {
   heading: string;
@@ -22,6 +29,42 @@ export interface LegalDoc {
 
 const contact = `Contact: ${SUPPORT_EMAIL}.`;
 
+/**
+ * Who the operator is, as a sentence. With the legal name set it reads as a contract should. Without
+ * it the sentence is still true and simply names nobody: an invented name in a contract is worse
+ * than an unfinished one, and the draft notice is showing for exactly as long as it is unset.
+ */
+const operatorSentence = legalIdentity.operatorLegalName
+  ? `It is operated by ${legalIdentity.operatorLegalName}, an individual trading on their own account in ${legalIdentity.country}.`
+  : `It is operated by one individual trading on their own account in ${legalIdentity.country}, whose legal name appears here once these terms take effect.`;
+
+/** Only sentences for values the owner has actually set reach the page. */
+const stated = (...sentences: (string | null)[]): string[] => sentences.filter((x): x is string => x !== null);
+
+const cancellationSentence =
+  legalTerms.cancellationTakesEffect === "end_of_period"
+    ? "Cancelling stops the next renewal. Your access continues until the end of the period you have already paid for."
+    : legalTerms.cancellationTakesEffect === "immediately"
+      ? "Cancelling ends your access to paid features straight away."
+      : null;
+
+const refundWindowSentence =
+  legalTerms.refundWindowDays !== null
+    ? `If you ask within ${legalTerms.refundWindowDays} days of a charge, that charge is refunded in full.`
+    : null;
+
+const consumerRightsSentence =
+  legalTerms.sellsToConsumers === true
+    ? "If you bought as a consumer rather than for a business, your statutory cancellation and refund rights apply in addition to this policy and are not reduced by it."
+    : legalTerms.sellsToConsumers === false
+      ? "Wakeelk is sold for business use. This policy is the whole of what is offered on refunds."
+      : null;
+
+const deletionSentence =
+  legalTerms.contentDeletedAfterDays !== null
+    ? `After a subscription ends, workspace content is deleted ${legalTerms.contentDeletedAfterDays} days later, or sooner if you ask.`
+    : null;
+
 export const legalDocs: readonly LegalDoc[] = [
   {
     slug: "terms",
@@ -31,7 +74,8 @@ export const legalDocs: readonly LegalDoc[] = [
       {
         heading: "Who we are",
         body: [
-          "Wakeelk is a hosted platform for building, running and debugging conversational AI agents. It is operated by an individual, not an incorporated company. In these terms, “we” means that operator and “you” means the person or organisation using Wakeelk.",
+          `Wakeelk is a hosted platform for building, running and debugging conversational AI agents. ${operatorSentence} Wakeelk is not an incorporated company, and there is no company behind it: your agreement is with that individual.`,
+          "In these terms, “we” means that operator and “you” means the person or organisation using Wakeelk.",
           contact,
         ],
       },
@@ -72,7 +116,8 @@ export const legalDocs: readonly LegalDoc[] = [
         heading: "Fees and billing",
         body: [
           "Prices are shown in US dollars on the pricing page. Monthly plans are charged each month; annual plans are charged once a year in advance. The plan, limits, included usage and billing method for your subscription are confirmed in your order before any payment.",
-          "Online checkout is not active yet. When it is, the payment provider and any merchant of record will be named at checkout and in these terms.",
+          "Payments are taken by Paddle, which acts as the merchant of record and is the seller of record for the transaction. Paddle collects the payment, charges any tax that applies and issues your receipt, under Paddle’s own buyer terms, which you accept at checkout. Your subscription to the platform remains an agreement with us.",
+          "We never receive or store your card details. Changing a payment method, and the invoices and billing history for your subscription, are handled through Paddle.",
         ],
       },
       {
@@ -92,6 +137,13 @@ export const legalDocs: readonly LegalDoc[] = [
         ],
       },
       {
+        heading: "Governing law",
+        body: [
+          `These terms are governed by the law of ${legalIdentity.governingLaw}, where the operator is based, and the courts there have jurisdiction over any dispute about them. Nothing in this section takes away a right you have under the law of the country you live in that cannot be taken away by agreement.`,
+          "Paddle’s buyer terms govern the payment transaction itself and may name a different law for that part.",
+        ],
+      },
+      {
         heading: "Changes to these terms",
         body: ["We will tell you about material changes before they take effect, by email or in the product."],
       },
@@ -105,7 +157,7 @@ export const legalDocs: readonly LegalDoc[] = [
       {
         heading: "Who is responsible",
         body: [
-          "Wakeelk is operated by an individual. For data about our own customers and website visitors, we decide how it is used. For the content our customers put into the platform, including their end users’ conversations, we process it on our customers’ behalf and follow their instructions.",
+          `Wakeelk is a service of one individual trading on their own account in ${legalIdentity.country}${legalIdentity.operatorLegalName ? `, ${legalIdentity.operatorLegalName}` : ""}, who is the data controller for it. For data about our own customers and website visitors, we decide how it is used. For the content our customers put into the platform, including their end users’ conversations, we process it on our customers’ behalf and follow their instructions.`,
           contact,
         ],
       },
@@ -117,7 +169,7 @@ export const legalDocs: readonly LegalDoc[] = [
           "Customer content: bots, knowledge-base sources, tables, conversations and the traces of each turn, which can include personal data of our customers’ end users.",
           "Technical data: service logs and usage measurements, kept to run, secure and measure the service. Secrets such as API keys are kept out of logs and traces.",
           "Contact data: what you send us by email, such as a demo request.",
-          "Billing data: none yet, because online checkout is not active. When it is, payment details will be handled by the payment provider.",
+          "Billing data: we hold the plan you are on, your billing period and the identifiers Paddle gives us for your customer and subscription records. Card details are handled by Paddle and never reach us.",
         ],
       },
       {
@@ -134,14 +186,21 @@ export const legalDocs: readonly LegalDoc[] = [
         heading: "Model providers and other services",
         body: [
           "When your agent calls a language model, the relevant conversation content is sent to the model provider you configured, using your own key and under your agreement with that provider. Your connected inbox and systems receive what your bot sends them.",
-          "We use hosting and infrastructure providers to run the platform.",
+          "The services we use to run Wakeelk itself are:",
+        ],
+        list: [
+          "Railway — hosting for the platform and its database.",
+          "Resend — delivery of account email, such as verification and password-reset messages, sent from accounts@notify.wakeelk.org.",
+          "Paddle — payment, tax and invoicing as merchant of record.",
         ],
       },
       {
         heading: "How long we keep it",
-        body: [
+        body: stated(
           "Turn traces are deleted automatically after a retention period, 30 days by default. Other customer content is kept while your workspace exists and can be deleted on request when your subscription ends.",
-        ],
+          deletionSentence,
+          "Records we have to keep for tax or accounting, such as the fact and amount of a payment, are kept for as long as the law requires.",
+        ),
       },
       {
         heading: "This website",
@@ -176,19 +235,25 @@ export const legalDocs: readonly LegalDoc[] = [
         heading: "Billing periods",
         body: [
           "Monthly plans renew each month and annual plans renew each year, unless cancelled. The amount, renewal date and any limits are confirmed in your order before payment.",
+          "Payments are taken by Paddle as merchant of record, so your receipt and your card statement show Paddle.",
         ],
       },
       {
         heading: "How to cancel",
-        body: [
-          `Write to ${SUPPORT_EMAIL} from the email address on your account. We confirm the cancellation and the date your access ends.`,
-        ],
+        body: stated(
+          `Write to ${SUPPORT_EMAIL} from the email address on your account, or cancel yourself from the billing portal when your subscription was bought through checkout. We confirm the cancellation and the date your access ends.`,
+          cancellationSentence,
+          "Your workspace stays readable to its members after a cancellation takes effect, and you can ask us to export your content.",
+        ),
       },
       {
         heading: "Refunds",
-        body: [
-          `To ask for a refund, write to ${SUPPORT_EMAIL} with your workspace name and the reason. When and how refunds apply is confirmed in your order before you pay, and any rights you have under consumer law are not affected.`,
-        ],
+        body: stated(
+          `To ask for a refund, write to ${SUPPORT_EMAIL} with your workspace name and the reason.`,
+          refundWindowSentence,
+          "A refund is paid back to the card or account the payment came from, by Paddle, and normally reaches you within a few working days of being approved.",
+          consumerRightsSentence,
+        ),
       },
       {
         heading: "Charges from other providers",
@@ -206,7 +271,7 @@ export const legalDocs: readonly LegalDoc[] = [
         body: [],
         list: [
           "Break the law or help someone else break it.",
-          "Send spam or unsolicited bulk messages, or get around a channel provider’s messaging rules.",
+          "Send spam or unsolicited bulk messages, run marketing campaigns or broadcasts, or get around a channel provider’s messaging rules. Wakeelk has no bulk, scheduled or outbound messaging feature, and building one on top of it through the Bridge API is a breach of this policy.",
           "Impersonate a person or organisation, or hide that users are talking to an automated agent where the law or a channel requires you to say so.",
           "Collect or use personal data without a lawful basis, or access data or systems you are not authorised to access.",
           "Produce content that sexualises minors, promotes violence or harassment, or is otherwise harmful.",

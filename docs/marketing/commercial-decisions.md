@@ -29,15 +29,27 @@ Arithmetic (unit-tested in `apps/marketing/src/content/pricing.test.ts`): 600 ×
 | C3 | Limits: conversations, workspaces, seats, storage, rate limits. | No limits are shown. FAQ says limits are agreed before purchase. No "unlimited" wording. |
 | C4 | Hard caps and non-billable test usage as commercial promises. | Test traffic exclusion is described as product behaviour (implemented). Hard caps are not mentioned (not on `main`). |
 | C5 | Support scope and response times. | "Email support at contact@wakeelk.org." No response-time promise. |
-| C6 | Billing provider (Paddle, Creem or other) and merchant of record. | No checkout. Every pricing CTA goes to `/contact`. |
-| C7 | Refund windows, cancellation mechanics, renewal reminders. | Refund draft states how to request and that terms are confirmed before purchase; no invented number of days. |
-| C8 | Legal operator identity (individual's legal name, address if the provider requires it, phone if required). | Legal pages are drafts in preview builds. Production build fails. |
+| ~~C6~~ | ~~Billing provider and merchant of record.~~ **Answered 2026-12-01: Paddle,** as merchant of record. Named in the terms and the refunds policy. | Still no checkout: every pricing CTA goes to `/contact` until C1 and C7 are decided and ADR-077 is approved. |
+| **C7** | **Refund window and cancellation mechanics.** Paddle requires a stated refund policy; "confirmed in your order" does not satisfy it. Set `legalTerms.refundWindowDays` and `legalTerms.cancellationTakesEffect`. | The refunds policy states how to ask, and omits the window sentence entirely rather than inventing days. A unit test fails if a window ever appears while unset. |
+| **C8** | **Legal operator identity.** Entity and country answered 2026-12-01: **individual / sole trader, Egypt.** The **legal name is still missing** and is the blocker for Paddle's domain review, which requires the sole proprietor's name in the Terms. Set `legalIdentity.operatorLegalName`. | Policy pages carry the draft notice and stay `noindex`; `legalIsEffective()` is false. |
 | C9 | Trial or pilot offer. | None shown. |
 | C10 | Arabic site. | English only. |
 
 ## Enterprise differentiation (copy uses only these, all "to discuss")
 
 Custom capacity and deployment requirements, onboarding and support scope, integration requirements, negotiated billing and invoicing, security review questionnaire.
+
+## Owner confirmation, 2026-12-01 (second brief)
+
+| Item | Value |
+|---|---|
+| Business type | Individual / sole trader, **not** an incorporated company |
+| Country | Egypt |
+| Official contact | contact@wakeelk.org |
+| Transactional email | accounts@notify.wakeelk.org, via Resend |
+| Billing provider and merchant of record | Paddle (answers C6) |
+
+Pricing unchanged: Standard $600/month, Enterprise custom quotation.
 
 ## Owner review, 2026-12-01
 

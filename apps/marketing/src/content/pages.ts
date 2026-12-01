@@ -186,6 +186,7 @@ const en = {
     draft: "Draft for review.",
     draftBody:
       "This policy is not yet in effect. It will be published after review by the operator and a qualified legal reviewer. Questions:",
+    effective: "In effect from",
     englishOnly: "",
   },
   notFound: {
@@ -364,6 +365,7 @@ const ar: PageCopy = {
     draft: "مسودة للمراجعة.",
     draftBody:
       "هذه السياسة غير سارية بعد، وتُنشر بعد مراجعة المشغّل ومراجع قانوني مؤهل. النص الحالي متاح بالإنجليزية فقط. للاستفسار:",
+    effective: "سارية من",
     englishOnly: "النص القانوني متاح حاليًا بالإنجليزية.",
   },
   notFound: {
