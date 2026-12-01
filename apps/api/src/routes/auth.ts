@@ -130,13 +130,18 @@ export async function authRoutes(app: FastifyInstance, options: AuthRoutesOption
    * Starts an OAuth sign-in and answers with the provider's authorization URL. The browser is not
    * redirected from here: the Studio follows the URL itself, so a failure is a normal problem
    * document rather than a redirect into an error page.
+   *
+   * The cookies go with the URL. They carry the `state` and the PKCE verifier that the callback
+   * checks the provider's answer against, so dropping them turns every sign-in into
+   * `state_mismatch`. The api and the Studio are served from the same site, so a `SameSite=Lax`
+   * cookie set on this response is sent again when the provider redirects the browser back.
    */
   app.post("/v1/auth/social/:provider", async (request, reply) => {
     requireStudioOrigin(request, studioOrigin);
     const { provider } = request.params as { provider: string };
     if (!isSocialProvider(provider)) throw new AppError("provider_not_configured");
-    const { url } = await auth.startSocialSignIn(provider, requestContext(request));
-    return reply.code(200).send({ url });
+    const { value, setCookie } = await auth.startSocialSignIn(provider, requestContext(request));
+    return reply.code(200).header("set-cookie", setCookie).send(value);
   });
 
   /**
