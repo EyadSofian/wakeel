@@ -101,9 +101,11 @@ export interface AuthService {
   configuredProviders(): readonly SocialProvider[];
   /**
    * Begins an OAuth sign-in and returns the provider's authorization URL for the browser to
-   * follow. better-auth owns the state and PKCE values behind it.
+   * follow. better-auth owns the state and PKCE values behind it, and keeps its half of them in a
+   * short-lived cookie, so the caller must send `setCookie` with the URL. Without it the callback
+   * has nothing to compare the provider's `state` against and refuses the sign-in.
    */
-  startSocialSignIn(provider: SocialProvider, ctx: RequestContext): Promise<{ url: string }>;
+  startSocialSignIn(provider: SocialProvider, ctx: RequestContext): Promise<AuthResult<{ url: string }>>;
   /**
    * Hands one OAuth callback to better-auth and returns its raw answer, normally a redirect that
    * also sets the session cookie. Only the callback path reaches this.
@@ -585,7 +587,7 @@ export function createAuthService(options: AuthOptions): AuthService {
     async startSocialSignIn(provider, ctx) {
       if (options.social?.[provider] === undefined) throw new AppError("provider_not_configured");
       try {
-        const result = await auth.api.signInSocial({
+        const { headers, response } = await auth.api.signInSocial({
           body: {
             provider,
             // Where the browser lands afterwards. Both are Studio pages, and better-auth only
@@ -595,10 +597,15 @@ export function createAuthService(options: AuthOptions): AuthService {
             disableRedirect: true,
           },
           headers: forward(ctx),
+          returnHeaders: true,
         });
-        const url = (result as { url?: string }).url;
+        const url = (response as { url?: string }).url;
         if (url === undefined) throw new AppError("provider_sign_in_failed");
-        return { url };
+        const setCookie = headers.getSetCookie();
+        // The state and PKCE verifier live only in these cookies. Answering with the URL and
+        // without them would hand the browser a sign-in that must fail at the callback.
+        if (setCookie.length === 0) throw new AppError("provider_sign_in_failed");
+        return { value: { url }, setCookie };
       } catch (e) {
         if (e instanceof AppError) throw e;
         throw new AppError("provider_sign_in_failed");

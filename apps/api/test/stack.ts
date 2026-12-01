@@ -1,6 +1,12 @@
 import { randomBytes } from "node:crypto";
 import { RedisContainer, type StartedRedisContainer } from "@testcontainers/redis";
-import { createAuthService, type EmailMessage, type EmailService, memoryEmail } from "@wakeel/auth";
+import {
+  createAuthService,
+  type EmailMessage,
+  type EmailService,
+  memoryEmail,
+  type SocialProviderConfig,
+} from "@wakeel/auth";
 import type { SendResult, WebhookRequest } from "@wakeel/bridge";
 import { API_LIMITS } from "@wakeel/config";
 import { createDatabase, type Database, type Keyring, memoryObjectStore } from "@wakeel/db";
@@ -49,6 +55,11 @@ export async function startStack(
     knowledge?: KnowledgeDeps;
     /** Overrides the in-process transport. Only the sandbox end-to-end suite passes one. */
     email?: EmailService;
+    /**
+     * OAuth credentials, so a suite can start a real provider sign-in. Nothing is sent to the
+     * provider: only the authorization URL and the cookies that go with it are built.
+     */
+    social?: SocialProviderConfig;
   } = {},
 ): Promise<Stack> {
   const [pg, redisContainer]: [StartedTestDatabase, StartedRedisContainer] = await Promise.all([
@@ -68,6 +79,7 @@ export async function startStack(
     baseUrl: "https://api.wakeel.test",
     studioOrigin: STUDIO,
     signInFailuresPerMinute: API_LIMITS.signInFailuresPerMinute,
+    ...(options.social ? { social: options.social } : {}),
   });
   const keyring: Keyring = { current: { version: 1, key: new Uint8Array(randomBytes(32)) } };
   const objectStore = memoryObjectStore();
