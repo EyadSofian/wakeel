@@ -45,6 +45,14 @@ export const UsageEventId = entityId("usg");
 export const EvalSuiteId = entityId("es");
 export const EvalCaseId = entityId("ec");
 export const EvalRunId = entityId("er");
+// ADR-078: the Back Office. Platform administration, the plan catalogue, trials and grants.
+export const AdminRoleId = entityId("arol");
+export const PlatformAdminId = entityId("padm");
+export const AdminAuditEntryId = entityId("aal");
+export const PlanId = entityId("pln");
+export const PlanPriceId = entityId("ppr");
+export const TrialId = entityId("trl");
+export const EntitlementGrantId = entityId("egr");
 
 export const WorkflowId = elementId("wf");
 export const NodeId = elementId("node");

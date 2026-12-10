@@ -44,10 +44,25 @@ export interface MigrationReport {
   appliedAt: string;
 }
 
+/**
+ * How many accounts have confirmed their address. Counts only — no address, name or id.
+ *
+ * Needed to decide what enforcing verification would do to people who already have accounts:
+ * turning a gate on is only safe once you know how many are behind it.
+ */
+export interface AccountsReport {
+  total: number;
+  verified: number;
+  unverified: number;
+  /** Accounts whose only credential is an OAuth provider; those arrive already verified. */
+  social: number;
+}
+
 export interface SchemaReport {
   role: string;
   migrations: { count: number; latest: number; recent: MigrationReport[] };
   tables: TableReport[];
+  accounts: AccountsReport;
 }
 
 /** Reads the public schema and returns it as data. Read-only. */
@@ -114,8 +129,25 @@ export async function inspectSchema(client: pg.Client): Promise<SchemaReport> {
     });
   }
 
+  const counts = (
+    await client.query<{ total: number; verified: number; social: number }>(`
+      select
+        count(*)::int as total,
+        count(*) filter (where email_verified)::int as verified,
+        count(*) filter (where exists (
+          select 1 from accounts a where a.user_id = u.id and a.provider_id <> 'credential'
+        ))::int as social
+      from users u`)
+  ).rows[0] ?? { total: 0, verified: 0, social: 0 };
+
   return {
     role,
+    accounts: {
+      total: counts.total,
+      verified: counts.verified,
+      unverified: counts.total - counts.verified,
+      social: counts.social,
+    },
     migrations: {
       count: migrations.length,
       latest: migrations.at(-1)?.version ?? 0,
@@ -154,6 +186,9 @@ export function formatSchemaReport(report: SchemaReport): string {
   for (const m of report.migrations.recent) {
     out.push(`  ${String(m.version).padStart(4, "0")}_${m.name} at ${m.appliedAt}`);
   }
+  out.push(
+    `accounts: ${report.accounts.total} total, ${report.accounts.verified} verified, ${report.accounts.unverified} unverified, ${report.accounts.social} with a social identity`,
+  );
   out.push(`${report.tables.length} tables. name | rows | rls | columns | indexes | digest`);
   for (const t of report.tables) {
     const rls = t.rlsForced ? "forced" : t.rlsEnabled ? "ON-NOT-FORCED" : "none";
