@@ -483,6 +483,26 @@ const SHOTS: Shot[] = [
       await page.getByRole("textbox", { name: "Message the agent" }).fill("سعر كورس Revit في مصر كام؟");
       await page.keyboard.press("Enter");
       await expect(page.getByText("ومدته 40 ساعة").first()).toBeVisible();
+      // The stored run is fetched after the reply to reconcile the timeline and the graph's lit parts;
+      // shoot once that has landed and the graph's viewport has stopped moving.
+      await page.waitForLoadState("networkidle");
+      await expect(page.getByText("Run 1 of 1")).toBeVisible();
+      // React Flow keeps nodes hidden until it has measured them.
+      for (const node of await page.locator(".react-flow__node").all()) await expect(node).toBeVisible();
+      const viewport = page.locator(".react-flow__viewport").first();
+      let last = "";
+      let steady = 0;
+      await expect
+        .poll(
+          async () => {
+            const now = (await viewport.getAttribute("style")) ?? "";
+            steady = now === last ? steady + 1 : 0;
+            last = now;
+            return steady;
+          },
+          { intervals: [250] },
+        )
+        .toBeGreaterThanOrEqual(3);
     },
   },
   { screen: "agent-test-empty", route: `/w/${WS}/b/${BOT}/test`, states: ["default"] },

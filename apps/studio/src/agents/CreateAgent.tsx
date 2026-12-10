@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { DEFAULT_AGENT_MODEL } from "@wakeel/contracts";
 import { Banner, Button, Field, Input, Textarea, WakeelkIcon } from "@wakeel/ui";
 import { Check, FileText, Loader, X } from "lucide-react";
@@ -7,7 +7,6 @@ import { type DragEvent, type FormEvent, useRef, useState } from "react";
 import { useModels } from "../api/models";
 import { useWorkspace } from "../api/queries";
 import { AppShell } from "../shell/AppShell";
-import { WorkspaceSwitcher } from "../shell/WorkspaceSwitcher";
 import { agentKeys } from "./api";
 import {
   CreateFailed,
@@ -94,7 +93,21 @@ export function CreateAgent({ workspaceId }: { workspaceId: string }) {
     STEPS.findIndex((s) => s.step === step) <= STEPS.findIndex((s) => s.step === progress?.step);
 
   return (
-    <AppShell title={<WorkspaceSwitcher workspaceId={workspaceId} />} workspaceId={workspaceId} active="Home">
+    <AppShell
+      title={
+        <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-3">
+          <Link to="/w/$workspaceId" params={{ workspaceId }} className="text-secondary hover:text-primary">
+            Home
+          </Link>
+          <span aria-hidden="true" className="text-tertiary">
+            /
+          </span>
+          <span className="text-primary">New agent</span>
+        </nav>
+      }
+      workspaceId={workspaceId}
+      active="Home"
+    >
       <form
         onSubmit={(e) => void submit(e)}
         className="wk-section-enter mx-auto flex w-full max-w-chat-column flex-col gap-8 px-9 pb-11 pt-10"

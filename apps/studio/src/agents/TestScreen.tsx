@@ -26,6 +26,7 @@ import { AppShell } from "../shell/AppShell";
 import { AgentGraph } from "./AgentGraph";
 import { AgentActions, ConflictBanner } from "./AgentLayout";
 import { agentPaths, fetchRun, openAgentEvents } from "./api";
+import { Breadcrumb } from "./Breadcrumb";
 import { graphNodeOf } from "./run-timeline";
 import { useAgent } from "./store";
 import { RunSummary, Timeline } from "./Timeline";
@@ -246,7 +247,7 @@ export function TestScreen({ workspaceId, botId }: { workspaceId: string; botId:
 
   return (
     <AppShell
-      title={<span dir="auto">{spec.name}</span>}
+      title={<Breadcrumb workspaceId={workspaceId} page="Test" />}
       workspaceId={workspaceId}
       botId={botId}
       active="Test"

@@ -477,7 +477,9 @@ async function prepare(page: Page, screen: Screen, state: ScreenState): Promise<
     await page.mouse.move(0, 0);
   }
   if (state === "focus") {
-    // Keyboard focus on the first control, to review the focus ring (checklist 18).
+    // Keyboard focus on the first control, to review the focus ring (checklist 18). Wait for the
+    // page's first control, so the Tab is not spent before the page can take focus.
+    await page.locator("button, a[href], input").first().waitFor();
     await page.keyboard.press("Tab");
     await expect(page.locator(":focus-visible")).toHaveCount(1);
   }

@@ -1,11 +1,12 @@
+import { Trash } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import type { AgentSpecInput, HttpToolSpec, ToolSpec } from "@wakeel/contracts";
-import { Badge, Button, Field, Input, Select, Textarea } from "@wakeel/ui";
-import { Trash } from "lucide-react";
+import { Badge, Button, CATEGORY_CLASSES, type Category, Field, Input, Select, Textarea } from "@wakeel/ui";
 import type { ReactNode } from "react";
 import type { z } from "zod";
 import { useModels } from "../api/models";
 import { useTableSchemas } from "../api/tables";
+import { partIcon } from "./agent-icons";
 import { removeSelection, renameReference, type Selection, TOOL_LABEL } from "./model";
 import { useAgent } from "./store";
 
@@ -22,8 +23,8 @@ function useIssue(path: string): string | undefined {
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-5 border-b border-hairline px-6 py-6 last:border-b-0">
-      <h3 className="text-body font-semibold text-primary">{title}</h3>
+    <section className="flex flex-col gap-6 border-b border-hairline px-7 py-7 last:border-b-0">
+      <h3 className="text-small font-semibold text-tertiary">{title}</h3>
       {children}
     </section>
   );
@@ -108,21 +109,53 @@ export function Inspector({ workspaceId, botId }: { workspaceId: string; botId: 
       );
   }
 
+  const spec = useAgent((s) => s.spec);
+  const Glyph = partIcon(selection, spec);
+  const tool = selection.kind === "tool" ? spec.tools.find((t) => t.name === selection.name) : undefined;
+  const category: Category =
+    selection.kind === "agent"
+      ? "ai"
+      : selection.kind === "subagent"
+        ? "logic"
+        : selection.kind === "knowledge"
+          ? "trigger"
+          : tool?.kind === "handoff"
+            ? "human"
+            : "tool";
+  const kind =
+    selection.kind === "agent"
+      ? "Main agent"
+      : selection.kind === "subagent"
+        ? "Specialist"
+        : selection.kind === "knowledge"
+          ? "Knowledge"
+          : tool
+            ? TOOL_LABEL[tool.kind]
+            : "Tool";
+  const title = selection.kind === "agent" ? spec.name : selection.name;
+
   return (
     <aside
       aria-label="Inspector"
       className="flex w-inspector min-w-inspector-min shrink-0 flex-col overflow-y-auto border-s border-hairline bg-surface"
     >
+      <header className="sticky top-0 z-10 flex items-center gap-5 border-b border-hairline bg-surface px-7 py-6">
+        <span className={`wk-node-tile ${CATEGORY_CLASSES[category].tile}`} aria-hidden="true">
+          <Glyph className="size-icon-lg" weight="duotone" />
+        </span>
+        <div className="flex min-w-0 flex-col">
+          <span className="text-small text-tertiary">{kind}</span>
+          <h2 dir="auto" className="truncate text-title font-semibold text-primary">
+            {title}
+          </h2>
+        </div>
+      </header>
       {body ?? (
         <p className="p-6 text-body text-secondary">This part was removed or renamed. Select it again in the graph.</p>
       )}
       {selection.kind !== "agent" && body ? (
-        <div className="px-6 pb-6">
-          <Button
-            variant="danger"
-            icon={<Trash className="size-icon" strokeWidth={1.75} />}
-            onClick={() => remove(selection)}
-          >
+        <div className="px-7 pb-7">
+          <Button variant="danger" icon={<Trash className="size-icon" />} onClick={() => remove(selection)}>
             Remove
           </Button>
         </div>

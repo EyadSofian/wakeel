@@ -1,5 +1,6 @@
-import type { AgentSpec, ToolKind } from "@wakeel/contracts";
-import { CATEGORY_CLASSES, IconTile } from "@wakeel/ui";
+import { type Icon, ShieldCheck } from "@phosphor-icons/react";
+import type { AgentSpec } from "@wakeel/contracts";
+import { CATEGORY_CLASSES } from "@wakeel/ui";
 import {
   Background,
   BackgroundVariant,
@@ -11,8 +12,8 @@ import {
   ReactFlow,
   type Node as RFNode,
 } from "@xyflow/react";
-import { BookOpen, Bot, Code, Globe, Headset, type LucideIcon, Network, Plug, ShieldCheck, Table2 } from "lucide-react";
 import { memo, useMemo } from "react";
+import { partIcon } from "./agent-icons";
 import { type GraphNode, type Selection, selectionId, specToGraph } from "./model";
 
 /**
@@ -21,26 +22,9 @@ import { type GraphNode, type Selection, selectionId, specToGraph } from "./mode
  * for the inspector. In the test chat, nodes that are working light up.
  */
 
-const TOOL_ICONS: Record<ToolKind, LucideIcon> = {
-  http: Globe,
-  table: Table2,
-  code: Code,
-  mcp: Plug,
-  handoff: Headset,
-};
-
-function iconFor(n: GraphNode, spec: AgentSpec): LucideIcon {
-  if (n.selection.kind === "agent") return Bot;
-  if (n.selection.kind === "subagent") return Network;
-  if (n.selection.kind === "knowledge") return BookOpen;
-  const name = n.selection.name;
-  const tool = spec.tools.find((t) => t.name === name);
-  return tool ? TOOL_ICONS[tool.kind] : Globe;
-}
-
 interface NodeData extends Record<string, unknown> {
   node: GraphNode;
-  icon: LucideIcon;
+  icon: Icon;
   selected: boolean;
   /** Working right now (the test chat). */
   active: boolean;
@@ -51,15 +35,15 @@ interface NodeData extends Record<string, unknown> {
 type AgentRFNode = RFNode<NodeData, "agent">;
 
 const AgentNode = memo(function AgentNode({ data }: NodeProps<AgentRFNode>) {
-  const { node, icon, selected, active, used } = data;
+  const { node, icon: Glyph, selected, active, used } = data;
   const c = CATEGORY_CLASSES[node.category];
   const main = node.selection.kind === "agent";
   return (
     <div
       className={[
-        "wk-agent-node relative flex flex-col gap-3 rounded-md border bg-surface px-5 py-4 text-start",
-        main ? "w-picker" : "w-node",
-        selected ? "border-accent" : used || active ? c.border : "border-hairline",
+        "wk-node",
+        main ? "wk-node-main w-picker" : "w-node",
+        selected ? "wk-node-selected" : used || active ? c.border : "",
         active ? "wk-agent-node-active" : "",
       ].join(" ")}
     >
@@ -67,19 +51,18 @@ const AgentNode = memo(function AgentNode({ data }: NodeProps<AgentRFNode>) {
       <Handle id="in-left" type="target" position={Position.Left} className="wk-agent-handle" isConnectable={false} />
       <Handle id="in-right" type="target" position={Position.Right} className="wk-agent-handle" isConnectable={false} />
       <div className="flex items-center gap-4">
-        <IconTile category={node.category} icon={icon} size={main ? "lg" : "md"} />
-        <div className="flex min-w-0 flex-col">
-          <span className={`text-micro ${c.icon}`}>{node.kindLabel}</span>
-          <span dir="auto" className={`truncate ${main ? "text-title" : "text-body font-medium"} text-primary`}>
+        <span className={`wk-node-tile ${c.tile}`} aria-hidden="true">
+          <Glyph className={main ? "size-icon-lg" : "size-icon"} weight="duotone" />
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <span className="text-micro font-medium text-tertiary">{node.kindLabel}</span>
+          <span dir="auto" className={`truncate ${main ? "text-title" : "text-body"} font-semibold text-primary`}>
             {node.title}
           </span>
         </div>
         {node.approval ? (
-          <span
-            className="ms-auto inline-flex shrink-0 items-center gap-2 text-micro text-cat-human"
-            title="Asks a person before it runs"
-          >
-            <ShieldCheck className="size-icon-sm" strokeWidth={1.75} aria-hidden="true" />
+          <span className="wk-node-approval" title="Asks a person before it runs">
+            <ShieldCheck className="size-icon-sm" weight="fill" aria-hidden="true" />
             Approval
           </span>
         ) : null}
@@ -140,6 +123,15 @@ export function AgentGraph({
 }) {
   const graph = useMemo(() => specToGraph(spec), [spec]);
   const selectedId = selection ? selectionId(selection) : undefined;
+  /*
+   * Callers often pass a new Set on every render (the test chat re-renders as events arrive). New
+   * node objects make React Flow measure them again and keep them hidden until it has, so a screen
+   * that re-renders steadily could show an empty graph. Key on what the sets contain instead.
+   */
+  const activeKey = [...active].sort().join("|");
+  const usedKey = [...used].sort().join("|");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the keys stand for the sets' contents.
+  const lit = useMemo(() => ({ active: new Set(active), used: new Set(used) }), [activeKey, usedKey]);
   const nodes = useMemo<AgentRFNode[]>(
     () =>
       graph.nodes.map((n) => ({
@@ -148,16 +140,16 @@ export function AgentGraph({
         position: { x: n.x, y: n.y },
         data: {
           node: n,
-          icon: iconFor(n, spec),
+          icon: partIcon(n.selection, spec),
           selected: n.id === selectedId,
-          active: active.has(n.id),
-          used: used.has(n.id),
+          active: lit.active.has(n.id),
+          used: lit.used.has(n.id),
         },
         draggable: false,
         connectable: false,
         selectable: Boolean(onSelect),
       })),
-    [graph, spec, selectedId, active, used, onSelect],
+    [graph, spec, selectedId, lit, onSelect],
   );
   const at = useMemo(() => new Map(graph.nodes.map((n) => [n.id, n])), [graph]);
   const edges = useMemo<Edge[]>(
@@ -167,10 +159,10 @@ export function AgentGraph({
         source: e.from,
         target: e.to,
         ...sides(at.get(e.from), at.get(e.to)),
-        className: active.has(e.to) || used.has(e.to) ? "wk-agent-edge-used" : "wk-agent-edge",
-        animated: active.has(e.to),
+        className: lit.active.has(e.to) || lit.used.has(e.to) ? "wk-agent-edge-used" : "wk-agent-edge",
+        animated: lit.active.has(e.to),
       })),
-    [graph, at, active, used],
+    [graph, at, lit],
   );
   return (
     <figure className="wk-canvas wk-grid m-0 h-full w-full" aria-label={label}>
@@ -179,7 +171,7 @@ export function AgentGraph({
         edges={edges}
         nodeTypes={nodeTypes}
         fitView
-        fitViewOptions={{ padding: 0.08, maxZoom: 1.25 }}
+        fitViewOptions={{ padding: 0.12, maxZoom: 1.1 }}
         minZoom={0.3}
         maxZoom={1.5}
         nodesDraggable={false}
@@ -187,8 +179,8 @@ export function AgentGraph({
         proOptions={{ hideAttribution: true }}
         onNodeClick={(_, node) => onSelect?.((node.data as NodeData).node.selection)}
       >
-        <Background variant={BackgroundVariant.Dots} gap={16} size={1} />
-        <Controls showInteractive={false} position="bottom-left" />
+        <Background variant={BackgroundVariant.Dots} gap={20} size={1.2} />
+        <Controls showInteractive={false} position="top-left" className="wk-flow-controls" />
       </ReactFlow>
     </figure>
   );

@@ -33,7 +33,7 @@ export function AppShell({
     <div className="flex h-dvh bg-canvas text-primary">
       <Sidebar {...(workspaceId === undefined ? {} : { workspaceId })} {...(botId === undefined ? {} : { botId })} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <TopBar title={title} actions={actions} />
+        <TopBar title={title} actions={actions} scope={botId ? "agent" : "workspace"} />
         <div className="flex min-h-0 flex-1">
           {panel}
           <main className="min-h-0 min-w-0 flex-1 overflow-auto">{children}</main>

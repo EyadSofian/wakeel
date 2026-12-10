@@ -67,30 +67,35 @@ const WORKSPACE: Item[] = [
   { label: "Settings", icon: GearSix, to: "/w/$workspaceId/settings/general" },
 ];
 
-const COLLAPSE_KEY = "wakeel-studio-sidebar";
+/*
+ * Remembered separately for workspace pages and agent pages: the agent's Build canvas needs the
+ * room, so inside an agent the sidebar starts as icons until the person expands it there.
+ */
 const listeners = new Set<() => void>();
+const keyFor = (scope: "workspace" | "agent") => `wakeel-studio-sidebar-${scope}`;
 
-function readCollapsed(): boolean {
+function readCollapsed(scope: "workspace" | "agent"): boolean {
   try {
-    return localStorage.getItem(COLLAPSE_KEY) === "collapsed";
+    const stored = localStorage.getItem(keyFor(scope));
+    return stored === null ? scope === "agent" : stored === "collapsed";
   } catch {
-    return false;
+    return scope === "agent";
   }
 }
 
 /** Whether the sidebar shows icons only, shared by the sidebar and the top bar's toggle. */
-export function useSidebarCollapsed(): [boolean, () => void] {
+export function useSidebarCollapsed(scope: "workspace" | "agent" = "workspace"): [boolean, () => void] {
   const collapsed = useSyncExternalStore(
     (notify) => {
       listeners.add(notify);
       return () => listeners.delete(notify);
     },
-    readCollapsed,
+    () => readCollapsed(scope),
     () => false,
   );
   const toggle = () => {
     try {
-      localStorage.setItem(COLLAPSE_KEY, collapsed ? "expanded" : "collapsed");
+      localStorage.setItem(keyFor(scope), collapsed ? "expanded" : "collapsed");
     } catch {
       // Without storage the choice lasts for this page only.
     }
@@ -288,7 +293,7 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
 }
 
 export function Sidebar({ workspaceId, botId }: { workspaceId?: string; botId?: string }) {
-  const [collapsed] = useSidebarCollapsed();
+  const [collapsed] = useSidebarCollapsed(botId ? "agent" : "workspace");
   const agents = useAgents(workspaceId ?? "", workspaceId !== undefined && botId !== undefined);
   const agentName = agents.data?.find((a) => a.botId === botId)?.name;
   return (
