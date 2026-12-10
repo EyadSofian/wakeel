@@ -189,7 +189,8 @@
   padding-block: var(--space-3);
   padding-inline-start: var(--space-5);
   padding-inline-end: var(--space-3);
-  border: var(--size-hairline) solid var(--auth-prompt-border);
+  /* No border: the tint and the top highlight are the edge. A hairline on artwork reads as a
+     control pasted on the image rather than a pane set into it. */
   border-radius: var(--radius-lg);
   /*
    * A pane on the artwork (ADR-033), with its own tint rather than the app's floating glass:
@@ -259,6 +260,11 @@
  */
 .wk-auth-home {
   display: flex;
+  /*
+   * Only as wide as its contents. The brand panel is a flex column, so a stretched child covered
+   * the full width and the whole line was clickable -- including the empty space beside the name.
+   */
+  align-self: flex-start;
   align-items: center;
   gap: var(--space-6);
   color: inherit;

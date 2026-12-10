@@ -268,7 +268,6 @@
    * is why --auth-brand-ink is white in both as well.
    */
   --auth-prompt-surface: oklch(1 0 0 / 0.1);
-  --auth-prompt-border: oklch(1 0 0 / 0.22);
   --auth-prompt-highlight: oklch(1 0 0 / 0.18);
   --auth-prompt-send: oklch(1 0 0 / 0.16);
   /* Softer than --glass-blur: enough to settle the artwork, not enough to erase it. */
