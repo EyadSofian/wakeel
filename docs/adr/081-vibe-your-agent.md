@@ -1,6 +1,6 @@
 # ADR-081 — "Vibe your AI agent": a website and documents to a live agent in minutes
 
-**Status:** proposed (Eyad's goal, 2026-12-10; decisions in §7 are his)
+**Status:** accepted in part (Eyad, 2026-12-10, second message: §10). Open: trial model costs (§6) and merging Studio v2 (§7.4).
 
 **Would change:** `docs/02-product-thesis.md` §2 "Not for (now): non-technical marketers who want a bot from a URL in five minutes" and §5 "Never: native channels"; the onboarding after sign-up; the Architect (ADR-079 §3).
 
@@ -83,3 +83,18 @@ A new sign-up has no OpenAI key, and today Create stops with "add a model key fi
 - The thesis, the "never" list and the marketing site's promise all change; the site's copy should move to "Vibe your AI agent" when step 4 ships.
 - Trial model spend becomes a platform cost to cap and watch.
 - Native channels bring Meta's policies (review, messaging windows, data handling) into scope.
+
+## 10. Eyad's answers (2026-12-10)
+
+"Vibe your agent, then simulate it and talk to it. If they like it, they add tools — human hand-off, web search, send email, send broadcast, whatever. Then publish, then the connectors page: Chatwoot by entering its access token and details; WhatsApp like other platforms do, by entering the App ID, the Phone Number ID and so on. Professional, strong, enterprise in design, backend and AI layer."
+
+This settles:
+
+1. **Thesis:** yes. The product is "vibe your AI agent"; the journey is vibe → test → add tools → publish → connect.
+2. **Channels:** connectors configured in the Studio with the customer's own credentials. This is option C without our own Meta app review, because the customer brings their Meta app:
+   - **Chatwoot:** base URL, account id, inbox, access token. The platform registers its webhook and replies through Chatwoot's API. The existing `adapter-chatwoot` logic moves inside the platform (per-workspace connectors stored in the database with secrets encrypted, instead of one deployment-wide `ADAPTER_PAIRS`).
+   - **WhatsApp Cloud API:** App ID, App Secret, Phone Number ID, WhatsApp Business Account ID, a permanent access token, and a verify token we generate. The platform shows the callback URL to paste into Meta, verifies Meta's handshake and every request's `X-Hub-Signature-256`, and sends through the Graph API via egress.
+   - Every connector is a first-party Bridge client: runtime, hand-off and traces are unchanged.
+3. **Tools catalogue** (each one declared on the agent, CLAUDE.md §9): human hand-off (exists), web search (ADR-060, through egress), send email (tenant's own SMTP or provider key), send broadcast (WhatsApp template messages to a list, only through a connected WhatsApp number and only with approval), plus the existing HTTP, table and code tools.
+
+Build order (§8) becomes: vibe screens and pipeline → tools catalogue → connectors (Chatwoot, then WhatsApp) → hosted link and widget → personalisation memory → evals.
