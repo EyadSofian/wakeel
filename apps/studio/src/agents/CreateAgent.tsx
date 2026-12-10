@@ -1,13 +1,22 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
+import { DEFAULT_AGENT_MODEL } from "@wakeel/contracts";
 import { Banner, Button, Field, Input, Textarea, WakeelkIcon } from "@wakeel/ui";
 import { Check, FileText, Loader, X } from "lucide-react";
 import { type DragEvent, type FormEvent, useRef, useState } from "react";
 import { useModels } from "../api/models";
+import { useWorkspace } from "../api/queries";
 import { AppShell } from "../shell/AppShell";
 import { WorkspaceSwitcher } from "../shell/WorkspaceSwitcher";
 import { agentKeys } from "./api";
-import { CreateFailed, type CreateProgress, type CreateStep, createAgentFrom } from "./create";
+import {
+  CreateFailed,
+  type CreateProgress,
+  type CreateStep,
+  createAgentFrom,
+  hasMissingKeys,
+  missingKeys,
+} from "./create";
 
 /**
  * Create (ADR-079 §3): describe the agent in your own words, drop in what it should know, and get a
@@ -23,6 +32,8 @@ const STEPS: { step: CreateStep; label: string }[] = [
   { step: "upload", label: "Adding your files to its knowledge" },
   { step: "draft", label: "Writing its instructions, specialists and tests" },
 ];
+
+const PROVIDER_NAMES: Record<string, string> = { openai: "OpenAI", anthropic: "Anthropic", google: "Google" };
 
 const EXAMPLES = [
   "A customer service agent for our engineering training academy. It answers questions about courses, prices and dates in Egyptian Arabic, and passes the chat to a sales person when someone wants to register.",
@@ -40,8 +51,14 @@ export function CreateAgent({ workspaceId }: { workspaceId: string }) {
   const [failure, setFailure] = useState<CreateFailed | undefined>(undefined);
   const [dragging, setDragging] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
+  const workspace = useWorkspace(workspaceId);
   const working = progress !== undefined && failure === undefined;
   const valid = description.trim().length >= 20;
+  const agentModel =
+    (workspace.data?.settings as { defaultModel?: string } | undefined)?.defaultModel ?? DEFAULT_AGENT_MODEL;
+  // Checked before anything is created, so a missing key never leaves a half-made agent behind.
+  const missing = missingKeys(models.data ?? [], agentModel, files.length > 0);
+  const blocked = models.isPending || hasMissingKeys(missing);
 
   const addFiles = (list: FileList | null) => {
     if (!list) return;
@@ -55,7 +72,7 @@ export function CreateAgent({ workspaceId }: { workspaceId: string }) {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!valid || working) return;
+    if (!valid || working || blocked) return;
     setFailure(undefined);
     try {
       const { botId } = await createAgentFrom({
@@ -89,6 +106,31 @@ export function CreateAgent({ workspaceId }: { workspaceId: string }) {
             You get a complete agent to test and change.
           </p>
         </div>
+
+        {!models.isPending && hasMissingKeys(missing) ? (
+          <Banner tone="warning" title="Add a model key first">
+            <span className="flex flex-col gap-3">
+              <span>
+                {missing.chat
+                  ? `The agent writes its replies with ${PROVIDER_NAMES[missing.chat] ?? missing.chat}, and this workspace has no key for it. `
+                  : ""}
+                {missing.embedding ? "Reading your files needs an embedding key, such as OpenAI. " : ""}
+                Add the key in Settings, then come back: what you wrote here stays.
+              </span>
+              <span>
+                <Button
+                  type="button"
+                  size="compact"
+                  onClick={() =>
+                    window.open(`/w/${encodeURIComponent(workspaceId)}/settings/models`, "_blank", "noopener")
+                  }
+                >
+                  Open model settings
+                </Button>
+              </span>
+            </span>
+          </Banner>
+        ) : null}
 
         <Field
           label="What should the agent do?"
@@ -267,7 +309,7 @@ export function CreateAgent({ workspaceId }: { workspaceId: string }) {
           >
             Cancel
           </Button>
-          <Button variant="primary" size="large" type="submit" disabled={!valid || working}>
+          <Button variant="primary" size="large" type="submit" disabled={!valid || working || blocked}>
             {working ? "Creating…" : "Create agent"}
           </Button>
         </div>

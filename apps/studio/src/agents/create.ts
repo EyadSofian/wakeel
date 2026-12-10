@@ -34,6 +34,24 @@ export function embeddingModelFor(models: readonly ModelSummary[]): string | und
   return pick ? `${pick.provider}:${pick.id}` : undefined;
 }
 
+/** What the workspace still needs before Create can finish: a key for the agent's model, and an embedding key when there are files. */
+export interface MissingKeys {
+  /** The provider of the model new agents use, when the workspace has no key for it. */
+  chat?: string;
+  /** True when files were given and no embedding model has a key. */
+  embedding: boolean;
+}
+
+export function missingKeys(models: readonly ModelSummary[], agentModel: string, withFiles: boolean): MissingKeys {
+  const chat = models.find((m) => m.id === agentModel);
+  return {
+    ...(chat && !chat.keySet ? { chat: chat.provider } : {}),
+    embedding: withFiles && embeddingModelFor(models) === undefined,
+  };
+}
+
+export const hasMissingKeys = (m: MissingKeys): boolean => m.chat !== undefined || m.embedding;
+
 export class CreateFailed extends Error {
   constructor(
     readonly botId: string | undefined,

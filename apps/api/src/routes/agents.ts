@@ -6,6 +6,7 @@ import {
   AppError,
   ApprovalDecision,
   BotId,
+  DEFAULT_AGENT_MODEL,
   type Json,
   TurnId,
   UserData,
@@ -53,7 +54,6 @@ export interface AgentRoutesDeps {
 }
 
 /** The model a new agent gets when the workspace names none. */
-export const DEFAULT_AGENT_MODEL = "gpt-6.1-terra";
 
 const ws = "/v1/workspaces/:workspaceId";
 const BotParams = z.object({ botId: BotId });
