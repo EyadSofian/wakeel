@@ -1,4 +1,9 @@
-import { CreateFileResponse, type KnowledgeSourceSummary, type ModelSummary } from "@wakeel/contracts";
+import {
+  CreateFileResponse,
+  FIRST_WEBSITE_CRAWL,
+  type KnowledgeSourceSummary,
+  type ModelSummary,
+} from "@wakeel/contracts";
 import { ApiError, api, networkProblem } from "../api/client";
 import { knowledgePath } from "../api/knowledge";
 import { agentPaths, askArchitect } from "./api";
@@ -36,9 +41,6 @@ export interface CreateInput {
 /** What a new agent does when the person wrote nothing: answer about the company, hand over when asked. */
 export const DEFAULT_PURPOSE =
   "Answer customers' questions about the company from its website and documents, in the customer's language and dialect, help them choose, and pass the chat to a person when they ask for one.";
-
-/** How deep and how wide the first read of a website goes. */
-export const WEBSITE_CRAWL = { maxDepth: 3, maxPages: 150 } as const;
 
 /** "engosoft.com" → "https://engosoft.com"; anything without a dot is not a website. */
 export function normaliseWebsite(raw: string): string | undefined {
@@ -171,7 +173,7 @@ export async function createAgentFrom(
       const sources = `${knowledgePath(ws, botId)}/${kb.id}/sources`;
       if (website) {
         await api("POST", sources, {
-          source: { kind: "crawl", url: website, ...WEBSITE_CRAWL, sameOriginOnly: true },
+          source: { kind: "crawl", url: website, ...FIRST_WEBSITE_CRAWL },
         });
       }
       if (input.files.length > 0) {

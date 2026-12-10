@@ -324,7 +324,9 @@ export function CreateAgent({ workspaceId, initialDescription }: { workspaceId: 
 
           <div className="wk-vibe-card">
             <label className="flex flex-col gap-3">
-              <span className="text-body font-medium text-primary">Your website</span>
+              <span className="text-body font-medium text-primary">
+                Your website <span className="font-normal text-tertiary">Optional</span>
+              </span>
               <span className={`wk-search ${siteInvalid ? "border-error" : ""}`}>
                 <Globe className="size-icon-lg shrink-0 text-tertiary" aria-hidden="true" />
                 <input
@@ -344,7 +346,9 @@ export function CreateAgent({ workspaceId, initialDescription }: { workspaceId: 
             </label>
 
             <div className="flex flex-col gap-3">
-              <span className="text-body font-medium text-primary">Your documents</span>
+              <span className="text-body font-medium text-primary">
+                Your documents <span className="font-normal text-tertiary">Optional</span>
+              </span>
               {/* The drop zone; the button and the hidden input are the keyboard path to the same files. */}
               {/* biome-ignore lint/a11y/noStaticElementInteractions: dropping is a pointer-only shortcut for Choose files. */}
               <div
@@ -461,10 +465,10 @@ export function CreateAgent({ workspaceId, initialDescription }: { workspaceId: 
 
           <div className="flex items-center justify-between gap-6">
             <span className="flex items-center gap-3 text-small text-tertiary">
-              {hasSources ? null : (
+              {hasSources || description.trim().length >= 20 ? null : (
                 <>
                   <WarningCircle className="size-icon" aria-hidden="true" />
-                  Add a website or documents so it can answer about your business.
+                  Add any of the three: a website, documents, or a sentence about what it should do.
                 </>
               )}
             </span>
