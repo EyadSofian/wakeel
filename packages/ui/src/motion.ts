@@ -52,6 +52,25 @@ export const stagger = {
  * nothing has arrived 300 ms after the turn starts. The one looping animation allowed (§2.6).
  */
 export const typing = { loop: 1.2, appearAfter: 0.3 } as const;
+
+/**
+ * The auth hero prompt: a line of text typed, held, deleted, and replaced by the next one.
+ *
+ * Seconds per character rather than a total, so a long prompt and a short one are typed at the
+ * same speed instead of a long one racing. Deleting is faster than typing because that is how it
+ * reads as a correction rather than a second message. It is a looping animation, which §2.6
+ * otherwise rules out, and it is allowed here for the same reason the typing indicator is: it is
+ * the content, not decoration on top of it. With reduced motion the whole thing is replaced by
+ * one static line -- see HeroPrompt.
+ */
+export const typewriter = {
+  perCharacter: 0.055,
+  perDeletion: 0.03,
+  hold: 1.8,
+  betweenLines: 0.4,
+  /** The caret blink. Fed to CSS as a custom property so no timing is written in a stylesheet. */
+  caretBlink: 1.1,
+} as const;
 /** Scale a thing starts from when it grows in (§5.1 node add, §5.15 command palette). */
 export const scale = {
   /** Node add: 0.96 → 1. */

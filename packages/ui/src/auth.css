@@ -167,6 +167,80 @@
   padding-block-start: var(--space-10);
 }
 
+/*
+ * The prompt box on the brand panel: a picture of the product, typed out.
+ *
+ * A fixed min-height, so the panel does not reflow as the line grows and shrinks — without it
+ * the heading below jumps on every character. The caret is a block that blinks, which is the
+ * one looping animation this file has and the reason HeroPrompt drops it entirely under
+ * reduced motion.
+ */
+.wk-auth-prompt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: var(--size-control-lg);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-5);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+
+.wk-auth-prompt-text {
+  min-width: 0;
+  color: var(--text-secondary);
+  font-size: var(--font-size-body);
+}
+
+.wk-auth-prompt-caret {
+  display: inline-block;
+  width: var(--size-hairline);
+  height: 1em;
+  margin-inline-start: var(--space-1);
+  background: var(--text-secondary);
+  vertical-align: text-bottom;
+  animation: wk-auth-caret var(--wk-auth-caret-blink) step-end infinite;
+}
+
+@keyframes wk-auth-caret {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
+
+/* Belt and braces: the component already drops the caret, and the sheet refuses to blink it. */
+@media (prefers-reduced-motion: reduce) {
+  .wk-auth-prompt-caret {
+    animation: none;
+  }
+}
+
+.wk-auth-prompt-send {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-control);
+  height: var(--size-control);
+  border-radius: var(--radius-full);
+  background: var(--bg-subtle);
+  color: var(--text-tertiary);
+}
+
+/* The lockup links home; it must not look like body copy that happens to be clickable. */
+.wk-auth-home {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  border-radius: var(--radius-md);
+  color: inherit;
+}
+
 .wk-auth-mark {
   width: auto;
   height: var(--auth-brand-mark);
@@ -188,6 +262,11 @@
   font-weight: var(--type-weight-semibold);
   letter-spacing: -0.01em;
   color: var(--auth-brand-ink);
+}
+
+/* After the rule it overrides: a hover that comes first reads as dead code to a linter. */
+.wk-auth-home:hover .wk-auth-lockup-en {
+  text-decoration: underline;
 }
 
 .wk-auth-rule {

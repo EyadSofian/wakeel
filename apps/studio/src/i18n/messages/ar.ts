@@ -11,6 +11,9 @@ export const ar: Record<MessageKey, string> = {
   "brand.name": "Wakeelk",
   "brand.nameAr": "وكيلك",
 
+  "auth.hero.prompt1": "كيف أبني وكيلًا لفريقي؟",
+  "auth.hero.prompt2": "أجب العملاء بالعربية والإنجليزية.",
+  "auth.hero.prompt3": "اربط هذا بقاعدة المعرفة لدينا.",
   "auth.hero.heading": "وكلاء يعملون بأسلوب فريقك.",
   "auth.hero.description": "ابنِ وكيلك، جرّبه على محادثات حقيقية، وشغّله بالعربية والإنجليزية.",
 
@@ -29,15 +32,14 @@ export const ar: Record<MessageKey, string> = {
   "auth.signIn.submit": "تسجيل الدخول",
   "auth.notice.passwordUpdated": "تم تحديث كلمة المرور. سجّل الدخول بكلمة المرور الجديدة.",
   "auth.notice.emailVerified": "تم التحقق من بريدك. سجّل الدخول للمتابعة.",
-  "auth.notice.signedOut": "تم تسجيل خروجك.",
   "auth.notice.sessionExpired": "انتهت جلستك. سجّل الدخول مرة أخرى.",
   "auth.signOut.action": "تسجيل الخروج",
   "auth.signOut.pending": "جارٍ تسجيل الخروج…",
   "auth.signIn.pending": "جارٍ تسجيل الدخول…",
   "auth.signIn.social": "أو تابع باستخدام",
   "auth.signIn.withGoogle": "المتابعة باستخدام Google",
-  "auth.signIn.createQuestion": "جديد في وكيلك؟",
-  "auth.signIn.createAction": "إنشاء حساب",
+  "auth.signIn.createQuestion": "جديد على وكيلك؟",
+  "auth.signIn.createAction": "جرّب المنصة",
 
   "auth.demo.heading": "تجربة المنصة",
   "auth.demo.subtitle": "‏48 ساعة من وكيلك، بدون مقابل",

@@ -44,7 +44,6 @@ function useFieldErrors(error: unknown) {
 const NOTICE_TITLE: Record<AuthNotice, MessageKey> = {
   "password-updated": "auth.notice.passwordUpdated",
   "email-verified": "auth.notice.emailVerified",
-  "signed-out": "auth.notice.signedOut",
   "session-expired": "auth.notice.sessionExpired",
 };
 

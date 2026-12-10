@@ -12,6 +12,9 @@ export const en = {
   "brand.nameAr": "وكيلك",
 
   // Left panel.
+  "auth.hero.prompt1": "How do I build an agent for my team?",
+  "auth.hero.prompt2": "Answer customers in Arabic and English.",
+  "auth.hero.prompt3": "Connect this to our knowledge base.",
   "auth.hero.heading": "Agents that work the way your team does.",
   "auth.hero.description": "Build them, test them on real conversations, and put them to work in Arabic and English.",
 
@@ -33,14 +36,13 @@ export const en = {
   "auth.signIn.pending": "Signing in…",
   "auth.notice.passwordUpdated": "Password updated. Sign in with your new password.",
   "auth.notice.emailVerified": "Email verified. Sign in to continue.",
-  "auth.notice.signedOut": "You are signed out.",
   "auth.notice.sessionExpired": "Your session expired. Sign in again.",
   "auth.signOut.action": "Sign out",
   "auth.signOut.pending": "Signing out…",
   "auth.signIn.social": "Or continue with",
   "auth.signIn.withGoogle": "Continue with Google",
   "auth.signIn.createQuestion": "New to Wakeelk?",
-  "auth.signIn.createAction": "Create an account",
+  "auth.signIn.createAction": "Take a demo",
 
   // Sign up.
   "auth.demo.heading": "Take a demo",

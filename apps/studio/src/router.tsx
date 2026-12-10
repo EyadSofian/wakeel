@@ -82,7 +82,14 @@ const indexRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", com
  * names an outcome and the receiving screen owns the words, so nothing arrives from the address bar
  * that can be rendered, translated wrongly, or used to point somewhere else.
  */
-export const AUTH_NOTICES = ["password-updated", "email-verified", "signed-out", "session-expired"] as const;
+/*
+ * "signed-out" was here and is deliberately gone. Signing out already shows the sign-in
+ * screen, which is the whole message; a banner saying it happened is a second telling of
+ * something the person just did on purpose. The others survive because each reports something
+ * the person cannot otherwise see: a password that changed, an address that was confirmed, a
+ * session that ended without them asking.
+ */
+export const AUTH_NOTICES = ["password-updated", "email-verified", "session-expired"] as const;
 export type AuthNotice = (typeof AUTH_NOTICES)[number];
 
 const redirectSearch = z.object({

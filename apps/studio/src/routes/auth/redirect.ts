@@ -63,8 +63,14 @@ export function useAfterAuth() {
  * RequireSession: that one keeps signed-out people out of the product, this one keeps signed-in
  * people out of the door.
  *
- * Returns true while the move is pending, so the caller can render nothing instead of flashing a
- * form the person is about to be taken away from.
+ * Returns true while the answer is still unknown as well as while the move is pending, so the
+ * caller renders nothing rather than flashing a form the person is about to be taken away from.
+ *
+ * Waiting for the pending state is the whole point. Returning false while the session was still
+ * being fetched painted the sign-in form first and navigated a moment later, so arriving at
+ * /sign-in with a live session — Back, a bookmark, a restored tab — flashed the form every time.
+ * A blank moment on a screen that is about to be replaced is not noticeable; a form that appears
+ * and is snatched away is.
  */
 export function useRedirectIfSignedIn(redirect?: string): boolean {
   const session = useSession();
@@ -74,7 +80,7 @@ export function useRedirectIfSignedIn(redirect?: string): boolean {
     if (!signedIn) return;
     void navigate({ to: afterAuthTarget(redirect), replace: true });
   }, [signedIn, redirect, navigate]);
-  return signedIn;
+  return signedIn || session.isPending;
 }
 
 /**

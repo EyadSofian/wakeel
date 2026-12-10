@@ -2,6 +2,7 @@ import { BRAND } from "@wakeel/config/brand";
 import type { ReactNode } from "react";
 import { useT } from "../../i18n";
 import { ThemeToggle } from "../../shell/ThemeToggle";
+import { HeroPrompt } from "./HeroPrompt";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 
 /**
@@ -77,7 +78,15 @@ function AuthBrandPanel() {
   return (
     <aside className="wk-auth-brand">
       <div className="wk-auth-brand-scrim" aria-hidden="true" />
-      <div className="flex items-center gap-6">
+      {/*
+        The lockup is the way back to the public site.
+        
+        There was no way out of this screen before: somebody who followed a sign-in link and
+        then wanted to read about the product had the Back button or nothing. An absolute URL,
+        because the public site and the Studio are different applications on one origin and
+        `/` inside the Studio router is the product, not the site.
+      */}
+      <a className="wk-auth-home" href={`https://${BRAND.domain}/`}>
         {/*
           The approved mark, unaltered — resolution derivatives of the master, never a redraw
           (ADR-066 B1). Two of them, chosen by the browser: the 14 KB one is enough at 44px on a
@@ -104,8 +113,9 @@ function AuthBrandPanel() {
             {t("brand.name")}
           </span>
         </span>
-      </div>
+      </a>
       <div className="wk-auth-brand-copy">
+        <HeroPrompt />
         <span aria-hidden="true" className="wk-auth-rule" />
         <h2 className="wk-auth-hero-heading">{t("auth.hero.heading")}</h2>
         <p className="wk-auth-hero-description">{t("auth.hero.description")}</p>

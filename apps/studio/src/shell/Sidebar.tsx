@@ -280,7 +280,7 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
               close();
               markSignOut();
               signOut.mutate(undefined, {
-                onSettled: () => void navigate({ to: "/sign-in", search: { notice: "signed-out" }, replace: true }),
+                onSettled: () => void navigate({ to: "/sign-in", replace: true }),
               });
             }}
           >
