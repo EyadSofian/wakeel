@@ -326,7 +326,7 @@
   background: var(--border-hairline);
 }
 
-/* Icon only, equal in every dimension, and large enough for a finger. */
+/* The provider button: control height, so it is large enough for a finger. */
 .wk-auth-provider {
   display: flex;
   height: var(--size-control-lg);
@@ -351,24 +351,19 @@
 }
 
 /*
- * A single-colour provider mark, drawn through a mask so the shape comes from the official file
- * and only the colour changes with the theme. An <img> cannot do this: the Studio has its own
- * theme toggle, so the page, not the viewer's system, decides which colour is legible. GitHub's
- * guidance permits white and black and asks for the highest-contrast option, which is what the
- * token resolves to on each theme.
+ * Continue with Google, full width.
+ *
+ * Google is the only provider since 2026-12-10 (ADR-078 §9), so the button is the way in rather
+ * than one of a pair of icons. Full width and labelled, with the gap token between mark and
+ * label; the icon-only variant and the single-colour mask it needed are gone with GitHub.
  */
-.wk-auth-provider-mark {
-  display: block;
-  width: var(--size-icon-lg);
-  height: var(--size-icon-lg);
-  background-color: var(--auth-provider-mark);
-  mask-repeat: no-repeat;
-  mask-position: center;
-  mask-size: contain;
-}
-
-.wk-auth-provider-mark[data-provider="github"] {
-  mask-image: url("/auth/github-mark.svg");
+.wk-auth-provider-wide {
+  width: 100%;
+  gap: var(--space-3);
+  padding-inline: var(--space-4);
+  color: var(--text-primary);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-medium);
 }
 
 /* ---- field states (VR-05) ---- */

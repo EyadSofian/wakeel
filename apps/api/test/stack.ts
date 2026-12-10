@@ -47,6 +47,12 @@ export interface Stack {
   email: EmailService & { readonly sent?: readonly EmailMessage[] };
   /** Mail the api could not hand to the transport. A reset still answers 202, so this is the only sign. */
   emailFailures: { flow: string; code: string; transport: string }[];
+  /**
+   * Creates a password account regardless of this stack's registration mode.
+   *
+   * Stands for an account that existed before registration closed. Returns its user id.
+   */
+  seedPasswordUser(email: string, password: string): Promise<string>;
   stop(): Promise<void>;
 }
 
@@ -65,6 +71,14 @@ export async function startStack(
     social?: SocialProviderConfig;
     /** Holds every account this stack creates to the verification rule. */
     enforceEmailVerification?: boolean;
+    /**
+     * Whether the public password sign-up works.
+     *
+     * Defaults to "open", because most suites sign up only to get a session and the product
+     * rule they are testing is not registration. The suite that is about the rule asks for
+     * "google-only" and gets the refusal.
+     */
+    publicRegistration?: "open" | "google-only";
   } = {},
 ): Promise<Stack> {
   const [pg, redisContainer]: [StartedTestDatabase, StartedRedisContainer] = await Promise.all([
@@ -84,7 +98,27 @@ export async function startStack(
     baseUrl: "https://api.wakeel.test",
     studioOrigin: STUDIO,
     signInFailuresPerMinute: API_LIMITS.signInFailuresPerMinute,
+    publicRegistration: options.publicRegistration ?? "open",
     ...(options.social ? { social: options.social } : {}),
+  });
+
+  /*
+   * A second service on the same database, with registration open.
+   *
+   * Used only by `seedPasswordUser`, to create an account the way one was created before
+   * registration closed. That is the position every current customer is in, and it is the only
+   * honest way to test that closing the door did not lock them out: hand-writing a password
+   * hash would test our idea of better-auth's format rather than better-auth.
+   */
+  const legacyAuth = createAuthService({
+    email,
+    db,
+    redis,
+    secret: "test-only-auth-secret-0123456789abcdef",
+    baseUrl: "https://api.wakeel.test",
+    studioOrigin: STUDIO,
+    signInFailuresPerMinute: API_LIMITS.signInFailuresPerMinute,
+    publicRegistration: "open",
   });
   const keyring: Keyring = { current: { version: 1, key: new Uint8Array(randomBytes(32)) } };
   const objectStore = memoryObjectStore();
@@ -155,6 +189,13 @@ export async function startStack(
     objectStore,
     email,
     emailFailures,
+    async seedPasswordUser(email, password) {
+      const { value } = await legacyAuth.signUp(
+        { name: "Legacy Account", email, password },
+        { headers: new Headers({ origin: STUDIO }), ip: "127.0.0.1" },
+      );
+      return value.user.id;
+    },
     async stop() {
       await app.close();
       await Promise.allSettled([db.close(), redis.quit(), publisher?.quit(), subscriber?.quit()]);

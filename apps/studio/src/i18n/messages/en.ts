@@ -39,11 +39,17 @@ export const en = {
   "auth.signOut.pending": "Signing out…",
   "auth.signIn.social": "Or continue with",
   "auth.signIn.withGoogle": "Continue with Google",
-  "auth.signIn.withGithub": "Continue with GitHub",
   "auth.signIn.createQuestion": "New to Wakeelk?",
   "auth.signIn.createAction": "Create an account",
 
   // Sign up.
+  "auth.demo.heading": "Take a demo",
+  "auth.demo.subtitle": "48 hours of Wakeelk, free",
+  "auth.demo.body":
+    "Sign in with Google and your workspace opens straight away. Nothing is charged, and we do not ask for a card.",
+  "auth.demo.pointDuration": "Your trial runs for 48 hours from the moment you start it.",
+  "auth.demo.pointNoCard": "No card, no invoice, and nothing renews.",
+  "auth.demo.pointKeep": "When it ends, your work stays. Talk to us to carry on.",
   "auth.signUp.heading": "Create your account",
   "auth.signUp.subtitle": "Start building agents on Wakeelk",
   "auth.signUp.name": "Full name",

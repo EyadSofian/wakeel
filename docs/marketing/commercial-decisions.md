@@ -29,10 +29,10 @@ Arithmetic (unit-tested in `apps/marketing/src/content/pricing.test.ts`): 600 ×
 | C3 | Limits: conversations, workspaces, seats, storage, rate limits. | No limits are shown. FAQ says limits are agreed before purchase. No "unlimited" wording. |
 | C4 | Hard caps and non-billable test usage as commercial promises. | Test traffic exclusion is described as product behaviour (implemented). Hard caps are not mentioned (not on `main`). |
 | C5 | Support scope and response times. | "Email support at contact@wakeelk.org." No response-time promise. |
-| ~~C6~~ | ~~Billing provider and merchant of record.~~ **Answered 2026-12-01: Paddle,** as merchant of record. Named in the terms and the refunds policy. | Still no checkout: every pricing CTA goes to `/contact` until C1 and C7 are decided and ADR-077 is approved. |
+| ~~C6~~ | ~~Billing provider and merchant of record.~~ **Answered 2026-12-01: Paddle,** as merchant of record. Named in the terms and the refunds policy. | Still no checkout. The **paid** CTAs go to `/contact` until C1 is decided and ADR-077 is approved; the free-trial CTA (C9) does not, because it charges nothing. |
 | ~~C7~~ | ~~Refund windows, cancellation mechanics~~ — **answered 2026-12-01: 14 days from the charge; cancellation at the end of the paid period, no further renewal charged.** The policy also lists the only grounds for refusing a refund, and says no other ground will be used. Renewal reminders are still not promised (see C12). | Published in the refunds policy, as a draft until approval. |
 | **C8** | **Legal operator identity.** Entity and country answered 2026-12-01: **individual / sole trader, Egypt.** The **legal name is still missing** and is the blocker for Paddle's domain review, which requires the sole proprietor's name in the Terms. Set `legalIdentity.operatorLegalName`. | Policy pages carry the draft notice and stay `noindex`; `legalIsEffective()` is false. |
-| C9 | Trial or pilot offer. | None shown. |
+| ~~C9~~ | ~~Trial or pilot offer.~~ **Answered 2026-12-10: a 48-hour free trial,** started by signing in with Google. No card is asked for and nothing renews. | The public call to action is **Take a demo**, which opens the Studio's trial screen and states the 48 hours before anything is asked for. Implemented in ADR-078 §§5, 9. |
 | C12 | **New.** Renewal reminders before an annual charge: send them, and how long before. | Not mentioned in any policy. |
 | C10 | Arabic site. | English only. |
 
@@ -55,6 +55,10 @@ Custom capacity and deployment requirements, onboarding and support scope, integ
 | Data deletion | Proposed as 30 days after termination, **subject to technical verification**. The verification found that no workspace or account deletion path exists, so nothing is triggered by a termination. Published instead as deletion **within 30 days of a written request**. See `docs/marketing/data-deletion-audit.md` for the audit and for the four pieces of work that would make the original promise true. |
 
 Pricing unchanged: Standard $600/month, Enterprise custom quotation.
+
+Added 2026-12-10: a 48-hour free trial (C9), advertised as **Take a demo**. It is not a price
+change and not a checkout — no amount is charged and no card is collected — so the published
+figures above are untouched and the paid CTAs still go to `/contact`.
 
 ## Owner review, 2026-12-01
 

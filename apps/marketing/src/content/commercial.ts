@@ -1,3 +1,4 @@
+import { STUDIO_TAKE_A_DEMO } from "./nav";
 /**
  * The one commercial configuration (docs/marketing/commercial-decisions.md). Pricing cards, the
  * comparison, FAQ answers and structured data read from here. Fields typed `| null` are owner
@@ -58,7 +59,12 @@ export const plans: readonly Plan[] = [
       "Limits and included usage are agreed in writing before purchase.",
       `Email support at ${SUPPORT_EMAIL}.`,
     ],
-    cta: { label: "Book a demo", href: "/contact/?topic=standard" },
+    /*
+     * Take a demo, not a checkout. It opens the Studio's trial screen, which charges nothing
+     * and asks for no card, so it does not depend on C1 or ADR-077. Enterprise keeps Contact
+     * sales, because a custom quote is a conversation.
+     */
+    cta: { label: "Take a demo", href: STUDIO_TAKE_A_DEMO },
   },
   {
     id: "enterprise",

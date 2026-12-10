@@ -197,9 +197,10 @@ export const emailEnv = defineEnv({
 });
 
 /**
- * OAuth providers (ADR-066 §4). All optional: a provider with no credentials is not registered,
- * and the Studio is told which exist so it never draws a button that cannot work. Apple is out of
- * scope for this release; GitHub replaces it.
+ * OAuth providers (ADR-066 §4, ADR-078 §9). Google is the only one: a provider with no
+ * credentials is not registered, and the Studio is told which exist so it never draws a button
+ * that cannot work. Apple was ruled out of scope; GitHub was removed on 2026-12-10 after its
+ * client secret was exposed, and it never had production credentials.
  */
 export const oauthEnv = defineEnv({
   googleClientId: {
@@ -213,16 +214,18 @@ export const oauthEnv = defineEnv({
     description: "Google OAuth client secret.",
     secret: true,
   },
-  githubClientId: {
-    env: "GITHUB_CLIENT_ID",
-    schema: z.string().min(1).optional(),
-    description: "GitHub OAuth app client id. Both it and the secret are needed for GitHub sign-in.",
-  },
-  githubClientSecret: {
-    env: "GITHUB_CLIENT_SECRET",
-    schema: z.string().min(1).optional(),
-    description: "GitHub OAuth app client secret.",
-    secret: true,
+  /**
+   * Who may create an account from the public site (ADR-078 §9).
+   *
+   * Defaults to "google-only", which is the product rule: Take a Demo signs in with Google.
+   * It closes registration only — password sign-in, reset, sessions and two-factor keep
+   * working for every account that already exists. Set "open" only to reopen the password
+   * path deliberately, for example during a migration.
+   */
+  publicRegistration: {
+    env: "PUBLIC_REGISTRATION",
+    schema: z.enum(["open", "google-only"]).default("google-only"),
+    description: "Whether the public site may create password accounts. Defaults to google-only.",
   },
 });
 

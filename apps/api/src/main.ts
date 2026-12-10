@@ -77,9 +77,12 @@ if (config) {
       ? { clientId: id, clientSecret: secret }
       : undefined;
   const google = pair(config.googleClientId, config.googleClientSecret?.reveal());
-  const github = pair(config.githubClientId, config.githubClientSecret?.reveal());
-  const social = { ...(google ? { google } : {}), ...(github ? { github } : {}) };
-  logger.info({ providers: Object.keys(social) }, "oauth providers configured");
+  // Google only (ADR-078 §9). GitHub was removed on 2026-12-10; accounts rows for it are kept.
+  const social = { ...(google ? { google } : {}) };
+  logger.info(
+    { providers: Object.keys(social), publicRegistration: config.publicRegistration },
+    "oauth providers configured",
+  );
 
   const auth = createAuthService({
     db,
@@ -90,6 +93,7 @@ if (config) {
     baseUrl: config.apiPublicUrl,
     studioOrigin: config.studioOrigin,
     signInFailuresPerMinute: API_LIMITS.signInFailuresPerMinute,
+    publicRegistration: config.publicRegistration,
     // A reset answers 202 whether or not the address exists, so a transport that is unconfigured
     // or failing looks exactly like a delivered message from outside. This is the only place it
     // is visible, so it is logged at error: someone is waiting for mail that is not coming.
