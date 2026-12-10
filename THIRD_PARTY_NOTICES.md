@@ -27,9 +27,9 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 
 <!-- BEGIN GENERATED: pnpm licences --write -->
 
-481 packages installed by `pnpm install` (runtime and development), not counting platform builds.
+501 packages installed by `pnpm install` (runtime and development), not counting platform builds.
 
-### MIT (333)
+### MIT (353)
 
 - @acemir/cssom 0.9.33
 - @babel/helper-string-parser 7.29.14 — https://babel.dev/docs/en/next/babel-helper-string-parser
@@ -46,6 +46,7 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - @better-auth/telemetry 1.7.23 — https://www.better-auth.com
 - @better-auth/utils 0.5.1
 - @better-fetch/fetch 1.3.3
+- @cfworker/json-schema 4.1.8 — https://github.com/cfworker/cfworker/tree/master/packages/json-schema/README.md
 - @fastify/ajv-compiler 4.0.7 — https://github.com/fastify/ajv-compiler#readme
 - @fastify/deepmerge 3.2.4 — https://github.com/fastify/deepmerge#readme
 - @fastify/error 4.2.1 — https://github.com/fastify/fastify-error#readme
@@ -67,6 +68,11 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - @jridgewell/trace-mapping 0.3.31 — https://github.com/jridgewell/sourcemaps/tree/main/packages/trace-mapping
 - @js-sdsl/ordered-map 4.4.2 — https://js-sdsl.org
 - @kwsites/file-exists 1.1.1
+- @langchain/core 1.5.4 — https://github.com/langchain-ai/langchainjs/tree/main/langchain-core/
+- @langchain/langgraph 1.7.7
+- @langchain/langgraph-checkpoint 1.2.3
+- @langchain/langgraph-sdk 1.17.0
+- @langchain/protocol 0.0.21
 - @noble/ciphers 2.4.0 — https://paulmillr.com/noble/
 - @noble/hashes 2.4.0 — https://paulmillr.com/noble/
 - @oxc-project/types 0.156.0 — https://oxc.rs
@@ -126,6 +132,7 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - @types/docker-modem 3.0.6 — https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/docker-modem
 - @types/dockerode 4.0.2 — https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/dockerode
 - @types/estree 1.0.10 — https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/estree
+- @types/json-schema 7.0.15 — https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/json-schema
 - @types/node 18.19.130 — https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/node
 - @types/node 22.20.5 — https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/node
 - @types/pg 8.23.1 — https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/pg
@@ -206,6 +213,8 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - escalade 3.2.0
 - estree-walker 3.0.3
 - event-target-shim 5.0.1 — https://github.com/mysticatea/event-target-shim
+- eventemitter3 4.0.7
+- eventemitter3 5.0.4
 - events 3.3.0
 - eventsource-parser 3.1.1 — https://github.com/rexxars/eventsource-parser#readme
 - fast-decode-uri-component 1.0.1 — https://github.com/delvedor/fast-decode-uri-component#readme
@@ -227,14 +236,18 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - is-extglob 2.1.1 — https://github.com/jonschlinkert/is-extglob
 - is-fullwidth-code-point 3.0.0
 - is-glob 4.0.3 — https://github.com/micromatch/is-glob
+- is-network-error 1.3.2
 - is-stream 2.0.1
 - isarray 1.0.0 — https://github.com/juliangruber/isarray
 - jiti 2.7.0
 - jose 6.2.17 — https://github.com/panva/jose
+- js-tiktoken 1.0.21
 - js-tokens 10.0.0
 - json-schema-ref-resolver 3.0.1 — https://github.com/fastify/json-schema-ref-resolver#readme
 - json-schema-traverse 1.0.0 — https://github.com/epoberezkin/json-schema-traverse#readme
 - kysely 0.29.9 — https://kysely.dev
+- langchain 1.6.11 — https://github.com/langchain-ai/langchainjs/tree/main/libs/langchain/
+- langsmith 0.14.6
 - lazystream 1.0.1 — https://github.com/jpommerening/node-lazystream
 - lodash 4.18.1 — https://lodash.com/
 - lodash.camelcase 4.3.0 — https://lodash.com/
@@ -252,6 +265,7 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - ms 2.1.3
 - msgpackr 2.1.4
 - msgpackr-extract 3.0.7
+- mustache 4.2.0 — https://github.com/janl/mustache.js
 - nan 2.30.0
 - nanoid 3.3.20
 - nanostores 1.5.5
@@ -261,6 +275,12 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - normalize-path 3.0.0 — https://github.com/jonschlinkert/normalize-path
 - obug 3.0.0 — https://github.com/sxzz/obug#readme
 - on-exit-leak-free 2.1.2 — https://github.com/mcollina/on-exit-or-gc#readme
+- p-finally 1.0.0
+- p-queue 6.6.2
+- p-queue 9.3.5
+- p-retry 7.1.1
+- p-timeout 3.2.0
+- p-timeout 7.0.2
 - path-key 3.1.1
 - pg 8.23.1 — https://github.com/brianc/node-postgres
 - pg-cloudflare 1.4.1
