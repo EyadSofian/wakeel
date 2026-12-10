@@ -143,6 +143,24 @@ describe("agents", () => {
     expect(published.statusCode, published.body).toBe(201);
     expect(published.json().number).toBe(1);
     expect((await owner.get(a.base)).json().publishedVersionId).toBe(published.json().id);
+
+    // Creating and publishing are in the workspace's activity, newest first.
+    const log = (await owner.get(`/v1/workspaces/${a.ws}/audit-log`)).json().data as { action: string }[];
+    expect(log.slice(0, 2).map((e) => e.action)).toEqual(["bot.published", "bot.created"]);
+  });
+
+  test("reports each agent's live activity per day, zero when quiet", async () => {
+    const owner = await signUp(stack.app);
+    const a = await agentOf(owner);
+    const res = await owner.get(`/v1/workspaces/${a.ws}/agents/activity`);
+    expect(res.statusCode, res.body).toBe(200);
+    const body = res.json() as { days: string[]; data: unknown[] };
+    expect(body.days).toHaveLength(14);
+    expect(body.days.at(-1)).toBe(new Date().toISOString().slice(0, 10));
+    // Only the test chat has been used: no live traffic, so no agent has numbers yet.
+    expect(body.data).toEqual([]);
+    const stranger = await signUp(stack.app);
+    expect((await stranger.get(`/v1/workspaces/${a.ws}/agents/activity`)).statusCode).toBe(404);
   });
 
   test("sends approvals from the test chat through the Bridge inbound path", async () => {

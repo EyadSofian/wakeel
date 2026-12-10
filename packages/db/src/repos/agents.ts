@@ -471,3 +471,37 @@ export async function listAgents(tx: Tx): Promise<AgentListItem[]> {
     updatedAt: new Date(r["updated_at"] as string),
   }));
 }
+
+/** One agent's live traffic on one UTC day (the home cards' numbers and sparklines). */
+export interface AgentActivityDay {
+  botId: string;
+  /** `YYYY-MM-DD`, UTC. */
+  day: string;
+  /** Turns answered: one per message a person sent. */
+  messages: number;
+  /** Turns that failed. */
+  errors: number;
+}
+
+/**
+ * Live traffic per agent and day since `since`. Emulator and eval conversations are not counted
+ * (CLAUDE.md §9: test traffic is never counted as live). Days without traffic are absent.
+ */
+export async function agentActivity(tx: Tx, since: Date): Promise<AgentActivityDay[]> {
+  const result = await tx.execute(sql`
+    select t.bot_id,
+      to_char(t.started_at at time zone 'UTC', 'YYYY-MM-DD') as day,
+      count(*)::int as messages,
+      (count(*) filter (where t.status = 'failed'))::int as errors
+    from turns t
+    join conversations c on c.id = t.conversation_id and c.workspace_id = t.workspace_id
+    where c.mode = 'live' and t.started_at >= ${since.toISOString()}
+    group by t.bot_id, day
+    order by day`);
+  return result.rows.map((r) => ({
+    botId: String(r["bot_id"]),
+    day: String(r["day"]),
+    messages: Number(r["messages"]),
+    errors: Number(r["errors"]),
+  }));
+}

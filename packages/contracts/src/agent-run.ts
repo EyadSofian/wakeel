@@ -126,3 +126,22 @@ export const ArchitectEvent = z.discriminatedUnion("type", [
   z.object({ type: z.literal("error"), error: RunError }),
 ]);
 export type ArchitectEvent = z.infer<typeof ArchitectEvent>;
+
+/** Days the home cards show; the API returns twice as many so the change can compare two weeks. */
+export const ACTIVITY_DAYS = 7;
+
+/**
+ * `GET …/agents/activity`: each agent's live traffic for the last `2 × ACTIVITY_DAYS` UTC days,
+ * oldest first, one number per day in `days` (zero when quiet). Test traffic is not counted.
+ */
+export const AgentActivity = z.object({
+  days: z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)),
+  data: z.array(
+    z.object({
+      botId: z.string(),
+      messages: z.array(z.number().int().min(0)),
+      errors: z.array(z.number().int().min(0)),
+    }),
+  ),
+});
+export type AgentActivity = z.infer<typeof AgentActivity>;

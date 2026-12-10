@@ -3,6 +3,7 @@ import { AgentSpec, emptyState, newId } from "@wakeel/contracts";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, inject, test } from "vitest";
 import {
+  agentActivity,
   agentReferenceIssues,
   agentSpecFor,
   CHECKPOINTS_KEPT,
@@ -302,5 +303,46 @@ describe("tenant isolation", () => {
         db.withWorkspace(other.ws, (tx) => putCheckpoint(tx, checkpoint(owner.conversationId, "cp-x"))),
       ).rejects.toThrow();
     }
+  });
+});
+
+describe("agent activity (home cards)", () => {
+  /** A turn in a new conversation of the given mode, started `daysAgo` days ago with `status`. */
+  async function turn(t: Awaited<ReturnType<typeof agentWorkspace>>, mode: string, daysAgo: number, status: string) {
+    const conv = newId("conv");
+    const event = newId("evt");
+    await db.withWorkspace(t.ws, async (tx) => {
+      await tx.execute(sql`insert into conversations (id, workspace_id, bot_id, connection_id, end_user_id, external_id, mode, state, state_bytes)
+        values (${conv}, ${t.ws}, ${t.botId}, ${t.connectionId}, ${t.endUserId}, ${conv}, ${mode}, ${JSON.stringify(emptyState())}::jsonb, 2)`);
+      await tx.execute(sql`insert into inbound_events (id, workspace_id, connection_id, conversation_id, seq, kind, payload, idempotency_key)
+        values (${event}, ${t.ws}, ${t.connectionId}, ${conv}, 1, 'message', ${JSON.stringify({ text: "سعر الكورس كام؟" })}::jsonb, ${event})`);
+      const started = new Date(Date.now() - daysAgo * 86_400_000).toISOString();
+      await tx.execute(sql`insert into turns (id, workspace_id, conversation_id, bot_id, trigger_event_id, status, started_at, ended_at)
+        values (${newId("turn")}, ${t.ws}, ${conv}, ${t.botId}, ${event}, ${status}, ${started}, ${started})`);
+    });
+  }
+
+  test("counts live turns and failures per day; emulator and eval traffic is not counted", async () => {
+    const t = await agentWorkspace();
+    await turn(t, "live", 1, "completed");
+    await turn(t, "live", 1, "failed");
+    await turn(t, "live", 3, "completed");
+    await turn(t, "emulator", 1, "completed");
+    await turn(t, "eval", 1, "failed");
+    await turn(t, "live", 30, "completed"); // before the window
+
+    const since = new Date(Date.now() - 14 * 86_400_000);
+    const rows = await db.withWorkspace(t.ws, (tx) => agentActivity(tx, since));
+    expect(rows.reduce((n, r) => n + r.messages, 0)).toBe(3);
+    expect(rows.reduce((n, r) => n + r.errors, 0)).toBe(1);
+    expect(rows.every((r) => r.botId === t.botId && /^\d{4}-\d{2}-\d{2}$/.test(r.day))).toBe(true);
+  });
+
+  test("another workspace sees none of an agent's activity", async () => {
+    const t = await agentWorkspace();
+    const other = await agentWorkspace();
+    await turn(t, "live", 0, "completed");
+    const since = new Date(Date.now() - 14 * 86_400_000);
+    expect(await db.withWorkspace(other.ws, (tx) => agentActivity(tx, since))).toEqual([]);
   });
 });
