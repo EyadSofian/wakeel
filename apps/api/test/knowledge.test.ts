@@ -1,4 +1,4 @@
-import { CreateFileResponse, TestKnowledgeResult } from "@wakeel/contracts";
+import { CreateFileResponse, FIRST_WEBSITE_CRAWL, TestKnowledgeResult } from "@wakeel/contracts";
 import { getFile, replaceChunks, updateDocument, updateWorkspace, upsertDocument } from "@wakeel/db";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { STUDIO, type Stack, signUp, startStack } from "./stack";
@@ -122,4 +122,27 @@ test("a completed file attaches to its bot and search returns Arabic passages an
   expect(data.passages[0]?.text).toBe(text);
   expect(data.trace.reranked[0]?.chunkId).toBe(data.passages[0]?.chunkId);
   expect((await member.send("POST", `${url}/test-search`, { query: "استرجاع", kbIds: [kbId] })).statusCode).toBe(400);
+});
+
+test("vibe's website read is a valid crawl source, queued for the worker and listed with its counters", async () => {
+  const owner = await signUp(stack.app);
+  const ws = (await owner.send("POST", "/v1/workspaces", { name: "Vibe", slug: "vibe-site" })).json().id;
+  const bot = (await owner.send("POST", `/v1/workspaces/${ws}/bots`, { name: "Vibe", slug: "vibe" })).json().id;
+  const base = `/v1/workspaces/${ws}/bots/${bot}/knowledge-bases`;
+  // The exact requests the vibe screen sends (apps/studio/src/agents/create.ts).
+  const kb = await owner.send("POST", base, {
+    name: "Company knowledge",
+    embeddingModel: "openai:text-embedding-3-large",
+  });
+  expect(kb.statusCode, kb.body).toBe(201);
+  const sources = `${base}/${kb.json().id}/sources`;
+  const created = await owner.send("POST", sources, {
+    source: { kind: "crawl", url: "https://engosoft.example/", ...FIRST_WEBSITE_CRAWL },
+  });
+  expect(created.statusCode, created.body).toBe(201);
+  expect(queued).toContainEqual({ workspaceId: ws, sourceId: created.json().id });
+  const listed = (await owner.get(`${sources}?limit=100`)).json().data;
+  expect(listed).toEqual([
+    expect.objectContaining({ kind: "crawl", label: "https://engosoft.example/", documents: 0, ready: 0 }),
+  ]);
 });

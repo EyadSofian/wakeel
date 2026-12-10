@@ -1,30 +1,83 @@
-import { CreateFileResponse, type ModelSummary } from "@wakeel/contracts";
+import {
+  CreateFileResponse,
+  FIRST_WEBSITE_CRAWL,
+  type KnowledgeSourceSummary,
+  type ModelSummary,
+} from "@wakeel/contracts";
 import { ApiError, api, networkProblem } from "../api/client";
 import { knowledgePath } from "../api/knowledge";
 import { agentPaths, askArchitect } from "./api";
 
 /**
- * Creating an agent from a description and files (ADR-079 §3 "Create"), in the order that lets
- * the Architect see the knowledge: create the agent, put the files in a knowledge base (indexing
- * goes on in the background), then draft the agent. Each step reports itself, so the screen shows
- * where it is and which step failed, with the agent already created and openable.
+ * "Vibe your agent" (ADR-079 §3, ADR-081 §2): create the agent, read the company's website and
+ * files into one knowledge base, wait until they are indexed (reporting pages and files as they
+ * land), then let the Architect write the agent from what it learned. Each step reports itself, so
+ * the build screen shows real progress and which step failed, with the agent already openable.
  */
 
-export type CreateStep = "agent" | "upload" | "draft";
+export type CreateStep = "agent" | "website" | "files" | "learning" | "draft";
 
 export interface CreateProgress {
   step: CreateStep;
-  /** Files uploaded so far, during `upload`. */
+  /** Files uploaded so far, during `files`. */
   uploaded?: number;
+  /** While `learning`: pages the crawl found and pages indexed, files indexed. */
+  knowledge?: KnowledgeProgress;
 }
 
 export interface CreateInput {
   workspaceId: string;
   description: string;
   name?: string;
+  /** The company's website; every page on it is read (a crawl through egress, ADR-081). */
+  website?: string;
   files: File[];
   models: ModelSummary[];
   onProgress(p: CreateProgress): void;
+  /** Clock and sleep for waiting on indexing; real ones by default, fakes in tests. */
+  wait?: { sleep(ms: number): Promise<void>; now(): number; timeoutMs?: number; everyMs?: number };
+}
+
+/** What a new agent does when the person wrote nothing: answer about the company, hand over when asked. */
+export const DEFAULT_PURPOSE =
+  "Answer customers' questions about the company from its website and documents, in the customer's language and dialect, help them choose, and pass the chat to a person when they ask for one.";
+
+/** "engosoft.com" → "https://engosoft.com"; anything without a dot is not a website. */
+export function normaliseWebsite(raw: string): string | undefined {
+  const t = raw.trim();
+  if (!t) return undefined;
+  const withScheme = /^https?:\/\//i.test(t) ? t : `https://${t}`;
+  try {
+    const u = new URL(withScheme);
+    return u.hostname.includes(".") ? u.toString() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export interface KnowledgeProgress {
+  pagesFound: number;
+  pagesRead: number;
+  files: number;
+  filesRead: number;
+  /** Every source has finished, well or not. */
+  settled: boolean;
+  /** Labels of sources that failed (a site that blocks robots, a file with no text). */
+  failed: string[];
+}
+
+/** Sums the sources' counters into what the build screen shows. */
+export function knowledgeProgress(sources: readonly KnowledgeSourceSummary[]): KnowledgeProgress {
+  const web = sources.filter((s) => s.kind === "crawl" || s.kind === "sitemap" || s.kind === "url");
+  const files = sources.filter((s) => s.kind === "file");
+  return {
+    pagesFound: web.reduce((n, s) => n + s.documents, 0),
+    pagesRead: web.reduce((n, s) => n + s.ready, 0),
+    files: files.length,
+    filesRead: files.filter((s) => s.status === "ready").length,
+    settled: sources.length > 0 && sources.every((s) => s.status === "ready" || s.status === "failed"),
+    failed: sources.filter((s) => s.status === "failed").map((s) => s.label),
+  };
 }
 
 /** The embedding model new knowledge bases use: one the workspace has a key for. */
@@ -85,45 +138,100 @@ async function upload(workspaceId: string, botId: string, file: File): Promise<s
   return record.id;
 }
 
-export async function createAgentFrom(input: CreateInput): Promise<{ botId: string; notes: string }> {
+export async function createAgentFrom(
+  input: CreateInput,
+): Promise<{ botId: string; notes: string; knowledge?: KnowledgeProgress }> {
   const { workspaceId: ws } = input;
+  const description = input.description.trim() || DEFAULT_PURPOSE;
   let botId: string | undefined;
   let step: CreateStep = "agent";
+  let learned: KnowledgeProgress | undefined;
   try {
     input.onProgress({ step });
     const created = await api<{ botId: string; rev: number }>("POST", agentPaths.list(ws), {
       ...(input.name?.trim() ? { name: input.name.trim() } : {}),
-      description: input.description,
+      description,
     });
     botId = created.botId;
     let rev = created.rev;
 
-    if (input.files.length > 0) {
-      step = "upload";
-      input.onProgress({ step, uploaded: 0 });
+    const website = input.website ? normaliseWebsite(input.website) : undefined;
+    if (website || input.files.length > 0) {
       const embeddingModel = embeddingModelFor(input.models);
       if (!embeddingModel)
         throw new ApiError({
           ...networkProblem(),
           title: "There is no embedding model with a key",
-          fix: "Add an OpenAI key in Settings → Models, then add the files in Knowledge.",
+          fix: "Add an OpenAI key in Models, then add your website and files in Knowledge.",
         });
-      const kb = await api<{ id: string }>("POST", knowledgePath(ws, botId), { name: "Knowledge", embeddingModel });
-      let uploaded = 0;
-      for (const file of input.files) {
-        const fileId = await upload(ws, botId, file);
-        await api("POST", `${knowledgePath(ws, botId)}/${kb.id}/sources`, { source: { kind: "file", fileId } });
-        uploaded += 1;
-        input.onProgress({ step, uploaded });
+      step = website ? "website" : "files";
+      input.onProgress({ step });
+      const kb = await api<{ id: string }>("POST", knowledgePath(ws, botId), {
+        name: "Company knowledge",
+        embeddingModel,
+      });
+      const sources = `${knowledgePath(ws, botId)}/${kb.id}/sources`;
+      if (website) {
+        await api("POST", sources, {
+          source: { kind: "crawl", url: website, ...FIRST_WEBSITE_CRAWL },
+        });
+      }
+      if (input.files.length > 0) {
+        step = "files";
+        input.onProgress({ step, uploaded: 0 });
+        let uploaded = 0;
+        for (const file of input.files) {
+          const fileId = await upload(ws, botId, file);
+          await api("POST", sources, { source: { kind: "file", fileId } });
+          uploaded += 1;
+          input.onProgress({ step, uploaded });
+        }
+      }
+
+      // Read everything before the agent is written, so it is written for this company (ADR-081 §3).
+      step = "learning";
+      const wait = input.wait ?? {
+        sleep: (ms: number) => new Promise<void>((r) => setTimeout(r, ms)),
+        now: () => Date.now(),
+      };
+      const deadline = wait.now() + (wait.timeoutMs ?? 240_000);
+      for (;;) {
+        const page = await api<{ data: KnowledgeSourceSummary[] }>("GET", `${sources}?limit=100`);
+        learned = knowledgeProgress(page.data);
+        input.onProgress({ step, knowledge: learned });
+        if (learned.settled || wait.now() >= deadline) break;
+        await wait.sleep(wait.everyMs ?? 1500);
       }
     }
 
     step = "draft";
-    input.onProgress({ step });
-    const drafted = await askArchitect(ws, botId, rev, input.description, "new");
+    input.onProgress({ step, ...(learned ? { knowledge: learned } : {}) });
+    const drafted = await askArchitect(ws, botId, rev, description, "new");
     rev = drafted.rev;
-    return { botId, notes: drafted.notes };
+    return { botId, notes: drafted.notes, ...(learned ? { knowledge: learned } : {}) };
   } catch (cause) {
     throw new CreateFailed(botId, step, cause);
   }
+}
+
+const ORDER: CreateStep[] = ["agent", "website", "files", "learning", "draft"];
+
+type StepState = "waiting" | "working" | "done";
+
+/**
+ * Where each step really is. Reading the website and the files goes on while the next steps start
+ * (indexing runs in the background), so a step is done only when its own counters say so, not
+ * when the pipeline has moved past it.
+ */
+export function stepState(step: CreateStep, progress: CreateProgress, k: KnowledgeProgress | undefined): StepState {
+  const at = ORDER.indexOf(progress.step);
+  const mine = ORDER.indexOf(step);
+  if (mine > at) return "waiting";
+  const reading = progress.step === "website" || progress.step === "files" || progress.step === "learning";
+  if (step === "website") return reading && !(k?.settled ?? false) ? "working" : "done";
+  if (step === "files") {
+    if (progress.step === "files") return "working";
+    return reading && k !== undefined && !k.settled && k.filesRead < k.files ? "working" : "done";
+  }
+  return mine === at ? "working" : "done";
 }

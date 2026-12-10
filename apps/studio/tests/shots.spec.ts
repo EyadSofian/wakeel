@@ -224,6 +224,8 @@ async function settled(locator: Locator): Promise<void> {
 
 async function prepare(page: Page, screen: Screen, state: ScreenState): Promise<void> {
   if (screen.id === "emulator") return prepareEmulator(page, state);
+  // The gallery is a lazily loaded chunk: shoot it once its first section has rendered.
+  if (screen.id === "gallery") await page.getByRole("heading", { name: "Colour" }).waitFor();
   if (screen.id === "evals") {
     if (state === "empty") await expect(page.getByText("No eval suites")).toBeVisible();
     if (state === "error") await expect(page.getByRole("alert")).toBeVisible();

@@ -50,3 +50,52 @@ test("embeddingModelFor prefers text-embedding-3-large among the models with a k
   expect(embeddingModelFor([small, embedding(false)])).toBe("openai:text-embedding-3-small");
   expect(embeddingModelFor([embedding(false)])).toBeUndefined();
 });
+
+describe("vibe helpers", () => {
+  test("normaliseWebsite adds https and refuses things that are not sites", async () => {
+    const { normaliseWebsite } = await import("./create");
+    expect(normaliseWebsite("engosoft.com")).toBe("https://engosoft.com/");
+    expect(normaliseWebsite("  http://shop.example.eg/ar  ")).toBe("http://shop.example.eg/ar");
+    expect(normaliseWebsite("localhost")).toBeUndefined();
+    expect(normaliseWebsite("not a url")).toBeUndefined();
+    expect(normaliseWebsite("")).toBeUndefined();
+  });
+
+  test("knowledgeProgress sums pages and files and settles when every source has finished", async () => {
+    const { knowledgeProgress } = await import("./create");
+    const source = (kind: string, status: string, documents: number, ready: number, label = kind) => ({
+      id: "kbs_01m9es2j2qzp9vvvrfg07epa01",
+      label,
+      kind,
+      status,
+      lastSyncedAt: null,
+      revision: "1",
+      documents,
+      ready,
+      stages: [],
+    });
+    const running = knowledgeProgress([source("crawl", "syncing", 40, 12), source("file", "pending", 0, 0)]);
+    expect(running).toMatchObject({ pagesFound: 40, pagesRead: 12, files: 1, filesRead: 0, settled: false });
+    const done = knowledgeProgress([
+      source("crawl", "ready", 40, 40),
+      source("file", "failed", 0, 0, "scan.pdf"),
+      source("file", "ready", 1, 1),
+    ]);
+    expect(done).toMatchObject({ pagesRead: 40, files: 2, filesRead: 1, settled: true, failed: ["scan.pdf"] });
+    expect(knowledgeProgress([]).settled).toBe(false);
+  });
+});
+
+test("a source step stays working until its own counters finish", async () => {
+  const { stepState } = await import("./create");
+  const reading = { pagesFound: 42, pagesRead: 17, files: 2, filesRead: 1, settled: false, failed: [] };
+  const read = { ...reading, pagesRead: 42, filesRead: 2, settled: true };
+  expect(stepState("website", { step: "learning" }, reading)).toBe("working");
+  expect(stepState("files", { step: "learning" }, reading)).toBe("working");
+  expect(stepState("learning", { step: "learning" }, reading)).toBe("working");
+  expect(stepState("agent", { step: "learning" }, reading)).toBe("done");
+  expect(stepState("draft", { step: "learning" }, reading)).toBe("waiting");
+  expect(stepState("website", { step: "draft" }, read)).toBe("done");
+  expect(stepState("learning", { step: "draft" }, read)).toBe("done");
+  expect(stepState("draft", { step: "draft" }, read)).toBe("working");
+});

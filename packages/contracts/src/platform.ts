@@ -466,6 +466,9 @@ export const KbSourceConfig = z.discriminatedUnion("kind", [
 ]);
 export type KbSourceConfig = z.infer<typeof KbSourceConfig>;
 
+/** How deep and how wide "vibe your agent" first reads a company's website (ADR-081 §2). */
+export const FIRST_WEBSITE_CRAWL = { maxDepth: 3, maxPages: 150, sameOriginOnly: true } as const;
+
 /** How often url, sitemap and crawl sources re-sync; null means only when asked. */
 export const KbSyncSchedule = z.enum(["1 hour", "6 hours", "1 day", "7 days"]).nullable();
 export type KbSyncSchedule = z.infer<typeof KbSyncSchedule>;

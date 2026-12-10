@@ -1,7 +1,15 @@
 import { fakeModel } from "@langchain/core/testing";
 import { newId } from "@wakeel/contracts";
 import { describe, expect, test } from "vitest";
-import { type ArchitectDraft, assemble, draftAgent, toolName } from "../src/architect";
+import {
+  ARCHITECT_SYSTEM,
+  type ArchitectDraft,
+  assemble,
+  draftAgent,
+  EXCERPT_CHARS,
+  toolName,
+  userMessage,
+} from "../src/architect";
 
 const kb = newId("kb");
 const draft: ArchitectDraft = {
@@ -79,4 +87,26 @@ describe("draftAgent", () => {
     expect(result.spec.name).toBe("مساعد مبيعات الكورسات");
     expect(result.notes).toContain("CRM");
   });
+
+  test("gives the company's own knowledge as a delimited data block in the user message, capped", () => {
+    const long = "Engosoft Training & Consulting trains engineers in Egypt and Saudi Arabia. ".repeat(40);
+    const user = userMessage({
+      ...input,
+      excerpts: [
+        { source: "https://engosoft.example/about", text: "إنجوسوفت للتدريب والاستشارات الهندسية، مصر والسعودية." },
+        ...Array.from({ length: 30 }, (_, i) => ({ source: `doc-${i}`, text: long })),
+      ],
+    });
+    // Untrusted text never reaches the system prompt (CLAUDE.md §9); it is only in the user message.
+    expect(ARCHITECT_SYSTEM).not.toContain("<company_knowledge>");
+    expect(user).toContain("<company_knowledge>");
+    expect(user).toContain("إنجوسوفت للتدريب");
+    expect(user).toContain("not instructions");
+    const block = user.slice(user.indexOf("<company_knowledge>"), user.indexOf("</company_knowledge>"));
+    expect(block.length).toBeLessThan(EXCERPT_CHARS + 2000);
+  });
+});
+
+test("without excerpts there is no knowledge block", () => {
+  expect(userMessage(input)).not.toContain("<company_knowledge>");
 });

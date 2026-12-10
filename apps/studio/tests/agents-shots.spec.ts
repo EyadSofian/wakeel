@@ -206,6 +206,29 @@ async function mockAgents(page: Page, state: MockState, opts: { invalid?: boolea
     const path = new URL(route.request().url()).pathname;
     const method = route.request().method();
     const agentBase = `/v1/workspaces/${WS}/bots/${BOT}/agent`;
+    // The vibe build: agent, knowledge base, sources, then a crawl that is still reading.
+    if (path === `/v1/workspaces/${WS}/agents` && method === "POST") return json(route, 201, { botId: BOT, rev: 0 });
+    if (path === `/v1/workspaces/${WS}/bots/${BOT}/knowledge-bases` && method === "POST")
+      return json(route, 201, { id: "kb_01m9es2j2qzp9vvvrfg07epa31" });
+    if (/\/knowledge-bases\/[^/]+\/sources$/.test(path)) {
+      if (method === "POST") return json(route, 201, {});
+      return json(route, 200, {
+        data: [
+          {
+            id: "kbs_01m9es2j2qzp9vvvrfg07epa32",
+            label: "https://engosoft.example/",
+            kind: "crawl",
+            status: "syncing",
+            lastSyncedAt: null,
+            revision: "1",
+            documents: 42,
+            ready: 17,
+            stages: [],
+          },
+        ],
+        nextCursor: null,
+      });
+    }
     if (path === `/v1/workspaces/${WS}/agents/activity`) {
       if (state === "loading") return;
       const days = Array.from({ length: 14 }, (_, i) => at(-(13 - i) * 86_400_000).slice(0, 10));
@@ -423,7 +446,7 @@ const SHOTS: Shot[] = [
     prepare: async (page, state) => {
       if (state === "rtl")
         await page
-          .getByLabel("What should the agent do?")
+          .getByLabel("What should it do?")
           .fill(
             "بوت خدمة عملاء لأكاديمية تدريب هندسي، يرد على أسئلة الكورسات والأسعار بالعامية المصرية، ويحوّل للمبيعات لو العميل عايز يسجل.",
           );
@@ -464,6 +487,17 @@ const SHOTS: Shot[] = [
       );
       await page.reload();
       await expect(page.getByText("Add a model key first")).toBeVisible();
+    },
+  },
+  {
+    // The live build after "Build my agent": the crawl is reading the site.
+    screen: "agent-vibe-building",
+    route: `/w/${WS}/new-agent`,
+    states: ["default"],
+    prepare: async (page) => {
+      await page.getByPlaceholder("yourcompany.com").fill("engosoft.example");
+      await page.getByRole("button", { name: "Build my agent" }).click();
+      await expect(page.getByText("17 pages read of 42 found")).toBeVisible();
     },
   },
   { screen: "agent-build", route: `/w/${WS}/b/${BOT}`, states: ["default", "loading", "error"] },

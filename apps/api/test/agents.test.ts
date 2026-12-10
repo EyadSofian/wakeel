@@ -14,7 +14,14 @@ let stack: Stack;
 const architect = fakeModel();
 
 beforeAll(async () => {
-  stack = await startStack({ bridge: true, agents: { llm: { chatModel: async () => architect as never } } });
+  // No embedding model here: the Architect's knowledge excerpts fail quietly and it drafts without them.
+  const noSearch = async () => {
+    throw new Error("no embedding model in this test");
+  };
+  stack = await startStack({
+    bridge: true,
+    agents: { llm: { chatModel: async () => architect as never, embed: noSearch, rerank: noSearch } },
+  });
 });
 
 afterAll(async () => {

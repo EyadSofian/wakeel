@@ -168,6 +168,11 @@
   /* ADR-080 home cards: the sparkline's height and the activity column. */
   --size-spark: 56px;
   --size-hero-tile: 64px;
+  /* ADR-081 vibe build: the stage, its core and the orbit loops. */
+  --size-vibe-stage: 360px;
+  --size-vibe-core: 160px;
+  --vibe-orbit-loop: 9s;
+  --vibe-orbit-loop-2: 14s;
   --size-activity: 340px;
   --size-rail-item: 44px;
   --size-rail-marker: 3px;
