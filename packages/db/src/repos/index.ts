@@ -1,3 +1,4 @@
+export * from "./admin";
 export * from "./agents";
 export * from "./api-keys";
 export * from "./audit";
@@ -17,6 +18,7 @@ export * from "./secret-values";
 export * from "./secrets";
 export * from "./sessions";
 export * from "./traces";
+export * from "./trials";
 export * from "./usage";
 export * from "./usage-daily";
 export * from "./versions";

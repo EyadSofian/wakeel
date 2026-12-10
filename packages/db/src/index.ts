@@ -8,6 +8,7 @@ export * from "./repos/index";
 export * from "./repos/replay";
 export * from "./rls";
 export * from "./roles";
+export * from "./schema/back-office";
 export * from "./schema/bots";
 export * from "./schema/kb";
 export * from "./schema/platform";
