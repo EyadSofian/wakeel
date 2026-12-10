@@ -26,6 +26,8 @@ export const RunError = z.object({
   code: z.string().min(1).max(64),
   title: z.string().max(300),
   fix: z.string().max(500),
+  /** What the provider or tool actually said, with keys and tokens masked, for the trace. */
+  detail: z.string().max(500).optional(),
 });
 export type RunError = z.infer<typeof RunError>;
 

@@ -11,7 +11,7 @@ import {
 import { compileAgent } from "./compile";
 import type { Emit, TurnMeter } from "./middleware";
 import type { AgentPorts } from "./ports";
-import { preview } from "./text";
+import { errorDetail, preview } from "./text";
 
 /**
  * One turn of an agent (ADR-079 §1): compile the spec, stream the LangGraph run, and report what
@@ -201,9 +201,7 @@ export async function runTurn(opts: RunTurnOptions): Promise<TurnResult> {
   } catch (err) {
     if (timeout.aborted) return finish("stopped", [], RUN_ERRORS.timeout);
     if (opts.signal?.aborted) return finish("stopped");
-    return finish("failed", [], {
-      ...RUN_ERRORS.failed,
-      ...(err instanceof Error ? { title: RUN_ERRORS.failed.title } : {}),
-    });
+    const detail = errorDetail(err);
+    return finish("failed", [], { ...RUN_ERRORS.failed, ...(detail ? { detail } : {}) });
   }
 }

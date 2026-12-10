@@ -107,7 +107,24 @@ function sections(markdown: string): Section[] {
 }
 
 /** Splits text that is too long by sentences, then by words when a sentence alone is too long. */
-function splitLong(text: string, max: number): string[] {
+/**
+ * The most characters one unbroken run of text may have in a chunk. Real words are far shorter;
+ * this only cuts machine strings (hashes, encoded data) that slipped past cleaning, so a chunk can
+ * never exceed what an embedding model accepts.
+ */
+export const MAX_WORD_CHARS = 1_000;
+
+/** Splits runs of non-space characters longer than MAX_WORD_CHARS into pieces of that length. */
+function breakLongWords(text: string): string {
+  return text.replace(new RegExp(`\\S{${MAX_WORD_CHARS + 1},}`, "gu"), (run) => {
+    const parts: string[] = [];
+    for (let i = 0; i < run.length; i += MAX_WORD_CHARS) parts.push(run.slice(i, i + MAX_WORD_CHARS));
+    return parts.join(" ");
+  });
+}
+
+function splitLong(input: string, max: number): string[] {
+  const text = breakLongWords(input);
   if (estimateTokens(text) <= max) return [text];
   const sentences = text.match(/[^.!?؟।\n]+[.!?؟।]*\s*|\n+/gu) ?? [text];
   const parts: string[] = [];
@@ -138,7 +155,8 @@ function splitLong(text: string, max: number): string[] {
 }
 
 /** A table over the limit becomes runs of rows, each with the header and separator repeated. */
-function splitTable(table: string, max: number): string[] {
+function splitTable(input: string, max: number): string[] {
+  const table = breakLongWords(input);
   if (estimateTokens(table) <= max) return [table];
   const rows = table.split("\n");
   const hasHeader = rows.length > 1 && /^\|\s*:?-{3,}/.test(rows[1] ?? "");
@@ -154,7 +172,8 @@ function splitTable(table: string, max: number): string[] {
     run.push(row);
   }
   if (run.length) out.push([...head, ...run].join("\n"));
-  return out;
+  // A single row longer than a chunk is split like prose rather than kept whole.
+  return out.flatMap((part) => (estimateTokens(part) > max ? splitLong(part, max) : [part]));
 }
 
 /** The tail of `text` worth about `tokens` tokens, cut at a word boundary. */

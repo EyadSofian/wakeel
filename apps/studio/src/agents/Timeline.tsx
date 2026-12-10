@@ -68,6 +68,11 @@ export function Timeline({
         <div role="alert" className="rounded-md border border-error bg-error-subtle px-5 py-4">
           <p className="text-body font-medium text-error">{summary.error.title}</p>
           {summary.error.fix ? <p className="text-small text-secondary">{summary.error.fix}</p> : null}
+          {summary.error.detail ? (
+            <p dir="auto" className="break-words font-mono text-small text-tertiary">
+              {summary.error.detail}
+            </p>
+          ) : null}
         </div>
       ) : null}
       <ol className="flex flex-col">
@@ -131,6 +136,11 @@ function Row({ row, total }: { row: TimelineRow; total: number }) {
             <p className="text-small">
               <span className="font-medium text-error">{row.error.title}</span>
               {row.error.fix ? <span className="text-secondary"> {row.error.fix}</span> : null}
+              {row.error.detail ? (
+                <span dir="auto" className="block break-words font-mono text-tertiary">
+                  {row.error.detail}
+                </span>
+              ) : null}
             </p>
           ) : null}
           {row.input ? <Payload label="In" text={row.input} /> : null}

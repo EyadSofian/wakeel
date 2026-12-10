@@ -18,5 +18,5 @@ export {
 export type { AgentPorts, HttpRequest, KnowledgeHit, McpToolInfo, ModelPurpose, TableShape } from "./ports";
 export { mainPrompt, subagentPrompt } from "./prompt";
 export { RUN_ERRORS, type RunTurnOptions, runTurn, type TurnInput, type TurnResult, type TurnStatus } from "./run";
-export { forModel, MAX_RESULT_CHARS, preview } from "./text";
+export { errorDetail, forModel, MAX_RESULT_CHARS, maskSecrets, preview } from "./text";
 export { type CompiledTool, compileTools, failure, fillUrl, isFailure, passagesForModel } from "./tools";
