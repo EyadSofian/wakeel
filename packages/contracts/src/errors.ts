@@ -392,6 +392,63 @@ export const ERRORS = {
     fix: "Nothing to do. Typing events are best-effort.",
   },
 
+  // The Back Office: platform administration, trials and plans (ADR-078).
+  //
+  // admin_forbidden is deliberately the same answer for "you are not an administrator" and "your
+  // role lacks this permission". Distinguishing them would tell any signed-in customer whether a
+  // grant exists for them, which is the first thing worth knowing before attacking it.
+  admin_forbidden: {
+    status: 403,
+    title: "You do not have access to this",
+    fix: "If you need it, ask a platform administrator to grant it.",
+  },
+  admin_mfa_required: {
+    status: 403,
+    title: "Two-factor authentication is required for administration",
+    fix: "Turn on two-factor authentication in your account, then try again.",
+  },
+  trial_already_active: {
+    status: 409,
+    title: "This workspace already has an active trial",
+    fix: "Extend the current trial instead, or wait for it to end.",
+  },
+  trial_not_eligible: {
+    status: 409,
+    title: "This account has already used its free trial",
+    fix: "Contact {contactEmail} to discuss a plan.",
+  },
+  trial_expired: {
+    status: 403,
+    title: "Your free trial has ended",
+    fix: "Your work is kept. Contact {contactEmail} to choose a plan.",
+  },
+  trial_extension_refused: {
+    status: 409,
+    title: "This trial cannot be extended",
+    fix: "{reason}",
+  },
+  plan_not_editable: {
+    status: 409,
+    title: "A published plan cannot be edited",
+    fix: "Create the next version as a draft, then publish it.",
+  },
+  plan_not_found: {
+    status: 404,
+    title: "That plan does not exist",
+    fix: "Check the plan key and version.",
+  },
+  admin_role_builtin: {
+    status: 409,
+    title: "A built-in role cannot be changed",
+    fix: "Create a new role with the permissions you need.",
+  },
+  // Public registration is Google only (ADR-078 §9). Existing accounts keep signing in as before.
+  registration_closed: {
+    status: 403,
+    title: "New accounts are created with Google",
+    fix: "Choose Continue with Google to take a demo.",
+  },
+
   internal_error: {
     status: 500,
     title: "Something went wrong on our side",
