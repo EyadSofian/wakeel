@@ -1,0 +1,270 @@
+import { type RunTurnOptions, runTurn, StoreCheckpointSaver, type TurnInput, type TurnResult } from "@wakeel/agents";
+import { activityMessage, conversationDeltasChannel, deltaMessage } from "@wakeel/bridge";
+import {
+  type AgentRunEvent,
+  type AgentSpec,
+  ApprovalDecision,
+  emptyState,
+  type Json,
+  UserMessagePayload,
+} from "@wakeel/contracts";
+import {
+  type Database,
+  type InboundEventRecord,
+  insertAgentEvents,
+  insertBotMessages,
+  type NewOutboxEvent,
+  type Tx,
+  writeConversation,
+} from "@wakeel/db";
+import type { Logger } from "@wakeel/telemetry";
+import { z } from "zod";
+import { botMessageId } from "../turn/message-id";
+import { type AgentPortDeps, type AgentTurnContext, agentPorts, dbCheckpointStore } from "./ports";
+
+/**
+ * One agent turn in the worker (ADR-079): turns the inbound events into the runtime's input, runs
+ * the agent, and makes its work visible everywhere it is read:
+ *
+ * - reply text streams to Bridge SSE readers as `message.delta` (ADR-062) while the model writes;
+ * - every run event is published on `agent-events:<conversation>` for the Studio's live run view,
+ *   and stored (tokens excepted) as the turn's trace for the Runs screen;
+ * - each finished message is stored and put in the outbox at once, so webhooks and SSE get it
+ *   without waiting for the rest of the turn.
+ */
+
+export const agentEventsChannel = (conversationId: string) => `agent-events:${conversationId}`;
+
+/** An approval arrives as an inbound `event` named `agent.approval` (Studio test chat or the Bridge). */
+export const APPROVAL_EVENT = "agent.approval";
+const ApprovalPayload = z.object({ decisions: z.array(ApprovalDecision).min(1).max(20) });
+
+/** The runtime's input from the turn's events; `undefined` when there is nothing to answer. */
+export function turnInput(events: readonly InboundEventRecord[]): TurnInput | undefined {
+  const [first] = events;
+  if (!first) return undefined;
+  if (first.kind === "event" && first.payload["name"] === APPROVAL_EVENT) {
+    const parsed = ApprovalPayload.safeParse(first.payload["payload"]);
+    return parsed.success ? { kind: "approval", decisions: parsed.data.decisions } : undefined;
+  }
+  if (first.kind !== "message") return undefined;
+  const texts = events.flatMap((e) => {
+    const parsed = UserMessagePayload.safeParse(e.payload["message"]);
+    if (!parsed.success) return [];
+    const m = parsed.data;
+    if (m.type === "text") return [m.text];
+    if (m.type === "postback") return [m.label ?? m.value];
+    if (m.type === "image") return [`[The user sent an image${m.caption ? `: ${m.caption}` : ""}]`];
+    if (m.type === "file") return [`[The user sent a file: ${m.name}]`];
+    if (m.type === "location") return [`[The user shared a location: ${m.latitude}, ${m.longitude}]`];
+    return [];
+  });
+  const text = texts.join("\n").trim();
+  return text ? { kind: "message", text } : undefined;
+}
+
+export interface AgentTurnRun {
+  db: Database;
+  log: Logger;
+  ctx: AgentTurnContext & { connectionId: string };
+  spec: AgentSpec;
+  events: readonly InboundEventRecord[];
+  ports: Omit<AgentPortDeps, "handoff" | "now" | "db">;
+  publish(channel: string, message: string): Promise<void>;
+  appendOutbox(tx: Tx, events: readonly NewOutboxEvent[]): Promise<void>;
+  notify(): Promise<void>;
+  now(): Date;
+  signal?: AbortSignal;
+}
+
+export interface AgentTurnOutcome {
+  /** The turn's status as `turns.status` and `turn.completed` name it. */
+  status: "completed" | "waiting" | "handed_off" | "failed";
+  messageCount: number;
+  result: TurnResult | undefined;
+}
+
+const STATUS: Record<TurnResult["status"], AgentTurnOutcome["status"]> = {
+  completed: "completed",
+  waiting_approval: "waiting",
+  stopped: "failed",
+  failed: "failed",
+};
+
+/** Runs one agent turn. Never throws for agent failures: they come back as a failed outcome with events. */
+export async function runAgentTurn(run: AgentTurnRun): Promise<AgentTurnOutcome> {
+  const { db, ctx } = run;
+  const tx = <T>(fn: (t: Tx) => Promise<T>) => db.withWorkspace(ctx.workspaceId, fn);
+  const input = turnInput(run.events);
+  if (!input) return { status: "completed", messageCount: 0, result: undefined };
+
+  let messageCount = 0;
+  let handedOff = false;
+  let seq = 0;
+  let pendingEvents: AgentRunEvent[] = [];
+  // Stored behind the run, in order; a failing write is logged and the run goes on (ADR-009).
+  let writes: Promise<void> = Promise.resolve();
+  const flushEvents = () => {
+    const batch = pendingEvents;
+    pendingEvents = [];
+    if (batch.length === 0) return;
+    writes = writes.then(async () => {
+      try {
+        seq = await tx((t) =>
+          insertAgentEvents(t, {
+            botId: ctx.botId,
+            conversationId: ctx.conversationId,
+            turnId: ctx.turnId,
+            fromSeq: seq,
+            events: batch,
+          }),
+        );
+      } catch (err) {
+        run.log.warn({ err, code: "agent_events_write_failed" }, "agent run events were not stored");
+      }
+    });
+  };
+
+  // Partial reply text for Bridge SSE readers, one message key per model step.
+  const deltas = new Map<string, string>();
+  const publishQuiet = (channel: string, message: string) =>
+    run.publish(channel, message).catch((err: unknown) => run.log.warn({ err }, "publish failed"));
+
+  // Messages are written in order, each in its own transaction, as soon as the agent finishes one.
+  let messages: Promise<void> = Promise.resolve();
+  const storeMessage = (text: string) => {
+    const index = messageCount++;
+    messages = messages.then(async () => {
+      const payload = { type: "text", text, format: "markdown" } as unknown as Record<string, Json>;
+      await tx(async (t) => {
+        const [row] = await insertBotMessages(t, ctx.conversationId, [
+          { id: botMessageId(ctx.turnId, 1, index), type: "text", payload, turnId: ctx.turnId },
+        ]);
+        if (!row) return;
+        await run.appendOutbox(t, [
+          {
+            type: "message.created",
+            payload: {
+              turnId: ctx.turnId,
+              data: {
+                message: {
+                  id: row.id,
+                  conversationId: ctx.conversationId,
+                  seq: row.seq,
+                  direction: "out",
+                  payload: payload as Json,
+                  citations: [],
+                  turnId: ctx.turnId,
+                  createdAt: row.createdAt.toISOString(),
+                },
+              },
+            },
+          },
+        ]);
+      });
+      await run.notify();
+    });
+  };
+
+  const emit = (event: AgentRunEvent) => {
+    void publishQuiet(agentEventsChannel(ctx.conversationId), JSON.stringify({ turnId: ctx.turnId, event }));
+    if (event.type === "token") {
+      if (event.agent !== "main") return;
+      const text = (deltas.get(event.stepId) ?? "") + event.text;
+      deltas.set(event.stepId, text);
+      void publishQuiet(
+        conversationDeltasChannel(ctx.conversationId),
+        deltaMessage({
+          turnId: ctx.turnId,
+          key: `${ctx.turnId}:${event.stepId}`,
+          index: 0,
+          text: text.slice(0, 16_000),
+        }),
+      );
+      return;
+    }
+    if (event.type === "tool_started" && event.agent === "main") {
+      void publishQuiet(
+        conversationDeltasChannel(ctx.conversationId),
+        activityMessage({ turnId: ctx.turnId, activity: "looking_up" }),
+      );
+    }
+    if (event.type === "message") storeMessage(event.text);
+    pendingEvents.push(event);
+    if (
+      event.type === "step_finished" ||
+      event.type === "tool_finished" ||
+      event.type === "run_finished" ||
+      event.type === "approval_required"
+    ) {
+      flushEvents();
+    }
+  };
+
+  const config = run.ports;
+  const ports = agentPorts(
+    {
+      ...config,
+      db,
+      now: run.now,
+      handoff: async (reason) => {
+        handedOff = true;
+        await tx(async (t) => {
+          await writeConversation(t, ctx.conversationId, ctx.epoch, {
+            state: { ...emptyState(), status: "handed_off" },
+            handoff: { reason, summary: "" },
+          });
+          await run.appendOutbox(t, [
+            {
+              type: "handoff.requested",
+              payload: { turnId: ctx.turnId, data: { reason, summary: "", variables: {} } },
+            },
+          ]);
+        });
+        await run.notify();
+      },
+    },
+    ctx,
+  );
+
+  emit({
+    type: "run_started",
+    at: run.now().toISOString(),
+    turnId: ctx.turnId,
+    conversationId: ctx.conversationId,
+    botId: ctx.botId,
+  });
+  const options: RunTurnOptions = {
+    spec: run.spec,
+    ports,
+    checkpointer: new StoreCheckpointSaver(dbCheckpointStore(db, ctx.workspaceId)),
+    threadId: ctx.conversationId,
+    input,
+    emit,
+    ...(run.signal ? { signal: run.signal } : {}),
+  };
+  let result: TurnResult | undefined;
+  try {
+    result = await runTurn(options);
+  } catch (err) {
+    // runTurn reports agent failures itself; reaching here is a defect in the runtime.
+    run.log.error({ err }, "agent runtime crashed");
+    emit({
+      type: "run_finished",
+      at: run.now().toISOString(),
+      ms: 0,
+      status: "failed",
+      tokens: { input: 0, cachedInput: 0, output: 0, reasoning: 0 },
+      error: {
+        code: "internal_error",
+        title: "Something went wrong on our side",
+        fix: "Try again. If it keeps happening, contact support.",
+      },
+    });
+  }
+  flushEvents();
+  await messages;
+  await writes;
+  const status: AgentTurnOutcome["status"] = handedOff ? "handed_off" : result ? STATUS[result.status] : "failed";
+  return { status, messageCount, result };
+}

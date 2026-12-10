@@ -1477,6 +1477,9 @@ describe("knowledge search in committed turns", () => {
       .scriptText(':::run\nreturn await tools.searchHelp("إزاي أرجع الأوردر؟")\n:::end')
       .scriptText(":::say text\nالاسترجاع خلال ١٤ يومًا [[c1]]\n:::exit listen\n:::end");
     const fullLlm: LlmClient = {
+      chatModel: async () => {
+        throw new Error("not used by the workflow engine");
+      },
       ...llm,
       stream: (r) => {
         const handle = model.stream(r);
@@ -1541,6 +1544,9 @@ describe("knowledge search in committed turns", () => {
       .scriptText("مدة استرجاع الأوردر")
       .scriptText(":::say text\n١٤ يومًا من الاستلام [[c1]]\n:::exit listen\n:::end");
     const fullLlm: LlmClient = {
+      chatModel: async () => {
+        throw new Error("not used by the workflow engine");
+      },
       ...llm,
       stream: (r) => {
         prompts.push({ purpose: r.purpose, content: r.messages.map((m) => m.content).join("\n") });

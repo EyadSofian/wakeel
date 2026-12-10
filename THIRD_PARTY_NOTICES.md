@@ -27,14 +27,15 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 
 <!-- BEGIN GENERATED: pnpm licences --write -->
 
-501 packages installed by `pnpm install` (runtime and development), not counting platform builds.
+514 packages installed by `pnpm install` (runtime and development), not counting platform builds.
 
-### MIT (353)
+### MIT (361)
 
 - @acemir/cssom 0.9.33
 - @babel/helper-string-parser 7.29.14 — https://babel.dev/docs/en/next/babel-helper-string-parser
 - @babel/helper-validator-identifier 7.29.7
 - @babel/parser 7.29.14 — https://babel.dev/docs/en/next/babel-parser
+- @babel/runtime 7.29.17 — https://babel.dev/docs/en/next/babel-runtime
 - @babel/types 7.29.14 — https://babel.dev/docs/en/next/babel-types
 - @bcoe/v8-coverage 1.0.2
 - @better-auth/core 1.7.23 — https://www.better-auth.com
@@ -68,10 +69,13 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - @jridgewell/trace-mapping 0.3.31 — https://github.com/jridgewell/sourcemaps/tree/main/packages/trace-mapping
 - @js-sdsl/ordered-map 4.4.2 — https://js-sdsl.org
 - @kwsites/file-exists 1.1.1
+- @langchain/anthropic 1.6.8 — https://github.com/langchain-ai/langchainjs/tree/main/libs/providers/langchain-anthropic/
 - @langchain/core 1.5.4 — https://github.com/langchain-ai/langchainjs/tree/main/langchain-core/
+- @langchain/google-genai 2.3.9 — https://github.com/langchain-ai/langchainjs/tree/main/libs/providers/langchain-google-genai/
 - @langchain/langgraph 1.7.7
 - @langchain/langgraph-checkpoint 1.2.3
 - @langchain/langgraph-sdk 1.17.0
+- @langchain/openai 1.8.7 — https://github.com/langchain-ai/langchainjs/tree/main/libs/providers/langchain-openai/
 - @langchain/protocol 0.0.21
 - @noble/ciphers 2.4.0 — https://paulmillr.com/noble/
 - @noble/hashes 2.4.0 — https://paulmillr.com/noble/
@@ -106,6 +110,7 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - @radix-ui/react-visually-hidden 1.2.13 — https://radix-ui.com/primitives
 - @radix-ui/rect 1.1.3 — https://radix-ui.com/primitives
 - @rolldown/pluginutils 1.1.1 — https://github.com/rolldown/plugins/tree/main/packages/pluginutils#readme
+- @stablelib/base64 1.0.1 — https://github.com/StableLib/stablelib/tree/master/packages/base64
 - @standard-schema/spec 1.1.0 — https://standardschema.dev
 - @tailwindcss/cli 4.3.5 — https://tailwindcss.com
 - @tailwindcss/node 4.3.5 — https://tailwindcss.com
@@ -244,6 +249,7 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - js-tiktoken 1.0.21
 - js-tokens 10.0.0
 - json-schema-ref-resolver 3.0.1 — https://github.com/fastify/json-schema-ref-resolver#readme
+- json-schema-to-ts 3.1.1 — https://github.com/ThomasAribart/json-schema-to-ts#readme
 - json-schema-traverse 1.0.0 — https://github.com/epoberezkin/json-schema-traverse#readme
 - kysely 0.29.9 — https://kysely.dev
 - langchain 1.6.11 — https://github.com/langchain-ai/langchainjs/tree/main/libs/langchain/
@@ -339,6 +345,7 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - ssh-remote-port-forward 1.0.4 — https://github.com/cristianrgreco/ssh-remote-port-forward#readme
 - ssh2 1.17.0
 - standard-as-callback 2.1.0 — https://github.com/luin/asCallback#readme
+- standardwebhooks 1.3.0 — https://github.com/standard-webhooks/standard-webhooks/tree/main/libraries/javascript
 - std-env 4.3.0
 - streamx 2.28.1 — https://github.com/mafintosh/streamx
 - string_decoder 1.1.1 — https://github.com/nodejs/string_decoder
@@ -362,6 +369,7 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - tinyrainbow 3.2.0 — https://github.com/tinylibs/tinyrainbow#readme
 - tmp 0.2.7 — http://github.com/raszi/node-tmp
 - toad-cache 3.7.4 — https://github.com/kibertoad/toad-cache
+- ts-algebra 2.0.0 — https://github.com/ThomasAribart/ts-algebra#readme
 - tsx 4.23.15 — https://tsx.hirok.io
 - turbo 2.11.11 — https://turborepo.dev
 - turndown 7.2.4
@@ -385,7 +393,7 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - zustand 4.5.7 — https://github.com/pmndrs/zustand
 - zustand 5.0.16 — https://github.com/pmndrs/zustand
 
-### Apache-2.0 (63)
+### Apache-2.0 (67)
 
 - @ai-sdk/anthropic 4.0.105 — https://ai-sdk.dev/docs
 - @ai-sdk/gateway 4.0.146 — https://ai-sdk.dev/docs
@@ -394,6 +402,7 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - @ai-sdk/openai-compatible 3.0.92 — https://ai-sdk.dev/docs
 - @ai-sdk/provider 4.0.38 — https://ai-sdk.dev/docs
 - @ai-sdk/provider-utils 5.0.81 — https://ai-sdk.dev/docs
+- @anthropic-ai/sdk 1.19.0
 - @aws-sdk/checksums 3.1002.5 — https://github.com/aws/aws-sdk-js-v3/tree/main/packages-internal/checksums
 - @aws-sdk/client-s3 3.1169.0 — https://github.com/aws/aws-sdk-js-v3/tree/main/clients/client-s3
 - @aws-sdk/core 3.981.0 — https://github.com/aws/aws-sdk-js-v3/tree/main/packages-internal/core
@@ -414,10 +423,12 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - @aws-sdk/xml-builder 3.972.43 — https://github.com/aws/aws-sdk-js-v3/tree/main/packages-internal/xml-builder
 - @aws/lambda-invoke-store 0.3.0 — https://github.com/awslabs/aws-lambda-invoke-store
 - @balena/dockerignore 1.0.2
+- @google/generative-ai 0.24.1 — https://github.com/google/generative-ai-js#readme
 - @grpc/grpc-js 1.14.7 — https://grpc.io/
 - @grpc/proto-loader 0.7.15 — https://grpc.io/
 - @grpc/proto-loader 0.8.1 — https://grpc.io/
 - @mozilla/readability 0.6.0 — https://github.com/mozilla/readability
+- @opentelemetry/api 1.10.0 — https://github.com/open-telemetry/opentelemetry-js/tree/main/api
 - @playwright/test 1.65.0 — https://playwright.dev
 - @smithy/core 3.40.0 — https://github.com/smithy-lang/smithy-typescript/tree/main/packages/core
 - @smithy/credential-provider-imds 4.5.2 — https://github.com/smithy-lang/smithy-typescript/tree/main/packages/credential-provider-imds
@@ -445,6 +456,7 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - events-universal 1.0.1 — https://github.com/holepunchto/events-universal#readme
 - expect-type 1.4.0 — https://github.com/mmkal/expect-type#readme
 - long 5.3.2
+- openai 7.72.0
 - playwright 1.65.0 — https://playwright.dev
 - playwright-core 1.65.0 — https://playwright.dev
 - readdir-glob 1.1.3 — https://github.com/Yqnn/node-readdir-glob
@@ -544,8 +556,9 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - @fontsource/ibm-plex-sans-arabic 5.3.0 — https://fontsource.org/fonts/ibm-plex-sans-arabic
 - @fontsource/plus-jakarta-sans 5.3.0 — https://fontsource.org/fonts/plus-jakarta-sans
 
-### Unlicense (2)
+### Unlicense (3)
 
+- fast-sha256 1.3.0
 - isbot 5.2.3 — https://isbot.js.org
 - tweetnacl 0.14.5 — https://tweetnacl.js.org
 
