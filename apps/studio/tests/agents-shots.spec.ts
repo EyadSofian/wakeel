@@ -206,6 +206,52 @@ async function mockAgents(page: Page, state: MockState, opts: { invalid?: boolea
     const path = new URL(route.request().url()).pathname;
     const method = route.request().method();
     const agentBase = `/v1/workspaces/${WS}/bots/${BOT}/agent`;
+    if (path === `/v1/workspaces/${WS}/agents/activity`) {
+      if (state === "loading") return;
+      const days = Array.from({ length: 14 }, (_, i) => at(-(13 - i) * 86_400_000).slice(0, 10));
+      return json(route, 200, {
+        days,
+        data:
+          state === "empty"
+            ? []
+            : [
+                {
+                  botId: BOT,
+                  messages: [21, 30, 26, 41, 38, 22, 19, 28, 34, 25, 47, 52, 39, 31],
+                  errors: [0, 1, 0, 0, 2, 0, 0, 0, 0, 1, 0, 0, 0, 0],
+                },
+              ],
+      });
+    }
+    if (path === `/v1/workspaces/${WS}/audit-log`) {
+      if (state === "loading") return;
+      const entry = (id: string, ms: number, action: string, target: string | null, meta = {}) => ({
+        id,
+        at: at(ms),
+        actor: { type: "user", id: "usr_01m7a256m0a13warwhczsjhx02" },
+        action,
+        target: target ? { type: "bot", id: target } : null,
+        meta,
+        ip: null,
+      });
+      return json(route, 200, {
+        data:
+          state === "empty"
+            ? []
+            : [
+                entry("aud_01m9es2j2qzp9vvvrfg07epa01", -7_200_000, "bot.published", BOT, { number: 4 }),
+                entry("aud_01m9es2j2qzp9vvvrfg07epa02", -86_400_000, "secret.written", null),
+                entry(
+                  "aud_01m9es2j2qzp9vvvrfg07epa03",
+                  -86_400_000 * 3,
+                  "bot.created",
+                  "bot_01m9es2j2qzp9vvvrfg07epa10",
+                ),
+                entry("aud_01m9es2j2qzp9vvvrfg07epa04", -86_400_000 * 5, "invitation.created", null),
+              ],
+        nextCursor: null,
+      });
+    }
     if (path === `/v1/workspaces/${WS}/agents`) {
       if (state === "loading") return;
       if (state === "error") return json(route, 500, problem);
@@ -437,6 +483,26 @@ const SHOTS: Shot[] = [
       await page.getByRole("textbox", { name: "Message the agent" }).fill("سعر كورس Revit في مصر كام؟");
       await page.keyboard.press("Enter");
       await expect(page.getByText("ومدته 40 ساعة").first()).toBeVisible();
+      // The stored run is fetched after the reply to reconcile the timeline and the graph's lit parts;
+      // shoot once that has landed and the graph's viewport has stopped moving.
+      await page.waitForLoadState("networkidle");
+      await expect(page.getByText("Run 1 of 1")).toBeVisible();
+      // React Flow keeps nodes hidden until it has measured them.
+      for (const node of await page.locator(".react-flow__node").all()) await expect(node).toBeVisible();
+      const viewport = page.locator(".react-flow__viewport").first();
+      let last = "";
+      let steady = 0;
+      await expect
+        .poll(
+          async () => {
+            const now = (await viewport.getAttribute("style")) ?? "";
+            steady = now === last ? steady + 1 : 0;
+            last = now;
+            return steady;
+          },
+          { intervals: [250] },
+        )
+        .toBeGreaterThanOrEqual(3);
     },
   },
   { screen: "agent-test-empty", route: `/w/${WS}/b/${BOT}/test`, states: ["default"] },

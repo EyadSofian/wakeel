@@ -4,8 +4,8 @@ import { AppShell } from "../shell/AppShell";
 import { ProblemBanner } from "../shell/ProblemBanner";
 import { AgentActions } from "./AgentLayout";
 import { type AgentRun, useAgentRun, useAgentRuns } from "./api";
+import { Breadcrumb } from "./Breadcrumb";
 import { fmtMs } from "./run-timeline";
-import { useAgent } from "./store";
 import { RunSummary, Timeline } from "./Timeline";
 
 /**
@@ -25,7 +25,6 @@ const STATUS: Record<AgentRun["status"], { label: string; tone?: "success" | "wa
 const when = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
 export function RunsScreen({ workspaceId, botId }: { workspaceId: string; botId: string }) {
-  const name = useAgent((s) => s.spec.name);
   const [failedOnly, setFailedOnly] = useState(false);
   const [open, setOpen] = useState<string | undefined>(undefined);
   const runs = useAgentRuns(workspaceId, botId, failedOnly);
@@ -33,7 +32,7 @@ export function RunsScreen({ workspaceId, botId }: { workspaceId: string; botId:
 
   return (
     <AppShell
-      title={<span dir="auto">{name}</span>}
+      title={<Breadcrumb workspaceId={workspaceId} page="Runs" />}
       workspaceId={workspaceId}
       botId={botId}
       active="Runs"

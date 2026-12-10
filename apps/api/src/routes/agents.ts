@@ -1,6 +1,8 @@
 import { draftAgent } from "@wakeel/agents";
 import {
+  ACTIVITY_DAYS,
   AGENT_SPEC_VERSION,
+  AgentActivity,
   AgentRunEvent,
   AgentSpec,
   AppError,
@@ -12,6 +14,7 @@ import {
   UserData,
 } from "@wakeel/contracts";
 import {
+  agentActivity,
   agentReferenceIssues,
   createAgent,
   ensureEmulatorConnection,
@@ -29,9 +32,10 @@ import {
   sql,
 } from "@wakeel/db";
 import type { LlmClient } from "@wakeel/llm";
+import { audit } from "@wakeel/telemetry";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { requireMember, type StudioDeps } from "../studio";
+import { auditActor, requireMember, type StudioDeps } from "../studio";
 import type { BridgeContext } from "./bridge/auth";
 import { type BridgeDeps, inbound } from "./bridge/index";
 
@@ -134,6 +138,29 @@ export async function agentRoutes(app: FastifyInstance, deps: AgentRoutesDeps): 
     return { data: agents.map((a) => ({ ...a, updatedAt: a.updatedAt.toISOString() })) };
   });
 
+  /** Live traffic per agent per day for the home cards; a day without traffic is a zero. */
+  app.get(`${ws}/agents/activity`, async (request, reply) => {
+    const member = await requireMember(studio, request, reply, "bot.read");
+    const total = ACTIVITY_DAYS * 2;
+    const today = new Date(new Date().toISOString().slice(0, 10));
+    const days = Array.from({ length: total }, (_, i) =>
+      new Date(today.getTime() - (total - 1 - i) * 86_400_000).toISOString().slice(0, 10),
+    );
+    const rows = await studio.db.withWorkspace(member.workspaceId, (tx) =>
+      agentActivity(tx, new Date(`${days[0]}T00:00:00.000Z`)),
+    );
+    const byBot = new Map<string, { messages: number[]; errors: number[] }>();
+    for (const r of rows) {
+      const index = days.indexOf(r.day);
+      if (index < 0) continue;
+      const entry = byBot.get(r.botId) ?? { messages: days.map(() => 0), errors: days.map(() => 0) };
+      entry.messages[index] = r.messages;
+      entry.errors[index] = r.errors;
+      byBot.set(r.botId, entry);
+    }
+    return AgentActivity.parse({ days, data: [...byBot].map(([botId, v]) => ({ botId, ...v })) });
+  });
+
   app.post(`${ws}/agents`, async (request, reply) => {
     const member = await requireMember(studio, request, reply, "bot.create");
     const body = CreateAgentBody.parse(request.body ?? {});
@@ -145,7 +172,13 @@ export async function agentRoutes(app: FastifyInstance, deps: AgentRoutesDeps): 
         ...(body.description ? { description: body.description } : {}),
         model: settings.defaultModel ?? DEFAULT_AGENT_MODEL,
       });
-      return createAgent(tx, { name, slug: slugFor(name), spec, createdBy: member.session.user.id });
+      const made = await createAgent(tx, { name, slug: slugFor(name), spec, createdBy: member.session.user.id });
+      await audit(tx, auditActor(member, request), {
+        action: "bot.created",
+        target: { type: "bot", id: made.botId },
+        meta: { name, kind: "agent" },
+      });
+      return made;
     });
     return reply
       .code(201)
@@ -242,14 +275,20 @@ export async function agentRoutes(app: FastifyInstance, deps: AgentRoutesDeps): 
     const member = await requireMember(studio, request, reply, "bot.publish");
     const { botId } = BotParams.parse(request.params);
     const body = PublishBody.parse(request.body);
-    const version = await studio.db.withWorkspace(member.workspaceId, (tx) =>
-      publishAgent(tx, {
+    const version = await studio.db.withWorkspace(member.workspaceId, async (tx) => {
+      const published = await publishAgent(tx, {
         botId,
         label: body.label,
         ...(body.notes ? { notes: body.notes } : {}),
         userId: member.session.user.id,
-      }),
-    );
+      });
+      await audit(tx, auditActor(member, request), {
+        action: "bot.published",
+        target: { type: "bot", id: botId },
+        meta: { versionId: published.id, number: published.number, label: published.label, kind: "agent" },
+      });
+      return published;
+    });
     return reply.code(201).send({ ...version, createdAt: version.createdAt.toISOString() });
   });
 

@@ -24,7 +24,7 @@ test("RTL content gets line-height 1.75, LTR keeps the token", async ({ page }) 
   expect(arabic.lineHeight / arabic.fontSize).toBeCloseTo(1.75, 2);
   expect(["0px", "normal"]).toContain(arabic.letterSpacing);
   const english = await style("english_arabic_name");
-  expect(english.lineHeight).toBe(22);
+  expect(english.lineHeight).toBe(24); // --line-height-content (ADR-080 type scale)
 });
 
 test("a long unbroken token stays inside its box", async ({ page }) => {
