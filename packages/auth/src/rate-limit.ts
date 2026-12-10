@@ -44,3 +44,42 @@ export function createSignInLimiter(redis: Redis, options: SignInLimiterOptions)
     },
   };
 }
+
+/**
+ * Caps how often one account may ask for another verification link.
+ *
+ * Without it, the resend button is a way to make Wakeelk send mail to any address an attacker can
+ * register, as fast as they can click — expensive for us and, to the person receiving it, abuse
+ * coming from our domain. The counter is keyed by the account rather than the address, because the
+ * address is what the attacker varies.
+ */
+export interface ActionLimiter {
+  /** Throws `rate_limited` with the seconds left once the allowance is used up. */
+  check(subject: string): Promise<void>;
+  record(subject: string): Promise<void>;
+}
+
+export interface ActionLimiterOptions {
+  prefix: string;
+  max: number;
+  windowSeconds: number;
+}
+
+export function createActionLimiter(redis: Redis, options: ActionLimiterOptions): ActionLimiter {
+  const keyFor = (subject: string) => `auth:${options.prefix}:${createHash("sha256").update(subject).digest("hex")}`;
+
+  return {
+    async check(subject) {
+      const key = keyFor(subject);
+      const [count, ttl] = await Promise.all([redis.get(key), redis.ttl(key)]);
+      if (Number(count ?? 0) >= options.max) {
+        throw new AppError("rate_limited", { retryAfter: ttl > 0 ? ttl : options.windowSeconds });
+      }
+    },
+    async record(subject) {
+      const key = keyFor(subject);
+      // The window starts at the first send; later ones do not extend it.
+      await redis.multi().incr(key).expire(key, options.windowSeconds, "NX").exec();
+    },
+  };
+}

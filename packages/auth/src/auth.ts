@@ -1,4 +1,4 @@
-import { timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { AppError, type AuthUser, newId, type SignInRequest, type SignUpRequest } from "@wakeel/contracts";
 import {
   accounts,
@@ -18,7 +18,7 @@ import type { Redis } from "ioredis";
 import { csrfTokenFor } from "./csrf";
 import { emailLocale, passwordResetEmail, verificationEmail } from "./email/templates";
 import type { EmailMessage, EmailReadiness, EmailService } from "./email/transport";
-import { createSignInLimiter } from "./rate-limit";
+import { createActionLimiter, createSignInLimiter } from "./rate-limit";
 
 /**
  * Studio sign-in (task 1.2, ADR-001, ADR-015). better-auth owns password hashing and sessions;
@@ -39,6 +39,12 @@ export interface SessionView {
   sessionId: string;
   expiresAt: Date;
   csrfToken: string;
+  /**
+   * When the account was created. Deliberately here and not on `AuthUser`: it exists so the api
+   * can tell an account made before email verification was enforced from one made after, which is
+   * nobody else's business and no reason to widen the public session shape.
+   */
+  userCreatedAt: Date;
 }
 
 /**
@@ -217,6 +223,16 @@ function mapTwoFactorError(e: unknown): AppError {
 
 export function createAuthService(options: AuthOptions): AuthService {
   const limiter = createSignInLimiter(options.redis, { maxFailures: options.signInFailuresPerMinute });
+  /*
+   * Three verification links an hour per account. Enough for a link that landed in spam or was
+   * opened on the wrong device, and not enough to use the resend button as a way of sending mail
+   * from our domain to an address someone else owns.
+   */
+  const verificationLimiter = createActionLimiter(options.redis, {
+    prefix: "verification-sends",
+    max: 3,
+    windowSeconds: 3600,
+  });
 
   /**
    * Sends, and reports a failure before rethrowing.
@@ -303,6 +319,13 @@ export function createAuthService(options: AuthOptions): AuthService {
     emailVerification: {
       expiresIn: LINK_TTL_SECONDS,
       autoSignInAfterVerification: false,
+      /*
+       * Registration sends the link. This defaults to false, which is why no verification mail was
+       * ever generated: every account in the database was unverified, not because anyone declined
+       * but because nothing was sent to decline. The address is the only way back into an account
+       * whose password is forgotten, so confirming it is part of creating one, not an afterthought.
+       */
+      sendOnSignUp: true,
       sendVerificationEmail: async ({ user, url }) => {
         await sendOrReport(
           "verification",
@@ -396,6 +419,12 @@ export function createAuthService(options: AuthOptions): AuthService {
     return headers;
   };
 
+  /** A date from the adapter, which may hand back a Date or a string. */
+  const readDate = (value: unknown): Date => {
+    const at = value instanceof Date ? value : new Date(String(value));
+    return Number.isNaN(at.getTime()) ? new Date(0) : at;
+  };
+
   const view = (user: Record<string, unknown>, session: { id: string; token: string; expiresAt: Date }) => ({
     user: {
       id: String(user["id"]),
@@ -407,6 +436,9 @@ export function createAuthService(options: AuthOptions): AuthService {
     sessionId: session.id,
     expiresAt: new Date(session.expiresAt),
     csrfToken: csrfTokenFor(options.secret, session.token),
+    // better-auth carries the row's createdAt; an unreadable one is treated as old, which fails
+    // towards letting an existing user through rather than locking one out.
+    userCreatedAt: readDate(user["createdAt"]),
   });
 
   /** Reads the session that a sign-up or sign-in response cookie just created. */
@@ -488,6 +520,9 @@ export function createAuthService(options: AuthOptions): AuthService {
     async sendVerificationEmail(ctx) {
       const { value: session } = await this.getSession(ctx);
       if (!session) throw new AppError("unauthenticated");
+      // Counted before the send, so a provider that is slow or failing cannot be hammered either.
+      await verificationLimiter.check(session.user.id);
+      await verificationLimiter.record(session.user.id);
       await auth.api.sendVerificationEmail({
         body: { email: session.user.email, callbackURL: options.studioOrigin },
         headers: forward(ctx),
@@ -495,11 +530,26 @@ export function createAuthService(options: AuthOptions): AuthService {
     },
 
     async verifyEmail(token, ctx) {
+      /*
+       * One use per link.
+       *
+       * The token stays valid for its whole hour otherwise, and a second use answered 204 as
+       * cheerfully as the first. Re-confirming an address that is already confirmed grants nothing
+       * by itself, but a link that keeps working is one that can be replayed from a forwarded
+       * message, a shared inbox, a browser history or a screen someone was looking over — and one
+       * of these links has already been exposed once. Spending it closes that.
+       *
+       * The record is kept for exactly as long as the token could have lived, in Redis so every
+       * replica sees it, and under a hash so the token itself is never stored.
+       */
+      const spent = `auth:verification-spent:${createHash("sha256").update(token).digest("hex")}`;
+      if ((await options.redis.exists(spent)) === 1) throw new AppError("verification_link_invalid");
       try {
         await auth.api.verifyEmail({ query: { token }, headers: forward(ctx) });
       } catch {
         throw new AppError("verification_link_invalid");
       }
+      await options.redis.set(spent, "1", "EX", LINK_TTL_SECONDS);
     },
 
     async revokeOtherSessions(ctx) {

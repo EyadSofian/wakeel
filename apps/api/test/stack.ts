@@ -27,6 +27,9 @@ export const REDIS_IMAGE =
 export const STUDIO = "https://studio.wakeel.test";
 export const PASSWORD = "correct horse battery";
 
+/** Later than any account these tests create, so the gate never fires by accident. */
+const FAR_FUTURE = new Date("2999-01-01T00:00:00.000Z");
+
 export interface Stack {
   app: App;
   db: Database;
@@ -65,6 +68,8 @@ export async function startStack(
      * provider: only the authorization URL and the cookies that go with it are built.
      */
     social?: SocialProviderConfig;
+    /** Holds every account this stack creates to the verification rule. */
+    enforceEmailVerification?: boolean;
   } = {},
 ): Promise<Stack> {
   const [pg, redisContainer]: [StartedTestDatabase, StartedRedisContainer] = await Promise.all([
@@ -89,6 +94,14 @@ export async function startStack(
   const keyring: Keyring = { current: { version: 1, key: new Uint8Array(randomBytes(32)) } };
   const objectStore = memoryObjectStore();
   const deps: StudioDeps = {
+    /*
+     * The verification gate is off unless a suite asks for it.
+     *
+     * Most suites are about something else and sign up only to get a session; making every one of
+     * them redeem a link would be noise in a hundred tests to exercise one rule. The suite that is
+     * about the rule passes `enforceEmailVerification` and gets it from the epoch.
+     */
+    emailVerificationEnforcedFrom: options.enforceEmailVerification ? new Date(0) : FAR_FUTURE,
     auth,
     apiPublicUrl: "https://api.wakeel.test",
     studioOrigin: STUDIO,
