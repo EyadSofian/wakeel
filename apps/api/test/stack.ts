@@ -15,6 +15,7 @@ import { createLogger } from "@wakeel/telemetry";
 import { Redis } from "ioredis";
 import { expect } from "vitest";
 import { type App, buildApp } from "../src/app";
+import type { AgentRoutesDeps } from "../src/routes/agents";
 import { Signals } from "../src/routes/bridge/signals";
 import type { KnowledgeDeps } from "../src/routes/knowledge";
 import type { StudioDeps } from "../src/studio";
@@ -39,6 +40,8 @@ export interface Stack {
   autoWork: { on: boolean };
   /** With `bridge: true`: what the webhook sender was asked to send, and what it answers. */
   webhook: { sent: WebhookRequest[]; answer: SendResult; jobs: string[] };
+  /** With `bridge: true`: Redis PUBLISH, as the worker does. */
+  publish(channel: string, message: string): Promise<void>;
   /** The keyring the API seals signing secrets with. */
   keyring: Keyring;
   /** The in-memory object store uploads are presigned against. */
@@ -56,6 +59,8 @@ export async function startStack(
     extraRoutes?: (app: App, deps: StudioDeps) => void;
     bridge?: boolean;
     knowledge?: KnowledgeDeps;
+    /** Studio v2 agents: the model layer the Architect drafts with (a fake in tests). */
+    agents?: { llm: AgentRoutesDeps["llm"] };
     /** Overrides the in-process transport. Only the sandbox end-to-end suite passes one. */
     email?: EmailService;
     /**
@@ -117,6 +122,7 @@ export async function startStack(
     logger: createLogger({ service: "api", level: (process.env["TEST_LOG"] as "error" | undefined) ?? "silent" }),
     studio: deps,
     ...(options.knowledge ? { knowledge: options.knowledge } : {}),
+    ...(options.agents ? { agents: options.agents } : {}),
     ...(subscriber && work
       ? {
           bridge: {
@@ -155,6 +161,9 @@ export async function startStack(
     objectStore,
     email,
     emailFailures,
+    publish: async (channel, message) => {
+      await publisher?.publish(channel, message);
+    },
     async stop() {
       await app.close();
       await Promise.allSettled([db.close(), redis.quit(), publisher?.quit(), subscriber?.quit()]);

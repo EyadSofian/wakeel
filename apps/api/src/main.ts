@@ -147,6 +147,7 @@ if (config) {
         });
       },
     },
+    agents: { llm },
     knowledge: {
       llm,
       enqueueSync: async (job) => {

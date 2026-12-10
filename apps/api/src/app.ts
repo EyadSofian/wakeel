@@ -3,6 +3,7 @@ import { type Logger, METRICS_CONTENT_TYPE, renderMetrics } from "@wakeel/teleme
 import Fastify from "fastify";
 import { PROBLEM_CONTENT_TYPE, toAppError, toProblem } from "./problem";
 import { adminRoutes } from "./routes/admin";
+import { type AgentRoutesDeps, agentRoutes } from "./routes/agents";
 import { apiKeyRoutes } from "./routes/api-keys";
 import { auditRoutes } from "./routes/audit";
 import { authRoutes } from "./routes/auth";
@@ -57,6 +58,8 @@ export interface AppOptions {
   /** Per-check limit for /health/ready. */
   readinessTimeoutMs?: number;
   knowledge?: KnowledgeDeps;
+  /** Studio v2 agents (ADR-079): the model layer the Architect drafts with. */
+  agents?: { llm: AgentRoutesDeps["llm"] };
   evals?: EvalRoutesDeps;
   /** The Studio API (sign-in, workspaces, members); mounted for roles studio and all. */
   studio?: Omit<StudioDeps, "now"> & { now?: () => Date };
@@ -178,6 +181,12 @@ export function buildApp(options: AppOptions) {
       studio: { ...options.studio, now: options.studio.now ?? (() => new Date()) },
       bridge: { ...options.bridge, now: options.bridge.now ?? (() => new Date()) },
     });
+    if (options.agents)
+      void app.register(agentRoutes, {
+        studio: { ...options.studio, now: options.studio.now ?? (() => new Date()) },
+        bridge: { ...options.bridge, now: options.bridge.now ?? (() => new Date()) },
+        llm: options.agents.llm,
+      });
     void app.register(emulatorRoutes, {
       studio: { ...options.studio, now: options.studio.now ?? (() => new Date()) },
       bridge: { ...options.bridge, now: options.bridge.now ?? (() => new Date()) },
