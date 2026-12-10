@@ -2,6 +2,7 @@ import { AppError, newRequestId, REQUEST_ID_PATTERN } from "@wakeel/contracts";
 import { type Logger, METRICS_CONTENT_TYPE, renderMetrics } from "@wakeel/telemetry";
 import Fastify from "fastify";
 import { PROBLEM_CONTENT_TYPE, toAppError, toProblem } from "./problem";
+import { adminRoutes } from "./routes/admin";
 import { apiKeyRoutes } from "./routes/api-keys";
 import { auditRoutes } from "./routes/audit";
 import { authRoutes } from "./routes/auth";
@@ -147,6 +148,7 @@ export function buildApp(options: AppOptions) {
   if (options.studio && options.role !== "bridge") {
     const deps: StudioDeps = { ...options.studio, now: options.studio.now ?? (() => new Date()) };
     void app.register(authRoutes, deps);
+    void app.register(adminRoutes, deps);
     void app.register(workspaceRoutes, deps);
     void app.register(memberRoutes, deps);
     void app.register(invitationRoutes, deps);

@@ -1,3 +1,4 @@
+export * from "./admin";
 export * from "./agent-run";
 export * from "./agent-spec";
 export * from "./app-error";
@@ -9,6 +10,7 @@ export * from "./common";
 export * from "./connections";
 export * from "./conversation-history";
 export * from "./diff";
+export * from "./entitlement";
 export * from "./errors";
 export * from "./eval";
 export * from "./event";
