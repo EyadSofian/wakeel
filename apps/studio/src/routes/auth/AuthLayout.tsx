@@ -115,10 +115,10 @@ function AuthBrandPanel() {
         </span>
       </a>
       <div className="wk-auth-brand-copy">
-        <HeroPrompt />
-        <span aria-hidden="true" className="wk-auth-rule" />
         <h2 className="wk-auth-hero-heading">{t("auth.hero.heading")}</h2>
         <p className="wk-auth-hero-description">{t("auth.hero.description")}</p>
+        <span aria-hidden="true" className="wk-auth-rule" />
+        <HeroPrompt />
       </div>
     </aside>
   );

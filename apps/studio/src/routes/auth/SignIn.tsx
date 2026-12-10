@@ -166,6 +166,14 @@ export function SignIn({ redirect, notice }: { redirect?: string; notice?: AuthN
 export function SignUp({ redirect }: { redirect?: string }) {
   const t = useT();
   /*
+   * Already signed in: leave.
+   *
+   * This was dropped when the password form became Take a Demo, which made Back after signing in
+   * land on this screen and stay there — the one place in the product a signed-in person could get
+   * stuck outside it. The mirror of RequireSession, and the same guard /sign-in has.
+   */
+  const leaving = useRedirectIfSignedIn(redirect);
+  /*
    * Whether there is anything to offer.
    *
    * With no provider configured, SocialProviders correctly renders nothing — a disabled button
@@ -176,6 +184,8 @@ export function SignUp({ redirect }: { redirect?: string }) {
    */
   const providers = useProviders();
   const hasProvider = (providers.data ?? []).length > 0;
+
+  if (leaving) return null;
 
   return (
     <AuthLayout heading={t("auth.demo.heading")} subtitle={t("auth.demo.subtitle")}>

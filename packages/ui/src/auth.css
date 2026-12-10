@@ -181,15 +181,31 @@
   justify-content: space-between;
   gap: var(--space-4);
   min-height: var(--size-control-lg);
-  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-5);
-  border: var(--size-hairline) solid var(--border-hairline);
+  /*
+   * Logical, not left and right. The first version used `padding: … … … var(--space-5)`, which
+   * puts the wide side on the left in both directions — so in Arabic the text sat tight against
+   * the start edge and the arrow had the room instead.
+   */
+  padding-block: var(--space-3);
+  padding-inline-start: var(--space-5);
+  padding-inline-end: var(--space-3);
+  border: var(--size-hairline) solid var(--glass-border);
   border-radius: var(--radius-lg);
-  background: var(--bg-surface);
+  /*
+   * Glass (ADR-033), on the artwork rather than over the page: the panel behind it is the
+   * brand image, which is what gives the blur something to show. The tokens are the same ones
+   * menus and dialogs use, so it tracks the theme instead of carrying its own colours.
+   */
+  background-color: var(--glass-surface);
+  box-shadow: inset 0 1px 0 var(--glass-highlight);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
 }
 
 .wk-auth-prompt-text {
   min-width: 0;
-  color: var(--text-secondary);
+  /* The brand panel's own ink, so the box belongs to the artwork rather than to the form. */
+  color: var(--auth-brand-ink);
   font-size: var(--font-size-body);
 }
 
@@ -198,7 +214,7 @@
   width: var(--size-hairline);
   height: 1em;
   margin-inline-start: var(--space-1);
-  background: var(--text-secondary);
+  background: var(--auth-brand-ink);
   vertical-align: text-bottom;
   animation: wk-auth-caret var(--wk-auth-caret-blink) step-end infinite;
 }
@@ -228,17 +244,24 @@
   width: var(--size-control);
   height: var(--size-control);
   border-radius: var(--radius-full);
-  background: var(--bg-subtle);
-  color: var(--text-tertiary);
+  background: var(--glass-highlight);
+  color: var(--auth-brand-ink);
 }
 
 /* The lockup links home; it must not look like body copy that happens to be clickable. */
+/*
+ * The lockup is the way home, and shows it with the cursor and nothing else.
+ *
+ * No underline, no border, no tint: it is a logo, and decorating it on hover makes it look
+ * like body copy that happens to be a link. The focus ring is untouched — a keyboard user
+ * still needs to see where they are.
+ */
 .wk-auth-home {
   display: flex;
   align-items: center;
   gap: var(--space-6);
-  border-radius: var(--radius-md);
   color: inherit;
+  text-decoration: none;
 }
 
 .wk-auth-mark {
@@ -262,11 +285,6 @@
   font-weight: var(--type-weight-semibold);
   letter-spacing: -0.01em;
   color: var(--auth-brand-ink);
-}
-
-/* After the rule it overrides: a hover that comes first reads as dead code to a linter. */
-.wk-auth-home:hover .wk-auth-lockup-en {
-  text-decoration: underline;
 }
 
 .wk-auth-rule {
