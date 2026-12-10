@@ -1,8 +1,8 @@
 import { useNavigate } from "@tanstack/react-router";
-import { Button, Field, Input } from "@wakeel/ui";
+import { Banner, Button, Field, Input } from "@wakeel/ui";
 import { type FormEvent, useState } from "react";
-import { fieldErrors } from "../../api/client";
-import { useCreateWorkspace } from "../../api/queries";
+import { ApiError, fieldErrors } from "../../api/client";
+import { useCreateWorkspace, useSendVerification, useSession } from "../../api/queries";
 import { useT } from "../../i18n";
 import { slugFrom } from "../../lib/slug";
 import { ProblemBanner } from "../../shell/ProblemBanner";
@@ -25,6 +25,17 @@ export function NewWorkspace() {
       { onSuccess: (w) => void navigate({ to: "/w/$workspaceId", params: { workspaceId: w.id } }) },
     );
   };
+
+  /*
+   * The api decides who has to confirm their address, not this screen.
+   *
+   * Accounts made before the rule came in are let through, and the Studio has no way of knowing
+   * where that line falls — so it asks, by trying, and shows this when the answer comes back. The
+   * alternative, hiding the form from anyone whose address is unconfirmed, would shut out every
+   * account that predates the rule, which is the thing the cut-off exists to prevent.
+   */
+  const needsVerification = create.error instanceof ApiError && create.error.problem.code === "email_not_verified";
+  if (needsVerification) return <VerifyFirst />;
 
   return (
     <AuthLayout heading={t("auth.newWorkspace.heading")} subtitle={t("auth.newWorkspace.subtitle")}>
@@ -65,6 +76,31 @@ export function NewWorkspace() {
           {create.isPending ? t("auth.newWorkspace.pending") : t("auth.newWorkspace.submit")}
         </Button>
       </form>
+    </AuthLayout>
+  );
+}
+
+/** Shown once the api says this account must confirm its address before it can go further. */
+function VerifyFirst() {
+  const t = useT();
+  const session = useSession();
+  const resend = useSendVerification();
+  const email = session.data?.user.email ?? "";
+
+  return (
+    <AuthLayout heading={t("auth.verifyRequired.heading")} subtitle={t("auth.verifyRequired.subtitle")}>
+      <p className="text-content text-secondary">{t("auth.verifyRequired.body", { email })}</p>
+      {resend.isSuccess ? <Banner tone="success" title={t("auth.verifyRequired.sent")} /> : null}
+      {resend.isError ? <ProblemBanner error={resend.error} /> : null}
+      <Button
+        variant="primary"
+        size="large"
+        className="wk-auth-cta"
+        disabled={resend.isPending}
+        onClick={() => resend.mutate()}
+      >
+        {resend.isPending ? t("auth.verifyRequired.pending") : t("auth.verifyRequired.resend")}
+      </Button>
     </AuthLayout>
   );
 }

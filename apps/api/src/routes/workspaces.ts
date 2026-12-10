@@ -10,7 +10,14 @@ import { createWorkspace, findMembershipByUser, getWorkspace, updateWorkspace, t
 import { audit } from "@wakeel/telemetry";
 import type { FastifyInstance } from "fastify";
 import { requireSession } from "../session";
-import { type ActorContext, auditActor, requireMember, requirePermission, type StudioDeps } from "../studio";
+import {
+  type ActorContext,
+  auditActor,
+  requireMember,
+  requirePermission,
+  requireVerifiedEmail,
+  type StudioDeps,
+} from "../studio";
 
 const roleOf = (ctx: ActorContext): WorkspaceRole | null => (ctx.type === "user" ? ctx.membership.role : null);
 const permissionsFor = (ctx: ActorContext) =>
@@ -52,6 +59,8 @@ export async function workspaceRoutes(app: FastifyInstance, deps: StudioDeps): P
 
   app.post("/v1/workspaces", async (request, reply) => {
     const session = await requireSession(deps.auth, deps.studioOrigin, request, reply);
+    // The first workspace has no membership to check, so the gate goes here too.
+    requireVerifiedEmail(session, deps.emailVerificationEnforcedFrom);
     const body = CreateWorkspaceRequest.parse(request.body);
     const { workspace } = await createWorkspace(deps.db, { ...body, ownerUserId: session.user.id }, (tx, created) =>
       audit(
