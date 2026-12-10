@@ -74,6 +74,18 @@ export function parseLock(raw: string | undefined): Lock | undefined {
   return { holder, expiresAt, revision };
 }
 
+/**
+ * The lock, released.
+ *
+ * Releasing cannot mean clearing the variable: `railway variables --set NAME=` is refused outright
+ * ("Invalid variable format"), and `variable delete` has no `--skip-deploys`, so using it risks the
+ * rebuild that lost the 1 December release. Writing a lock that has already expired says the same
+ * thing in a form the platform accepts, and leaves a trace of who released what.
+ */
+export function releasedLock(holder: string, revision: string): Lock {
+  return { holder, expiresAt: new Date(0), revision };
+}
+
 export interface Decision {
   allowed: boolean;
   /** Why it was refused, written for the person who has to do something about it. */

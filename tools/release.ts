@@ -27,7 +27,15 @@
  */
 import { execFileSync, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { formatLock, LOCK_TTL_MS, lockDecision, parseLock, releaseOwner, revisionDecision } from "./release-guards";
+import {
+  formatLock,
+  LOCK_TTL_MS,
+  lockDecision,
+  parseLock,
+  releasedLock,
+  releaseOwner,
+  revisionDecision,
+} from "./release-guards";
 
 /*
  * The Railway CLI, resolved rather than named.
@@ -305,9 +313,9 @@ async function main(): Promise<void> {
       // Always, including after a failed build: a lock left behind blocks the person fixing it.
       process.stdout.write("Releasing the deploy lock\n");
       try {
-        setVariables(service, { [LOCK_VARIABLE]: "" });
+        setVariables(service, { [LOCK_VARIABLE]: formatLock(releasedLock(holder, revision)) });
       } catch {
-        process.stdout.write(`  !  could not clear ${LOCK_VARIABLE}; it expires on its own within 20 minutes\n`);
+        process.stdout.write(`  !  could not release ${LOCK_VARIABLE}; it expires on its own within 20 minutes\n`);
       }
     }
     return;

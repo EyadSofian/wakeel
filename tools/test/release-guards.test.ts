@@ -5,6 +5,7 @@ import {
   type Lock,
   lockDecision,
   parseLock,
+  releasedLock,
   releaseOwner,
   revisionDecision,
 } from "../release-guards";
@@ -75,6 +76,27 @@ describe("who may deploy", () => {
   test("an expired lock is ignored", () => {
     const lock: Lock = { holder: HELD_BY_OTHER, expiresAt: new Date("2026-12-10T17:59:59.000Z"), revision: REV };
     expect(lockDecision({ lock, now: NOW, holder: HELD_BY_ME })).toEqual({ allowed: true });
+  });
+
+  /*
+   * Releasing writes an expired lock rather than clearing the variable: Railway refuses
+   * `--set NAME=` outright, and `variable delete` has no `--skip-deploys`. The first live run of
+   * the lock could acquire but not release, which would have blocked every later release for the
+   * full 20 minutes.
+   */
+  test("a released lock does not block the next release", () => {
+    const released = releasedLock(HELD_BY_ME, REV);
+    expect(lockDecision({ lock: released, now: NOW, holder: HELD_BY_OTHER })).toEqual({ allowed: true });
+  });
+
+  test("a released lock survives being stored and read back", () => {
+    const parsed = parseLock(formatLock(releasedLock(HELD_BY_ME, REV)));
+    expect(parsed).toBeDefined();
+    expect(lockDecision({ lock: parsed, now: NOW, holder: HELD_BY_OTHER })).toEqual({ allowed: true });
+  });
+
+  test("a released lock is never empty, because Railway refuses an empty value", () => {
+    expect(formatLock(releasedLock(HELD_BY_ME, REV)).length).toBeGreaterThan(0);
   });
 
   test("the lock expires in well under an hour, so a crash costs a wait and not a day", () => {
