@@ -39,6 +39,9 @@ export type ToolInputSchema = z.infer<typeof ToolInputSchema>;
 
 const EMPTY_INPUT = { type: "object", properties: {} } as const;
 
+/** An https address with a host name; `{field}` placeholders may follow in the path. */
+const HTTPS_ADDRESS = /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+(:\d{1,5})?(\/\S*)?$/i;
+
 /** A secret stored in the workspace (Variables → Secrets), referenced by name, never by value. */
 export const SecretRef = z.object({ secret: z.string().regex(/^[A-Z][A-Z0-9_]{1,63}$/) });
 export type SecretRef = z.infer<typeof SecretRef>;
@@ -65,7 +68,7 @@ export const HttpToolSpec = z.object({
   url: z
     .string()
     .max(2000)
-    .regex(/^https:\/\//, "Use an https:// address"),
+    .regex(HTTPS_ADDRESS, "Use a full https:// address, for example https://api.example.com/orders"),
   headers: z.record(z.string().regex(/^[A-Za-z0-9-]{1,64}$/), z.union([z.string().max(500), SecretRef])).default({}),
   input: ToolInputSchema.default(EMPTY_INPUT),
   timeoutMs: z.number().int().min(500).max(30_000).default(10_000),
@@ -78,7 +81,7 @@ export const McpToolSpec = z.object({
   url: z
     .string()
     .max(2000)
-    .regex(/^https:\/\//, "Use an https:// address"),
+    .regex(HTTPS_ADDRESS, "Use a full https:// address, for example https://api.example.com/orders"),
   auth: SecretRef.optional(),
   /** The server's tools the agent may call; at least one, so nothing arrives implicitly. */
   allow: z.array(z.string().min(1).max(64)).min(1).max(50),

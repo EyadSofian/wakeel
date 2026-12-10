@@ -109,6 +109,8 @@ function slugFor(name: string): string {
 }
 
 const etag = (rev: number) => `"${rev}"`;
+const CONVERSATION_POLL_MS = 250;
+const CONVERSATION_WAIT_MS = 30_000;
 
 function expectedRevision(request: FastifyRequest): number {
   const header = request.headers["if-match"];
@@ -284,9 +286,16 @@ export async function agentRoutes(app: FastifyInstance, deps: AgentRoutesDeps): 
   app.get(`${ws}/bots/:botId/agent/test/:externalConversationId/events`, async (request, reply) => {
     const ctx = await testContext(request, reply);
     const { externalConversationId } = TestParams.parse(request.params);
-    const conversation = await studio.db.withWorkspace(ctx.workspaceId, (tx) =>
-      findConversation(tx, ctx.connection.id, externalConversationId),
-    );
+    // The Studio opens this stream as it sends the first message, which is what creates the
+    // conversation: wait for it briefly instead of refusing.
+    let conversation: Awaited<ReturnType<typeof findConversation>>;
+    for (let waited = 0; ; waited += CONVERSATION_POLL_MS) {
+      conversation = await studio.db.withWorkspace(ctx.workspaceId, (tx) =>
+        findConversation(tx, ctx.connection.id, externalConversationId),
+      );
+      if (conversation || waited >= CONVERSATION_WAIT_MS || request.raw.destroyed) break;
+      await new Promise((r) => setTimeout(r, CONVERSATION_POLL_MS));
+    }
     if (!conversation) throw new AppError("not_found");
     reply.hijack();
     const res = reply.raw;

@@ -23,7 +23,7 @@ test("add a provider key, pick defaults, and the key never comes back", async ({
   await expect(page.getByRole("heading", { name: "New workspace" })).toBeVisible();
   await page.getByLabel("Name").fill(`Models ${run}`);
   await page.getByRole("button", { name: "Create workspace" }).click();
-  await expect(page.getByRole("button", { name: "New bot" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "New agent" })).toBeVisible();
 
   await page.getByRole("link", { name: "Settings" }).click();
   await page.getByRole("link", { name: "Models" }).click();

@@ -29,14 +29,13 @@ import {
   tabClasses,
 } from "@wakeel/ui";
 import { type FormEvent, useState } from "react";
+import { Breadcrumb } from "../../agents/Breadcrumb";
 import { ApiError, api, networkProblem } from "../../api/client";
 import { knowledgePath, useKnowledgeBase, useKnowledgeBases, useKnowledgePage } from "../../api/knowledge";
 import { useModels } from "../../api/models";
 import { AppShell } from "../../shell/AppShell";
 import { Page, PageHeader } from "../../shell/PageHeader";
 import { ProblemBanner } from "../../shell/ProblemBanner";
-import { Breadcrumb } from "../bot/BotCanvas";
-import { useLoadState } from "../bot/BotLayout";
 import { ModelPicker } from "../settings/models/ModelPicker";
 
 const home = "/w/$workspaceId/b/$botId/knowledge" as const;
@@ -70,14 +69,13 @@ function More({ next, busy, load }: { next: boolean; busy: boolean; load: () => 
 }
 
 export function KnowledgeScreen({ workspaceId, botId, kbId }: { workspaceId: string; botId: string; kbId?: string }) {
-  const ready = useLoadState() === "ready";
   const base = useKnowledgeBase(workspaceId, botId, kbId);
   const bases = useKnowledgeBases(workspaceId, botId);
   const rows = bases.data?.pages.flatMap((p) => p.data) ?? [];
   const [adding, setAdding] = useState(false);
   return (
     <AppShell
-      title={<Breadcrumb workspaceId={workspaceId} ready={ready} page="Knowledge" />}
+      title={<Breadcrumb workspaceId={workspaceId} page="Knowledge" />}
       active="Knowledge"
       workspaceId={workspaceId}
       botId={botId}

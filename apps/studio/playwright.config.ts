@@ -21,12 +21,16 @@ export default defineConfig({
     deviceScaleFactor: 2,
   },
   projects: [
-    { name: "shots", testMatch: /(shots|content)\.spec\.ts/, use: { contextOptions: { reducedMotion: "reduce" } } },
-    { name: "motion", testMatch: /motion(-canvas|-emulator|-models|-evals|-dashboard)?\.spec\.ts/ },
+    {
+      name: "shots",
+      testMatch: /(shots|content|agents-shots)\.spec\.ts/,
+      use: { contextOptions: { reducedMotion: "reduce" } },
+    },
+    { name: "motion", testMatch: /motion(-models|-dashboard)?\.spec\.ts/ },
     // Flows on the mock API that need no dev stack: trace playback of a recorded turn (task 6.9).
     {
       name: "flows",
-      testMatch: /(playback|knowledge|tables|table-canvas|conversations|evals|eval-publish)\.spec\.ts/,
+      testMatch: /(knowledge|tables)\.spec\.ts/,
       use: { deviceScaleFactor: 1 },
     },
     // Canvas performance budget (design system §5.1), `pnpm studio:perf`. Device scale 1: a

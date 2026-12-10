@@ -15,6 +15,9 @@ const paths = {
   settings: "M5 7h14 M5 17h14 M8 4v6 M16 14v6 M8 14v6 M16 4v6",
   agent: "M5 7h14a1 1 0 0 1 1 1v11H4V8a1 1 0 0 1 1-1Z M12 4v3 M8 11v2 M16 11v2 M8 16h8 M2 11h2 M20 11h2",
   plus: "M12 5v14 M5 12h14",
+  play: "M8 5.5v13a.5.5 0 0 0 .76.43l10.4-6.5a.5.5 0 0 0 0-.86L8.76 5.07A.5.5 0 0 0 8 5.5Z",
+  pulse: "M3 12h4l2.5-6 5 12L17 12h4",
+  spark: "M12 3v4 M12 17v4 M3 12h4 M17 12h4 M8 12a4 4 0 0 0 4-4 4 4 0 0 0 4 4 4 4 0 0 0-4 4 4 4 0 0 0-4-4Z",
   upload: "M12 15V4 M8 8l4-4 4 4 M4 14v6h16v-6",
   arrow: "M5 12h14 M14 7l5 5-5 5",
   globe:

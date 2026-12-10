@@ -29,28 +29,23 @@ import { ErrorState, NotFoundState } from "./shell/States";
  * The auth screens themselves stay eagerly imported: they are the entry point, and a lazy chunk
  * there would only add a round trip to the thing the visitor is waiting for.
  */
-const BotCanvas = lazyRouteComponent(() => import("./routes/bot/BotCanvas"), "BotCanvas");
-const BotLayout = lazyRouteComponent(() => import("./routes/bot/BotLayout"), "BotLayout");
+const AgentLayout = lazyRouteComponent(() => import("./agents/AgentLayout"), "AgentLayout");
+const AgentsHome = lazyRouteComponent(() => import("./agents/AgentsHome"), "AgentsHome");
+const BuildScreen = lazyRouteComponent(() => import("./agents/BuildScreen"), "BuildScreen");
+const CreateAgent = lazyRouteComponent(() => import("./agents/CreateAgent"), "CreateAgent");
+const RunsScreen = lazyRouteComponent(() => import("./agents/RunsScreen"), "RunsScreen");
+const TestScreen = lazyRouteComponent(() => import("./agents/TestScreen"), "TestScreen");
 const ConnectionDetail = lazyRouteComponent(() => import("./routes/connections/ConnectionDetail"), "ConnectionDetail");
 const ConnectionsScreen = lazyRouteComponent(
   () => import("./routes/connections/ConnectionsScreen"),
   "ConnectionsScreen",
 );
-const ConversationsScreen = lazyRouteComponent(
-  () => import("./routes/conversations/ConversationsScreen"),
-  "ConversationsScreen",
-);
-const EvalsScreen = lazyRouteComponent(() => import("./routes/evals/EvalsScreen"), "EvalsScreen");
 const Gallery = lazyRouteComponent(() => import("./routes/Gallery"), "Gallery");
 const KnowledgeScreen = lazyRouteComponent(() => import("./routes/knowledge/KnowledgeScreen"), "KnowledgeScreen");
 const ModelsSettings = lazyRouteComponent(() => import("./routes/settings/models/ModelsSettings"), "ModelsSettings");
 const TablesScreen = lazyRouteComponent(() => import("./routes/tables/TablesScreen"), "TablesScreen");
-const VariablesScreen = lazyRouteComponent(() => import("./routes/variables/VariablesScreen"), "VariablesScreen");
-const CompareScreen = lazyRouteComponent(() => import("./routes/versions/CompareScreen"), "CompareScreen");
-const VersionsScreen = lazyRouteComponent(() => import("./routes/versions/VersionsScreen"), "VersionsScreen");
 const ApiKeys = lazyRouteComponent(() => import("./routes/workspace/ApiKeys"), "ApiKeys");
 const General = lazyRouteComponent(() => import("./routes/workspace/General"), "General");
-const Home = lazyRouteComponent(() => import("./routes/workspace/Home"), "Home");
 const Members = lazyRouteComponent(() => import("./routes/workspace/Members"), "Members");
 
 /** One boundary for every lazily-loaded screen. Blank, because a flash of spinner is worse. */
@@ -165,60 +160,55 @@ const homeRoute = createRoute({
   path: "/",
   component: function HomeRoute() {
     const { workspaceId } = workspaceRoute.useParams();
-    return <RequireSession>{() => <Home workspaceId={workspaceId} />}</RequireSession>;
+    return <RequireSession>{() => <AgentsHome workspaceId={workspaceId} />}</RequireSession>;
   },
 });
 
-/** One bot: loads its draft once for the canvas and the Variables screen (BotLayout). */
+/** Create an agent from a description and files (ADR-079 §3). */
+const newAgentRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: "/new-agent",
+  component: function NewAgentRoute() {
+    const { workspaceId } = workspaceRoute.useParams();
+    return <RequireSession>{() => <CreateAgent workspaceId={workspaceId} />}</RequireSession>;
+  },
+});
+
+/** One agent: loads its draft once for Build, Test and Runs (AgentLayout, ADR-079). */
 const botRoute = createRoute({
   getParentRoute: () => workspaceRoute,
   path: "/b/$botId",
   component: function BotRoute() {
     const { workspaceId } = workspaceRoute.useParams();
     const { botId } = botRoute.useParams();
-    return <RequireSession>{() => <BotLayout key={botId} workspaceId={workspaceId} botId={botId} />}</RequireSession>;
+    return <RequireSession>{() => <AgentLayout key={botId} workspaceId={workspaceId} botId={botId} />}</RequireSession>;
   },
 });
 
-const botCanvasRoute = createRoute({
+const buildRoute = createRoute({
   getParentRoute: () => botRoute,
   path: "/",
-  component: function BotCanvasRoute() {
-    const { workspaceId } = workspaceRoute.useParams();
-    const { botId } = botRoute.useParams();
-    return <BotCanvas workspaceId={workspaceId} botId={botId} />;
+  component: function BuildRoute() {
+    const { workspaceId, botId } = botRoute.useParams();
+    return <BuildScreen workspaceId={workspaceId} botId={botId} />;
   },
 });
 
-const botVariablesRoute = createRoute({
+const testRoute = createRoute({
   getParentRoute: () => botRoute,
-  path: "/variables",
-  component: function BotVariablesRoute() {
-    const { workspaceId } = workspaceRoute.useParams();
-    const { botId } = botRoute.useParams();
-    return <VariablesScreen workspaceId={workspaceId} botId={botId} />;
+  path: "/test",
+  component: function TestRoute() {
+    const { workspaceId, botId } = botRoute.useParams();
+    return <TestScreen workspaceId={workspaceId} botId={botId} />;
   },
 });
 
-/** Versions (task 7.5, design system §5.8): the list, and Compare for one version. */
-const botVersionsRoute = createRoute({
+const runsRoute = createRoute({
   getParentRoute: () => botRoute,
-  path: "/versions",
-  component: function BotVersionsRoute() {
-    const { workspaceId } = workspaceRoute.useParams();
-    const { botId } = botRoute.useParams();
-    return <VersionsScreen workspaceId={workspaceId} botId={botId} />;
-  },
-});
-
-const versionCompareRoute = createRoute({
-  getParentRoute: () => botRoute,
-  path: "/versions/$versionId",
-  component: function VersionCompareRoute() {
-    const { workspaceId } = workspaceRoute.useParams();
-    const { botId } = botRoute.useParams();
-    const { versionId } = useParams({ strict: false }) as { versionId: string };
-    return <CompareScreen key={versionId} workspaceId={workspaceId} botId={botId} versionId={versionId} />;
+  path: "/runs",
+  component: function RunsRoute() {
+    const { workspaceId, botId } = botRoute.useParams();
+    return <RunsScreen workspaceId={workspaceId} botId={botId} />;
   },
 });
 
@@ -236,24 +226,6 @@ const knowledgeDetailRoute = createRoute({
   component: function KnowledgeDetailRoute() {
     const { workspaceId, botId, kbId } = knowledgeDetailRoute.useParams();
     return <KnowledgeScreen workspaceId={workspaceId} botId={botId} kbId={kbId} />;
-  },
-});
-
-const conversationsRoute = createRoute({
-  getParentRoute: () => botRoute,
-  path: "/conversations",
-  component: function ConversationsRoute() {
-    const { workspaceId, botId } = botRoute.useParams();
-    return <ConversationsScreen workspaceId={workspaceId} botId={botId} />;
-  },
-});
-
-const evalsRoute = createRoute({
-  getParentRoute: () => botRoute,
-  path: "/evals",
-  component: function EvalsRoute() {
-    const { workspaceId, botId } = botRoute.useParams();
-    return <EvalsScreen workspaceId={workspaceId} botId={botId} />;
   },
 });
 
@@ -391,16 +363,14 @@ export const router = createRouter({
     inviteRoute,
     workspaceRoute.addChildren([
       homeRoute,
+      newAgentRoute,
       botRoute.addChildren([
-        botCanvasRoute,
-        botVariablesRoute,
-        botVersionsRoute,
-        versionCompareRoute,
+        buildRoute,
+        testRoute,
+        runsRoute,
         botConnectionsRoute,
         knowledgeRoute,
         tablesRoute,
-        conversationsRoute,
-        evalsRoute,
         tableDetailRoute,
         knowledgeDetailRoute,
         connectionSetupRoute,
