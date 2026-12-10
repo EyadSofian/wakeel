@@ -44,8 +44,8 @@ describe("the schema report", () => {
     // count, not the column count.
     const r = await report();
     const lines = formatSchemaReport(r).split("\n");
-    // one title line, one migration-summary line, one table-header line, then the rows.
-    expect(lines.length).toBe(3 + r.migrations.recent.length + r.tables.length);
+    // title, migration summary, accounts summary, table header, then one line per table.
+    expect(lines.length).toBe(4 + r.migrations.recent.length + r.tables.length);
     const totalColumns = r.tables.reduce((n, t) => n + t.columns.length, 0);
     expect(totalColumns).toBeGreaterThan(lines.length);
   });
@@ -97,5 +97,16 @@ describe("what 0024 added", () => {
     const t = await table("two_factors");
     expect(t.columns.map((c) => c.name)).not.toContain("workspace_id");
     expect(t.rlsEnabled).toBe(false);
+  });
+});
+
+describe("the accounts summary", () => {
+  test("counts add up and carry nothing that identifies a person", async () => {
+    const r = await report();
+    expect(r.accounts.verified + r.accounts.unverified).toBe(r.accounts.total);
+    expect(r.accounts.social).toBeLessThanOrEqual(r.accounts.total);
+    // It goes into a deployment log, so it may only ever be numbers.
+    expect(Object.values(r.accounts).every((v) => typeof v === "number")).toBe(true);
+    expect(formatSchemaReport(r)).not.toMatch(/@/);
   });
 });

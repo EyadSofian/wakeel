@@ -47,6 +47,14 @@ export const ENTITY_PREFIXES = [
   "es",
   "ec",
   "er",
+  // ADR-078: the Back Office. Platform administration, the plan catalogue, trials and grants.
+  "arol",
+  "padm",
+  "aal",
+  "pln",
+  "ppr",
+  "trl",
+  "egr",
 ] as const;
 export type EntityPrefix = (typeof ENTITY_PREFIXES)[number];
 
