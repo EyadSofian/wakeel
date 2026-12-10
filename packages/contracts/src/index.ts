@@ -1,3 +1,4 @@
+export * from "./admin";
 export * from "./app-error";
 export * from "./bot-definition";
 export * from "./bridge";
@@ -7,6 +8,7 @@ export * from "./common";
 export * from "./connections";
 export * from "./conversation-history";
 export * from "./diff";
+export * from "./entitlement";
 export * from "./errors";
 export * from "./eval";
 export * from "./event";
