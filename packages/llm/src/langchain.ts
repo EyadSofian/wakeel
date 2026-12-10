@@ -23,6 +23,8 @@ export interface ChatModelOptions {
   temperature?: number;
   /** Retries inside one call for 429, 5xx and network failures; fallbacks are the agent's. */
   maxRetries: number;
+  /** OpenAI: use Chat Completions rather than the Responses API (no tools). */
+  chatCompletions?: boolean;
   onUsage(usage: TokenUsage): void;
 }
 
@@ -87,6 +89,12 @@ export function langchainChatModel(
         model: model.providerModel,
         maxRetries: options.maxRetries,
         streamUsage: true,
+        // The Responses API, not Chat Completions: newer models refuse function tools together with
+        // reasoning on /v1/chat/completions (found live, 2026-12-11: "Function tools with
+        // reasoning_effort are not supported for gpt-6.1-terra in /v1/chat/completions").
+        useResponsesApi: !options.chatCompletions,
+        // Nothing is kept on OpenAI's side between calls: the checkpointer holds the conversation.
+        zdrEnabled: true,
         callbacks,
         ...temperature,
         ...(effort ? { reasoning: { effort: effort as "low" } } : {}),

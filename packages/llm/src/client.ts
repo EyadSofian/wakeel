@@ -194,6 +194,11 @@ export interface ChatModelRequest {
   model: string;
   reasoning: ChatReasoning;
   temperature?: number;
+  /**
+   * OpenAI only: call Chat Completions instead of the Responses API. For callers that use no tools
+   * (the Architect's one structured answer); agents with tools must use the Responses API.
+   */
+  chatCompletions?: boolean;
   purpose: string;
   context: CallContext;
 }
@@ -288,6 +293,7 @@ export function createLlm(deps: LlmDeps): LlmClient {
       return langchainChatModel(model, cred, {
         reasoning: request.reasoning,
         ...(request.temperature === undefined ? {} : { temperature: request.temperature }),
+        ...(request.chatCompletions ? { chatCompletions: true } : {}),
         maxRetries: retries,
         onUsage: (usage) => {
           void record("llm_tokens", request, model, cred.source, usage).catch(() => undefined);
