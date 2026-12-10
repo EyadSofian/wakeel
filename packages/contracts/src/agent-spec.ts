@@ -175,6 +175,9 @@ export type AgentTestCase = z.infer<typeof AgentTestCase>;
 
 export const AGENT_SPEC_VERSION = 1;
 
+/** The registry model a new agent uses when the workspace has not chosen a default. */
+export const DEFAULT_AGENT_MODEL = "gpt-6.1-terra";
+
 export const AgentSpec = z
   .object({
     specVersion: z.literal(AGENT_SPEC_VERSION),

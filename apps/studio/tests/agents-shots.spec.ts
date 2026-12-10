@@ -304,7 +304,7 @@ async function mockAgents(page: Page, state: MockState, opts: { invalid?: boolea
             capabilities: { vision: true, caching: true, structuredOutput: true },
             autonomy: "supported",
             prices: null,
-            keySet: false,
+            keySet: true,
           },
           {
             id: "text-embedding-3-large",
@@ -381,6 +381,43 @@ const SHOTS: Shot[] = [
           .fill(
             "بوت خدمة عملاء لأكاديمية تدريب هندسي، يرد على أسئلة الكورسات والأسعار بالعامية المصرية، ويحوّل للمبيعات لو العميل عايز يسجل.",
           );
+    },
+  },
+  {
+    // A workspace without model keys is told before anything is created (Create stays disabled).
+    // The shared mock's workspace default is claude-sonnet-5-5, so that is the model without a key.
+    screen: "agent-create-no-keys",
+    route: `/w/${WS}/new-agent`,
+    states: ["default"],
+    prepare: async (page) => {
+      await page.route("**/v1/workspaces/*/models", (route) =>
+        json(route, 200, {
+          data: [
+            {
+              id: "claude-sonnet-5-5",
+              provider: "anthropic",
+              kind: "chat",
+              contextWindow: 400000,
+              capabilities: { vision: true, caching: true, structuredOutput: true },
+              autonomy: "supported",
+              prices: null,
+              keySet: false,
+            },
+            {
+              id: "text-embedding-3-large",
+              provider: "openai",
+              kind: "embedding",
+              contextWindow: 8191,
+              capabilities: { vision: false, caching: false, structuredOutput: false },
+              autonomy: "unsupported",
+              prices: null,
+              keySet: false,
+            },
+          ],
+        }),
+      );
+      await page.reload();
+      await expect(page.getByText("Add a model key first")).toBeVisible();
     },
   },
   { screen: "agent-build", route: `/w/${WS}/b/${BOT}`, states: ["default", "loading", "error"] },
