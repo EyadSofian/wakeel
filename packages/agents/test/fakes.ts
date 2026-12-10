@@ -1,8 +1,8 @@
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import { AIMessage } from "@langchain/core/messages";
 import { fakeModel } from "@langchain/core/testing";
-import { MemorySaver } from "@langchain/langgraph";
 import { type AgentRunEvent, AgentSpec, type AgentSpecInput, type Json, newId } from "@wakeel/contracts";
+import { memoryCheckpointStore, StoreCheckpointSaver } from "../src/checkpoint";
 import type { AgentPorts, HttpRequest, KnowledgeHit } from "../src/ports";
 
 /** A fixed clock that moves 100 ms each time it is read, so durations are deterministic. */
@@ -51,7 +51,9 @@ export interface Harness {
   model(id: string): ReturnType<typeof fakeModel>;
   events: AgentRunEvent[];
   emit: (e: AgentRunEvent) => void;
-  checkpointer: MemorySaver;
+  /** Our saver over the in-memory store, so every run test also exercises the saver. */
+  checkpointer: StoreCheckpointSaver;
+  store: ReturnType<typeof memoryCheckpointStore>;
   searches: { kbId: string; query: string }[];
   http: HttpRequest[];
   tableCalls: Json[];
@@ -69,12 +71,14 @@ export function harness(opts: { hits?: KnowledgeHit[]; httpStatus?: number } = {
     }
     return m;
   };
+  const store = memoryCheckpointStore();
   const h: Harness = {
     models,
     model,
     events: [],
     emit: (e) => h.events.push(e),
-    checkpointer: new MemorySaver(),
+    store,
+    checkpointer: new StoreCheckpointSaver(store),
     searches: [],
     http: [],
     tableCalls: [],

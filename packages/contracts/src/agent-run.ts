@@ -106,6 +106,7 @@ export const AgentRunEvent = z.discriminatedUnion("type", [
 ]);
 export type AgentRunEvent = z.infer<typeof AgentRunEvent>;
 export type AgentRunEventType = AgentRunEvent["type"];
+export type AgentRunEventInput = z.input<typeof AgentRunEvent>;
 
 /** A person's answer to `approval_required`, one per action. */
 export const ApprovalDecision = z.object({

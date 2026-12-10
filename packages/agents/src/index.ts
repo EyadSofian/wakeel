@@ -1,3 +1,10 @@
+export {
+  type CheckpointStore,
+  memoryCheckpointStore,
+  StoreCheckpointSaver,
+  type StoredCheckpoint,
+  type StoredWrite,
+} from "./checkpoint";
 export { type CompiledAgent, type CompileOptions, compileAgent } from "./compile";
 export {
   addTokens,

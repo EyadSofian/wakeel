@@ -380,6 +380,9 @@ importers:
       '@langchain/langgraph':
         specifier: 1.7.7
         version: 1.7.7(@langchain/core@1.5.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
+      '@langchain/langgraph-checkpoint':
+        specifier: 1.2.3
+        version: 1.2.3(@langchain/core@1.5.4)
       '@wakeel/contracts':
         specifier: workspace:*
         version: link:../contracts
