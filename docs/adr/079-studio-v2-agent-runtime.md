@@ -1,6 +1,6 @@
 # ADR-079 — Studio v2: an agent builder on a LangGraph runtime
 
-Status: **proposed** (2026-12-10). Needs Eyad's decision on the three questions in §7 before any code.
+Status: **accepted** (2026-12-10, Eyad). Answers to §7: (1) LangGraph.js in the TypeScript monorepo, "your way"; (2) the Engosoft bot is switched off and deleted, with no migration; (3) the card canvas goes. Fixed `pipeline` steps (§2) are deferred: v1 specs are agent loops with sub-agents, and a later ADR adds pipelines when a real agent needs one.
 
 Evidence and references: [Studio v2 research](../research/studio-v2-agent-builder.md).
 
@@ -36,7 +36,6 @@ AgentSpec {
   knowledge[]             // knowledge base ids, auto-retrieve on/off, top-k
   tools[]                 // kind: knowledge | table | http | mcp | code | handoff; approval: none | ask
   subagents[]             // name, description (when to use), instructions, model?, tools[], knowledge[]
-  pipeline?               // fixed steps for known paths
   limits { modelSteps, toolCalls, turnSeconds }
   replies { blocks: cards | numbers | choices }   // rich reply blocks rendered by code
   starters[], tests[]     // starter questions and eval cases the Architect proposes
@@ -77,10 +76,16 @@ The graph view, the playground and the runtime all read this one document.
 6. Test tab: streaming playground with live node status.
 7. Runs tab: timeline logs from trace spans.
 8. Tools (HTTP, MCP, approvals), Evals, Publish & connect.
-9. Migrate the Engosoft bot (Majed) to a v2 spec; pass the 31-case acceptance and the eYouth comparison on speed and accuracy; then delete the old Studio and engine.
+9. Delete the old Studio canvas, the workflow/card engine and the Autonomous Node with the bots built on them (Eyad, 2026-12-10: the Engosoft bot is not migrated).
 
 ## 7. Questions for Eyad
 
 1. **Runtime language**: LangGraph.js inside the TypeScript monorepo (recommended), or a separate Python LangGraph service?
 2. **The live Engosoft bot**: keep the old engine running only for it until its v2 version passes the acceptance suite, then delete (recommended); or delete the old engine now and accept downtime for that bot?
 3. **Fixed flows**: drop the card canvas completely and express known paths as generated `pipeline` steps inside the spec (recommended), or keep a small flow editor for power users?
+
+## Implementation notes (2026-12-10)
+
+- `packages/contracts/src/agent-spec.ts` and `agent-run.ts` hold the spec and the run events. A sub-agent may not use a tool that needs approval: an approval inside a sub-agent's hidden run could not be shown or resumed.
+- `packages/agents` compiles a spec per turn (`createAgent`, LangChain 1.6.11, LangGraph 1.7.7). Approval uses LangChain's `humanInTheLoopMiddleware` in batched mode; decisions are matched to tool-call ids by the runtime. History trimming, auto-retrieval, budgets and live events are our own middleware; the built-in call-limit middleware was not used because its stop message is a fixed English error.
+- LangChain depends on `langsmith`. Tracing to LangSmith stays off: the worker never sets `LANGSMITH_TRACING`, and traces stay in our own `trace_spans`.
