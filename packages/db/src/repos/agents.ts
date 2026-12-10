@@ -432,3 +432,42 @@ export async function listAgentRuns(
     };
   });
 }
+
+// Listing ----------------------------------------------------------------------------------------
+
+export interface AgentListItem {
+  botId: string;
+  name: string;
+  summary: string;
+  model: string;
+  knowledge: number;
+  tools: number;
+  subagents: number;
+  publishedVersionId: string | null;
+  updatedAt: Date;
+}
+
+/** The workspace's agents, most recently changed first. */
+export async function listAgents(tx: Tx): Promise<AgentListItem[]> {
+  const result =
+    await tx.execute(sql`select b.id, b.name, b.published_version_id, greatest(b.updated_at, d.updated_at) as updated_at,
+      d.spec->>'summary' as summary, d.spec->'model'->>'id' as model,
+      jsonb_array_length(coalesce(d.spec->'knowledge', '[]')) as knowledge,
+      jsonb_array_length(coalesce(d.spec->'tools', '[]')) as tools,
+      jsonb_array_length(coalesce(d.spec->'subagents', '[]')) as subagents
+    from bots b join agent_drafts d on d.bot_id = b.id
+    where b.archived_at is null
+    order by updated_at desc, b.id desc
+    limit 500`);
+  return result.rows.map((r) => ({
+    botId: String(r["id"]),
+    name: String(r["name"]),
+    summary: String(r["summary"] ?? ""),
+    model: String(r["model"] ?? ""),
+    knowledge: Number(r["knowledge"]),
+    tools: Number(r["tools"]),
+    subagents: Number(r["subagents"]),
+    publishedVersionId: r["published_version_id"] === null ? null : String(r["published_version_id"]),
+    updatedAt: new Date(r["updated_at"] as string),
+  }));
+}
