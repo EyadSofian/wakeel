@@ -32,6 +32,7 @@ import {
   sql,
 } from "@wakeel/db";
 import type { LlmClient } from "@wakeel/llm";
+import { turnKnowledge } from "@wakeel/retrieval/service";
 import { audit } from "@wakeel/telemetry";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -54,7 +55,7 @@ import { type BridgeDeps, inbound } from "./bridge/index";
 export interface AgentRoutesDeps {
   studio: StudioDeps;
   bridge: BridgeDeps;
-  llm: Pick<LlmClient, "chatModel">;
+  llm: Pick<LlmClient, "chatModel" | "embed" | "rerank">;
 }
 
 /** The model a new agent gets when the workspace names none. */
@@ -241,6 +242,7 @@ export async function agentRoutes(app: FastifyInstance, deps: AgentRoutesDeps): 
       );
       return { draft, knowledge, model: settings.defaultModel ?? DEFAULT_AGENT_MODEL };
     });
+    const excerpts = await companyExcerpts(studio, deps.llm, member.workspaceId, botId, context.knowledge);
     const model = await deps.llm.chatModel({
       model: context.model,
       reasoning: "low",
@@ -255,6 +257,7 @@ export async function agentRoutes(app: FastifyInstance, deps: AgentRoutesDeps): 
           description: body.description,
           knowledge: context.knowledge,
           model: context.model,
+          ...(excerpts.length ? { excerpts } : {}),
           ...(body.mode === "change" ? { current: context.draft.spec } : {}),
         },
         AbortSignal.timeout(120_000),
@@ -406,4 +409,45 @@ export async function agentRoutes(app: FastifyInstance, deps: AgentRoutesDeps): 
       };
     });
   });
+}
+
+/** What the Architect asks the company's knowledge, to learn who the company is (ADR-081 §3). */
+export const PROFILE_QUERIES = [
+  "about the company, who we are, our story",
+  "products and services we offer",
+  "who our customers are and the industries we serve",
+  "contact, locations, opening hours",
+  "من نحن ونبذة عن الشركة وخدماتها",
+];
+
+/**
+ * Passages from the agent's own knowledge bases for the Architect: a few broad questions, the best
+ * passages of each, without repeats. Knowledge that is still indexing, or a search that fails,
+ * means fewer excerpts, never a failed draft.
+ */
+async function companyExcerpts(
+  studio: StudioDeps,
+  llm: Pick<LlmClient, "embed" | "rerank">,
+  workspaceId: string,
+  botId: string,
+  knowledge: { kbId: string }[],
+): Promise<{ source: string; text: string }[]> {
+  if (knowledge.length === 0) return [];
+  const search = turnKnowledge({ db: studio.db, llm }, { workspaceId, botId, mode: "emulator" }, () => undefined);
+  const kbIds = knowledge.map((k) => k.kbId).slice(0, 20);
+  const seen = new Set<string>();
+  const out: { source: string; text: string }[] = [];
+  for (const query of PROFILE_QUERIES) {
+    try {
+      const { passages } = await search.search({ query, kbIds, topK: 4 });
+      for (const p of passages) {
+        if (seen.has(p.chunkId)) continue;
+        seen.add(p.chunkId);
+        out.push({ source: p.uri ?? p.title, text: p.text });
+      }
+    } catch {
+      // A knowledge base without an embedding key or still empty: draft from what there is.
+    }
+  }
+  return out.slice(0, 16);
 }
