@@ -206,6 +206,52 @@ async function mockAgents(page: Page, state: MockState, opts: { invalid?: boolea
     const path = new URL(route.request().url()).pathname;
     const method = route.request().method();
     const agentBase = `/v1/workspaces/${WS}/bots/${BOT}/agent`;
+    if (path === `/v1/workspaces/${WS}/agents/activity`) {
+      if (state === "loading") return;
+      const days = Array.from({ length: 14 }, (_, i) => at(-(13 - i) * 86_400_000).slice(0, 10));
+      return json(route, 200, {
+        days,
+        data:
+          state === "empty"
+            ? []
+            : [
+                {
+                  botId: BOT,
+                  messages: [21, 30, 26, 41, 38, 22, 19, 28, 34, 25, 47, 52, 39, 31],
+                  errors: [0, 1, 0, 0, 2, 0, 0, 0, 0, 1, 0, 0, 0, 0],
+                },
+              ],
+      });
+    }
+    if (path === `/v1/workspaces/${WS}/audit-log`) {
+      if (state === "loading") return;
+      const entry = (id: string, ms: number, action: string, target: string | null, meta = {}) => ({
+        id,
+        at: at(ms),
+        actor: { type: "user", id: "usr_01m7a256m0a13warwhczsjhx02" },
+        action,
+        target: target ? { type: "bot", id: target } : null,
+        meta,
+        ip: null,
+      });
+      return json(route, 200, {
+        data:
+          state === "empty"
+            ? []
+            : [
+                entry("aud_01m9es2j2qzp9vvvrfg07epa01", -7_200_000, "bot.published", BOT, { number: 4 }),
+                entry("aud_01m9es2j2qzp9vvvrfg07epa02", -86_400_000, "secret.written", null),
+                entry(
+                  "aud_01m9es2j2qzp9vvvrfg07epa03",
+                  -86_400_000 * 3,
+                  "bot.created",
+                  "bot_01m9es2j2qzp9vvvrfg07epa10",
+                ),
+                entry("aud_01m9es2j2qzp9vvvrfg07epa04", -86_400_000 * 5, "invitation.created", null),
+              ],
+        nextCursor: null,
+      });
+    }
     if (path === `/v1/workspaces/${WS}/agents`) {
       if (state === "loading") return;
       if (state === "error") return json(route, 500, problem);

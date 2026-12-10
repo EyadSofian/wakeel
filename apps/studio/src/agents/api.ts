@@ -1,5 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AgentRunEvent, AgentSpec, type ApprovalDecision, type FieldError, TurnId } from "@wakeel/contracts";
+import {
+  AgentActivity,
+  AgentRunEvent,
+  AgentSpec,
+  type ApprovalDecision,
+  type AuditEntryResponse,
+  type FieldError,
+  TurnId,
+} from "@wakeel/contracts";
 import { z } from "zod";
 import { api } from "../api/client";
 
@@ -74,9 +82,27 @@ export const agentKeys = {
   run: (ws: string, botId: string, turnId: string) => ["agent", ws, botId, "run", turnId] as const,
 };
 
-export function useAgents(ws: string) {
+/** Each agent's live messages and errors per day, for the home cards (two weeks, oldest first). */
+export function useAgentActivity(ws: string) {
+  return useQuery({
+    queryKey: [...agentKeys.list(ws), "activity"],
+    queryFn: async () => AgentActivity.parse(await api("GET", `/v1/workspaces/${ws}/agents/activity`)),
+  });
+}
+
+/** The workspace's latest audit entries; refused (403) for roles without audit access. */
+export function useRecentActivity(ws: string) {
+  return useQuery({
+    queryKey: ["workspace", ws, "audit", "recent"],
+    queryFn: () =>
+      api<{ data: AuditEntryResponse[] }>("GET", `/v1/workspaces/${ws}/audit-log?limit=8`).then((p) => p.data),
+  });
+}
+
+export function useAgents(ws: string, enabled = true) {
   return useQuery({
     queryKey: agentKeys.list(ws),
+    enabled,
     queryFn: async () => z.object({ data: z.array(AgentListItem) }).parse(await api("GET", agentPaths.list(ws))).data,
   });
 }

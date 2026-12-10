@@ -125,6 +125,11 @@
   --spacing-row-card: var(--size-row-card);
   --spacing-topbar: var(--size-topbar);
   --spacing-rail: var(--size-rail);
+  --spacing-sidebar: var(--size-sidebar);
+  --spacing-sidebar-collapsed: var(--size-sidebar-collapsed);
+  --spacing-spark: var(--size-spark);
+  --spacing-hero-tile: var(--size-hero-tile);
+  --spacing-activity: var(--size-activity);
   --spacing-resource-panel: var(--size-resource-panel);
   --spacing-node: var(--size-node);
   --spacing-inspector: var(--size-inspector);
