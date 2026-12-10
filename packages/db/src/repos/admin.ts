@@ -299,3 +299,136 @@ export async function listAdminAudit(db: NodePgDatabase, query: AdminAuditQuery 
     .limit(limit + 1)
     .then((rows) => ({ entries: rows.slice(0, limit), hasMore: rows.length > limit }));
 }
+
+// Platform-wide reads for the Back Office ---------------------------------------------------------
+//
+// `users` and `workspaces` are platform tables with no RLS, so an administrator reads them through
+// the platform handle. Tenant data is never read this way: anything inside a workspace still goes
+// through `withWorkspace`, which is why the Back Office shows counts and names here and opens a
+// tenant transaction for anything else.
+
+export interface PlatformOverview {
+  users: number;
+  verifiedUsers: number;
+  workspaces: number;
+  activeTrials: number;
+  admins: number;
+}
+
+/** The Overview module's figures. Counts only: no customer content is read to produce them. */
+export async function platformOverview(db: NodePgDatabase): Promise<PlatformOverview> {
+  const result = await db.execute<{
+    users: number;
+    verified_users: number;
+    workspaces: number;
+    active_trials: number;
+    admins: number;
+  }>(sql`
+    select
+      (select count(*)::int from users) as users,
+      (select count(*)::int from users where email_verified) as verified_users,
+      (select count(*)::int from workspaces) as workspaces,
+      (select count(*)::int from trials where status = 'active' and ends_at > now()) as active_trials,
+      (select count(*)::int from platform_admins where revoked_at is null) as admins
+  `);
+  const row = (result.rows as Record<string, number | undefined>[])[0];
+  return {
+    users: row?.["users"] ?? 0,
+    verifiedUsers: row?.["verified_users"] ?? 0,
+    workspaces: row?.["workspaces"] ?? 0,
+    activeTrials: row?.["active_trials"] ?? 0,
+    admins: row?.["admins"] ?? 0,
+  };
+}
+
+export interface PlatformListQuery {
+  /** Matches an email or a name, case-insensitively. */
+  search?: string;
+  limit?: number;
+  /** Keyset pagination: rows after this id, in id order. */
+  after?: string;
+}
+
+const pageSize = (limit: number | undefined) => Math.min(Math.max(limit ?? 25, 1), 100);
+
+/**
+ * The Users module. Returns the account facts an administrator needs and nothing else — no
+ * password material, no session token, no two-factor secret.
+ */
+export async function listPlatformUsers(db: NodePgDatabase, query: PlatformListQuery = {}) {
+  const limit = pageSize(query.limit);
+  const search = query.search?.trim();
+  const result = await db.execute<Record<string, unknown>>(sql`
+    select u.id, u.email::text as email, u.name, u.email_verified, u.two_factor_enabled, u.created_at,
+           (select count(*)::int from memberships m where m.user_id = u.id) as workspace_count
+    from users u
+    where (${search ?? null}::text is null or u.email::text ilike ${`%${search ?? ""}%`} or u.name ilike ${`%${search ?? ""}%`})
+      and (${query.after ?? null}::text is null or u.id > ${query.after ?? null})
+    order by u.id
+    limit ${limit + 1}
+  `);
+  const rows = result.rows as {
+    id: string;
+    email: string;
+    name: string;
+    email_verified: boolean;
+    two_factor_enabled: boolean;
+    created_at: Date;
+    workspace_count: number;
+  }[];
+  return {
+    users: rows.slice(0, limit).map((r) => ({
+      id: r.id,
+      email: r.email,
+      name: r.name,
+      emailVerified: r.email_verified,
+      twoFactorEnabled: r.two_factor_enabled,
+      createdAt: r.created_at,
+      workspaceCount: r.workspace_count,
+    })),
+    hasMore: rows.length > limit,
+  };
+}
+
+/**
+ * The Workspaces module. The trial figures come from a join rather than a per-row query, so the
+ * list costs one statement however long it is.
+ */
+export async function listPlatformWorkspaces(db: NodePgDatabase, query: PlatformListQuery = {}) {
+  const limit = pageSize(query.limit);
+  const search = query.search?.trim();
+  const result = await db.execute<Record<string, unknown>>(sql`
+    select w.id, w.name, w.slug, w.plan, w.created_at,
+           (select count(*)::int from memberships m where m.workspace_id = w.id) as member_count,
+           t.status as trial_status, t.ends_at as trial_ends_at
+    from workspaces w
+    left join trials t on t.workspace_id = w.id and t.status = 'active'
+    where (${search ?? null}::text is null or w.name ilike ${`%${search ?? ""}%`} or w.slug ilike ${`%${search ?? ""}%`})
+      and (${query.after ?? null}::text is null or w.id > ${query.after ?? null})
+    order by w.id
+    limit ${limit + 1}
+  `);
+  const rows = result.rows as {
+    id: string;
+    name: string;
+    slug: string;
+    plan: string;
+    created_at: Date;
+    member_count: number;
+    trial_status: string | null;
+    trial_ends_at: Date | null;
+  }[];
+  return {
+    workspaces: rows.slice(0, limit).map((r) => ({
+      id: r.id,
+      name: r.name,
+      slug: r.slug,
+      plan: r.plan,
+      createdAt: r.created_at,
+      memberCount: r.member_count,
+      trialStatus: r.trial_status,
+      trialEndsAt: r.trial_ends_at,
+    })),
+    hasMore: rows.length > limit,
+  };
+}
