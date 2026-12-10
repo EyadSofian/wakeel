@@ -21,8 +21,25 @@
 /** How long a claim lasts. Long enough for a slow build, short enough that a crash costs a wait. */
 export const LOCK_TTL_MS = 20 * 60 * 1000;
 
-/** The separator in the lock variable. The holder may not contain it, so a holder cannot forge one. */
-const SEP = "|";
+/**
+ * The separator in the lock variable. The holder may not contain it, so a holder cannot forge one.
+ *
+ * Not `|`. The lock is written through `railway variables --set NAME=value`, and on Windows the
+ * Railway CLI is a `.cmd` shim that has to be spawned through a shell — which read the `|` as a
+ * pipe and tore the command in half, so the lock was never written and every release thought it
+ * was alone. `~` is inert in both cmd.exe and sh.
+ */
+const SEP = "~";
+
+/**
+ * What a release owner's name may contain.
+ *
+ * Deliberately narrow. The name reaches a Windows shell command line, so anything the shell reads
+ * as syntax — a space, a quote, `&`, `|`, `>`, `%`, `^` — would at best split the argument and at
+ * worst run as a command. Rejecting everything but these characters is simpler to be sure of than
+ * escaping, and it subsumes the separator check.
+ */
+const OWNER_ALLOWED = /^[A-Za-z0-9._-]+$/;
 
 export interface Lock {
   /** Who holds it: the release owner and this run, so a retry recognises its own claim. */
@@ -132,8 +149,11 @@ export function releaseOwner(env: Record<string, string | undefined>): string {
       "WAKEEL_RELEASE_OWNER is not set. A release has one owner; set it to your name so the deployment records who shipped it.",
     );
   }
-  if (owner.includes(SEP)) {
-    throw new Error(`WAKEEL_RELEASE_OWNER may not contain "${SEP}".`);
+  if (!OWNER_ALLOWED.test(owner)) {
+    throw new Error(
+      `WAKEEL_RELEASE_OWNER may use only letters, digits, ".", "-" and "_": got "${owner}". ` +
+        "Use a handle rather than a full name.",
+    );
   }
   return owner;
 }

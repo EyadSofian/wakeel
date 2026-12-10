@@ -189,10 +189,17 @@ function readVariable(service: string, name: string): string | undefined {
  * `--skip-deploys` is not optional here: the api and the Studio have had a GitHub repository as
  * their source, and without it Railway answers a variable change by rebuilding that repository's
  * default branch, discarding the build being released.
+ *
+ * On Windows these arguments are concatenated into a shell command line, because the Railway CLI
+ * is a `.cmd` shim. Each assignment is quoted so the shell reads it as one word. The values that
+ * get here are already restricted to characters no shell treats as syntax; the quoting is the
+ * second line of defence, not the first.
  */
 function setVariables(service: string, values: Record<string, string>): void {
   const args = ["variables", "-s", service, "--skip-deploys"];
-  for (const [name, value] of Object.entries(values)) args.push("--set", `${name}=${value}`);
+  for (const [name, value] of Object.entries(values)) {
+    args.push("--set", WIN_SHIM ? `"${name}=${value}"` : `${name}=${value}`);
+  }
   run(args);
 }
 

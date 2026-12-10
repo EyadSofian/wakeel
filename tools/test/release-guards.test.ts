@@ -10,8 +10,8 @@ import {
 } from "../release-guards";
 
 const NOW = new Date("2026-12-10T18:00:00.000Z");
-const HELD_BY_ME = "release-owner-eyad/run-aaaa";
-const HELD_BY_OTHER = "release-owner-sam/run-bbbb";
+const HELD_BY_ME = "eyad/run-aaaa";
+const HELD_BY_OTHER = "sam/run-bbbb";
 const REV = "e981aaf8e6ae1287432ce5f8f01edc6f8204e35b";
 
 describe("the deploy lock's wire format", () => {
@@ -24,10 +24,20 @@ describe("the deploy lock's wire format", () => {
     ["", "empty"],
     ["   ", "blank"],
     ["only-a-holder", "no separators"],
-    ["holder|not-a-date|rev", "an unreadable expiry"],
-    ["holder|2026-12-10T18:20:00.000Z", "a missing revision"],
+    ["holder~not-a-date~rev", "an unreadable expiry"],
+    ["holder~2026-12-10T18:20:00.000Z", "a missing revision"],
   ])("%s is not a lock (%s)", (raw) => {
     expect(parseLock(raw)).toBeUndefined();
+  });
+
+  /*
+   * The lock is written with `railway variables --set NAME=value`, and on Windows that goes
+   * through a shell. A `|` separator was read as a pipe: the command was torn in half, the write
+   * failed, and every release believed it was alone. The separator must be inert to a shell.
+   */
+  test("the separator is not something a shell would act on", () => {
+    const stored = formatLock({ holder: HELD_BY_ME, expiresAt: NOW, revision: REV });
+    expect(stored).not.toMatch(/[|&;<>()$`"'\\*?[\]{}!#%^\s]/);
   });
 
   /*
@@ -125,6 +135,29 @@ describe("the release owner", () => {
   );
 
   test("the owner is not allowed to look like a lock, which would let it forge one", () => {
-    expect(() => releaseOwner({ WAKEEL_RELEASE_OWNER: "eyad|2026-12-10T18:20:00.000Z|dead" })).toThrow();
+    expect(() => releaseOwner({ WAKEEL_RELEASE_OWNER: "eyad~2026-12-10T18:20:00.000Z~dead" })).toThrow();
+  });
+
+  /*
+   * The owner's name is interpolated into a Windows shell command line to write the lock, so
+   * anything the shell reads as syntax has to be refused rather than escaped.
+   */
+  test.each([
+    "eyad & whoami",
+    "eyad | whoami",
+    "eyad; whoami",
+    "eyad `whoami`",
+    "eyad $(whoami)",
+    "eyad %USERNAME%",
+    "eyad^",
+    'eyad"',
+    "eyad with spaces",
+    "eyad\nsam",
+  ])("a name a shell would act on is refused: %j", (name) => {
+    expect(() => releaseOwner({ WAKEEL_RELEASE_OWNER: name })).toThrow(/only letters, digits/);
+  });
+
+  test.each(["eyad", "eyad.sofian", "eyad-s", "eyad_s", "Eyad99"])("an ordinary handle is accepted: %s", (name) => {
+    expect(releaseOwner({ WAKEEL_RELEASE_OWNER: name })).toBe(name);
   });
 });

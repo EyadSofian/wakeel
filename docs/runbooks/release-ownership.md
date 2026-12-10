@@ -33,6 +33,10 @@ WAKEEL_RELEASE_OWNER="<your name>" pnpm release:deploy api https://api.wakeelk.o
 `WAKEEL_RELEASE_OWNER` is required. It is recorded on the service as `WAKEEL_RELEASED_BY`, so "who
 shipped this?" has an answer that does not depend on reading CLI metadata.
 
+Use a handle — letters, digits, `.`, `-`, `_`. A full name with a space is refused, and so is
+anything a shell reads as syntax. The name reaches a Windows shell command line when the lock is
+written, and refusing the awkward characters is easier to be certain of than escaping them.
+
 ## What the tool refuses
 
 | Condition | What happens |
