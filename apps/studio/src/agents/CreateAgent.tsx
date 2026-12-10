@@ -29,6 +29,7 @@ import {
   type KnowledgeProgress,
   missingKeys,
   normaliseWebsite,
+  stepState,
 } from "./create";
 
 /**
@@ -93,28 +94,6 @@ function stepsFor(hasWebsite: boolean, files: number, progress: CreateProgress, 
     });
   out.push({ step: "draft", title: "Writing your agent", detail: "Its instructions, specialists, greeting and tests" });
   return out;
-}
-
-const ORDER: CreateStep[] = ["agent", "website", "files", "learning", "draft"];
-
-type StepState = "waiting" | "working" | "done";
-
-/**
- * Where each step really is. Reading the website and the files goes on while the next steps start
- * (indexing runs in the background), so a step is done only when its own counters say so, not
- * when the pipeline has moved past it.
- */
-export function stepState(step: CreateStep, progress: CreateProgress, k: KnowledgeProgress | undefined): StepState {
-  const at = ORDER.indexOf(progress.step);
-  const mine = ORDER.indexOf(step);
-  if (mine > at) return "waiting";
-  const reading = progress.step === "website" || progress.step === "files" || progress.step === "learning";
-  if (step === "website") return reading && !(k?.settled ?? false) ? "working" : "done";
-  if (step === "files") {
-    if (progress.step === "files") return "working";
-    return reading && k !== undefined && !k.settled && k.filesRead < k.files ? "working" : "done";
-  }
-  return mine === at ? "working" : "done";
 }
 
 /** The build in progress: the steps on one side, the agent taking shape on the other. */
