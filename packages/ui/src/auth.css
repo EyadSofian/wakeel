@@ -189,17 +189,18 @@
   padding-block: var(--space-3);
   padding-inline-start: var(--space-5);
   padding-inline-end: var(--space-3);
-  border: var(--size-hairline) solid var(--glass-border);
+  border: var(--size-hairline) solid var(--auth-prompt-border);
   border-radius: var(--radius-lg);
   /*
-   * Glass (ADR-033), on the artwork rather than over the page: the panel behind it is the
-   * brand image, which is what gives the blur something to show. The tokens are the same ones
-   * menus and dialogs use, so it tracks the theme instead of carrying its own colours.
+   * A pane on the artwork (ADR-033), with its own tint rather than the app's floating glass:
+   * --glass-surface is a near-opaque grey meant for a menu over the page, and on this image it
+   * covered the artwork instead of showing it. A white tint and a soft blur leave the teal and
+   * the orange visible through the box, which is the whole point of it being here.
    */
-  background-color: var(--glass-surface);
-  box-shadow: inset 0 1px 0 var(--glass-highlight);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  background-color: var(--auth-prompt-surface);
+  box-shadow: inset 0 1px 0 var(--auth-prompt-highlight);
+  -webkit-backdrop-filter: blur(var(--auth-prompt-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--auth-prompt-blur)) saturate(var(--glass-saturate));
 }
 
 .wk-auth-prompt-text {
@@ -244,7 +245,7 @@
   width: var(--size-control);
   height: var(--size-control);
   border-radius: var(--radius-full);
-  background: var(--glass-highlight);
+  background: var(--auth-prompt-send);
   color: var(--auth-brand-ink);
 }
 

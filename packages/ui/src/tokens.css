@@ -256,6 +256,23 @@
   );
   --auth-brand-ink: var(--neutral-white);
   --auth-brand-ink-muted: oklch(1 0 0 / 0.95);
+  /*
+   * The prompt box on the brand panel.
+   *
+   * Not --glass-surface. That one is built for a menu floating over the page, so it carries a
+   * near-opaque grey; laid on the brand artwork it reads as a slab covering the image rather
+   * than a pane in front of it. These are a white tint instead, light enough that the teal and
+   * the orange behind it stay the thing you see.
+   *
+   * One set for both themes, because the brand panel is the same dark artwork in both — which
+   * is why --auth-brand-ink is white in both as well.
+   */
+  --auth-prompt-surface: oklch(1 0 0 / 0.1);
+  --auth-prompt-border: oklch(1 0 0 / 0.22);
+  --auth-prompt-highlight: oklch(1 0 0 / 0.18);
+  --auth-prompt-send: oklch(1 0 0 / 0.16);
+  /* Softer than --glass-blur: enough to settle the artwork, not enough to erase it. */
+  --auth-prompt-blur: 8px;
   --auth-form-surface: oklch(1 0 0 / 0.97);
   --auth-shell-shadow: 0 2px 6px -2px oklch(0.21 0.02 275 / 0.08), 0 28px 70px -20px oklch(0.21 0.02 275 / 0.3);
   /*
