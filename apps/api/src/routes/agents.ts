@@ -246,6 +246,8 @@ export async function agentRoutes(app: FastifyInstance, deps: AgentRoutesDeps): 
     const model = await deps.llm.chatModel({
       model: context.model,
       reasoning: "low",
+      // One structured answer and no tools: Chat Completions, which the Architect has always used.
+      chatCompletions: true,
       purpose: "agent.architect",
       context: { workspaceId: member.workspaceId, mode: "emulator", botId },
     });
