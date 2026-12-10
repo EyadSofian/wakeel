@@ -64,6 +64,12 @@ export const en = {
   "auth.forgot.submit": "Send reset link",
   "auth.forgot.pending": "Sending…",
   "auth.forgot.sentHeading": "Check your email",
+  "auth.verifyRequired.heading": "Confirm your email address",
+  "auth.verifyRequired.subtitle": "One more step before your workspace",
+  "auth.verifyRequired.body": "We sent a link to {email}. Open it to finish setting up your workspace.",
+  "auth.verifyRequired.resend": "Send the link again",
+  "auth.verifyRequired.sent": "Sent. It can take a minute to arrive.",
+  "auth.verifyRequired.pending": "Sending…",
   "auth.forgot.sentBody": "If an account exists for {email}, a reset link is on its way. The link expires in one hour.",
   "auth.forgot.back": "Back to sign in",
 

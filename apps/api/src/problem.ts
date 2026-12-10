@@ -6,7 +6,7 @@ import { z } from "zod";
 export const PROBLEM_CONTENT_TYPE = "application/problem+json";
 
 export function problemType(code: ErrorCode): string {
-  return `${BRAND.docsUrl}/errors/${code}`;
+  return `${BRAND.errorTypeBase}:${code}`;
 }
 
 /** Field errors from a zod failure, with paths written as `message.text` or `items[1].qty`. */

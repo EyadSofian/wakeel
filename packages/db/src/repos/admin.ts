@@ -1,0 +1,434 @@
+import {
+  type AdminContext,
+  type AdminPermission,
+  AdminRoleRecord,
+  AppError,
+  BUILTIN_SUPERADMIN_KEY,
+  newId,
+} from "@wakeel/contracts";
+import { and, desc, eq, isNull, lt, sql } from "drizzle-orm";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import { adminAuditLog, adminRoles, platformAdmins } from "../schema/back-office";
+import { users } from "../schema/platform";
+
+/**
+ * Platform administration (ADR-078 §§1–4).
+ *
+ * These are **platform** tables, like users and sessions: an administrator is a person, not a
+ * workspace member, so they take the plain platform handle rather than a `Tx` inside
+ * `withWorkspace`. Raw Drizzle lives here rather than in the api because that is what the
+ * `no-raw-pool` rule is for.
+ *
+ * Nothing in this module decides access. It reads the stored facts and hands them to
+ * `adminDecision` in `@wakeel/contracts`, which is the single authorization point.
+ */
+
+/**
+ * Everything the authorization decision needs about one person, read from the database.
+ *
+ * Returns a context with `role: undefined` for anyone who is not an administrator, which is every
+ * customer — so the caller gets a refusal rather than an exception, and the "not an admin" path is
+ * the same shape as the "wrong permission" path.
+ *
+ * A revoked grant is reported as `revoked: true` with its role intact, because the audit trail
+ * keeps revoked grants and the decision has to ignore them explicitly rather than by their absence.
+ */
+export async function loadAdminContext(db: NodePgDatabase, userId: string): Promise<AdminContext> {
+  const [row] = await db
+    .select({
+      twoFactorEnabled: users.twoFactorEnabled,
+      revokedAt: platformAdmins.revokedAt,
+      roleId: adminRoles.id,
+      roleKey: adminRoles.key,
+      roleName: adminRoles.name,
+      roleDescription: adminRoles.description,
+      rolePermissions: adminRoles.permissions,
+      roleIsBuiltin: adminRoles.isBuiltin,
+    })
+    .from(users)
+    .leftJoin(platformAdmins, eq(platformAdmins.userId, users.id))
+    .leftJoin(adminRoles, eq(adminRoles.id, platformAdmins.roleId))
+    .where(eq(users.id, userId))
+    // A live grant first, so a person who was revoked and re-granted reads as granted. The unique
+    // partial index already allows only one live grant, so this orders a set of at most one.
+    .orderBy(sql`${platformAdmins.revokedAt} nulls first`, desc(platformAdmins.grantedAt))
+    .limit(1);
+
+  if (row === undefined) {
+    // No user row at all. Still a valid context: refused, and not an exception to handle twice.
+    return { userId, twoFactorEnabled: false, role: undefined, revoked: false };
+  }
+
+  const role =
+    row.roleId === null
+      ? undefined
+      : AdminRoleRecord.parse({
+          id: row.roleId,
+          key: row.roleKey,
+          name: row.roleName,
+          description: row.roleDescription ?? "",
+          permissions: row.rolePermissions,
+          isBuiltin: row.roleIsBuiltin,
+        });
+
+  return {
+    userId,
+    twoFactorEnabled: row.twoFactorEnabled,
+    role,
+    revoked: role !== undefined && row.revokedAt !== null,
+  };
+}
+
+export interface AdminAuditInput {
+  actorUserId: string;
+  /** The permission the actor used, so the entry says by what authority and not merely by whom. */
+  permission: AdminPermission;
+  action: string;
+  targetType: string;
+  targetId?: string;
+  /** The workspace the action was about, when it was about one. */
+  targetWorkspaceId?: string;
+  before?: Record<string, unknown>;
+  after?: Record<string, unknown>;
+  requestId?: string;
+  /** SHA-256 hex of the caller's address. Never the address itself (ADR-078 §11). */
+  ipHash?: string;
+}
+
+/**
+ * Records one administrative mutation. Append-only: nothing in this module updates or deletes.
+ *
+ * `before` and `after` are passed already redacted by the caller — this function does not know
+ * which fields of an arbitrary object are sensitive, so it does not pretend to. A test asserts the
+ * shapes the api's writers pass.
+ */
+export async function appendAdminAudit(db: NodePgDatabase, input: AdminAuditInput): Promise<string> {
+  const id = newId("aal");
+  await db.insert(adminAuditLog).values({
+    id,
+    actorUserId: input.actorUserId,
+    permission: input.permission,
+    action: input.action,
+    targetType: input.targetType,
+    targetId: input.targetId ?? null,
+    targetWorkspaceId: input.targetWorkspaceId ?? null,
+    before: input.before ?? null,
+    after: input.after ?? null,
+    requestId: input.requestId ?? null,
+    ipHash: input.ipHash ?? null,
+  });
+  return id;
+}
+
+export interface AdminGrantRecord {
+  id: string;
+  userId: string;
+  email: string;
+  name: string;
+  roleKey: string;
+  roleName: string;
+  twoFactorEnabled: boolean;
+  grantedAt: Date;
+  revokedAt: Date | null;
+  note: string;
+}
+
+/** Every administrator, live grants first. The Admin Roles & Permissions module reads this. */
+export async function listAdmins(db: NodePgDatabase, options: { includeRevoked?: boolean } = {}) {
+  const rows = await db
+    .select({
+      id: platformAdmins.id,
+      userId: platformAdmins.userId,
+      email: users.email,
+      name: users.name,
+      roleKey: adminRoles.key,
+      roleName: adminRoles.name,
+      twoFactorEnabled: users.twoFactorEnabled,
+      grantedAt: platformAdmins.grantedAt,
+      revokedAt: platformAdmins.revokedAt,
+      note: platformAdmins.note,
+    })
+    .from(platformAdmins)
+    .innerJoin(users, eq(users.id, platformAdmins.userId))
+    .innerJoin(adminRoles, eq(adminRoles.id, platformAdmins.roleId))
+    .where(options.includeRevoked === true ? undefined : isNull(platformAdmins.revokedAt))
+    .orderBy(sql`${platformAdmins.revokedAt} nulls first`, desc(platformAdmins.grantedAt));
+  return rows satisfies AdminGrantRecord[];
+}
+
+/** The roles an administrator may be given. */
+export async function listAdminRoles(db: NodePgDatabase): Promise<AdminRoleRecord[]> {
+  const rows = await db.select().from(adminRoles).orderBy(adminRoles.key);
+  return rows.map((r) =>
+    AdminRoleRecord.parse({
+      id: r.id,
+      key: r.key,
+      name: r.name,
+      description: r.description,
+      permissions: r.permissions,
+      isBuiltin: r.isBuiltin,
+    }),
+  );
+}
+
+export interface GrantAdminInput {
+  userId: string;
+  roleKey: string;
+  grantedBy: string;
+  note?: string;
+}
+
+/**
+ * Makes someone an administrator, or changes their role.
+ *
+ * Revokes any live grant in the same transaction before inserting, because the unique partial index
+ * allows only one live grant per person and because a role change must leave a trail of the role it
+ * replaced rather than mutating it in place.
+ *
+ * Refuses to grant to an unverified address: an administrator is reached by email, and an
+ * unverified one is a string somebody typed.
+ */
+export async function grantAdmin(db: NodePgDatabase, input: GrantAdminInput): Promise<string> {
+  return db.transaction(async (tx) => {
+    const [user] = await tx
+      .select({ id: users.id, emailVerified: users.emailVerified })
+      .from(users)
+      .where(eq(users.id, input.userId))
+      .limit(1);
+    if (user === undefined) throw new AppError("not_found");
+    if (!user.emailVerified) throw new AppError("email_not_verified");
+
+    const [role] = await tx.select().from(adminRoles).where(eq(adminRoles.key, input.roleKey)).limit(1);
+    if (role === undefined) throw new AppError("not_found");
+
+    await tx
+      .update(platformAdmins)
+      .set({ revokedAt: new Date(), revokedBy: input.grantedBy, updatedAt: new Date() })
+      .where(and(eq(platformAdmins.userId, input.userId), isNull(platformAdmins.revokedAt)));
+
+    const id = newId("padm");
+    await tx.insert(platformAdmins).values({
+      id,
+      userId: input.userId,
+      roleId: role.id,
+      grantedBy: input.grantedBy,
+      note: input.note ?? "",
+    });
+    return id;
+  });
+}
+
+/** Withdraws administrative access. The row is kept, revoked, for the audit trail. */
+export async function revokeAdmin(db: NodePgDatabase, userId: string, revokedBy: string): Promise<boolean> {
+  const revoked = await db
+    .update(platformAdmins)
+    .set({ revokedAt: new Date(), revokedBy, updatedAt: new Date() })
+    .where(and(eq(platformAdmins.userId, userId), isNull(platformAdmins.revokedAt)))
+    .returning({ id: platformAdmins.id });
+  return revoked.length > 0;
+}
+
+/**
+ * Grants `superadmin` to a verified address, once, at boot (ADR-078 §4).
+ *
+ * This is the only way the first administrator can exist: granting admin access needs
+ * `admins.write`, which nobody holds on a fresh database, so no API route can mint it. The address
+ * comes from configuration, so it is set by whoever controls deployment rather than by any
+ * customer action.
+ *
+ * Idempotent, and a no-op when the address has no verified account yet — the next boot after that
+ * person verifies will grant it. Returns what happened so the caller can log it.
+ */
+export async function bootstrapSuperadmin(
+  db: NodePgDatabase,
+  email: string,
+): Promise<"granted" | "already" | "no-verified-user"> {
+  const [user] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(and(eq(users.email, email), eq(users.emailVerified, true)))
+    .limit(1);
+  if (user === undefined) return "no-verified-user";
+
+  const [live] = await db
+    .select({ id: platformAdmins.id })
+    .from(platformAdmins)
+    .where(and(eq(platformAdmins.userId, user.id), isNull(platformAdmins.revokedAt)))
+    .limit(1);
+  if (live !== undefined) return "already";
+
+  await grantAdmin(db, {
+    userId: user.id,
+    roleKey: BUILTIN_SUPERADMIN_KEY,
+    grantedBy: user.id,
+    note: "Bootstrap grant from BOOTSTRAP_ADMIN_EMAIL.",
+  });
+  await appendAdminAudit(db, {
+    actorUserId: user.id,
+    permission: "admins.write",
+    action: "admin.bootstrap",
+    targetType: "user",
+    targetId: user.id,
+    after: { roleKey: BUILTIN_SUPERADMIN_KEY, source: "BOOTSTRAP_ADMIN_EMAIL" },
+  });
+  return "granted";
+}
+
+export interface AdminAuditQuery {
+  actorUserId?: string;
+  targetWorkspaceId?: string;
+  limit?: number;
+  /** Keyset pagination: entries strictly older than this. */
+  before?: Date;
+}
+
+/** The audit trail, newest first. Read-only; there is no route that edits an entry. */
+export async function listAdminAudit(db: NodePgDatabase, query: AdminAuditQuery = {}) {
+  const limit = Math.min(Math.max(query.limit ?? 50, 1), 200);
+  const filters = [
+    query.actorUserId === undefined ? undefined : eq(adminAuditLog.actorUserId, query.actorUserId),
+    query.targetWorkspaceId === undefined ? undefined : eq(adminAuditLog.targetWorkspaceId, query.targetWorkspaceId),
+    query.before === undefined ? undefined : lt(adminAuditLog.createdAt, query.before),
+  ].filter((f) => f !== undefined);
+
+  return db
+    .select()
+    .from(adminAuditLog)
+    .where(filters.length === 0 ? undefined : and(...filters))
+    .orderBy(desc(adminAuditLog.createdAt), desc(adminAuditLog.id))
+    .limit(limit + 1)
+    .then((rows) => ({ entries: rows.slice(0, limit), hasMore: rows.length > limit }));
+}
+
+// Platform-wide reads for the Back Office ---------------------------------------------------------
+//
+// `users` and `workspaces` are platform tables with no RLS, so an administrator reads them through
+// the platform handle. Tenant data is never read this way: anything inside a workspace still goes
+// through `withWorkspace`, which is why the Back Office shows counts and names here and opens a
+// tenant transaction for anything else.
+
+export interface PlatformOverview {
+  users: number;
+  verifiedUsers: number;
+  workspaces: number;
+  activeTrials: number;
+  admins: number;
+}
+
+/** The Overview module's figures. Counts only: no customer content is read to produce them. */
+export async function platformOverview(db: NodePgDatabase): Promise<PlatformOverview> {
+  const result = await db.execute<{
+    users: number;
+    verified_users: number;
+    workspaces: number;
+    active_trials: number;
+    admins: number;
+  }>(sql`
+    select
+      (select count(*)::int from users) as users,
+      (select count(*)::int from users where email_verified) as verified_users,
+      (select count(*)::int from workspaces) as workspaces,
+      (select count(*)::int from trials where status = 'active' and ends_at > now()) as active_trials,
+      (select count(*)::int from platform_admins where revoked_at is null) as admins
+  `);
+  const row = (result.rows as Record<string, number | undefined>[])[0];
+  return {
+    users: row?.["users"] ?? 0,
+    verifiedUsers: row?.["verified_users"] ?? 0,
+    workspaces: row?.["workspaces"] ?? 0,
+    activeTrials: row?.["active_trials"] ?? 0,
+    admins: row?.["admins"] ?? 0,
+  };
+}
+
+export interface PlatformListQuery {
+  /** Matches an email or a name, case-insensitively. */
+  search?: string;
+  limit?: number;
+  /** Keyset pagination: rows after this id, in id order. */
+  after?: string;
+}
+
+const pageSize = (limit: number | undefined) => Math.min(Math.max(limit ?? 25, 1), 100);
+
+/**
+ * The Users module. Returns the account facts an administrator needs and nothing else — no
+ * password material, no session token, no two-factor secret.
+ */
+export async function listPlatformUsers(db: NodePgDatabase, query: PlatformListQuery = {}) {
+  const limit = pageSize(query.limit);
+  const search = query.search?.trim();
+  const result = await db.execute<Record<string, unknown>>(sql`
+    select u.id, u.email::text as email, u.name, u.email_verified, u.two_factor_enabled, u.created_at,
+           (select count(*)::int from memberships m where m.user_id = u.id) as workspace_count
+    from users u
+    where (${search ?? null}::text is null or u.email::text ilike ${`%${search ?? ""}%`} or u.name ilike ${`%${search ?? ""}%`})
+      and (${query.after ?? null}::text is null or u.id > ${query.after ?? null})
+    order by u.id
+    limit ${limit + 1}
+  `);
+  const rows = result.rows as {
+    id: string;
+    email: string;
+    name: string;
+    email_verified: boolean;
+    two_factor_enabled: boolean;
+    created_at: Date;
+    workspace_count: number;
+  }[];
+  return {
+    users: rows.slice(0, limit).map((r) => ({
+      id: r.id,
+      email: r.email,
+      name: r.name,
+      emailVerified: r.email_verified,
+      twoFactorEnabled: r.two_factor_enabled,
+      createdAt: r.created_at,
+      workspaceCount: r.workspace_count,
+    })),
+    hasMore: rows.length > limit,
+  };
+}
+
+/**
+ * The Workspaces module. The trial figures come from a join rather than a per-row query, so the
+ * list costs one statement however long it is.
+ */
+export async function listPlatformWorkspaces(db: NodePgDatabase, query: PlatformListQuery = {}) {
+  const limit = pageSize(query.limit);
+  const search = query.search?.trim();
+  const result = await db.execute<Record<string, unknown>>(sql`
+    select w.id, w.name, w.slug, w.plan, w.created_at,
+           (select count(*)::int from memberships m where m.workspace_id = w.id) as member_count,
+           t.status as trial_status, t.ends_at as trial_ends_at
+    from workspaces w
+    left join trials t on t.workspace_id = w.id and t.status = 'active'
+    where (${search ?? null}::text is null or w.name ilike ${`%${search ?? ""}%`} or w.slug ilike ${`%${search ?? ""}%`})
+      and (${query.after ?? null}::text is null or w.id > ${query.after ?? null})
+    order by w.id
+    limit ${limit + 1}
+  `);
+  const rows = result.rows as {
+    id: string;
+    name: string;
+    slug: string;
+    plan: string;
+    created_at: Date;
+    member_count: number;
+    trial_status: string | null;
+    trial_ends_at: Date | null;
+  }[];
+  return {
+    workspaces: rows.slice(0, limit).map((r) => ({
+      id: r.id,
+      name: r.name,
+      slug: r.slug,
+      plan: r.plan,
+      createdAt: r.created_at,
+      memberCount: r.member_count,
+      trialStatus: r.trial_status,
+      trialEndsAt: r.trial_ends_at,
+    })),
+    hasMore: rows.length > limit,
+  };
+}

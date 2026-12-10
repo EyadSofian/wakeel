@@ -17,7 +17,7 @@ import { currentWorkspace } from "./scope";
 import { canonicalJson, type VersionSummary } from "./versions";
 
 /**
- * Studio v2 agents (ADR-079, migration 0025): the draft spec, publishing it as a version, the
+ * Studio v2 agents (ADR-079, migration 0026): the draft spec, publishing it as a version, the
  * LangGraph checkpoint store and the run events. Every function runs inside `withWorkspace`; the
  * tables carry the standard tenant policy.
  */
