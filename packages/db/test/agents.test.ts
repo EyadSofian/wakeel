@@ -26,7 +26,7 @@ import {
   sql,
 } from "../src/index";
 
-/** ADR-079, migration 0025: agent drafts, versions, checkpoints and run events against real Postgres. */
+/** ADR-079, migration 0026: agent drafts, versions, checkpoints and run events against real Postgres. */
 const urls = inject("db");
 let db: Database;
 let su: pg.Client;
