@@ -1,0 +1,216 @@
+import type { AgentPorts, CheckpointStore, HttpRequest } from "@wakeel/agents";
+import { AppError, type Json, type ModelSpec, type SecretRef } from "@wakeel/contracts";
+import {
+  type Database,
+  deleteCheckpointThread,
+  getCheckpoint,
+  getTable,
+  listCheckpoints,
+  listCheckpointWrites,
+  putCheckpoint,
+  putCheckpointWrites,
+  runTableOperation,
+} from "@wakeel/db";
+import type { LlmClient } from "@wakeel/llm";
+import { lexicalTokens } from "@wakeel/retrieval";
+import type { CodePort } from "@wakeel/sandbox-client";
+import { z } from "zod";
+
+/**
+ * The agent runtime's ports in the worker (ADR-079 §1): models through the model layer (workspace
+ * keys, usage events), knowledge through the shared retrieval service, tables through the table
+ * runtime (writes only in live conversations), HTTP through egress (never directly: CLAUDE.md §9),
+ * code through the sandbox, and conversation memory in our own checkpoint tables.
+ */
+
+export interface AgentTurnContext {
+  workspaceId: string;
+  botId: string;
+  conversationId: string;
+  turnId: string;
+  epoch: number;
+  mode: "live" | "emulator" | "eval";
+}
+
+export interface KnowledgeSearch {
+  search(raw: unknown): Promise<{ passages: { title: string; text: string; score: number }[] }>;
+}
+
+export interface AgentPortDeps {
+  db: Database;
+  llm: Pick<LlmClient, "chatModel">;
+  knowledge: KnowledgeSearch;
+  code: CodePort;
+  /** Plaintext of a workspace secret (Variables → Secrets), or `undefined` when there is none. */
+  secret(name: string): Promise<string | undefined>;
+  /** POST /v1/fetch on the egress service. */
+  egress(request: EgressRequest): Promise<{ status: number; body: Uint8Array; headers: Record<string, string> }>;
+  handoff(reason: string): Promise<void>;
+  now(): Date;
+}
+
+export interface EgressRequest {
+  workspaceId: string;
+  url: string;
+  method: HttpRequest["method"];
+  headers: Record<string, string>;
+  body?: string;
+  timeoutMs: number;
+  signal: AbortSignal;
+}
+
+/** Turns an HTTP body into what the model reads: JSON when it is JSON, otherwise text. */
+export function bodyAsJson(body: Uint8Array): Json {
+  const text = Buffer.from(body).toString("utf8");
+  try {
+    return JSON.parse(text) as Json;
+  } catch {
+    return text;
+  }
+}
+
+async function resolveHeaders(headers: Record<string, string | SecretRef>, secret: AgentPortDeps["secret"]) {
+  const out: Record<string, string> = {};
+  for (const [name, value] of Object.entries(headers)) {
+    if (typeof value === "string") out[name] = value;
+    else {
+      const plain = await secret(value.secret);
+      if (plain === undefined) throw new AppError("agent_secret_missing", { key: value.secret });
+      out[name] = plain;
+    }
+  }
+  return out;
+}
+
+export function agentPorts(deps: AgentPortDeps, turn: AgentTurnContext): AgentPorts {
+  // Table receipts are keyed by step and ordinal (migration 0019); each tool call is one step.
+  const steps = new Map<string, number>();
+  const ordinals = new Map<number, number>();
+  const stepOf = (key: string) => {
+    let step = steps.get(key);
+    if (step === undefined) {
+      step = steps.size + 1;
+      steps.set(key, step);
+    }
+    return step;
+  };
+
+  return {
+    chatModel: (model: ModelSpec, purpose) =>
+      deps.llm.chatModel({
+        model: model.id,
+        reasoning: model.reasoning,
+        ...(model.temperature === undefined ? {} : { temperature: model.temperature }),
+        purpose: `agent.${purpose}`,
+        context: {
+          workspaceId: turn.workspaceId,
+          mode: turn.mode,
+          botId: turn.botId,
+          conversationId: turn.conversationId,
+          turnId: turn.turnId,
+        },
+      }),
+    knowledge: {
+      async search({ kbId, query, topK }) {
+        const { passages } = await deps.knowledge.search({ query, kbIds: [kbId], topK });
+        return passages.map((p) => ({ text: p.text, source: p.title, score: p.score }));
+      },
+    },
+    tables: {
+      async describe(tableId) {
+        const table = await deps.db.withWorkspace(turn.workspaceId, (tx) =>
+          getTable(tx, { botId: turn.botId, tableId }),
+        );
+        return {
+          name: table.name,
+          columns: table.columns.map((c) => ({
+            name: c.name,
+            type: c.type,
+            ...(c.description ? { description: c.description } : {}),
+          })),
+        };
+      },
+      async execute(call) {
+        const step = stepOf(call.idempotencyKey);
+        const ordinal = (ordinals.get(step) ?? 0) + 1;
+        ordinals.set(step, ordinal);
+        try {
+          const result = await deps.db.withWorkspace(turn.workspaceId, (tx) =>
+            runTableOperation(
+              tx,
+              { ...turn, step, ordinal },
+              { ...call, idempotencyKey: `${turn.turnId}:${step}` },
+              (text) => lexicalTokens(text).join(" "),
+            ),
+          );
+          return result.value;
+        } catch (error) {
+          if (error instanceof z.ZodError)
+            throw new AppError("validation_failed", {}, { detail: "Check the table operation arguments." });
+          throw error;
+        }
+      },
+    },
+    http: {
+      async send(request) {
+        const headers = await resolveHeaders(request.headers, deps.secret);
+        const hasBody = request.body !== undefined;
+        const response = await deps.egress({
+          workspaceId: turn.workspaceId,
+          url: request.url,
+          method: request.method,
+          headers: {
+            accept: "application/json",
+            ...(hasBody ? { "content-type": "application/json" } : {}),
+            "idempotency-key": request.idempotencyKey,
+            ...headers,
+          },
+          ...(hasBody ? { body: JSON.stringify(request.body) } : {}),
+          timeoutMs: request.timeoutMs,
+          signal: request.signal,
+        });
+        return { status: response.status, body: bodyAsJson(response.body) };
+      },
+    },
+    mcp: {
+      // Remote MCP servers need an MCP client that speaks through egress; until it exists the
+      // Studio does not offer the tool, and a spec that has one fails clearly here.
+      list: async () => {
+        throw new AppError("agent_mcp_unavailable");
+      },
+      call: async () => {
+        throw new AppError("agent_mcp_unavailable");
+      },
+    },
+    code: {
+      async run({ source, input, idempotencyKey }) {
+        const outcome = await deps.code.run({
+          // The tool's input is `input`; the rest of the guest API (fetch through egress, log) is the same.
+          source: `const input = event.input;\n${source}`,
+          scopes: { event: { input } },
+          timeoutMs: 5_000,
+          memoryMb: 64,
+          idempotencyKey,
+          secretKeys: [],
+        });
+        if (!outcome.ok) throw new AppError("agent_code_failed", { message: outcome.message.slice(0, 200) });
+        return outcome.value;
+      },
+    },
+    handoff: async ({ reason }) => deps.handoff(reason),
+    now: deps.now,
+  };
+}
+
+/** The checkpoint store on our tables, one transaction per call, inside the workspace. */
+export function dbCheckpointStore(db: Database, workspaceId: string): CheckpointStore {
+  const tx = <T>(fn: Parameters<Database["withWorkspace"]>[1]) => db.withWorkspace(workspaceId, fn) as Promise<T>;
+  return {
+    get: (threadId, ns, id) => tx((t) => getCheckpoint(t, threadId, ns, id)),
+    list: (input) => tx((t) => listCheckpoints(t, input)),
+    put: (c) => tx((t) => putCheckpoint(t, c)),
+    writes: (threadId, ns, checkpointId) => tx((t) => listCheckpointWrites(t, threadId, ns, checkpointId)),
+    putWrites: (writes) => tx((t) => putCheckpointWrites(t, writes)),
+    deleteThread: (threadId) => tx((t) => deleteCheckpointThread(t, threadId)),
+  };
+}

@@ -381,6 +381,32 @@ export const ERRORS = {
     title: "This connection has no signing secret",
     fix: "Generate a signing secret for the connection, then replay the event.",
   },
+  // Agents (ADR-079)
+  agent_secret_missing: {
+    status: 409,
+    title: 'The secret "{key}" is not set',
+    fix: "Add it in Variables → Secrets for this agent, then try again.",
+  },
+  agent_code_failed: {
+    status: 422,
+    title: "The code tool failed: {message}",
+    fix: "Open the tool in the agent and fix its code, then test it again.",
+  },
+  agent_mcp_unavailable: {
+    status: 501,
+    title: "MCP servers are not available yet",
+    fix: "Use an HTTP tool for this service for now.",
+  },
+  agent_not_found: {
+    status: 404,
+    title: "This bot is not an agent",
+    fix: "Open it from the agents list, or create a new agent.",
+  },
+  architect_failed: {
+    status: 502,
+    title: "The agent could not be drafted from your description",
+    fix: "Try again, or describe the agent in a few more words. Check the model key in Settings → Models if it keeps failing.",
+  },
   webhook_stale: {
     status: 410,
     title: "A typing event was dropped because it was too old to send",

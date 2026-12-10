@@ -1,7 +1,9 @@
+import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import { AppError } from "@wakeel/contracts";
 import { APICallError, embedMany, type LanguageModelUsage, streamText } from "ai";
 import { z } from "zod";
 import { aiSdkModels, type Credential, type ModelFactory } from "./adapters";
+import { type ChatReasoning, langchainChatModel } from "./langchain";
 import { costMicroUsd, type ModelEntry, type Registry, registry as shippedRegistry, type TokenUsage } from "./registry";
 
 /**
@@ -188,7 +190,20 @@ export interface RerankRequest {
   context: CallContext;
 }
 
+export interface ChatModelRequest {
+  model: string;
+  reasoning: ChatReasoning;
+  temperature?: number;
+  purpose: string;
+  context: CallContext;
+}
+
 export interface LlmClient {
+  /**
+   * A LangChain chat model for the agent runtime (ADR-079), with the workspace's key and a usage
+   * event per answer. Fallback models are the agent's own (its spec), so none are added here.
+   */
+  chatModel(request: ChatModelRequest): Promise<BaseChatModel>;
   stream(request: StreamRequest): StreamHandle;
   embed(request: EmbedRequest): Promise<{ embeddings: number[][]; model: string; usage: TokenUsage }>;
   readImage(request: ReadImageRequest): Promise<StreamResult>;
@@ -267,6 +282,18 @@ export function createLlm(deps: LlmDeps): LlmClient {
   }
 
   return {
+    async chatModel(request) {
+      const model = registry.get(request.model);
+      const cred = await credential(request.context.workspaceId, model.provider);
+      return langchainChatModel(model, cred, {
+        reasoning: request.reasoning,
+        ...(request.temperature === undefined ? {} : { temperature: request.temperature }),
+        maxRetries: retries,
+        onUsage: (usage) => {
+          void record("llm_tokens", request, model, cred.source, usage).catch(() => undefined);
+        },
+      });
+    },
     async rerank(request) {
       const model = registry.get(request.model);
       if (model.kind !== "rerank" || !["tei", "cohere"].includes(model.provider))
