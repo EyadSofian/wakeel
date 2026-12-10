@@ -318,4 +318,24 @@ describe("cleanMarkdown", () => {
       `مرحبا می${zwnj}خواهم\n\nسطر\nآخر`,
     );
   });
+
+  test("drops pictures embedded as data URIs, keeping alt text and link labels", () => {
+    const b64 = "UklGRqy0AABXRUJQVlA4WAoAAAAg".repeat(400);
+    const svg = `data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg'${"%3e%3c".repeat(40)}`;
+    const md = [
+      `![شهادة معتمدة](data:image/webp;base64,${b64})`,
+      `[محتويات الباقة](data:image/png;base64,${b64})`,
+      `قبل ${`data:image/jpeg;base64,${b64}`} بعد`,
+      `![logo](${svg})`,
+      "[الموقع](https://engosoft.com) يبقى",
+    ].join("\n\n");
+    const out = cleanMarkdown(md);
+    expect(out).not.toMatch(/base64|data:image/u);
+    expect(out).toContain("شهادة معتمدة");
+    expect(out).toContain("[محتويات الباقة]");
+    expect(out).toContain("قبل");
+    expect(out).toContain("بعد");
+    expect(out).toContain("[الموقع](https://engosoft.com) يبقى");
+    expect(out.length).toBeLessThan(400);
+  });
 });

@@ -2,7 +2,7 @@ import { AIMessage, type BaseMessage, HumanMessage, ToolMessage } from "@langcha
 import type { AgentLimits, AgentRunEvent, KnowledgeSpec, RunTokens } from "@wakeel/contracts";
 import { createMiddleware } from "langchain";
 import type { AgentPorts, KnowledgeHit } from "./ports";
-import { asText, HISTORY_MESSAGES, OLD_RESULT_CHARS, preview } from "./text";
+import { asText, errorDetail, HISTORY_MESSAGES, OLD_RESULT_CHARS, preview } from "./text";
 import { failure, isFailure, passagesForModel } from "./tools";
 
 /**
@@ -140,6 +140,7 @@ export function instrumentMiddleware(opts: {
             code: "model_call_failed",
             title: "The model did not answer",
             fix: "Try again; if it keeps failing, check the model key in Settings → Models.",
+            ...withDetail(err),
           },
         });
         throw err;
@@ -322,4 +323,9 @@ export function budgetMiddleware(opts: { limits: AgentLimits; language: "auto" |
       return handler(request);
     },
   });
+}
+
+function withDetail(err: unknown): { detail?: string } {
+  const detail = errorDetail(err);
+  return detail ? { detail } : {};
 }

@@ -672,7 +672,14 @@ class ConversationRun {
       });
     });
     observeMetric("wakeel_turn_duration_seconds", { mode: ctx.mode }, durationMs / 1000);
-    log.info({ status: outcome.status, messages: outcome.messageCount, durationMs }, "agent turn finished");
+    const runError = outcome.result?.error;
+    // A failed turn says why in the log, not only in the trace (already masked by errorDetail).
+    if (outcome.status === "failed")
+      log.warn(
+        { status: outcome.status, durationMs, code: runError?.code, detail: runError?.detail },
+        "agent turn failed",
+      );
+    else log.info({ status: outcome.status, messages: outcome.messageCount, durationMs }, "agent turn finished");
     await this.#notify();
     for (const e of events) {
       await this.deps

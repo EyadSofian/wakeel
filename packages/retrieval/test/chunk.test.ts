@@ -140,3 +140,19 @@ describe("embedAll and toIndexRows", () => {
     expect(() => toIndexRows([], [[1]])).toThrow("one embedding per chunk");
   });
 });
+
+describe("machine strings", () => {
+  test("an unbroken run of encoded data never makes a chunk larger than an embedding model accepts", async () => {
+    const { chunkMarkdown, embeddingInput, MAX_WORD_CHARS } = await import("../src/chunk");
+    const blob = "UklGRqy0AABXRUJQVlA4".repeat(3_000); // 60,000 characters, no spaces
+    const table = `| Course | Notes |\n| --- | --- |\n| BIM | ${"x".repeat(9_000)} |`;
+    const md = `# دورة BIM\n\nمحتويات الباقة ${blob} بعد الصورة.\n\n${table}`;
+    const chunks = chunkMarkdown(md);
+    for (const c of chunks) {
+      expect(c.tokenCount).toBeLessThanOrEqual(500);
+      expect(embeddingInput(c).length).toBeLessThan(6_000);
+      expect(Math.max(...c.text.split(/\s+/u).map((w) => w.length))).toBeLessThanOrEqual(MAX_WORD_CHARS);
+    }
+    expect(chunks.some((c) => c.text.includes("بعد الصورة"))).toBe(true);
+  });
+});

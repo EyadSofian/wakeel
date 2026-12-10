@@ -284,3 +284,44 @@ describe("runTurn", () => {
     expect(result.tokens).toBeDefined();
   });
 });
+
+describe("error detail", () => {
+  test("keeps the provider's message and status and masks keys and tokens", async () => {
+    const { errorDetail } = await import("../src/text");
+    const err = Object.assign(new Error("400 Invalid schema for function 'search_company_knowledge'"), {
+      status: 400,
+      error: {
+        message: "Invalid schema for function 'search_company_knowledge': bad",
+        code: "invalid_function_parameters",
+      },
+    });
+    expect(errorDetail(err)).toBe(
+      "400 · invalid_function_parameters · Invalid schema for function 'search_company_knowledge': bad",
+    );
+    const leaky = new Error(
+      "Incorrect API key provided: sk-proj-abcdEFGH12345678. Authorization: Bearer abc.def.ghijklmnop",
+    );
+    const masked = errorDetail(leaky) ?? "";
+    expect(masked).not.toContain("abcdEFGH12345678");
+    expect(masked).not.toContain("ghijklmnop");
+    expect(masked).toContain("Incorrect API key provided");
+    expect(errorDetail(undefined)).toBeUndefined();
+  });
+
+  test("a model that throws fails the turn with the provider's reason in the step and the run", async () => {
+    const h = harness();
+    h.model("test-main").alwaysThrow(Object.assign(new Error("Unsupported parameter: 'temperature'"), { status: 400 }));
+    const result = await runTurn({
+      spec: spec(),
+      ports: h.ports,
+      checkpointer: h.checkpointer,
+      threadId: "t",
+      input: { kind: "message", text: "hi" },
+      emit: h.emit,
+    });
+    expect(result.status).toBe("failed");
+    expect(result.error?.detail).toContain("Unsupported parameter: 'temperature'");
+    const step = h.events.find((e) => e.type === "step_finished" && "error" in e && e.error);
+    expect(step && "error" in step ? step.error?.detail : undefined).toContain("400");
+  });
+});

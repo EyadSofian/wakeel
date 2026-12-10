@@ -292,11 +292,25 @@ async function enqueueNext(deps: IngestDeps, job: IngestJob) {
  */
 export function cleanMarkdown(markdown: string): string {
   let kept = "";
-  for (const ch of markdown.normalize("NFC")) if (!isInvisible(ch.codePointAt(0) ?? 0)) kept += ch;
+  for (const ch of stripInlineData(markdown).normalize("NFC")) if (!isInvisible(ch.codePointAt(0) ?? 0)) kept += ch;
   return kept
     .replace(/[ \t]+\n/g, "\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
+}
+
+/**
+ * Pictures embedded in the page as `data:` URIs are bytes, not knowledge. A site's markdown can
+ * carry tens of thousands of base64 characters in one unbroken "word", which no chunk boundary can
+ * split and which the embedding model refuses (found live: engosoft.com course pages, 61,765
+ * characters in one chunk). An image keeps its alt text; a link keeps its label.
+ */
+export function stripInlineData(markdown: string): string {
+  return markdown
+    .replace(/!\[([^\]]*)\]\(\s*data:[^)]*\)/giu, "$1")
+    .replace(/\]\(\s*data:[^)]*\)/giu, "]")
+    .replace(/data:[a-z]+\/[a-z0-9.+-]+(?:;[a-z0-9=-]+)*;base64,[a-z0-9+/=%\\\s]{64,}/giu, "")
+    .replace(/data:image\/svg\+xml[,;][^\s)"']{64,}/giu, "");
 }
 
 /** Control characters (but tab, newline, carriage return), soft hyphen, zero-width space, bidi marks and
