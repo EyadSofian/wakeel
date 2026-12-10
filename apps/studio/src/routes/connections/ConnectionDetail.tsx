@@ -19,6 +19,7 @@ import {
   tabClasses,
 } from "@wakeel/ui";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
+import { Breadcrumb } from "../../agents/Breadcrumb";
 import { fieldErrors } from "../../api/client";
 import {
   type ConnectionKey,
@@ -37,8 +38,6 @@ import {
 import { AppShell } from "../../shell/AppShell";
 import { Page, PageHeader } from "../../shell/PageHeader";
 import { ProblemBanner } from "../../shell/ProblemBanner";
-import { Breadcrumb } from "../bot/BotCanvas";
-import { useLoadState } from "../bot/BotLayout";
 import { canReplay, connectionStatus, deliveryStatus, describeError, TARGET_LABELS } from "./model";
 import { CodeBlock, EventChecklist, ShownOnceDialog } from "./parts";
 
@@ -64,14 +63,13 @@ interface Ids {
  * each has its own address, as in Settings.
  */
 export function ConnectionDetail({ tab, ...ids }: Ids & { tab: ConnectionTab }) {
-  const ready = useLoadState() === "ready";
   const connection = useConnection(ids.workspaceId, ids.botId, ids.connectionId);
   const c = connection.data;
   const status = c ? connectionStatus(c) : undefined;
 
   return (
     <AppShell
-      title={<Breadcrumb workspaceId={ids.workspaceId} ready={ready} page="Connections" />}
+      title={<Breadcrumb workspaceId={ids.workspaceId} page="Connections" />}
       active="Connections"
       workspaceId={ids.workspaceId}
       botId={ids.botId}

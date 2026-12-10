@@ -196,3 +196,53 @@
 .wk-canvas .react-flow__attribution a {
   color: inherit;
 }
+
+/*
+ * The agent graph (ADR-079 §3). It is drawn from the spec: nodes are clicked to select, never dragged
+ * or connected, so the handles only anchor edges. Edges a run used take the accent border colour;
+ * a node that is working right now breathes its outline, and stops when reduced motion is asked for.
+ */
+.wk-agent-handle {
+  opacity: 0;
+  pointer-events: none;
+}
+.wk-agent-node {
+  cursor: pointer;
+  transition: border-color var(--duration-fast) var(--ease-out);
+}
+.react-flow__edge.wk-agent-edge .react-flow__edge-path {
+  stroke: var(--border-strong);
+  stroke-width: 1.5;
+}
+.react-flow__edge.wk-agent-edge-used .react-flow__edge-path {
+  stroke: var(--accent-border);
+  stroke-width: 2;
+}
+.wk-agent-node-active {
+  outline: var(--size-focus-ring) solid var(--accent-subtle);
+  animation: wk-agent-working var(--run-loop) var(--ease-out) infinite;
+}
+.wk-pulse-dot {
+  animation: wk-agent-working var(--run-loop) var(--ease-out) infinite;
+}
+@keyframes wk-agent-working {
+  50% {
+    outline-color: var(--accent-border);
+    opacity: 0.6;
+  }
+}
+.wk-spin {
+  animation: wk-spin var(--run-loop) linear infinite;
+}
+@keyframes wk-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wk-agent-node-active,
+  .wk-pulse-dot,
+  .wk-spin {
+    animation: none;
+  }
+}

@@ -17,13 +17,12 @@ import {
 } from "@wakeel/ui";
 import { Plus } from "lucide-react";
 import { type FormEvent, useState } from "react";
+import { Breadcrumb } from "../../agents/Breadcrumb";
 import { fieldErrors } from "../../api/client";
 import { useConnections, useCreateConnection } from "../../api/connections";
 import { AppShell } from "../../shell/AppShell";
 import { Page, PageHeader } from "../../shell/PageHeader";
 import { ProblemBanner } from "../../shell/ProblemBanner";
-import { Breadcrumb } from "../bot/BotCanvas";
-import { useLoadState } from "../bot/BotLayout";
 import { connectionStatus, deliveryStatus, TARGET_LABELS, webhookHost } from "./model";
 import { EventChecklist, ShownOnceDialog } from "./parts";
 
@@ -34,14 +33,13 @@ const dateTime = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle:
  * status and the result of its last webhook delivery.
  */
 export function ConnectionsScreen({ workspaceId, botId }: { workspaceId: string; botId: string }) {
-  const ready = useLoadState() === "ready";
   const connections = useConnections(workspaceId, botId);
   const [creating, setCreating] = useState(false);
   const icon = <Plus className="size-icon" strokeWidth={1.5} aria-hidden="true" />;
 
   return (
     <AppShell
-      title={<Breadcrumb workspaceId={workspaceId} ready={ready} page="Connections" />}
+      title={<Breadcrumb workspaceId={workspaceId} page="Connections" />}
       active="Connections"
       workspaceId={workspaceId}
       botId={botId}
