@@ -1,4 +1,6 @@
 export * from "./admin";
+export * from "./agent-run";
+export * from "./agent-spec";
 export * from "./app-error";
 export * from "./bot-definition";
 export * from "./bridge";

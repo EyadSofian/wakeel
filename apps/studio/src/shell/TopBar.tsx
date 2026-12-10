@@ -1,20 +1,35 @@
-import { BRAND } from "@wakeel/config/brand";
+import { SidebarSimple } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
-import { SignOut } from "./SignOut";
-import { ThemeToggle } from "./ThemeToggle";
+import { useSidebarCollapsed } from "./Sidebar";
 
 /**
- * ADR-065: an opaque context bar aligned with the work surface; actions retain their existing roles.
+ * ADR-080: the context bar. The sidebar toggle, where you are (a breadcrumb), and the screen's own
+ * actions on the end side.
  */
-export function TopBar({ title, actions }: { title: ReactNode; actions?: ReactNode }) {
+export function TopBar({
+  title,
+  actions,
+  scope = "workspace",
+}: {
+  title: ReactNode;
+  actions?: ReactNode;
+  scope?: "workspace" | "agent";
+}) {
+  const [collapsed, toggle] = useSidebarCollapsed(scope);
   return (
-    <header className="wk-dashboard-topbar flex h-topbar shrink-0 items-center gap-6 border-b border-hairline px-8">
-      <span className="wk-dashboard-wordmark text-title font-semibold">{BRAND.name}</span>
-      <span aria-hidden="true" className="h-control-sm border-s border-hairline" />
-      <div className="min-w-0 flex-1 truncate text-body font-medium text-primary">{title}</div>
-      <ThemeToggle />
-      <SignOut />
-      {actions ? <div className="flex items-center gap-4">{actions}</div> : null}
+    <header className="flex h-topbar shrink-0 items-center gap-5 border-b border-hairline bg-canvas px-7">
+      <button
+        type="button"
+        onClick={toggle}
+        aria-label={collapsed ? "Expand the sidebar" : "Collapse the sidebar"}
+        title={collapsed ? "Expand the sidebar" : "Collapse the sidebar"}
+        className="flex size-control items-center justify-center rounded-md text-secondary transition-colors hover:bg-subtle hover:text-primary"
+      >
+        <SidebarSimple className="size-icon-lg" aria-hidden="true" />
+      </button>
+      <span aria-hidden="true" className="h-icon-lg border-s border-hairline" />
+      <div className="flex min-w-0 flex-1 items-center gap-3 truncate text-body text-secondary">{title}</div>
+      {actions ? <div className="flex shrink-0 items-center gap-4">{actions}</div> : null}
     </header>
   );
 }

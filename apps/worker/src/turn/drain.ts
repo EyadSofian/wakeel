@@ -1,7 +1,9 @@
 import type { Span } from "@wakeel/contracts";
 import {
+  type AgentSpec,
   AppError,
   type BotDefinition,
+  emptyState,
   type Json,
   mapPayloadCitations,
   type RetrievalRecord,
@@ -9,11 +11,13 @@ import {
 } from "@wakeel/contracts";
 import {
   acquireConversationLease,
+  agentSpecFor,
   appendOutbox,
   assembleDraft,
   clearTableReceipts,
   type Database,
   eventsOfTurn,
+  findAgentDraft,
   finishTurn,
   getConversation,
   getEndUser,
@@ -65,6 +69,8 @@ import {
   TraceBuilder,
   type TraceContext,
 } from "@wakeel/telemetry";
+import type { AgentTurnContext } from "../agent/ports";
+import { type AgentTurnOutcome, type AgentTurnRun, runAgentTurn } from "../agent/turn";
 import type { AutonomyTurn } from "./autonomy";
 import { eventScope, isTextMessage } from "./event-scope";
 import { botMessageId } from "./message-id";
@@ -126,6 +132,19 @@ export interface TurnDeps {
    * existed.
    */
   keyring?: Keyring;
+  /**
+   * Studio v2 agents (ADR-079). Absent: an agent's turn fails with a clear code. A bot is an agent
+   * when it has an agent draft; its turns run on the LangGraph runtime instead of the engine.
+   */
+  agents?: AgentWorkerDeps;
+}
+
+/** What the agent runtime needs from the worker, per turn. */
+export interface AgentWorkerDeps {
+  llm: AgentTurnRun["ports"]["llm"];
+  knowledge(turn: AgentTurnContext): AgentTurnRun["ports"]["knowledge"];
+  code(turn: AgentTurnContext): AgentTurnRun["ports"]["code"];
+  egress: AgentTurnRun["ports"]["egress"];
 }
 
 /** What the worker's handoff summarizer is asked for (task 5.4); `model` is the bot's utility model. */
@@ -262,6 +281,23 @@ class ConversationRun {
       const event = await nextUnprocessedEvent(tx, this.conversationId);
       if (!event) return undefined;
       const turn = await runningTurnFor(tx, event.id);
+      const before = await getConversation(tx, this.conversationId);
+      if (await findAgentDraft(tx, before.botId)) {
+        // An agent (ADR-079): follow a publish by moving the pin; its memory is the conversation's.
+        if (!turn) await followPublishedAgent(tx, this.conversationId, this.epoch);
+        const conversation = await getConversation(tx, this.conversationId);
+        const spec = await agentSpecFor(tx, conversation.botId, conversation.versionId);
+        const config = this.deps.keyring
+          ? await loadConfigEnv(
+              tx,
+              this.deps.keyring,
+              this.workspaceId,
+              conversation.botId,
+              conversation.versionId && conversation.mode !== "eval" ? "production" : "draft",
+            )
+          : { values: {}, secrets: [] };
+        return { agent: true as const, event, conversation, spec, turn, config };
+      }
       // A resumed turn finishes on the version it started with; a new one first follows a publish.
       const migrated = turn ? undefined : await followPublishedVersion(tx, this.conversationId, this.epoch);
       const conversation = await getConversation(tx, this.conversationId);
@@ -279,9 +315,10 @@ class ConversationRun {
             conversation.versionId && conversation.mode !== "eval" ? "production" : "draft",
           )
         : { values: {}, secrets: [] };
-      return { event, conversation, definition, turn, migrated, config };
+      return { agent: false as const, event, conversation, definition, turn, migrated, config };
     });
     if (!loaded) return false;
+    if (loaded.agent) return this.#agentTurn(loaded);
     const { event, conversation, definition, migrated, config } = loaded;
     const replay = replayPolicy(conversation.mode, event.payload);
     this.#secrets = config.secrets;
@@ -516,6 +553,136 @@ class ConversationRun {
   }
 
   /**
+   * An agent's turn (ADR-079). Consecutive text messages already waiting are answered together; the
+   * agent's memory is its checkpoints, so nothing else of the conversation state is used.
+   */
+  async #agentTurn(loaded: {
+    event: InboundEventRecord;
+    conversation: Awaited<ReturnType<typeof getConversation>>;
+    spec: AgentSpec | undefined;
+    turn: Awaited<ReturnType<typeof runningTurnFor>>;
+    config: { values: Record<string, string>; secrets: string[] };
+  }): Promise<boolean> {
+    const { event, conversation, spec, config } = loaded;
+    this.#secrets = config.secrets;
+    const clock = this.deps.clock ?? { now: () => Date.now() };
+    let turn = loaded.turn;
+    if (!turn) {
+      const following = isTextMessage(event)
+        ? await this.#tx((tx) => unprocessedEventsAfter(tx, this.conversationId, event.seq))
+        : [];
+      const group = [event];
+      for (const next of following) {
+        if (next.seq !== (group.at(-1) as InboundEventRecord).seq + 1 || !isTextMessage(next)) break;
+        group.push(next);
+      }
+      turn = await this.#tx((tx) =>
+        startTurn(tx, {
+          conversationId: this.conversationId,
+          botId: conversation.botId,
+          versionId: conversation.versionId,
+          epoch: this.epoch,
+          eventIds: group.map((e) => e.id),
+          ...(plannedTurnId(event) ? { id: plannedTurnId(event) } : {}),
+        }),
+      );
+    }
+    const turnId = turn.id;
+    const events = await this.#tx((tx) => eventsOfTurn(tx, turnId));
+    const log = this.#log.child({ turnId, eventSeq: event.seq, agent: true });
+    log.info("agent turn started");
+    const ctx = {
+      workspaceId: this.workspaceId,
+      botId: conversation.botId,
+      conversationId: this.conversationId,
+      turnId,
+      epoch: this.epoch,
+      mode: conversation.mode as "live" | "emulator" | "eval",
+      connectionId: conversation.connectionId,
+    };
+    let outcome: AgentTurnOutcome;
+    if (!spec || !this.deps.agents) {
+      outcome = { status: "failed", messageCount: 0, result: undefined };
+      log.error({ code: spec ? "agents_not_configured" : "agent_spec_missing" }, "agent turn could not run");
+    } else {
+      const agents = this.deps.agents;
+      outcome = await runAgentTurn({
+        db: this.deps.db,
+        log,
+        ctx,
+        spec,
+        events,
+        ports: {
+          llm: agents.llm,
+          knowledge: agents.knowledge(ctx),
+          code: agents.code(ctx),
+          egress: agents.egress,
+          secret: async (name) => config.values[name],
+        },
+        publish: this.deps.publish,
+        appendOutbox: (tx, outbox) => this.#appendOutbox(tx, conversation, outbox),
+        notify: () => this.#notify(),
+        now: () => new Date(clock.now()),
+      });
+    }
+    const durationMs = Math.max(0, Math.round(clock.now() - turn.startedAt.getTime()));
+    const failed = outcome.status === "failed";
+    const error = outcome.result?.error;
+    await this.#tx(async (tx) => {
+      await writeConversation(tx, this.conversationId, this.epoch, {
+        touchActivity: event.kind === "message",
+        ...(outcome.status === "handed_off"
+          ? {}
+          : { state: { ...emptyState(), status: outcome.status === "waiting" ? "waiting_external" : "idle" } }),
+      });
+      await this.#appendOutbox(tx, conversation, [
+        ...(failed
+          ? [
+              {
+                type: "error" as const,
+                payload: {
+                  turnId,
+                  data: {
+                    code: error?.code ?? "turn_failed",
+                    message: error?.title ?? "The agent could not answer this message",
+                    retryable: true,
+                  },
+                },
+              },
+            ]
+          : []),
+        {
+          type: "turn.completed",
+          payload: { turnId, data: { status: outcome.status, messageCount: outcome.messageCount, durationMs } },
+        },
+      ]);
+      await finishTurn(tx, {
+        turnId,
+        status: outcome.status,
+        stepCount: outcome.result?.modelCalls ?? 0,
+        ...(failed
+          ? {
+              error: {
+                code: error?.code ?? "turn_failed",
+                message: error?.title ?? "The agent could not answer",
+                fix: error?.fix ?? "",
+              },
+            }
+          : {}),
+      });
+    });
+    observeMetric("wakeel_turn_duration_seconds", { mode: ctx.mode }, durationMs / 1000);
+    log.info({ status: outcome.status, messages: outcome.messageCount, durationMs }, "agent turn finished");
+    await this.#notify();
+    for (const e of events) {
+      await this.deps
+        .publish(turnDoneChannel(this.conversationId, e.seq), JSON.stringify({ turnId, status: outcome.status }))
+        .catch((err: unknown) => log.warn({ err }, "turn-done publish failed"));
+    }
+    return true;
+  }
+
+  /**
    * Coalescing (§4.3): when the bot asks for it and the event is a text message, wait the window and
    * take every text message that followed it without anything else in between.
    */
@@ -725,6 +892,18 @@ async function followPublishedVersion(
     positionKept: m.positionKept,
     dropped: m.dropped,
   };
+}
+
+/**
+ * An agent conversation on a production connection moves to the newly published version at the
+ * start of its next turn. Its memory is its checkpoints, which do not depend on the version.
+ */
+async function followPublishedAgent(tx: Tx, conversationId: string, epoch: number): Promise<void> {
+  const conversation = await getConversation(tx, conversationId);
+  const run = await versionToRun(tx, conversation);
+  if (conversation.mode !== "live" || run.target !== "production" || !run.publishedVersionId) return;
+  if (run.publishedVersionId === conversation.versionId) return;
+  await writeConversation(tx, conversationId, epoch, { versionId: run.publishedVersionId });
 }
 
 /**

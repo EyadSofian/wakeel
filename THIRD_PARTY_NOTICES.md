@@ -26,14 +26,15 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 
 <!-- BEGIN GENERATED: pnpm licences --write -->
 
-481 packages installed by `pnpm install` (runtime and development), not counting platform builds.
+515 packages installed by `pnpm install` (runtime and development), not counting platform builds.
 
-### MIT (333)
+### MIT (362)
 
 - @acemir/cssom 0.9.33
 - @babel/helper-string-parser 7.29.14 — https://babel.dev/docs/en/next/babel-helper-string-parser
 - @babel/helper-validator-identifier 7.29.7
 - @babel/parser 7.29.14 — https://babel.dev/docs/en/next/babel-parser
+- @babel/runtime 7.29.17 — https://babel.dev/docs/en/next/babel-runtime
 - @babel/types 7.29.14 — https://babel.dev/docs/en/next/babel-types
 - @bcoe/v8-coverage 1.0.2
 - @better-auth/core 1.7.23 — https://www.better-auth.com
@@ -45,6 +46,7 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - @better-auth/telemetry 1.7.23 — https://www.better-auth.com
 - @better-auth/utils 0.5.1
 - @better-fetch/fetch 1.3.3
+- @cfworker/json-schema 4.1.8 — https://github.com/cfworker/cfworker/tree/master/packages/json-schema/README.md
 - @fastify/ajv-compiler 4.0.7 — https://github.com/fastify/ajv-compiler#readme
 - @fastify/deepmerge 3.2.4 — https://github.com/fastify/deepmerge#readme
 - @fastify/error 4.2.1 — https://github.com/fastify/fastify-error#readme
@@ -66,10 +68,19 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - @jridgewell/trace-mapping 0.3.31 — https://github.com/jridgewell/sourcemaps/tree/main/packages/trace-mapping
 - @js-sdsl/ordered-map 4.4.2 — https://js-sdsl.org
 - @kwsites/file-exists 1.1.1
+- @langchain/anthropic 1.6.8 — https://github.com/langchain-ai/langchainjs/tree/main/libs/providers/langchain-anthropic/
+- @langchain/core 1.5.4 — https://github.com/langchain-ai/langchainjs/tree/main/langchain-core/
+- @langchain/google-genai 2.3.9 — https://github.com/langchain-ai/langchainjs/tree/main/libs/providers/langchain-google-genai/
+- @langchain/langgraph 1.7.7
+- @langchain/langgraph-checkpoint 1.2.3
+- @langchain/langgraph-sdk 1.17.0
+- @langchain/openai 1.8.7 — https://github.com/langchain-ai/langchainjs/tree/main/libs/providers/langchain-openai/
+- @langchain/protocol 0.0.21
 - @noble/ciphers 2.4.0 — https://paulmillr.com/noble/
 - @noble/hashes 2.4.0 — https://paulmillr.com/noble/
 - @oxc-project/types 0.156.0 — https://oxc.rs
 - @parcel/watcher 2.6.0
+- @phosphor-icons/react 2.1.10 — https://phosphoricons.com
 - @pinojs/redact 0.4.0 — https://github.com/pinojs/redact#readme
 - @pkgjs/parseargs 0.11.0 — https://github.com/pkgjs/parseargs#readme
 - @radix-ui/number 1.1.3 — https://radix-ui.com/primitives
@@ -99,6 +110,7 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - @radix-ui/react-visually-hidden 1.2.13 — https://radix-ui.com/primitives
 - @radix-ui/rect 1.1.3 — https://radix-ui.com/primitives
 - @rolldown/pluginutils 1.1.1 — https://github.com/rolldown/plugins/tree/main/packages/pluginutils#readme
+- @stablelib/base64 1.0.1 — https://github.com/StableLib/stablelib/tree/master/packages/base64
 - @standard-schema/spec 1.1.0 — https://standardschema.dev
 - @tailwindcss/cli 4.3.5 — https://tailwindcss.com
 - @tailwindcss/node 4.3.5 — https://tailwindcss.com
@@ -125,6 +137,7 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - @types/docker-modem 3.0.6 — https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/docker-modem
 - @types/dockerode 4.0.2 — https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/dockerode
 - @types/estree 1.0.10 — https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/estree
+- @types/json-schema 7.0.15 — https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/json-schema
 - @types/node 18.19.130 — https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/node
 - @types/node 22.20.5 — https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/node
 - @types/pg 8.23.1 — https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/pg
@@ -205,6 +218,8 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - escalade 3.2.0
 - estree-walker 3.0.3
 - event-target-shim 5.0.1 — https://github.com/mysticatea/event-target-shim
+- eventemitter3 4.0.7
+- eventemitter3 5.0.4
 - events 3.3.0
 - eventsource-parser 3.1.1 — https://github.com/rexxars/eventsource-parser#readme
 - fast-decode-uri-component 1.0.1 — https://github.com/delvedor/fast-decode-uri-component#readme
@@ -226,14 +241,19 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - is-extglob 2.1.1 — https://github.com/jonschlinkert/is-extglob
 - is-fullwidth-code-point 3.0.0
 - is-glob 4.0.3 — https://github.com/micromatch/is-glob
+- is-network-error 1.3.2
 - is-stream 2.0.1
 - isarray 1.0.0 — https://github.com/juliangruber/isarray
 - jiti 2.7.0
 - jose 6.2.17 — https://github.com/panva/jose
+- js-tiktoken 1.0.21
 - js-tokens 10.0.0
 - json-schema-ref-resolver 3.0.1 — https://github.com/fastify/json-schema-ref-resolver#readme
+- json-schema-to-ts 3.1.1 — https://github.com/ThomasAribart/json-schema-to-ts#readme
 - json-schema-traverse 1.0.0 — https://github.com/epoberezkin/json-schema-traverse#readme
 - kysely 0.29.9 — https://kysely.dev
+- langchain 1.6.11 — https://github.com/langchain-ai/langchainjs/tree/main/libs/langchain/
+- langsmith 0.14.6
 - lazystream 1.0.1 — https://github.com/jpommerening/node-lazystream
 - lodash 4.18.1 — https://lodash.com/
 - lodash.camelcase 4.3.0 — https://lodash.com/
@@ -251,6 +271,7 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - ms 2.1.3
 - msgpackr 2.1.4
 - msgpackr-extract 3.0.7
+- mustache 4.2.0 — https://github.com/janl/mustache.js
 - nan 2.30.0
 - nanoid 3.3.20
 - nanostores 1.5.5
@@ -260,6 +281,12 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - normalize-path 3.0.0 — https://github.com/jonschlinkert/normalize-path
 - obug 3.0.0 — https://github.com/sxzz/obug#readme
 - on-exit-leak-free 2.1.2 — https://github.com/mcollina/on-exit-or-gc#readme
+- p-finally 1.0.0
+- p-queue 6.6.2
+- p-queue 9.3.5
+- p-retry 7.1.1
+- p-timeout 3.2.0
+- p-timeout 7.0.2
 - path-key 3.1.1
 - pg 8.23.1 — https://github.com/brianc/node-postgres
 - pg-cloudflare 1.4.1
@@ -318,6 +345,7 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - ssh-remote-port-forward 1.0.4 — https://github.com/cristianrgreco/ssh-remote-port-forward#readme
 - ssh2 1.17.0
 - standard-as-callback 2.1.0 — https://github.com/luin/asCallback#readme
+- standardwebhooks 1.3.0 — https://github.com/standard-webhooks/standard-webhooks/tree/main/libraries/javascript
 - std-env 4.3.0
 - streamx 2.28.1 — https://github.com/mafintosh/streamx
 - string_decoder 1.1.1 — https://github.com/nodejs/string_decoder
@@ -341,6 +369,7 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - tinyrainbow 3.2.0 — https://github.com/tinylibs/tinyrainbow#readme
 - tmp 0.2.7 — http://github.com/raszi/node-tmp
 - toad-cache 3.7.4 — https://github.com/kibertoad/toad-cache
+- ts-algebra 2.0.0 — https://github.com/ThomasAribart/ts-algebra#readme
 - tsx 4.23.15 — https://tsx.hirok.io
 - turbo 2.11.11 — https://turborepo.dev
 - turndown 7.2.4
@@ -364,7 +393,7 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - zustand 4.5.7 — https://github.com/pmndrs/zustand
 - zustand 5.0.16 — https://github.com/pmndrs/zustand
 
-### Apache-2.0 (63)
+### Apache-2.0 (67)
 
 - @ai-sdk/anthropic 4.0.105 — https://ai-sdk.dev/docs
 - @ai-sdk/gateway 4.0.146 — https://ai-sdk.dev/docs
@@ -373,6 +402,7 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - @ai-sdk/openai-compatible 3.0.92 — https://ai-sdk.dev/docs
 - @ai-sdk/provider 4.0.38 — https://ai-sdk.dev/docs
 - @ai-sdk/provider-utils 5.0.81 — https://ai-sdk.dev/docs
+- @anthropic-ai/sdk 1.19.0
 - @aws-sdk/checksums 3.1002.5 — https://github.com/aws/aws-sdk-js-v3/tree/main/packages-internal/checksums
 - @aws-sdk/client-s3 3.1169.0 — https://github.com/aws/aws-sdk-js-v3/tree/main/clients/client-s3
 - @aws-sdk/core 3.981.0 — https://github.com/aws/aws-sdk-js-v3/tree/main/packages-internal/core
@@ -393,10 +423,12 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - @aws-sdk/xml-builder 3.972.43 — https://github.com/aws/aws-sdk-js-v3/tree/main/packages-internal/xml-builder
 - @aws/lambda-invoke-store 0.3.0 — https://github.com/awslabs/aws-lambda-invoke-store
 - @balena/dockerignore 1.0.2
+- @google/generative-ai 0.24.1 — https://github.com/google/generative-ai-js#readme
 - @grpc/grpc-js 1.14.7 — https://grpc.io/
 - @grpc/proto-loader 0.7.15 — https://grpc.io/
 - @grpc/proto-loader 0.8.1 — https://grpc.io/
 - @mozilla/readability 0.6.0 — https://github.com/mozilla/readability
+- @opentelemetry/api 1.10.0 — https://github.com/open-telemetry/opentelemetry-js/tree/main/api
 - @playwright/test 1.65.0 — https://playwright.dev
 - @smithy/core 3.40.0 — https://github.com/smithy-lang/smithy-typescript/tree/main/packages/core
 - @smithy/credential-provider-imds 4.5.2 — https://github.com/smithy-lang/smithy-typescript/tree/main/packages/credential-provider-imds
@@ -424,6 +456,7 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - events-universal 1.0.1 — https://github.com/holepunchto/events-universal#readme
 - expect-type 1.4.0 — https://github.com/mmkal/expect-type#readme
 - long 5.3.2
+- openai 7.72.0
 - playwright 1.65.0 — https://playwright.dev
 - playwright-core 1.65.0 — https://playwright.dev
 - readdir-glob 1.1.3 — https://github.com/Yqnn/node-readdir-glob
@@ -523,8 +556,9 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - @fontsource/ibm-plex-sans-arabic 5.3.0 — https://fontsource.org/fonts/ibm-plex-sans-arabic
 - @fontsource/plus-jakarta-sans 5.3.0 — https://fontsource.org/fonts/plus-jakarta-sans
 
-### Unlicense (2)
+### Unlicense (3)
 
+- fast-sha256 1.3.0
 - isbot 5.2.3 — https://isbot.js.org
 - tweetnacl 0.14.5 — https://tweetnacl.js.org
 

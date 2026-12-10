@@ -196,3 +196,412 @@
 .wk-canvas .react-flow__attribution a {
   color: inherit;
 }
+
+/*
+ * The agent graph (ADR-079 §3). It is drawn from the spec: nodes are clicked to select, never dragged
+ * or connected, so the handles only anchor edges. Edges a run used take the accent border colour;
+ * a node that is working right now breathes its outline, and stops when reduced motion is asked for.
+ */
+.wk-agent-handle {
+  opacity: 0;
+  pointer-events: none;
+}
+/* ADR-080 node: a card with a category tile, its kind, its name and two lines about it. */
+.wk-node {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-6);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-xl);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-node);
+  text-align: start;
+  cursor: pointer;
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+.wk-node:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-lift);
+}
+.wk-node-main {
+  padding: var(--space-7);
+  border-color: var(--accent-border);
+}
+.wk-node-selected,
+.wk-node-selected:hover {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 var(--size-focus-ring) var(--accent-subtle),
+    var(--shadow-lift);
+}
+.wk-node-tile {
+  display: grid;
+  width: var(--size-tile);
+  height: var(--size-tile);
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: var(--radius-md);
+}
+.wk-node-main .wk-node-tile {
+  width: var(--size-tile-lg);
+  height: var(--size-tile-lg);
+  border-radius: var(--radius-lg);
+}
+.wk-node-approval {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-full);
+  background: var(--cat-human-subtle);
+  color: var(--cat-human);
+  font-size: var(--font-size-micro);
+  font-weight: var(--type-weight-medium);
+}
+/* The graph's zoom buttons: one quiet floating group. */
+.wk-flow-controls.react-flow__controls {
+  overflow: hidden;
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-pop);
+}
+.wk-flow-controls .react-flow__controls-button {
+  width: var(--size-control);
+  height: var(--size-control);
+  border: none;
+  border-block-end: var(--size-hairline) solid var(--border-hairline);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+}
+.wk-flow-controls .react-flow__controls-button:last-child {
+  border-block-end: none;
+}
+.wk-flow-controls .react-flow__controls-button:hover {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+.wk-flow-controls .react-flow__controls-button svg {
+  fill: currentColor;
+}
+.react-flow__edge.wk-agent-edge .react-flow__edge-path {
+  stroke: var(--border-strong);
+  stroke-width: 1.5;
+  stroke-dasharray: var(--run-dash) var(--run-dash);
+}
+.react-flow__edge.wk-agent-edge-used .react-flow__edge-path {
+  stroke: var(--accent-border);
+  stroke-width: 2;
+}
+.wk-agent-node-active {
+  outline: var(--size-focus-ring) solid var(--accent-subtle);
+  animation: wk-agent-working var(--run-loop) var(--ease-out) infinite;
+}
+.wk-pulse-dot {
+  animation: wk-agent-working var(--run-loop) var(--ease-out) infinite;
+}
+@keyframes wk-agent-working {
+  50% {
+    outline-color: var(--accent-border);
+    opacity: 0.6;
+  }
+}
+.wk-spin {
+  animation: wk-spin var(--run-loop) linear infinite;
+}
+@keyframes wk-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wk-agent-node-active,
+  .wk-pulse-dot,
+  .wk-spin {
+    animation: none;
+  }
+}
+
+/* ADR-080 Build: the outline, and Ask AI floating over the graph. */
+.wk-outline {
+  display: flex;
+  width: var(--size-resource-panel);
+  flex-shrink: 0;
+  flex-direction: column;
+  border-inline-end: var(--size-hairline) solid var(--border-hairline);
+  background: var(--bg-surface);
+}
+.wk-outline-row {
+  display: flex;
+  min-height: var(--size-control-lg);
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+  font-size: var(--font-size-body);
+  font-weight: var(--type-weight-medium);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+.wk-outline-row:hover {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+.wk-outline-row[aria-pressed="true"] {
+  background: var(--accent-subtle);
+  color: var(--accent-text);
+}
+.wk-ask-bar {
+  display: flex;
+  width: 100%;
+  max-width: var(--size-chat-column);
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-6);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-xl);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-modal);
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+.wk-ask-bar:focus-within {
+  border-color: var(--accent-border);
+  box-shadow:
+    0 0 0 var(--size-focus-ring) var(--accent-subtle),
+    var(--shadow-modal);
+}
+.wk-ask-note {
+  display: flex;
+  width: 100%;
+  max-width: var(--size-chat-column);
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-6);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-pop);
+  font-size: var(--font-size-body);
+  animation: wk-section-enter var(--duration-base) var(--ease-out) both;
+}
+
+/* ADR-081 Vibe: the input card and the live build. */
+.wk-vibe-eyebrow {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-5);
+  border: var(--size-hairline) solid var(--accent-border);
+  border-radius: var(--radius-full);
+  background: var(--accent-subtle);
+  color: var(--accent-text);
+  font-size: var(--font-size-small);
+  font-weight: var(--type-weight-medium);
+}
+.wk-vibe-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  padding: var(--space-9);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-xl);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-node);
+}
+.wk-vibe-drop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-5);
+  padding: var(--space-8);
+  border: var(--size-hairline) dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--bg-subtle);
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
+}
+.wk-vibe-drop-active {
+  border-color: var(--accent);
+  background: var(--accent-subtle);
+}
+.wk-vibe-textarea {
+  width: 100%;
+  resize: vertical;
+  padding: var(--space-5) var(--space-6);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: var(--font-size-content);
+  line-height: var(--line-height-content);
+}
+.wk-vibe-textarea:focus {
+  border-color: var(--accent-border);
+  outline: var(--size-focus-ring) solid var(--accent-subtle);
+}
+.wk-vibe-textarea::placeholder {
+  color: var(--text-tertiary);
+}
+.wk-vibe-chip {
+  height: var(--size-control);
+  padding-inline: var(--space-5);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-full);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: var(--font-size-small);
+  font-weight: var(--type-weight-medium);
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+.wk-vibe-chip:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+.wk-vibe-chip[aria-pressed="true"] {
+  border-color: var(--accent-border);
+  background: var(--accent-subtle);
+  color: var(--accent-text);
+}
+.wk-vibe-build {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-11);
+}
+.wk-vibe-rail {
+  position: relative;
+  height: var(--space-2);
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: var(--bg-muted);
+}
+.wk-vibe-rail-fill {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width var(--duration-slower) var(--ease-out);
+}
+.wk-vibe-step {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-5);
+  padding: var(--space-5) var(--space-6);
+  border: var(--size-hairline) solid transparent;
+  border-radius: var(--radius-lg);
+  animation: wk-section-enter var(--duration-slower) var(--ease-out) both;
+}
+.wk-vibe-step-current {
+  border-color: var(--border-hairline);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-node);
+}
+.wk-vibe-step-icon {
+  display: grid;
+  width: var(--size-tile);
+  height: var(--size-tile);
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: var(--radius-full);
+  background: var(--success-subtle);
+  color: var(--success);
+}
+.wk-vibe-step-current .wk-vibe-step-icon {
+  background: var(--accent-subtle);
+  color: var(--accent-text);
+}
+.wk-vibe-stage {
+  display: flex;
+  width: var(--size-vibe-stage);
+  flex-shrink: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-9);
+  padding: var(--space-10) var(--space-8);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-xl);
+  background: var(--bg-surface);
+}
+.wk-vibe-core {
+  position: relative;
+  display: grid;
+  width: var(--size-vibe-core);
+  height: var(--size-vibe-core);
+  place-items: center;
+}
+.wk-vibe-orbit {
+  position: absolute;
+  inset: 0;
+  border: var(--size-hairline) dashed var(--accent-border);
+  border-radius: var(--radius-full);
+  animation: wk-spin var(--vibe-orbit-loop) linear infinite;
+}
+.wk-vibe-orbit::after {
+  position: absolute;
+  top: calc(-1 * var(--space-2));
+  inset-inline-start: 50%;
+  width: var(--space-4);
+  height: var(--space-4);
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  content: "";
+}
+.wk-vibe-orbit-2 {
+  inset: var(--space-8);
+  border-color: var(--border-strong);
+  animation-duration: var(--vibe-orbit-loop-2);
+  animation-direction: reverse;
+}
+.wk-vibe-orbit-2::after {
+  background: var(--brand-orange);
+}
+.wk-vibe-core-tile {
+  display: grid;
+  width: var(--size-hero-tile);
+  height: var(--size-hero-tile);
+  place-items: center;
+  border-radius: var(--radius-xl);
+  background: var(--accent);
+  color: var(--text-on-accent);
+  box-shadow: var(--shadow-lift);
+}
+.wk-vibe-counters {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-5);
+  text-align: center;
+}
+.wk-vibe-counters > div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.wk-vibe-count {
+  color: var(--text-primary);
+  font-size: var(--font-size-heading);
+  font-weight: var(--type-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wk-vibe-orbit,
+  .wk-vibe-step {
+    animation: none;
+  }
+}

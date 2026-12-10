@@ -154,14 +154,7 @@ SCREENS.push(
     mock: true,
     interactions: [],
   },
-  {
-    id: "home",
-    route: `/w/${WS}`,
-    states: ["default", "focus", "empty", "loading", "error", "rtl", "import"],
-    sizes: DESKTOP,
-    mock: true,
-    interactions: [],
-  },
+
   {
     id: "settings-general",
     route: `/w/${WS}/settings/general`,
@@ -188,113 +181,7 @@ SCREENS.push(
   },
 );
 
-// Phase 2: the bot canvas (task 2.4). "default" is the typical bot; "empty" is a lone Start node.
-SCREENS.push({
-  id: "canvas",
-  route: `/w/${WS}/b/bot_01m7a256m0a13warwhczsjhx9b`,
-  states: [
-    "default",
-    "empty",
-    "dense-300",
-    "selection",
-    "issues",
-    "loading",
-    "error",
-    "rtl",
-    "node-menu",
-    "card-menu",
-    "shortcuts",
-    "cursor",
-    "card-say",
-    "card-ask",
-    "card-condition",
-    "card-invalid",
-    "card-rtl",
-    "picker",
-    "agent",
-    "agent-rtl",
-    "agent-tool",
-    "agent-exit",
-    "palette",
-    "palette-search",
-    "issues-panel",
-    "issues-panel-rtl",
-    "issues-panel-empty",
-    "workflows",
-    "workflow-menu",
-    "workflow-delete",
-    "workflows-rtl",
-    "save-offline",
-    "card-code",
-    "code-drawer",
-    "code-drawer-rtl",
-    "code-drawer-loading",
-    "code-drawer-error",
-    "code-drawer-empty",
-    "node-actions",
-    "card-run-workflow",
-    "card-ai-condition",
-    "card-generate",
-    "card-generate-rtl",
-    "card-extract",
-    "card-handoff",
-    "card-handoff-rtl",
-    "publish",
-    "publish-blocked",
-  ],
-  sizes: DESKTOP,
-  mock: true,
-  interactions: [],
-});
-
-// Task 2.7: the Variables screen (design system §5.7).
-SCREENS.push({
-  id: "variables",
-  route: `/w/${WS}/b/bot_01m7a256m0a13warwhczsjhx9b/variables`,
-  states: [
-    "default",
-    "focus",
-    "empty",
-    "loading",
-    "error",
-    "rtl",
-    "usages",
-    "edit",
-    "delete-blocked",
-    "secrets",
-    "secrets-rtl",
-    "secrets-empty",
-  ],
-  sizes: DESKTOP,
-  mock: true,
-  interactions: [],
-});
-
-// Task 4.6: the emulator (design system §5.3), open beside the canvas. "loading" is a turn still
-// running; "error" an error event in the transcript; "rtl" the RTL fixtures as messages.
-SCREENS.push({
-  id: "emulator",
-  route: `/w/${WS}/b/bot_01m7a256m0a13warwhczsjhx9b`,
-  states: [
-    "default",
-    "focus",
-    "empty",
-    "loading",
-    "error",
-    "rtl",
-    "bubbles",
-    "variables",
-    "user-form",
-    "run-from",
-    "trace",
-    "trace-payload",
-    "trace-playback",
-  ],
-  sizes: DESKTOP,
-  mock: true,
-  interactions: [],
-});
-
+// The agent screens (ADR-079) have their own spec, tests/agents-shots.spec.ts.
 // Connections (task 5.5, design system §5.11): the list, one connection's three tabs, and a
 // connection turned off after repeated failures.
 const CONNECTIONS = `/w/${WS}/b/bot_01m7a256m0a13warwhczsjhx9b/connections`;
@@ -341,27 +228,6 @@ SCREENS.push(
   },
 );
 
-// Versions (task 7.5, design system §5.8): the list with its two confirmations, and Compare.
-const VERSIONS = `/w/${WS}/b/bot_01m7a256m0a13warwhczsjhx9b/versions`;
-SCREENS.push(
-  {
-    id: "versions",
-    route: VERSIONS,
-    states: ["default", "focus", "empty", "loading", "error", "rtl", "rollback", "restore"],
-    sizes: DESKTOP,
-    mock: true,
-    interactions: [],
-  },
-  {
-    id: "version-compare",
-    route: `${VERSIONS}/ver_01m7a256m0a13warwhczsj0003`,
-    states: ["default", "loading", "error", "rtl"],
-    sizes: DESKTOP,
-    mock: true,
-    interactions: [],
-  },
-);
-
 // Settings → Models (task 6.2): keys and defaults, and the key dialog open (`edit`).
 SCREENS.push({
   id: "settings-models",
@@ -373,15 +239,6 @@ SCREENS.push({
 });
 
 // Task 12.2: suite and case editor, including all asynchronous states and keyboard focus.
-SCREENS.push({
-  id: "evals",
-  route: `/w/${WS}/b/bot_01m7a256m0a13warwhczsjhx9b/evals`,
-  states: ["default", "empty", "loading", "error", "rtl", "focus", "edit"],
-  sizes: DESKTOP,
-  mock: true,
-  interactions: [],
-});
-
 export const THEMES = ["light", "dark"] as const;
 
 /** Screens selected by REVIEW_SCREEN (set by `--screen <id>`), or all. */

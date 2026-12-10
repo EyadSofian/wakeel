@@ -2,14 +2,13 @@ import { Link } from "@tanstack/react-router";
 import { BRAND } from "@wakeel/config/brand";
 import { WakeelkIcon, type WakeelkIconName } from "@wakeel/ui";
 
+/** An agent's destinations (ADR-079 §3). */
 const DESTINATIONS = [
-  { label: "Workflows", icon: "workflows", to: "/w/$workspaceId/b/$botId" },
+  { label: "Build", icon: "agent", to: "/w/$workspaceId/b/$botId" },
+  { label: "Test", icon: "play", to: "/w/$workspaceId/b/$botId/test" },
+  { label: "Runs", icon: "pulse", to: "/w/$workspaceId/b/$botId/runs" },
   { label: "Knowledge", icon: "knowledge", to: "/w/$workspaceId/b/$botId/knowledge" },
   { label: "Tables", icon: "tables", to: "/w/$workspaceId/b/$botId/tables" },
-  { label: "Variables", icon: "variables", to: "/w/$workspaceId/b/$botId/variables" },
-  { label: "Versions", icon: "versions", to: "/w/$workspaceId/b/$botId/versions" },
-  { label: "Evals", icon: "evals", to: "/w/$workspaceId/b/$botId/evals" },
-  { label: "Conversations", icon: "conversations", to: "/w/$workspaceId/b/$botId/conversations" },
   { label: "Connections", icon: "connections", to: "/w/$workspaceId/b/$botId/connections" },
 ] as const;
 

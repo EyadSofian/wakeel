@@ -3,13 +3,12 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { type Column, TableSchemaResponse } from "@wakeel/contracts";
 import { Button, Dialog, EmptyState, Skeleton, Table, Td, THead, Th, Tr } from "@wakeel/ui";
 import { useState } from "react";
+import { Breadcrumb } from "../../agents/Breadcrumb";
 import { api } from "../../api/client";
 import { tablePath, useTableSchemas } from "../../api/tables";
 import { AppShell } from "../../shell/AppShell";
 import { Page, PageHeader } from "../../shell/PageHeader";
 import { ProblemBanner } from "../../shell/ProblemBanner";
-import { Breadcrumb } from "../bot/BotCanvas";
-import { useLoadState } from "../bot/BotLayout";
 import { TableEditor } from "./TableEditor";
 import { TableGrid } from "./TableGrid";
 
@@ -25,10 +24,9 @@ export function TablesScreen({
   botId: string;
   tableId?: string;
 }) {
-  const ready = useLoadState() === "ready";
   return (
     <AppShell
-      title={<Breadcrumb workspaceId={workspaceId} ready={ready} page="Tables" />}
+      title={<Breadcrumb workspaceId={workspaceId} page="Tables" />}
       workspaceId={workspaceId}
       botId={botId}
       active="Tables"

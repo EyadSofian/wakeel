@@ -27,6 +27,7 @@ import {
 import { countMetric, createLogger, gaugeMetric, sampleStorageUsage, startMetricsServer } from "@wakeel/telemetry";
 import { Queue } from "bullmq";
 import { Redis } from "ioredis";
+import { agentEgress } from "./agent/egress";
 import { evalProcessor } from "./eval/run";
 import {
   egressGet,
@@ -95,6 +96,9 @@ if (config) {
   const enqueueSync = syncEnqueuer(syncQueue);
   const egressFor = (workspaceId: string) =>
     egressGet({ egressUrl: config.egressUrl, egressToken: config.egressToken.reveal(), workspaceId });
+  // LangChain can send traces to LangSmith when these are set; our traces stay in our database (ADR-079).
+  delete process.env["LANGSMITH_TRACING"];
+  delete process.env["LANGCHAIN_TRACING_V2"];
   const realClock = {
     now: () => Date.now(),
     sleep: (ms: number) => new Promise<void>((r) => setTimeout(r, ms)),
@@ -165,6 +169,17 @@ if (config) {
         code,
       ),
     knowledge: (turn, record) => turnKnowledge({ db, llm }, turn, record),
+    // Studio v2 agents (ADR-079): the same model layer, retrieval, sandbox and egress.
+    agents: {
+      llm,
+      knowledge: (turn) => turnKnowledge({ db, llm }, turn, () => undefined),
+      code: (turn) =>
+        createCodePort(sandbox, {
+          capabilityToken: (exec) =>
+            mintCapabilityToken(capabilityKey, { ws: turn.workspaceId, exec, exp: Math.floor(Date.now() / 1000) + 90 }),
+        }),
+      egress: agentEgress({ egressUrl: config.egressUrl, egressToken: config.egressToken.reveal() }),
+    },
     // AI cards and the handoff summary use the same client: workspace keys, one usage event per call.
     ai: (turn) => aiPort({ llm }, turn),
     summarizeHandoff: modelHandoffSummary({ db, model: llm }),

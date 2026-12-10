@@ -224,6 +224,8 @@ async function settled(locator: Locator): Promise<void> {
 
 async function prepare(page: Page, screen: Screen, state: ScreenState): Promise<void> {
   if (screen.id === "emulator") return prepareEmulator(page, state);
+  // The gallery is a lazily loaded chunk: shoot it once its first section has rendered.
+  if (screen.id === "gallery") await page.getByRole("heading", { name: "Colour" }).waitFor();
   if (screen.id === "evals") {
     if (state === "empty") await expect(page.getByText("No eval suites")).toBeVisible();
     if (state === "error") await expect(page.getByRole("alert")).toBeVisible();
@@ -477,7 +479,9 @@ async function prepare(page: Page, screen: Screen, state: ScreenState): Promise<
     await page.mouse.move(0, 0);
   }
   if (state === "focus") {
-    // Keyboard focus on the first control, to review the focus ring (checklist 18).
+    // Keyboard focus on the first control, to review the focus ring (checklist 18). Wait for the
+    // page's first control, so the Tab is not spent before the page can take focus.
+    await page.locator("button, a[href], input").first().waitFor();
     await page.keyboard.press("Tab");
     await expect(page.locator(":focus-visible")).toHaveCount(1);
   }

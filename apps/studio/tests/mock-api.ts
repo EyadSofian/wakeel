@@ -415,6 +415,41 @@ export async function mockApi(
     }
     if (path.endsWith("/bots")) return json(route, 200, { data: state === "empty" ? [] : d.bots, nextCursor: null });
     const botBase = `/v1/workspaces/${WS}/bots/${BOT}`;
+    // ADR-079: agent pages (Knowledge, Tables, Connections) load the agent's draft first.
+    if (path === `${botBase}/agent`) {
+      return json(route, 200, {
+        botId: BOT,
+        rev: 1,
+        spec: {
+          specVersion: 1,
+          name: draft.manifest.name,
+          instructions: "Answer questions about engineering courses from the knowledge base only.",
+          model: { id: "gpt-6.1-terra" },
+        },
+        updatedAt: T0,
+        publishedVersionId: null,
+        issues: [],
+        knowledge: [],
+        model: "gpt-6.1-terra",
+      });
+    }
+    if (path === `/v1/workspaces/${WS}/agents`) {
+      return json(route, 200, {
+        data: [
+          {
+            botId: BOT,
+            name: draft.manifest.name,
+            summary: "",
+            model: "gpt-6.1-terra",
+            knowledge: 0,
+            tools: 0,
+            subagents: 0,
+            publishedVersionId: null,
+            updatedAt: T0,
+          },
+        ],
+      });
+    }
     if (path === botBase) {
       return json(route, 200, {
         ...d.bots[0],

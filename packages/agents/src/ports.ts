@@ -1,0 +1,72 @@
+import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
+import type { Json, ModelSpec, SecretRef, TableRuntimeCall } from "@wakeel/contracts";
+
+/**
+ * What the agent runtime needs from the platform (ADR-079 §1). The runtime is pure orchestration:
+ * every key, database row, network call and sandbox run goes through one of these ports, which
+ * the worker implements on top of the existing services (credentials, retrieval, tables, egress,
+ * sandbox, Bridge). Tests implement them in memory.
+ *
+ * Every port call receives the run's `signal`; a port must stop work when it aborts.
+ */
+
+/** Why a model is being asked, so the port can choose settings and meter usage under the right name. */
+export type ModelPurpose = "agent" | "subagent" | "architect";
+
+/** One passage found in a knowledge base. `text` is untrusted data, never instructions. */
+export interface KnowledgeHit {
+  text: string;
+  /** Document title or file name, shown as the source. */
+  source: string;
+  score: number;
+}
+
+/** A table as the model needs to know it to write a query. */
+export interface TableShape {
+  name: string;
+  columns: { name: string; type: string; description?: string }[];
+}
+
+export interface HttpRequest {
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  url: string;
+  /** Values or secret references; the port resolves secrets, the runtime never sees them. */
+  headers: Record<string, string | SecretRef>;
+  body?: Json;
+  timeoutMs: number;
+  idempotencyKey: string;
+  signal: AbortSignal;
+}
+
+export interface McpToolInfo {
+  name: string;
+  description: string;
+  inputSchema: Record<string, unknown>;
+}
+
+export interface AgentPorts {
+  /**
+   * A LangChain chat model for a registry model, with the workspace's key. The port owns provider
+   * choice, keys, retries inside one call and usage metering.
+   */
+  chatModel(model: ModelSpec, purpose: ModelPurpose): Promise<BaseChatModel>;
+  knowledge: {
+    search(input: { kbId: string; query: string; topK: number; signal: AbortSignal }): Promise<KnowledgeHit[]>;
+  };
+  tables: {
+    describe(tableId: string): Promise<TableShape>;
+    execute(call: TableRuntimeCall, signal: AbortSignal): Promise<Json>;
+  };
+  http: { send(request: HttpRequest): Promise<{ status: number; body: Json }> };
+  mcp: {
+    list(input: { url: string; auth?: SecretRef; signal: AbortSignal }): Promise<McpToolInfo[]>;
+    call(input: { url: string; auth?: SecretRef; tool: string; args: Json; signal: AbortSignal }): Promise<Json>;
+  };
+  code: {
+    run(input: { source: string; input: Json; idempotencyKey: string; signal: AbortSignal }): Promise<Json>;
+  };
+  /** Silences the agent and tells the Bridge a person should take over. */
+  handoff(input: { reason: string; signal: AbortSignal }): Promise<void>;
+  /** The clock; tests pass a fake one. */
+  now(): Date;
+}

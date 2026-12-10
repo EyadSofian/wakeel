@@ -1,0 +1,258 @@
+import { randomBytes } from "node:crypto";
+import { Writable } from "node:stream";
+import { AIMessage } from "@langchain/core/messages";
+import { fakeModel } from "@langchain/core/testing";
+import { AgentSpec, emptyState, newId } from "@wakeel/contracts";
+import {
+  appendInboundEvent,
+  createAgent,
+  createDatabase,
+  createWorkspace,
+  type Database,
+  listAgentRuns,
+  listTurnEvents,
+  sql,
+} from "@wakeel/db";
+import { type StartedTestDatabase, startTestDatabase, superuserQuery } from "@wakeel/db/testing";
+import { createLogger } from "@wakeel/telemetry";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { APPROVAL_EVENT, agentEventsChannel, turnInput } from "../src/agent/turn";
+import { drainConversation, type TurnDeps } from "../src/turn/index";
+
+/**
+ * ADR-079: an agent's turn in the worker against real Postgres. A message goes in; the reply is
+ * stored and put in the outbox, the run's events are stored and published, the conversation memory
+ * is in the checkpoint tables, and an approval pauses and resumes across two turns.
+ */
+let database: StartedTestDatabase;
+let db: Database;
+const logger = createLogger({
+  service: "worker",
+  level: "silent",
+  destination: new Writable({ write: (_c, _e, d) => d() }),
+});
+
+beforeAll(async () => {
+  database = await startTestDatabase();
+  db = createDatabase({ url: database.urls.rw, maxConnections: 8 });
+});
+
+afterAll(async () => {
+  await db?.close();
+  await database?.stop();
+});
+
+const su = (q: string, params: unknown[]) => superuserQuery(database.urls, q, params);
+
+const spec = AgentSpec.parse({
+  specVersion: 1,
+  name: "مساعد الكورسات",
+  instructions: "Answer questions about the courses. Register leads only when the person asks.",
+  model: { id: "gpt-6.1-terra" },
+  tools: [
+    {
+      kind: "http",
+      name: "create_lead",
+      description: "Registers an interested customer in the CRM.",
+      method: "POST",
+      url: "https://crm.example.com/leads",
+      input: { type: "object", properties: { name: { type: "string" } }, required: ["name"] },
+      approval: "always",
+    },
+  ],
+});
+
+async function seed() {
+  const userId = newId("usr");
+  await su("insert into users (id, email, name) values ($1, $2, 'Builder')", [userId, `${userId}@example.test`]);
+  const { workspace } = await createWorkspace(db, {
+    name: "Agents",
+    slug: `w-${randomBytes(4).toString("hex")}`,
+    ownerUserId: userId,
+  });
+  const ws = workspace.id;
+  const { botId } = await db.withWorkspace(ws, (tx) =>
+    createAgent(tx, { name: "Courses", slug: "courses", spec, createdBy: userId }),
+  );
+  const ids = { ws, botId, connectionId: newId("conn"), endUserId: newId("eu"), conversationId: newId("conv") };
+  await db.withWorkspace(ws, async (tx) => {
+    await tx.execute(
+      sql`insert into bridge_connections (id, workspace_id, bot_id, name, target) values (${ids.connectionId}, ${ws}, ${botId}, 'Studio', 'draft')`,
+    );
+    await tx.execute(
+      sql`insert into end_users (id, workspace_id, bot_id, connection_id, external_id) values (${ids.endUserId}, ${ws}, ${botId}, ${ids.connectionId}, 'builder')`,
+    );
+    await tx.execute(sql`insert into conversations (id, workspace_id, bot_id, connection_id, end_user_id, external_id, mode, status, state, state_bytes)
+      values (${ids.conversationId}, ${ws}, ${botId}, ${ids.connectionId}, ${ids.endUserId}, 'test-1', 'emulator', 'idle', ${JSON.stringify(emptyState())}::jsonb, 60)`);
+  });
+  return ids;
+}
+
+type Seeded = Awaited<ReturnType<typeof seed>>;
+
+async function send(c: Seeded, text: string) {
+  return db.withWorkspace(c.ws, async (tx) => {
+    const message = { type: "text", text, format: "plain" };
+    const e = await appendInboundEvent(tx, { conversationId: c.conversationId, kind: "message", payload: { message } });
+    await tx.execute(sql`insert into messages (id, workspace_id, conversation_id, direction, type, payload)
+      values (${newId("msg")}, ${c.ws}, ${c.conversationId}, 'in', 'text', ${JSON.stringify(message)}::jsonb)`);
+    return e;
+  });
+}
+
+function deps(model: ReturnType<typeof fakeModel>, http: unknown[] = []) {
+  const published: { channel: string; message: string }[] = [];
+  const d: TurnDeps = {
+    db,
+    owner: `test-${randomBytes(3).toString("hex")}`,
+    logger,
+    enginePorts: () => {
+      throw new Error("agents do not use the workflow engine");
+    },
+    publish: async (channel, message) => {
+      published.push({ channel, message });
+    },
+    sleep: async () => {},
+    heartbeatMs: 0,
+    agents: {
+      llm: { chatModel: async () => model as never },
+      knowledge: () => ({ search: async () => ({ passages: [] }) }),
+      code: () => ({ run: async () => ({ ok: true, value: null, patches: {}, said: [], logs: [] }) }),
+      egress: async (request) => {
+        http.push(request);
+        return { status: 201, headers: {}, body: new TextEncoder().encode('{"id":"lead_1"}') };
+      },
+    },
+  };
+  return { d, published };
+}
+
+const botTexts = async (c: Seeded) =>
+  (
+    (await su(
+      "select payload->>'text' as text from messages where conversation_id = $1 and direction = 'out' order by seq",
+      [c.conversationId],
+    )) as { text: string }[]
+  ).map((r) => r.text);
+
+describe("agent turns", () => {
+  test("answers a message, streams it, stores it with its run events and remembers the conversation", async () => {
+    const c = await seed();
+    const model = fakeModel()
+      .respond(new AIMessage("أهلاً! عندنا كورسات Revit وAutoCAD."))
+      .respond(new AIMessage("قلتلك Revit وAutoCAD."));
+    const { d, published } = deps(model);
+    await send(c, "عندكم كورسات إيه؟");
+    expect(await drainConversation(d, c.conversationId)).toMatchObject({ turns: 1, stopped: "drained" });
+
+    expect(await botTexts(c)).toEqual(["أهلاً! عندنا كورسات Revit وAutoCAD."]);
+    const outbox = (await su("select type from outbox_events where conversation_id = $1 order by seq", [
+      c.conversationId,
+    ])) as { type: string }[];
+    expect(outbox.map((o) => o.type)).toEqual(["message.created", "turn.completed"]);
+    expect(
+      published.some((p) => p.channel === agentEventsChannel(c.conversationId) && p.message.includes("run_finished")),
+    ).toBe(true);
+    expect(published.some((p) => p.channel === `conversation-deltas:${c.conversationId}`)).toBe(true);
+
+    const runs = await db.withWorkspace(c.ws, (tx) => listAgentRuns(tx, { botId: c.botId }));
+    expect(runs).toHaveLength(1);
+    expect(runs[0]).toMatchObject({ status: "completed", mode: "emulator" });
+    const events = await db.withWorkspace(c.ws, (tx) => listTurnEvents(tx, runs[0]?.turnId as string));
+    expect(events.map((e) => e.type)).toEqual([
+      "run_started",
+      "step_started",
+      "step_finished",
+      "message",
+      "run_finished",
+    ]);
+    const checkpoints = (await su("select count(*)::int as n from agent_checkpoints where thread_id = $1", [
+      c.conversationId,
+    ])) as { n: number }[];
+    expect(checkpoints[0]?.n).toBeGreaterThan(0);
+
+    await send(c, "فكرني تاني؟");
+    await drainConversation(d, c.conversationId);
+    // The second call saw the first exchange: the memory came back from Postgres.
+    const seen = model.calls[1]?.messages.map((m) => m.text) ?? [];
+    expect(seen).toContain("عندكم كورسات إيه؟");
+    expect(seen).toContain("أهلاً! عندنا كورسات Revit وAutoCAD.");
+    expect(await botTexts(c)).toHaveLength(2);
+  });
+
+  test("pauses for approval in one turn and runs the action once when approved in the next", async () => {
+    const c = await seed();
+    const model = fakeModel()
+      .respond(
+        new AIMessage({
+          content: "",
+          tool_calls: [{ id: "call_lead", name: "create_lead", args: { name: "Mai" }, type: "tool_call" }],
+        }),
+      )
+      .respond(new AIMessage("سجلتك يا مي."));
+    const http: unknown[] = [];
+    const { d } = deps(model, http);
+    await send(c, "سجلني، اسمي مي");
+    await drainConversation(d, c.conversationId);
+    expect(http).toHaveLength(0);
+    const waiting = (await su("select status from turns where conversation_id = $1", [c.conversationId])) as {
+      status: string;
+    }[];
+    expect(waiting.map((t) => t.status)).toEqual(["waiting"]);
+
+    await db.withWorkspace(c.ws, (tx) =>
+      appendInboundEvent(tx, {
+        conversationId: c.conversationId,
+        kind: "event",
+        payload: { name: APPROVAL_EVENT, payload: { decisions: [{ callId: "call_lead", decision: "approve" }] } },
+      }),
+    );
+    await drainConversation(d, c.conversationId);
+    expect(http).toHaveLength(1);
+    expect(http[0]).toMatchObject({ url: "https://crm.example.com/leads", method: "POST", body: '{"name":"Mai"}' });
+    expect(await botTexts(c)).toEqual(["سجلتك يا مي."]);
+  });
+
+  test("fails a turn clearly when the model cannot be reached, and the next message still works", async () => {
+    const c = await seed();
+    const broken = fakeModel().alwaysThrow(new Error("401 invalid key"));
+    const { d } = deps(broken);
+    await send(c, "hi");
+    await drainConversation(d, c.conversationId);
+    const outbox = (await su("select type, payload from outbox_events where conversation_id = $1 order by seq", [
+      c.conversationId,
+    ])) as { type: string; payload: { data: { code?: string } } }[];
+    expect(outbox.map((o) => o.type)).toEqual(["error", "turn.completed"]);
+    expect(outbox[0]?.payload.data.code).toBe("turn_failed");
+    const runs = await db.withWorkspace(c.ws, (tx) => listAgentRuns(tx, { botId: c.botId, status: "failed" }));
+    expect(runs).toHaveLength(1);
+  });
+});
+
+describe("turnInput", () => {
+  const event = (kind: string, payload: Record<string, unknown>, seq = 1) =>
+    ({ id: newId("evt"), seq, kind, payload, receivedAt: new Date(), processedAt: null }) as never;
+
+  test("joins consecutive text messages and describes non-text ones", () => {
+    expect(
+      turnInput([
+        event("message", { message: { type: "text", text: "أهلاً" } }),
+        event("message", { message: { type: "image", url: "https://x.test/a.png", caption: "الشهادة" } }, 2),
+      ]),
+    ).toEqual({ kind: "message", text: "أهلاً\n[The user sent an image: الشهادة]" });
+  });
+
+  test("reads approval decisions and ignores what it cannot answer", () => {
+    expect(
+      turnInput([
+        event("event", { name: APPROVAL_EVENT, payload: { decisions: [{ callId: "c1", decision: "reject" }] } }),
+      ]),
+    ).toEqual({
+      kind: "approval",
+      decisions: [{ callId: "c1", decision: "reject" }],
+    });
+    expect(turnInput([event("event", { name: APPROVAL_EVENT, payload: {} })])).toBeUndefined();
+    expect(turnInput([event("user_update", {})])).toBeUndefined();
+    expect(turnInput([])).toBeUndefined();
+  });
+});

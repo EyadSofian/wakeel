@@ -14,24 +14,27 @@
   --brand-turquoise: #2bcfce;
   --brand-orange: #ec4d25;
   --neutral-white: #ffffff;
-  --neutral-950: #111a1b;
-  --neutral-900: #192425;
-  --neutral-850: #202c2d;
-  --neutral-800: #293637;
-  --neutral-700: #3a4a4b;
-  --neutral-600: #516163;
-  --neutral-500: #637476;
-  --neutral-300: #aab8b9;
-  --neutral-200: #cbd4d4;
-  --neutral-100: #f1f4f4;
+  /* ADR-080: true neutrals (no tint), so the brand turquoise is the only colour that speaks. */
+  --neutral-950: #0b0b0c;
+  --neutral-900: #121214;
+  --neutral-850: #18181b;
+  --neutral-800: #202024;
+  --neutral-700: #2c2c31;
+  --neutral-600: #52525b;
+  --neutral-500: #71717a;
+  --neutral-400: #8e8e97;
+  --neutral-300: #a1a1aa;
+  --neutral-200: #d4d4d8;
+  --neutral-150: #e4e4e7;
+  --neutral-100: #f4f4f5;
 
   /* §2.1 Colour, light */
   --bg-canvas: var(--brand-off-white);
   --bg-surface: var(--neutral-white);
-  --bg-subtle: color-mix(in srgb, var(--brand-off-white) 75%, var(--brand-light-gray));
-  --bg-muted: color-mix(in srgb, var(--brand-off-white) 55%, var(--brand-light-gray));
-  --border-hairline: var(--brand-light-gray);
-  --border-strong: var(--brand-medium-gray);
+  --bg-subtle: var(--neutral-100);
+  --bg-muted: var(--neutral-150);
+  --border-hairline: var(--neutral-150);
+  --border-strong: var(--brand-light-gray);
   --text-primary: var(--neutral-950);
   --text-secondary: var(--neutral-600);
   --text-tertiary: var(--neutral-500);
@@ -110,20 +113,20 @@
   /* §2.2 Type */
   --font-sans: "Plus Jakarta Sans", "IBM Plex Sans Arabic", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
-  --font-size-micro: 11px;
-  --font-size-small: 12px;
-  --font-size-body: 13px;
-  --font-size-content: 14px;
+  --font-size-micro: 12px;
+  --font-size-small: 13px;
+  --font-size-body: 14px;
+  --font-size-content: 15px;
   --font-size-title: 16px;
-  --font-size-heading: 20px;
-  --font-size-display: 24px;
+  --font-size-heading: 22px;
+  --font-size-display: 28px;
   --line-height-micro: 16px;
-  --line-height-small: 16px;
+  --line-height-small: 18px;
   --line-height-body: 20px;
-  --line-height-content: 22px;
+  --line-height-content: 24px;
   --line-height-title: 24px;
-  --line-height-heading: 28px;
-  --line-height-display: 32px;
+  --line-height-heading: 30px;
+  --line-height-display: 36px;
   --line-height-code-small: 18px;
   --type-weight-normal: 400;
   --type-weight-medium: 500;
@@ -159,6 +162,18 @@
   --size-row-card: 36px;
   --size-topbar: 64px;
   --size-rail: 72px;
+  /* ADR-080: the labelled sidebar, expanded and collapsed. */
+  --size-sidebar: 248px;
+  --size-sidebar-collapsed: 64px;
+  /* ADR-080 home cards: the sparkline's height and the activity column. */
+  --size-spark: 56px;
+  --size-hero-tile: 64px;
+  /* ADR-081 vibe build: the stage, its core and the orbit loops. */
+  --size-vibe-stage: 360px;
+  --size-vibe-core: 160px;
+  --vibe-orbit-loop: 9s;
+  --vibe-orbit-loop-2: 14s;
+  --size-activity: 340px;
   --size-rail-item: 44px;
   --size-rail-marker: 3px;
   --size-dashboard-count: 48px;
@@ -297,11 +312,11 @@
     --bg-surface: var(--neutral-900);
     --bg-subtle: var(--neutral-850);
     --bg-muted: var(--neutral-800);
-    --border-hairline: var(--neutral-700);
-    --border-strong: var(--neutral-500);
+    --border-hairline: var(--neutral-800);
+    --border-strong: var(--neutral-700);
     --text-primary: var(--neutral-100);
-    --text-secondary: var(--neutral-200);
-    --text-tertiary: var(--neutral-300);
+    --text-secondary: var(--neutral-300);
+    --text-tertiary: var(--neutral-400);
     --text-on-accent: var(--neutral-950);
     --accent: var(--brand-turquoise);
     --accent-hover: color-mix(in srgb, var(--brand-turquoise) 86%, var(--neutral-white));
@@ -370,11 +385,11 @@
   --bg-surface: var(--neutral-900);
   --bg-subtle: var(--neutral-850);
   --bg-muted: var(--neutral-800);
-  --border-hairline: var(--neutral-700);
-  --border-strong: var(--neutral-500);
+  --border-hairline: var(--neutral-800);
+  --border-strong: var(--neutral-700);
   --text-primary: var(--neutral-100);
-  --text-secondary: var(--neutral-200);
-  --text-tertiary: var(--neutral-300);
+  --text-secondary: var(--neutral-300);
+  --text-tertiary: var(--neutral-400);
   --text-on-accent: var(--neutral-950);
   --accent: var(--brand-turquoise);
   --accent-hover: color-mix(in srgb, var(--brand-turquoise) 86%, var(--neutral-white));
