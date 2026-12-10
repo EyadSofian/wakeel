@@ -1,4 +1,3 @@
-import { ArrowRight } from "lucide-react";
 import { Button } from "../components/Button";
 import { RopeHero } from "../components/hero/RopeHero";
 import {
@@ -17,12 +16,10 @@ import { Checklist, CtaBand, FaqList, PhotoFigure, ProductFigure, SectionHead } 
 import { SolutionArt } from "../components/SolutionArt";
 import { integration, integrationHref, integrations, SHOWCASE } from "../content/integrations";
 import { claimFor, faqsFor, solutionsFor, useStrings } from "../content/localized";
-import { ctasFor } from "../content/nav";
 import { localePath, useLocale } from "../i18n";
 
 function Hero() {
   const s = useStrings();
-  const ctas = ctasFor(useLocale());
   return (
     <RopeHero>
       <div>
@@ -30,18 +27,6 @@ function Hero() {
           {s.hero.title}
         </h1>
         <p className="mk-hero__lead">{s.hero.lead}</p>
-      </div>
-      <div className="mk-hero__ctas">
-        <Button
-          href={ctas.primary.href}
-          size="large"
-          icon={<ArrowRight size={18} strokeWidth={1.75} aria-hidden="true" className="mk-flip-rtl" />}
-        >
-          {ctas.primary.label}
-        </Button>
-        <Button href={ctas.secondary.href} variant="secondary" size="large">
-          {ctas.secondary.label}
-        </Button>
       </div>
     </RopeHero>
   );

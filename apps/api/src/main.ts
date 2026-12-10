@@ -160,6 +160,21 @@ if (config) {
         });
       },
     },
+    // The site's contact form: our own mail service to our own inbox, five messages per address and
+    // per IP in ten minutes, counted in Redis so every replica shares the allowance.
+    publicContact: {
+      email,
+      to: process.env["CONTACT_INBOX"] ?? "contact@wakeelk.org",
+      allowedOrigins: [config.studioOrigin],
+      allow: async (key) => {
+        const redisKey = `contact:${key}`;
+        const [[, count]] = (await redis.multi().incr(redisKey).expire(redisKey, 600, "NX").exec()) as [
+          [unknown, number],
+          unknown,
+        ];
+        return count <= 5;
+      },
+    },
     role: config.role,
     logger,
     studio: { auth, studioOrigin: config.studioOrigin, apiPublicUrl: config.apiPublicUrl, db, keyring, objectStore },

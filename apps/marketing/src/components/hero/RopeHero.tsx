@@ -323,9 +323,8 @@ export function RopeHero({ children }: { children: ReactNode }) {
           </button>
         </div>
       </div>
-      <div className="mk-hero__dock-wrap mk-container">
-        <div className="mk-hero__dock">{children}</div>
-      </div>
+      {/* The page's h1 and lead stay for readers who cannot see the stage; there is no visible panel. */}
+      <div className="mk-sr-only">{children}</div>
       <p className="mk-sr-only" aria-live="polite">
         {announcement}
       </p>

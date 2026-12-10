@@ -472,3 +472,17 @@ export const FIRST_WEBSITE_CRAWL = { maxDepth: 3, maxPages: 150, sameOriginOnly:
 /** How often url, sitemap and crawl sources re-sync; null means only when asked. */
 export const KbSyncSchedule = z.enum(["1 hour", "6 hours", "1 day", "7 days"]).nullable();
 export type KbSyncSchedule = z.infer<typeof KbSyncSchedule>;
+
+/**
+ * POST /v1/public/contact. The public site's contact form. `website` is a honeypot: a person never
+ * sees it, so a filled one is a bot and the message is dropped without telling it so.
+ */
+export const ContactRequest = z.strictObject({
+  name: z.string().trim().min(1, "Enter your name").max(120, "Use 120 characters or fewer"),
+  email: EmailAddress,
+  company: z.string().trim().max(160, "Use 160 characters or fewer").default(""),
+  topic: z.enum(["demo", "standard", "enterprise", "integration", "other"]),
+  message: z.string().trim().min(1, "Write a message").max(5000, "Use 5,000 characters or fewer"),
+  website: z.string().max(200).default(""),
+});
+export type ContactRequest = z.infer<typeof ContactRequest>;

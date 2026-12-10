@@ -2,7 +2,7 @@
 import type { ByLocale } from "../i18n";
 
 const en = {
-  langSwitch: { label: "العربية", aria: "اقرأ الموقع بالعربية", lang: "ar" },
+  langSwitch: { label: "العربية", aria: "اقرأ الموقع بالعربية", lang: "ar", menuLabel: "Language" },
   skip: "Skip to content",
   brandHome: "Wakeelk home",
   ctas: { primary: "Book a demo", secondary: "Explore the platform", pricing: "See pricing", signIn: "Log in" },
@@ -52,20 +52,19 @@ const en = {
   },
   hero: {
     title: "Build AI agents that work with your business.",
-    lead: "Design intelligent conversational agents, connect them to the systems you already use, and understand every decision they make.",
+    lead: "Build a chat agent that answers your customers, plug it into the tools you already use, and see exactly why it said what it said.",
     next: "Next message",
   },
   logos: {
-    title: "Connect through your existing tools",
-    lead: (n: number) =>
-      `Channels, inboxes, model providers, stores and business systems. ${n} connections and counting.`,
+    title: "Works with the tools you already have",
+    lead: (n: number) => `Channels, inboxes, model providers, stores and business systems. ${n} so far.`,
     all: "See all integrations",
     note: "Connection options, not customers or partners.",
   },
   overview: {
-    kicker: "Product overview",
-    title: "One workbench from first draft to live agent.",
-    lead: "Build, connect, test, publish and observe in the same place, with the same data.",
+    kicker: "What you get",
+    title: "Build it, test it, publish it, watch it run.",
+    lead: "It all happens in one place, so nothing gets lost between steps.",
     tablist: "What you do in Wakeelk",
     explore: (s: string) => `Explore ${s}`,
     note: "Real product screens with sample data.",
@@ -75,44 +74,44 @@ const en = {
       {
         id: "build",
         label: "Build",
-        title: "Lay out the conversation",
-        body: "Workflows of nodes and cards on one canvas. Fixed steps where the answer must not change, model-directed steps where open conversation helps.",
+        title: "Draw the conversation",
+        body: "Lay out steps on one canvas. Some are scripted, because the answer must not change. Others are left to the model, because a real conversation needs room.",
         points: ["Standard and Autonomous nodes", "Typed variables", "Sandboxed code"],
       },
       {
         id: "connect",
         label: "Connect",
-        title: "Plug into your inbox and systems",
-        body: "Your inbox sends messages through the Bridge API and receives signed replies. Every delivery is logged and can be sent again.",
+        title: "Connect your inbox and systems",
+        body: "Your inbox passes messages to Wakeelk through the Bridge API and gets signed replies back. Every delivery is logged, and you can send it again.",
         points: ["Webhook, wait or stream", "Signed deliveries", "Handoff events"],
       },
       {
         id: "test",
         label: "Test",
-        title: "Try every turn before customers do",
-        body: "The emulator runs your draft beside the canvas, in any language. Test traffic is never counted as conversations.",
+        title: "Try it before your customers do",
+        body: "The emulator runs your draft next to the canvas, in any language. Test messages never count as real conversations.",
         points: ["Right-to-left rendering", "Test as any user", "Evaluation suites"],
       },
       {
         id: "deploy",
         label: "Deploy",
-        title: "Publish a version you can roll back",
-        body: "Every publish is kept. Live conversations run the live version, the emulator runs the draft, and rolling back is one click.",
+        title: "Publish something you can undo",
+        body: "Every publish is saved. Live chats run the live version, the emulator runs your draft, and going back takes one click.",
         points: ["Immutable versions", "Compare and restore", "One-click roll back"],
       },
       {
         id: "observe",
         label: "Observe",
         title: "See why it answered",
-        body: "Every turn records what ran, what the model saw, which tools it called and how long each step took.",
+        body: "Each reply is recorded: what ran, what the model saw, which tools it called and how long every step took.",
         points: ["Step-by-step traces", "Timings per step", "Replay a turn"],
       },
     ],
   },
   build: {
-    kicker: "Build with precision",
-    title: "Fixed where it must be. Flexible where it helps.",
-    lead: "Every node is either deterministic or autonomous, and you choose which. The model never gets a tool or an exit you did not give it.",
+    kicker: "How agents are built",
+    title: "Fixed where it has to be. Open where it helps.",
+    lead: "Each step is either scripted or left to the model, and you decide which. The model only gets the tools and exits you list.",
     standard: {
       title: "Standard node",
       uses: ["Policy wording that must not change", "Payments and writes to other systems", "Forms and confirmations"],
@@ -123,7 +122,7 @@ const en = {
     },
     controlTitle: "People stay in control",
     controlBody:
-      "Instructions are kept apart from anything a user writes. Exits are checked against their schema. Every step is recorded, and a handoff puts a person in charge at any point you choose.",
+      "What your customers type is kept apart from your instructions. Every step is recorded, and you choose the moments when a person takes over.",
     controlLink: "How autonomous nodes work",
     nodes: {
       greeting: "Greeting",
@@ -140,7 +139,7 @@ const en = {
   },
   knowledge: {
     kicker: "Knowledge",
-    title: "Give agents the right knowledge.",
+    title: "Answers from your own documents.",
     sources: "Files, text, pages, sitemaps and site crawls",
     search: "Keyword and meaning-based search, re-ranked",
     link: "Explore knowledge bases",
@@ -162,8 +161,8 @@ const en = {
   },
   connect: {
     kicker: "Connect",
-    title: "Connect agents to your business.",
-    lead: "Wakeelk is the agent in the middle. Your channels and inbox stay where they are; the Bridge API carries messages in and signed replies out.",
+    title: "It fits the setup you already have.",
+    lead: "Your channels and inbox stay where they are. Wakeelk sits in the middle and passes messages through the Bridge API.",
     steps: [
       ["Your channels", "Where customers write"],
       ["Your inbox", "Where your team works"],
@@ -189,8 +188,8 @@ const en = {
   },
   handoff: {
     kicker: "Handoff",
-    title: "Hand off when it matters.",
-    lead: "Wakeelk is not an inbox. When a person is needed, the bot steps back and your inbox takes over.",
+    title: "Pass it to a person when it matters.",
+    lead: "Wakeelk is not an inbox. When someone needs to step in, the bot goes quiet and your inbox takes over.",
     steps: [
       ["The bot pauses", "A handoff card or exit runs. The conversation is marked handed off."],
       ["Your system is told", "A signed handoff event with the reason and a summary goes to your webhook."],
@@ -200,8 +199,8 @@ const en = {
   },
   languages: {
     kicker: "Arabic and English",
-    title: "Built for Arabic and multilingual conversations.",
-    lead: "Messages written by users, builders and models render in their own direction, so Arabic, English and both mixed read correctly.",
+    title: "Arabic, English, and both in one message.",
+    lead: "Text is shown in its own direction, so Arabic, English and mixed messages all read the way they should.",
     points: [
       "Right-to-left rendering in the emulator and previews",
       "Evaluation sets with dialect and code-switched examples",
@@ -209,18 +208,18 @@ const en = {
   },
   observe: {
     kicker: "Observe and improve",
-    title: "See why it answered, then make it better.",
+    title: "See why it answered, then fix it.",
     replay: "Replay a recorded turn against your draft",
     note: "Traces explain what happened. They do not make a model always right.",
   },
   solutions: {
     kicker: "Solutions",
-    title: "Agents for the work your team repeats every day.",
+    title: "Agents for the jobs your team repeats every day.",
     see: "See the workflow",
   },
   security: {
     kicker: "Security and control",
-    title: "Designed so a reviewer can follow it.",
+    title: "Built so a reviewer can follow it.",
     lead: "These controls are built into the platform’s code and tests. Wakeelk is in private preview and has not been independently audited.",
     link: "Read the security overview",
   },
@@ -251,8 +250,8 @@ const en = {
     questions: "Questions",
   },
   cta: {
-    title: "See Wakeelk in action.",
-    lead: "Tell us what your agent needs to do and which systems it must work with. We will show you how it would be built.",
+    title: "Want to see it with your own use case?",
+    lead: "Tell us what the agent should do and which systems it needs to reach. We will show you how we would build it.",
   },
   common: {
     illustrative: "Illustrative example",
@@ -293,7 +292,7 @@ const en = {
 export type Strings = typeof en;
 
 const ar: Strings = {
-  langSwitch: { label: "English", aria: "Read the site in English", lang: "en" },
+  langSwitch: { label: "English", aria: "Read the site in English", lang: "en", menuLabel: "اللغة" },
   skip: "انتقل إلى المحتوى",
   brandHome: "الصفحة الرئيسية لوكيلك",
   ctas: { primary: "احجز عرضًا", secondary: "استكشف المنصة", pricing: "شاهد الأسعار", signIn: "تسجيل الدخول" },
@@ -343,19 +342,19 @@ const ar: Strings = {
   },
   hero: {
     title: "ابنِ وكلاء ذكاء اصطناعي يعملون مع أنظمة أعمالك.",
-    lead: "صمّم وكلاء محادثة أذكياء، واربطهم بالأنظمة التي تستخدمها بالفعل، وافهم كل قرار يتخذونه.",
+    lead: "ابنِ وكيل محادثة يرد على عملائك، واربطه بالأدوات التي تستخدمها فعلًا، وشاهد بالضبط لماذا قال ما قاله.",
     next: "الرسالة التالية",
   },
   logos: {
-    title: "اربط وكيلك بأدواتك الحالية",
-    lead: (n: number) => `قنوات وصناديق وارد ومزودو نماذج ومتاجر وأنظمة أعمال. ${n} تكاملًا والعدد يزيد.`,
+    title: "يعمل مع الأدوات التي عندك",
+    lead: (n: number) => `قنوات وصناديق وارد ومزودو نماذج ومتاجر وأنظمة أعمال. ${n} حتى الآن.`,
     all: "كل التكاملات",
     note: "خيارات ربط، وليست عملاء أو شركاء.",
   },
   overview: {
-    kicker: "نظرة على المنتج",
-    title: "منصة واحدة من أول مسودة إلى وكيل يعمل.",
-    lead: "ابنِ واربط واختبر وانشر وراقب في مكان واحد وبنفس البيانات.",
+    kicker: "ماذا تحصل عليه",
+    title: "ابنِه، جرّبه، انشره، وراقبه وهو يعمل.",
+    lead: "كل ذلك في مكان واحد، فلا يضيع شيء بين خطوة وأخرى.",
     tablist: "ماذا تفعل في وكيلك",
     explore: (s: string) => `استكشف ${s}`,
     note: "شاشات حقيقية من المنتج ببيانات تجريبية.",
@@ -365,44 +364,44 @@ const ar: Strings = {
       {
         id: "build",
         label: "البناء",
-        title: "صمّم المحادثة",
-        body: "مسارات من عُقد وبطاقات على لوحة واحدة: خطوات ثابتة حيث لا يجب أن تتغير الإجابة، وخطوات يقودها النموذج حيث تفيد المحادثة المفتوحة.",
+        title: "ارسم المحادثة",
+        body: "رتّب الخطوات على لوحة واحدة. بعضها مكتوب مسبقًا لأن الإجابة يجب ألا تتغير، وبعضها يُترك للنموذج لأن المحادثة الحقيقية تحتاج مساحة.",
         points: ["عُقد قياسية وذاتية", "متغيرات محددة الأنواع", "كود معزول"],
       },
       {
         id: "connect",
         label: "الربط",
-        title: "اربطه بصندوقك وأنظمتك",
-        body: "صندوقك يرسل الرسائل عبر Bridge API ويستلم ردودًا موقّعة. كل إرسال مسجّل ويمكن إعادته.",
+        title: "اربط صندوقك وأنظمتك",
+        body: "صندوقك يمرّر الرسائل إلينا عبر Bridge API ويستلم ردودًا موقّعة. كل إرسال مسجّل ويمكنك إعادته.",
         points: ["Webhook أو انتظار أو بث", "إرسال موقّع", "أحداث التسليم"],
       },
       {
         id: "test",
         label: "الاختبار",
-        title: "جرّب كل جولة قبل عملائك",
-        body: "المحاكي يشغّل المسودة بجانب اللوحة بأي لغة، ومحادثات الاختبار لا تُحتسب.",
+        title: "جرّبه قبل أن يراه عملاؤك",
+        body: "المحاكي يشغّل مسودتك بجانب اللوحة بأي لغة، ورسائل الاختبار لا تُحتسب كمحادثات حقيقية.",
         points: ["عرض من اليمين لليسار", "اختبر كأي مستخدم", "مجموعات تقييم"],
       },
       {
         id: "deploy",
         label: "النشر",
-        title: "انشر نسخة يمكنك الرجوع عنها",
-        body: "كل نشر محفوظ: المحادثات الحية على النسخة الحية، والمحاكي على المسودة، والرجوع بضغطة.",
+        title: "انشر شيئًا يمكنك التراجع عنه",
+        body: "كل نشر محفوظ: المحادثات الحية على النسخة الحية، والمحاكي على مسودتك، والرجوع بضغطة واحدة.",
         points: ["نسخ ثابتة", "مقارنة واستعادة", "رجوع بضغطة"],
       },
       {
         id: "observe",
         label: "المراقبة",
         title: "اعرف لماذا أجاب",
-        body: "كل جولة تسجّل ما عمل، وما رآه النموذج، وأي أدوات استدعى، ومدة كل خطوة.",
+        body: "كل رد يُسجَّل: ما الذي عمل، وما الذي رآه النموذج، وأي أدوات استدعى، وكم استغرقت كل خطوة.",
         points: ["تتبّع خطوة بخطوة", "توقيت كل خطوة", "إعادة تشغيل الجولة"],
       },
     ],
   },
   build: {
-    kicker: "بناء بدقة",
-    title: "ثابت حيث يجب، ومرن حيث يفيد.",
-    lead: "كل عقدة إما ثابتة أو ذاتية، وأنت من يختار. النموذج لا يحصل أبدًا على أداة أو مخرج لم تعطه إياه.",
+    kicker: "كيف يُبنى الوكيل",
+    title: "ثابت حيث يجب، ومفتوح حيث يفيد.",
+    lead: "كل خطوة إما مكتوبة مسبقًا أو متروكة للنموذج، وأنت من يقرر. النموذج لا يحصل إلا على الأدوات والمخارج التي تحددها.",
     standard: {
       title: "العقدة القياسية",
       uses: ["صياغة سياسات لا تتغير", "المدفوعات والكتابة في الأنظمة الأخرى", "النماذج والتأكيدات"],
@@ -412,8 +411,7 @@ const ar: Strings = {
       uses: ["الأسئلة المفتوحة والمقارنات", "اختيار الأداة المناسبة", "الخروج بملخص محدد"],
     },
     controlTitle: "الناس في موقع التحكم",
-    controlBody:
-      "التعليمات منفصلة عن كل ما يكتبه المستخدم، والمخارج تُفحص مقابل مخططها، وكل خطوة مسجّلة، والتسليم يضع موظفًا في القيادة في أي لحظة تختارها.",
+    controlBody: "ما يكتبه عملاؤك منفصل عن تعليماتك، وكل خطوة مسجّلة، وأنت من يحدد اللحظات التي يتدخل فيها موظف.",
     controlLink: "كيف تعمل العُقد الذاتية",
     nodes: {
       greeting: "الترحيب",
@@ -430,7 +428,7 @@ const ar: Strings = {
   },
   knowledge: {
     kicker: "المعرفة",
-    title: "أعطِ الوكيل المعرفة الصحيحة.",
+    title: "إجابات من مستنداتك أنت.",
     sources: "ملفات ونصوص وصفحات وخرائط مواقع وزحف للموقع",
     search: "بحث بالكلمات وبالمعنى مع إعادة ترتيب",
     link: "استكشف قواعد المعرفة",
@@ -448,8 +446,8 @@ const ar: Strings = {
   },
   connect: {
     kicker: "الربط",
-    title: "اربط وكلاءك بأعمالك.",
-    lead: "وكيلك هو الوكيل في المنتصف. قنواتك وصندوقك يبقون حيث هم، وBridge API تنقل الرسائل للداخل والردود الموقّعة للخارج.",
+    title: "يناسب ما عندك الآن.",
+    lead: "قنواتك وصندوقك يبقون حيث هم. وكيلك في المنتصف يمرّر الرسائل عبر Bridge API.",
     steps: [
       ["قنواتك", "حيث يكتب العملاء"],
       ["صندوقك الوارد", "حيث يعمل فريقك"],
@@ -474,8 +472,8 @@ const ar: Strings = {
   },
   handoff: {
     kicker: "التسليم",
-    title: "سلّم المحادثة حين يلزم.",
-    lead: "وكيلك ليس صندوقًا واردًا. حين يلزم موظف، يتراجع الوكيل ويتولى صندوقك.",
+    title: "مرّرها لشخص حين يهمّ الأمر.",
+    lead: "وكيلك ليس صندوقًا واردًا. حين يلزم أحد، يصمت الوكيل ويتولى صندوقك.",
     steps: [
       ["الوكيل يتوقف", "تعمل بطاقة أو مخرج تسليم، وتُعلَّم المحادثة كمسلّمة."],
       ["نظامك يُبلَّغ", "حدث تسليم موقّع بالسبب والملخص يصل إلى الـ webhook."],
@@ -485,24 +483,24 @@ const ar: Strings = {
   },
   languages: {
     kicker: "العربية والإنجليزية",
-    title: "مصمم للمحادثات العربية ومتعددة اللغات.",
-    lead: "ما يكتبه المستخدمون والبُناة والنماذج يُعرض باتجاهه الصحيح، فتُقرأ العربية والإنجليزية والخليط بينهما بشكل سليم.",
+    title: "عربي وإنجليزي، والاثنان في رسالة واحدة.",
+    lead: "النص يُعرض باتجاهه الصحيح، فتُقرأ الرسائل العربية والإنجليزية والمختلطة كما ينبغي.",
     points: ["عرض من اليمين لليسار في المحاكي والمعاينات", "مجموعات تقييم باللهجات والخلط بين اللغتين"],
   },
   observe: {
     kicker: "راقب وحسّن",
-    title: "اعرف لماذا أجاب، ثم اجعله أفضل.",
+    title: "اعرف لماذا أجاب، ثم أصلحه.",
     replay: "أعد تشغيل جولة مسجلة على مسودتك",
     note: "التتبّع يشرح ما حدث، لكنه لا يجعل النموذج دائمًا على صواب.",
   },
   solutions: {
     kicker: "الحلول",
-    title: "وكلاء للعمل الذي يكرره فريقك كل يوم.",
+    title: "وكلاء للأعمال التي يكررها فريقك كل يوم.",
     see: "شاهد المسار",
   },
   security: {
     kicker: "الأمان والتحكم",
-    title: "مصمم ليستطيع المراجع تتبّعه.",
+    title: "مبني ليستطيع المراجع تتبّعه.",
     lead: "هذه الضوابط مبنية في كود المنصة واختباراتها. وكيلك في مرحلة معاينة خاصة ولم يخضع لتدقيق مستقل.",
     link: "اقرأ نظرة الأمان",
   },
@@ -533,7 +531,7 @@ const ar: Strings = {
     questions: "أسئلة",
   },
   cta: {
-    title: "شاهد وكيلك وهو يعمل.",
+    title: "هل تريد أن تراه على حالتك أنت؟",
     lead: "أخبرنا بما يجب أن يفعله وكيلك والأنظمة التي يعمل معها، وسنريك كيف يُبنى.",
   },
   common: {
