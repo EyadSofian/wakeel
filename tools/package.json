@@ -4,11 +4,14 @@
   "private": true,
   "type": "module",
   "devDependencies": {
+    "@wakeel/auth": "workspace:*",
+    "@wakeel/config": "workspace:*",
     "@wakeel/contracts": "workspace:*",
-    "@wakeel/llm": "workspace:*",
-    "@wakeel/sandbox-client": "workspace:*",
     "@wakeel/db": "workspace:*",
-    "@wakeel/retrieval": "workspace:*"
+    "@wakeel/llm": "workspace:*",
+    "@wakeel/retrieval": "workspace:*",
+    "@wakeel/sandbox-client": "workspace:*",
+    "ioredis": "6.0.0"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

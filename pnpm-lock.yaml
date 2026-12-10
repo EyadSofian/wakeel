@@ -763,6 +763,12 @@ importers:
 
   tools:
     devDependencies:
+      '@wakeel/auth':
+        specifier: workspace:*
+        version: link:../packages/auth
+      '@wakeel/config':
+        specifier: workspace:*
+        version: link:../packages/config
       '@wakeel/contracts':
         specifier: workspace:*
         version: link:../packages/contracts
@@ -778,6 +784,9 @@ importers:
       '@wakeel/sandbox-client':
         specifier: workspace:*
         version: link:../packages/sandbox-client
+      ioredis:
+        specifier: 6.0.0
+        version: 6.0.0
 
 packages:
 

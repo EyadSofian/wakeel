@@ -47,6 +47,8 @@ export const en = {
   "auth.demo.subtitle": "48 hours of Wakeelk, free",
   "auth.demo.body":
     "Sign in with Google and your workspace opens straight away. Nothing is charged, and we do not ask for a card.",
+  "auth.demo.noProvider": "Google sign-in is not set up on this deployment",
+  "auth.demo.noProviderFix": "Nobody can start a demo until it is. Sign in below if you already have an account.",
   "auth.demo.pointDuration": "Your trial runs for 48 hours from the moment you start it.",
   "auth.demo.pointNoCard": "No card, no invoice, and nothing renews.",
   "auth.demo.pointKeep": "When it ends, your work stays. Talk to us to carry on.",

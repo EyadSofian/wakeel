@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { Banner, Button, Field, Input, PasswordInput } from "@wakeel/ui";
 import { type FormEvent, useState } from "react";
 import { fieldErrors } from "../../api/client";
-import { useSignIn } from "../../api/queries";
+import { useProviders, useSignIn } from "../../api/queries";
 import type { MessageKey } from "../../i18n";
 import { useT } from "../../i18n";
 import type { AuthNotice } from "../../router";
@@ -166,6 +166,17 @@ export function SignIn({ redirect, notice }: { redirect?: string; notice?: AuthN
  */
 export function SignUp({ redirect }: { redirect?: string }) {
   const t = useT();
+  /*
+   * Whether there is anything to offer.
+   *
+   * With no provider configured, SocialProviders correctly renders nothing — a disabled button
+   * would claim a provider exists that cannot work. But on this screen that left the whole page
+   * with no action at all: the 48 hours were explained and there was no way to take them. A
+   * deployment with no Google credentials is a real state, and saying so is better than a page
+   * that looks finished and does nothing.
+   */
+  const providers = useProviders();
+  const hasProvider = (providers.data ?? []).length > 0;
 
   return (
     <AuthLayout heading={t("auth.demo.heading")} subtitle={t("auth.demo.subtitle")}>
@@ -178,7 +189,13 @@ export function SignUp({ redirect }: { redirect?: string }) {
           <li>{t("auth.demo.pointNoCard")}</li>
           <li>{t("auth.demo.pointKeep")}</li>
         </ul>
-        <SocialProviders />
+        {hasProvider ? (
+          <SocialProviders />
+        ) : providers.isPending ? null : (
+          <Banner tone="warning" title={t("auth.demo.noProvider")}>
+            {t("auth.demo.noProviderFix")}
+          </Banner>
+        )}
         <p className="text-body text-secondary">
           {t("auth.signUp.haveAccountQuestion")}{" "}
           <Link to="/sign-in" search={redirect === undefined ? {} : { redirect }} className={linkClass}>

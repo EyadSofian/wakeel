@@ -42,6 +42,8 @@ export const ar: Record<MessageKey, string> = {
   "auth.demo.heading": "تجربة المنصة",
   "auth.demo.subtitle": "‏48 ساعة من وكيلك، بدون مقابل",
   "auth.demo.body": "سجّل الدخول بحساب Google وتفتح مساحة العمل على الفور. لا يوجد أي خصم، ولا نطلب بطاقة.",
+  "auth.demo.noProvider": "تسجيل الدخول بحساب Google غير مُهيّأ على هذه البيئة",
+  "auth.demo.noProviderFix": "لا يمكن لأحد بدء تجربة قبل تهيئته. سجّل الدخول أدناه إن كان لديك حساب بالفعل.",
   "auth.demo.pointDuration": "تعمل التجربة لمدة 48 ساعة من لحظة بدئها.",
   "auth.demo.pointNoCard": "بدون بطاقة، وبدون فاتورة، ولا يوجد تجديد.",
   "auth.demo.pointKeep": "عند انتهائها يبقى عملك كما هو. تواصل معنا للمتابعة.",
