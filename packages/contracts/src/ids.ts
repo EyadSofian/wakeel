@@ -55,6 +55,9 @@ export const ENTITY_PREFIXES = [
   "ppr",
   "trl",
   "egr",
+  // ADR-085: agencies and their members.
+  "agy",
+  "agm",
 ] as const;
 export type EntityPrefix = (typeof ENTITY_PREFIXES)[number];
 

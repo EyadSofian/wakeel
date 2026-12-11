@@ -43,6 +43,7 @@ export const AUDIT_ACTIONS = [
   "config_var.deleted",
   "file.created",
   "file.uploaded",
+  "agency.created",
 ] as const;
 export type AuditActionName = (typeof AUDIT_ACTIONS)[number];
 
