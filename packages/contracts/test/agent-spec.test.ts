@@ -55,6 +55,17 @@ describe("AgentSpec", () => {
     expect(searchToolName({ name: "search_faq" })).toBe("search_faq");
   });
 
+  test("an appearance is optional, defaults its parts and accepts only the fixed icons and colours", () => {
+    expect(AgentSpec.parse(full).appearance).toBeUndefined();
+    expect(AgentSpec.parse({ ...full, appearance: {} }).appearance).toEqual({ icon: "robot", color: "ai" });
+    expect(AgentSpec.parse({ ...full, appearance: { icon: "graduation-cap", color: "logic" } }).appearance).toEqual({
+      icon: "graduation-cap",
+      color: "logic",
+    });
+    expect(AgentSpec.safeParse({ ...full, appearance: { icon: "https://x.example/a.png" } }).success).toBe(false);
+    expect(AgentSpec.safeParse({ ...full, appearance: { color: "#ff00ff" } }).success).toBe(false);
+  });
+
   test("keeps Arabic and mixed-direction text as written", () => {
     const spec = AgentSpec.parse({
       ...full,

@@ -14,6 +14,7 @@ import {
 } from "@xyflow/react";
 import { memo, useMemo } from "react";
 import { partIcon } from "./agent-icons";
+import { TONES } from "./appearance";
 import { type GraphNode, type Selection, selectionId, specToGraph } from "./model";
 
 /**
@@ -25,6 +26,8 @@ import { type GraphNode, type Selection, selectionId, specToGraph } from "./mode
 interface NodeData extends Record<string, unknown> {
   node: GraphNode;
   icon: Icon;
+  /** Tile classes: the category's, or the agent's chosen colour on the main node. */
+  tile: string;
   selected: boolean;
   /** Working right now (the test chat). */
   active: boolean;
@@ -35,7 +38,7 @@ interface NodeData extends Record<string, unknown> {
 type AgentRFNode = RFNode<NodeData, "agent">;
 
 const AgentNode = memo(function AgentNode({ data }: NodeProps<AgentRFNode>) {
-  const { node, icon: Glyph, selected, active, used } = data;
+  const { node, icon: Glyph, tile, selected, active, used } = data;
   const c = CATEGORY_CLASSES[node.category];
   const main = node.selection.kind === "agent";
   return (
@@ -44,14 +47,15 @@ const AgentNode = memo(function AgentNode({ data }: NodeProps<AgentRFNode>) {
         "wk-node",
         main ? "wk-node-main w-picker" : "w-node",
         selected ? "wk-node-selected" : used || active ? c.border : "",
-        active ? "wk-agent-node-active" : "",
+        // ADR-082: the light travels around what is working right now.
+        active ? "wk-processing wk-glow" : "",
       ].join(" ")}
     >
       <Handle id="in-top" type="target" position={Position.Top} className="wk-agent-handle" isConnectable={false} />
       <Handle id="in-left" type="target" position={Position.Left} className="wk-agent-handle" isConnectable={false} />
       <Handle id="in-right" type="target" position={Position.Right} className="wk-agent-handle" isConnectable={false} />
       <div className="flex items-center gap-4">
-        <span className={`wk-node-tile ${c.tile}`} aria-hidden="true">
+        <span className={`wk-node-tile ${tile}`} aria-hidden="true">
           <Glyph className={main ? "size-icon-lg" : "size-icon"} weight="duotone" />
         </span>
         <div className="flex min-w-0 flex-1 flex-col">
@@ -141,6 +145,10 @@ export function AgentGraph({
         data: {
           node: n,
           icon: partIcon(n.selection, spec),
+          tile:
+            n.selection.kind === "agent" && spec.appearance
+              ? TONES[spec.appearance.color].tile
+              : CATEGORY_CLASSES[n.category].tile,
           selected: n.id === selectedId,
           active: lit.active.has(n.id),
           used: lit.used.has(n.id),

@@ -10,6 +10,7 @@ import {
   TreeStructure,
 } from "@phosphor-icons/react";
 import type { AgentSpec, ToolKind } from "@wakeel/contracts";
+import { ICONS } from "./appearance";
 import type { Selection } from "./model";
 
 /** One icon per kind of agent part (ADR-080), shared by the outline, the graph and the inspector. */
@@ -24,7 +25,7 @@ export const TOOL_ICONS: Record<ToolKind, Icon> = {
 export function partIcon(selection: Selection, spec: AgentSpec): Icon {
   switch (selection.kind) {
     case "agent":
-      return Robot;
+      return spec.appearance ? ICONS[spec.appearance.icon].icon : Robot;
     case "subagent":
       return TreeStructure;
     case "knowledge":

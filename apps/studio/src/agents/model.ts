@@ -90,7 +90,7 @@ export function specToGraph(spec: AgentSpec): { nodes: GraphNode[]; edges: Graph
     title: k.name,
     detail: short(k.description),
     approval: false,
-    x: -COLUMN * 1.4,
+    x: -COLUMN * 1.2,
     y: spread(i, spec.knowledge.length, ROW),
   }));
   const tools = spec.tools.map((t, i) => ({
@@ -101,7 +101,7 @@ export function specToGraph(spec: AgentSpec): { nodes: GraphNode[]; edges: Graph
     title: t.name,
     detail: short(t.description),
     approval: t.approval === "always",
-    x: COLUMN * 1.4,
+    x: COLUMN * 1.2,
     y: spread(i, spec.tools.length, ROW),
   }));
   const subs = spec.subagents.map((s, i) => ({
