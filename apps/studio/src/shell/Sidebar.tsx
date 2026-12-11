@@ -1,5 +1,6 @@
 import {
   BookOpenText,
+  Buildings,
   CaretUpDown,
   Check,
   Cpu,
@@ -41,6 +42,7 @@ type To =
   | "/w/$workspaceId/b/$botId/knowledge"
   | "/w/$workspaceId/b/$botId/tables"
   | "/w/$workspaceId/b/$botId/connections"
+  | "/w/$workspaceId/agency"
   | "/w/$workspaceId/settings/general"
   | "/w/$workspaceId/settings/members"
   | "/w/$workspaceId/settings/models"
@@ -62,6 +64,7 @@ const AGENT: Item[] = [
 ];
 
 const WORKSPACE: Item[] = [
+  { label: "Agency", icon: Buildings, to: "/w/$workspaceId/agency" },
   { label: "Members", icon: Users, to: "/w/$workspaceId/settings/members" },
   { label: "Models", icon: Cpu, to: "/w/$workspaceId/settings/models" },
   { label: "API keys", icon: Key, to: "/w/$workspaceId/settings/api-keys" },
