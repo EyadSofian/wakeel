@@ -13,6 +13,8 @@ export const pageTurn = {
   perspective: 2000,
   /** Width from which the page turns; below it the plans swap instantly. */
   minWidth: 810,
+  /** Delay between one plan's leaf and the next, so they turn like pages, in seconds. */
+  cascade: 0.09,
 } as const;
 
 /** Below the page-turn width, or with reduced motion: jump straight to the end state. */
@@ -32,39 +34,3 @@ export const tour = { interval: 6.5 } as const;
 
 /** Header menus and the mobile drawer. */
 export const menu = { open: 0.16, close: 0.12, hoverOpen: 0.08, hoverClose: 0.18 } as const;
-
-/**
- * Hero pendulum. A damped pendulum integrated with fixed sub-steps so it behaves the same at any
- * frame rate. Angles in radians, time in seconds.
- */
-export const pendulum = {
-  /** Natural period of the swing. */
-  period: 1.9,
-  /** Linear damping per second; amplitude halves in about 2.5 s. */
-  damping: 0.55,
-  /** Integration step and the longest frame gap simulated (a hidden tab does not jump). */
-  subStep: 1 / 240,
-  maxFrame: 1 / 30,
-  /** The rope never passes this angle either side of vertical (78°). */
-  maxAngle: 1.36,
-  /** How far past the clear angle the rope may swing, so the mark stays near the screen. */
-  swingBeyondClear: 0.26,
-  /** Fastest release, so a flick cannot spin the mark. */
-  maxReleaseVelocity: 9,
-  /** Pointer samples used to measure release velocity. */
-  velocityWindow: 0.1,
-  /** Idle sway: a small resonant push once nobody has touched the mark for a while. */
-  idleAmplitude: 0.035,
-  idleAfter: 4,
-  /** Margin past the text box before a side counts as clear (about 3°). */
-  clearMargin: 0.05,
-  /** A partly wiped phrase is finished or undone once the swing stays this calm for this long. */
-  settleAngleFactor: 0.4,
-  settleAfter: 0.7,
-  /** Speed of the edge when a partial wipe finishes or retracts on its own (radians per second). */
-  settleSpeed: 2.2,
-  /** Shortest time between two phrase changes. */
-  cooldown: 0.45,
-  /** Scripted "Next message" swing: out to the clear side, across, then home. */
-  script: { out: 0.45, across: 0.7, home: 0.6, overshoot: 0.1 },
-} as const;
