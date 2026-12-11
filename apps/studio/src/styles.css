@@ -231,6 +231,8 @@
 .wk-node-main {
   padding: var(--space-7);
   border-color: var(--accent-border);
+  /* ADR-082 halo: the agent at the centre of its graph, static. */
+  background: radial-gradient(ellipse at 0% 0%, var(--glow-faint), transparent 65%), var(--bg-surface);
 }
 .wk-node-selected,
 .wk-node-selected:hover {
@@ -966,4 +968,114 @@
 /* Room under the last card so the floating activity never covers its actions. */
 .wk-activity-clearance {
   padding-block-end: calc(var(--size-control-lg) + var(--space-8));
+}
+
+/* ADR-083 Sidebar: the open agent's face above its sections, and a lit marker on the active page. */
+.wk-nav-item {
+  position: relative;
+}
+.wk-nav-item[data-status="active"] {
+  background: var(--accent-subtle);
+}
+.wk-nav-item[data-status="active"] svg {
+  color: var(--accent-text);
+}
+.wk-nav-item[data-status="active"]::before {
+  position: absolute;
+  inset-block: var(--space-3);
+  inset-inline-start: calc(-1 * var(--space-4));
+  width: var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  content: "";
+}
+.wk-sidebar-agent {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-block: var(--space-6) var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+.wk-sidebar-agent.justify-center {
+  padding-inline: 0;
+  border-color: transparent;
+  background: transparent;
+}
+.wk-sidebar-agent-tile {
+  display: grid;
+  width: var(--size-tile);
+  height: var(--size-tile);
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: var(--radius-md);
+}
+
+/* ADR-083 appearance picker. */
+.wk-appearance-preview {
+  display: grid;
+  width: var(--size-tile-lg);
+  height: var(--size-tile-lg);
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: var(--radius-lg);
+}
+.wk-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.wk-icon-choice {
+  display: grid;
+  aspect-ratio: 1;
+  place-items: center;
+  border: var(--size-hairline) solid transparent;
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+.wk-icon-choice:hover {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+.wk-icon-choice-on {
+  border-color: currentColor;
+}
+.wk-icon-choice:has(:focus-visible),
+.wk-swatch:has(:focus-visible) {
+  outline: var(--size-focus-ring) solid var(--accent);
+  outline-offset: var(--size-hairline);
+}
+.wk-swatch {
+  display: grid;
+  width: var(--size-control);
+  height: var(--size-control);
+  place-items: center;
+  border: var(--size-hairline) solid transparent;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+}
+.wk-swatch-on {
+  border-color: var(--border-strong);
+}
+.wk-swatch-dot {
+  width: var(--space-6);
+  height: var(--space-6);
+  border-radius: var(--radius-full);
+}
+
+/* ADR-083 test chat: the agent's tile beside its replies. */
+.wk-chat-avatar {
+  display: grid;
+  width: var(--size-tile);
+  height: var(--size-tile);
+  flex-shrink: 0;
+  place-items: center;
+  margin-block-start: var(--space-2);
+  border-radius: var(--radius-md);
 }

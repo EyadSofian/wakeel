@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import {
+  AgentAppearance,
   AgentRunEvent,
   type AgentRunEventInput,
   AgentSpec,
@@ -439,6 +440,8 @@ export interface AgentListItem {
   botId: string;
   name: string;
   summary: string;
+  /** The icon and colour people chose, or null for the default look. */
+  appearance: AgentAppearance | null;
   model: string;
   knowledge: number;
   tools: number;
@@ -451,7 +454,7 @@ export interface AgentListItem {
 export async function listAgents(tx: Tx): Promise<AgentListItem[]> {
   const result =
     await tx.execute(sql`select b.id, b.name, b.published_version_id, greatest(b.updated_at, d.updated_at) as updated_at,
-      d.spec->>'summary' as summary, d.spec->'model'->>'id' as model,
+      d.spec->>'summary' as summary, d.spec->'model'->>'id' as model, d.spec->'appearance' as appearance,
       jsonb_array_length(coalesce(d.spec->'knowledge', '[]')) as knowledge,
       jsonb_array_length(coalesce(d.spec->'tools', '[]')) as tools,
       jsonb_array_length(coalesce(d.spec->'subagents', '[]')) as subagents
@@ -463,6 +466,7 @@ export async function listAgents(tx: Tx): Promise<AgentListItem[]> {
     botId: String(r["id"]),
     name: String(r["name"]),
     summary: String(r["summary"] ?? ""),
+    appearance: AgentAppearance.safeParse(r["appearance"]).data ?? null,
     model: String(r["model"] ?? ""),
     knowledge: Number(r["knowledge"]),
     tools: Number(r["tools"]),

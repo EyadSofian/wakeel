@@ -22,6 +22,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { BRAND } from "@wakeel/config/brand";
 import { useSyncExternalStore } from "react";
 import { useAgents } from "../agents/api";
+import { AgentAvatar } from "../agents/appearance";
 import { useSession, useSignOut, useWorkspace, useWorkspaces } from "../api/queries";
 import { Menu, MenuItem } from "./Menu";
 import { markSignOut } from "./sign-out-intent";
@@ -141,7 +142,7 @@ function NavItem({
     >
       {({ isActive }) => (
         <>
-          <Glyph className="size-icon-lg shrink-0" weight={isActive ? "fill" : "regular"} aria-hidden="true" />
+          <Glyph className="size-icon-lg shrink-0" weight={isActive ? "duotone" : "regular"} aria-hidden="true" />
           {collapsed ? <span className="sr-only">{item.label}</span> : <span className="truncate">{item.label}</span>}
         </>
       )}
@@ -295,7 +296,8 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
 export function Sidebar({ workspaceId, botId }: { workspaceId?: string; botId?: string }) {
   const [collapsed] = useSidebarCollapsed(botId ? "agent" : "workspace");
   const agents = useAgents(workspaceId ?? "", workspaceId !== undefined && botId !== undefined);
-  const agentName = agents.data?.find((a) => a.botId === botId)?.name;
+  const agent = agents.data?.find((a) => a.botId === botId);
+  const agentName = agent?.name;
   return (
     <aside className={`wk-sidebar ${collapsed ? "w-sidebar-collapsed" : "w-sidebar"}`} aria-label="Studio">
       <div className={`flex h-topbar shrink-0 items-center gap-4 px-6 ${collapsed ? "justify-center px-0" : ""}`}>
@@ -317,13 +319,24 @@ export function Sidebar({ workspaceId, botId }: { workspaceId?: string; botId?: 
             />
             {botId ? (
               <>
-                {collapsed ? (
-                  <span className="mx-4 my-4 border-t border-hairline" aria-hidden="true" />
-                ) : (
-                  <p dir="auto" className="truncate px-4 pb-2 pt-7 text-small font-medium text-tertiary">
-                    {agentName || "Agent"}
-                  </p>
-                )}
+                <div className={`wk-sidebar-agent ${collapsed ? "justify-center" : ""}`} title={agentName}>
+                  <AgentAvatar
+                    appearance={agent?.appearance}
+                    botId={botId}
+                    className="wk-sidebar-agent-tile"
+                    iconClassName="size-icon"
+                  />
+                  {collapsed ? (
+                    <span className="sr-only">{agentName || "Agent"}</span>
+                  ) : (
+                    <span className="flex min-w-0 flex-col">
+                      <span dir="auto" className="truncate text-body font-semibold text-primary">
+                        {agentName || "Agent"}
+                      </span>
+                      <span className="text-small text-tertiary">{agent?.publishedVersionId ? "Live" : "Draft"}</span>
+                    </span>
+                  )}
+                </div>
                 {AGENT.map((item) => (
                   <NavItem
                     key={item.label}

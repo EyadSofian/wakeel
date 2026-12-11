@@ -173,6 +173,35 @@ export const AgentTestCase = z.object({
 });
 export type AgentTestCase = z.infer<typeof AgentTestCase>;
 
+/**
+ * How the agent looks to people (ADR-083): an icon from a fixed set and one of the category
+ * colours. The model never reads it; a spec without it gets the default robot.
+ */
+export const AGENT_ICONS = [
+  "robot",
+  "headset",
+  "storefront",
+  "graduation-cap",
+  "briefcase",
+  "stethoscope",
+  "house-line",
+  "car",
+  "airplane",
+  "shopping-bag",
+  "chat-circle",
+  "lightning",
+  "buildings",
+  "bank",
+  "wrench",
+  "heart",
+] as const;
+export const AGENT_COLORS = ["ai", "logic", "tool", "trigger", "human", "flow"] as const;
+export const AgentAppearance = z.object({
+  icon: z.enum(AGENT_ICONS).default("robot"),
+  color: z.enum(AGENT_COLORS).default("ai"),
+});
+export type AgentAppearance = z.infer<typeof AgentAppearance>;
+
 export const AGENT_SPEC_VERSION = 1;
 
 /** The registry model a new agent uses when the workspace has not chosen a default. */
@@ -184,6 +213,7 @@ export const AgentSpec = z
     name: z.string().trim().min(1).max(80),
     /** One line for people browsing agents; the model does not read it. */
     summary: z.string().trim().max(300).default(""),
+    appearance: AgentAppearance.optional(),
     /** The language the agent answers in; `auto` follows the user. */
     language: z.enum(["auto", "ar", "en"]).default("auto"),
     instructions: z.string().trim().min(20).max(40_000),

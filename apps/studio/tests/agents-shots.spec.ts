@@ -29,6 +29,7 @@ export const SPEC = {
   specVersion: 1,
   name: "مساعد مبيعات الكورسات",
   summary: "يرد على العملاء عن الكورسات الهندسية ويرشح الأنسب ويحوّل للمبيعات.",
+  appearance: { icon: "graduation-cap", color: "logic" },
   language: "auto",
   instructions:
     "أنت مساعد مبيعات لأكاديمية تدريب هندسي في مصر والسعودية.\n\n## دورك\nترد على أسئلة العملاء عن الكورسات (Revit, AutoCAD, ETABS) والأسعار والمواعيد، وتساعدهم يختاروا الكورس الأنسب.\n\n## القواعد\n- لا تذكر سعرًا أو موعدًا إلا من قاعدة المعرفة أو جدول الأسعار.\n- لو العميل عايز يسجل، استخدم أداة التسجيل بعد موافقة الفريق.",
@@ -287,6 +288,7 @@ async function mockAgents(page: Page, state: MockState, opts: { invalid?: boolea
                   botId: BOT,
                   name: SPEC.name,
                   summary: SPEC.summary,
+                  appearance: SPEC.appearance,
                   model: "gpt-6.1-terra",
                   knowledge: 1,
                   tools: 3,
@@ -298,6 +300,7 @@ async function mockAgents(page: Page, state: MockState, opts: { invalid?: boolea
                   botId: "bot_01m9es2j2qzp9vvvrfg07epa10",
                   name: "HR assistant · مساعد الموارد البشرية",
                   summary: "Answers leave, payroll and policy questions from the handbook.",
+                  appearance: { icon: "briefcase", color: "human" },
                   model: "claude-sonnet-5-5",
                   knowledge: 2,
                   tools: 0,

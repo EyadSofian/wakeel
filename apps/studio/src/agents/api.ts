@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AgentActivity,
+  AgentAppearance,
   AgentRunEvent,
   AgentSpec,
   type ApprovalDecision,
@@ -27,6 +28,7 @@ export const AgentListItem = z.object({
   botId: z.string(),
   name: z.string(),
   summary: z.string(),
+  appearance: AgentAppearance.nullable().default(null),
   model: z.string(),
   knowledge: z.number(),
   tools: z.number(),

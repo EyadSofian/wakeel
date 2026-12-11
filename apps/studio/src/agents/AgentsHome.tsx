@@ -9,7 +9,6 @@ import {
   PlugsConnected,
   Plus,
   Pulse,
-  Robot,
   SquaresFour,
 } from "@phosphor-icons/react";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -23,6 +22,7 @@ import { Menu, MenuItem } from "../shell/Menu";
 import { ProblemBanner } from "../shell/ProblemBanner";
 import { initials } from "../shell/Sidebar";
 import { type AgentListItem, useAgentActivity, useAgents, useRecentActivity } from "./api";
+import { AgentAvatar } from "./appearance";
 import { activityFor, ago, changeLabel, describeActivity, sparkPaths, type WeekStat, weekStat } from "./home-model";
 
 /**
@@ -30,16 +30,6 @@ import { activityFor, ago, changeLabel, describeActivity, sparkPaths, type WeekS
  * errors, with the change from the week before), the workspace's recent activity beside them, and
  * New agent. A list view shows the same agents as a table.
  */
-
-/** Avatar colours: an agent keeps the same one, picked from its id. */
-const AVATAR_TONES = [
-  "bg-cat-ai-subtle text-cat-ai",
-  "bg-cat-logic-subtle text-cat-logic",
-  "bg-cat-tool-subtle text-cat-tool",
-  "bg-cat-trigger-subtle text-cat-trigger",
-  "bg-cat-human-subtle text-cat-human",
-] as const;
-const toneOf = (id: string) => AVATAR_TONES[[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % AVATAR_TONES.length];
 
 const VIEW_KEY = "wakeel-studio-home-view";
 const viewListeners = new Set<() => void>();
@@ -127,9 +117,7 @@ function AgentCard({
     <article className="wk-agent-card group">
       <div className="flex items-start gap-5">
         <Link to="/w/$workspaceId/b/$botId" params={params} className="flex min-w-0 flex-1 items-start gap-5">
-          <span className={`wk-agent-card-avatar ${toneOf(agent.botId)}`} aria-hidden="true">
-            <Robot className="size-icon-lg" weight="duotone" />
-          </span>
+          <AgentAvatar appearance={agent.appearance} botId={agent.botId} />
           <span className="flex min-w-0 flex-col gap-1">
             <span dir="auto" className="truncate text-title font-semibold text-primary group-hover:text-accent-text">
               {agent.name}
@@ -429,9 +417,7 @@ export function AgentsHome({ workspaceId }: { workspaceId: string }) {
                             params={{ workspaceId, botId: a.botId }}
                             className="flex min-w-0 items-center gap-5"
                           >
-                            <span className={`wk-agent-card-avatar ${toneOf(a.botId)}`} aria-hidden="true">
-                              <Robot className="size-icon-lg" weight="duotone" />
-                            </span>
+                            <AgentAvatar appearance={a.appearance} botId={a.botId} />
                             <span dir="auto" className="truncate text-body font-medium text-primary">
                               {a.name}
                             </span>

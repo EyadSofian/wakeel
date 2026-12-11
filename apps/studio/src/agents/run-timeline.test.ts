@@ -1,6 +1,6 @@
 import type { AgentRunEvent } from "@wakeel/contracts";
 import { describe, expect, test } from "vitest";
-import { fmtMs, graphNodeOf, timeline } from "./run-timeline";
+import { fmtMs, graphNodeOf, liveStatus, timeline } from "./run-timeline";
 
 const at = (ms: number) => new Date(Date.parse("2026-12-10T10:00:00.000Z") + ms).toISOString();
 const tokens = { input: 900, cachedInput: 700, output: 40, reasoning: 0 };
@@ -96,4 +96,16 @@ describe("timeline", () => {
     expect(graphNodeOf(events[1] as AgentRunEvent, owner)).toBe("knowledge:courses");
     expect(graphNodeOf(events[8] as AgentRunEvent, owner)).toBeUndefined();
   });
+});
+
+test("liveStatus says what the agent does now, from the events so far", () => {
+  expect(liveStatus(events.slice(0, 1))).toBe("Starting");
+  expect(liveStatus(events.slice(0, 2))).toBe("Searched courses");
+  expect(liveStatus(events.slice(0, 3))).toBe("Thinking");
+  expect(liveStatus(events.slice(0, 4))).toBe("Writing");
+  expect(liveStatus(events.slice(0, 6))).toBe("Using course_prices");
+  expect(liveStatus(events.slice(0, 7))).toBe("Thinking");
+  expect(
+    liveStatus([{ type: "step_started", at: at(0), stepId: "advisor:1", agent: "advisor", model: "gpt-6.1-terra" }]),
+  ).toBe("advisor: Thinking");
 });
