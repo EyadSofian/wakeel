@@ -1471,6 +1471,28 @@ describe("knowledge search in committed turns", () => {
     const last = a.citations.next > b.citations.next ? a : b;
     expect(Object.keys(last.citations.sources)).toEqual(["c1", "c2", "c3"]);
   });
+  test("a workspace without a reranker still finds passages, from the fused order", async () => {
+    calls.length = 0;
+    const c = await knowledgeFixture();
+    // Every new workspace starts here: no reranker chosen (found live, 2026-12-11).
+    await db.withWorkspace(c.ws, (tx) => updateWorkspace(tx, { settings: {} }));
+    const records: { error?: string; reranked?: unknown[]; returned?: number }[] = [];
+    const knowledge = turnKnowledge(
+      { db, llm, now: () => 1000 },
+      { workspaceId: c.ws, botId: c.botId, mode: "emulator" },
+      (r) => records.push(r as never),
+    );
+    const resolved = await db.withWorkspace(c.ws, (tx) =>
+      tx.execute(sql`select id from knowledge_bases where bot_id=${c.botId}`),
+    );
+    const kbIds = resolved.rows.map((r) => String(r["id"]));
+    const { passages } = await knowledge.search({ query: "الاسترجاع", kbIds, topK: 1 });
+    expect(passages[0]?.text).toBe("يمكن الاسترجاع خلال ١٤ يومًا");
+    // Only the query was embedded; no rerank call was made and nothing is reported as a failure.
+    expect(calls).toHaveLength(1);
+    expect(records.at(-1)).toMatchObject({ returned: 1, reranked: [] });
+    expect(records.at(-1)?.error).toBeUndefined();
+  });
   test("an explicitly declared knowledge tool carries citations across autonomy iterations", async () => {
     const c = await knowledgeFixture("tool");
     const model = new FakeLlm()
