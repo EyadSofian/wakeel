@@ -69,6 +69,7 @@ const SOURCES = [
 for (const theme of ["light", "dark"] as const) {
   test(`Knowledge RTL document and trace in ${theme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+    await page.addInitScript((t) => localStorage.setItem("wakeel-studio-theme", t), theme);
     await page.setViewportSize({ width: theme === "light" ? 1440 : 1280, height: 900 });
     await mockApi(page, "rtl");
     let sourceAdded = false;

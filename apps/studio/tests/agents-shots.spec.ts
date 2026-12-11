@@ -560,6 +560,8 @@ for (const shot of SHOTS) {
         const name = `${state}-${theme}-${width}`;
         test(`${shot.screen} ${name}`, async ({ page }) => {
           await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+          // Light is the Studio's standard; a dark shot pins dark the way a person's choice does.
+          await page.addInitScript((t) => localStorage.setItem("wakeel-studio-theme", t), theme);
           await page.setViewportSize({ width, height });
           await mockAgents(page, state);
           await page.clock.setFixedTime(SHOT_TIME);

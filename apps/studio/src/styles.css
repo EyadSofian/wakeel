@@ -970,39 +970,127 @@
   padding-block-end: calc(var(--size-control-lg) + var(--space-8));
 }
 
-/* ADR-083 Sidebar: the open agent's face above its sections, and a lit marker on the active page. */
-.wk-nav-item {
-  position: relative;
+/*
+ * Sidebar (owner, 2026-12-11: "no consistent spacing, the sidebar inside and out is bad"). One
+ * system: a quiet grey column, every row the same height on the 4 px grid, groups with a label and
+ * the same gap, the workspace and the open agent as matching cards, and the active page as a white
+ * raised row with a turquoise icon. Collapsed, every row is the same square.
+ */
+.wk-sidebar {
+  background: var(--bg-subtle);
 }
-.wk-nav-item[data-status="active"] {
-  background: var(--accent-subtle);
+.wk-side__brand {
+  display: flex;
+  height: var(--size-topbar);
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-4);
+  padding-inline: var(--space-6);
 }
-.wk-nav-item[data-status="active"] svg {
+.wk-sidebar--collapsed .wk-side__brand {
+  justify-content: center;
+  padding-inline: 0;
+}
+.wk-side__switcher {
+  padding: 0 var(--space-5) var(--space-5);
+}
+.wk-side__nav {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  overflow-y: auto;
+  padding: 0 var(--space-5) var(--space-5);
+}
+.wk-side__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-top: var(--space-6);
+}
+.wk-side__label {
+  padding: 0 var(--space-5) var(--space-3);
+  color: var(--text-tertiary);
+  font-size: var(--font-size-micro);
+  font-weight: var(--type-weight-medium);
+}
+.wk-side__rule {
+  margin: 0 var(--space-4) var(--space-4);
+  border-top: var(--size-hairline) solid var(--border-hairline);
+}
+.wk-side__foot {
+  padding: var(--space-5);
+  border-top: var(--size-hairline) solid var(--border-hairline);
+}
+
+/* Rows. */
+.wk-sidebar .wk-nav-item {
+  height: calc(var(--size-control) + var(--space-2));
+  gap: var(--space-5);
+  padding-inline: var(--space-5);
+  border: var(--size-hairline) solid transparent;
+  border-radius: var(--radius-md);
+}
+.wk-sidebar .wk-nav-item:hover {
+  background: var(--bg-muted);
+}
+.wk-sidebar .wk-nav-item[data-status="active"] {
+  border-color: var(--border-hairline);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-node);
+  color: var(--text-primary);
+}
+.wk-sidebar .wk-nav-item[data-status="active"] svg {
   color: var(--accent-text);
 }
-.wk-nav-item[data-status="active"]::before {
-  position: absolute;
-  inset-block: var(--space-3);
-  inset-inline-start: calc(-1 * var(--space-4));
-  width: var(--space-1);
-  border-radius: var(--radius-full);
-  background: var(--accent);
-  content: "";
+.wk-nav-item--icon {
+  width: var(--size-control-lg);
+  height: var(--size-control-lg);
+  justify-content: center;
+  align-self: center;
+  padding-inline: 0;
 }
-.wk-sidebar-agent {
+.wk-sidebar .wk-nav-item.wk-nav-item--icon {
+  height: var(--size-control-lg);
+  padding-inline: 0;
+}
+
+/* The workspace and the open agent: matching cards. */
+.wk-side-card {
   display: flex;
   align-items: center;
   gap: var(--space-4);
-  margin-block: var(--space-6) var(--space-3);
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-3);
   border: var(--size-hairline) solid var(--border-hairline);
   border-radius: var(--radius-lg);
   background: var(--bg-surface);
+  text-align: start;
+  transition: border-color var(--duration-fast) var(--ease-out);
 }
-.wk-sidebar-agent.justify-center {
-  padding-inline: 0;
+button.wk-side-card:hover {
+  border-color: var(--border-strong);
+}
+.wk-side-card--static {
+  margin-bottom: var(--space-3);
+}
+.wk-side-card--icon {
+  justify-content: center;
+  padding: var(--space-2);
   border-color: transparent;
   background: transparent;
+}
+.wk-side-user {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3);
+  border-radius: var(--radius-lg);
+  text-align: start;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+.wk-side-user:hover {
+  background: var(--bg-muted);
 }
 .wk-sidebar-agent-tile {
   display: grid;
