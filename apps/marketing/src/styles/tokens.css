@@ -33,4 +33,12 @@
   --mk-control: 44px;
   --mk-control-large: 52px;
   --mk-hairline: 1px;
+
+  /* Home motion (owner, 2026-12-11): the hero's conversation entrance and the logo band's drift. */
+  --mk-msg-in: 0.45s;
+  --mk-msg-step: 1.1s;
+  --mk-msg-first: 0.3s;
+  --mk-drift: 38s;
+  --mk-drift-slow: 44s;
+  --mk-drift-slower: 50s;
 }

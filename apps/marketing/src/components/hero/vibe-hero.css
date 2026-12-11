@@ -306,7 +306,7 @@
   border-radius: 14px;
   font-size: 14px;
   line-height: 1.6;
-  animation: vh-msg 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation: vh-msg var(--mk-msg-in) cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
 
 .vh-msg p {
@@ -345,16 +345,16 @@
 }
 
 .vh-msg[data-step="0"] {
-  animation-delay: 0.3s;
+  animation-delay: var(--mk-msg-first);
 }
 .vh-msg[data-step="1"] {
-  animation-delay: 1.3s;
+  animation-delay: calc(var(--mk-msg-first) + var(--mk-msg-step));
 }
 .vh-msg[data-step="2"] {
-  animation-delay: 2.6s;
+  animation-delay: calc(var(--mk-msg-first) + 2 * var(--mk-msg-step));
 }
 .vh-msg[data-step="3"] {
-  animation-delay: 3.6s;
+  animation-delay: calc(var(--mk-msg-first) + 3 * var(--mk-msg-step));
 }
 
 @keyframes vh-msg {
