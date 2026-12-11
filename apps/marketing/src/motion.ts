@@ -34,3 +34,15 @@ export const tour = { interval: 6.5 } as const;
 
 /** Header menus and the mobile drawer. */
 export const menu = { open: 0.16, close: 0.12, hoverOpen: 0.08, hoverClose: 0.18 } as const;
+
+/**
+ * The price book (owner, 2026-12-11): a leaf turns like paper, slower and softer than a card flip;
+ * several leaves turned at once follow each other; the book slides to centre itself when it opens
+ * or closes. `swipe` is the pointer travel, in px, that counts as a page turn.
+ */
+export const book = {
+  turn: { type: "spring", duration: 0.9, bounce: 0.12 },
+  cascade: 0.12,
+  slide: { type: "spring", duration: 0.7, bounce: 0 },
+  swipe: 40,
+} as const;
