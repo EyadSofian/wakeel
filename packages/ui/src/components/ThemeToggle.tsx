@@ -1,6 +1,16 @@
-import { WakeelkIcon } from "@wakeel/ui";
 import { useEffect, useState } from "react";
+import { WakeelkIcon } from "./WakeelkIcon";
 
+/*
+ * Shared by the Studio and the Back Office.
+ *
+ * Both are served from one origin, so they must agree on where the choice is kept or a person who
+ * picks dark in one finds the other bright. They had a copy each for a while, which is two places
+ * to keep that agreement true; this is one.
+ *
+ * The key still says "studio" because it is the key already in people's browsers, and renaming it
+ * would silently reset everyone's theme.
+ */
 const STORAGE_KEY = "wakeel-studio-theme";
 type Theme = "light" | "dark";
 
@@ -16,7 +26,7 @@ export interface ThemeToggleLabels {
   toDark: string;
 }
 
-/** Uses the existing data-theme contract; the inline boot script applies a saved theme before paint. */
+/** Uses the data-theme contract; each app's boot script applies a saved theme before first paint. */
 export function ThemeToggle({
   labels,
   size = "default",

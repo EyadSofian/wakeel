@@ -81,10 +81,23 @@ export function navFor(l: Locale): readonly NavItem[] {
  */
 export const STUDIO_SIGN_IN = "https://wakeelk.org/sign-in";
 
+/**
+ * Take a demo: where a new visitor goes (ADR-078 §9).
+ *
+ * An absolute URL, like the sign-in link above, because this is a Studio route and not a page
+ * of this site. `localePath` leaves it alone, which matters: it would otherwise become
+ * `/ar/sign-up`, which Caddy forwards back to this site and which does not exist here.
+ *
+ * The screen it opens explains the 48-hour trial and signs people in with Google. It is not a
+ * checkout: no price is charged and no card is asked for, so this does not depend on C1 or on
+ * ADR-077, both of which still keep the *paid* CTAs on /contact.
+ */
+export const STUDIO_TAKE_A_DEMO = "https://wakeelk.org/sign-up";
+
 export function ctasFor(l: Locale) {
   const s = strings[l];
   return {
-    primary: { label: s.ctas.primary, href: localePath(l, "/contact/?topic=demo") },
+    primary: { label: s.ctas.primary, href: STUDIO_TAKE_A_DEMO },
     secondary: { label: s.ctas.secondary, href: localePath(l, "/platform/") },
     signIn: { label: s.ctas.signIn, href: STUDIO_SIGN_IN },
   } as const;

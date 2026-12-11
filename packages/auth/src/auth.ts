@@ -149,10 +149,34 @@ export interface AuthOptions {
    * address, a token or a link.
    */
   onEmailFailure?: (event: { flow: "password_reset" | "verification"; code: string; transport: string }) => void;
+  /**
+   * Who may create an account from the public site.
+   *
+   * "open" is the default and the product rule as revised on 2026-12-11: Take a Demo offers
+   * Google and an email and password, because requiring a Google account turns away anyone who
+   * has not got one. The safety is the verification behind it, not the narrowness of the door —
+   * an unconfirmed address cannot own a workspace or hold a trial.
+   *
+   * "google-only" closes the password path. It still refuses **registration** only: sign-in,
+   * reset, sessions, two-factor and the gate are untouched, so existing accounts keep working.
+   */
+  publicRegistration?: "open" | "google-only";
 }
 
-/** The providers this release supports. Apple is out of scope (ADR-066 revision, 2026-11-30). */
-export const SOCIAL_PROVIDERS = ["google", "github"] as const;
+/**
+ * The providers this release supports.
+ *
+ * Google only (ADR-078 §9). Apple was ruled out of scope in the ADR-066 revision of
+ * 2026-11-30, and GitHub was removed on 2026-12-10: its client secret had been exposed, it was
+ * never given credentials in production, and a second provider is a second thing to keep secure
+ * for no product gain.
+ *
+ * Removing it from this list is what makes its routes unreachable, because `isSocialProvider`
+ * gates them. It deliberately does **not** touch the `accounts` table: a row whose provider is
+ * github is left exactly where it is, so nobody loses an account or a workspace. Such a person
+ * signs in with their password, or links Google to the same verified address.
+ */
+export const SOCIAL_PROVIDERS = ["google"] as const;
 export type SocialProvider = (typeof SOCIAL_PROVIDERS)[number];
 
 export interface SocialProviderCredentials {
@@ -453,6 +477,11 @@ export function createAuthService(options: AuthOptions): AuthService {
 
   return {
     async signUp(input, ctx) {
+      // Before anything is validated or written: a closed door is not a field error, and the
+      // caller must not learn from it whether the address was already taken.
+      if ((options.publicRegistration ?? "open") === "google-only") {
+        throw new AppError("registration_closed");
+      }
       try {
         const { headers } = await auth.api.signUpEmail({
           body: { name: input.name, email: input.email, password: input.password },

@@ -1,0 +1,152 @@
+@import "tailwindcss";
+@import "@wakeel/ui/theme.css";
+@import "@wakeel/ui/fonts.css";
+@import "@wakeel/ui/effects.css";
+@import "@wakeel/ui/dashboard.css";
+@import "@wakeel/ui/dropdown.css";
+
+/*
+ * Two layout values this application needs and the design system does not define, declared here
+ * as tokens rather than written into a rule. The sidebar width is the widest module name plus its
+ * icon and padding; the tile minimum is the narrowest a figure and its label stay readable at.
+ */
+@theme {
+  --bo-sidebar-width: 15rem;
+  --bo-tile-min: 12rem;
+}
+
+/* Tailwind scans these for class names; the shared UI package lives outside this folder. */
+@source "../../../packages/ui/src";
+
+/*
+ * The shell: a fixed sidebar and a scrolling main column.
+ *
+ * Logical properties throughout (`inline-start`, `padding-inline`), so Arabic puts the sidebar on
+ * the right without a second stylesheet. Every value is a token.
+ */
+.bo-shell {
+  display: grid;
+  grid-template-columns: var(--bo-sidebar-width) minmax(0, 1fr);
+  min-height: 100vh;
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+}
+
+.bo-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  padding: var(--space-6);
+  border-inline-end: var(--size-hairline) solid var(--border-hairline);
+  background: var(--bg-surface);
+}
+
+.bo-nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.bo-nav-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-size: var(--font-size-body);
+  text-align: start;
+  transition: background-color var(--duration-instant) var(--ease-out);
+}
+
+.bo-nav-link:hover {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+
+.bo-nav-link[aria-current="page"] {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-weight: var(--font-weight-medium);
+}
+
+/* A module the signed-in administrator has no permission for is shown as unavailable, not hidden:
+   knowing the platform has an Audit Logs screen is not a secret, and a silently shorter menu makes
+   two administrators describing the same product to each other confusing. */
+.bo-nav-link[aria-disabled="true"] {
+  color: var(--text-tertiary);
+  cursor: not-allowed;
+}
+
+.bo-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  padding: var(--space-8);
+  min-width: 0;
+}
+
+.bo-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.bo-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--bo-tile-min), 1fr));
+  gap: var(--space-4);
+}
+
+.bo-tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-5);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+}
+
+.bo-tile-figure {
+  font-size: var(--font-size-display);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.bo-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.bo-pager {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* Numbers and dates line up in a column when they are tabular, and a table of money that does not
+   line up is harder to read than one that does. */
+.bo-num {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 900px) {
+  .bo-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bo-sidebar {
+    border-inline-end: none;
+    border-block-end: var(--size-hairline) solid var(--border-hairline);
+  }
+  .bo-nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .bo-main {
+    padding: var(--space-5);
+  }
+}

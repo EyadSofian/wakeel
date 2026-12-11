@@ -31,7 +31,14 @@ export default defineConfig({
     },
     {
       // EGRESS_URL set here wins over the .env file: the api's test event goes to the stand-in.
-      command: `EGRESS_URL=http://127.0.0.1:4498 PORT=${API_PORT} node --import tsx --env-file=../../.env ../api/src/main.ts`,
+      /*
+       * PUBLIC_REGISTRATION=open, because the public site now signs people up with Google only
+       * (ADR-078 §9) and a browser cannot complete a real Google round trip unattended. The
+       * suite creates its fixtures through the sign-up API instead, which is the same thing
+       * every existing customer's account came from. The Take a Demo screen itself is checked
+       * for what it shows, not by registering through it.
+       */
+      command: `EGRESS_URL=http://127.0.0.1:4498 PUBLIC_REGISTRATION=open PORT=${API_PORT} node --import tsx --env-file=../../.env ../api/src/main.ts`,
       url: `http://127.0.0.1:${API_PORT}/health/live`,
       reuseExistingServer: true,
       timeout: 60_000,
