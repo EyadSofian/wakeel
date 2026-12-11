@@ -1,0 +1,160 @@
+/*
+ * ADR-082: glow and glass, in Wakeelk's colours (neutral surfaces, turquoise light). Light marks
+ * what is active right now — the step being processed, the field being filled, the agent answering
+ * — and stops when it is done. Glass is for surfaces that float. Text never moves or blurs.
+ * Every value is a token; deleting this file and its import removes the whole layer.
+ */
+
+@property --wk-glow-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+/* A soft turquoise halo behind a hero area. Static, under the content. */
+.wk-halo-backdrop {
+  position: relative;
+  isolation: isolate;
+}
+.wk-halo-backdrop::before {
+  position: absolute;
+  z-index: -1;
+  inset: calc(-1 * var(--space-12)) 10% auto;
+  height: 70%;
+  background: radial-gradient(ellipse at 50% 0%, var(--glow-soft), transparent 70%);
+  content: "";
+  pointer-events: none;
+}
+
+/* A panel with a glass edge: a lit top line and a thin border. */
+.wk-glass-panel {
+  position: relative;
+  border: var(--size-hairline) solid var(--glass-edge);
+  background: var(--glass-panel);
+  box-shadow:
+    inset 0 1px 0 var(--glass-edge),
+    var(--shadow-pop);
+  -webkit-backdrop-filter: blur(var(--glass-blur-panel)) saturate(1.4);
+  backdrop-filter: blur(var(--glass-blur-panel)) saturate(1.4);
+}
+
+/* Something that has the focus or the attention: a turquoise glow around it. */
+.wk-glow {
+  box-shadow: var(--glow-shadow);
+  transition: box-shadow var(--duration-slow) var(--ease-out);
+}
+.wk-glow-strong {
+  box-shadow: var(--glow-shadow-strong);
+}
+.wk-glow-focus {
+  transition:
+    box-shadow var(--duration-slow) var(--ease-out),
+    border-color var(--duration-slow) var(--ease-out);
+}
+.wk-glow-focus:focus-within {
+  border-color: var(--accent-border);
+  box-shadow: var(--glow-shadow);
+}
+
+/* Work in progress: a light that keeps travelling around the border until the work is done. */
+.wk-processing {
+  position: relative;
+}
+.wk-processing::after {
+  position: absolute;
+  inset: calc(-1 * var(--size-hairline));
+  padding: var(--size-focus-ring);
+  border-radius: inherit;
+  background: conic-gradient(
+    from var(--wk-glow-angle),
+    transparent 0turn,
+    transparent 0.62turn,
+    var(--glow-accent) 0.82turn,
+    var(--accent) 0.9turn,
+    transparent 1turn
+  );
+  mask:
+    linear-gradient(black 0 0) content-box,
+    linear-gradient(black 0 0);
+  mask-composite: exclude;
+  content: "";
+  pointer-events: none;
+  animation: wk-glow-orbit var(--sweep-loop) linear infinite;
+}
+@keyframes wk-glow-orbit {
+  to {
+    --wk-glow-angle: 360deg;
+  }
+}
+/* Done: one short green flash, then the border rests. */
+.wk-processed {
+  animation: wk-processed var(--duration-slower) var(--ease-out) 1 both;
+}
+@keyframes wk-processed {
+  from {
+    box-shadow: 0 0 0 var(--size-focus-ring) var(--glow-success);
+  }
+}
+
+/* A scanning line across an illustration (parsing, reading). */
+.wk-scan {
+  position: relative;
+  overflow: hidden;
+}
+.wk-scan::after {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 28%;
+  background: linear-gradient(to bottom, transparent, var(--glow-soft), transparent);
+  content: "";
+  animation: wk-scan var(--scan-loop) var(--ease-out) infinite;
+}
+@keyframes wk-scan {
+  from {
+    translate: 0 -100%;
+  }
+  to {
+    translate: 0 400%;
+  }
+}
+
+/* A slow float for decorative illustrations. */
+.wk-float {
+  animation: wk-float var(--float-loop) ease-in-out infinite alternate;
+}
+@keyframes wk-float {
+  to {
+    translate: 0 calc(-1 * var(--space-3));
+  }
+}
+
+/* A dot that breathes (a node that is being written). */
+.wk-breathe {
+  animation: wk-breathe var(--scan-loop) ease-in-out infinite alternate;
+}
+@keyframes wk-breathe {
+  from {
+    opacity: 0.35;
+    scale: 0.8;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wk-processing::after,
+  .wk-scan::after,
+  .wk-float,
+  .wk-breathe {
+    animation: none;
+  }
+  .wk-processing::after {
+    --wk-glow-angle: 300deg;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .wk-glass-panel {
+    background: var(--bg-surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
