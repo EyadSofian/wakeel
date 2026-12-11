@@ -9,6 +9,7 @@ import {
 } from "@wakeel/contracts";
 import {
   addMember,
+  assertWithinPlan,
   createInvitation,
   getInvitation,
   getWorkspace,
@@ -60,6 +61,7 @@ export async function invitationRoutes(app: FastifyInstance, deps: StudioDeps): 
       if (members.some((m) => m.email.toLowerCase() === body.email.toLowerCase())) {
         throw new AppError("unique_violation", { column: "email" });
       }
+      await assertWithinPlan(tx, "members", 1, now);
       const created = await createInvitation(tx, {
         email: body.email,
         role: body.role,
