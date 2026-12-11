@@ -50,3 +50,7 @@ MARKETING_SAMPLE_NAMES=1 pnpm exec playwright test --project=shots -g "(canvas d
 ```
 
 Then `sips -Z 1920 -s format jpeg -s formatOptions 82` into `apps/marketing/public/product/`. The evaluations screen's fixture is nearly empty, so it is not shown.
+
+### Studio v2 screens (2026-12-11)
+
+`vibe-create.jpg`, `knowledge-stages.jpg`, `test-run.jpg` and `build-graph.jpg` are the Studio's own screenshot baselines (`apps/studio/tests/__baselines__/agent-create-default-light-1440.png`, `knowledge-sources-light.png`, `agent-test-default-light-1440.png`, `agent-build-default-light-1440.png`), cropped to the screen's content so no workspace or person name shows, and saved as JPEG at quality 86. The knowledge fixture uses a fictional store (`shop.example`). No customer names, logos or numbers appear (owner, 2026-12-11).

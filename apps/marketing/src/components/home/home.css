@@ -978,3 +978,119 @@
   width: 40px;
   height: 40px;
 }
+
+/* 01 · 02 · 03 (owner, 2026-12-11): each step beside a real screen of the Studio, alternating sides. */
+.mk-howto {
+  display: grid;
+  gap: var(--mk-section-tight);
+  margin-top: var(--space-11);
+}
+
+.mk-howto__item {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  align-items: center;
+  gap: var(--space-11);
+}
+
+/* Even steps put the screen first and keep it in the wide column. */
+.mk-howto__item:nth-child(even) {
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+}
+
+.mk-howto__item:nth-child(even) .mk-howto__copy {
+  order: 2;
+}
+
+.mk-howto__copy {
+  display: grid;
+  gap: var(--space-5);
+  max-width: 440px;
+}
+
+.mk-howto__n {
+  color: var(--accent-text);
+  font-size: var(--mk-display-3);
+  font-weight: var(--type-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Three cards with a number each. */
+.mk-cards3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-7);
+  margin-top: var(--space-10);
+}
+
+.mk-cards3__card {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+  padding: var(--space-8);
+  border: var(--mk-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-xl);
+  background: var(--bg-surface);
+}
+
+.mk-cards3__n {
+  color: var(--accent-text);
+  font-size: var(--mk-text-small);
+  font-weight: var(--type-weight-semibold);
+}
+
+/* Control and security: four solid cards on the dark band. */
+.mk-control-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-6);
+  margin-top: var(--space-10);
+}
+
+.mk-control-grid__card {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-9);
+  border: var(--mk-hairline) solid var(--neutral-800);
+  border-radius: var(--radius-xl);
+  background: var(--neutral-900);
+}
+
+.mk-control-grid__card p {
+  color: var(--neutral-300);
+}
+
+/* Agencies: one bordered band, copy beside the points. */
+.mk-agency {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-11);
+  padding: var(--space-11);
+  border: var(--mk-hairline) solid var(--border-hairline);
+  border-radius: 28px;
+  background: var(--bg-surface);
+  box-shadow: inset 0 4px 0 var(--accent);
+}
+
+@media (max-width: 1023px) {
+  .mk-howto__item,
+  .mk-howto__item:nth-child(even),
+  .mk-agency {
+    grid-template-columns: 1fr;
+    gap: var(--space-8);
+  }
+
+  .mk-howto__item:nth-child(even) .mk-howto__copy {
+    order: 0;
+  }
+
+  .mk-cards3,
+  .mk-control-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .mk-agency {
+    padding: var(--space-9) var(--space-7);
+  }
+}

@@ -36,7 +36,7 @@ const source = (over: Record<string, unknown>) => ({
 const SOURCES = [
   source({
     id: "src_01m7a256m0a13warwhczsjhx9c",
-    label: "https://engosoft.example/",
+    label: "https://shop.example/",
     kind: "crawl",
     documents: 144,
     ready: 120,
@@ -152,7 +152,7 @@ for (const theme of ["light", "dark"] as const) {
     await expect(page).toHaveScreenshot(`knowledge-empty-${theme}.png`);
     sourceAdded = true;
     await page.reload();
-    const site = page.getByRole("article", { name: "https://engosoft.example/" });
+    const site = page.getByRole("article", { name: "https://shop.example/" });
     await expect(site.getByText("120 of 144 documents ready")).toBeVisible();
     await expect(site.getByRole("listitem").filter({ hasText: "Embedding" })).toHaveAttribute("aria-current", "step");
     const partial = page.getByRole("article", { name: "https://docs.example/" });

@@ -3,7 +3,19 @@
  * harness and mock API, with the workspace renamed to a synthetic one; never drawn or generated. A shot whose
  * file is missing renders nothing, never a stand-in.
  */
-export type ProductShotId = "canvas" | "agent" | "trace" | "deliveries" | "evals" | "models" | "rtl" | "versions";
+export type ProductShotId =
+  | "canvas"
+  | "agent"
+  | "trace"
+  | "deliveries"
+  | "evals"
+  | "models"
+  | "rtl"
+  | "versions"
+  | "vibe-create"
+  | "knowledge-stages"
+  | "test-run"
+  | "build-graph";
 
 export interface ProductShot {
   id: ProductShotId;
@@ -15,6 +27,39 @@ export interface ProductShot {
 }
 
 export const productShots: Record<ProductShotId, ProductShot> = {
+  // Studio v2 (2026-12-11), cropped to the screen's content from the Studio's own screenshot tests.
+  "vibe-create": {
+    id: "vibe-create",
+    file: "/product/vibe-create.jpg",
+    width: 1192,
+    height: 836,
+    alt: "The new-agent screen: a website field, a drop zone for documents and an optional description.",
+    caption: "Creating an agent from a website and documents. Sample data.",
+  },
+  "knowledge-stages": {
+    id: "knowledge-stages",
+    file: "/product/knowledge-stages.jpg",
+    width: 1376,
+    height: 836,
+    alt: "The knowledge screen: a website being read with its stages, a source with some pages that could not be read and why, and the upload queue.",
+    caption: "Knowledge being read, stage by stage. Sample data.",
+  },
+  "test-run": {
+    id: "test-run",
+    file: "/product/test-run.jpg",
+    width: 1376,
+    height: 836,
+    alt: "The test chat answering an Arabic question, with the agent's graph and each step of the run: a knowledge search, two model calls and a tool call, with their durations.",
+    caption: "Testing the draft and seeing every step. Sample data.",
+  },
+  "build-graph": {
+    id: "build-graph",
+    file: "/product/build-graph.jpg",
+    width: 1376,
+    height: 836,
+    alt: "The agent builder: the outline, the agent drawn as a graph with its specialist, tools and knowledge, and the inspector.",
+    caption: "The agent, its specialist, tools and knowledge. Sample data.",
+  },
   canvas: {
     id: "canvas",
     file: "/product/canvas.jpg",
@@ -87,6 +132,10 @@ export const productShots: Record<ProductShotId, ProductShot> = {
  * left out rather than staged.
  */
 export const capturedShots: readonly ProductShotId[] = [
+  "vibe-create",
+  "knowledge-stages",
+  "test-run",
+  "build-graph",
   "canvas",
   "agent",
   "trace",
