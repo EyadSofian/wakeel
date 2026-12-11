@@ -217,15 +217,19 @@ export const oauthEnv = defineEnv({
   /**
    * Who may create an account from the public site (ADR-078 §9).
    *
-   * Defaults to "google-only", which is the product rule: Take a Demo signs in with Google.
-   * It closes registration only — password sign-in, reset, sessions and two-factor keep
-   * working for every account that already exists. Set "open" only to reopen the password
-   * path deliberately, for example during a migration.
+   * Defaults to "open": Take a Demo offers Google **and** an email and password, because
+   * requiring a Google account turns away anyone who does not have one (owner's decision,
+   * 2026-12-11, revising ADR-078 §9).
+   *
+   * What makes it safe is not the door being narrow but what is behind it: the address must be
+   * confirmed before the account can own a workspace or start a trial, the link is single use,
+   * resends are capped, and the trial ledger is keyed on a hash of the address as well as the
+   * user id. Set "google-only" to close the password path again.
    */
   publicRegistration: {
     env: "PUBLIC_REGISTRATION",
-    schema: z.enum(["open", "google-only"]).default("google-only"),
-    description: "Whether the public site may create password accounts. Defaults to google-only.",
+    schema: z.enum(["open", "google-only"]).default("open"),
+    description: "Whether the public site may create password accounts. Defaults to open.",
   },
 });
 

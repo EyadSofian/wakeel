@@ -152,12 +152,13 @@ export interface AuthOptions {
   /**
    * Who may create an account from the public site.
    *
-   * "google-only" is the product rule (ADR-078 §9): a new public account comes from Google. It
-   * closes **registration** only. Password sign-in, password reset, sessions, two-factor and the
-   * email-verification gate are untouched, so every account that already exists keeps working.
+   * "open" is the default and the product rule as revised on 2026-12-11: Take a Demo offers
+   * Google and an email and password, because requiring a Google account turns away anyone who
+   * has not got one. The safety is the verification behind it, not the narrowness of the door —
+   * an unconfirmed address cannot own a workspace or hold a trial.
    *
-   * "open" exists because most test suites sign up only to get a session, and because a
-   * deployment may legitimately want the password path during a migration.
+   * "google-only" closes the password path. It still refuses **registration** only: sign-in,
+   * reset, sessions, two-factor and the gate are untouched, so existing accounts keep working.
    */
   publicRegistration?: "open" | "google-only";
 }
@@ -478,7 +479,7 @@ export function createAuthService(options: AuthOptions): AuthService {
     async signUp(input, ctx) {
       // Before anything is validated or written: a closed door is not a field error, and the
       // caller must not learn from it whether the address was already taken.
-      if ((options.publicRegistration ?? "google-only") === "google-only") {
+      if ((options.publicRegistration ?? "open") === "google-only") {
         throw new AppError("registration_closed");
       }
       try {

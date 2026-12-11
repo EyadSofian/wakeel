@@ -14,6 +14,8 @@ export const ar: Record<MessageKey, string> = {
   "app.signedInAs": "مسجّل الدخول باسم {email}",
   "app.role": "الدور: {role}",
   "app.openStudio": "فتح الاستوديو",
+  "app.themeLight": "التبديل إلى المظهر الفاتح",
+  "app.themeDark": "التبديل إلى المظهر الداكن",
   "app.theme": "المظهر",
   "app.language": "اللغة",
 

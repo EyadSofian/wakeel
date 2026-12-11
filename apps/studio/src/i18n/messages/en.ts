@@ -12,6 +12,7 @@ export const en = {
   "brand.nameAr": "وكيلك",
 
   // Left panel.
+  "auth.home.label": "Wakeelk home",
   "auth.hero.prompt1": "How do I build an agent for my team?",
   "auth.hero.prompt2": "Answer customers in Arabic and English.",
   "auth.hero.prompt3": "Connect this to our knowledge base.",
@@ -51,6 +52,10 @@ export const en = {
     "Sign in with Google and your workspace opens straight away. Nothing is charged, and we do not ask for a card.",
   "auth.demo.noProvider": "Google sign-in is not set up on this deployment",
   "auth.demo.noProviderFix": "Nobody can start a demo until it is. Sign in below if you already have an account.",
+  "auth.demo.or": "or",
+  "auth.demo.submit": "Start my free trial",
+  "auth.demo.verifyNote":
+    "We send a link to confirm your address. Open it to finish setting up and start your 48 hours.",
   "auth.demo.pointDuration": "Your trial runs for 48 hours from the moment you start it.",
   "auth.demo.pointNoCard": "No card, no invoice, and nothing renews.",
   "auth.demo.pointKeep": "When it ends, your work stays. Talk to us to carry on.",

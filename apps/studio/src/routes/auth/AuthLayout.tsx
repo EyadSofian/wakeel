@@ -1,7 +1,7 @@
 import { BRAND } from "@wakeel/config/brand";
+import { ThemeToggle } from "@wakeel/ui";
 import type { ReactNode } from "react";
 import { useT } from "../../i18n";
-import { ThemeToggle } from "../../shell/ThemeToggle";
 import { HeroPrompt } from "./HeroPrompt";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 
@@ -27,16 +27,25 @@ export function AuthLayout({ heading, subtitle, children }: AuthLayoutProps) {
             controls are the same height, borderless and visually equal weight (V4).
           */}
           <div className="wk-auth-form-top">
-            <img
-              src={BRAND.logo.markSmall}
-              srcSet={`${BRAND.logo.markSmall} 160w, ${BRAND.logo.markSmall2x} 320w`}
-              sizes="64px"
-              width={160}
-              height={96}
-              alt=""
-              className="wk-auth-card-mark"
-              decoding="async"
-            />
+            {/*
+              The way home on a phone.
+
+              The brand panel carries that link on a wide screen, and it is display:none below
+              900px -- so without this a phone had no way back to the public site at all. Same
+              destination, same silence on hover: a logo, not a decorated link.
+            */}
+            <a className="wk-auth-home" href={`https://${BRAND.domain}/`} aria-label={t("auth.home.label")}>
+              <img
+                src={BRAND.logo.markSmall}
+                srcSet={`${BRAND.logo.markSmall} 160w, ${BRAND.logo.markSmall2x} 320w`}
+                sizes="64px"
+                width={160}
+                height={96}
+                alt=""
+                className="wk-auth-card-mark"
+                decoding="async"
+              />
+            </a>
             <div className="wk-auth-form-controls">
               <LanguageSwitcher label={t("auth.language.label")} />
               <ThemeToggle

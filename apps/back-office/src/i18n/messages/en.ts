@@ -10,6 +10,8 @@ export const en = {
   "app.signedInAs": "Signed in as {email}",
   "app.role": "Role: {role}",
   "app.openStudio": "Open Studio",
+  "app.themeLight": "Switch to the light theme",
+  "app.themeDark": "Switch to the dark theme",
   "app.theme": "Theme",
   "app.language": "Language",
 

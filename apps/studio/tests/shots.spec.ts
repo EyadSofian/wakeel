@@ -48,7 +48,12 @@ const MOCK_STATES: readonly MockState[] = ["default", "empty", "loading", "error
 
 /** Screen states that only change what is on screen use the default data. */
 const mockStateFor = (screen: Screen, state: ScreenState): MockState => {
-  if (screen.id === "sign-in") return "signed-out";
+  /*
+   * The screens you are on *because* you have no session. Mocking one in makes the page redirect
+   * to the product and the shot captures the wrong screen entirely -- which is what happened to
+   * sign-up the moment it was added here, because only sign-in was named.
+   */
+  if (screen.id === "sign-in" || screen.id === "sign-up") return "signed-out";
   // The emulator's states are its own; the canvas behind it always loads.
   if (screen.id === "emulator") return "default";
   if (state === "empty" && screen.id === "canvas") return "default";
@@ -481,7 +486,10 @@ async function prepare(page: Page, screen: Screen, state: ScreenState): Promise<
   if (state === "focus") {
     // Keyboard focus on the first control, to review the focus ring (checklist 18). Wait for the
     // page's first control, so the Tab is not spent before the page can take focus.
-    await page.locator("button, a[href], input").first().waitFor();
+    // Visible, not merely present. The brand panel is display:none on a phone, so its home link
+    // is the first match in the DOM and never appears — the wait timed out on a page that was
+    // perfectly fine. A hidden element is not the control the next Tab will reach either.
+    await page.locator("button:visible, a[href]:visible, input:visible").first().waitFor();
     await page.keyboard.press("Tab");
     await expect(page.locator(":focus-visible")).toHaveCount(1);
   }
@@ -503,6 +511,25 @@ for (const screen of selectedScreens()) {
               emulatorScenario(state),
             );
             if (screen.id === "evals") await mockEvalReview(page, mockStateFor(screen, state));
+          }
+          /*
+           * The rtl state means Arabic, and on most screens that was only the mock data: the
+           * interface stayed in English, so an Arabic shot of a screen with no Arabic content — the
+           * auth screens, for one — was identical to its default and reviewed nothing. Setting the
+           * locale the application actually reads, before the first paint, makes the whole screen
+           * mirror: direction, type, the language switcher's own state.
+           *
+           * Arabic is a gate (CLAUDE.md §11), and a gate nobody can see through is not one.
+           */
+          if (state === "rtl") {
+            await page.addInitScript(() => {
+              try {
+                localStorage.setItem("wakeel-studio-locale", "ar");
+              } catch {
+                // Storage disabled in this context: the shot falls back to English and the
+                // reviewer sees that it did, which is better than a silent half-mirrored page.
+              }
+            });
           }
           // Relative dates ("3 days ago") follow the clock; a fixed one keeps shots the same every day.
           await page.clock.setFixedTime(SHOT_TIME);

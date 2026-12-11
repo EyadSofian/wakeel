@@ -1,12 +1,11 @@
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import type { AdminPermission } from "@wakeel/contracts";
-import { Button } from "@wakeel/ui";
+import { Button, ThemeToggle } from "@wakeel/ui";
 import { isCode } from "../api/client";
 import { useMe } from "../api/queries";
 import { type MessageKey, useLocale, useT } from "../i18n";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { ErrorState, Loading } from "./States";
-import { ThemeToggle } from "./ThemeToggle";
 
 /**
  * The Back Office shell: the gate, the sidebar, and the signed-in administrator.
@@ -143,7 +142,8 @@ export function Shell() {
         </nav>
 
         <div className="mt-auto flex flex-col gap-3">
-          <ThemeToggle />
+          {/* The shared control: one theme contract and one storage key across both applications. */}
+          <ThemeToggle labels={{ toLight: t("app.themeLight"), toDark: t("app.themeDark") }} />
           <LanguageSwitcher />
           <a className="bo-nav-link" href="/" dir="auto">
             {t("app.openStudio")}

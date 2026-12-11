@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { Banner, Button, Field, Input, PasswordInput } from "@wakeel/ui";
 import { type FormEvent, useState } from "react";
 import { fieldErrors } from "../../api/client";
-import { useProviders, useSignIn } from "../../api/queries";
+import { useProviders, useSignIn, useSignUp } from "../../api/queries";
 import type { MessageKey } from "../../i18n";
 import { useT } from "../../i18n";
 import type { AuthNotice } from "../../router";
@@ -11,7 +11,7 @@ import { AuthLayout } from "./AuthLayout";
 import { useAfterAuth, useRedirectIfSignedIn } from "./redirect";
 import { SocialProviders } from "./SocialProviders";
 import { TwoFactorChallenge } from "./TwoFactorChallenge";
-import { type AuthField, type FieldProblems, validateSignIn } from "./validation";
+import { type AuthField, type FieldProblems, validateSignIn, validateSignUp } from "./validation";
 
 const linkClass = "text-body font-medium text-accent-text hover:underline";
 
@@ -165,46 +165,145 @@ export function SignIn({ redirect, notice }: { redirect?: string; notice?: AuthN
  */
 export function SignUp({ redirect }: { redirect?: string }) {
   const t = useT();
+  const signUp = useSignUp();
+  const after = useAfterAuth();
   /*
    * Already signed in: leave.
    *
-   * This was dropped when the password form became Take a Demo, which made Back after signing in
-   * land on this screen and stay there — the one place in the product a signed-in person could get
-   * stuck outside it. The mirror of RequireSession, and the same guard /sign-in has.
+   * This was dropped once when the password form became Take a Demo, and Back after signing in
+   * landed here and stayed — the one place in the product a signed-in person could get stuck
+   * outside it. The mirror of RequireSession, and the same guard /sign-in has.
    */
   const leaving = useRedirectIfSignedIn(redirect);
-  /*
-   * Whether there is anything to offer.
-   *
-   * With no provider configured, SocialProviders correctly renders nothing — a disabled button
-   * would claim a provider exists that cannot work. But on this screen that left the whole page
-   * with no action at all: the 48 hours were explained and there was no way to take them. A
-   * deployment with no Google credentials is a real state, and saying so is better than a page
-   * that looks finished and does nothing.
-   */
   const providers = useProviders();
   const hasProvider = (providers.data ?? []).length > 0;
+
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const { errorFor, setLocal, clear } = useFieldErrors(signUp.error);
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const problems = validateSignUp({ name, email, password, confirm });
+    setLocal(problems);
+    if (Object.keys(problems).length > 0) return;
+    // The confirmation is a local check only; SignUpRequest is a strict object and the second copy
+    // of the password has no reason to cross the network.
+    signUp.mutate({ name: name.trim(), email: email.trim(), password }, { onSuccess: () => after(redirect) });
+  };
 
   if (leaving) return null;
 
   return (
     <AuthLayout heading={t("auth.demo.heading")} subtitle={t("auth.demo.subtitle")}>
       <div className="flex flex-col gap-6">
-        <p className="text-body text-secondary" dir="auto">
-          {t("auth.demo.body")}
-        </p>
+        {/*
+          What they are getting, before anything is asked for. A free trial whose length is not
+          stated until after you have handed over an address is the kind of thing people are right
+          to distrust.
+        */}
         <ul className="flex flex-col gap-3 text-body text-secondary" dir="auto">
           <li>{t("auth.demo.pointDuration")}</li>
           <li>{t("auth.demo.pointNoCard")}</li>
           <li>{t("auth.demo.pointKeep")}</li>
         </ul>
+
+        {/*
+          Google first, because it is one press and it arrives already confirmed. The form below is
+          for everyone who has not got a Google account — requiring one turns those people away,
+          and the verification behind the form is what makes opening it safe.
+        */}
+        {hasProvider ? <SocialProviders /> : null}
+
         {hasProvider ? (
-          <SocialProviders />
-        ) : providers.isPending ? null : (
-          <Banner tone="warning" title={t("auth.demo.noProvider")}>
-            {t("auth.demo.noProviderFix")}
-          </Banner>
-        )}
+          <p className="wk-auth-divider">
+            <span>{t("auth.demo.or")}</span>
+          </p>
+        ) : null}
+
+        <form className="flex flex-col gap-6" onSubmit={submit} noValidate>
+          {signUp.isError && Object.keys(fieldErrors(signUp.error)).length === 0 ? (
+            <ProblemBanner error={signUp.error} />
+          ) : null}
+          <Field label={t("auth.signUp.name")} error={errorFor("name")}>
+            {(p) => (
+              <Input
+                {...p}
+                size="large"
+                dir="auto"
+                autoComplete="name"
+                required
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  clear("name");
+                }}
+              />
+            )}
+          </Field>
+          <Field label={t("auth.signUp.email")} error={errorFor("email")}>
+            {(p) => (
+              <Input
+                {...p}
+                size="large"
+                type="email"
+                autoComplete="email"
+                required
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  clear("email");
+                }}
+              />
+            )}
+          </Field>
+          <Field label={t("auth.signUp.password")} help={t("auth.signUp.passwordHelp")} error={errorFor("password")}>
+            {(p) => (
+              <PasswordInput
+                {...p}
+                size="large"
+                autoComplete="new-password"
+                required
+                showLabel={t("auth.password.show")}
+                hideLabel={t("auth.password.hide")}
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  clear("password");
+                  clear("confirm");
+                }}
+              />
+            )}
+          </Field>
+          <Field label={t("auth.signUp.confirm")} help={t("auth.signUp.confirmHelp")} error={errorFor("confirm")}>
+            {(p) => (
+              <PasswordInput
+                {...p}
+                size="large"
+                autoComplete="new-password"
+                required
+                showLabel={t("auth.password.show")}
+                hideLabel={t("auth.password.hide")}
+                value={confirm}
+                onChange={(e) => {
+                  setConfirm(e.target.value);
+                  clear("confirm");
+                }}
+              />
+            )}
+          </Field>
+          <Button type="submit" variant="primary" size="large" className="wk-auth-cta" disabled={signUp.isPending}>
+            {signUp.isPending ? t("auth.signUp.pending") : t("auth.demo.submit")}
+          </Button>
+        </form>
+
+        {/* Said once, at the point of handing the address over, rather than in a banner above. */}
+        <p className="text-micro text-secondary" dir="auto">
+          {t("auth.demo.verifyNote")}
+        </p>
+
         <p className="text-body text-secondary">
           {t("auth.signUp.haveAccountQuestion")}{" "}
           <Link to="/sign-in" search={redirect === undefined ? {} : { redirect }} className={linkClass}>

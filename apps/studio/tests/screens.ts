@@ -143,14 +143,38 @@ const DESKTOP: [number, number][] = [
   [1280, 720],
 ];
 
+/*
+ * The two screens a visitor meets before they have an account, where a phone is not an edge case.
+ * 390x844 is the common small viewport; the auth shell drops its brand panel below 900px, so this
+ * is the layout most sign-ins actually happen in.
+ */
+const AUTH_SIZES: [number, number][] = [
+  [1440, 900],
+  [1280, 720],
+  [390, 844],
+];
+
 // Phase 1 screens (task 1.7). Each has its empty, loading, error and RTL states (CLAUDE.md §9).
 const WS = "ws_01m7a256m0a13warwhczsjhx9g";
 SCREENS.push(
   {
     id: "sign-in",
     route: "/sign-in",
-    states: ["default", "focus", "error"],
-    sizes: DESKTOP,
+    states: ["default", "focus", "error", "rtl"],
+    sizes: AUTH_SIZES,
+    mock: true,
+    interactions: [],
+  },
+
+  /*
+   * Take a Demo. It was never in this list, so the screen a new customer meets first was the one
+   * screen with no review at all.
+   */
+  {
+    id: "sign-up",
+    route: "/sign-up",
+    states: ["default", "focus", "error", "rtl"],
+    sizes: AUTH_SIZES,
     mock: true,
     interactions: [],
   },
