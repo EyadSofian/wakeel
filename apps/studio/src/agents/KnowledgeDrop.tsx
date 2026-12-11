@@ -92,11 +92,14 @@ export function KnowledgeDrop({
   onAdd,
   onRemove,
   disabled = false,
+  compact = false,
 }: {
   files: File[];
   onAdd(list: File[]): void;
   onRemove(index: number): void;
   disabled?: boolean;
+  /** One row without the illustration, for a screen that already has knowledge. */
+  compact?: boolean;
 }) {
   const m = useMotionTokens();
   const picker = useRef<HTMLInputElement>(null);
@@ -124,10 +127,16 @@ export function KnowledgeDrop({
         onDrop={onDrop}
         onMouseEnter={() => setHover(true)}
         onMouseLeave={() => setHover(false)}
-        className={`wk-drop ${dragging ? "wk-drop-active wk-glow" : ""}`}
+        className={`wk-drop ${compact ? "wk-drop-compact" : ""} ${dragging ? "wk-drop-active wk-glow" : ""}`}
       >
-        <FileStack open={dragging || hover} />
-        <div className="flex flex-col items-center gap-2 text-center">
+        {compact ? (
+          <span className="wk-file-row-tile bg-accent-subtle text-accent-text" aria-hidden="true">
+            <UploadSimple className="size-icon-lg" weight="bold" />
+          </span>
+        ) : (
+          <FileStack open={dragging || hover} />
+        )}
+        <div className={`flex flex-col gap-2 ${compact ? "min-w-0 flex-1" : "items-center text-center"}`}>
           <p className="text-title font-semibold text-primary">
             {dragging ? "Drop to add them" : "Drop your knowledge here"}
           </p>
@@ -142,7 +151,9 @@ export function KnowledgeDrop({
         >
           Choose files
         </Button>
-        <p className="text-small text-tertiary">PDF, Word, Excel, PowerPoint, CSV, Markdown, text, HTML</p>
+        {compact ? null : (
+          <p className="text-small text-tertiary">PDF, Word, Excel, PowerPoint, CSV, Markdown, text, HTML</p>
+        )}
         <input
           ref={picker}
           type="file"
@@ -176,8 +187,8 @@ export function KnowledgeDrop({
                     <Glyph className="size-icon-lg" weight="duotone" />
                   </span>
                   <span className="flex min-w-0 flex-1 flex-col">
-                    <span dir="auto" className="truncate text-body font-medium text-primary">
-                      {f.name}
+                    <span className="truncate text-body font-medium text-primary">
+                      <bdi dir="auto">{f.name}</bdi>
                     </span>
                     <span className="text-small text-tertiary">
                       {kind.label} · {formatSize(f.size)}

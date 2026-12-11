@@ -6,6 +6,7 @@ import {
 } from "@wakeel/contracts";
 import { ApiError, api, networkProblem } from "../api/client";
 import { knowledgePath } from "../api/knowledge";
+import { isSettled, sourcePhase } from "../routes/knowledge/ingest";
 import { agentPaths, askArchitect } from "./api";
 
 /**
@@ -74,9 +75,10 @@ export function knowledgeProgress(sources: readonly KnowledgeSourceSummary[]): K
     pagesFound: web.reduce((n, s) => n + s.documents, 0),
     pagesRead: web.reduce((n, s) => n + s.ready, 0),
     files: files.length,
-    filesRead: files.filter((s) => s.status === "ready").length,
-    settled: sources.length > 0 && sources.every((s) => s.status === "ready" || s.status === "failed"),
-    failed: sources.filter((s) => s.status === "failed").map((s) => s.label),
+    filesRead: files.filter((s) => sourcePhase(s) === "ready" || sourcePhase(s) === "partial").length,
+    // A source turns "ready" when its pages are queued, not read: the documents decide (ingest.ts).
+    settled: sources.length > 0 && sources.every((s) => isSettled(sourcePhase(s))),
+    failed: sources.filter((s) => sourcePhase(s) === "failed").map((s) => s.label),
   };
 }
 
@@ -115,7 +117,8 @@ export class CreateFailed extends Error {
   }
 }
 
-async function upload(workspaceId: string, botId: string, file: File): Promise<string> {
+/** Announces, uploads and completes one knowledge file; returns its id. */
+export async function uploadKnowledgeFile(workspaceId: string, botId: string, file: File): Promise<string> {
   const files = `/v1/workspaces/${workspaceId}/files`;
   const { file: record, upload: target } = CreateFileResponse.parse(
     await api("POST", files, {
@@ -181,7 +184,7 @@ export async function createAgentFrom(
         input.onProgress({ step, uploaded: 0 });
         let uploaded = 0;
         for (const file of input.files) {
-          const fileId = await upload(ws, botId, file);
+          const fileId = await uploadKnowledgeFile(ws, botId, file);
           await api("POST", sources, { source: { kind: "file", fileId } });
           uploaded += 1;
           input.onProgress({ step, uploaded });
