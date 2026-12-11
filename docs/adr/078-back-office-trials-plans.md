@@ -137,7 +137,13 @@ Until a catalogue version is published and reviewed, the site shows the seeded v
 ### 9. Public registration is Google only; GitHub goes
 
 - **"Take a Demo" replaces "Create account"** as the public call to action, and the journey states the 48-hour free trial plainly before asking for anything.
-- **Google is the only new public registration path.** Email-and-password registration is closed to the public. The route is not deleted — it is refused for new accounts with `registration_closed`, because deleting it would break existing sign-in and the tests that cover it.
+- **Registration is open to Google and to an email and password.** *(Revised 2026-12-11. This section first said Google only; the owner reversed it on the ground that requiring a Google account turns away everyone who has not got one, which is a real share of the market this product sells into.)*
+
+  Google is offered first, because it is one press and the address arrives already confirmed. The form is there for everybody else.
+
+  What makes opening it safe is not the door being narrow — it is what stands behind it, all of which already existed: the address must be confirmed before the account can own a workspace or hold a trial, the link is single use, resends are capped at three an hour, and the trial ledger is keyed on a hash of the address **and** on the user id, so a second workspace does not buy a second trial.
+
+  `PUBLIC_REGISTRATION` still exists and still closes the password path with `registration_closed`, refused before anything is validated or written so the caller cannot learn whether an address is taken. Its default is now `open`. The route was never deleted, which is why reversing this was a configuration change rather than a rewrite.
 - **Existing accounts keep working.** Password sign-in, sessions, and the email-verification gate with its 1 December cut-off are untouched. This is the security work merged as `e981aaf8` and nothing here weakens it.
 - **GitHub OAuth is removed** from the configured providers, so `/v1/auth/providers` stops offering it and the button disappears. Accounts already linked through GitHub are **not deleted**: the `accounts` row stays, the user keeps their workspaces, and they sign in by email or by linking Google to the same verified address. A migration reports how many such accounts exist so the decision is made on a number, not a guess.
 - **The exposed GitHub client secret must be revoked in GitHub by the owner.** Removing the provider from configuration stops Wakeelk using it; it does not invalidate the credential. That is an owner action in the GitHub console and is a **blocker tracked outside this ADR**, not something code can do.

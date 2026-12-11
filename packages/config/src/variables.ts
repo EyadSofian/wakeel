@@ -197,9 +197,10 @@ export const emailEnv = defineEnv({
 });
 
 /**
- * OAuth providers (ADR-066 §4). All optional: a provider with no credentials is not registered,
- * and the Studio is told which exist so it never draws a button that cannot work. Apple is out of
- * scope for this release; GitHub replaces it.
+ * OAuth providers (ADR-066 §4, ADR-078 §9). Google is the only one: a provider with no
+ * credentials is not registered, and the Studio is told which exist so it never draws a button
+ * that cannot work. Apple was ruled out of scope; GitHub was removed on 2026-12-10 after its
+ * client secret was exposed, and it never had production credentials.
  */
 export const oauthEnv = defineEnv({
   googleClientId: {
@@ -213,16 +214,22 @@ export const oauthEnv = defineEnv({
     description: "Google OAuth client secret.",
     secret: true,
   },
-  githubClientId: {
-    env: "GITHUB_CLIENT_ID",
-    schema: z.string().min(1).optional(),
-    description: "GitHub OAuth app client id. Both it and the secret are needed for GitHub sign-in.",
-  },
-  githubClientSecret: {
-    env: "GITHUB_CLIENT_SECRET",
-    schema: z.string().min(1).optional(),
-    description: "GitHub OAuth app client secret.",
-    secret: true,
+  /**
+   * Who may create an account from the public site (ADR-078 §9).
+   *
+   * Defaults to "open": Take a Demo offers Google **and** an email and password, because
+   * requiring a Google account turns away anyone who does not have one (owner's decision,
+   * 2026-12-11, revising ADR-078 §9).
+   *
+   * What makes it safe is not the door being narrow but what is behind it: the address must be
+   * confirmed before the account can own a workspace or start a trial, the link is single use,
+   * resends are capped, and the trial ledger is keyed on a hash of the address as well as the
+   * user id. Set "google-only" to close the password path again.
+   */
+  publicRegistration: {
+    env: "PUBLIC_REGISTRATION",
+    schema: z.enum(["open", "google-only"]).default("open"),
+    description: "Whether the public site may create password accounts. Defaults to open.",
   },
 });
 

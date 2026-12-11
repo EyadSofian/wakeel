@@ -167,6 +167,110 @@
   padding-block-start: var(--space-10);
 }
 
+/*
+ * The prompt box on the brand panel: a picture of the product, typed out.
+ *
+ * A fixed min-height, so the panel does not reflow as the line grows and shrinks — without it
+ * the heading below jumps on every character. The caret is a block that blinks, which is the
+ * one looping animation this file has and the reason HeroPrompt drops it entirely under
+ * reduced motion.
+ */
+.wk-auth-prompt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: var(--size-control-lg);
+  /*
+   * Logical, not left and right. The first version used `padding: … … … var(--space-5)`, which
+   * puts the wide side on the left in both directions — so in Arabic the text sat tight against
+   * the start edge and the arrow had the room instead.
+   */
+  padding-block: var(--space-3);
+  padding-inline-start: var(--space-5);
+  padding-inline-end: var(--space-3);
+  /* No border: the tint and the top highlight are the edge. A hairline on artwork reads as a
+     control pasted on the image rather than a pane set into it. */
+  border-radius: var(--radius-lg);
+  /*
+   * A pane on the artwork (ADR-033), with its own tint rather than the app's floating glass:
+   * --glass-surface is a near-opaque grey meant for a menu over the page, and on this image it
+   * covered the artwork instead of showing it. A white tint and a soft blur leave the teal and
+   * the orange visible through the box, which is the whole point of it being here.
+   */
+  background-color: var(--auth-prompt-surface);
+  box-shadow: inset 0 1px 0 var(--auth-prompt-highlight);
+  -webkit-backdrop-filter: blur(var(--auth-prompt-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--auth-prompt-blur)) saturate(var(--glass-saturate));
+}
+
+.wk-auth-prompt-text {
+  min-width: 0;
+  /* The brand panel's own ink, so the box belongs to the artwork rather than to the form. */
+  color: var(--auth-brand-ink);
+  font-size: var(--font-size-body);
+}
+
+.wk-auth-prompt-caret {
+  display: inline-block;
+  width: var(--size-hairline);
+  height: 1em;
+  margin-inline-start: var(--space-1);
+  background: var(--auth-brand-ink);
+  vertical-align: text-bottom;
+  animation: wk-auth-caret var(--wk-auth-caret-blink) step-end infinite;
+}
+
+@keyframes wk-auth-caret {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
+
+/* Belt and braces: the component already drops the caret, and the sheet refuses to blink it. */
+@media (prefers-reduced-motion: reduce) {
+  .wk-auth-prompt-caret {
+    animation: none;
+  }
+}
+
+.wk-auth-prompt-send {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-control);
+  height: var(--size-control);
+  border-radius: var(--radius-full);
+  background: var(--auth-prompt-send);
+  color: var(--auth-brand-ink);
+}
+
+/* The lockup links home; it must not look like body copy that happens to be clickable. */
+/*
+ * The lockup is the way home, and shows it with the cursor and nothing else.
+ *
+ * No underline, no border, no tint: it is a logo, and decorating it on hover makes it look
+ * like body copy that happens to be a link. The focus ring is untouched — a keyboard user
+ * still needs to see where they are.
+ */
+.wk-auth-home {
+  display: flex;
+  /*
+   * Only as wide as its contents. The brand panel is a flex column, so a stretched child covered
+   * the full width and the whole line was clickable -- including the empty space beside the name.
+   */
+  align-self: flex-start;
+  align-items: center;
+  gap: var(--space-6);
+  color: inherit;
+  text-decoration: none;
+}
+
 .wk-auth-mark {
   width: auto;
   height: var(--auth-brand-mark);
@@ -221,6 +325,29 @@
   gap: var(--space-8);
   padding: var(--auth-gutter);
   background: var(--auth-form-surface);
+}
+
+/*
+ * On a desktop the shell is as tall as the viewport allows and no taller, and the form scrolls
+ * inside its own panel.
+ *
+ * Take a Demo has four fields where Sign In has two, so without this the whole shell grew, the
+ * page scrolled, and the artwork slid away with it -- two screens that should feel like one place
+ * behaving differently. Below 921px the brand panel is gone and the form *is* the page, where
+ * ordinary page scrolling is what people expect and what assistive technology handles best, so
+ * none of this applies there.
+ */
+@media (min-width: 921px) {
+  .wk-auth-shell {
+    max-height: calc(100dvh - var(--space-9) * 2);
+  }
+
+  .wk-auth-form-panel {
+    /* A grid child will not shrink below its content without this, so overflow never engages. */
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
 }
 
 .wk-auth-form-body {
@@ -284,6 +411,100 @@
   gap: var(--space-5);
 }
 
+/*
+ * The way back, on the controls line.
+ *
+ * Take a Demo is a long form and the panel scrolls inside itself on a desktop, so the "Already
+ * have an account?" line at the bottom was below the fold on any viewport under about 860px -- a
+ * laptop. Up here it shares the row with the language and theme controls and is always in view.
+ *
+ * Sign in does not carry one: its own link to Take a Demo is short enough to be in view, and a
+ * second route to a screen one click away is noise.
+ */
+.wk-auth-back {
+  display: inline-flex;
+  align-items: center;
+  /* Pushes the language and theme controls to the end of the row. */
+  margin-inline-end: auto;
+  gap: var(--space-2);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-medium);
+  color: var(--text-secondary);
+  transition: color var(--duration-instant) var(--ease-out);
+}
+
+.wk-auth-back:hover {
+  color: var(--text-primary);
+}
+
+/* The arrow points the way out, which is the other way round in Arabic. */
+.wk-auth-back svg {
+  flex: none;
+}
+
+[dir="rtl"] .wk-auth-back svg {
+  scale: -1 1;
+}
+
+/*
+ * The form arrives rather than appearing.
+ *
+ * Opacity and transform only, so nothing reflows and no field moves under a cursor already on its
+ * way to it. Each child starts a step after the one above, which reads as the screen settling
+ * rather than eight things landing at once. Because the two auth screens are separate routes, this
+ * is also what plays when somebody moves between them.
+ */
+@keyframes wk-auth-rise {
+  from {
+    opacity: 0;
+    translate: 0 var(--space-4);
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+.wk-auth-enter > * {
+  animation: wk-auth-rise var(--duration-slower) var(--ease-out) both;
+}
+
+.wk-auth-enter > *:nth-child(1) {
+  animation-delay: calc(var(--motion-stagger-step) * 0);
+}
+.wk-auth-enter > *:nth-child(2) {
+  animation-delay: calc(var(--motion-stagger-step) * 1);
+}
+.wk-auth-enter > *:nth-child(3) {
+  animation-delay: calc(var(--motion-stagger-step) * 2);
+}
+.wk-auth-enter > *:nth-child(4) {
+  animation-delay: calc(var(--motion-stagger-step) * 3);
+}
+.wk-auth-enter > *:nth-child(5) {
+  animation-delay: calc(var(--motion-stagger-step) * 4);
+}
+.wk-auth-enter > *:nth-child(6) {
+  animation-delay: calc(var(--motion-stagger-step) * 5);
+}
+.wk-auth-enter > *:nth-child(7) {
+  animation-delay: calc(var(--motion-stagger-step) * 6);
+}
+/* Past the eighth the stagger stops growing, so a long form does not keep the last field waiting. */
+.wk-auth-enter > *:nth-child(n + 8) {
+  animation-delay: calc(var(--motion-stagger-step) * 7);
+}
+
+/*
+ * Reduced motion gets none of it -- not a faster version. The content is present and still from
+ * the first frame, which is what somebody who asked for less movement is asking for (§2.6).
+ */
+@media (prefers-reduced-motion: reduce) {
+  .wk-auth-enter > * {
+    animation: none;
+  }
+}
+
 .wk-auth-form-controls {
   display: flex;
   align-items: center;
@@ -326,7 +547,7 @@
   background: var(--border-hairline);
 }
 
-/* Icon only, equal in every dimension, and large enough for a finger. */
+/* The provider button: control height, so it is large enough for a finger. */
 .wk-auth-provider {
   display: flex;
   height: var(--size-control-lg);
@@ -351,24 +572,19 @@
 }
 
 /*
- * A single-colour provider mark, drawn through a mask so the shape comes from the official file
- * and only the colour changes with the theme. An <img> cannot do this: the Studio has its own
- * theme toggle, so the page, not the viewer's system, decides which colour is legible. GitHub's
- * guidance permits white and black and asks for the highest-contrast option, which is what the
- * token resolves to on each theme.
+ * Continue with Google, full width.
+ *
+ * Google is the only provider since 2026-12-10 (ADR-078 §9), so the button is the way in rather
+ * than one of a pair of icons. Full width and labelled, with the gap token between mark and
+ * label; the icon-only variant and the single-colour mask it needed are gone with GitHub.
  */
-.wk-auth-provider-mark {
-  display: block;
-  width: var(--size-icon-lg);
-  height: var(--size-icon-lg);
-  background-color: var(--auth-provider-mark);
-  mask-repeat: no-repeat;
-  mask-position: center;
-  mask-size: contain;
-}
-
-.wk-auth-provider-mark[data-provider="github"] {
-  mask-image: url("/auth/github-mark.svg");
+.wk-auth-provider-wide {
+  width: 100%;
+  gap: var(--space-3);
+  padding-inline: var(--space-4);
+  color: var(--text-primary);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-medium);
 }
 
 /* ---- field states (VR-05) ---- */
@@ -552,5 +768,169 @@
   }
   .wk-auth {
     background: var(--bg-canvas);
+  }
+}
+
+/* ---- password strength (PasswordStrength.tsx) ---- */
+
+.wk-pw {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  position: relative;
+}
+
+.wk-pw-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/*
+ * The meter. Its own box takes the track; the value comes from the vendor pseudo-elements, which
+ * is the only way to colour a native meter and the reason each engine needs its own rule.
+ */
+.wk-pw-meter {
+  flex: 1;
+  appearance: none;
+  -webkit-appearance: none;
+  block-size: var(--size-meter);
+  border: none;
+  border-radius: var(--radius-full);
+  background: var(--bg-subtle);
+  overflow: hidden;
+}
+
+.wk-pw-meter::-webkit-meter-bar {
+  border: none;
+  border-radius: var(--radius-full);
+  background: var(--bg-subtle);
+  block-size: var(--size-meter);
+}
+
+.wk-pw-meter::-webkit-meter-optimum-value,
+.wk-pw-meter::-webkit-meter-suboptimum-value,
+.wk-pw-meter::-webkit-meter-even-less-good-value,
+.wk-pw-meter::-moz-meter-bar {
+  border-radius: var(--radius-full);
+  transition:
+    inline-size var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
+}
+
+/* Too short is the only band the server would refuse; the rest are advice. */
+.wk-pw-meter[data-band="tooShort"]::-webkit-meter-optimum-value,
+.wk-pw-meter[data-band="tooShort"]::-webkit-meter-suboptimum-value,
+.wk-pw-meter[data-band="tooShort"]::-webkit-meter-even-less-good-value,
+.wk-pw-meter[data-band="weak"]::-webkit-meter-optimum-value,
+.wk-pw-meter[data-band="weak"]::-webkit-meter-suboptimum-value,
+.wk-pw-meter[data-band="weak"]::-webkit-meter-even-less-good-value {
+  background: var(--warning);
+}
+
+.wk-pw-meter[data-band="tooShort"]::-moz-meter-bar,
+.wk-pw-meter[data-band="weak"]::-moz-meter-bar {
+  background: var(--warning);
+}
+
+.wk-pw-meter[data-band="fair"]::-webkit-meter-optimum-value,
+.wk-pw-meter[data-band="fair"]::-webkit-meter-suboptimum-value,
+.wk-pw-meter[data-band="fair"]::-webkit-meter-even-less-good-value {
+  background: var(--accent);
+}
+
+.wk-pw-meter[data-band="fair"]::-moz-meter-bar {
+  background: var(--accent);
+}
+
+.wk-pw-meter[data-band="strong"]::-webkit-meter-optimum-value,
+.wk-pw-meter[data-band="strong"]::-webkit-meter-suboptimum-value,
+.wk-pw-meter[data-band="strong"]::-webkit-meter-even-less-good-value {
+  background: var(--success);
+}
+
+.wk-pw-meter[data-band="strong"]::-moz-meter-bar {
+  background: var(--success);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wk-pw-meter::-webkit-meter-optimum-value,
+  .wk-pw-meter::-webkit-meter-suboptimum-value,
+  .wk-pw-meter::-webkit-meter-even-less-good-value,
+  .wk-pw-meter::-moz-meter-bar {
+    transition: none;
+  }
+}
+
+.wk-pw-hint {
+  flex: 1;
+  font-size: var(--font-size-micro);
+  color: var(--text-tertiary);
+}
+
+.wk-pw-band {
+  flex: none;
+  min-inline-size: 4.5rem;
+  font-size: var(--font-size-micro);
+  color: var(--text-secondary);
+  text-align: end;
+}
+
+.wk-pw-band[data-band="strong"] {
+  color: var(--success);
+}
+
+.wk-pw-info {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-icon-lg);
+  height: var(--size-icon-lg);
+  border-radius: var(--radius-full);
+  color: var(--text-tertiary);
+  transition: color var(--duration-instant) var(--ease-out);
+}
+
+.wk-pw-info:hover,
+.wk-pw-info:focus-visible {
+  color: var(--text-primary);
+}
+
+/*
+ * The tooltip floats over the field below it, so it is a glass surface (ADR-033) rather than an
+ * opaque block that would hide what the person is typing against.
+ */
+.wk-pw-tip {
+  position: absolute;
+  inset-block-start: calc(100% + var(--space-2));
+  inset-inline-end: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-width: 28rem;
+  padding: var(--space-4);
+  border: var(--size-hairline) solid var(--glass-border);
+  border-radius: var(--radius-md);
+  background-color: var(--glass-surface-strong);
+  box-shadow: var(--shadow-pop);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+}
+
+.wk-pw-tip-rule {
+  font-size: var(--font-size-small);
+  color: var(--text-primary);
+}
+
+.wk-pw-tip-advice {
+  font-size: var(--font-size-micro);
+  color: var(--text-secondary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wk-pw-fill {
+    transition: none;
   }
 }

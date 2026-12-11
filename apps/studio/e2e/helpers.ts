@@ -2,25 +2,34 @@ import { randomBytes } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
 
 /**
- * Fills whatever the sign-up form currently asks for and submits it.
+ * Creates an account and leaves the page signed in, at the new-workspace screen.
  *
- * Every suite that needs an account had its own copy of these four lines, and when sign-up gained
- * a confirm field and show/hide controls, `getByLabel("Password")` started matching four elements
- * and all of them broke at once. The sequence lives here now so there is one place to change.
+ * It no longer fills a form. The public screen is Take a Demo and offers Google only (ADR-078 §9),
+ * and a browser cannot complete a real Google round trip unattended. So the account is created
+ * through the sign-up API — the same path every existing customer's account came from — and the
+ * dev stack runs with `PUBLIC_REGISTRATION=open` for exactly this purpose. The session cookie
+ * comes back on that response and is held by the page's context, so callers continue as before.
  *
- * The password fields are addressed by input type rather than by label, because that is the thing
- * that is actually unambiguous. The sign-up screen itself is covered by auth.e2e.ts.
+ * Every suite that needs an account used to have its own copy of the form-filling lines, and when
+ * sign-up gained a confirm field they all broke at once. Keeping one helper is what made this
+ * change a single edit rather than six.
+ *
+ * The Take a Demo screen is covered for what it shows by auth.e2e.ts; registering through it is
+ * not something an unattended browser can do.
  */
 export async function fillSignUp(
   page: Page,
   { name, email, password }: { name: string; email: string; password: string },
 ): Promise<void> {
-  await page.getByLabel(/name/i).first().fill(name);
-  await page.getByLabel(/email/i).fill(email);
-  const fields = page.locator('input[type="password"]');
-  await fields.nth(0).fill(password);
-  if ((await fields.count()) > 1) await fields.nth(1).fill(password);
-  await page.getByRole("button", { name: "Create account" }).click();
+  const origin = new URL(page.url()).origin;
+  const created = await page.request.post("/v1/auth/sign-up", {
+    headers: { origin },
+    data: { name, email, password },
+  });
+  if (!created.ok()) {
+    throw new Error(`sign-up failed: ${created.status()} ${await created.text()}`);
+  }
+  await page.goto("/new-workspace");
 }
 
 /**

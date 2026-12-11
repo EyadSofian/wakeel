@@ -274,6 +274,22 @@
   );
   --auth-brand-ink: var(--neutral-white);
   --auth-brand-ink-muted: oklch(1 0 0 / 0.95);
+  /*
+   * The prompt box on the brand panel.
+   *
+   * Not --glass-surface. That one is built for a menu floating over the page, so it carries a
+   * near-opaque grey; laid on the brand artwork it reads as a slab covering the image rather
+   * than a pane in front of it. These are a white tint instead, light enough that the teal and
+   * the orange behind it stay the thing you see.
+   *
+   * One set for both themes, because the brand panel is the same dark artwork in both — which
+   * is why --auth-brand-ink is white in both as well.
+   */
+  --auth-prompt-surface: oklch(1 0 0 / 0.06);
+  --auth-prompt-highlight: oklch(1 0 0 / 0.22);
+  --auth-prompt-send: oklch(1 0 0 / 0.16);
+  /* Softer than --glass-blur: enough to settle the artwork, not enough to erase it. */
+  --auth-prompt-blur: 8px;
   --auth-form-surface: oklch(1 0 0 / 0.97);
   --auth-shell-shadow: 0 2px 6px -2px oklch(0.21 0.02 275 / 0.08), 0 28px 70px -20px oklch(0.21 0.02 275 / 0.3);
   /*
@@ -298,6 +314,17 @@
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
 
   /* ADR-033 interaction motion; must equal packages/ui/src/motion.ts (a test checks). */
+  /* The password meter bar: thin enough to read as an indicator, thick enough to see. */
+  /*
+   * The step between staggered items entering. Matches `stagger.form.each` in motion.ts,
+   * declared here because CSS cannot read that module and an animation must not carry a literal
+   * of its own.
+   */
+  --motion-stagger-step: 110ms;
+  --size-meter: 3px;
+  /* One scrollbar for the product: the accent only on the thumb, and only enough to find it. */
+  --scrollbar-thumb: color-mix(in srgb, var(--brand-orange) 42%, transparent);
+  --scrollbar-thumb-hover: color-mix(in srgb, var(--brand-orange) 68%, transparent);
   --press-scale: 0.97;
   --lift: -2px;
   --run-loop: 1.2s;

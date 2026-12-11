@@ -33,7 +33,7 @@ export function SignOut() {
         markSignOut();
         signOut.mutate(undefined, {
           // Replace, so Back does not return to a workspace this session can no longer read.
-          onSettled: () => void navigate({ to: "/sign-in", search: { notice: "signed-out" }, replace: true }),
+          onSettled: () => void navigate({ to: "/sign-in", replace: true }),
         });
       }}
     >

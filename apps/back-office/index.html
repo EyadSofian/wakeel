@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Administrative pages are never for search engines or for a referrer to learn about. -->
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="same-origin" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/brand/icon-32.png" />
+    <link rel="icon" type="image/png" sizes="512x512" href="/brand/icon-512.png" />
+    <!--
+      Theme and locale before first paint, so neither flashes. The same storage keys as the Studio,
+      on purpose: the Back Office is served from the same origin, so a person who chose Arabic or
+      the dark theme there should not have to choose again here.
+    -->
+    <script>
+      try {
+        const theme = localStorage.getItem("wakeel-studio-theme");
+        if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+      } catch {}
+      try {
+        const locale = localStorage.getItem("wakeel-studio-locale");
+        if (locale === "en" || locale === "ar") {
+          document.documentElement.lang = locale;
+          document.documentElement.dir = locale === "ar" ? "rtl" : "ltr";
+        }
+      } catch {}
+    </script>
+    <title>Wakeelk Back Office</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

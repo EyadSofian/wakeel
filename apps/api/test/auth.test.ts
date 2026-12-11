@@ -37,6 +37,16 @@ beforeAll(async () => {
     baseUrl: "https://api.wakeel.test",
     studioOrigin: STUDIO,
     signInFailuresPerMinute: limits.signInFailuresPerMinute,
+    /*
+     * This suite is about the password mechanics themselves: the hash that is stored, the rate
+     * limit, the CSRF checks and the cookie hardening. Those still govern every account that has
+     * a password, so the suite opens registration rather than being deleted along with it.
+     *
+     * The product rule — that the public site creates accounts with Google only — is tested in
+     * google-only.test.ts, which also proves accounts like these can still sign in and reset a
+     * password once registration is closed.
+     */
+    publicRegistration: "open",
   });
   app = buildApp({
     role: "all",

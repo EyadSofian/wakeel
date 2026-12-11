@@ -6,6 +6,37 @@
  * owns `transform` on the elements it animates.
  */
 
+/*
+ * One scrollbar for the product.
+ *
+ * Thin, no track, and the accent only on the thumb -- enough to find it without it becoming a
+ * stripe down the side of every panel. Applied where we introduce our own scrolling region; the
+ * page scrollbar is left to the browser, because overriding that one is how a page ends up
+ * feeling broken on a trackpad.
+ */
+.wk-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+
+.wk-scroll::-webkit-scrollbar {
+  width: var(--space-2);
+  height: var(--space-2);
+}
+
+.wk-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.wk-scroll::-webkit-scrollbar-thumb {
+  border-radius: var(--radius-full);
+  background: var(--scrollbar-thumb);
+}
+
+.wk-scroll:hover::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb-hover);
+}
+
 /* The app backdrop: two faint accent tints that give glass something to show. Never moves. */
 .wk-ambient {
   background-color: var(--bg-canvas);
