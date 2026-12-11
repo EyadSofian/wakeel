@@ -59,113 +59,392 @@
 }
 
 /*
- * The price book (owner brief §5, kept for three plans on 2026-12-11): the plans are pages of one
- * open book, joined at the spines, the Agency page dark like the old Enterprise page. Switching the
- * billing turns each page over to its annual side, one after another.
+ * The price book (owner, 2026-12-11: "a pricing book I can leaf through"). Four leaves on a spine;
+ * each leaf has a front page (on the right while unturned) and a back page (on the left once
+ * turned). Pages are paper: a solid surface, a soft shade at the fold, and a shadow under the book.
  */
-.mk-tiers {
+.mk-flipbook {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  justify-items: center;
+  gap: var(--space-8);
   width: 100%;
-  max-width: 1200px;
-  border-radius: var(--radius-xl);
-  box-shadow: 0 30px 60px -40px color-mix(in srgb, var(--neutral-950) 45%, transparent);
+  outline: none;
 }
 
-.mk-tiers__slot {
-  display: grid;
-  perspective: 2000px;
+.mk-flipbook:focus-visible .mk-flipbook__book {
+  outline: 2px solid var(--accent);
+  outline-offset: 8px;
+}
+
+.mk-flipbook__book {
+  position: relative;
+  width: min(1080px, 100%);
+  height: 800px;
+  perspective: 2600px;
+  touch-action: pan-y;
 }
 
 .mk-leaf {
-  position: relative;
-  display: grid;
+  position: absolute;
+  top: 0;
+  inset-inline-start: 50%;
+  width: 50%;
+  height: 100%;
+  transform-origin: 0% 50%;
   transform-style: preserve-3d;
 }
 
-.mk-leaf__face {
-  display: grid;
-  grid-area: 1 / 1;
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
+[dir="rtl"] .mk-leaf {
+  transform-origin: 100% 50%;
 }
 
-.mk-leaf__face--back {
-  transform: rotateY(180deg);
-}
-
-.mk-tier {
-  display: grid;
-  grid-template-rows: auto auto auto auto 1fr;
-  gap: var(--space-8);
-  padding: var(--space-10) var(--space-9);
-  border: var(--mk-hairline) solid var(--border-hairline);
-  border-inline-end-width: 0;
+.mk-page {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-hairline);
   background: var(--bg-surface);
   color: var(--text-primary);
+  box-shadow: 0 24px 48px -28px color-mix(in srgb, var(--neutral-950) 40%, transparent);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  cursor: pointer;
 }
 
-/* Outer corners only: the first page's start side, the last page's end side. */
-.mk-tiers__slot:first-child .mk-tier {
-  border-start-start-radius: var(--radius-xl);
-  border-end-start-radius: var(--radius-xl);
+.mk-page--front {
+  border-radius: 0 12px 12px 0;
+  /* The fold: paper darkens a little towards the spine. */
+  background-image: linear-gradient(to right, color-mix(in srgb, var(--neutral-950) 7%, transparent), transparent 9%);
 }
 
-.mk-tiers__slot:last-child .mk-tier {
-  border-inline-end-width: var(--mk-hairline);
-  border-start-end-radius: var(--radius-xl);
-  border-end-end-radius: var(--radius-xl);
+.mk-page--back {
+  border-radius: 12px 0 0 12px;
+  transform: rotateY(180deg);
+  background-image: linear-gradient(to left, color-mix(in srgb, var(--neutral-950) 7%, transparent), transparent 9%);
 }
 
-/* Agency: the dark page. */
-.mk-tier[data-featured] {
-  border-color: var(--neutral-800);
-  background: var(--neutral-950);
+[dir="rtl"] .mk-page--front {
+  border-radius: 12px 0 0 12px;
+  background-image: linear-gradient(to left, color-mix(in srgb, var(--neutral-950) 7%, transparent), transparent 9%);
+}
+
+[dir="rtl"] .mk-page--back {
+  border-radius: 0 12px 12px 0;
+  background-image: linear-gradient(to right, color-mix(in srgb, var(--neutral-950) 7%, transparent), transparent 9%);
+}
+
+.mk-page__inner {
+  display: grid;
+  align-content: start;
+  gap: var(--space-6);
+  height: 100%;
+  padding: var(--space-9) var(--space-10) var(--space-11);
+}
+
+.mk-page__folio {
+  position: absolute;
+  bottom: var(--space-6);
+  inset-inline: 0;
+  color: var(--text-tertiary);
+  font-size: var(--mk-text-small);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* Covers: solid brand colour, the strongest thing in the section. */
+.mk-page--cover,
+.mk-page--backcover {
+  border-color: transparent;
+  background-color: var(--accent);
+  color: var(--neutral-950);
+}
+
+.mk-page--backcover {
+  background-color: var(--neutral-950);
   color: var(--brand-off-white);
 }
 
-.mk-tier[data-featured] .mk-muted,
-.mk-tier[data-featured] .mk-price__label,
-.mk-tier[data-featured] .mk-price__unit,
-.mk-tier[data-featured] .mk-tier__subhead,
-.mk-tier[data-featured] .mk-tier__allowance dt,
-.mk-tier[data-featured] .mk-tier__features li[data-status="planned"] {
+.mk-cover {
+  align-content: center;
+  justify-items: start;
+  gap: var(--space-7);
+}
+
+.mk-cover__mark {
+  width: 56px;
+  height: 56px;
+  padding: 10px;
+  border-radius: 16px;
+  background: var(--neutral-white);
+}
+
+.mk-cover__kicker {
+  font-size: var(--mk-text-small);
+  font-weight: var(--type-weight-semibold);
+}
+
+.mk-cover__title {
+  font-size: var(--mk-display-2);
+  line-height: var(--mk-line-display-2);
+  font-weight: var(--type-weight-semibold);
+  letter-spacing: -0.02em;
+}
+
+[dir="rtl"] .mk-cover__title {
+  letter-spacing: 0;
+}
+
+.mk-cover__plans {
+  display: grid;
+  width: 100%;
+  margin-top: var(--space-4);
+  border-top: 1px solid color-mix(in srgb, var(--neutral-950) 25%, transparent);
+}
+
+.mk-cover__plans li {
+  display: flex;
+  justify-content: space-between;
+  padding-block: var(--space-5);
+  border-bottom: 1px solid color-mix(in srgb, var(--neutral-950) 25%, transparent);
+  font-size: var(--mk-text-title);
+  font-weight: var(--type-weight-semibold);
+}
+
+.mk-cover__hint {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+  font-weight: var(--type-weight-semibold);
+}
+
+.mk-cover--back {
+  justify-items: center;
+  text-align: center;
+}
+
+.mk-cover__body {
+  max-width: 34ch;
+  color: var(--text-secondary);
+}
+
+.mk-backcover {
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-5);
   color: var(--neutral-300);
 }
 
-.mk-tier[data-featured] .mk-tier__allowances {
-  background: var(--neutral-900);
+.mk-backcover img {
+  padding: 8px;
+  border-radius: 14px;
+  background: var(--neutral-white);
 }
 
-.mk-tier[data-featured] .mk-tier__tick {
-  color: var(--accent);
+/* How pricing works. */
+.mk-how__list {
+  display: grid;
+  gap: var(--space-7);
+  margin-top: var(--space-4);
 }
 
-.mk-tier[data-featured] .mk-tier__soon {
-  color: var(--neutral-400);
+.mk-how__list li {
+  display: grid;
+  grid-template-columns: 36px 1fr;
+  gap: var(--space-5);
+  align-items: start;
+  font-size: var(--mk-text-body);
+  line-height: var(--mk-line-body);
 }
 
-.mk-tier[data-featured] .mk-tier__planned {
-  border-color: var(--neutral-700);
-  color: var(--neutral-300);
+.mk-how__num {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent-subtle);
+  color: var(--accent-text);
+  font-weight: var(--type-weight-semibold);
 }
 
-.mk-tier[data-featured] .mk-tier__flag {
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
-  color: var(--accent);
+/* A plan page. */
+.mk-plan-page {
+  gap: var(--space-5);
 }
 
-.mk-tier__head {
+.mk-plan-page__head {
   display: grid;
   gap: var(--space-3);
 }
 
-.mk-tier__name {
+.mk-plan-page__name {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
+}
+
+.mk-plan-page__cta {
+  justify-self: start;
+}
+
+.mk-plan-page__allowances {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+
+/* Agency has seven allowances: four to a row keeps the page to two rows. */
+.mk-plan-page__allowances[data-many] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.mk-plan-page__allowances div {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-4);
+  border-radius: 10px;
+  background: var(--bg-subtle);
+}
+
+.mk-plan-page__allowances dd {
+  margin: 0;
+  font-size: var(--mk-text-title);
+  font-weight: var(--type-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.mk-plan-page__allowances dt {
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.mk-plan-page__body {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.mk-plan-page .mk-tier__features {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3) var(--space-6);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.mk-plan-page .mk-price__value {
+  font-size: clamp(36px, 1rem + 2.4vw, 52px);
+}
+
+/* The Agency page carries the brand colour on its edge. */
+.mk-page--agency {
+  box-shadow: inset 0 4px 0 var(--accent);
+}
+
+/* Add-ons and Enterprise. */
+.mk-extras__list {
+  display: grid;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.mk-extras__list li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-5);
+  padding-block: var(--space-5);
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.mk-extras__price {
+  font-weight: var(--type-weight-semibold);
+  white-space: nowrap;
+}
+
+.mk-extras__enterprise {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-4);
+  margin-top: var(--space-6);
+  padding: var(--space-7);
+  border-radius: 12px;
+  background: var(--neutral-950);
+  color: var(--brand-off-white);
+}
+
+.mk-extras__enterprise .mk-muted {
+  color: var(--neutral-300);
+}
+
+.mk-flipbook__controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-7);
+}
+
+.mk-flipbook__arrow {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 1px solid var(--border-hairline);
+  border-radius: 50%;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.mk-flipbook__arrow:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.mk-flipbook__count {
+  min-width: 10ch;
+  color: var(--text-secondary);
+  font-size: var(--mk-text-small);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* Phones: the pages as a strip to swipe through. */
+.mk-pagestrip {
+  display: none;
+}
+
+@media (max-width: 899px) {
+  .mk-flipbook {
+    display: none;
+  }
+
+  .mk-pagestrip {
+    display: grid;
+    grid-auto-columns: min(86vw, 420px);
+    grid-auto-flow: column;
+    gap: var(--space-5);
+    width: 100%;
+    overflow-x: auto;
+    padding-bottom: var(--space-5);
+    scroll-snap-type: x mandatory;
+  }
+
+  .mk-page--strip {
+    position: relative;
+    min-height: 620px;
+    border-radius: 12px;
+    background-image: none;
+    scroll-snap-align: center;
+    cursor: auto;
+  }
+
+  .mk-page--strip .mk-page__inner {
+    padding: var(--space-8) var(--space-7) var(--space-11);
+  }
+
+  .mk-page--strip .mk-tier__features {
+    grid-template-columns: 1fr;
+  }
 }
 
 .mk-tier__flag {
@@ -184,45 +463,6 @@
   font-size: var(--mk-text-title);
   line-height: var(--mk-line-title);
   font-weight: var(--type-weight-semibold);
-}
-
-.mk-tier__cta {
-  width: 100%;
-}
-
-.mk-tier__allowances {
-  display: grid;
-  gap: var(--space-3);
-  margin: 0;
-  padding: var(--space-6);
-  border-radius: var(--radius-lg);
-  background: var(--bg-subtle);
-}
-
-.mk-tier__allowance {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-5);
-  font-size: var(--mk-text-small);
-  line-height: var(--mk-line-small);
-}
-
-.mk-tier__allowance dt {
-  color: var(--text-secondary);
-}
-
-.mk-tier__allowance dd {
-  margin: 0;
-  font-weight: var(--type-weight-semibold);
-  font-variant-numeric: tabular-nums;
-  text-align: end;
-}
-
-.mk-tier__body {
-  display: grid;
-  align-content: start;
-  gap: var(--space-5);
 }
 
 .mk-tier__subhead {
@@ -314,31 +554,7 @@
   line-height: var(--line-height-content);
 }
 
-@media (max-width: 1023px) {
-  .mk-tiers {
-    grid-template-columns: minmax(0, 560px);
-    justify-content: center;
-    gap: var(--space-6);
-    box-shadow: none;
-  }
-
-  /* On one column every page is a card of its own. */
-  .mk-tiers .mk-tiers__slot .mk-tier {
-    border-inline-end-width: var(--mk-hairline);
-    border-radius: var(--radius-xl);
-  }
-
-  /* On one column the featured plan comes first. */
-  .mk-tiers__slot[data-featured] {
-    order: -1;
-  }
-}
-
 @media (max-width: 559px) {
-  .mk-tier {
-    padding: var(--space-8) var(--space-7);
-  }
-
   .mk-billing {
     width: 100%;
   }
@@ -413,12 +629,4 @@
 
 .mk-buy {
   margin-bottom: var(--space-10);
-}
-
-/* Side by side, the heads share one height so the three prices sit on one line. */
-@media (min-width: 1024px) {
-  .mk-tier__head {
-    min-height: 9.75rem;
-    align-content: start;
-  }
 }

@@ -233,3 +233,44 @@ export const addOns: readonly AddOn[] = [
 
 export const tx = (l: Locale, t: Text) => t[l];
 export const planName = (id: PlanId) => catalog.find((p) => p.id === id)?.name ?? { en: id, ar: id };
+
+/** The words of the price book's own pages (cover, how it works, extras, back cover). */
+export const bookText = {
+  coverKicker: { en: "Wakeelk pricing", ar: "أسعار وكيلك" },
+  coverTitle: { en: "Three plans. One platform.", ar: "ثلاث باقات. منصة واحدة." },
+  coverHint: { en: "Turn the page", ar: "اقلب الصفحة" },
+  howTitle: { en: "How pricing works", ar: "كيف تعمل الأسعار" },
+  howPoints: {
+    en: [
+      "You pay a flat monthly price for the platform, or 5% less paid yearly.",
+      "Model usage is billed by your model provider on your own keys, with no markup from us.",
+      "Test chats in the Studio never count toward your allowances.",
+      "Reaching an allowance never charges you on its own; extra capacity is bought only when you approve it.",
+    ],
+    ar: [
+      "تدفع سعرًا شهريًا ثابتًا للمنصة، أو أقل بنسبة 5% عند الدفع سنويًا.",
+      "يحاسبك مزوّد النموذج على الاستهلاك بمفاتيحك أنت، دون أي زيادة منا.",
+      "لا تُحتسب محادثات التجربة في الاستوديو ضمن حدودك.",
+      "لا يترتب على بلوغ الحد أي خصم تلقائي، ولا تُشترى السعة الإضافية إلا بموافقتك.",
+    ],
+  },
+  everyPlan: { en: "In every plan", ar: "في كل الباقات" },
+  extrasTitle: { en: "Add-ons and Enterprise", ar: "الإضافات وباقة المؤسسات" },
+  enterpriseTitle: { en: "Enterprise", ar: "المؤسسات" },
+  enterpriseBody: {
+    en: "Your own capacity, deployment, integrations and security review, agreed in writing.",
+    ar: "سعة ونشر وتكاملات ومراجعة أمان خاصة بك، باتفاق مكتوب.",
+  },
+  enterpriseCta: { en: "Contact sales", ar: "تواصل مع المبيعات" },
+  backTitle: { en: "Ready to build your agent?", ar: "مستعد لبناء وكيلك؟" },
+  backBody: {
+    en: "Book a demo and we will set up your first agent with your own files.",
+    ar: "احجز عرضًا وسنُعدّ وكيلك الأول بملفاتك أنت.",
+  },
+  backCta: { en: "Book a demo", ar: "احجز عرضًا" },
+  page: { en: "Page", ar: "صفحة" },
+  of: { en: "of", ar: "من" },
+  previous: { en: "Previous page", ar: "الصفحة السابقة" },
+  next: { en: "Next page", ar: "الصفحة التالية" },
+  bookLabel: { en: "Pricing book", ar: "كتيّب الأسعار" },
+} as const;
