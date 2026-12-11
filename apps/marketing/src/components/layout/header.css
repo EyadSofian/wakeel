@@ -4,6 +4,17 @@
   z-index: 50;
   background: var(--bg-canvas);
   border-bottom: var(--mk-hairline) solid var(--border-hairline);
+  transition: transform var(--mk-header-slide) var(--ease-out);
+}
+
+.mk-header[data-hidden] {
+  transform: translateY(-100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mk-header {
+    transition: none;
+  }
 }
 
 .mk-header__inner {

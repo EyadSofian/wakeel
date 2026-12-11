@@ -52,7 +52,7 @@ function typical(rtl: boolean, broken: boolean): Workflow {
   const t = rtl
     ? {
         greet: "ترحيب",
-        hello: "أهلاً بيك في متجر إنجوسوفت. أقدر أساعدك في الطلبات والشحن والاسترجاع.",
+        hello: "أهلاً بيك في متجر الواحة. أقدر أساعدك في الطلبات والشحن والاسترجاع.",
         ask: "تحب أساعدك في إيه النهارده؟",
         agent: "مساعد الطلبات",
         instructions: "ساعد العميل يتابع طلبه. اسأل عن رقم الطلب لو مش معروف، ومتوعدش بمواعيد شحن.",
@@ -63,7 +63,7 @@ function typical(rtl: boolean, broken: boolean): Workflow {
       }
     : {
         greet: "Greeting",
-        hello: "Welcome to Engosoft store. I can help with orders, shipping and returns.",
+        hello: "Welcome to Oasis store. I can help with orders, shipping and returns.",
         ask: "What can I help you with today?",
         agent: "Order assistant",
         instructions:
@@ -231,7 +231,7 @@ export function canvasDraft(kind: CanvasFixture): { manifest: BotManifest; workf
   const rtl = kind === "rtl" || kind === "issues-rtl";
   const issues = kind === "issues" || kind === "issues-rtl";
   const main = kind === "dense-300" ? dense() : kind === "empty" ? empty() : typical(rtl, issues);
-  const name = rtl ? "مساعد متجر إنجوسوفت" : kind === "dense-300" ? "Large flow" : "Store assistant";
+  const name = rtl ? "مساعد متجر الواحة" : kind === "dense-300" ? "Large flow" : "Store assistant";
   return { manifest: manifest(name, main.id, rtl), workflows: [main] };
 }
 
@@ -321,7 +321,7 @@ export function variablesDraft(kind: "default" | "rtl" | "empty"): { manifest: B
         name: "brand",
         scope: "bot",
         type: "string",
-        default: rtl ? "متجر إنجوسوفت" : "Engosoft store",
+        default: rtl ? "متجر الواحة" : "Oasis store",
         sensitive: false,
       },
       {

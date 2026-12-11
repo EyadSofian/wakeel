@@ -66,9 +66,28 @@
 .mk-flipbook {
   display: grid;
   justify-items: center;
-  gap: var(--space-8);
+  gap: var(--space-6);
   width: 100%;
   outline: none;
+  scroll-margin-block: var(--space-7);
+}
+
+@media (max-height: 940px) {
+  .mk-flipbook {
+    --book-zoom: 0.85;
+  }
+}
+
+@media (max-height: 820px) {
+  .mk-flipbook {
+    --book-zoom: 0.78;
+  }
+}
+
+@media (max-height: 720px) {
+  .mk-flipbook {
+    --book-zoom: 0.66;
+  }
 }
 
 .mk-flipbook:focus-visible .mk-flipbook__book {
@@ -78,8 +97,10 @@
 
 .mk-flipbook__book {
   position: relative;
-  width: min(1080px, 100%);
+  width: 1080px;
   height: 800px;
+  /* Set from the window size by PricingBook; the media queries are the first paint before it runs. */
+  zoom: var(--book-zoom, 1);
   perspective: 2600px;
   touch-action: pan-y;
 }

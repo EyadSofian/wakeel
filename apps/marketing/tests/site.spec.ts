@@ -193,6 +193,32 @@ test.describe("pricing", () => {
     expect(mid).toBeLessThan(0.98);
   });
 
+  test("on a laptop screen the whole book and its controls fit, and the header steps aside", async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.goto("/pricing/");
+    const header = page.locator(".mk-header");
+    await page.mouse.wheel(0, 900);
+    await expect(header).toHaveAttribute("data-hidden", "true");
+    await page.locator(".mk-flipbook").evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 24));
+    await page.waitForTimeout(400);
+    const book = await page.locator(".mk-flipbook__book").boundingBox();
+    const controls = await page.locator(".mk-flipbook__controls").boundingBox();
+    expect(book && controls).toBeTruthy();
+    if (!book || !controls) return;
+    expect(book.height).toBeLessThan(768 - 100);
+    expect(book.y).toBeGreaterThanOrEqual(0);
+    expect(controls.y + controls.height).toBeLessThanOrEqual(768);
+    // Turning back to the cover keeps the book inside the window too.
+    await next(page).click();
+    await page.waitForTimeout(1400);
+    await page.getByRole("button", { name: "Previous page" }).click();
+    await page.waitForTimeout(1400);
+    const closed = await page.locator(".mk-flipbook .mk-page--cover").boundingBox();
+    expect(closed && closed.x >= 0 && closed.y >= 0 && closed.y + closed.height <= 768).toBe(true);
+    await page.mouse.wheel(0, -300);
+    await expect(header).not.toHaveAttribute("data-hidden");
+  });
+
   test("on a phone the pages are a strip; the book is hidden", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 900 });
     await page.goto("/pricing/");

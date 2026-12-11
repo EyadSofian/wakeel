@@ -298,10 +298,41 @@ function MobileNav({ current }: { current: string }) {
   );
 }
 
+/*
+ * The header steps aside while the reader scrolls down and comes back on the way up (owner,
+ * 2026-12-11: the sticky bar covered the price book). It stays put while anything in it has focus.
+ */
+function useHideOnScroll(ref: { current: HTMLElement | null }) {
+  const [hidden, setHidden] = useState(false);
+  useEffect(() => {
+    let last = window.scrollY;
+    let frame = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const y = window.scrollY;
+        const dy = y - last;
+        if (Math.abs(dy) < 8) return;
+        last = y;
+        const busy = ref.current?.contains(document.activeElement) ?? false;
+        setHidden(dy > 0 && y > 160 && !busy);
+      });
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, [ref]);
+  return [hidden, setHidden] as const;
+}
+
 export function Header({ current }: { current: string }) {
   const ctas = ctasFor(useLocale());
+  const self = useRef<HTMLElement>(null);
+  const [hidden, setHidden] = useHideOnScroll(self);
   return (
-    <header className="mk-header">
+    <header ref={self} className="mk-header" data-hidden={hidden || undefined} onFocusCapture={() => setHidden(false)}>
       <div className="mk-container mk-header__inner">
         <Brand />
         <DesktopNav current={current} />

@@ -129,12 +129,12 @@ export const features: readonly Feature[] = [
       },
     ],
     example: {
-      title: "Example: a course advisor",
+      title: "Example: an order assistant",
       steps: [
-        "The node may search the course catalogue knowledge base and read a prices table.",
-        "It answers questions and recommends a course using only what those tools return.",
-        "When the customer is ready to buy, it leaves through a “sales handoff” exit with a summary.",
-        "A Standard node then hands the conversation to the sales team’s inbox.",
+        "The node may search the help centre knowledge base and read an orders table.",
+        "It answers questions about orders, shipping and returns using only what those tools return.",
+        "When the customer asks for a refund, it leaves through a “refund request” exit with a summary.",
+        "A Standard node then hands the conversation to the support team’s inbox.",
       ],
     },
     limits: [
