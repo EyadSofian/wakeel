@@ -129,6 +129,9 @@
   --spacing-sidebar-collapsed: var(--size-sidebar-collapsed);
   --spacing-spark: var(--size-spark);
   --spacing-hero-tile: var(--size-hero-tile);
+  --spacing-file-card: var(--size-file-card);
+  --spacing-file-stack: var(--size-file-stack);
+  --spacing-stage-art: var(--size-stage-art);
   --spacing-activity: var(--size-activity);
   --spacing-resource-panel: var(--size-resource-panel);
   --spacing-node: var(--size-node);

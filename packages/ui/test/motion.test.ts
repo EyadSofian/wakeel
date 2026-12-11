@@ -76,6 +76,18 @@ describe("CSS motion tokens", () => {
   });
 });
 
+describe("ADR-082 motion modes", () => {
+  test("expressive settles visibly but never wobbles; reduced motion removes rise and cascade", async () => {
+    const { liquid, MAX_EXPRESSIVE_BOUNCE } = await import("../src/motion");
+    expect(liquid.productive).toEqual({ type: "spring", visualDuration: 0.18, bounce: 0 });
+    expect(liquid.expressive.bounce).toBeLessThanOrEqual(MAX_EXPRESSIVE_BOUNCE);
+    const reduced = motionTokens(true).liquid;
+    expect(reduced.rise).toBe(0);
+    expect(reduced.cascade).toBe(0);
+    expect(reduced.expressive).toEqual({ type: "tween", duration: 0.08, ease: [0.2, 0, 0, 1] });
+  });
+});
+
 describe("enter and exit transitions", () => {
   test("travel springs, opacity eases (opacity never uses a spring)", async () => {
     const { enterTransition, exitTransition } = await import("../src/motion");

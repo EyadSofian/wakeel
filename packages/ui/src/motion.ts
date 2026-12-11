@@ -90,6 +90,28 @@ export const playback = { total: 4, speeds: [0.5, 1, 2] } as const;
 /** The bounce ceiling: nothing overshoots visibly. */
 export const MAX_BOUNCE = 0.1;
 
+/**
+ * ADR-082 motion modes (after IBM Carbon). `productive` is the work itself (hover, press, swaps);
+ * `expressive` is kept for moments that matter: a build step opening, files arriving, a list
+ * cascading in. Mirrored in tokens.css for CSS (a test checks).
+ */
+export const liquid = {
+  productive: { type: "spring", visualDuration: 0.18, bounce: 0 },
+  expressive: { type: "spring", visualDuration: 0.5, bounce: 0.16 },
+  /** Seconds between items of a cascading list, and the most items that wait their turn. */
+  cascade: { each: 0.04, maxItems: 10 },
+  /** Pixels a card or list item rises as it arrives. */
+  rise: 14,
+} as const satisfies {
+  productive: SpringToken;
+  expressive: SpringToken;
+  cascade: { each: number; maxItems: number };
+  rise: number;
+};
+
+/** ADR-082's ceiling for expressive springs: a small, visible settle, never a wobble. */
+export const MAX_EXPRESSIVE_BOUNCE = 0.2;
+
 export interface Transition {
   readonly duration?: number;
   readonly ease?: CubicBezier;
@@ -115,6 +137,14 @@ export interface MotionTokens {
   readonly popScale: number;
   /** Degrees a tile may tilt toward the pointer (ADR-033); 0 when motion is reduced. */
   readonly tiltMax: number;
+  /** ADR-082 modes; with reduced motion both are the 80 ms tween and nothing rises or cascades. */
+  readonly liquid: {
+    readonly productive: Transition;
+    readonly expressive: Transition;
+    readonly cascade: number;
+    readonly maxItems: number;
+    readonly rise: number;
+  };
 }
 
 const reducedTransition: Transition = { type: "tween", duration: duration.instant, ease: ease.out };
@@ -136,6 +166,13 @@ export function motionTokens(reduced: boolean): MotionTokens {
       panInertia: true,
       popScale: pop.scale,
       tiltMax: tilt.max,
+      liquid: {
+        productive: liquid.productive,
+        expressive: liquid.expressive,
+        cascade: liquid.cascade.each,
+        maxItems: liquid.cascade.maxItems,
+        rise: liquid.rise,
+      },
     };
   }
   return {
@@ -149,6 +186,13 @@ export function motionTokens(reduced: boolean): MotionTokens {
     panInertia: false,
     popScale: 1,
     tiltMax: 0,
+    liquid: {
+      productive: reducedTransition,
+      expressive: reducedTransition,
+      cascade: 0,
+      maxItems: liquid.cascade.maxItems,
+      rise: 0,
+    },
   };
 }
 

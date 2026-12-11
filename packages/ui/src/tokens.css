@@ -173,6 +173,24 @@
   --size-vibe-core: 160px;
   --vibe-orbit-loop: 9s;
   --vibe-orbit-loop-2: 14s;
+  /* ADR-082 glow and glass: turquoise light on what is active, glass on what floats. */
+  --glow-accent: color-mix(in srgb, var(--brand-turquoise) 55%, transparent);
+  --glow-soft: color-mix(in srgb, var(--brand-turquoise) 18%, transparent);
+  --glow-faint: color-mix(in srgb, var(--brand-turquoise) 9%, transparent);
+  --glow-success: color-mix(in srgb, var(--success) 45%, transparent);
+  --glow-shadow: 0 0 0 1px var(--glow-soft), 0 18px 48px -18px var(--glow-accent);
+  --glow-shadow-strong: 0 0 0 1px var(--glow-accent), 0 24px 64px -16px var(--glow-accent);
+  --glass-panel: color-mix(in srgb, var(--bg-surface) 78%, transparent);
+  --glass-edge: color-mix(in srgb, var(--text-primary) 10%, transparent);
+  --glass-blur-panel: 18px;
+  --sweep-loop: 2.4s;
+  --scan-loop: 1.8s;
+  --float-loop: 6s;
+  /* One step of the staggered breathing in build drawings. */
+  --glow-step: 50ms;
+  --size-file-card: 72px;
+  --size-file-stack: 200px;
+  --size-stage-art: 160px;
   --size-activity: 340px;
   --size-rail-item: 44px;
   --size-rail-marker: 3px;
