@@ -37,6 +37,7 @@ import {
   recordTurnProgress,
   releaseConversationLease,
   renewConversationLease,
+  reserveTurn,
   runningTurnFor,
   startTurn,
   type Tx,
@@ -324,6 +325,11 @@ class ConversationRun {
     this.#secrets = config.secrets;
 
     let turn = loaded.turn;
+    if (!turn && conversation.mode === "live") {
+      // ADR-085: classic bots are metered against the month's allowance; refusing their turns
+      // follows with the engine's failure path.
+      await this.#tx((tx) => reserveTurn(tx, event.id, new Date((this.deps.clock ?? { now: () => Date.now() }).now())));
+    }
     if (!turn) {
       const group = await this.#coalesce(event, definition);
       turn = await this.#tx((tx) =>
@@ -601,7 +607,16 @@ class ConversationRun {
       connectionId: conversation.connectionId,
     };
     let outcome: AgentTurnOutcome;
-    if (!spec || !this.deps.agents) {
+    // ADR-085: a live turn counts against the month's allowance once per inbound event; emulator and
+    // eval traffic never does. Over the allowance the turn fails with a code instead of running.
+    const quota =
+      ctx.mode === "live"
+        ? await this.#tx((tx) => reserveTurn(tx, event.id, new Date(clock.now())))
+        : { allowed: true, used: 0 };
+    if (!quota.allowed) {
+      outcome = { status: "failed", messageCount: 0, result: undefined };
+      log.warn({ code: "plan_limit_reached", used: quota.used }, "agent turn refused: monthly AI turns used up");
+    } else if (!spec || !this.deps.agents) {
       outcome = { status: "failed", messageCount: 0, result: undefined };
       log.error({ code: spec ? "agents_not_configured" : "agent_spec_missing" }, "agent turn could not run");
     } else {

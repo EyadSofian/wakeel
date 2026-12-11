@@ -7,7 +7,7 @@ import {
   type FileResponse,
   type PresignedRequest,
 } from "@wakeel/contracts";
-import { createFile, type FileRecord, getBot, getFile, markFileReady } from "@wakeel/db";
+import { assertWithinPlan, createFile, type FileRecord, getBot, getFile, markFileReady } from "@wakeel/db";
 import { audit } from "@wakeel/telemetry";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { auditActor, requirePermission, type StudioDeps } from "../studio";
@@ -63,6 +63,7 @@ export async function fileRoutes(app: FastifyInstance, deps: StudioDeps): Promis
     const userId = ctx.type === "user" ? ctx.session.user.id : null;
     const file = await deps.db.withWorkspace(ctx.workspaceId, async (tx) => {
       if (body.botId) await getBot(tx, body.botId);
+      await assertWithinPlan(tx, "storageBytes", body.size, new Date());
       const row = await createFile(tx, {
         workspaceId: ctx.workspaceId,
         botId: body.botId ?? null,

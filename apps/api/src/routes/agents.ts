@@ -16,6 +16,7 @@ import {
 import {
   agentActivity,
   agentReferenceIssues,
+  assertWithinPlan,
   createAgent,
   ensureEmulatorConnection,
   findConversation,
@@ -173,6 +174,8 @@ export async function agentRoutes(app: FastifyInstance, deps: AgentRoutesDeps): 
         ...(body.description ? { description: body.description } : {}),
         model: settings.defaultModel ?? DEFAULT_AGENT_MODEL,
       });
+      // ADR-085: a plan's agent count is checked in the same transaction as the insert.
+      await assertWithinPlan(tx, "agents", 1, new Date());
       const made = await createAgent(tx, { name, slug: slugFor(name), spec, createdBy: member.session.user.id });
       await audit(tx, auditActor(member, request), {
         action: "bot.created",

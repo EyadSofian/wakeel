@@ -11,6 +11,7 @@ export * from "./files";
 export * from "./invitations";
 export * from "./kb";
 export * from "./memberships";
+export * from "./quota";
 export * from "./runtime";
 export * from "./scope";
 export * from "./search";

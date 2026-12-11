@@ -9,6 +9,7 @@ import {
   type Workflow,
 } from "@wakeel/contracts";
 import {
+  assertWithinPlan,
   type Bot,
   createBot,
   createWorkflowDoc,
@@ -83,6 +84,7 @@ export async function botRoutes(app: FastifyInstance, deps: StudioDeps): Promise
     const ctx = await requirePermission(deps, request, reply, "bot.create");
     const body = CreateBotRequest.parse(request.body);
     const bot = await deps.db.withWorkspace(ctx.workspaceId, async (tx) => {
+      await assertWithinPlan(tx, "agents", 1, new Date());
       const created = await createBot(tx, {
         name: body.name,
         slug: body.slug,
