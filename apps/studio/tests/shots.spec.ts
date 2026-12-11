@@ -53,7 +53,7 @@ const mockStateFor = (screen: Screen, state: ScreenState): MockState => {
    * to the product and the shot captures the wrong screen entirely -- which is what happened to
    * sign-up the moment it was added here, because only sign-in was named.
    */
-  if (screen.id === "sign-in" || screen.id === "sign-up") return "signed-out";
+  if (["sign-in", "sign-up", "forgot-password", "reset-password"].includes(screen.id)) return "signed-out";
   // The emulator's states are its own; the canvas behind it always loads.
   if (screen.id === "emulator") return "default";
   if (state === "empty" && screen.id === "canvas") return "default";

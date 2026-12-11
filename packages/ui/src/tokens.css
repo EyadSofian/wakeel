@@ -302,7 +302,7 @@
    * declared here because CSS cannot read that module and an animation must not carry a literal
    * of its own.
    */
-  --motion-stagger-step: 60ms;
+  --motion-stagger-step: 110ms;
   --size-meter: 3px;
   /* One scrollbar for the product: the accent only on the thumb, and only enough to find it. */
   --scrollbar-thumb: color-mix(in srgb, var(--brand-orange) 42%, transparent);

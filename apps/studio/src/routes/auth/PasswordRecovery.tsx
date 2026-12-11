@@ -1,12 +1,13 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Button, Field, Input, PasswordInput } from "@wakeel/ui";
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@wakeel/contracts";
+import { Button, Field, Input, PasswordInput, PasswordStrength } from "@wakeel/ui";
 import { type FormEvent, useState } from "react";
 import { fieldErrors } from "../../api/client";
 import { useForgotPassword, useResetPassword } from "../../api/queries";
 import { useT } from "../../i18n";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 import { AuthLayout } from "./AuthLayout";
-import { useConfirmedRedirect } from "./redirect";
+import { useConfirmedRedirect, useRedirectIfSignedIn } from "./redirect";
 import { MIN_PASSWORD_LENGTH } from "./validation";
 
 const linkClass = "text-body font-medium text-accent-text hover:underline";
@@ -16,23 +17,54 @@ const linkClass = "text-body font-medium text-accent-text hover:underline";
  * address has an account: a different screen here would turn the form into a way to find out which
  * addresses are registered.
  */
+/**
+ * The way back, on the controls line, exactly as Take a Demo carries it.
+ *
+ * Both recovery screens had it as a line under the form instead. That is in view while the form is
+ * short, which these are, but it meant three auth screens with the back link in three places.
+ */
+function BackToSignIn({ label }: { label: string }) {
+  return (
+    <Link to="/sign-in" className="wk-auth-back">
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
+        <path
+          d="M10 3.5 5.5 8l4.5 4.5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+      {label}
+    </Link>
+  );
+}
+
 export function ForgotPassword() {
   const t = useT();
   const ask = useForgotPassword();
+  /*
+   * Already signed in: leave. The same guard sign-in and Take a Demo carry. Someone with a live
+   * session who wants a new password changes it in their account rather than through a reset link
+   * sent to their inbox, and landing here with a session is almost always a stale tab.
+   */
+  const leaving = useRedirectIfSignedIn();
   const [email, setEmail] = useState("");
   const errors = fieldErrors(ask.error);
   // Enumeration-safe: the confirmation and this redirect happen for any address, registered or not.
   useConfirmedRedirect(ask.isSuccess, undefined);
 
+  if (leaving) return null;
+
   if (ask.isSuccess) {
     return (
-      <AuthLayout heading={t("auth.forgot.sentHeading")} subtitle={t("auth.forgot.subtitle")}>
+      <AuthLayout
+        heading={t("auth.forgot.sentHeading")}
+        subtitle={t("auth.forgot.subtitle")}
+        backAction={<BackToSignIn label={t("auth.forgot.back")} />}
+      >
         <p className="text-content text-secondary">{t("auth.forgot.sentBody", { email: email.trim() })}</p>
-        <p className="text-body text-secondary">
-          <Link to="/sign-in" className={linkClass}>
-            {t("auth.forgot.back")}
-          </Link>
-        </p>
       </AuthLayout>
     );
   }
@@ -43,8 +75,12 @@ export function ForgotPassword() {
   };
 
   return (
-    <AuthLayout heading={t("auth.forgot.heading")} subtitle={t("auth.forgot.subtitle")}>
-      <form className="flex flex-col gap-6" onSubmit={submit} noValidate>
+    <AuthLayout
+      heading={t("auth.forgot.heading")}
+      subtitle={t("auth.forgot.subtitle")}
+      backAction={<BackToSignIn label={t("auth.forgot.back")} />}
+    >
+      <form className="wk-auth-enter flex flex-col gap-6" onSubmit={submit} noValidate>
         {ask.isError && Object.keys(errors).length === 0 ? <ProblemBanner error={ask.error} /> : null}
         <Field label={t("auth.forgot.email")} error={errors["email"]}>
           {(p) => (
@@ -63,11 +99,6 @@ export function ForgotPassword() {
           {ask.isPending ? t("auth.forgot.pending") : t("auth.forgot.submit")}
         </Button>
       </form>
-      <p className="text-body text-secondary">
-        <Link to="/sign-in" className={linkClass}>
-          {t("auth.forgot.back")}
-        </Link>
-      </p>
     </AuthLayout>
   );
 }
@@ -122,11 +153,10 @@ export function ResetPassword({ token }: { token: string | undefined }) {
 
   return (
     <AuthLayout heading={t("auth.reset.heading")} subtitle={t("auth.reset.subtitle")}>
-      <form className="flex flex-col gap-6" onSubmit={submit} noValidate>
+      <form className="wk-auth-enter flex flex-col gap-6" onSubmit={submit} noValidate>
         {reset.isError ? <ProblemBanner error={reset.error} /> : null}
         <Field
           label={t("auth.reset.password")}
-          help={t("auth.signUp.passwordHelp")}
           error={problem === "short" ? t("auth.error.passwordTooShort") : undefined}
         >
           {(p) => (
@@ -145,6 +175,23 @@ export function ResetPassword({ token }: { token: string | undefined }) {
             />
           )}
         </Field>
+        {/* The same meter and the same rule as Take a Demo: one password experience, not two. */}
+        <PasswordStrength
+          value={password}
+          minimum={PASSWORD_MIN_LENGTH}
+          maximum={PASSWORD_MAX_LENGTH}
+          labels={{
+            meter: t("auth.password.meter"),
+            requirements: t("auth.password.requirements"),
+            rule: t("auth.password.rule"),
+            advice: t("auth.password.advice"),
+            hint: t("auth.password.hint"),
+            tooShort: t("auth.password.tooShort"),
+            weak: t("auth.password.weak"),
+            fair: t("auth.password.fair"),
+            strong: t("auth.password.strong"),
+          }}
+        />
         <Field
           label={t("auth.reset.confirm")}
           error={problem === "mismatch" ? t("auth.error.passwordMismatch") : undefined}

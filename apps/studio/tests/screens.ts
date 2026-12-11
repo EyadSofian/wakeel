@@ -179,6 +179,25 @@ SCREENS.push(
     interactions: [],
   },
 
+  /* The rest of the signed-out journey, which had no review either. */
+  {
+    id: "forgot-password",
+    route: "/forgot-password",
+    states: ["default", "focus", "error", "rtl"],
+    sizes: AUTH_SIZES,
+    mock: true,
+    interactions: [],
+  },
+
+  {
+    id: "reset-password",
+    route: "/reset-password?token=shot",
+    states: ["default", "focus", "rtl"],
+    sizes: AUTH_SIZES,
+    mock: true,
+    interactions: [],
+  },
+
   {
     id: "settings-general",
     route: `/w/${WS}/settings/general`,

@@ -46,13 +46,14 @@ export const stagger = {
   /** Trace steps, emulator message groups: 24 ms per item, at most 8 items. */
   list: { each: 0.024, maxItems: 8 },
   /**
-   * A form arriving: 60 ms per group.
+   * A form arriving: 110 ms per group.
    *
-   * Much slower than a list, on purpose. At 24 ms four fields land almost together, which reads
-   * as one block twitching rather than a screen settling; the eye needs roughly this long to see
-   * them as separate arrivals.
+   * Far slower than a list, on purpose, and slower than it first was. At 24 ms four fields land
+   * almost together and read as one block twitching; at 60 ms they were still hurrying. At this
+   * step each group is plainly its own arrival, and four of them take about half a second, which
+   * is a screen settling rather than an effect being performed.
    */
-  form: { each: 0.06, maxItems: 8 },
+  form: { each: 0.11, maxItems: 8 },
 } as const;
 
 /**
