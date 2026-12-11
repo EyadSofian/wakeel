@@ -37,26 +37,39 @@ const base = AgentSpec.parse({
 });
 
 describe("specToGraph", () => {
-  test("draws the agent, its knowledge, tools and specialists, with an edge for every use", () => {
-    const { nodes, edges } = specToGraph(base);
+  test("draws the agent on top and a column each for specialists, tools and knowledge under it", () => {
+    const { nodes, edges, add } = specToGraph(base);
     expect(nodes.map((n) => [n.id, n.category, n.kindLabel])).toEqual([
-      ["agent", "ai", "Agent"],
-      ["knowledge:courses", "trigger", "Knowledge · searched first"],
-      ["tool:talk_to_human", "human", "Hand over"],
+      ["agent", "ai", "Main agent"],
       ["subagent:advisor", "logic", "Specialist"],
+      ["tool:talk_to_human", "human", "Hand over"],
+      ["knowledge:courses", "trigger", "Knowledge · searched first"],
     ]);
     expect(nodes.find((n) => n.id === "tool:talk_to_human")?.approval).toBe(true);
+    expect(nodes.find((n) => n.id === "subagent:advisor")?.uses).toEqual(["courses"]);
     expect(edges.map((e) => e.id)).toEqual([
-      "agent->knowledge:courses",
-      "agent->tool:talk_to_human",
       "agent->subagent:advisor",
-      "subagent:advisor->knowledge:courses",
+      "agent->tool:talk_to_human",
+      "agent->knowledge:courses",
     ]);
-    // Knowledge on one side, tools on the other, specialists below.
-    const at = Object.fromEntries(nodes.map((n) => [n.id, n]));
-    expect(at["knowledge:courses"]?.x).toBeLessThan(0);
-    expect(at["tool:talk_to_human"]?.x).toBeGreaterThan(0);
-    expect(at["subagent:advisor"]?.y).toBeGreaterThan(0);
+    // Below the agent, columns left to right, the Add column last, all centred on the agent.
+    const parts = nodes.slice(1);
+    expect(parts.every((n) => n.y > 0)).toBe(true);
+    expect(parts.map((n) => n.x)).toEqual([...parts.map((n) => n.x)].sort((a, b) => a - b));
+    expect(add.x).toBeGreaterThan(parts.at(-1)?.x ?? 0);
+    expect((parts[0]?.x ?? 0) + add.x).toBe(0);
+  });
+
+  test("several tools stack in one column", () => {
+    const spec = AgentSpec.parse({
+      ...base,
+      subagents: [],
+      knowledge: [],
+      tools: [...base.tools, newTool(base, "code")],
+    });
+    const tools = specToGraph(spec).nodes.filter((n) => n.selection.kind === "tool");
+    expect(new Set(tools.map((n) => n.x)).size).toBe(1);
+    expect(tools[1]?.y).toBeGreaterThan(tools[0]?.y ?? 0);
   });
 });
 

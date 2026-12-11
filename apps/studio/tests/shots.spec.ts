@@ -251,7 +251,7 @@ async function prepare(page: Page, screen: Screen, state: ScreenState): Promise<
     // A rejected sign-in: the banner shows what happened and how to fix it.
     // Exact labels: the field's reveal control is named "Show password", which a loose match on
     // "Password" also resolves to (ADR-066 VR-05).
-    await page.getByLabel("Email address", { exact: true }).fill("eyad@engosoft.test");
+    await page.getByLabel("Email address", { exact: true }).fill("nour@oasis.example");
     await page.getByLabel("Password", { exact: true }).fill("not the password");
     await page.getByRole("button", { name: "Sign in" }).click();
     await expect(page.getByRole("alert")).toBeVisible();
