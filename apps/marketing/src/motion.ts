@@ -29,9 +29,6 @@ export const labelSwap = {
   pressScale: 0.98,
 } as const;
 
-/** Product overview tour: how long each tab shows before the next while the tour plays. */
-export const tour = { interval: 6.5 } as const;
-
 /** Header menus and the mobile drawer. */
 export const menu = { open: 0.16, close: 0.12, hoverOpen: 0.08, hoverClose: 0.18 } as const;
 
