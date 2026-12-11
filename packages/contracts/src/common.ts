@@ -53,6 +53,9 @@ export const PlanId = entityId("pln");
 export const PlanPriceId = entityId("ppr");
 export const TrialId = entityId("trl");
 export const EntitlementGrantId = entityId("egr");
+/** ADR-085: agencies and their members. */
+export const AgencyId = entityId("agy");
+export const AgencyMemberId = entityId("agm");
 
 export const WorkflowId = elementId("wf");
 export const NodeId = elementId("node");

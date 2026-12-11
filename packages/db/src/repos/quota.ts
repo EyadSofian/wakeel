@@ -1,5 +1,6 @@
 import {
   AppError,
+  PlanCapabilities,
   PlanLimits,
   type QuotaResource,
   type QuotaStatus,
@@ -144,4 +145,15 @@ export async function reserveTurn(tx: Tx, eventId: string, now: Date): Promise<{
   if (limits && !withinLimit(used, 1, limits.turnsPerMonth)) return { allowed: false, used };
   await tx.insert(quotaTurns).values({ workspaceId: currentWorkspace, period, eventId });
   return { allowed: true, used: used + 1 };
+}
+
+/** The capability flags of the workspace's effective plan; a plan outside the catalogue has none. */
+export async function effectiveCapabilities(tx: Tx, now: Date): Promise<PlanCapabilities> {
+  const entitlement = await loadEntitlement(tx, now);
+  const [plan] = await tx
+    .select({ capabilities: plans.capabilities })
+    .from(plans)
+    .where(and(eq(plans.key, entitlement.planKey), eq(plans.status, "published")))
+    .limit(1);
+  return PlanCapabilities.parse(plan?.capabilities ?? {});
 }

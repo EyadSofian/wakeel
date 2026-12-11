@@ -1,4 +1,5 @@
 export * from "./admin";
+export * from "./agencies";
 export * from "./agents";
 export * from "./api-keys";
 export * from "./audit";
