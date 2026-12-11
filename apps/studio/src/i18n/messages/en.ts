@@ -23,6 +23,7 @@ export const en = {
   "auth.language.label": "Language",
   "auth.theme.toLight": "Switch to light theme",
   "auth.theme.toDark": "Switch to dark theme",
+  "auth.password.hint": "{min} to {max} characters",
   "auth.password.meter": "Password strength",
   "auth.password.requirements": "What makes a valid password?",
   "auth.password.rule": "A password needs {min} to {max} characters. That is the only rule.",
@@ -54,6 +55,7 @@ export const en = {
   "auth.signIn.createAction": "Take a demo",
 
   // Sign up.
+  "auth.demo.back": "Back to sign in",
   "auth.demo.heading": "Take a demo",
   "auth.demo.subtitle": "48 hours of Wakeelk, free",
   "auth.demo.body":

@@ -411,6 +411,100 @@
   gap: var(--space-5);
 }
 
+/*
+ * The way back, on the controls line.
+ *
+ * Take a Demo is a long form and the panel scrolls inside itself on a desktop, so the "Already
+ * have an account?" line at the bottom was below the fold on any viewport under about 860px -- a
+ * laptop. Up here it shares the row with the language and theme controls and is always in view.
+ *
+ * Sign in does not carry one: its own link to Take a Demo is short enough to be in view, and a
+ * second route to a screen one click away is noise.
+ */
+.wk-auth-back {
+  display: inline-flex;
+  align-items: center;
+  /* Pushes the language and theme controls to the end of the row. */
+  margin-inline-end: auto;
+  gap: var(--space-2);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-medium);
+  color: var(--text-secondary);
+  transition: color var(--duration-instant) var(--ease-out);
+}
+
+.wk-auth-back:hover {
+  color: var(--text-primary);
+}
+
+/* The arrow points the way out, which is the other way round in Arabic. */
+.wk-auth-back svg {
+  flex: none;
+}
+
+[dir="rtl"] .wk-auth-back svg {
+  scale: -1 1;
+}
+
+/*
+ * The form arrives rather than appearing.
+ *
+ * Opacity and transform only, so nothing reflows and no field moves under a cursor already on its
+ * way to it. Each child starts a step after the one above, which reads as the screen settling
+ * rather than eight things landing at once. Because the two auth screens are separate routes, this
+ * is also what plays when somebody moves between them.
+ */
+@keyframes wk-auth-rise {
+  from {
+    opacity: 0;
+    translate: 0 var(--space-3);
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+.wk-auth-enter > * {
+  animation: wk-auth-rise var(--duration-base) var(--ease-out) both;
+}
+
+.wk-auth-enter > *:nth-child(1) {
+  animation-delay: calc(var(--motion-stagger-step) * 0);
+}
+.wk-auth-enter > *:nth-child(2) {
+  animation-delay: calc(var(--motion-stagger-step) * 1);
+}
+.wk-auth-enter > *:nth-child(3) {
+  animation-delay: calc(var(--motion-stagger-step) * 2);
+}
+.wk-auth-enter > *:nth-child(4) {
+  animation-delay: calc(var(--motion-stagger-step) * 3);
+}
+.wk-auth-enter > *:nth-child(5) {
+  animation-delay: calc(var(--motion-stagger-step) * 4);
+}
+.wk-auth-enter > *:nth-child(6) {
+  animation-delay: calc(var(--motion-stagger-step) * 5);
+}
+.wk-auth-enter > *:nth-child(7) {
+  animation-delay: calc(var(--motion-stagger-step) * 6);
+}
+/* Past the eighth the stagger stops growing, so a long form does not keep the last field waiting. */
+.wk-auth-enter > *:nth-child(n + 8) {
+  animation-delay: calc(var(--motion-stagger-step) * 7);
+}
+
+/*
+ * Reduced motion gets none of it -- not a faster version. The content is present and still from
+ * the first frame, which is what somebody who asked for less movement is asking for (§2.6).
+ */
+@media (prefers-reduced-motion: reduce) {
+  .wk-auth-enter > * {
+    animation: none;
+  }
+}
+
 .wk-auth-form-controls {
   display: flex;
   align-items: center;
@@ -692,42 +786,88 @@
   gap: var(--space-3);
 }
 
-.wk-pw-track {
+/*
+ * The meter. Its own box takes the track; the value comes from the vendor pseudo-elements, which
+ * is the only way to colour a native meter and the reason each engine needs its own rule.
+ */
+.wk-pw-meter {
   flex: 1;
-  height: var(--size-meter);
+  appearance: none;
+  -webkit-appearance: none;
+  block-size: var(--size-meter);
+  border: none;
   border-radius: var(--radius-full);
   background: var(--bg-subtle);
   overflow: hidden;
 }
 
-.wk-pw-fill {
-  display: block;
-  height: 100%;
+.wk-pw-meter::-webkit-meter-bar {
+  border: none;
   border-radius: var(--radius-full);
-  background: var(--warning);
+  background: var(--bg-subtle);
+  block-size: var(--size-meter);
+}
+
+.wk-pw-meter::-webkit-meter-optimum-value,
+.wk-pw-meter::-webkit-meter-suboptimum-value,
+.wk-pw-meter::-webkit-meter-even-less-good-value,
+.wk-pw-meter::-moz-meter-bar {
+  border-radius: var(--radius-full);
   transition:
     inline-size var(--duration-fast) var(--ease-out),
     background-color var(--duration-fast) var(--ease-out);
 }
 
-/* Too short is the only band the server would actually refuse; the rest are advice. */
-.wk-pw-fill[data-band="tooShort"] {
+/* Too short is the only band the server would refuse; the rest are advice. */
+.wk-pw-meter[data-band="tooShort"]::-webkit-meter-optimum-value,
+.wk-pw-meter[data-band="tooShort"]::-webkit-meter-suboptimum-value,
+.wk-pw-meter[data-band="tooShort"]::-webkit-meter-even-less-good-value,
+.wk-pw-meter[data-band="weak"]::-webkit-meter-optimum-value,
+.wk-pw-meter[data-band="weak"]::-webkit-meter-suboptimum-value,
+.wk-pw-meter[data-band="weak"]::-webkit-meter-even-less-good-value {
   background: var(--warning);
 }
-.wk-pw-fill[data-band="weak"] {
+
+.wk-pw-meter[data-band="tooShort"]::-moz-meter-bar,
+.wk-pw-meter[data-band="weak"]::-moz-meter-bar {
   background: var(--warning);
 }
-.wk-pw-fill[data-band="fair"] {
+
+.wk-pw-meter[data-band="fair"]::-webkit-meter-optimum-value,
+.wk-pw-meter[data-band="fair"]::-webkit-meter-suboptimum-value,
+.wk-pw-meter[data-band="fair"]::-webkit-meter-even-less-good-value {
   background: var(--accent);
 }
-.wk-pw-fill[data-band="strong"] {
+
+.wk-pw-meter[data-band="fair"]::-moz-meter-bar {
+  background: var(--accent);
+}
+
+.wk-pw-meter[data-band="strong"]::-webkit-meter-optimum-value,
+.wk-pw-meter[data-band="strong"]::-webkit-meter-suboptimum-value,
+.wk-pw-meter[data-band="strong"]::-webkit-meter-even-less-good-value {
   background: var(--success);
 }
 
-/*
- * In the row, not under it. A fixed minimum width stops the bar resizing as the word changes from
- * "Weak" to "Strong" while someone types, which read as a flicker.
- */
+.wk-pw-meter[data-band="strong"]::-moz-meter-bar {
+  background: var(--success);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wk-pw-meter::-webkit-meter-optimum-value,
+  .wk-pw-meter::-webkit-meter-suboptimum-value,
+  .wk-pw-meter::-webkit-meter-even-less-good-value,
+  .wk-pw-meter::-moz-meter-bar {
+    transition: none;
+  }
+}
+
+.wk-pw-hint {
+  flex: 1;
+  font-size: var(--font-size-micro);
+  color: var(--text-tertiary);
+}
+
 .wk-pw-band {
   flex: none;
   min-inline-size: 4.5rem;

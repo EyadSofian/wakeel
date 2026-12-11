@@ -297,6 +297,12 @@
 
   /* ADR-033 interaction motion; must equal packages/ui/src/motion.ts (a test checks). */
   /* The password meter bar: thin enough to read as an indicator, thick enough to see. */
+  /*
+   * The step between staggered items entering. Matches `stagger.form.each` in motion.ts,
+   * declared here because CSS cannot read that module and an animation must not carry a literal
+   * of its own.
+   */
+  --motion-stagger-step: 60ms;
   --size-meter: 3px;
   /* One scrollbar for the product: the accent only on the thumb, and only enough to find it. */
   --scrollbar-thumb: color-mix(in srgb, var(--brand-orange) 42%, transparent);

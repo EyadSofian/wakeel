@@ -86,7 +86,8 @@ export function SignIn({ redirect, notice }: { redirect?: string; notice?: AuthN
       {notice === undefined ? null : (
         <Banner tone={notice === "session-expired" ? "warning" : "success"} title={t(NOTICE_TITLE[notice])} />
       )}
-      <form className="flex flex-col gap-6" onSubmit={submit} noValidate>
+      {/* The fields stagger, not just the two blocks the column holds. */}
+      <form className="wk-auth-enter flex flex-col gap-6" onSubmit={submit} noValidate>
         {signIn.isError && Object.keys(fieldErrors(signIn.error)).length === 0 ? (
           <ProblemBanner error={signIn.error} />
         ) : null}
@@ -198,8 +199,26 @@ export function SignUp({ redirect }: { redirect?: string }) {
   if (leaving) return null;
 
   return (
-    <AuthLayout heading={t("auth.demo.heading")} subtitle={t("auth.demo.subtitle")}>
-      <div className="flex flex-col gap-6">
+    <AuthLayout
+      heading={t("auth.demo.heading")}
+      subtitle={t("auth.demo.subtitle")}
+      backAction={
+        <Link to="/sign-in" search={redirect === undefined ? {} : { redirect }} className="wk-auth-back">
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
+            <path
+              d="M10 3.5 5.5 8l4.5 4.5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+          {t("auth.demo.back")}
+        </Link>
+      }
+    >
+      <div className="wk-auth-enter flex flex-col gap-6">
         {/*
           What they are getting, before anything is asked for. A free trial whose length is not
           stated until after you have handed over an address is the kind of thing people are right
@@ -293,6 +312,7 @@ export function SignUp({ redirect }: { redirect?: string }) {
               requirements: t("auth.password.requirements"),
               rule: t("auth.password.rule"),
               advice: t("auth.password.advice"),
+              hint: t("auth.password.hint"),
               tooShort: t("auth.password.tooShort"),
               weak: t("auth.password.weak"),
               fair: t("auth.password.fair"),

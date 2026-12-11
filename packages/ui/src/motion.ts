@@ -45,6 +45,14 @@ export const ease: { readonly out: CubicBezier } = {
 export const stagger = {
   /** Trace steps, emulator message groups: 24 ms per item, at most 8 items. */
   list: { each: 0.024, maxItems: 8 },
+  /**
+   * A form arriving: 60 ms per group.
+   *
+   * Much slower than a list, on purpose. At 24 ms four fields land almost together, which reads
+   * as one block twitching rather than a screen settling; the eye needs roughly this long to see
+   * them as separate arrivals.
+   */
+  form: { each: 0.06, maxItems: 8 },
 } as const;
 
 /**

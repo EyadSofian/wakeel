@@ -14,7 +14,7 @@ import { LanguageSwitcher } from "./LanguageSwitcher";
  * viewport-fixed position, so the artwork inside the panel continues the artwork behind the page
  * exactly. See the note at the top of `packages/ui/src/auth.css`.
  */
-export function AuthLayout({ heading, subtitle, children }: AuthLayoutProps) {
+export function AuthLayout({ heading, subtitle, backAction, children }: AuthLayoutProps) {
   const t = useT();
   return (
     <main className="wk-auth">
@@ -46,6 +46,7 @@ export function AuthLayout({ heading, subtitle, children }: AuthLayoutProps) {
                 decoding="async"
               />
             </a>
+            {backAction}
             <div className="wk-auth-form-controls">
               <LanguageSwitcher label={t("auth.language.label")} />
               <ThemeToggle
@@ -56,7 +57,7 @@ export function AuthLayout({ heading, subtitle, children }: AuthLayoutProps) {
             </div>
           </div>
           <div className="wk-auth-form-body">
-            <div className="wk-auth-form-column">
+            <div className="wk-auth-form-column wk-auth-enter">
               <div className="flex flex-col gap-5">
                 <h1 className="wk-auth-heading">{heading}</h1>
                 <p className="wk-auth-subtitle">{subtitle}</p>
@@ -74,6 +75,8 @@ export function AuthLayout({ heading, subtitle, children }: AuthLayoutProps) {
 export interface AuthLayoutProps {
   heading: string;
   subtitle: string;
+  /** The way back, on the same line as the language and theme controls. */
+  backAction?: ReactNode;
   children: ReactNode;
 }
 

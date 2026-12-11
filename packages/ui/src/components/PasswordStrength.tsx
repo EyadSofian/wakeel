@@ -30,6 +30,8 @@ export interface PasswordStrengthProps {
     rule: string;
     /** A line of advice. Advice, not a requirement — say so in the copy. */
     advice: string;
+    /** The rule in a few words, shown before anything is typed. Takes {min} and {max}. */
+    hint: string;
     tooShort: string;
     weak: string;
     fair: string;
@@ -54,28 +56,36 @@ export function PasswordStrength({ value, minimum, maximum, labels }: PasswordSt
     <div className="wk-pw">
       <div className="wk-pw-row">
         {/*
-          biome-ignore lint/a11y/useSemanticElements: <meter> is the right element and the wrong
-          one to style. Its appearance comes from ::-webkit-meter-bar and ::-moz-meter-bar, which
-          differ by engine and ignore several of our tokens, so a native meter would look like a
-          different control in each browser. role="meter" with the same aria-* attributes carries
-          identical semantics to assistive technology and renders the same everywhere.
+          Nothing typed yet: say the rule rather than show an empty bar beside a lone icon. The row
+          keeps its height either way, so the fields below never move.
         */}
-        <div
-          className="wk-pw-track"
-          role="meter"
-          aria-label={labels.meter}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={Math.round(fill * 100)}
-          aria-valuetext={text}
-        >
-          <span className="wk-pw-fill" data-band={band} style={{ inlineSize: `${Math.round(fill * 100)}%` }} />
-        </div>
-
+        {band === "empty" ? (
+          <span className="wk-pw-hint" dir="auto">
+            {labels.hint.replace("{min}", String(minimum)).replace("{max}", String(maximum))}
+          </span>
+        ) : null}
+        {/*
+          The native element. It is the right semantics, and styling it means three vendor
+          pseudo-elements -- ::-webkit-meter-bar and friends in Chrome and Safari, ::-moz-meter-bar
+          in Firefox -- because a meter ignores ordinary background and border rules.
+        */}
+        {band === "empty" ? null : (
+          <meter
+            className="wk-pw-meter"
+            data-band={band}
+            min={0}
+            max={100}
+            value={Math.round(fill * 100)}
+            aria-label={labels.meter}
+            aria-valuetext={text}
+          />
+        )}
         {/* The meter already carries this word in aria-valuetext; on screen it is the same word. */}
-        <span className="wk-pw-band" data-band={band} aria-hidden="true" dir="auto">
-          {text}
-        </span>
+        {band === "empty" ? null : (
+          <span className="wk-pw-band" data-band={band} aria-hidden="true" dir="auto">
+            {text}
+          </span>
+        )}
 
         {/*
           Hover and focus both open it, and Escape closes it: a tooltip only a mouse can reach is

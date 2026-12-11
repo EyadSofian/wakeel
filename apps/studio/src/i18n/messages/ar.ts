@@ -21,6 +21,7 @@ export const ar: Record<MessageKey, string> = {
   "auth.language.label": "اللغة",
   "auth.theme.toLight": "التبديل إلى المظهر الفاتح",
   "auth.theme.toDark": "التبديل إلى المظهر الداكن",
+  "auth.password.hint": "من {min} إلى {max} حرفًا",
   "auth.password.meter": "قوة كلمة المرور",
   "auth.password.requirements": "ما الذي يجعل كلمة المرور صالحة؟",
   "auth.password.rule": "تحتاج كلمة المرور من {min} إلى {max} حرفًا. هذه هي القاعدة الوحيدة.",
@@ -50,6 +51,7 @@ export const ar: Record<MessageKey, string> = {
   "auth.signIn.createQuestion": "جديد على وكيلك؟",
   "auth.signIn.createAction": "جرّب المنصة",
 
+  "auth.demo.back": "العودة إلى تسجيل الدخول",
   "auth.demo.heading": "تجربة المنصة",
   "auth.demo.subtitle": "‏٤٨ ساعة من وكيلك، بدون مقابل",
   "auth.demo.body": "سجّل الدخول بحساب Google وتفتح مساحة العمل على الفور. لا يوجد أي خصم، ولا نطلب بطاقة.",
