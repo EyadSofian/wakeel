@@ -80,7 +80,7 @@ function connectionsData(state: MockState) {
       id: CONN,
       name: rtl ? "محوّل Chatwoot الرئيسي" : "Chatwoot",
       status: "active",
-      webhookUrl: empty ? null : "https://bridge.engosoft.com/wakeel/webhook",
+      webhookUrl: empty ? null : "https://bridge.oasis.example/wakeel/webhook",
       signingSecrets: empty ? [{ last4: "Q7mN" }] : [{ last4: "Q7mN" }, { last4: "c2Xe" }],
       consecutiveDead: 0,
       lastDelivery: empty ? null : { status: "delivered", at: "2026-11-13T18:31:00.000Z" },
@@ -91,7 +91,7 @@ function connectionsData(state: MockState) {
       name: rtl ? "واتساب فرع المعادي" : "WhatsApp staging",
       target: "draft",
       status: "paused",
-      webhookUrl: "https://staging.engosoft.com/hooks/wakeel-whatsapp-with-a-long-path",
+      webhookUrl: "https://staging.oasis.example/hooks/wakeel-whatsapp-with-a-long-path",
       signingSecrets: [{ last4: "k9Pw" }],
       consecutiveDead: 0,
       lastDelivery: { status: "failed", at: "2026-11-12T10:05:00.000Z" },
@@ -200,19 +200,19 @@ function data(state: MockState) {
   const session: SessionResponse = {
     user: {
       id: owner,
-      email: "eyad@engosoft.test",
-      name: rtl ? "إياد سفيان" : "Eyad Sofian",
+      email: "nour@oasis.example",
+      name: rtl ? "نور حسن" : "Nour Hassan",
       emailVerified: true,
       locale: "en",
     },
     expiresAt: "2026-11-20T09:30:00.000Z",
     csrfToken: "mock-csrf-token-000000000000000000000000000",
   };
-  const name = rtl ? "شركة إنجوسوفت للحلول الرقمية" : "Engosoft";
+  const name = rtl ? "متجر الواحة" : "Oasis Store";
   const workspace: WorkspaceResponse = {
     id: WS,
     name,
-    slug: "engosoft",
+    slug: "oasis",
     plan: "free",
     region: "default",
     settings: state === "empty" ? {} : { defaultModel: "claude-sonnet-5-5", utilityModel: "claude-haiku-5-5" },
@@ -222,7 +222,7 @@ function data(state: MockState) {
     permissions,
   };
   const workspaces: WorkspaceSummary[] = [
-    { id: WS, name, slug: "engosoft", role: "owner" },
+    { id: WS, name, slug: "oasis", role: "owner" },
     { id: "ws_01m7a256m0a13warwhczsjhx9h", name: rtl ? "مختبر الوكيل" : "Agency lab", slug: "lab", role: "admin" },
   ];
   const members: MemberResponse[] = [
@@ -237,7 +237,7 @@ function data(state: MockState) {
     {
       id: "mem_01m7a256m0a13warwhczsjhx02",
       userId: "usr_01m7a256m0a13warwhczsjhx02",
-      email: "ahmed@engosoft.test",
+      email: "ahmed@oasis.example",
       name: rtl ? "محمد عبد الرحمن" : "Ahmed Hassan",
       role: "admin",
       createdAt: "2026-11-04T12:00:00.000Z",
@@ -245,7 +245,7 @@ function data(state: MockState) {
     {
       id: "mem_01m7a256m0a13warwhczsjhx03",
       userId: "usr_01m7a256m0a13warwhczsjhx03",
-      email: "sara@engosoft.test",
+      email: "sara@oasis.example",
       name: rtl ? "سارة Al-Mansouri" : "Sara Mansour",
       role: "builder",
       createdAt: "2026-11-06T08:15:00.000Z",
@@ -253,7 +253,7 @@ function data(state: MockState) {
     {
       id: "mem_01m7a256m0a13warwhczsjhx04",
       userId: "usr_01m7a256m0a13warwhczsjhx04",
-      email: "support.lead.with.a.long.address@engosoft.test",
+      email: "support.lead.with.a.long.address@oasis.example",
       name: rtl ? `مُراجِع ${longToken}` : "Support lead with a long display name that needs room",
       role: "viewer",
       createdAt: "2026-11-10T16:45:00.000Z",
@@ -262,7 +262,7 @@ function data(state: MockState) {
   const invitations: InvitationResponse[] = [
     {
       id: "inv_01m7a256m0a13warwhczsjhx01",
-      email: "new.builder@engosoft.test",
+      email: "new.builder@oasis.example",
       role: "builder",
       invitedBy: owner,
       expiresAt: "2026-11-20T09:30:00.000Z",
@@ -314,7 +314,7 @@ function data(state: MockState) {
     updatedAt,
   });
   const bots: BotResponse[] = [
-    bot(1, rtl ? "مساعد متجر إنجوسوفت" : "Store assistant", true, "2026-11-13T08:40:00.000Z"),
+    bot(1, rtl ? "مساعد متجر الواحة" : "Store assistant", true, "2026-11-13T08:40:00.000Z"),
     bot(2, rtl ? "دعم العملاء — Arabic & English" : "Customer support", true, "2026-11-12T17:05:00.000Z"),
     bot(3, rtl ? "حجز المواعيد" : "Appointment booking", false, "2026-11-10T11:20:00.000Z"),
   ];
@@ -424,7 +424,7 @@ export async function mockApi(
         spec: {
           specVersion: 1,
           name: draft.manifest.name,
-          instructions: "Answer questions about engineering courses from the knowledge base only.",
+          instructions: "Answer questions about orders, shipping and returns from the knowledge base only.",
           model: { id: "gpt-6.1-terra" },
         },
         updatedAt: T0,
@@ -504,7 +504,7 @@ export async function mockApi(
             id: "agm_01m7a256m0a13warwhczsjhx10",
             userId: "usr_1",
             email: "eyad@example.test",
-            name: "Eyad",
+            name: "Nour",
             role: "owner",
             clients: [],
           },
@@ -603,7 +603,7 @@ export async function mockApi(
             provider: "openai-compatible",
             set,
             last4: set ? "9fZa" : null,
-            baseUrl: set ? "https://llm.engosoft.com/v1/openai-compatible/with/a/long/path" : null,
+            baseUrl: set ? "https://llm.oasis.example/v1/openai-compatible/with/a/long/path" : null,
             updatedAt: set ? "2026-11-10T08:00:00.000Z" : null,
           },
         ],
@@ -767,7 +767,7 @@ function mockVersions(rtl: boolean, draft: { manifest: BotManifest; workflows: W
         )
       : draft.workflows,
   });
-  const by = { id: owner, name: rtl ? "إياد سفيان" : "Eyad Sofian" };
+  const by = { id: owner, name: rtl ? "نور حسن" : "Nour Hassan" };
   return [
     {
       id: "ver_01m7a256m0a13warwhczsj0003",
@@ -813,8 +813,8 @@ function mockConfig(rtl: boolean) {
       secret: false,
       description: rtl ? "عنوان واجهة المتجر" : "Base URL of the shop's API.",
       declared: true,
-      draft: { set: true, value: "https://staging.shop.engosoft.test/api", updatedAt: T0 },
-      production: { set: true, value: "https://shop.engosoft.com/api", updatedAt: T0 },
+      draft: { set: true, value: "https://staging.oasis.example/api", updatedAt: T0 },
+      production: { set: true, value: "https://api.oasis.example/api", updatedAt: T0 },
     },
     {
       key: "SHOP_TOKEN",

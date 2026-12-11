@@ -33,6 +33,8 @@
   --mk-control: 44px;
   --mk-control-large: 52px;
   --mk-hairline: 1px;
+  /* The header slides out of the way on scroll down (owner, 2026-12-11). */
+  --mk-header-slide: 0.28s;
 
   /* Home motion (owner, 2026-12-11): the hero's conversation entrance and the logo band's drift. */
   --mk-msg-in: 0.45s;

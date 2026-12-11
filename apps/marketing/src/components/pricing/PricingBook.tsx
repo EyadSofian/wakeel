@@ -213,6 +213,12 @@ function PageContent({ face, billing, folio }: { face: Face; billing: Billing; f
   );
 }
 
+/** The book's drawn size and the room its controls and margins need around it, in CSS pixels. */
+const BOOK_W = 1080;
+const BOOK_H = 800;
+const BOOK_CHROME = 132;
+const BOOK_MIN_ZOOM = 0.62;
+
 export function PricingBook() {
   const l = useLocale();
   const t = useStrings().pricing;
@@ -225,6 +231,29 @@ export function PricingBook() {
   const dragX = useRef<number | null>(null);
   const rtl = l === "ar";
   const annual = billing === "annual";
+
+  /*
+   * The book is drawn at 1080 × 800 and zoomed to fit the window, so a laptop screen shows it
+   * whole with its controls (owner, 2026-12-11: "the book doesn't fit").
+   */
+  useEffect(() => {
+    const section = bookEl.current?.parentElement;
+    if (!section) return;
+    const fit = () => {
+      const byHeight = (window.innerHeight - BOOK_CHROME) / BOOK_H;
+      const byWidth = section.clientWidth / BOOK_W;
+      const zoom = Math.max(BOOK_MIN_ZOOM, Math.min(1, byHeight, byWidth));
+      section.style.setProperty("--book-zoom", zoom.toFixed(3));
+    };
+    fit();
+    const watch = new ResizeObserver(fit);
+    watch.observe(section);
+    window.addEventListener("resize", fit);
+    return () => {
+      watch.disconnect();
+      window.removeEventListener("resize", fit);
+    };
+  }, []);
 
   // Turn the leaves between the shown state and the new one, one after another.
   // Closed on its front cover at first: centre the book on the cover before anything moves.

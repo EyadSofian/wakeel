@@ -27,19 +27,19 @@ const SIZES: [number, number][] = [
 
 export const SPEC = {
   specVersion: 1,
-  name: "مساعد مبيعات الكورسات",
-  summary: "يرد على العملاء عن الكورسات الهندسية ويرشح الأنسب ويحوّل للمبيعات.",
-  appearance: { icon: "graduation-cap", color: "logic" },
+  name: "مساعد خدمة العملاء",
+  summary: "يجيب عن أسئلة الطلبات والشحن والاسترجاع، ويحوّل المحادثة إلى موظف عند الحاجة.",
+  appearance: { icon: "headset", color: "logic" },
   language: "auto",
   instructions:
-    "أنت مساعد مبيعات لأكاديمية تدريب هندسي في مصر والسعودية.\n\n## دورك\nترد على أسئلة العملاء عن الكورسات (Revit, AutoCAD, ETABS) والأسعار والمواعيد، وتساعدهم يختاروا الكورس الأنسب.\n\n## القواعد\n- لا تذكر سعرًا أو موعدًا إلا من قاعدة المعرفة أو جدول الأسعار.\n- لو العميل عايز يسجل، استخدم أداة التسجيل بعد موافقة الفريق.",
-  greeting: "أهلاً بيك! أقدر أساعدك تختار الكورس المناسب؟",
+    "أنت مساعد خدمة العملاء لمتجر إلكتروني.\n\n## دورك\nتجيب عن أسئلة العملاء عن حالة الطلب والشحن والاسترجاع وطرق الدفع.\n\n## القواعد\n- لا تذكر موعدًا أو سياسة إلا من مركز المساعدة أو جدول الطلبات.\n- إذا طلب العميل فتح شكوى، استخدم أداة التذاكر بعد موافقة الفريق.",
+  greeting: "مرحبًا، كيف يمكنني مساعدتك اليوم؟",
   model: { id: "gpt-6.1-terra", fallbacks: ["claude-sonnet-5-5"], reasoning: "low" },
   knowledge: [
     {
       kbId: KB,
-      name: "courses",
-      description: "Course outlines, prices and dates, in Arabic and English.",
+      name: "help_center",
+      description: "Shipping, returns and payment policies, in Arabic and English.",
       topK: 6,
       autoRetrieve: true,
     },
@@ -47,49 +47,49 @@ export const SPEC = {
   tools: [
     {
       kind: "table",
-      name: "course_prices",
-      description: "Prices of every course per country (EGP, SAR, AED).",
+      name: "orders",
+      description: "Order status and delivery estimate by order number.",
       approval: "never",
       tableId: TBL,
       access: "read",
     },
     {
       kind: "http",
-      name: "create_lead",
-      description: "Registers an interested customer in the CRM so sales can call them.",
+      name: "open_ticket",
+      description: "Opens a support ticket in the help desk for the team to follow up.",
       approval: "always",
       method: "POST",
-      url: "https://crm.example.com/api/leads",
-      headers: { Authorization: { secret: "CRM_TOKEN" } },
+      url: "https://helpdesk.example.com/api/tickets",
+      headers: { Authorization: { secret: "HELPDESK_TOKEN" } },
       input: {
         type: "object",
         properties: {
-          name: { type: "string", description: "Full name" },
-          phone: { type: "string", description: "Mobile number" },
+          order: { type: "string", description: "Order number" },
+          issue: { type: "string", description: "What went wrong" },
         },
-        required: ["name", "phone"],
+        required: ["order", "issue"],
       },
       timeoutMs: 10000,
     },
     {
       kind: "handoff",
       name: "talk_to_human",
-      description: "Passes the chat to a sales person when the customer asks for one.",
+      description: "Passes the chat to a support agent when the customer asks for one.",
       approval: "never",
     },
   ],
   subagents: [
     {
-      name: "course_advisor",
-      description: "Compares courses and recommends one for the customer's goal, level and budget.",
+      name: "returns_helper",
+      description: "Checks whether an order can be returned and explains the next steps.",
       instructions:
-        "Compare the courses the main agent names and recommend one, with reasons from the knowledge base and prices from the table.",
-      tools: ["course_prices"],
-      knowledge: ["courses"],
+        "Check the order against the return policy in the help center and explain the steps to the customer.",
+      tools: ["orders"],
+      knowledge: ["help_center"],
     },
   ],
   limits: { modelCalls: 12, toolCalls: 24, turnSeconds: 120 },
-  starters: ["عندكم كورس Revit؟", "سعر AutoCAD في السعودية كام؟", "أبدأ بأنهي كورس؟"],
+  starters: ["أين طلبي؟", "ما سياسة الاسترجاع؟", "هل الشحن مجاني؟"],
   tests: [],
 };
 
@@ -97,7 +97,15 @@ const at = (ms: number) => new Date(SHOT_TIME.getTime() - 60_000 + ms).toISOStri
 const tokens = { input: 1840, cachedInput: 5200, output: 96, reasoning: 0 };
 export const EVENTS = [
   { type: "run_started", at: at(0), turnId: TURN, conversationId: CONV, botId: BOT },
-  { type: "retrieval", at: at(420), agent: "main", knowledge: "courses", query: "سعر Revit في مصر", hits: 4, ms: 380 },
+  {
+    type: "retrieval",
+    at: at(420),
+    agent: "main",
+    knowledge: "help_center",
+    query: "موعد توصيل الطلب",
+    hits: 4,
+    ms: 380,
+  },
   { type: "step_started", at: at(430), stepId: "main:1", agent: "main", model: "gpt-6.1-terra" },
   {
     type: "step_finished",
@@ -114,18 +122,18 @@ export const EVENTS = [
     at: at(2140),
     callId: "c1",
     agent: "main",
-    tool: "course_prices",
-    input: '{"where":{"code":"REV-101"}}',
+    tool: "orders",
+    input: '{"where":{"order":"10482"}}',
   },
   {
     type: "tool_finished",
     at: at(2190),
     callId: "c1",
     agent: "main",
-    tool: "course_prices",
+    tool: "orders",
     ms: 46,
     ok: true,
-    output: '{"rows":[{"code":"REV-101","priceEG":4500,"priceSA":950}]}',
+    output: '{"rows":[{"order":"10482","status":"shipped","eta":"2-3 days"}]}',
   },
   { type: "step_started", at: at(2200), stepId: "main:2", agent: "main", model: "gpt-6.1-terra" },
   {
@@ -141,7 +149,7 @@ export const EVENTS = [
   {
     type: "message",
     at: at(3910),
-    text: "كورس Revit Architecture سعره 4,500 جنيه في مصر، ومدته 40 ساعة على 5 أسابيع.",
+    text: "طلبك رقم 10482 خرج للشحن، ويصل خلال يومين إلى ثلاثة أيام عمل.",
   },
   { type: "run_finished", at: at(3920), ms: 3920, status: "completed", tokens },
 ];
@@ -154,7 +162,7 @@ const RUNS = [
     startedAt: at(0),
     status: "completed",
     ms: 3920,
-    input: "سعر كورس Revit في مصر كام؟",
+    input: "متى يصل طلبي رقم 10482؟",
     tokens: { input: 7040, output: 96 },
     toolCalls: 1,
     errors: 0,
@@ -335,7 +343,7 @@ async function mockAgents(page: Page, state: MockState, opts: { invalid?: boolea
           {
             id: "msg_01m9es2j2qzp9vvvrfg07epa11",
             direction: "in",
-            payload: { type: "text", text: "سعر كورس Revit في مصر كام؟" },
+            payload: { type: "text", text: "متى يصل طلبي رقم 10482؟" },
             turnId: TURN,
             createdAt: at(0),
           },
@@ -410,7 +418,7 @@ async function mockAgents(page: Page, state: MockState, opts: { invalid?: boolea
       const sse = [
         {
           type: "message.created",
-          text: "كورس Revit Architecture سعره 4,500 جنيه في مصر، ومدته 40 ساعة على 5 أسابيع.",
+          text: "طلبك رقم 10482 خرج للشحن، ويصل خلال يومين إلى ثلاثة أيام عمل.",
         },
       ];
       const envelope = {
@@ -450,9 +458,7 @@ const SHOTS: Shot[] = [
       if (state === "rtl")
         await page
           .getByLabel("What should it do?")
-          .fill(
-            "بوت خدمة عملاء لأكاديمية تدريب هندسي، يرد على أسئلة الكورسات والأسعار بالعامية المصرية، ويحوّل للمبيعات لو العميل عايز يسجل.",
-          );
+          .fill("مساعد خدمة عملاء لمتجر إلكتروني، يجيب عن أسئلة الطلبات والشحن والاسترجاع، ويحوّل إلى موظف عند الحاجة.");
     },
   },
   {
@@ -498,7 +504,7 @@ const SHOTS: Shot[] = [
     route: `/w/${WS}/new-agent`,
     states: ["default"],
     prepare: async (page) => {
-      await page.getByPlaceholder("yourcompany.com").fill("engosoft.example");
+      await page.getByPlaceholder("yourcompany.com").fill("oasis.example");
       await page.getByRole("button", { name: "Build my agent" }).click();
       await expect(page.getByText("17 pages read of 42 found")).toBeVisible();
     },
@@ -509,7 +515,7 @@ const SHOTS: Shot[] = [
     route: `/w/${WS}/b/${BOT}`,
     states: ["default"],
     prepare: async (page) => {
-      await page.getByText("create_lead", { exact: true }).first().click();
+      await page.getByText("open_ticket", { exact: true }).first().click();
     },
   },
   {
@@ -517,9 +523,9 @@ const SHOTS: Shot[] = [
     route: `/w/${WS}/b/${BOT}/test`,
     states: ["default"],
     prepare: async (page) => {
-      await page.getByRole("textbox", { name: "Message the agent" }).fill("سعر كورس Revit في مصر كام؟");
+      await page.getByRole("textbox", { name: "Message the agent" }).fill("متى يصل طلبي رقم 10482؟");
       await page.keyboard.press("Enter");
-      await expect(page.getByText("ومدته 40 ساعة").first()).toBeVisible();
+      await expect(page.getByText("ويصل خلال يومين").first()).toBeVisible();
       // The stored run is fetched after the reply to reconcile the timeline and the graph's lit parts;
       // shoot once that has landed and the graph's viewport has stopped moving.
       await page.waitForLoadState("networkidle");
@@ -548,7 +554,7 @@ const SHOTS: Shot[] = [
     route: `/w/${WS}/b/${BOT}/runs`,
     states: ["default", "empty"],
     prepare: async (page, state) => {
-      if (state === "default") await page.getByText("سعر كورس Revit في مصر كام؟").first().click();
+      if (state === "default") await page.getByText("متى يصل طلبي رقم 10482؟").first().click();
     },
   },
 ];
