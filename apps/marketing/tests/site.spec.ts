@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 
 const SHOTS = "tests/.shots";
 
@@ -69,98 +69,110 @@ test("home has no overflow at tablet and wide widths", async ({ page }) => {
 });
 
 test.describe("hero", () => {
-  const base = (page: Page) => page.locator(".mk-stage__layer[data-role='base'] .mk-stage__phrase");
-
-  test("Enter on the mark wipes in exactly one new phrase and announces it", async ({ page }) => {
+  test("the slogan is the H1, the scene is one labelled example, and the calls to action lead on", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/");
-    await expect(base(page)).toHaveText("Customers waiting on WhatsApp?");
-    // The mark is the stage's only control (owner review): pointer clicks end a drag, Enter advances.
-    await page.getByRole("button", { name: "Next message" }).press("Enter");
-    await page.waitForTimeout(500);
-    await page.screenshot({ path: `${SHOTS}/hero-wiping-1440.png` });
-    await expect(base(page)).toHaveText("Your agent answers right away.", { timeout: 3000 });
-    await expect(page.locator(".mk-hero > [aria-live]")).toHaveText("Your agent answers right away.");
-    await page.waitForTimeout(1500);
-    await expect(base(page)).toHaveText("Your agent answers right away.");
-    await page.screenshot({ path: `${SHOTS}/hero-after-next-1440.png` });
-  });
-
-  test("the mark can be dragged and thrown without scrolling the page", async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/");
-    const bob = await page.locator(".mk-stage__bob").boundingBox();
-    const stage = await page.locator(".mk-stage").boundingBox();
-    if (!bob || !stage) throw new Error("no stage");
-    const sx = bob.x + bob.width / 2;
-    const sy = bob.y + bob.height / 2;
-    await page.mouse.move(sx, sy);
-    await page.mouse.down();
-    // Pull far right (arms the sweep), then throw hard to the left.
-    await page.mouse.move(stage.x + stage.width - 10, stage.y + 140, { steps: 12 });
-    await page.mouse.move(stage.x + 10, stage.y + 140, { steps: 4 });
-    await page.mouse.up();
-    expect(await page.evaluate(() => window.scrollY)).toBe(0);
-    await expect(base(page)).not.toHaveText("Customers waiting on WhatsApp?", { timeout: 3000 });
-  });
-
-  test("rapid Enter presses never leave a half-wiped phrase once settled", async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("/");
-    const next = page.getByRole("button", { name: "Next message" });
-    for (let i = 0; i < 6; i++) {
-      await next.press("Enter");
-      await page.waitForTimeout(120);
+    // The switch inside the H1 is decorative: the heading's accessible name is the slogan alone.
+    await expect(page.getByRole("heading", { level: 1, name: "Vibe your AI agent" })).toBeVisible();
+    await expect(page.getByRole("img", { name: /^Example: a store's agent/ })).toBeVisible();
+    await expect(page.locator(".vh__ctas a")).toHaveCount(2);
+    await page.waitForTimeout(5600);
+    await page.screenshot({ path: `${SHOTS}/hero-1440.png` });
+    // The scripted conversation ends with every bubble shown, in Arabic and in English.
+    await expect(page.locator(".vh-msg")).toHaveCount(4);
+    expect(
+      await page
+        .locator(".vh-msg")
+        .last()
+        .evaluate((el) => getComputedStyle(el).opacity),
+    ).toBe("1");
+    // Real connections, by name, in the "Works with" row.
+    for (const name of ["respond.io", "Salla", "Zid", "Odoo", "HubSpot"]) {
+      await expect(page.locator(".vh-chip", { hasText: name })).toBeVisible();
     }
-    await page.waitForTimeout(4000);
-    const clip = await page
-      .locator(".mk-stage__layer[data-role='next']")
-      .evaluate((el) => getComputedStyle(el).clipPath);
-    expect(clip.replace(/\s/g, "")).toBe("polygon(0px0px,0px0px,0px0px)");
-    await page.screenshot({ path: `${SHOTS}/hero-390.png` });
   });
 
-  test("reduced motion: no swing, instant switch", async ({ browser }) => {
+  test("Arabic: the title is Arabic, the slogan stays in English beside it, the page is right to left", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/ar/");
+    await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("وكيلك الذكي");
+    await expect(page.locator(".vh__slogan")).toHaveText("Vibe your AI agent");
+    await page.screenshot({ path: `${SHOTS}/hero-ar-1440.png` });
+  });
+
+  test("reduced motion: nothing loops and the conversation is complete at once", async ({ browser }) => {
     const ctx = await browser.newContext({ reducedMotion: "reduce", viewport: { width: 1440, height: 900 } });
     const page = await ctx.newPage();
     await page.goto("/");
-    const before = await page.locator(".mk-stage__rope").evaluate((el) => el.style.transform);
-    await page.waitForTimeout(800);
-    const after = await page.locator(".mk-stage__rope").evaluate((el) => el.style.transform);
-    expect(after).toBe(before);
-    await page.getByRole("button", { name: "Next message" }).press("Enter");
-    await expect(base(page)).toHaveText("Your agent answers right away.", { timeout: 200 });
+    for (const selector of [".vh-switch__knob", ".vh-msg", ".mk-band__column"]) {
+      const name = await page
+        .locator(selector)
+        .first()
+        .evaluate((el) => getComputedStyle(el).animationName);
+      expect(name, selector).toBe("none");
+    }
+    expect(
+      await page
+        .locator(".vh-msg")
+        .last()
+        .evaluate((el) => getComputedStyle(el).opacity),
+    ).toBe("1");
     await ctx.close();
+  });
+
+  test("on a phone the hero keeps the copy and the conversation, without the side panes", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+    await expect(page.locator(".vh-pane--chat")).toBeVisible();
+    await expect(page.locator(".vh-pane--knowledge")).toBeHidden();
+    await page.screenshot({ path: `${SHOTS}/hero-390.png`, fullPage: false });
   });
 });
 
+/** Where a plan slot sits on the page, for checking the stacking order. */
+async function placeOf(slot: Locator) {
+  const plan = await slot.locator("[data-plan]").first().getAttribute("data-plan");
+  return { plan, top: (await slot.boundingBox())?.y ?? 0 };
+}
+
 test.describe("pricing", () => {
-  test("annual billing shows $570, $6,840 once a year and the $360 saving; hidden faces are inert", async ({
-    page,
-  }) => {
+  const face = (page: Page, plan: string, side: "front" | "back") =>
+    page.locator(`.mk-tiers__slot:has([data-plan='${plan}']) .mk-leaf__face--${side}`);
+
+  test("three plans; annual turns every leaf to 5% off and leaves the hidden faces inert", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto("/pricing/");
-    const book = page.locator(".mk-book");
-    await expect(book.locator(".mk-book__page--left")).toContainText("$600");
+    await expect(face(page, "starter", "front")).toContainText("$200");
+    await expect(face(page, "business", "front")).toContainText("$400");
+    await expect(face(page, "agency", "front")).toContainText("$600");
+    await expect(face(page, "agency", "front")).toContainText("Your brand. Your clients. Your agents.");
     await page.screenshot({ path: `${SHOTS}/pricing-monthly-1440.png`, fullPage: false });
     await page.getByRole("button", { name: /Annual/ }).click();
     await page.waitForTimeout(350);
     await page.screenshot({ path: `${SHOTS}/pricing-turning-1440.png` });
-    await page.waitForTimeout(1200);
+    await page.waitForTimeout(1500);
     await page.screenshot({ path: `${SHOTS}/pricing-annual-1440.png` });
-    const back = book.locator(".mk-book__face--back");
-    await expect(back).toContainText("$570");
-    await expect(back).toContainText("$6,840 charged once a year. You save $360 (5%).");
-    await expect(book.locator(".mk-book__page--left")).toHaveAttribute("inert", "");
-    await expect(book.locator(".mk-book__face--front")).toHaveAttribute("inert", "");
-    // The visible annual faces are hit-testable where they should be.
-    const left = await book.locator(".mk-book__page--left").boundingBox();
-    if (!left) throw new Error("no left page");
-    const hit = await page.evaluate(
-      ([x, y]) => document.elementFromPoint(x as number, y as number)?.closest(".mk-book__face--back") !== null,
-      [left.x + left.width / 2, left.y + 120],
-    );
-    expect(hit).toBe(true);
+    await expect(face(page, "starter", "back")).toContainText("$190");
+    await expect(face(page, "starter", "back")).toContainText("$2,280 charged once a year. You save $120 (5%).");
+    await expect(face(page, "agency", "back")).toContainText("$6,840 charged once a year. You save $360 (5%).");
+    for (const plan of ["starter", "business", "agency"]) {
+      await expect(face(page, plan, "front")).toHaveAttribute("inert", "");
+    }
+    const m11 = await page
+      .locator(".mk-leaf")
+      .last()
+      .evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m11);
+    expect(m11).toBeLessThan(-0.99);
+  });
+
+  test("planned features are labelled, never shown as included", async ({ page }) => {
+    await page.goto("/pricing/");
+    const agency = face(page, "agency", "front");
+    await expect(agency.locator("li[data-status='planned']", { hasText: "Custom domain" })).toContainText("Planned");
+    await expect(page.getByRole("table", { name: "Compare the plans" })).toBeVisible();
   });
 
   test("rapid switching ends on the last choice", async ({ page }) => {
@@ -172,45 +184,25 @@ test.describe("pricing", () => {
       await (i % 2 ? monthly : annual).click();
       await page.waitForTimeout(60);
     }
-    await page.waitForTimeout(1600);
+    await page.waitForTimeout(1800);
     const angle = await page
-      .locator(".mk-book__leaf")
+      .locator(".mk-leaf")
+      .first()
       .evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m11);
-    // Last click was Annual: the leaf is turned (cos 180° = -1).
     expect(angle).toBeLessThan(-0.99);
     await expect(annual).toHaveAttribute("aria-pressed", "true");
   });
 
-  test("below 810 px the plans swap instantly; 810 px shows the book", async ({ page }) => {
+  test("on a phone the plans stack with Agency first and still turn", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 900 });
     await page.goto("/pricing/");
-    await expect(page.locator(".mk-book")).toBeHidden();
+    const slots = await Promise.all((await page.locator(".mk-tiers__slot").all()).map(placeOf));
+    const first = slots.sort((a, b) => a.top - b.top)[0]?.plan;
+    expect(first).toBe("agency");
     await page.getByRole("button", { name: /Annual/ }).click();
-    await expect(page.locator(".mk-phone__set:not([hidden])")).toContainText("$570");
+    await page.waitForTimeout(1800);
+    await expect(face(page, "agency", "back")).toContainText("$570");
     await page.screenshot({ path: `${SHOTS}/pricing-annual-390.png`, fullPage: true });
-    await page.setViewportSize({ width: 809, height: 900 });
-    await expect(page.locator(".mk-book")).toBeHidden();
-    await page.setViewportSize({ width: 810, height: 900 });
-    await expect(page.locator(".mk-book")).toBeVisible();
-    // The switch made while narrow applies instantly to the book.
-    await expect(page.locator(".mk-book__face--back")).toBeVisible();
-    await page.screenshot({ path: `${SHOTS}/pricing-810.png` });
-  });
-
-  test("button label swap holds on focus and returns at rest", async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/pricing/");
-    const btn = page.locator(".mk-book__page--left .mk-btn").first();
-    await btn.focus();
-    await page.keyboard.press("Shift+Tab");
-    await page.keyboard.press("Tab");
-    await page.waitForTimeout(800);
-    const moved = await btn.locator(".mk-btn__stack").evaluate((el) => el.style.transform);
-    expect(moved).toContain("-100%");
-    await page.keyboard.press("Tab");
-    await page.waitForTimeout(800);
-    const rest = await btn.locator(".mk-btn__stack").evaluate((el) => el.style.transform);
-    expect(rest === "none" || rest.includes("0%") || rest === "").toBe(true);
   });
 });
 
@@ -301,7 +293,7 @@ test.describe("Arabic", () => {
     await page.goto("/ar/");
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
     await expect(page.locator("html")).toHaveAttribute("lang", "ar");
-    await expect(page.locator("h1")).toContainText("ابنِ وكلاء");
+    await expect(page.locator("h1")).toContainText("وكيلك الذكي");
     await expect(page.locator("link[hreflang='en']")).toHaveAttribute("href", "https://wakeelk.org/");
     await expect(page.getByRole("link", { name: "Read the site in English" }).first()).toHaveAttribute("href", "/");
   });
@@ -327,10 +319,11 @@ test.describe("Arabic", () => {
     await page.getByRole("button", { name: /سنوي/ }).click();
     await page.waitForTimeout(1600);
     const m11 = await page
-      .locator(".mk-book__leaf")
+      .locator(".mk-leaf")
+      .first()
       .evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m11);
     expect(m11).toBeLessThan(-0.99);
-    await expect(page.locator(".mk-book__face--back")).toContainText("$570");
+    await expect(page.locator(".mk-tiers__slot:has([data-plan='agency']) .mk-leaf__face--back")).toContainText("$570");
   });
 });
 
@@ -339,7 +332,10 @@ test("the first switch to annual animates the turn instead of jumping", async ({
   await page.goto("/pricing/");
   await page.getByRole("button", { name: /Annual/ }).click();
   await page.waitForTimeout(250);
-  const mid = await page.locator(".mk-book__leaf").evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m11);
+  const mid = await page
+    .locator(".mk-leaf")
+    .first()
+    .evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m11);
   // Part way through the turn the leaf is neither flat (1) nor fully turned (-1).
   expect(mid).toBeGreaterThan(-0.98);
   expect(mid).toBeLessThan(0.98);

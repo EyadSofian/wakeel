@@ -23,10 +23,6 @@
   --mk-line-display: 1.06;
   --mk-line-display-2: 1.12;
 
-  /* Full-bleed hero (owner review 2026-12-01). */
-  --mk-stage-phrase: clamp(46px, 0.6rem + 6.6vw, 132px);
-  --mk-hero-title: clamp(20px, 1rem + 0.7vw, 30px);
-
   /* Rhythm. */
   --mk-gutter: clamp(16px, 4vw, 32px);
   --mk-content: 1200px;
@@ -37,33 +33,4 @@
   --mk-control: 44px;
   --mk-control-large: 52px;
   --mk-hairline: 1px;
-  --mk-rope: 2px;
-  --mk-pin: 10px;
-
-  /* Hero geometry: rope length as a share of the hero's height, and the mark's tile. */
-  --mk-rope-length: 69%;
-  /* How far above the hero the rope is anchored (read by the hero script). */
-  --mk-anchor-offset: 720px;
-  --mk-bob: 72px;
-  --mk-bob-pad: 16px;
-
-  /* Pricing book. */
-  --mk-book-height: 600px;
-}
-
-@media (max-width: 1023px) {
-  :root {
-    --mk-anchor-offset: 520px;
-    --mk-bob: 64px;
-    --mk-bob-pad: 14px;
-  }
-}
-
-@media (max-width: 559px) {
-  :root {
-    --mk-rope-length: 60%;
-    --mk-anchor-offset: 360px;
-    --mk-bob: 52px;
-    --mk-bob-pad: 11px;
-  }
 }

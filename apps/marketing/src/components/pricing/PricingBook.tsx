@@ -1,24 +1,17 @@
+import { Check, Clock } from "lucide-react";
 import { animate } from "motion";
 import { useEffect, useRef, useState } from "react";
-import { type Billing, type Plan, plans } from "../../content/commercial";
-import { claimFor, planFor, useStrings } from "../../content/localized";
+import type { Billing } from "../../content/commercial";
+import { useStrings } from "../../content/localized";
+import { type CatalogPlan, catalog, planName, tx } from "../../content/plans";
 import { formatUsd, priceView } from "../../content/pricing";
 import { localePath, useLocale } from "../../i18n";
 import { indicator, instant, pageTurn } from "../../motion";
 import { Button } from "../Button";
-import { Checklist } from "../Sections";
 import "./pricing.css";
 
-function PriceBlock({ plan, billing }: { plan: Plan; billing: Billing }) {
+function Price({ plan, billing }: { plan: CatalogPlan; billing: Billing }) {
   const t = useStrings().pricing;
-  if (plan.price.kind === "quote") {
-    return (
-      <div className="mk-price">
-        <p className="mk-price__value mk-price__value--text">{t.contactSales}</p>
-        <p className="mk-price__label">{billing === "annual" ? t.customAnnual : t.customQuote}</p>
-      </div>
-    );
-  }
   const v = priceView(plan.price, billing);
   return (
     <div className="mk-price">
@@ -37,81 +30,104 @@ function PriceBlock({ plan, billing }: { plan: Plan; billing: Billing }) {
   );
 }
 
-function PlanCard({ plan, billing, edge }: { plan: Plan; billing: Billing; edge: "start" | "end" | "full" }) {
+/** One face of a plan's leaf: the whole card at one billing period. */
+function PlanFace({ plan, billing }: { plan: CatalogPlan; billing: Billing }) {
   const l = useLocale();
   const t = useStrings().pricing;
-  const text = planFor(l, plan);
+  const n = (v: number) => new Intl.NumberFormat(l === "ar" ? "ar-EG" : "en-US").format(v);
   return (
-    <article className="mk-plan" data-edge={edge} data-plan={plan.id}>
-      <div className="mk-plan__head">
-        <h3 className="mk-display-3">{text.name}</h3>
-        <p className="mk-muted">{text.summary}</p>
-      </div>
-      <PriceBlock plan={plan} billing={billing} />
+    <article className="mk-tier" data-plan={plan.id} data-featured={plan.featured ? "" : undefined}>
+      <header className="mk-tier__head">
+        <div className="mk-tier__name">
+          <h3 className="mk-display-3">{tx(l, plan.name)}</h3>
+          {plan.featured ? <span className="mk-tier__flag">{t.forAgencies}</span> : null}
+        </div>
+        {plan.headline ? <p className="mk-tier__headline">{tx(l, plan.headline)}</p> : null}
+        <p className="mk-muted mk-small">{tx(l, plan.audience)}</p>
+      </header>
+      <Price plan={plan} billing={billing} />
       <Button
-        href={localePath(l, plan.cta.href)}
-        variant={plan.id === "standard" ? "primary" : "secondary"}
+        href={localePath(l, `/contact/?topic=${plan.cta.topic}`)}
+        variant={plan.featured ? "primary" : "secondary"}
         size="large"
-        className="mk-plan__cta"
+        className="mk-tier__cta"
       >
-        {text.cta}
+        {tx(l, plan.cta.label)}
       </Button>
-      <div className="mk-plan__body">
-        {plan.inherits ? (
-          <p className="mk-plan__subhead">{t.everything}</p>
-        ) : (
-          <p className="mk-plan__subhead">{t.capabilities}</p>
-        )}
-        {plan.capabilities.length > 0 ? (
-          <Checklist items={plan.capabilities.map((id) => claimFor(l, id).name)} />
-        ) : null}
-        <Checklist items={text.terms} />
+      <dl className="mk-tier__allowances">
+        {plan.allowances.map((a) => (
+          <div key={a.label.en} className="mk-tier__allowance">
+            <dt>{tx(l, a.label)}</dt>
+            <dd>{a.value === null ? t.noAgentLimit : `${n(a.value)}${a.unit ? ` ${tx(l, a.unit)}` : ""}`}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="mk-tier__body">
+        <p className="mk-tier__subhead">
+          {plan.inherits ? t.everythingIn(tx(l, planName(plan.inherits))) : t.includes}
+        </p>
+        <ul className="mk-tier__features">
+          {plan.features.map((f) => (
+            <li key={f.text.en} data-status={f.status}>
+              {f.status === "available" ? (
+                <Check size={16} strokeWidth={2} aria-hidden="true" className="mk-tier__tick" />
+              ) : (
+                <Clock size={16} strokeWidth={1.75} aria-hidden="true" className="mk-tier__soon" />
+              )}
+              <span>
+                {tx(l, f.text)}
+                {f.status === "planned" ? <span className="mk-tier__planned">{t.planned}</span> : null}
+              </span>
+            </li>
+          ))}
+          <li data-status="available">
+            <Check size={16} strokeWidth={2} aria-hidden="true" className="mk-tier__tick" />
+            <span>{tx(l, plan.support)}</span>
+          </li>
+        </ul>
       </div>
     </article>
   );
 }
 
-const standard = plans.find((p) => p.id === "standard");
-const enterprise = plans.find((p) => p.id === "enterprise");
-
 /**
- * Monthly / Annual pricing with a page turn (owner brief §5; an original reimplementation of the
- * described KurawaPricing behaviour). From 810 px the plans sit on two facing pages: Standard on the
- * left, Enterprise on the right. Switching billing turns the right-hand leaf over the spine: its front
- * is Enterprise monthly and its back is Standard annual; underneath it waits Enterprise annual. Both
- * faces therefore always show both plans. Below 810 px, and with reduced motion, the plans swap
- * instantly. Hidden faces are `inert`, so focus never lands on them.
+ * Monthly / Annual with a page turn (owner brief §5, continued for three plans on 2026-12-11). Each
+ * plan is a leaf: its front is the monthly card and its back the annual one. Switching turns the
+ * leaves over one after another, like pages; with reduced motion they swap instantly. The hidden
+ * face is `inert`, so focus and screen readers only meet the prices on show.
  */
 export function PricingBook() {
   const l = useLocale();
   const t = useStrings().pricing;
   const [billing, setBilling] = useState<Billing>("monthly");
-  const leaf = useRef<HTMLDivElement>(null);
+  const leaves = useRef<(HTMLDivElement | null)[]>([]);
   const thumb = useRef<HTMLSpanElement>(null);
   const first = useRef(true);
 
   useEffect(() => {
-    // The section is static on load: nothing moves until the visitor switches.
+    // Static on load: nothing moves until the visitor switches.
     if (first.current) {
       first.current = false;
       return;
     }
-    const wide = window.matchMedia(`(min-width: ${pageTurn.minWidth}px)`).matches;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const annual = billing === "annual";
+    const turn = l === "ar" ? 180 : -180;
     const controls = [
-      leaf.current
-        ? animate(
-            leaf.current,
-            { rotateY: annual ? (l === "ar" ? 180 : -180) : 0 },
-            wide && !reduce ? pageTurn.spring : instant,
-          )
-        : null,
+      ...leaves.current.map((leaf, i) =>
+        leaf
+          ? animate(
+              leaf,
+              { rotateY: annual ? turn : 0 },
+              reduce ? instant : { ...pageTurn.spring, delay: i * pageTurn.cascade },
+            )
+          : null,
+      ),
       thumb.current
         ? animate(
             thumb.current,
             { x: annual ? (l === "ar" ? "-100%" : "100%") : "0%" },
-            wide && !reduce ? indicator.spring : instant,
+            reduce ? instant : indicator.spring,
           )
         : null,
     ];
@@ -121,9 +137,7 @@ export function PricingBook() {
     };
   }, [billing, l]);
 
-  if (!standard || !enterprise) return null;
   const annual = billing === "annual";
-
   return (
     <div className="mk-pricing" data-billing={billing}>
       <fieldset className="mk-billing">
@@ -145,35 +159,26 @@ export function PricingBook() {
         {annual ? t.showingAnnual : t.showingMonthly}
       </p>
 
-      {/* Wide layout: the book. */}
-      <div className="mk-book">
-        <div className="mk-book__page mk-book__page--left" inert={annual}>
-          <PlanCard plan={standard} billing="monthly" edge="start" />
-        </div>
-        <div className="mk-book__page mk-book__page--right" inert={!annual}>
-          <PlanCard plan={enterprise} billing="annual" edge="end" />
-        </div>
-        <div ref={leaf} className="mk-book__leaf">
-          <div className="mk-book__face mk-book__face--front" inert={annual}>
-            <PlanCard plan={enterprise} billing="monthly" edge="end" />
+      <div className="mk-tiers">
+        {catalog.map((plan, i) => (
+          <div key={plan.id} className="mk-tiers__slot" data-featured={plan.featured ? "" : undefined}>
+            <div
+              ref={(el) => {
+                leaves.current[i] = el;
+              }}
+              className="mk-leaf"
+            >
+              <div className="mk-leaf__face mk-leaf__face--front" inert={annual}>
+                <PlanFace plan={plan} billing="monthly" />
+              </div>
+              <div className="mk-leaf__face mk-leaf__face--back" inert={!annual}>
+                <PlanFace plan={plan} billing="annual" />
+              </div>
+            </div>
           </div>
-          <div className="mk-book__face mk-book__face--back" inert={!annual}>
-            <PlanCard plan={standard} billing="annual" edge="start" />
-          </div>
-        </div>
+        ))}
       </div>
-
-      {/* Narrow layout: plain cards that swap instantly. */}
-      <div className="mk-phone">
-        <div className="mk-phone__set" hidden={annual}>
-          <PlanCard plan={standard} billing="monthly" edge="full" />
-          <PlanCard plan={enterprise} billing="monthly" edge="full" />
-        </div>
-        <div className="mk-phone__set" hidden={!annual}>
-          <PlanCard plan={standard} billing="annual" edge="full" />
-          <PlanCard plan={enterprise} billing="annual" edge="full" />
-        </div>
-      </div>
+      <p className="mk-pricing__note mk-small mk-muted">{t.byokNote}</p>
     </div>
   );
 }

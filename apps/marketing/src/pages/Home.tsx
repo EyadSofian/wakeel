@@ -1,6 +1,5 @@
-import { ArrowRight } from "lucide-react";
 import { Button } from "../components/Button";
-import { RopeHero } from "../components/hero/RopeHero";
+import { VibeHero } from "../components/hero/VibeHero";
 import {
   AutonomousNodePreview,
   ConnectFlow,
@@ -11,41 +10,15 @@ import {
 } from "../components/home/Illustrations";
 import { ProductTabs } from "../components/home/ProductTabs";
 import { Icon } from "../components/Icon";
-import { BrandLogo } from "../components/integrations/BrandLogo";
 import { PricingBook } from "../components/pricing/PricingBook";
 import { Checklist, CtaBand, FaqList, PhotoFigure, ProductFigure, SectionHead } from "../components/Sections";
 import { SolutionArt } from "../components/SolutionArt";
-import { integration, integrationHref, integrations, SHOWCASE } from "../content/integrations";
+import { integration, integrations, logoFor, SHOWCASE } from "../content/integrations";
 import { claimFor, faqsFor, solutionsFor, useStrings } from "../content/localized";
-import { ctasFor } from "../content/nav";
 import { localePath, useLocale } from "../i18n";
 
-function Hero() {
-  const s = useStrings();
-  const ctas = ctasFor(useLocale());
-  return (
-    <RopeHero>
-      <div>
-        <h1 id="hero-title" className="mk-hero__title">
-          {s.hero.title}
-        </h1>
-        <p className="mk-hero__lead">{s.hero.lead}</p>
-      </div>
-      <div className="mk-hero__ctas">
-        <Button
-          href={ctas.primary.href}
-          size="large"
-          icon={<ArrowRight size={18} strokeWidth={1.75} aria-hidden="true" className="mk-flip-rtl" />}
-        >
-          {ctas.primary.label}
-        </Button>
-        <Button href={ctas.secondary.href} variant="secondary" size="large">
-          {ctas.secondary.label}
-        </Button>
-      </div>
-    </RopeHero>
-  );
-}
+/** Three columns of the showcase, each a loop that drifts up or down (owner, 2026-12-11). */
+const COLUMNS = [0, 1, 2].map((c) => SHOWCASE.filter((_, i) => i % 3 === c));
 
 function Logos() {
   const s = useStrings();
@@ -53,30 +26,29 @@ function Logos() {
   return (
     <section className="mk-section mk-logos" aria-labelledby="stack-title">
       <div className="mk-container">
-        <div className="mk-logos__head">
-          <h2 id="stack-title" className="mk-display-3">
-            {s.logos.title}
-          </h2>
-          <p className="mk-muted">{s.logos.lead(integrations.length)}</p>
-        </div>
-        <ul className="mk-logos__grid">
-          {SHOWCASE.map((id) => {
-            const i = integration(id);
-            return (
-              <li key={id}>
-                <a className="mk-logos__item" href={localePath(l, integrationHref(i))}>
-                  <BrandLogo integration={i} size="lg" />
-                  <span className="mk-logos__name">{i.name}</span>
-                </a>
-              </li>
-            );
-          })}
-        </ul>
-        <div className="mk-logos__foot">
-          <Button href={localePath(l, "/integrations/")} variant="secondary">
-            {s.logos.all}
-          </Button>
-          <p className="mk-small mk-muted">{s.logos.note}</p>
+        <div className="mk-band">
+          <div className="mk-band__copy">
+            <h2 id="stack-title" className="mk-display-2">
+              {s.logos.title}
+            </h2>
+            <p className="mk-lead mk-muted">{s.logos.lead(integrations.length)}</p>
+            <div className="mk-hero__ctas">
+              <Button href={localePath(l, "/integrations/")}>{s.logos.all}</Button>
+            </div>
+            <p className="mk-small mk-muted">{s.logos.note}</p>
+          </div>
+          <div className="mk-band__columns" aria-hidden="true">
+            {COLUMNS.map((ids, c) => (
+              <ul key={ids.join()} className="mk-band__column" data-column={c}>
+                {[...ids, ...ids].map((id, i) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: the list repeats once for a seamless loop.
+                  <li key={`${id}-${i}`} className="mk-band__chip">
+                    <img src={logoFor(integration(id)) ?? ""} alt="" width={40} height={40} loading="lazy" />
+                  </li>
+                ))}
+              </ul>
+            ))}
+          </div>
         </div>
       </div>
     </section>
@@ -149,7 +121,7 @@ export function HomePage() {
   const p = (path: string) => localePath(l, path);
   return (
     <>
-      <Hero />
+      <VibeHero />
       <Logos />
 
       <section className="mk-section mk-section--ink" aria-labelledby="overview-title">

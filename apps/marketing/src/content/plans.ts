@@ -1,0 +1,235 @@
+import type { Locale } from "../i18n";
+import type { FixedPrice } from "./commercial";
+
+/**
+ * The three subscription plans, as the owner set them on 2026-12-11 (prices, allowances, add-ons).
+ * The pricing cards, the comparison table, the add-ons and the pricing FAQ all read from here.
+ *
+ * Honesty rules the tests enforce (plans.test.ts):
+ * - a feature marked `available` names a capability in the claims registry or one the product ships
+ *   today; anything not built yet is `planned` and shown with a "Planned" label, never as included;
+ * - "no limit on agents" is about how many agents you can create, never about usage: turns, storage
+ *   and processing always have an allowance;
+ * - add-ons are bought only with the customer's approval: nothing is charged automatically.
+ */
+
+type Text = { en: string; ar: string };
+export type PlanId = "starter" | "business" | "agency";
+
+export interface PlanFeature {
+  /** A claims-registry id, for features the registry already words. */
+  claim?: string;
+  text: Text;
+  status: "available" | "planned";
+}
+
+export interface Allowance {
+  label: Text;
+  /** `null` for "no limit on the number", which only ever applies to agents. */
+  value: number | null;
+  unit?: Text;
+}
+
+export interface CatalogPlan {
+  id: PlanId;
+  name: Text;
+  /** Who it is for, one sentence. */
+  audience: Text;
+  /** The Agency plan's headline; the others have none. */
+  headline?: Text;
+  price: FixedPrice;
+  allowances: readonly Allowance[];
+  /** Shown as "Everything in <plan>, and:" above the features. */
+  inherits?: PlanId;
+  features: readonly PlanFeature[];
+  support: Text;
+  cta: { label: Text; topic: PlanId };
+  featured?: boolean;
+}
+
+/** The annual discount already on the site, kept until the owner changes it. */
+const ANNUAL_DISCOUNT = 0.05;
+const usd = (monthly: number): FixedPrice => ({
+  kind: "fixed",
+  currency: "USD",
+  monthly,
+  annualDiscount: ANNUAL_DISCOUNT,
+});
+
+const L = {
+  agents: { en: "AI agents", ar: "وكيل ذكي" },
+  workspaces: { en: "Workspaces", ar: "مساحات عمل" },
+  clientWorkspaces: { en: "Client workspaces", ar: "مساحات عمل للعملاء" },
+  members: { en: "Team members", ar: "أعضاء الفريق" },
+  agencyMembers: { en: "Agency team members", ar: "أعضاء فريق الوكالة" },
+  clientMembers: { en: "Members per client workspace", ar: "عضو لكل مساحة عميل" },
+  turns: { en: "AI turns a month", ar: "رد ذكي شهريًا" },
+  storage: { en: "Storage", ar: "مساحة تخزين" },
+  domains: { en: "Custom domain", ar: "نطاق مخصص" },
+  gb: { en: "GB", ar: "جيجابايت" },
+} as const;
+
+export const catalog: readonly CatalogPlan[] = [
+  {
+    id: "starter",
+    name: { en: "Starter", ar: "البداية" },
+    audience: {
+      en: "For a developer or a small business putting its first agents in front of customers.",
+      ar: "لمطوّر أو نشاط صغير يضع أول وكلائه أمام العملاء.",
+    },
+    price: usd(200),
+    allowances: [
+      { label: L.agents, value: 5 },
+      { label: L.workspaces, value: 1 },
+      { label: L.members, value: 5 },
+      { label: L.turns, value: 10_000 },
+      { label: L.storage, value: 2, unit: L.gb },
+    ],
+    features: [
+      { claim: "studio", text: { en: "Visual agent builder", ar: "منشئ وكلاء مرئي" }, status: "available" },
+      {
+        claim: "autonomous-node",
+        text: { en: "Standard and autonomous nodes", ar: "عُقد قياسية وعُقد ذاتية" },
+        status: "available",
+      },
+      {
+        claim: "knowledge-bases",
+        text: { en: "Knowledge bases from files and websites", ar: "قواعد معرفة من الملفات والمواقع" },
+        status: "available",
+      },
+      {
+        claim: "arabic-retrieval",
+        text: { en: "Search that reads Arabic files properly", ar: "بحث يقرأ الملفات العربية صح" },
+        status: "available",
+      },
+      { claim: "byok", text: { en: "Your own model keys", ar: "مفاتيح النماذج الخاصة بك" }, status: "available" },
+      {
+        text: { en: "Custom tools that call your APIs", ar: "أدوات مخصصة تستدعي أنظمتك" },
+        status: "available",
+      },
+      {
+        claim: "bridge-api",
+        text: { en: "API and signed webhooks", ar: "واجهة API وwebhooks موقّعة" },
+        status: "available",
+      },
+      { claim: "handoff", text: { en: "Hand-off to a person", ar: "التحويل لموظف" }, status: "available" },
+      {
+        claim: "emulator",
+        text: { en: "Test chat before you publish", ar: "شات تجربة قبل النشر" },
+        status: "available",
+      },
+      {
+        claim: "conversation-history",
+        text: { en: "Conversation history", ar: "سجل المحادثات" },
+        status: "available",
+      },
+      { claim: "usage-metering", text: { en: "Usage dashboard", ar: "لوحة الاستخدام" }, status: "available" },
+    ],
+    support: { en: "Email support", ar: "دعم عبر البريد" },
+    cta: { label: { en: "Book a demo", ar: "احجز عرضًا" }, topic: "starter" },
+  },
+  {
+    id: "business",
+    name: { en: "Business", ar: "الأعمال" },
+    audience: {
+      en: "For a company running agents across sales, support and operations, with several teams.",
+      ar: "لشركة تشغّل وكلاء في المبيعات والدعم والعمليات، مع أكثر من فريق.",
+    },
+    price: usd(400),
+    allowances: [
+      { label: L.agents, value: 25 },
+      { label: L.workspaces, value: 5 },
+      { label: L.members, value: 15 },
+      { label: L.turns, value: 25_000 },
+      { label: L.storage, value: 10, unit: L.gb },
+    ],
+    inherits: "starter",
+    features: [
+      {
+        text: { en: "Several workspaces, one sign-in", ar: "أكثر من مساحة عمل بحساب واحد" },
+        status: "available",
+      },
+      {
+        claim: "members-roles",
+        text: { en: "Team members and roles", ar: "أعضاء الفريق والصلاحيات" },
+        status: "available",
+      },
+      { claim: "evaluations", text: { en: "Agent evaluations", ar: "تقييم الوكلاء" }, status: "available" },
+      { claim: "traces", text: { en: "Step-by-step run traces", ar: "تتبّع كل خطوة في التشغيل" }, status: "available" },
+      {
+        claim: "versions",
+        text: { en: "Versions and rollback", ar: "الإصدارات والرجوع لإصدار سابق" },
+        status: "available",
+      },
+      { text: { en: "Agent templates", ar: "قوالب الوكلاء" }, status: "planned" },
+      { text: { en: "Duplicate an agent", ar: "نسخ وكيل" }, status: "planned" },
+    ],
+    support: { en: "Priority support", ar: "دعم بأولوية" },
+    cta: { label: { en: "Book a demo", ar: "احجز عرضًا" }, topic: "business" },
+  },
+  {
+    id: "agency",
+    name: { en: "Agency", ar: "الوكالات" },
+    audience: {
+      en: "For agencies and software houses that build and run AI agents for their own clients.",
+      ar: "للوكالات وشركات البرمجيات التي تبني وتدير وكلاء ذكيين لعملائها.",
+    },
+    headline: { en: "Your brand. Your clients. Your agents.", ar: "علامتك. عملاؤك. وكلاؤك." },
+    price: usd(600),
+    allowances: [
+      { label: L.agents, value: null },
+      { label: L.clientWorkspaces, value: 10 },
+      { label: L.agencyMembers, value: 25 },
+      { label: L.clientMembers, value: 5 },
+      { label: L.turns, value: 50_000 },
+      { label: L.storage, value: 25, unit: L.gb },
+      { label: L.domains, value: 1 },
+    ],
+    inherits: "business",
+    features: [
+      {
+        text: { en: "Each client in its own isolated workspace", ar: "كل عميل في مساحة عمل معزولة" },
+        status: "available",
+      },
+      {
+        text: { en: "No commission on what you charge clients", ar: "بدون عمولة على ما تتقاضاه من عملائك" },
+        status: "available",
+      },
+      { text: { en: "Agency dashboard for all your clients", ar: "لوحة وكالة لكل عملائك" }, status: "planned" },
+      {
+        text: { en: "Branded client portal: your name, logo and colours", ar: "بوابة عملاء باسمك وشعارك وألوانك" },
+        status: "planned",
+      },
+      { text: { en: "Custom domain", ar: "نطاق مخصص" }, status: "planned" },
+      {
+        text: { en: "Client service plans and invoices", ar: "باقات خدمة وفواتير لعملائك" },
+        status: "planned",
+      },
+    ],
+    support: { en: "Assisted onboarding and priority technical support", ar: "مساعدة في البداية ودعم فني بأولوية" },
+    cta: { label: { en: "Talk to us", ar: "تواصل معنا" }, topic: "agency" },
+    featured: true,
+  },
+];
+
+export const agencyDescription: Text = {
+  en: "Build and manage AI agents for your clients, with dedicated client workspaces and one place to run them. The branded portal is on the way.",
+  ar: "ابنِ وأدِر وكلاء ذكيين لعملائك، مع مساحة عمل مستقلة لكل عميل ومكان واحد تديرهم منه. بوابة العملاء بعلامتك في الطريق.",
+};
+
+export interface AddOn {
+  name: Text;
+  price: number;
+  per: Text;
+}
+
+/** Proposed add-on prices (owner, 2026-12-11); bought only with the customer's approval. */
+export const addOns: readonly AddOn[] = [
+  { name: { en: "Extra client workspace", ar: "مساحة عميل إضافية" }, price: 30, per: { en: "a month", ar: "شهريًا" } },
+  { name: { en: "1,000 more AI turns", ar: "١٬٠٠٠ رد ذكي إضافي" }, price: 10, per: { en: "once", ar: "مرة واحدة" } },
+  { name: { en: "10 GB more storage", ar: "١٠ جيجابايت تخزين إضافي" }, price: 20, per: { en: "a month", ar: "شهريًا" } },
+  { name: { en: "Extra custom domain", ar: "نطاق مخصص إضافي" }, price: 15, per: { en: "a month", ar: "شهريًا" } },
+];
+
+export const tx = (l: Locale, t: Text) => t[l];
+export const planName = (id: PlanId) => catalog.find((p) => p.id === id)?.name ?? { en: id, ar: id };
