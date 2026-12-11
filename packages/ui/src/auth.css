@@ -327,6 +327,29 @@
   background: var(--auth-form-surface);
 }
 
+/*
+ * On a desktop the shell is as tall as the viewport allows and no taller, and the form scrolls
+ * inside its own panel.
+ *
+ * Take a Demo has four fields where Sign In has two, so without this the whole shell grew, the
+ * page scrolled, and the artwork slid away with it -- two screens that should feel like one place
+ * behaving differently. Below 921px the brand panel is gone and the form *is* the page, where
+ * ordinary page scrolling is what people expect and what assistive technology handles best, so
+ * none of this applies there.
+ */
+@media (min-width: 921px) {
+  .wk-auth-shell {
+    max-height: calc(100dvh - var(--space-9) * 2);
+  }
+
+  .wk-auth-form-panel {
+    /* A grid child will not shrink below its content without this, so overflow never engages. */
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
 .wk-auth-form-body {
   display: flex;
   flex: 1;
@@ -651,5 +674,123 @@
   }
   .wk-auth {
     background: var(--bg-canvas);
+  }
+}
+
+/* ---- password strength (PasswordStrength.tsx) ---- */
+
+.wk-pw {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  position: relative;
+}
+
+.wk-pw-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.wk-pw-track {
+  flex: 1;
+  height: var(--size-meter);
+  border-radius: var(--radius-full);
+  background: var(--bg-subtle);
+  overflow: hidden;
+}
+
+.wk-pw-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-full);
+  background: var(--warning);
+  transition:
+    inline-size var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
+}
+
+/* Too short is the only band the server would actually refuse; the rest are advice. */
+.wk-pw-fill[data-band="tooShort"] {
+  background: var(--warning);
+}
+.wk-pw-fill[data-band="weak"] {
+  background: var(--warning);
+}
+.wk-pw-fill[data-band="fair"] {
+  background: var(--accent);
+}
+.wk-pw-fill[data-band="strong"] {
+  background: var(--success);
+}
+
+/*
+ * In the row, not under it. A fixed minimum width stops the bar resizing as the word changes from
+ * "Weak" to "Strong" while someone types, which read as a flicker.
+ */
+.wk-pw-band {
+  flex: none;
+  min-inline-size: 4.5rem;
+  font-size: var(--font-size-micro);
+  color: var(--text-secondary);
+  text-align: end;
+}
+
+.wk-pw-band[data-band="strong"] {
+  color: var(--success);
+}
+
+.wk-pw-info {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-icon-lg);
+  height: var(--size-icon-lg);
+  border-radius: var(--radius-full);
+  color: var(--text-tertiary);
+  transition: color var(--duration-instant) var(--ease-out);
+}
+
+.wk-pw-info:hover,
+.wk-pw-info:focus-visible {
+  color: var(--text-primary);
+}
+
+/*
+ * The tooltip floats over the field below it, so it is a glass surface (ADR-033) rather than an
+ * opaque block that would hide what the person is typing against.
+ */
+.wk-pw-tip {
+  position: absolute;
+  inset-block-start: calc(100% + var(--space-2));
+  inset-inline-end: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-width: 28rem;
+  padding: var(--space-4);
+  border: var(--size-hairline) solid var(--glass-border);
+  border-radius: var(--radius-md);
+  background-color: var(--glass-surface-strong);
+  box-shadow: var(--shadow-pop);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+}
+
+.wk-pw-tip-rule {
+  font-size: var(--font-size-small);
+  color: var(--text-primary);
+}
+
+.wk-pw-tip-advice {
+  font-size: var(--font-size-micro);
+  color: var(--text-secondary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wk-pw-fill {
+    transition: none;
   }
 }

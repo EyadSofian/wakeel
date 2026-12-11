@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import { Banner, Button, Field, Input, PasswordInput } from "@wakeel/ui";
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@wakeel/contracts";
+import { Banner, Button, Field, Input, PasswordInput, PasswordStrength } from "@wakeel/ui";
 import { type FormEvent, useState } from "react";
 import { fieldErrors } from "../../api/client";
 import { useProviders, useSignIn, useSignUp } from "../../api/queries";
@@ -259,7 +260,8 @@ export function SignUp({ redirect }: { redirect?: string }) {
               />
             )}
           </Field>
-          <Field label={t("auth.signUp.password")} help={t("auth.signUp.passwordHelp")} error={errorFor("password")}>
+          {/* No help text: the meter row below says the same thing, and twice is clutter. */}
+          <Field label={t("auth.signUp.password")} error={errorFor("password")}>
             {(p) => (
               <PasswordInput
                 {...p}
@@ -277,6 +279,26 @@ export function SignUp({ redirect }: { redirect?: string }) {
               />
             )}
           </Field>
+          {/*
+            Advisory, and under the field where the choice is made. The server enforces length and
+            nothing else, so the tooltip says exactly that; the form still validates on
+            validateSignUp, never on the band.
+          */}
+          <PasswordStrength
+            value={password}
+            minimum={PASSWORD_MIN_LENGTH}
+            maximum={PASSWORD_MAX_LENGTH}
+            labels={{
+              meter: t("auth.password.meter"),
+              requirements: t("auth.password.requirements"),
+              rule: t("auth.password.rule"),
+              advice: t("auth.password.advice"),
+              tooShort: t("auth.password.tooShort"),
+              weak: t("auth.password.weak"),
+              fair: t("auth.password.fair"),
+              strong: t("auth.password.strong"),
+            }}
+          />
           <Field label={t("auth.signUp.confirm")} help={t("auth.signUp.confirmHelp")} error={errorFor("confirm")}>
             {(p) => (
               <PasswordInput

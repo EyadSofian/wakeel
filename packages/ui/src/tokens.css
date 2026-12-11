@@ -296,6 +296,11 @@
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
 
   /* ADR-033 interaction motion; must equal packages/ui/src/motion.ts (a test checks). */
+  /* The password meter bar: thin enough to read as an indicator, thick enough to see. */
+  --size-meter: 3px;
+  /* One scrollbar for the product: the accent only on the thumb, and only enough to find it. */
+  --scrollbar-thumb: color-mix(in srgb, var(--brand-orange) 42%, transparent);
+  --scrollbar-thumb-hover: color-mix(in srgb, var(--brand-orange) 68%, transparent);
   --press-scale: 0.97;
   --lift: -2px;
   --run-loop: 1.2s;

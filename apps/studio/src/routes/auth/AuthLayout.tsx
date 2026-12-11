@@ -21,7 +21,7 @@ export function AuthLayout({ heading, subtitle, children }: AuthLayoutProps) {
       <AuthBackdrop />
       <div className="wk-auth-shell">
         <AuthBrandPanel />
-        <section className="wk-auth-form-panel">
+        <section className="wk-auth-form-panel wk-scroll">
           {/*
             On a phone the brand panel is not rendered, so the mark joins this row (V8). Both
             controls are the same height, borderless and visually equal weight (V4).
