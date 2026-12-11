@@ -1,15 +1,18 @@
 import { createHash } from "node:crypto";
+import { maskSecrets } from "@wakeel/agents";
 import {
   AppError,
   BotId,
   ChunkId,
   DocumentId,
+  ERRORS,
   KbSourceConfig,
   KbSourceId,
   KnowledgeBaseId,
   KnowledgeChunk,
   KnowledgeDocumentDetail,
   KnowledgeDocumentSummary,
+  KnowledgeFailure,
   KnowledgeSourceSummary,
   KnowledgeSummary,
   NewKnowledgeBase,
@@ -93,6 +96,7 @@ const summary = (b: KnowledgeBase) =>
   });
 const documentSummary = (d: KbDocument) => {
   const quality = z.object({ quality: z.object({ score: z.number() }) }).safeParse(d.meta);
+  const error = z.object({ error: KnowledgeFailure }).safeParse(d.meta);
   return KnowledgeDocumentSummary.parse({
     id: d.id,
     title: d.title,
@@ -100,16 +104,35 @@ const documentSummary = (d: KbDocument) => {
     language: d.lang,
     tokenCount: d.tokenCount,
     quality: quality.success ? quality.data.quality.score : null,
+    // Only a document that is failed now: a retry that succeeded leaves the old record in meta.
+    error: d.status === "failed" && error.success ? failure(error.data.error) : null,
   });
 };
+/**
+ * A stored failure as the Studio may show it. Records are written from AppError (a catalogue title
+ * with its parameters filled), so the title is ours; an unknown code becomes the generic failure,
+ * and secrets are masked in case a parameter ever carried one.
+ */
+function failure(f: { code: string; title: string }): { code: string; title: string } {
+  if (!(f.code in ERRORS)) return { code: "internal_error", title: "Ingestion failed" };
+  return { code: f.code, title: maskSecrets(f.title).slice(0, 300) };
+}
 const sourceRevision = (s: KbSource) => revision([s.id, s.kind, s.config, s.schedule]);
 async function sourceSummary(tx: Tx, s: KbSource) {
   const c = KbSourceConfig.parse({ kind: s.kind, ...(s.config as object) });
   const label = c.kind === "file" ? (await getFile(tx, c.fileId)).name : c.kind === "text" ? c.title : c.url;
   const counts = await tx.execute(sql`select count(*)::int as documents,
-    count(*) filter(where status='ready')::int as ready from kb_documents where source_id=${s.id}`);
+    count(*) filter(where status='ready')::int as ready,
+    count(*) filter(where status='failed')::int as failed from kb_documents where source_id=${s.id}`);
   const stages = await tx.execute(sql`select stage, count(*) filter(where status='done')::int as done,
-    count(*) filter(where status='running')::int as running from kb_ingestion_jobs where source_id=${s.id} group by stage order by stage`);
+    count(*) filter(where status='running')::int as running,
+    count(*) filter(where status='failed')::int as failed
+    from kb_ingestion_jobs where source_id=${s.id} group by stage order by stage`);
+  const last = await tx.execute(sql`select j.stage, j.error from kb_ingestion_jobs j
+    join kb_documents d on d.id = j.document_id and d.status = 'failed'
+    where j.source_id=${s.id} and j.status='failed' and j.error is not null order by j.updated_at desc limit 1`);
+  const lastError = KnowledgeFailure.safeParse(last.rows[0]?.["error"]);
+  const sourceError = KnowledgeFailure.safeParse(s.error);
   return KnowledgeSourceSummary.parse({
     id: s.id,
     label,
@@ -118,6 +141,8 @@ async function sourceSummary(tx: Tx, s: KbSource) {
     lastSyncedAt: s.lastSyncedAt?.toISOString() ?? null,
     revision: sourceRevision(s),
     ...counts.rows[0],
+    error: s.status === "failed" && sourceError.success ? failure(sourceError.data) : null,
+    lastFailure: lastError.success ? { ...failure(lastError.data), stage: String(last.rows[0]?.["stage"]) } : null,
     stages: stages.rows,
   });
 }

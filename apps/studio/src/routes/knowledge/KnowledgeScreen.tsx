@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
-  CreateFileResponse,
   type KbSettings,
   type KbSourceConfig,
   KnowledgeChunk,
@@ -30,13 +29,17 @@ import {
 } from "@wakeel/ui";
 import { type FormEvent, useState } from "react";
 import { Breadcrumb } from "../../agents/Breadcrumb";
-import { ApiError, api, networkProblem } from "../../api/client";
+import { api } from "../../api/client";
 import { knowledgePath, useKnowledgeBase, useKnowledgeBases, useKnowledgePage } from "../../api/knowledge";
 import { useModels } from "../../api/models";
 import { AppShell } from "../../shell/AppShell";
 import { Page, PageHeader } from "../../shell/PageHeader";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 import { ModelPicker } from "../settings/models/ModelPicker";
+import { AddKnowledge } from "./AddKnowledge";
+import { IngestActivity } from "./IngestActivity";
+import { activity, pollEvery } from "./ingest";
+import { fixFor, SourceCard } from "./SourceCard";
 
 const home = "/w/$workspaceId/b/$botId/knowledge" as const;
 const detail = "/w/$workspaceId/b/$botId/knowledge/$kbId" as const;
@@ -245,43 +248,17 @@ function KnowledgeDetail({ workspaceId, botId, base }: { workspaceId: string; bo
   );
 }
 
-const stageLabels = {
-  fetch: "Fetching",
-  parse: "Parsing",
-  normalise: "Normalising",
-  chunk: "Chunking",
-  embed: "Embedding",
-  index: "Indexing",
-} as const;
-
 function displayStatus(status: string) {
   return status.charAt(0).toUpperCase() + status.slice(1).replaceAll("_", " ");
 }
 
-function SourceStatus({ source }: { source: KnowledgeSourceSummary }) {
-  const currentStage = Object.entries(stageLabels)
-    .map(([stage, label]) => ({ label, stage: source.stages.find((item) => item.stage === stage) }))
-    .find((item) => item.stage && item.stage.running > 0);
-  const showProgress = source.documents > 0 && source.ready < source.documents;
-  const label = currentStage?.label ?? "Indexed";
-  const completed = currentStage?.stage?.done ?? source.ready;
-  return (
-    <div className="flex flex-col items-start gap-1">
-      <Badge>{displayStatus(source.status)}</Badge>
-      {showProgress && (
-        <>
-          <span className="text-small text-secondary">
-            {label} {completed} of {source.documents}
-          </span>
-          <progress aria-label={label} value={completed} max={source.documents} />
-        </>
-      )}
-    </div>
-  );
-}
-
 function Sources({ path, workspaceId, botId }: { path: string; workspaceId: string; botId: string }) {
-  const sources = useKnowledgePage(`${path}/sources`, (raw) => KnowledgeSourceSummary.parse(raw), true, true);
+  const sources = useKnowledgePage(
+    `${path}/sources`,
+    (raw) => KnowledgeSourceSummary.parse(raw),
+    true,
+    (rows) => pollEvery(activity(rows)),
+  );
   const rows = sources.data?.pages.flatMap((p) => p.data) ?? [];
   const [adding, setAdding] = useState(false);
   const [remove, setRemove] = useState<KnowledgeSourceSummary>();
@@ -292,59 +269,38 @@ function Sources({ path, workspaceId, botId }: { path: string; workspaceId: stri
   );
   return (
     <>
-      <div>
-        <Button variant="primary" onClick={() => setAdding(true)}>
-          Add source
-        </Button>
-      </div>
+      <AddKnowledge
+        workspaceId={workspaceId}
+        botId={botId}
+        sourcesPath={`${path}/sources`}
+        compact={rows.length > 0}
+        onMore={() => setAdding(true)}
+      />
       {sync.isError && <ProblemBanner error={sync.error} />}
       {sources.isError ? (
         <ProblemBanner error={sources.error} />
       ) : sources.isPending ? (
         <Pending />
       ) : !rows.length ? (
-        <EmptyState title="No sources yet" detail="Add a file, text or a web address." />
+        <p className="text-body text-secondary">
+          Nothing here yet. Files and pages you add appear below while they are read.
+        </p>
       ) : (
-        <Table label="Sources">
-          <THead>
-            <tr>
-              <Th>Source</Th>
-              <Th>Type</Th>
-              <Th>Documents</Th>
-              <Th>Status</Th>
-              <Th>Synced</Th>
-              <Th>Actions</Th>
-            </tr>
-          </THead>
-          <tbody>
-            {rows.map((s) => (
-              <Tr key={s.id}>
-                <Td>
-                  <span dir="auto" className="whitespace-normal break-all">
-                    {s.label}
-                  </span>
-                </Td>
-                <Td>{displayStatus(s.kind)}</Td>
-                <Td>{s.documents}</Td>
-                <Td>
-                  <SourceStatus source={s} />
-                </Td>
-                <Td>{s.lastSyncedAt ? new Date(s.lastSyncedAt).toLocaleString() : "Pending"}</Td>
-                <Td>
-                  <div className="flex gap-3">
-                    <Button disabled={sync.isPending} onClick={() => sync.mutate(s.id)}>
-                      Sync
-                    </Button>
-                    <Button onClick={() => setRemove(s)}>Remove</Button>
-                  </div>
-                </Td>
-              </Tr>
-            ))}
-          </tbody>
-        </Table>
+        <section aria-label="Sources" className="wk-activity-clearance flex flex-col gap-4">
+          {rows.map((s) => (
+            <SourceCard
+              key={s.id}
+              source={s}
+              syncing={sync.isPending && sync.variables === s.id}
+              onSync={() => sync.mutate(s.id)}
+              onRemove={() => setRemove(s)}
+            />
+          ))}
+        </section>
       )}
       <More next={sources.hasNextPage} busy={sources.isFetchingNextPage} load={() => void sources.fetchNextPage()} />
-      {adding && <NewSource path={path} workspaceId={workspaceId} botId={botId} close={() => setAdding(false)} />}
+      <IngestActivity activity={sources.data ? activity(rows) : undefined} />
+      {adding && <NewSource path={path} close={() => setAdding(false)} />}
       {remove && (
         <Dialog
           open
@@ -370,61 +326,24 @@ function Sources({ path, workspaceId, botId }: { path: string; workspaceId: stri
   );
 }
 
-function NewSource({
-  path,
-  workspaceId,
-  botId,
-  close,
-}: {
-  path: string;
-  workspaceId: string;
-  botId: string;
-  close: () => void;
-}) {
-  const [kind, setKind] = useState<KbSourceConfig["kind"]>("file");
+function NewSource({ path, close }: { path: string; close: () => void }) {
+  const [kind, setKind] = useState<Exclude<KbSourceConfig["kind"], "file">>("text");
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
-  const [file, setFile] = useState<File>();
   const create = useKnowledgeWrite(async () => {
     let source: unknown;
-    if (kind === "file" && file) {
-      const files = `/v1/workspaces/${workspaceId}/files`;
-      const { file: record, upload } = CreateFileResponse.parse(
-        await api("POST", files, {
-          botId,
-          purpose: "kb_source",
-          name: file.name,
-          mime: file.type || "application/octet-stream",
-          size: file.size,
-        }),
-      );
-      const put = await fetch(upload.url, {
-        method: upload.method,
-        headers: upload.headers,
-        body: file,
-        credentials: "omit",
-        redirect: "error",
-      }).catch(() => undefined);
-      if (!put?.ok) throw new ApiError(networkProblem());
-      await api("POST", `${files}/${record.id}/complete`);
-      source = { kind, fileId: record.id };
-    } else if (kind === "text") source = { kind, title, text: content };
+    if (kind === "text") source = { kind, title, text: content };
     else source = { kind, url: content.trim() };
     return api("POST", `${path}/sources`, { source });
   }, close);
-  const valid =
-    kind === "file"
-      ? Boolean(file)
-      : kind === "text"
-        ? Boolean(title.trim() && content.trim())
-        : Boolean(content.trim());
+  const valid = kind === "text" ? Boolean(title.trim() && content.trim()) : Boolean(content.trim());
   return (
     <Dialog
       open
       onOpenChange={(o) => {
         if (!o && !create.isPending) close();
       }}
-      title="Add source"
+      title="Add text, a page or a sitemap"
       footer={
         <>
           <Button disabled={create.isPending} onClick={close}>
@@ -451,11 +370,10 @@ function NewSource({
               {...p}
               value={kind}
               onChange={(e) => {
-                setKind(e.target.value as KbSourceConfig["kind"]);
+                setKind(e.target.value as Exclude<KbSourceConfig["kind"], "file">);
                 setContent("");
               }}
             >
-              <option value="file">File</option>
               <option value="text">Text</option>
               <option value="url">Web page</option>
               <option value="sitemap">Sitemap</option>
@@ -463,11 +381,7 @@ function NewSource({
             </Select>
           )}
         </Field>
-        {kind === "file" ? (
-          <Field label="File">
-            {(p) => <Input {...p} type="file" onChange={(e) => setFile(e.target.files?.[0])} />}
-          </Field>
-        ) : kind === "text" ? (
+        {kind === "text" ? (
           <>
             <Field label="Title">
               {(p) => (
@@ -545,7 +459,17 @@ function Documents({ path }: { path: string }) {
                   </Button>
                 </Td>
                 <Td>
-                  <Badge>{displayStatus(d.status)}</Badge>
+                  <div className="flex flex-col items-start gap-1">
+                    <Badge tone={d.status === "failed" ? "error" : d.status === "ready" ? "success" : undefined}>
+                      {displayStatus(d.status)}
+                    </Badge>
+                    {d.error ? (
+                      <span dir="auto" className="whitespace-normal text-small text-secondary">
+                        {d.error.title}
+                        {fixFor(d.error.code) ? `. ${fixFor(d.error.code)}` : ""}
+                      </span>
+                    ) : null}
+                  </div>
                 </Td>
                 <Td>{d.language ?? "—"}</Td>
                 <Td>{d.tokenCount}</Td>

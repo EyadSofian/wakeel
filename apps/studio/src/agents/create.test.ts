@@ -72,10 +72,16 @@ describe("vibe helpers", () => {
       revision: "1",
       documents,
       ready,
+      failed: 0,
+      error: null,
+      lastFailure: null,
       stages: [],
     });
     const running = knowledgeProgress([source("crawl", "syncing", 40, 12), source("file", "pending", 0, 0)]);
     expect(running).toMatchObject({ pagesFound: 40, pagesRead: 12, files: 1, filesRead: 0, settled: false });
+    // Pages found and queued (the source says ready) but not yet read: still learning.
+    expect(knowledgeProgress([source("crawl", "ready", 144, 130)]).settled).toBe(false);
+    expect(knowledgeProgress([{ ...source("crawl", "ready", 144, 130), failed: 14 }]).settled).toBe(true);
     const done = knowledgeProgress([
       source("crawl", "ready", 40, 40),
       source("file", "failed", 0, 0, "scan.pdf"),
