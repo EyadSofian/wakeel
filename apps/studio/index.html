@@ -19,8 +19,9 @@
     -->
     <script>
       try {
+        // Light is the standard theme; dark only when the person chose it (owner, 2026-12-11).
         const theme = localStorage.getItem("wakeel-studio-theme");
-        if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+        document.documentElement.dataset.theme = theme === "dark" ? "dark" : "light";
       } catch {}
       try {
         const locale = localStorage.getItem("wakeel-studio-locale");

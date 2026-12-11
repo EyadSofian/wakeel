@@ -4,7 +4,16 @@ import { api } from "./client";
 
 export const knowledgePath = (ws: string, bot: string) => `/v1/workspaces/${ws}/bots/${bot}/knowledge-bases`;
 
-export function useKnowledgePage<T>(path: string, parse: (raw: unknown) => T, enabled = true, poll = false) {
+/**
+ * A cursor-paginated knowledge list. `poll` refetches every few seconds, or, as a function, at the
+ * interval the rows loaded so far call for (fast while something is being read).
+ */
+export function useKnowledgePage<T>(
+  path: string,
+  parse: (raw: unknown) => T,
+  enabled = true,
+  poll: boolean | ((rows: T[]) => number) = false,
+) {
   return useInfiniteQuery({
     queryKey: ["knowledge", path],
     queryFn: async ({ pageParam }) => {
@@ -17,7 +26,14 @@ export function useKnowledgePage<T>(path: string, parse: (raw: unknown) => T, en
     enabled,
     initialPageParam: "",
     getNextPageParam: (page) => page.nextCursor ?? undefined,
-    ...(poll ? { refetchInterval: 3000 } : {}),
+    ...(poll === true
+      ? { refetchInterval: 3000 }
+      : poll
+        ? {
+            refetchInterval: (query: { state: { data?: { pages: { data: T[] }[] } } }) =>
+              poll(query.state.data?.pages.flatMap((p) => p.data) ?? []),
+          }
+        : {}),
   });
 }
 

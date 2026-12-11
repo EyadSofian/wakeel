@@ -39,3 +39,41 @@ export function preview(value: unknown): string {
   const text = asText(value);
   return text.length <= RUN_PREVIEW_CHARS ? text : `${text.slice(0, RUN_PREVIEW_CHARS)}…`;
 }
+
+/**
+ * What went wrong, in words a builder can act on: the provider's own message and status, never a
+ * stack, with anything that looks like a key or token masked (CLAUDE.md §9: no secrets in traces).
+ */
+export function errorDetail(err: unknown): string | undefined {
+  if (err === undefined || err === null) return undefined;
+  const e = err as {
+    message?: unknown;
+    status?: unknown;
+    code?: unknown;
+    lc_error_code?: unknown;
+    error?: { message?: unknown; type?: unknown; code?: unknown };
+    cause?: unknown;
+  };
+  const parts: string[] = [];
+  if (typeof e.status === "number") parts.push(String(e.status));
+  const code = e.error?.code ?? e.code ?? e.lc_error_code;
+  if (typeof code === "string" && code) parts.push(code);
+  const message =
+    typeof e.error?.message === "string" ? e.error.message : typeof e.message === "string" ? e.message : String(err);
+  parts.push(message);
+  const causeDetail =
+    e.cause && e.cause !== err && typeof (e.cause as { message?: unknown }).message === "string"
+      ? (e.cause as { message: string }).message
+      : "";
+  if (causeDetail && !message.includes(causeDetail)) parts.push(`(${causeDetail})`);
+  return maskSecrets(parts.join(" · ")).slice(0, 500);
+}
+
+/** Masks API keys, bearer tokens and long secret-looking strings. */
+export function maskSecrets(text: string): string {
+  return text
+    .replace(/\b(sk|pk|rk|wk)[-_][A-Za-z0-9_-]{8,}/g, "$1-•••")
+    .replace(/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{8,}/gi, "$1 •••")
+    .replace(/\b(api[_-]?key|token|secret|password)(["':=\s]+)[^\s"',}]{6,}/gi, "$1$2•••")
+    .replace(/\b[A-Za-z0-9_-]{40,}\b/g, "•••");
+}

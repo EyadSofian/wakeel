@@ -24,7 +24,10 @@ const en = {
       "Model providers — Wakeelk integrations",
       "Anthropic and OpenAI today; Gemini, Llama, Mistral, DeepSeek and others on request.",
     ],
-    pricing: ["Pricing — Wakeelk", "Standard at $600 a month, or $6,840 billed yearly. Enterprise by quote."],
+    pricing: [
+      "Pricing — Wakeelk",
+      "Starter $200, Business $400 and Agency $600 a month, 5% less billed yearly. Your own model keys; Enterprise by quote.",
+    ],
     security: [
       "Security — Wakeelk",
       "How Wakeelk is designed to separate tenants, protect secrets and contain code, and what is not yet in place.",
@@ -73,8 +76,8 @@ const en = {
   },
   pricing: {
     kicker: "Pricing",
-    title: "Simple plans, straight to work.",
-    lead: "Standard for teams building their own agents. Enterprise for specific requirements. Model provider charges are separate: you use your own keys.",
+    title: "Pick the plan that fits how you work.",
+    lead: "Starter for your first agents, Business for several teams, Agency for building agents for your clients. All three run on your own model keys.",
     todayTitle: "What the platform does today",
     todayBody:
       "Wakeelk is in private preview. These capabilities are built and running in the preview; what your order includes, and any limits, are confirmed in writing before you buy.",
@@ -88,6 +91,27 @@ const en = {
     buyBody:
       "Online checkout is not active yet. Book a demo or write to us, and we will confirm the order, limits and terms in writing before any payment.",
     faqTitle: "Pricing questions",
+    compareTitle: "Compare the plans",
+    compareLead: "Allowances are per month. Planned features are marked and are not part of a plan until they ship.",
+    feature: "Feature",
+    included: "Included",
+    notIncluded: "Not included",
+    plannedShort: "Planned",
+    addonsTitle: "Add capacity when you need it",
+    addonsBody:
+      "Add-ons are bought only when you approve them. Reaching an allowance never charges you on its own, and nothing you built is ever deleted to make room.",
+    addon: "Add-on",
+    price: "Price",
+    enterpriseTitle: "Need more, or your own deployment?",
+    enterpriseBody:
+      "Enterprise is quoted for each organisation: capacity, deployment, integrations, security review and support agreed in writing.",
+    enterpriseCta: "Contact sales",
+    agencyTitle: "How the Agency plan works",
+    agencyPoints: [
+      "You build and run agents for your clients, each client in its own workspace with its own data.",
+      "You set and collect your own fees from your clients. Wakeelk takes no commission on them.",
+      "Your subscription covers the platform; it is not a licence to resell or redistribute Wakeelk itself.",
+    ],
   },
   security: {
     kicker: "Security",
@@ -160,7 +184,9 @@ const en = {
       "Please do not send passwords, API keys, identity documents or customer conversations. We use what you send only to reply to you.",
     topics: {
       demo: "Book a demo",
-      standard: "Standard plan",
+      starter: "Starter plan",
+      business: "Business plan",
+      agency: "Agency plan",
       enterprise: "Enterprise quote",
       integration: "An integration question",
       other: "Something else",
@@ -215,7 +241,10 @@ const ar: PageCopy = {
       "مزودو النماذج — تكاملات وكيلك",
       "Anthropic وOpenAI اليوم، وGemini وLlama وMistral وDeepSeek وغيرها عند الطلب.",
     ],
-    pricing: ["الأسعار — وكيلك", "الباقة القياسية 600 دولار شهريًا أو 6,840 دولار سنويًا. باقة المؤسسات بعرض سعر."],
+    pricing: [
+      "الأسعار — وكيلك",
+      "البداية 200 دولار، الأعمال 400 دولار، الوكالات 600 دولار شهريًا، وأقل 5% سنويًا. بمفاتيح نماذجك؛ المؤسسات بعرض سعر.",
+    ],
     security: ["الأمان — وكيلك", "كيف صُمم وكيلك لعزل البيانات وحماية الأسرار واحتواء الكود، وما لم يكتمل بعد."],
     about: ["من نحن — وكيلك", "وكيلك هو الوكيل في المنتصف، للفرق التي تملك قنواتها بالفعل."],
     contact: ["تواصل معنا — وكيلك", "احجز عرضًا أو اسأل سؤالًا عن وكيلك."],
@@ -261,8 +290,8 @@ const ar: PageCopy = {
   },
   pricing: {
     kicker: "الأسعار",
-    title: "باقات بسيطة، وتبدأ العمل مباشرة.",
-    lead: "القياسية للفرق التي تبني وكلاءها، والمؤسسات للمتطلبات الخاصة. تكلفة مزودي النماذج منفصلة: تستخدم مفاتيحك.",
+    title: "اختر الباقة التي تناسب طريقة عملك.",
+    lead: "باقة البداية لأول وكلائك، وباقة الأعمال لأكثر من فريق، وباقة الوكالات لبناء وكلاء لعملائك. وتعمل الباقات الثلاث بمفاتيح نماذجك.",
     todayTitle: "ما تقدمه المنصة اليوم",
     todayBody:
       "وكيلك في مرحلة معاينة خاصة. هذه الإمكانات مبنية وتعمل في المعاينة، وما يتضمنه طلبك وأي حدود يُؤكَّد كتابيًا قبل الشراء.",
@@ -275,6 +304,26 @@ const ar: PageCopy = {
     buyTitle: "طريقة الشراء",
     buyBody: "الدفع الإلكتروني غير مفعّل بعد. احجز عرضًا أو راسلنا، وسنؤكد الطلب والحدود والشروط كتابيًا قبل أي دفع.",
     faqTitle: "أسئلة عن الأسعار",
+    compareTitle: "قارن بين الباقات",
+    compareLead: "الحدود شهرية. الميزات الموسومة بـ«قريبًا» ليست جزءًا من الباقة حتى إطلاقها.",
+    feature: "الميزة",
+    included: "مشمولة",
+    notIncluded: "غير مشمولة",
+    plannedShort: "قريبًا",
+    addonsTitle: "أضف سعة عند الحاجة",
+    addonsBody:
+      "لا تُشترى الإضافات إلا بموافقتك. ولا يترتب على بلوغ الحد أي خصم تلقائي، ولا يُحذف شيء مما بنيته لتوفير مساحة.",
+    addon: "الإضافة",
+    price: "السعر",
+    enterpriseTitle: "تحتاج إلى سعة أكبر أو نسخة خاصة؟",
+    enterpriseBody: "باقة المؤسسات تُسعَّر لكل جهة: السعة والنشر والتكاملات ومراجعة الأمان والدعم، باتفاق مكتوب.",
+    enterpriseCta: "تواصل مع المبيعات",
+    agencyTitle: "كيف تعمل باقة الوكالات",
+    agencyPoints: [
+      "تبني وكلاء لعملائك وتديرهم، ولكل عميل مساحة عمل مستقلة ببياناته.",
+      "تحدد أسعارك وتحصّلها من عملائك بنفسك، ولا تأخذ وكيلك أي عمولة عليها.",
+      "اشتراكك يغطي استخدام المنصة، وليس ترخيصًا لإعادة بيع وكيلك أو توزيعها.",
+    ],
   },
   security: {
     kicker: "الأمان",
@@ -339,7 +388,9 @@ const ar: PageCopy = {
     privacy: "من فضلك لا ترسل كلمات مرور أو مفاتيح API أو وثائق هوية أو محادثات عملاء. نستخدم ما ترسله فقط للرد عليك.",
     topics: {
       demo: "حجز عرض",
-      standard: "الباقة القياسية",
+      starter: "باقة البداية",
+      business: "باقة الأعمال",
+      agency: "باقة الوكالات",
       enterprise: "عرض سعر للمؤسسات",
       integration: "سؤال عن تكامل",
       other: "موضوع آخر",

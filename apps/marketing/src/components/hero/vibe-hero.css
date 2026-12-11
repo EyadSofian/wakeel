@@ -1,0 +1,418 @@
+/*
+ * The home hero (owner, 2026-12-11, third pass). Solid surfaces and crisp lines: no blur, no glass,
+ * no see-through grid. Two slow rings of connection logos around the agent's conversation, on one
+ * flat turquoise half-disc. Raw sizes are hero geometry (tokens.css allows them in marketing).
+ * With reduced motion the rings stand still and the conversation is shown complete.
+ */
+
+.vh {
+  --vh-title: clamp(46px, 1.2rem + 6vw, 108px);
+  /* The inner ring clears the conversation card; the outer one shows only at the sides. */
+  --vh-outer: 1320px;
+  --vh-inner: 980px;
+  --vh-core: 660px;
+  --vh-turn: 140s;
+  position: relative;
+  overflow: hidden;
+  padding-top: clamp(56px, 7vw, 104px);
+  background: var(--bg-canvas);
+}
+
+/* Copy: one centred column. */
+.vh__copy {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-7);
+  max-width: 920px;
+  text-align: center;
+}
+
+.vh__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding-block: var(--space-2);
+  padding-inline: var(--space-2) var(--space-6);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-full);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: var(--mk-text-small);
+  font-weight: var(--type-weight-medium);
+  line-height: 1.4;
+}
+
+.vh__badge-tag {
+  padding: 2px var(--space-4);
+  border-radius: var(--radius-full);
+  background: var(--neutral-950);
+  color: var(--brand-off-white);
+  font-weight: var(--type-weight-semibold);
+}
+
+.vh__title {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--vh-title);
+  font-weight: var(--type-weight-semibold);
+  line-height: 1.04;
+  letter-spacing: -0.028em;
+}
+
+.vh__line {
+  display: block;
+}
+
+.vh__accent {
+  color: var(--accent-text);
+}
+
+/* Arabic letterforms are wider and taller: smaller, more leading, no tracking. */
+[dir="rtl"] .vh__title {
+  font-size: calc(var(--vh-title) * 0.82);
+  line-height: 1.35;
+  letter-spacing: 0;
+}
+
+.vh__slogan {
+  margin-top: calc(-1 * var(--space-3));
+  color: var(--text-secondary);
+  font-size: var(--mk-text-title);
+  font-weight: var(--type-weight-semibold);
+}
+
+.vh__lead {
+  max-width: 660px;
+  color: var(--text-secondary);
+  font-size: var(--mk-text-lead);
+  line-height: var(--mk-line-lead);
+}
+
+.vh__ctas {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-5);
+}
+
+.vh__works {
+  max-width: 640px;
+  color: var(--text-tertiary);
+  font-size: var(--mk-text-small);
+  line-height: var(--mk-line-small);
+}
+
+/* The stage: rings centred on the stage's bottom edge, so their top halves show. */
+/* Tall enough for the outer ring's top, so no line ends at the stage edge. */
+.vh__stage {
+  position: relative;
+  height: calc(var(--vh-outer) / 2 + 48px);
+  margin-top: clamp(24px, 3vw, 40px);
+}
+
+.vh__orbit {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+/* The strongest turquoise at the centre, under the conversation. */
+.vh__disc {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: var(--vh-core);
+  aspect-ratio: 2 / 1;
+  border-radius: 9999px 9999px 0 0;
+  background: var(--accent);
+  translate: -50% 0;
+}
+
+.vh-ring {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  translate: -50% 50%;
+  animation: vh-turn var(--vh-turn) linear infinite;
+}
+
+/* The rings are filled discs, lighter outwards; the logos ride their edges. */
+.vh-ring--outer {
+  width: var(--vh-outer);
+  background: color-mix(in srgb, var(--accent) 22%, var(--bg-canvas));
+}
+
+.vh-ring--inner {
+  width: var(--vh-inner);
+  background: color-mix(in srgb, var(--accent) 52%, var(--bg-canvas));
+  animation-direction: reverse;
+  animation-duration: calc(var(--vh-turn) * 0.8);
+}
+
+/* Each slot is a spoke from the centre to the ring; its logo sits at the outer end. */
+.vh-ring__slot {
+  position: absolute;
+  inset: 0;
+  rotate: var(--vh-at);
+}
+
+.vh-logo {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  display: grid;
+  width: 64px;
+  height: 64px;
+  place-items: center;
+  border: 1px solid var(--border-hairline);
+  border-radius: 18px;
+  background: var(--bg-surface);
+  box-shadow: 0 10px 24px -14px color-mix(in srgb, var(--neutral-950) 40%, transparent);
+  translate: -50% -50%;
+  /* Undo the slot's angle and the ring's turn, so the logo stays upright. */
+  rotate: calc(-1 * var(--vh-at));
+  animation: vh-upright var(--vh-turn) linear infinite;
+}
+
+.vh-ring--inner .vh-logo {
+  width: 54px;
+  height: 54px;
+  border-radius: 15px;
+  animation-direction: reverse;
+  animation-duration: calc(var(--vh-turn) * 0.8);
+}
+
+.vh-logo img {
+  width: 28px;
+  height: 28px;
+}
+
+.vh-logo__letter {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--neutral-950);
+  color: var(--brand-off-white);
+  font-size: 15px;
+  font-weight: var(--type-weight-semibold);
+}
+
+@keyframes vh-turn {
+  to {
+    rotate: 360deg;
+  }
+}
+
+/* The logo's own counter-turn; composed with its fixed angle through the individual transform. */
+@keyframes vh-upright {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+/* The conversation, rising from the stage's bottom edge in the middle of the rings. */
+.vh__center {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  z-index: 1;
+  width: min(460px, calc(100% - 2 * var(--mk-gutter)));
+  translate: -50% 0;
+}
+
+.vh-chat {
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-bottom: 0;
+  border-radius: 18px 18px 0 0;
+  background: var(--bg-surface);
+  box-shadow: 0 30px 70px -40px color-mix(in srgb, var(--neutral-950) 50%, transparent);
+  text-align: start;
+}
+
+.vh-chat__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-6);
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.vh-chat__avatar {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--bg-subtle);
+}
+
+.vh-chat__who {
+  display: grid;
+  flex: 1;
+}
+
+.vh-chat__name {
+  font-size: 14px;
+  font-weight: var(--type-weight-semibold);
+}
+
+.vh-chat__status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-tertiary);
+  font-size: 12px;
+}
+
+.vh-chat__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--success);
+}
+
+.vh-chat__example {
+  padding: 2px var(--space-4);
+  border: 1px solid var(--border-hairline);
+  border-radius: 999px;
+  color: var(--text-tertiary);
+  font-size: 12px;
+  font-weight: var(--type-weight-medium);
+}
+
+/* Two classes so the base reset for classed lists (ol[class]) does not drop the padding. */
+.vh-chat .vh-chat__thread {
+  display: grid;
+  gap: var(--space-5);
+  padding: var(--space-6);
+  background: var(--bg-canvas);
+}
+
+.vh-msg {
+  display: grid;
+  gap: var(--space-3);
+  max-width: 88%;
+  padding: var(--space-4) var(--space-5);
+  border-radius: 14px;
+  font-size: 14px;
+  line-height: 1.6;
+  animation: vh-msg var(--mk-msg-in) cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.vh-msg p {
+  margin: 0;
+}
+
+.vh-msg--customer {
+  justify-self: end;
+  background: var(--neutral-950);
+  color: var(--brand-off-white);
+}
+
+.vh-msg--agent {
+  justify-self: start;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+.vh-msg__source {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: var(--space-2);
+  padding: 2px var(--space-3);
+  border-radius: 999px;
+  background: var(--accent-subtle);
+  color: var(--accent-text);
+  font-size: 12px;
+  font-weight: var(--type-weight-medium);
+}
+
+/* In an Arabic bubble the chip follows the text to the right. */
+.vh-msg__source[dir="rtl"] {
+  justify-self: end;
+}
+
+.vh-msg[data-step="0"] {
+  animation-delay: var(--mk-msg-first);
+}
+.vh-msg[data-step="1"] {
+  animation-delay: calc(var(--mk-msg-first) + var(--mk-msg-step));
+}
+.vh-msg[data-step="2"] {
+  animation-delay: calc(var(--mk-msg-first) + 2 * var(--mk-msg-step));
+}
+.vh-msg[data-step="3"] {
+  animation-delay: calc(var(--mk-msg-first) + 3 * var(--mk-msg-step));
+}
+
+@keyframes vh-msg {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+@media (max-width: 1023px) {
+  .vh {
+    --vh-outer: 1100px;
+    --vh-inner: 820px;
+    --vh-core: 560px;
+  }
+}
+
+@media (max-width: 639px) {
+  .vh {
+    --vh-outer: 820px;
+    --vh-inner: 620px;
+    --vh-core: 420px;
+  }
+
+  /* On a phone the card is taller than the rings: it sits in the flow, the rings behind it. */
+  .vh__stage {
+    height: auto;
+    padding-top: 112px;
+  }
+
+  .vh__center {
+    position: relative;
+    left: auto;
+    margin-inline: auto;
+    translate: none;
+  }
+
+  .vh-logo {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+  }
+
+  .vh-ring--inner .vh-logo {
+    width: 42px;
+    height: 42px;
+  }
+
+  .vh-logo img {
+    width: 22px;
+    height: 22px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vh-ring,
+  .vh-logo,
+  .vh-msg {
+    animation: none;
+  }
+}

@@ -58,7 +58,13 @@ describe("agents", () => {
 
     const list = (await owner.get(`/v1/workspaces/${a.ws}/agents`)).json();
     expect(list.data).toEqual([
-      expect.objectContaining({ botId: a.botId, name: "مساعد المبيعات", model: "gpt-6.1-terra", knowledge: 0 }),
+      expect.objectContaining({
+        botId: a.botId,
+        name: "مساعد المبيعات",
+        model: "gpt-6.1-terra",
+        knowledge: 0,
+        appearance: null,
+      }),
     ]);
 
     const got = await owner.get(a.base);
@@ -68,7 +74,7 @@ describe("agents", () => {
     expect(spec.instructions).toContain("أكاديمية هندسية");
     expect(got.json().issues).toEqual([]);
 
-    const changed = { ...spec, greeting: "أهلاً بيك" };
+    const changed = { ...spec, greeting: "أهلاً بيك", appearance: { icon: "graduation-cap", color: "logic" } };
     const missing = await owner.send("PUT", a.base, { spec: changed });
     expect(missing.statusCode).toBe(400);
     const saved = await stack.app.inject({
@@ -84,6 +90,11 @@ describe("agents", () => {
     });
     expect(saved.statusCode, saved.body).toBe(200);
     expect(saved.headers.etag).toBe('"1"');
+    // The chosen face is listed with the agent (ADR-083).
+    expect((await owner.get(`/v1/workspaces/${a.ws}/agents`)).json().data[0].appearance).toEqual({
+      icon: "graduation-cap",
+      color: "logic",
+    });
     const stale = await stack.app.inject({
       method: "PUT",
       url: a.base,

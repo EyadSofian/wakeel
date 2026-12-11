@@ -1,20 +1,9 @@
-import {
-  ArrowRight,
-  Check,
-  CircleNotch,
-  FileText,
-  Globe,
-  Robot,
-  Sparkle,
-  UploadSimple,
-  WarningCircle,
-  X,
-} from "@phosphor-icons/react";
+import { ArrowRight, Globe, Sparkle, WarningCircle } from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { DEFAULT_AGENT_MODEL } from "@wakeel/contracts";
 import { Banner, Button } from "@wakeel/ui";
-import { type DragEvent, type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { useModels } from "../api/models";
 import { useWorkspace } from "../api/queries";
 import { AppShell } from "../shell/AppShell";
@@ -22,15 +11,15 @@ import { agentKeys } from "./api";
 import {
   CreateFailed,
   type CreateProgress,
-  type CreateStep,
   createAgentFrom,
   DEFAULT_PURPOSE,
   hasMissingKeys,
   type KnowledgeProgress,
   missingKeys,
   normaliseWebsite,
-  stepState,
 } from "./create";
+import { KnowledgeDrop, MAX_FILES } from "./KnowledgeDrop";
+import { stepsFor, VibeBuild } from "./VibeBuild";
 
 /**
  * Vibe your agent (ADR-079 §3, ADR-081 §2). The person gives their website, their documents and,
@@ -39,8 +28,6 @@ import {
  * the test chat when it is written. Nothing here needs to know what an agent is.
  */
 
-const ACCEPT = ".pdf,.docx,.doc,.pptx,.xlsx,.csv,.txt,.md,.html";
-const MAX_FILES = 20;
 const PROVIDER_NAMES: Record<string, string> = { openai: "OpenAI", anthropic: "Anthropic", google: "Google" };
 
 /** One-tap purposes; each adds its sentence to "What should it do?". */
@@ -55,139 +42,6 @@ const PURPOSES = [
   { label: "Speak Egyptian Arabic", text: "Reply in Egyptian Arabic unless the customer writes in another language." },
 ] as const;
 
-function plural(n: number, one: string, many: string) {
-  return `${n.toLocaleString("en")} ${n === 1 ? one : many}`;
-}
-
-interface StepView {
-  step: CreateStep;
-  title: string;
-  detail: string;
-}
-
-function stepsFor(hasWebsite: boolean, files: number, progress: CreateProgress, k: KnowledgeProgress | undefined) {
-  const out: StepView[] = [
-    { step: "agent", title: "Setting up your agent", detail: "A private draft only you can see" },
-  ];
-  if (hasWebsite)
-    out.push({
-      step: "website",
-      title: "Reading your website",
-      detail: k ? `${plural(k.pagesRead, "page", "pages")} read of ${k.pagesFound} found` : "Finding every page",
-    });
-  if (files > 0)
-    out.push({
-      step: "files",
-      title: "Reading your documents",
-      detail:
-        progress.step === "files"
-          ? `${progress.uploaded ?? 0} of ${files} uploaded`
-          : k
-            ? `${k.filesRead} of ${k.files} read`
-            : plural(files, "file", "files"),
-    });
-  if (hasWebsite || files > 0)
-    out.push({
-      step: "learning",
-      title: "Learning your business",
-      detail: "Indexing and embedding everything it read, in Arabic and English",
-    });
-  out.push({ step: "draft", title: "Writing your agent", detail: "Its instructions, specialists, greeting and tests" });
-  return out;
-}
-
-/** The build in progress: the steps on one side, the agent taking shape on the other. */
-function BuildView({
-  steps,
-  progress,
-  knowledge,
-}: {
-  steps: StepView[];
-  progress: CreateProgress;
-  knowledge: KnowledgeProgress | undefined;
-}) {
-  const states = steps.map((s) => stepState(s.step, progress, knowledge));
-  const visible = steps.filter((_, i) => states[i] !== "waiting");
-  const done = states.filter((x) => x === "done").length;
-  const percent = Math.round(((done + 0.5) / steps.length) * 100);
-  return (
-    <section aria-label="Building your agent" className="wk-vibe-build">
-      <div className="flex min-w-0 flex-1 flex-col gap-8">
-        <div className="flex flex-col gap-3">
-          <span className="wk-vibe-eyebrow">
-            <Sparkle className="size-icon" weight="fill" aria-hidden="true" />
-            Building
-          </span>
-          <h1 className="text-display font-semibold text-primary">Your agent is taking shape</h1>
-          <p className="text-content text-secondary">
-            Stay here or not: it keeps going, and opens in a test chat when it is ready.
-          </p>
-        </div>
-        <div
-          className="wk-vibe-rail"
-          role="progressbar"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={percent}
-          aria-label="Progress"
-        >
-          <span className="wk-vibe-rail-fill" style={{ width: `${Math.min(100, Math.max(4, percent))}%` }} />
-        </div>
-        <ol className="flex flex-col gap-2">
-          {visible.map((s) => {
-            const current = stepState(s.step, progress, knowledge) === "working";
-            return (
-              <li key={s.step} className={`wk-vibe-step ${current ? "wk-vibe-step-current" : ""}`}>
-                <span className="wk-vibe-step-icon" aria-hidden="true">
-                  {current ? (
-                    <CircleNotch className="wk-spin size-icon-lg" weight="bold" />
-                  ) : (
-                    <Check className="size-icon-lg" weight="bold" />
-                  )}
-                </span>
-                <span className="flex min-w-0 flex-col gap-1">
-                  <span className="text-content font-medium text-primary">{s.title}</span>
-                  <span className="text-body tabular-nums text-secondary">{s.detail}</span>
-                </span>
-              </li>
-            );
-          })}
-        </ol>
-        {knowledge && knowledge.failed.length > 0 ? (
-          <Banner tone="warning" title="Some sources could not be read">
-            <span dir="auto">
-              {knowledge.failed.join(", ")}. The agent is built from the rest; you can retry them in Knowledge.
-            </span>
-          </Banner>
-        ) : null}
-      </div>
-      <div className="wk-vibe-stage" aria-hidden="true">
-        <div className="wk-vibe-core">
-          <span className="wk-vibe-orbit" />
-          <span className="wk-vibe-orbit wk-vibe-orbit-2" />
-          <span className="wk-vibe-core-tile">
-            <Robot className="size-tile" weight="duotone" />
-          </span>
-        </div>
-        <div className="wk-vibe-counters">
-          <div>
-            <span className="wk-vibe-count">{knowledge?.pagesRead ?? 0}</span>
-            <span className="text-small text-tertiary">pages read</span>
-          </div>
-          <div>
-            <span className="wk-vibe-count">{knowledge?.filesRead ?? 0}</span>
-            <span className="text-small text-tertiary">files read</span>
-          </div>
-          <div>
-            <span className="wk-vibe-count">{done}</span>
-            <span className="text-small text-tertiary">of {steps.length} steps</span>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
 export function CreateAgent({ workspaceId, initialDescription }: { workspaceId: string; initialDescription?: string }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -199,8 +53,6 @@ export function CreateAgent({ workspaceId, initialDescription }: { workspaceId: 
   const [progress, setProgress] = useState<CreateProgress | undefined>(undefined);
   const [knowledge, setKnowledge] = useState<KnowledgeProgress | undefined>(undefined);
   const [failure, setFailure] = useState<CreateFailed | undefined>(undefined);
-  const [dragging, setDragging] = useState(false);
-  const picker = useRef<HTMLInputElement>(null);
 
   const site = normaliseWebsite(website);
   const siteInvalid = website.trim().length > 0 && site === undefined;
@@ -222,15 +74,7 @@ export function CreateAgent({ workspaceId, initialDescription }: { workspaceId: 
     return () => window.removeEventListener("focus", onFocus);
   }, [waitingForKey, refetchModels]);
 
-  const addFiles = (list: FileList | null) => {
-    if (!list) return;
-    setFiles((current) => [...current, ...Array.from(list)].slice(0, MAX_FILES));
-  };
-  const onDrop = (e: DragEvent) => {
-    e.preventDefault();
-    setDragging(false);
-    addFiles(e.dataTransfer.files);
-  };
+  const addFiles = (list: File[]) => setFiles((current) => [...current, ...list].slice(0, MAX_FILES));
   const addPurpose = (text: string) =>
     setDescription((d) => (d.includes(text) ? d : `${d.trim()}${d.trim() ? " " : ""}${text}`));
 
@@ -278,12 +122,12 @@ export function CreateAgent({ workspaceId, initialDescription }: { workspaceId: 
     >
       {working && progress ? (
         <div className="wk-section-enter mx-auto w-full max-w-page px-10 pb-11 pt-10">
-          <BuildView steps={steps} progress={progress} knowledge={knowledge} />
+          <VibeBuild steps={steps} progress={progress} knowledge={knowledge} />
         </div>
       ) : (
         <form
           onSubmit={(e) => void submit(e)}
-          className="wk-section-enter mx-auto flex w-full max-w-chat-column flex-col gap-9 px-9 pb-11 pt-10"
+          className="wk-section-enter wk-halo-backdrop mx-auto flex w-full max-w-chat-column flex-col gap-9 px-9 pb-11 pt-10"
         >
           <div className="flex flex-col gap-4">
             <span className="wk-vibe-eyebrow">
@@ -322,12 +166,12 @@ export function CreateAgent({ workspaceId, initialDescription }: { workspaceId: 
             </Banner>
           ) : null}
 
-          <div className="wk-vibe-card">
+          <div className="wk-vibe-card wk-glass-panel wk-glow-focus">
             <label className="flex flex-col gap-3">
               <span className="text-body font-medium text-primary">
                 Your website <span className="font-normal text-tertiary">Optional</span>
               </span>
-              <span className={`wk-search ${siteInvalid ? "border-error" : ""}`}>
+              <span className={`wk-search wk-glow-focus ${siteInvalid ? "border-error" : ""}`}>
                 <Globe className="size-icon-lg shrink-0 text-tertiary" aria-hidden="true" />
                 <input
                   value={website}
@@ -349,59 +193,11 @@ export function CreateAgent({ workspaceId, initialDescription }: { workspaceId: 
               <span className="text-body font-medium text-primary">
                 Your documents <span className="font-normal text-tertiary">Optional</span>
               </span>
-              {/* The drop zone; the button and the hidden input are the keyboard path to the same files. */}
-              {/* biome-ignore lint/a11y/noStaticElementInteractions: dropping is a pointer-only shortcut for Choose files. */}
-              <div
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setDragging(true);
-                }}
-                onDragLeave={() => setDragging(false)}
-                onDrop={onDrop}
-                className={`wk-vibe-drop ${dragging ? "wk-vibe-drop-active" : ""}`}
-              >
-                <UploadSimple className="size-icon-lg text-secondary" aria-hidden="true" />
-                <span className="text-body text-secondary">
-                  Drop catalogues, price lists, policies and FAQs here, or
-                </span>
-                <Button type="button" size="compact" onClick={() => picker.current?.click()}>
-                  Choose files
-                </Button>
-                <input
-                  ref={picker}
-                  type="file"
-                  multiple
-                  accept={ACCEPT}
-                  className="sr-only"
-                  onChange={(e) => addFiles(e.target.files)}
-                />
-              </div>
-              {files.length > 0 ? (
-                <ul className="flex flex-col gap-2">
-                  {files.map((f, i) => (
-                    <li
-                      key={`${f.name}-${f.size}-${f.lastModified}`}
-                      className="flex items-center gap-4 rounded-md bg-subtle px-4 py-3"
-                    >
-                      <FileText className="size-icon-lg shrink-0 text-secondary" aria-hidden="true" />
-                      <span dir="auto" className="min-w-0 flex-1 truncate text-body text-primary">
-                        {f.name}
-                      </span>
-                      <span className="text-small tabular-nums text-tertiary">
-                        {Math.max(1, Math.round(f.size / 1024)).toLocaleString("en")} KB
-                      </span>
-                      <button
-                        type="button"
-                        aria-label={`Remove ${f.name}`}
-                        onClick={() => setFiles((all) => all.filter((_, j) => j !== i))}
-                        className="rounded-sm p-1 text-tertiary hover:text-primary"
-                      >
-                        <X className="size-icon" aria-hidden="true" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
+              <KnowledgeDrop
+                files={files}
+                onAdd={addFiles}
+                onRemove={(i) => setFiles((all) => all.filter((_, j) => j !== i))}
+              />
             </div>
 
             <label className="flex flex-col gap-3">
@@ -472,7 +268,13 @@ export function CreateAgent({ workspaceId, initialDescription }: { workspaceId: 
                 </>
               )}
             </span>
-            <Button variant="primary" size="large" type="submit" disabled={!valid || blocked}>
+            <Button
+              variant="primary"
+              size="large"
+              type="submit"
+              disabled={!valid || blocked}
+              className={valid && !blocked ? "wk-glow" : ""}
+            >
               Build my agent
               <ArrowRight className="size-icon-lg" weight="bold" />
             </Button>

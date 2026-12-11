@@ -190,3 +190,32 @@ export function graphNodeOf(event: AgentRunEvent, toolOwner: (tool: string) => s
   if (event.type === "retrieval") return `knowledge:${event.knowledge}`;
   return undefined;
 }
+
+/**
+ * What the agent is doing right now, in a few words, from the run's own events (the test chat's
+ * answering line): the tool it waits on, the knowledge it just searched, or thinking and writing.
+ */
+export function liveStatus(events: readonly AgentRunEvent[]): string {
+  const openTools = new Map<string, string>();
+  let step: { agent: string; writing: boolean } | undefined;
+  let searched: string | undefined;
+  for (const e of events) {
+    if (e.type === "tool_started") openTools.set(e.callId, e.tool);
+    else if (e.type === "tool_finished") openTools.delete(e.callId);
+    else if (e.type === "step_started") {
+      step = { agent: e.agent, writing: false };
+      searched = undefined;
+    } else if (e.type === "step_finished") step = undefined;
+    else if (e.type === "token" && step) step.writing = true;
+    else if (e.type === "retrieval") searched = e.knowledge;
+  }
+  const tool = [...openTools.values()].at(-1);
+  if (tool) return `Using ${tool}`;
+  if (step) {
+    const who = step.agent === AGENT_MAIN ? "" : `${step.agent}: `;
+    return `${who}${step.writing ? "Writing" : "Thinking"}`;
+  }
+  if (searched) return `Searched ${searched}`;
+  // Between a tool's answer and the next model call the agent is reading what came back.
+  return events.some((e) => e.type !== "run_started") ? "Thinking" : "Starting";
+}

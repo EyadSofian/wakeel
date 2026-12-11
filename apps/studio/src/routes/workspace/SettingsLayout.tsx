@@ -3,7 +3,6 @@ import { tabClasses } from "@wakeel/ui";
 import type { ReactNode } from "react";
 import { AppShell } from "../../shell/AppShell";
 import { Page, PageHeader } from "../../shell/PageHeader";
-import { WorkspaceSwitcher } from "../../shell/WorkspaceSwitcher";
 
 export type SettingsTab = "general" | "members" | "api-keys" | "models";
 
@@ -30,7 +29,7 @@ export function SettingsLayout({
   children: ReactNode;
 }) {
   return (
-    <AppShell title={<WorkspaceSwitcher workspaceId={workspaceId} />} active="Settings" workspaceId={workspaceId}>
+    <AppShell title={<span className="text-primary">Settings</span>} active="Settings" workspaceId={workspaceId}>
       <Page>
         <div className="flex flex-col gap-6">
           <PageHeader

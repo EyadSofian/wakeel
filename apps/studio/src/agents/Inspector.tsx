@@ -1,12 +1,13 @@
 import { Trash } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
-import type { AgentSpecInput, HttpToolSpec, ToolSpec } from "@wakeel/contracts";
+import { AgentAppearance, type AgentSpecInput, type HttpToolSpec, type ToolSpec } from "@wakeel/contracts";
 import { Badge, Button, CATEGORY_CLASSES, type Category, Field, Input, Select, Textarea } from "@wakeel/ui";
 import type { ReactNode } from "react";
 import type { z } from "zod";
 import { useModels } from "../api/models";
 import { useTableSchemas } from "../api/tables";
 import { partIcon } from "./agent-icons";
+import { AppearancePicker, TONES } from "./appearance";
 import { removeSelection, renameReference, type Selection, TOOL_LABEL } from "./model";
 import { useAgent } from "./store";
 
@@ -69,7 +70,8 @@ export function Inspector({ workspaceId, botId }: { workspaceId: string; botId: 
   };
 
   let body: ReactNode;
-  if (selection.kind === "agent") body = <AgentFields workspaceId={workspaceId} candidate={candidate} edit={edit} />;
+  if (selection.kind === "agent")
+    body = <AgentFields workspaceId={workspaceId} botId={botId} candidate={candidate} edit={edit} />;
   else if (selection.kind === "subagent") {
     const at = (candidate.subagents ?? []).findIndex((s) => s.name === selection.name);
     body =
@@ -140,7 +142,14 @@ export function Inspector({ workspaceId, botId }: { workspaceId: string; botId: 
       className="flex w-inspector min-w-inspector-min shrink-0 flex-col overflow-y-auto border-s border-hairline bg-surface"
     >
       <header className="sticky top-0 z-10 flex items-center gap-5 border-b border-hairline bg-surface px-7 py-6">
-        <span className={`wk-node-tile ${CATEGORY_CLASSES[category].tile}`} aria-hidden="true">
+        <span
+          className={`wk-node-tile ${
+            selection.kind === "agent" && spec.appearance
+              ? TONES[spec.appearance.color].tile
+              : CATEGORY_CLASSES[category].tile
+          }`}
+          aria-hidden="true"
+        >
           <Glyph className="size-icon-lg" weight="duotone" />
         </span>
         <div className="flex min-w-0 flex-col">
@@ -164,7 +173,17 @@ export function Inspector({ workspaceId, botId }: { workspaceId: string; botId: 
   );
 }
 
-function AgentFields({ workspaceId, candidate, edit }: { workspaceId: string; candidate: AgentSpecInput; edit: Edit }) {
+function AgentFields({
+  workspaceId,
+  botId,
+  candidate,
+  edit,
+}: {
+  workspaceId: string;
+  botId: string;
+  candidate: AgentSpecInput;
+  edit: Edit;
+}) {
   const models = useModels(workspaceId);
   const chat = (models.data ?? []).filter((m) => m.kind === "chat");
   const set = (patch: Partial<AgentSpecInput>) => edit((c) => ({ ...c, ...patch }));
@@ -199,6 +218,11 @@ function AgentFields({ workspaceId, candidate, edit }: { workspaceId: string; ca
             />
           )}
         </Field>
+        <AppearancePicker
+          value={candidate.appearance ? AgentAppearance.parse(candidate.appearance) : undefined}
+          botId={botId}
+          onChange={(appearance) => set({ appearance })}
+        />
         <Field
           label="Instructions"
           help="How the agent works: who it talks to, what it does, its tone, what it must never do."

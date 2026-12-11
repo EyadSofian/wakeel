@@ -62,11 +62,10 @@ test("the approved brand mark loads and the theme choice survives reload", async
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 });
 
-test("system theme applies before a user pins a choice", async ({ page }) => {
+test("light is the standard theme, even when the system is dark, until a person picks dark", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/sign-in");
-  await expect(page.getByRole("button", { name: "Switch to light theme" })).toBeVisible();
-  await page.emulateMedia({ colorScheme: "light" });
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await expect(page.getByRole("button", { name: "Switch to dark theme" })).toBeVisible();
 });
 

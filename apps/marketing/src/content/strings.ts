@@ -56,7 +56,7 @@ const en = {
     next: "Next message",
   },
   logos: {
-    title: "Connect through your existing tools",
+    title: "Works with the tools you already use",
     lead: (n: number) =>
       `Channels, inboxes, model providers, stores and business systems. ${n} connections and counting.`,
     all: "See all integrations",
@@ -226,8 +226,8 @@ const en = {
   },
   pricing: {
     kicker: "Pricing",
-    title: "Two plans. Monthly or annual.",
-    lead: "Model provider charges are separate: you use your own keys.",
+    title: "Three plans. Pay monthly or yearly.",
+    lead: "Every plan runs on your own model keys, so you pay the model provider directly and never pay us a markup on tokens.",
     group: "Billing period",
     monthly: "Monthly",
     annual: "Annual",
@@ -243,6 +243,13 @@ const en = {
     customAnnual: "Custom annual quote",
     everything: "Everything in Standard, and:",
     capabilities: "Platform capabilities, in private preview:",
+    forAgencies: "For agencies",
+    noAgentLimit: "No limit",
+    everythingIn: (name: string) => `Everything in ${name}, and:`,
+    includes: "What you can use:",
+    planned: "Planned",
+    byokNote:
+      "Prices exclude model usage: you connect your own OpenAI, Anthropic or other keys and the provider bills you. WhatsApp, your CRM and other third-party services bill you under their own terms. Planned features are not part of the plan until they ship.",
   },
   faq: {
     title: "Frequently asked questions",
@@ -347,7 +354,7 @@ const ar: Strings = {
     next: "الرسالة التالية",
   },
   logos: {
-    title: "اربط وكيلك بأدواتك الحالية",
+    title: "يعمل مع الأدوات التي تستخدمها",
     lead: (n: number) => `قنوات وصناديق وارد ومزودو نماذج ومتاجر وأنظمة أعمال. ${n} تكاملًا والعدد يزيد.`,
     all: "كل التكاملات",
     note: "خيارات ربط، وليست عملاء أو شركاء.",
@@ -508,8 +515,8 @@ const ar: Strings = {
   },
   pricing: {
     kicker: "الأسعار",
-    title: "باقتان. شهري أو سنوي.",
-    lead: "تكلفة مزودي النماذج منفصلة: تستخدم مفاتيحك.",
+    title: "ثلاث باقات. ادفع شهريًا أو سنويًا.",
+    lead: "تعمل جميع الباقات بمفاتيح النماذج الخاصة بك، فتدفع لمزوّد النموذج مباشرة دون أي زيادة منا على الاستهلاك.",
     group: "فترة الفوترة",
     monthly: "شهري",
     annual: "سنوي",
@@ -525,6 +532,13 @@ const ar: Strings = {
     customAnnual: "عرض سنوي مخصص",
     everything: "كل ما في القياسية، بالإضافة إلى:",
     capabilities: "إمكانات المنصة في المعاينة الخاصة:",
+    forAgencies: "للوكالات",
+    noAgentLimit: "بدون حد",
+    everythingIn: (name: string) => `كل ما في باقة ${name}، بالإضافة إلى:`,
+    includes: "ما يمكنك استخدامه:",
+    planned: "قريبًا",
+    byokNote:
+      "لا تشمل الأسعار استهلاك النماذج: تربط مفاتيح OpenAI أو Anthropic أو غيرها ويحاسبك المزوّد مباشرة. وتحاسبك واتساب وأنظمة إدارة العملاء والخدمات الأخرى وفق شروطها. الميزات الموسومة بـ«قريبًا» ليست جزءًا من الباقة حتى إطلاقها.",
   },
   faq: {
     title: "الأسئلة الشائعة",

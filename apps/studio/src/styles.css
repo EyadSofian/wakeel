@@ -5,6 +5,7 @@
 @import "@wakeel/ui/dashboard.css";
 @import "@wakeel/ui/dropdown.css";
 @import "@wakeel/ui/auth.css";
+@import "@wakeel/ui/glow.css";
 /* xyflow's layout-only stylesheet; its colours are set below from tokens. */
 @import "@xyflow/react/dist/base.css";
 
@@ -230,6 +231,8 @@
 .wk-node-main {
   padding: var(--space-7);
   border-color: var(--accent-border);
+  /* ADR-082 halo: the agent at the centre of its graph, static. */
+  background: radial-gradient(ellipse at 0% 0%, var(--glow-faint), transparent 65%), var(--bg-surface);
 }
 .wk-node-selected,
 .wk-node-selected:hover {
@@ -604,4 +607,563 @@
   .wk-vibe-step {
     animation: none;
   }
+}
+
+/* ADR-082 knowledge drop: a stack of file cards that fans out, files as rows with their type. */
+.wk-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-6);
+  padding: var(--space-9) var(--space-8);
+  border: var(--size-hairline) dashed var(--border-strong);
+  border-radius: var(--radius-xl);
+  background: radial-gradient(ellipse at 50% 0%, var(--glow-faint), transparent 70%), var(--bg-subtle);
+  transition:
+    border-color var(--duration-slow) var(--ease-out),
+    background-color var(--duration-slow) var(--ease-out),
+    box-shadow var(--duration-slow) var(--ease-out);
+}
+.wk-drop:hover {
+  border-color: var(--accent-border);
+}
+.wk-drop-active {
+  border-color: var(--accent);
+  border-style: solid;
+  background: radial-gradient(ellipse at 50% 0%, var(--glow-soft), transparent 75%), var(--accent-subtle);
+}
+.wk-file-stack {
+  position: relative;
+  display: grid;
+  width: var(--size-file-stack);
+  height: calc(var(--size-file-card) + var(--space-6));
+  place-items: end center;
+}
+.wk-file-card {
+  position: absolute;
+  bottom: 0;
+  display: flex;
+  width: var(--size-file-card);
+  height: calc(var(--size-file-card) * 1.25);
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  border: var(--size-hairline) solid var(--glass-edge);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  box-shadow:
+    inset 0 1px 0 var(--glass-edge),
+    var(--shadow-pop);
+}
+.wk-file-card-tile,
+.wk-file-row-tile {
+  display: grid;
+  width: var(--size-tile);
+  height: var(--size-tile);
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: var(--radius-md);
+}
+.wk-file-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-4) var(--space-4) var(--space-4) var(--space-5);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+
+/* ADR-082 live build: the running step as a card with a drawing, done steps as pills. */
+.wk-stage-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-9);
+  padding: var(--space-9);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-xl);
+  background: radial-gradient(ellipse at 0% 50%, var(--glow-faint), transparent 60%), var(--bg-surface);
+}
+.wk-stage-enter {
+  animation: wk-section-enter var(--duration-slower) var(--ease-out) both;
+}
+.wk-stage-art {
+  position: relative;
+  display: grid;
+  width: var(--size-stage-art);
+  height: var(--size-stage-art);
+  flex-shrink: 0;
+  place-items: center;
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-xl);
+  background: radial-gradient(circle at 50% 50%, var(--glow-soft), transparent 70%), var(--bg-subtle);
+}
+.wk-stage-art-core {
+  display: grid;
+  width: var(--size-hero-tile);
+  height: var(--size-hero-tile);
+  place-items: center;
+  border-radius: var(--radius-xl);
+  background: var(--accent-subtle);
+  color: var(--accent-text);
+}
+.wk-stage-art-core-accent {
+  background: var(--accent);
+  color: var(--text-on-accent);
+  box-shadow: var(--glow-shadow);
+}
+.wk-stage-dot {
+  position: absolute;
+  width: var(--space-4);
+  height: var(--space-4);
+  border-radius: var(--radius-full);
+  background: var(--accent);
+}
+.wk-stage-dot[data-i="0"] {
+  top: 18%;
+  inset-inline-start: 22%;
+}
+.wk-stage-dot[data-i="1"] {
+  top: 14%;
+  inset-inline-end: 26%;
+  animation-delay: calc(var(--glow-step) * 4);
+}
+.wk-stage-dot[data-i="2"] {
+  top: 48%;
+  inset-inline-end: 12%;
+  animation-delay: calc(var(--glow-step) * 8);
+}
+.wk-stage-dot[data-i="3"] {
+  bottom: 16%;
+  inset-inline-end: 28%;
+  animation-delay: calc(var(--glow-step) * 12);
+}
+.wk-stage-dot[data-i="4"] {
+  bottom: 18%;
+  inset-inline-start: 24%;
+  animation-delay: calc(var(--glow-step) * 16);
+}
+.wk-stage-dot[data-i="5"] {
+  top: 50%;
+  inset-inline-start: 10%;
+  animation-delay: calc(var(--glow-step) * 20);
+}
+.wk-embed-grid {
+  display: grid;
+  grid-template-columns: repeat(4, var(--space-6));
+  gap: var(--space-5);
+}
+.wk-embed-node {
+  width: var(--space-6);
+  height: var(--space-6);
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  box-shadow: 0 0 var(--space-5) var(--glow-accent);
+}
+.wk-embed-node[data-i="1"] {
+  animation-delay: calc(var(--glow-step) * 3);
+}
+.wk-embed-node[data-i="2"] {
+  animation-delay: calc(var(--glow-step) * 6);
+}
+.wk-embed-node[data-i="3"] {
+  animation-delay: calc(var(--glow-step) * 9);
+}
+.wk-embed-node[data-i="4"] {
+  animation-delay: calc(var(--glow-step) * 12);
+}
+.wk-embed-node[data-i="5"] {
+  animation-delay: calc(var(--glow-step) * 15);
+}
+.wk-stage-page {
+  position: absolute;
+  display: flex;
+  width: var(--size-file-card);
+  height: calc(var(--size-file-card) * 1.25);
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  border: var(--size-hairline) solid var(--glass-edge);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-pop);
+}
+.wk-stage-page-back {
+  translate: calc(-1 * var(--space-8)) calc(-1 * var(--space-3));
+  rotate: -10deg;
+}
+.wk-stage-page-mid {
+  translate: var(--space-8) calc(-1 * var(--space-3));
+  rotate: 10deg;
+}
+.wk-stage-lines {
+  display: flex;
+  width: 60%;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.wk-stage-lines > span {
+  height: var(--space-1);
+  border-radius: var(--radius-full);
+  background: currentColor;
+  opacity: 0.4;
+}
+.wk-stage-lines > span:last-child {
+  width: 60%;
+}
+.wk-step-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: var(--size-control);
+  padding-inline: var(--space-5);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-full);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: var(--font-size-small);
+  font-weight: var(--type-weight-medium);
+}
+.wk-step-pill-working {
+  border-color: var(--accent-border);
+  background: var(--accent-subtle);
+  color: var(--text-primary);
+}
+.wk-step-waiting {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-4) var(--space-6);
+  color: var(--text-tertiary);
+  font-size: var(--font-size-body);
+}
+.wk-step-waiting-dot {
+  width: var(--space-4);
+  height: var(--space-4);
+  border: var(--size-hairline) solid var(--border-strong);
+  border-radius: var(--radius-full);
+}
+
+/* ADR-082 Knowledge: adding knowledge, one card per source with its stages, and the floating activity. */
+.wk-add-knowledge {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  padding: var(--space-7);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-xl);
+}
+.wk-drop-compact {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-6);
+  padding: var(--space-6) var(--space-7);
+  background: radial-gradient(ellipse at 0% 50%, var(--glow-faint), transparent 60%), var(--bg-subtle);
+}
+.wk-drop-compact p:first-child {
+  font-size: var(--font-size-content);
+}
+.wk-source-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-6) var(--space-7);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-xl);
+  background: var(--bg-surface);
+}
+.wk-source-card.wk-processing {
+  background: radial-gradient(ellipse at 0% 0%, var(--glow-faint), transparent 55%), var(--bg-surface);
+}
+.wk-phase {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--size-tile-sm);
+  padding-inline: var(--space-4);
+  border-radius: var(--radius-full);
+  background: var(--bg-muted);
+  color: var(--text-secondary);
+  font-size: var(--font-size-micro);
+  font-weight: var(--type-weight-medium);
+}
+.wk-phase-discovering,
+.wk-phase-processing {
+  background: var(--accent-subtle);
+  color: var(--accent-text);
+}
+.wk-phase-ready {
+  background: var(--success-subtle);
+  color: var(--success);
+}
+.wk-phase-partial {
+  background: var(--warning-subtle);
+  color: var(--warning);
+}
+.wk-phase-failed {
+  background: var(--error-subtle);
+  color: var(--error);
+}
+.wk-rail-failed {
+  position: absolute;
+  inset-block: 0;
+  background: var(--warning);
+}
+.wk-stage-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: var(--size-control-sm);
+  padding-inline: var(--space-4);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-full);
+  font-size: var(--font-size-small);
+  transition:
+    background-color var(--duration-slow) var(--ease-out),
+    border-color var(--duration-slow) var(--ease-out),
+    padding var(--duration-slow) var(--ease-out);
+}
+.wk-stage-chip-done {
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+}
+.wk-stage-chip-active {
+  padding-inline: var(--space-5);
+  border-color: var(--accent-border);
+  background: var(--accent-subtle);
+  box-shadow: 0 0 0 var(--size-focus-ring) var(--glow-faint);
+}
+.wk-stage-chip-waiting {
+  border-style: dashed;
+  color: var(--text-tertiary);
+}
+.wk-source-failure {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border-radius: var(--radius-md);
+  background: var(--warning-subtle);
+}
+.wk-activity-dock {
+  position: fixed;
+  inset-block-end: var(--space-8);
+  inset-inline-end: var(--space-8);
+  z-index: 40;
+  pointer-events: none;
+}
+.wk-activity {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-6);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-full);
+  box-shadow: var(--shadow-pop);
+  font-size: var(--font-size-small);
+  pointer-events: auto;
+}
+/* Room under the last card so the floating activity never covers its actions. */
+.wk-activity-clearance {
+  padding-block-end: calc(var(--size-control-lg) + var(--space-8));
+}
+
+/*
+ * Sidebar (owner, 2026-12-11: "no consistent spacing, the sidebar inside and out is bad"). One
+ * system: a quiet grey column, every row the same height on the 4 px grid, groups with a label and
+ * the same gap, the workspace and the open agent as matching cards, and the active page as a white
+ * raised row with a turquoise icon. Collapsed, every row is the same square.
+ */
+.wk-sidebar {
+  background: var(--bg-subtle);
+}
+.wk-side__brand {
+  display: flex;
+  height: var(--size-topbar);
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-4);
+  padding-inline: var(--space-6);
+}
+.wk-sidebar--collapsed .wk-side__brand {
+  justify-content: center;
+  padding-inline: 0;
+}
+.wk-side__switcher {
+  padding: 0 var(--space-5) var(--space-5);
+}
+.wk-side__nav {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  overflow-y: auto;
+  padding: 0 var(--space-5) var(--space-5);
+}
+.wk-side__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-top: var(--space-6);
+}
+.wk-side__label {
+  padding: 0 var(--space-5) var(--space-3);
+  color: var(--text-tertiary);
+  font-size: var(--font-size-micro);
+  font-weight: var(--type-weight-medium);
+}
+.wk-side__rule {
+  margin: 0 var(--space-4) var(--space-4);
+  border-top: var(--size-hairline) solid var(--border-hairline);
+}
+.wk-side__foot {
+  padding: var(--space-5);
+  border-top: var(--size-hairline) solid var(--border-hairline);
+}
+
+/* Rows. */
+.wk-sidebar .wk-nav-item {
+  height: calc(var(--size-control) + var(--space-2));
+  gap: var(--space-5);
+  padding-inline: var(--space-5);
+  border: var(--size-hairline) solid transparent;
+  border-radius: var(--radius-md);
+}
+.wk-sidebar .wk-nav-item:hover {
+  background: var(--bg-muted);
+}
+.wk-sidebar .wk-nav-item[data-status="active"] {
+  border-color: var(--border-hairline);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-node);
+  color: var(--text-primary);
+}
+.wk-sidebar .wk-nav-item[data-status="active"] svg {
+  color: var(--accent-text);
+}
+.wk-nav-item--icon {
+  width: var(--size-control-lg);
+  height: var(--size-control-lg);
+  justify-content: center;
+  align-self: center;
+  padding-inline: 0;
+}
+.wk-sidebar .wk-nav-item.wk-nav-item--icon {
+  height: var(--size-control-lg);
+  padding-inline: 0;
+}
+
+/* The workspace and the open agent: matching cards. */
+.wk-side-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  text-align: start;
+  transition: border-color var(--duration-fast) var(--ease-out);
+}
+button.wk-side-card:hover {
+  border-color: var(--border-strong);
+}
+.wk-side-card--static {
+  margin-bottom: var(--space-3);
+}
+.wk-side-card--icon {
+  justify-content: center;
+  padding: var(--space-2);
+  border-color: transparent;
+  background: transparent;
+}
+.wk-side-user {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3);
+  border-radius: var(--radius-lg);
+  text-align: start;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+.wk-side-user:hover {
+  background: var(--bg-muted);
+}
+.wk-sidebar-agent-tile {
+  display: grid;
+  width: var(--size-tile);
+  height: var(--size-tile);
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: var(--radius-md);
+}
+
+/* ADR-083 appearance picker. */
+.wk-appearance-preview {
+  display: grid;
+  width: var(--size-tile-lg);
+  height: var(--size-tile-lg);
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: var(--radius-lg);
+}
+.wk-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.wk-icon-choice {
+  display: grid;
+  aspect-ratio: 1;
+  place-items: center;
+  border: var(--size-hairline) solid transparent;
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+.wk-icon-choice:hover {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+.wk-icon-choice-on {
+  border-color: currentColor;
+}
+.wk-icon-choice:has(:focus-visible),
+.wk-swatch:has(:focus-visible) {
+  outline: var(--size-focus-ring) solid var(--accent);
+  outline-offset: var(--size-hairline);
+}
+.wk-swatch {
+  display: grid;
+  width: var(--size-control);
+  height: var(--size-control);
+  place-items: center;
+  border: var(--size-hairline) solid transparent;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+}
+.wk-swatch-on {
+  border-color: var(--border-strong);
+}
+.wk-swatch-dot {
+  width: var(--space-6);
+  height: var(--space-6);
+  border-radius: var(--radius-full);
+}
+
+/* ADR-083 test chat: the agent's tile beside its replies. */
+.wk-chat-avatar {
+  display: grid;
+  width: var(--size-tile);
+  height: var(--size-tile);
+  flex-shrink: 0;
+  place-items: center;
+  margin-block-start: var(--space-2);
+  border-radius: var(--radius-md);
 }

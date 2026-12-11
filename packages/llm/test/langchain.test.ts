@@ -24,6 +24,17 @@ describe("langchainChatModel", () => {
     expect(o.reasoning).toEqual({ effort: "low" });
     // GPT-6 takes only its default temperature.
     expect(o.temperature).toBeUndefined();
+    // Agents call tools: the Responses API (terra refuses tools with reasoning on Chat Completions),
+    // and nothing is stored at OpenAI between calls.
+    expect(o.useResponsesApi).toBe(true);
+    expect(o.zdrEnabled).toBe(true);
+    const architect = langchainChatModel(registry.get("gpt-6.1-terra"), key, {
+      reasoning: "low",
+      maxRetries: 2,
+      chatCompletions: true,
+      onUsage: noop,
+    }) as ChatOpenAI;
+    expect(architect.useResponsesApi).toBe(false);
 
     const claude = langchainChatModel(registry.get("claude-sonnet-5-5"), key, {
       reasoning: "auto",

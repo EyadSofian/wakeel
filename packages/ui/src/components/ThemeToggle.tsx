@@ -16,9 +16,8 @@ type Theme = "light" | "dark";
 
 function effectiveTheme(): Theme {
   if (typeof document === "undefined") return "light";
-  const pinned = document.documentElement.dataset["theme"];
-  if (pinned === "light" || pinned === "dark") return pinned;
-  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  // Light is the standard theme; dark only when chosen (index.html pins it before first paint).
+  return document.documentElement.dataset["theme"] === "dark" ? "dark" : "light";
 }
 
 /** Already-translated labels. Optional, so the shell's existing call sites are unchanged. */

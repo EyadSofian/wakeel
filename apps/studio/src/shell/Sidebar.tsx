@@ -22,6 +22,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { BRAND } from "@wakeel/config/brand";
 import { useSyncExternalStore } from "react";
 import { useAgents } from "../agents/api";
+import { AgentAvatar } from "../agents/appearance";
 import { useSession, useSignOut, useWorkspace, useWorkspaces } from "../api/queries";
 import { Menu, MenuItem } from "./Menu";
 import { markSignOut } from "./sign-out-intent";
@@ -137,11 +138,11 @@ function NavItem({
       params={{ workspaceId, botId: botId ?? "" }}
       activeOptions={{ exact }}
       title={collapsed ? item.label : undefined}
-      className={`wk-nav-item ${collapsed ? "justify-center" : ""}`}
+      className={`wk-nav-item ${collapsed ? "wk-nav-item--icon" : ""}`}
     >
       {({ isActive }) => (
         <>
-          <Glyph className="size-icon-lg shrink-0" weight={isActive ? "fill" : "regular"} aria-hidden="true" />
+          <Glyph className="size-icon-lg shrink-0" weight={isActive ? "duotone" : "regular"} aria-hidden="true" />
           {collapsed ? <span className="sr-only">{item.label}</span> : <span className="truncate">{item.label}</span>}
         </>
       )}
@@ -162,15 +163,15 @@ function WorkspaceMenu({ workspaceId, collapsed }: { workspaceId: string; collap
   return (
     <Menu
       label="Switch workspace"
-      triggerClassName={`wk-nav-item h-auto w-full py-3 ${collapsed ? "justify-center" : ""}`}
+      triggerClassName={`wk-side-card w-full ${collapsed ? "wk-side-card--icon" : ""}`}
       trigger={
         <>
           {tile}
           {collapsed ? null : (
             <>
               <span className="flex min-w-0 flex-1 flex-col text-start">
-                <span dir="auto" className="truncate text-body font-semibold text-primary">
-                  {name || " "}
+                <span className="truncate text-body font-semibold text-primary">
+                  <bdi dir="auto">{name || " "}</bdi>
                 </span>
                 <span className="truncate text-small capitalize text-tertiary">
                   {workspace.data?.role ?? workspace.data?.plan ?? ""}
@@ -219,9 +220,8 @@ function useTheme(): [string, () => void] {
       observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
       return () => observer.disconnect();
     },
-    () =>
-      document.documentElement.dataset["theme"] ??
-      (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"),
+    // Light is the Studio's standard theme; dark only when chosen (owner, 2026-12-11).
+    () => (document.documentElement.dataset["theme"] === "dark" ? "dark" : "light"),
     () => "light",
   );
   const toggle = () => {
@@ -246,7 +246,7 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
     <Menu
       label="Account"
       side="top"
-      triggerClassName={`wk-nav-item h-auto w-full py-3 ${collapsed ? "justify-center" : ""}`}
+      triggerClassName={`wk-side-user w-full ${collapsed ? "wk-side-card--icon" : ""}`}
       trigger={
         <>
           <span className="wk-user-avatar" aria-hidden="true">
@@ -254,8 +254,8 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
           </span>
           {collapsed ? null : (
             <span className="flex min-w-0 flex-1 flex-col text-start">
-              <span dir="auto" className="truncate text-body font-medium text-primary">
-                {user?.name ?? ""}
+              <span className="truncate text-body font-medium text-primary">
+                <bdi dir="auto">{user?.name ?? ""}</bdi>
               </span>
               <span className="truncate text-small text-tertiary">{user?.email ?? ""}</span>
             </span>
@@ -295,19 +295,23 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
 export function Sidebar({ workspaceId, botId }: { workspaceId?: string; botId?: string }) {
   const [collapsed] = useSidebarCollapsed(botId ? "agent" : "workspace");
   const agents = useAgents(workspaceId ?? "", workspaceId !== undefined && botId !== undefined);
-  const agentName = agents.data?.find((a) => a.botId === botId)?.name;
+  const agent = agents.data?.find((a) => a.botId === botId);
+  const agentName = agent?.name;
   return (
-    <aside className={`wk-sidebar ${collapsed ? "w-sidebar-collapsed" : "w-sidebar"}`} aria-label="Studio">
-      <div className={`flex h-topbar shrink-0 items-center gap-4 px-6 ${collapsed ? "justify-center px-0" : ""}`}>
+    <aside
+      className={`wk-sidebar ${collapsed ? "wk-sidebar--collapsed w-sidebar-collapsed" : "w-sidebar"}`}
+      aria-label="Studio"
+    >
+      <div className="wk-side__brand">
         <img src={BRAND.logo.mark} alt="" className="size-tile-sm object-contain" />
         {collapsed ? null : <span className="text-title font-semibold text-primary">{BRAND.name}</span>}
       </div>
       {workspaceId ? (
         <>
-          <div className="px-4 pb-4">
+          <div className="wk-side__switcher">
             <WorkspaceMenu workspaceId={workspaceId} collapsed={collapsed} />
           </div>
-          <nav className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-4" aria-label="Pages">
+          <nav className="wk-side__nav" aria-label="Pages">
             <NavItem
               item={{ label: "Home", icon: House, to: "/w/$workspaceId" }}
               workspaceId={workspaceId}
@@ -316,14 +320,28 @@ export function Sidebar({ workspaceId, botId }: { workspaceId?: string; botId?: 
               exact
             />
             {botId ? (
-              <>
-                {collapsed ? (
-                  <span className="mx-4 my-4 border-t border-hairline" aria-hidden="true" />
-                ) : (
-                  <p dir="auto" className="truncate px-4 pb-2 pt-7 text-small font-medium text-tertiary">
-                    {agentName || "Agent"}
-                  </p>
-                )}
+              <div className="wk-side__group">
+                <div
+                  className={`wk-side-card wk-side-card--static ${collapsed ? "wk-side-card--icon" : ""}`}
+                  title={agentName}
+                >
+                  <AgentAvatar
+                    appearance={agent?.appearance}
+                    botId={botId}
+                    className="wk-sidebar-agent-tile"
+                    iconClassName="size-icon"
+                  />
+                  {collapsed ? (
+                    <span className="sr-only">{agentName || "Agent"}</span>
+                  ) : (
+                    <span className="flex min-w-0 flex-col">
+                      <span className="truncate text-body font-semibold text-primary">
+                        <bdi dir="auto">{agentName || "Agent"}</bdi>
+                      </span>
+                      <span className="text-small text-tertiary">{agent?.publishedVersionId ? "Live" : "Draft"}</span>
+                    </span>
+                  )}
+                </div>
                 {AGENT.map((item) => (
                   <NavItem
                     key={item.label}
@@ -334,18 +352,20 @@ export function Sidebar({ workspaceId, botId }: { workspaceId?: string; botId?: 
                     exact={item.label === "Build"}
                   />
                 ))}
-              </>
+              </div>
             ) : null}
-            {collapsed ? (
-              <span className="mx-4 my-4 border-t border-hairline" aria-hidden="true" />
-            ) : (
-              <p className="px-4 pb-2 pt-7 text-small font-medium text-tertiary">Workspace</p>
-            )}
-            {WORKSPACE.map((item) => (
-              <NavItem key={item.label} item={item} workspaceId={workspaceId} botId={botId} collapsed={collapsed} />
-            ))}
+            <div className="wk-side__group">
+              {collapsed ? (
+                <span className="wk-side__rule" aria-hidden="true" />
+              ) : (
+                <p className="wk-side__label">Workspace</p>
+              )}
+              {WORKSPACE.map((item) => (
+                <NavItem key={item.label} item={item} workspaceId={workspaceId} botId={botId} collapsed={collapsed} />
+              ))}
+            </div>
           </nav>
-          <div className="border-t border-hairline p-4">
+          <div className="wk-side__foot">
             <UserMenu collapsed={collapsed} />
           </div>
         </>

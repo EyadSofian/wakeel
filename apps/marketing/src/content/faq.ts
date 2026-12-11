@@ -40,15 +40,23 @@ export const generalFaqs: readonly Faq[] = [
 export const pricingFaqs: readonly Faq[] = [
   {
     q: "What is the difference between monthly and annual billing?",
-    a: "Monthly billing is $600 each month. Annual billing is one payment of $6,840 a year, which is $570 a month and $360 less than twelve monthly payments: a 5% discount.",
+    a: "Annual billing is one payment a year with 5% off. Starter is $200 a month or $2,280 a year, Business $400 or $4,560, and Agency $600 or $6,840.",
   },
   {
     q: "Does the price include model usage?",
-    a: "No. You use your own Anthropic or OpenAI keys and the provider bills you directly. Your inbox, channel and messaging providers also charge you under their own terms.",
+    a: "No. You connect your own OpenAI, Anthropic or other model keys and the provider bills you directly, with no markup from us. WhatsApp, your inbox, your CRM and other services bill you under their own terms.",
   },
   {
-    q: "What limits apply?",
-    a: "Limits and included usage are agreed in writing before you buy. We do not offer unlimited plans.",
+    q: "What is an AI turn?",
+    a: "One message from a customer that your agent processes and answers, however many model calls or tools that answer needs. Retries and duplicate deliveries are not counted twice, and test chats in the Studio do not count.",
+  },
+  {
+    q: "What happens when I reach an allowance?",
+    a: "Allowance checks are rolling out with these plans. Once a limit is reached, new work that needs more pauses with a message saying which one. Nothing is deleted and nothing is charged automatically: you add capacity or move to a larger plan when you choose to.",
+  },
+  {
+    q: "Can an agency charge its clients?",
+    a: "Yes. On the Agency plan you set your own service fees, collect them yourself and keep them: Wakeelk takes no commission. The subscription covers using the platform; it does not let you resell or relicense Wakeelk itself.",
   },
   {
     q: "Can I buy online?",
@@ -57,9 +65,5 @@ export const pricingFaqs: readonly Faq[] = [
   {
     q: "How do cancellation and refunds work?",
     a: "Cancellation and refund terms are set out in the refunds policy and confirmed in your order before you pay.",
-  },
-  {
-    q: "Is Enterprise priced differently?",
-    a: "Enterprise is quoted for each customer, based on capacity, deployment, integration and support requirements.",
   },
 ];

@@ -1,5 +1,14 @@
 import { CreateFileResponse, FIRST_WEBSITE_CRAWL, TestKnowledgeResult } from "@wakeel/contracts";
-import { getFile, replaceChunks, updateDocument, updateWorkspace, upsertDocument } from "@wakeel/db";
+import {
+  failStage,
+  getFile,
+  replaceChunks,
+  startStage,
+  updateDocument,
+  updateSource,
+  updateWorkspace,
+  upsertDocument,
+} from "@wakeel/db";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { STUDIO, type Stack, signUp, startStack } from "./stack";
 
@@ -145,4 +154,110 @@ test("vibe's website read is a valid crawl source, queued for the worker and lis
   expect(listed).toEqual([
     expect.objectContaining({ kind: "crawl", label: "https://engosoft.example/", documents: 0, ready: 0 }),
   ]);
+});
+
+test("a source says how many documents failed and why, instead of stopping short of its total", async () => {
+  const owner = await signUp(stack.app);
+  const ws = (await owner.send("POST", "/v1/workspaces", { name: "Counts", slug: "kb-counts" })).json().id as string;
+  const bot = (await owner.send("POST", `/v1/workspaces/${ws}/bots`, { name: "Counts", slug: "counts" })).json()
+    .id as string;
+  const base = `/v1/workspaces/${ws}/bots/${bot}/knowledge-bases`;
+  const kbId = (
+    await owner.send("POST", base, { name: "Site", embeddingModel: "openai:text-embedding-3-large" })
+  ).json().id as string;
+  const sources = `${base}/${kbId}/sources`;
+  const created = await owner.send("POST", sources, {
+    source: { kind: "crawl", url: "https://shop.example/", ...FIRST_WEBSITE_CRAWL },
+  });
+  expect(created.statusCode, created.body).toBe(201);
+  const sourceId = created.json().id as string;
+  const failedTitle = 'We could not read "صفحة"';
+  await stack.db.withWorkspace(ws, async (tx) => {
+    const ready = await upsertDocument(tx, { kbId, sourceId, uri: "https://shop.example/a" });
+    await updateDocument(tx, ready.id, { status: "ready" });
+    const broken = await upsertDocument(tx, { kbId, sourceId, uri: "https://shop.example/b" });
+    await startStage(tx, { kbId, sourceId, documentId: broken.id, stage: "embed" });
+    await failStage(tx, broken.id, "embed", { code: "document_parse_failed", title: failedTitle });
+    await updateDocument(tx, broken.id, {
+      status: "failed",
+      meta: { error: { code: "document_parse_failed", title: failedTitle } },
+    });
+    // A record with a code we do not know is shown as the generic failure, never as stored.
+    const odd = await upsertDocument(tx, { kbId, sourceId, uri: "https://shop.example/c" });
+    await updateDocument(tx, odd.id, { status: "failed", meta: { error: { code: "made_up", title: "sk-secret" } } });
+    await updateSource(tx, sourceId, { status: "ready" });
+  });
+  const [row] = (await owner.get(`${sources}?limit=10`)).json().data;
+  expect(row).toMatchObject({
+    id: sourceId,
+    documents: 3,
+    ready: 1,
+    failed: 2,
+    error: null,
+    lastFailure: { code: "document_parse_failed", title: failedTitle, stage: "embed" },
+  });
+  expect(row.stages).toContainEqual({ stage: "embed", done: 0, running: 0, failed: 1 });
+  const docs = (await owner.get(`${base}/${kbId}/documents?limit=10`)).json().data;
+  expect(docs.map((d: { error: unknown }) => d.error)).toEqual(
+    expect.arrayContaining([
+      null,
+      { code: "document_parse_failed", title: failedTitle },
+      { code: "internal_error", title: "Ingestion failed" },
+    ]),
+  );
+  expect(JSON.stringify(docs)).not.toContain("sk-secret");
+});
+
+test("one bot's knowledge stays its own: another bot or workspace cannot list, search, sync or attach to it", async () => {
+  const owner = await signUp(stack.app);
+  const stranger = await signUp(stack.app);
+  const ws = (await owner.send("POST", "/v1/workspaces", { name: "Two bots", slug: "kb-two-bots" })).json()
+    .id as string;
+  const bots = `/v1/workspaces/${ws}/bots`;
+  const first = (await owner.send("POST", bots, { name: "First", slug: "first-kb" })).json().id as string;
+  const second = (await owner.send("POST", bots, { name: "Second", slug: "second-kb" })).json().id as string;
+  const kbId = (
+    await owner.send("POST", `${bots}/${first}/knowledge-bases`, {
+      name: "Private",
+      embeddingModel: "openai:text-embedding-3-large",
+    })
+  ).json().id as string;
+  const sourceId = (
+    await owner.send("POST", `${bots}/${first}/knowledge-bases/${kbId}/sources`, {
+      source: { kind: "text", title: "Prices", text: "Course price 1000" },
+    })
+  ).json().id as string;
+  // The first bot's knowledge base, addressed through the second bot.
+  const viaSecond = `${bots}/${second}/knowledge-bases/${kbId}`;
+  expect((await owner.get(`${bots}/${second}/knowledge-bases`)).json().data).toEqual([]);
+  expect((await owner.get(`${viaSecond}/sources`)).statusCode).toBe(404);
+  expect((await owner.get(`${viaSecond}/documents`)).statusCode).toBe(404);
+  expect((await owner.send("POST", `${viaSecond}/test-search`, { query: "price" })).statusCode).toBe(404);
+  expect((await owner.send("POST", `${viaSecond}/sources/${sourceId}/sync`)).statusCode).toBe(404);
+  // A file uploaded for the first bot cannot become a source of the second bot's knowledge.
+  const secondKb = (
+    await owner.send("POST", `${bots}/${second}/knowledge-bases`, {
+      name: "Own",
+      embeddingModel: "openai:text-embedding-3-large",
+    })
+  ).json().id as string;
+  const { file } = CreateFileResponse.parse(
+    (
+      await owner.send("POST", `/v1/workspaces/${ws}/files`, {
+        name: "prices.txt",
+        mime: "text/plain",
+        size: 4,
+        purpose: "kb_source",
+        botId: first,
+      })
+    ).json(),
+  );
+  const attach = await owner.send("POST", `${bots}/${second}/knowledge-bases/${secondKb}/sources`, {
+    source: { kind: "file", fileId: file.id },
+  });
+  expect(attach.statusCode).toBe(404);
+  // Another workspace sees none of it.
+  const url = `${bots}/${first}/knowledge-bases/${kbId}`;
+  expect((await stranger.get(`${url}/sources`)).statusCode).toBe(404);
+  expect((await stranger.send("POST", `${url}/test-search`, { query: "price" })).statusCode).toBe(404);
 });

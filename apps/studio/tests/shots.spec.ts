@@ -502,6 +502,8 @@ for (const screen of selectedScreens()) {
         const name = `${state}-${theme}-${width}`;
         test(`${screen.id} ${name}`, async ({ page }) => {
           await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+          // Light is the Studio's standard; a dark shot pins dark the way a person's choice does.
+          await page.addInitScript((t) => localStorage.setItem("wakeel-studio-theme", t), theme);
           await page.setViewportSize({ width, height });
           if (screen.mock) {
             await mockApi(

@@ -20,14 +20,15 @@ import {
   userMessage,
 } from "@wakeel/ui";
 import { RotateCcw, ShieldCheck } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError } from "../api/client";
 import { AppShell } from "../shell/AppShell";
 import { AgentGraph } from "./AgentGraph";
 import { AgentActions, ConflictBanner } from "./AgentLayout";
 import { agentPaths, fetchRun, openAgentEvents } from "./api";
+import { agentLook } from "./appearance";
 import { Breadcrumb } from "./Breadcrumb";
-import { graphNodeOf } from "./run-timeline";
+import { graphNodeOf, liveStatus } from "./run-timeline";
 import { useAgent } from "./store";
 import { RunSummary, Timeline } from "./Timeline";
 import { streamBridge } from "./transport";
@@ -168,6 +169,9 @@ export function TestScreen({ workspaceId, botId }: { workspaceId: string; botId:
   };
 
   const shownEvents = shown ? (runs[shown] ?? []) : [];
+  const latest = order.at(-1);
+  const currentEvents = latest ? (runs[latest] ?? []) : [];
+  const look = agentLook(spec.appearance, botId);
   const { active, used } = useMemo(() => {
     const a = new Set<string>();
     const u = new Set<string>();
@@ -199,21 +203,35 @@ export function TestScreen({ workspaceId, botId }: { workspaceId: string; botId:
             : "system",
       node:
         entry.kind === "message" ? (
-          <MessageBubble
-            direction={entry.direction}
-            payload={entry.payload}
-            citations={entry.citations}
-            onAction={(a) => a.type === "say" && void send(a.text)}
-            disabled={!entry.live}
-          />
+          entry.direction === "in" ? (
+            <MessageBubble
+              direction="in"
+              payload={entry.payload}
+              citations={entry.citations}
+              onAction={(a) => a.type === "say" && void send(a.text)}
+              disabled={!entry.live}
+            />
+          ) : (
+            <BotLine look={look}>
+              <MessageBubble
+                direction="out"
+                payload={entry.payload}
+                citations={entry.citations}
+                onAction={(a) => a.type === "say" && void send(a.text)}
+                disabled={!entry.live}
+              />
+            </BotLine>
+          )
         ) : entry.kind === "partial" ? (
-          <MessageBubble
-            direction="out"
-            payload={partialPayload(entry)}
-            citations={[]}
-            onAction={() => undefined}
-            disabled
-          />
+          <BotLine look={look} answering>
+            <MessageBubble
+              direction="out"
+              payload={partialPayload(entry)}
+              citations={[]}
+              onAction={() => undefined}
+              disabled
+            />
+          </BotLine>
         ) : entry.kind === "error" || entry.kind === "problem" ? (
           <TranscriptError title={entry.title} fix={entry.fix} />
         ) : entry.kind === "handoff" ? (
@@ -238,7 +256,7 @@ export function TestScreen({ workspaceId, botId }: { workspaceId: string; botId:
       });
     }
     return out;
-  }, [transcript.items, pending, deciding, decide, send]);
+  }, [transcript.items, pending, deciding, decide, send, look]);
 
   const answeredLast = (() => {
     const last = transcript.items.at(-1);
@@ -296,7 +314,13 @@ export function TestScreen({ workspaceId, botId }: { workspaceId: string; botId:
           <TranscriptList
             label="Test conversation"
             items={items}
-            footer={transcript.running && !answeredLast ? <TypingIndicator /> : null}
+            footer={
+              transcript.running && !answeredLast ? (
+                <BotLine look={look} answering>
+                  <TypingIndicator words={`${liveStatus(currentEvents)}…`} />
+                </BotLine>
+              ) : null
+            }
             empty={
               <div className="flex flex-col items-center gap-6">
                 <EmptyState
@@ -316,6 +340,7 @@ export function TestScreen({ workspaceId, botId }: { workspaceId: string; botId:
             }
           />
           <Composer
+            variant="floating"
             onSend={(text) => void send(text)}
             disabled={transcript.running || Boolean(pending)}
             placeholder="Message your agent…"
@@ -364,5 +389,29 @@ function ApprovalCard({
         </Button>
       </div>
     </section>
+  );
+}
+
+/**
+ * A bot line in the test chat: the agent's own tile beside what it says. While it answers, the tile
+ * carries the light (ADR-082), and stops when the answer is complete.
+ */
+function BotLine({
+  look,
+  answering = false,
+  children,
+}: {
+  look: ReturnType<typeof agentLook>;
+  answering?: boolean;
+  children: ReactNode;
+}) {
+  const Glyph = look.icon;
+  return (
+    <div className="flex w-full items-start gap-4">
+      <span className={`wk-chat-avatar ${look.tile} ${answering ? "wk-processing wk-glow" : ""}`} aria-hidden="true">
+        <Glyph className="size-icon" weight="duotone" />
+      </span>
+      <div className="min-w-0 flex-1">{children}</div>
+    </div>
   );
 }
