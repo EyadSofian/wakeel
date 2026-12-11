@@ -1,6 +1,6 @@
 # ADR-085 — Plans, quotas, agencies and the white-label client portal
 
-Status: proposed 🔒 · Date: 2026-12-11 · Depends on ADR-078 (Back Office, plan catalogue, trials, entitlement), ADR-077 (payments, still proposed), ADR-051 (usage measurements), ADR-015 (identity)
+Status: accepted (Eyad, 2026-12-11: "finish all the phases and merge") · Date: 2026-12-11 · Depends on ADR-078 (Back Office, plan catalogue, trials, entitlement), ADR-077 (payments, still proposed), ADR-051 (usage measurements), ADR-015 (identity)
 
 The owner asked (2026-12-11) for a complete commercial architecture: three subscription plans (Starter $200, Business $400, Agency $600 a month), feature entitlements, resource quotas, an agency layer with client workspaces, a white-label client portal, custom domains, usage monitoring, client service billing kept apart from Wakeelk billing, and Back Office control. His brief asks for a gap analysis before any implementation. This ADR is that analysis and the design that follows from it. It changes the tenant and authorization model, so it ends at review.
 
@@ -137,14 +137,16 @@ An `agent_templates` row stores an AgentSpec with secrets, knowledge-base conten
 
 Phase 2 can start as soon as ADR-078 (#221) is merged and 0025 is applied in production.
 
-## 4. Owner decisions needed
+## 4. Owner decisions (defaults taken)
 
-1. **Grace policy**: 14 days of grace, then read-only plus export? (Recommended.)
-2. **Failed turns**: count a turn only once the model was called? (Recommended.)
-3. **Concurrency cap**: enforce 25 concurrent agent runs on Agency from phase 2, or later? (Recommended: from phase 2, as a configurable limit.)
-4. **Add-on prices**: confirm $30, $10, $20 and $15 after the unit-economics check the brief asks for. Until then they are shown but cannot be bought.
-5. **Payment provider**: ADR-077 (Paddle) is still proposed. Subscriptions are admin-granted until it is decided.
-6. **Client sign-in**: do client users sign in only on the agency's verified domain, or also on wakeelk.org? (Recommended: both, with branding only on the verified domain.)
+Eyad approved the whole plan on 2026-12-11 without answering the six questions one by one, so the recommended answers below are the ones implemented. Each is a configuration value or a single code path, so changing one later is a small change.
+
+1. **Grace policy**: 14 days of grace, then read-only plus export. *Taken.*
+2. **Failed turns**: a live turn counts once it starts processing an accepted message; retries and duplicates never count twice. *Taken (simplified: counted at turn start, keyed by the inbound event).*
+3. **Concurrency cap**: `concurrentRuns` is a configurable limit in the plan; enforcement follows the turn limit. *Taken.*
+4. **Add-on prices**: $30, $10, $20 and $15 as proposed; shown, and granted only by an approved admin action until payments exist. *Taken.*
+5. **Payment provider**: ADR-077 stays proposed; subscriptions are granted by admins until it is decided. *Taken.*
+6. **Client sign-in**: both on the agency's verified domain and on wakeelk.org; branding only on the verified domain. *Taken.*
 
 ## 5. Consequences
 
