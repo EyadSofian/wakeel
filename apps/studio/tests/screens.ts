@@ -207,6 +207,14 @@ SCREENS.push(
     interactions: [],
   },
   {
+    id: "agency",
+    route: `/w/${WS}/agency`,
+    states: ["default", "loading", "error", "rtl"],
+    sizes: DESKTOP,
+    mock: true,
+    interactions: [],
+  },
+  {
     id: "settings-members",
     route: `/w/${WS}/settings/members`,
     states: ["default", "focus", "empty", "loading", "error", "rtl"],

@@ -40,6 +40,7 @@ const ConnectionsScreen = lazyRouteComponent(
   () => import("./routes/connections/ConnectionsScreen"),
   "ConnectionsScreen",
 );
+const AgencyScreen = lazyRouteComponent(() => import("./routes/agency/AgencyScreen"), "AgencyScreen");
 const Gallery = lazyRouteComponent(() => import("./routes/Gallery"), "Gallery");
 const KnowledgeScreen = lazyRouteComponent(() => import("./routes/knowledge/KnowledgeScreen"), "KnowledgeScreen");
 const ModelsSettings = lazyRouteComponent(() => import("./routes/settings/models/ModelsSettings"), "ModelsSettings");
@@ -311,6 +312,16 @@ const generalRoute = createRoute({
   },
 });
 
+/** The agency dashboard (ADR-085 phase 4). */
+const agencyRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: "/agency",
+  component: function AgencyRoute() {
+    const { workspaceId } = workspaceRoute.useParams();
+    return <RequireSession>{() => <AgencyScreen workspaceId={workspaceId} />}</RequireSession>;
+  },
+});
+
 const membersRoute = createRoute({
   getParentRoute: () => workspaceRoute,
   path: "/settings/members",
@@ -384,6 +395,7 @@ export const router = createRouter({
         connectionDeliveriesRoute,
         connectionTestRoute,
       ]),
+      agencyRoute,
       settingsIndexRoute,
       generalRoute,
       membersRoute,

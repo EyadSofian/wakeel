@@ -34,6 +34,7 @@ export type MockState = "default" | "empty" | "loading" | "error" | "rtl" | "sig
 
 export const WS = "ws_01m7a256m0a13warwhczsjhx9g";
 const T0 = "2026-11-02T09:30:00.000Z";
+const AGENCY = "agy_01m7a256m0a13warwhczsjhx9g";
 const owner = "usr_01m7a256m0a13warwhczsjhx9a";
 
 const permissions = [
@@ -431,6 +432,91 @@ export async function mockApi(
         issues: [],
         knowledge: [],
         model: "gpt-6.1-terra",
+      });
+    }
+    // ADR-085: the agency dashboard.
+    if (path === `/v1/workspaces/${WS}/quota`) {
+      return json(route, 200, {
+        planKey: "agency",
+        enforced: true,
+        period: "2026-11",
+        limits: {
+          agents: null,
+          workspaces: 10,
+          members: 25,
+          turnsPerMonth: 50000,
+          storageBytes: 26843545600,
+          clientWorkspaces: 10,
+          membersPerClientWorkspace: 5,
+          customDomains: 1,
+          concurrentRuns: 25,
+        },
+        used: { agents: 4, members: 3, storageBytes: 1048576, turnsPerMonth: 1240 },
+      });
+    }
+    if (path === "/v1/agencies") {
+      return json(route, 200, {
+        data:
+          state === "empty"
+            ? []
+            : [
+                {
+                  id: AGENCY,
+                  name: rtl ? "وكالة النيل الرقمية" : "Nile Digital",
+                  homeWorkspaceId: WS,
+                  status: "active",
+                  role: "owner",
+                  permissions: [
+                    "agency.read",
+                    "agency.update",
+                    "members.manage",
+                    "clients.create",
+                    "clients.manage",
+                    "clients.open",
+                    "billing.manage",
+                  ],
+                  createdAt: T0,
+                },
+              ],
+      });
+    }
+    if (path === `/v1/agencies/${AGENCY}/clients`) {
+      const client = (n: number, name: string, slug: string, status = "active") => ({
+        workspaceId: `ws_01m7a256m0a13warwhczsjhx${n}`,
+        clientName: name,
+        slug,
+        status,
+        createdAt: T0,
+        canOpen: true,
+      });
+      return json(route, 200, {
+        data: [
+          client(10, rtl ? "متجر الأناقة" : "Elegance Store", "elegance-store"),
+          client(11, rtl ? "عيادة الشفاء" : "Shifa Clinic", "shifa-clinic"),
+          client(12, rtl ? "أكاديمية المستقبل" : "Future Academy", "future-academy", "suspended"),
+        ],
+      });
+    }
+    if (path === `/v1/agencies/${AGENCY}/members`) {
+      return json(route, 200, {
+        data: [
+          {
+            id: "agm_01m7a256m0a13warwhczsjhx10",
+            userId: "usr_1",
+            email: "eyad@example.test",
+            name: "Eyad",
+            role: "owner",
+            clients: [],
+          },
+          {
+            id: "agm_01m7a256m0a13warwhczsjhx11",
+            userId: "usr_2",
+            email: "sara@example.test",
+            name: "Sara",
+            role: "developer",
+            clients: [{ workspaceId: "ws_01m7a256m0a13warwhczsjhx10", role: "builder" }],
+          },
+        ],
       });
     }
     if (path === `/v1/workspaces/${WS}/agents`) {
