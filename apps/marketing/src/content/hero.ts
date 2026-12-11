@@ -1,10 +1,11 @@
 import type { Locale } from "../i18n";
 
 /**
- * The home hero (owner, 2026-12-11): the slogan, what Wakeelk does in one sentence, and a product
- * scene. The scene is an example, labelled as one, with a fictional store; every line in it is
- * something the product does today: answering in Egyptian Arabic and in English from the store's own
- * files, citing the file, calling tools and handing off to a person.
+ * The home hero (owner, 2026-12-11): the slogan, what Wakeelk does in one sentence, and the agent
+ * at work in the middle of the tools it connects to. The conversation is an example, labelled as
+ * one, with a fictional store; every line in it is something the product does today: answering in
+ * Arabic and in English from the store's own files and naming the file it used. Arabic copy is
+ * Modern Standard Arabic (owner, same night).
  */
 
 export interface HeroBubble {
@@ -18,40 +19,35 @@ export interface HeroBubble {
 export interface HeroContent {
   badge: string;
   badgeTag: string;
-  /** The H1 in three parts: before the language switch, the switch, after it (accented). */
-  titleBefore: string;
+  /** The H1 on two lines; the second is in the accent colour. */
+  titleTop: string;
   titleAccent: string;
-  titleAfter?: string;
   lead: string;
   sceneLabel: string;
   example: string;
   chatTitle: string;
-  /** The Studio tabs on the window's bar; the second is shown as open. */
-  tabs: readonly string[];
-  composer: string;
+  chatStatus: string;
   worksWith: string;
   bubbles: readonly HeroBubble[];
-  knowledge: { title: string; rows: readonly { name: string; state: string; working?: boolean }[] };
-  tools: { title: string; rows: readonly { name: string; via: string; logo: string; approval?: string }[] };
 }
 
-/** Same conversation on both locales: it is the proof that one agent answers in both languages. */
+/** Same conversation on both locales: one agent answering in both languages is the point. */
 const bubbles: readonly HeroBubble[] = [
   {
     from: "customer",
-    text: "عندكم الكوتشي الأبيض مقاس ٤٢؟ والشحن للمعادي بكام؟",
+    text: "هل يتوفر الحذاء الأبيض بمقاس ٤٢؟ وكم تكلفة الشحن إلى المعادي؟",
     dir: "rtl",
   },
   {
     from: "agent",
-    text: "أيوه، مقاس ٤٢ متاح. الشحن للمعادي ٥٠ جنيه ويوصلك خلال يومين. أبعتلك لينك الطلب؟",
+    text: "نعم، المقاس ٤٢ متوفر. تكلفة الشحن إلى المعادي ٥٠ جنيهًا، ويصلك الطلب خلال يومين. هل أرسل إليك رابط الطلب؟",
     source: "سياسة-الشحن.pdf · ص ٢",
     dir: "rtl",
   },
   { from: "customer", text: "Do you ship to Riyadh too?", dir: "ltr" },
   {
     from: "agent",
-    text: "Yes. Riyadh takes 4–6 working days and costs 35 SAR. Want me to add it to your order?",
+    text: "Yes. Riyadh takes 4–6 working days and costs 35 SAR. Shall I add it to your order?",
     source: "shipping-policy.pdf · p. 3",
     dir: "ltr",
   },
@@ -61,84 +57,63 @@ export const hero: Record<Locale, HeroContent> = {
   en: {
     badge: "Customer agents for businesses that sell in Arabic and English",
     badgeTag: "Preview",
-    titleBefore: "Vibe your",
+    titleTop: "Vibe your",
     titleAccent: "AI agent",
     lead: "Add your files or your website. Wakeelk builds an agent that answers your customers in Arabic and English from your own documents, and hands the chat to your team when it should.",
     sceneLabel:
-      "Example: a store's agent answers an Egyptian Arabic question and an English one from its shipping policy, with the file it used.",
+      "Example: a store's agent answers an Arabic question and an English one from its shipping policy and names the file it used, surrounded by the tools it can connect to.",
     example: "Example",
     chatTitle: "Store assistant",
-    tabs: ["Build", "Test", "Runs"],
-    composer: "Message your agent…",
-    worksWith: "Works with",
+    chatStatus: "Answering from your files",
+    worksWith:
+      "Connects to WhatsApp, Meta, respond.io, Chatwoot, Salla, Zid, Shopify, Odoo, ERPNext, Microsoft Dynamics, Salesforce, HubSpot and Zoho CRM.",
     bubbles,
-    knowledge: {
-      title: "Knowledge",
-      rows: [
-        { name: "كتالوج المنتجات.pdf", state: "Ready" },
-        { name: "shipping-policy.docx", state: "Ready" },
-        { name: "yourstore.com", state: "Reading pages", working: true },
-      ],
-    },
-    tools: {
-      title: "Tools",
-      rows: [
-        { name: "Check order status", via: "Odoo", logo: "odoo" },
-        { name: "Hand off to a person", via: "Chatwoot", logo: "chatwoot" },
-        { name: "Send a WhatsApp template", via: "WhatsApp", logo: "whatsapp", approval: "Asks first" },
-      ],
-    },
   },
   ar: {
-    badge: "وكلاء خدمة عملاء للشركات اللي بتبيع بالعربي والإنجليزي",
+    badge: "وكلاء خدمة عملاء للشركات التي تبيع بالعربية والإنجليزية",
     badgeTag: "معاينة",
-    titleBefore: "صمّم",
-    titleAccent: "وكيلك الذكي",
-    titleAfter: "على مزاجك",
-    lead: "ارفع ملفاتك أو رابط موقعك، ووكيلك تبني لك وكيلًا يرد على عملائك بالعربي والإنجليزي من مستنداتك أنت، ويحوّل المحادثة لفريقك وقت اللزوم.",
-    sceneLabel: "مثال: وكيل متجر يرد على سؤال بالمصري وسؤال بالإنجليزي من سياسة الشحن، ويذكر الملف الذي استخدمه.",
+    titleTop: "اصنع وكيلك",
+    titleAccent: "الذكي بأسلوبك",
+    lead: "أضف ملفاتك أو رابط موقعك، وتبني لك منصة وكيلك وكيلًا يجيب عملاءك بالعربية والإنجليزية من مستنداتك أنت، ويحوّل المحادثة إلى فريقك عند الحاجة.",
+    sceneLabel:
+      "مثال: وكيل متجر يجيب عن سؤال بالعربية وآخر بالإنجليزية من سياسة الشحن ويذكر الملف الذي استخدمه، وحوله الأدوات التي يمكن ربطه بها.",
     example: "مثال",
     chatTitle: "مساعد المتجر",
-    tabs: ["البناء", "التجربة", "التشغيلات"],
-    composer: "اكتب رسالة لوكيلك…",
-    worksWith: "يعمل مع",
+    chatStatus: "يجيب من ملفاتك",
+    worksWith:
+      "يرتبط بواتساب وميتا وrespond.io وChatwoot وسلة وزد وShopify وOdoo وERPNext وMicrosoft Dynamics وSalesforce وHubSpot وZoho CRM.",
     bubbles,
-    knowledge: {
-      title: "المعرفة",
-      rows: [
-        { name: "كتالوج المنتجات.pdf", state: "جاهز" },
-        { name: "shipping-policy.docx", state: "جاهز" },
-        { name: "yourstore.com", state: "يقرأ الصفحات", working: true },
-      ],
-    },
-    tools: {
-      title: "الأدوات",
-      rows: [
-        { name: "متابعة حالة الطلب", via: "Odoo", logo: "odoo" },
-        { name: "التحويل لموظف", via: "Chatwoot", logo: "chatwoot" },
-        { name: "إرسال قالب واتساب", via: "WhatsApp", logo: "whatsapp", approval: "يستأذن أولًا" },
-      ],
-    },
   },
 };
 
 /**
- * The "Works with" row under the calls to action (owner, 2026-12-11): channels, the stores
- * businesses here sell on, and the ERPs and CRMs businesses here run on. Connection options, never customers. `logo`
- * is a file in /logos; without one the chip shows the name's first letter.
+ * The logos that circle the conversation (owner, 2026-12-11): channels, the stores businesses here
+ * sell on, and the ERPs and CRMs they run on. Connection options, never customers. `logo` is a file
+ * in /logos; without one the tile shows the name's first letter.
  */
-export const heroWorksWith: readonly { name: string; logo?: string }[] = [
+export interface OrbitLogo {
+  name: string;
+  logo?: string;
+}
+
+export const orbitOuter: readonly OrbitLogo[] = [
   { name: "WhatsApp", logo: "whatsapp" },
-  { name: "Meta", logo: "meta" },
-  { name: "respond.io", logo: "respond-io" },
-  { name: "Chatwoot", logo: "chatwoot" },
   { name: "Salla", logo: "salla" },
-  { name: "Zid" },
-  { name: "Shopify", logo: "shopify" },
+  { name: "HubSpot", logo: "hubspot" },
+  { name: "Instagram", logo: "instagram" },
   { name: "Odoo", logo: "odoo" },
+  { name: "respond.io", logo: "respond-io" },
+  { name: "Salesforce", logo: "salesforce" },
+  { name: "Messenger", logo: "messenger" },
+  { name: "Zid" },
+  { name: "Zoho CRM", logo: "zoho-crm" },
+];
+
+export const orbitInner: readonly OrbitLogo[] = [
+  { name: "Chatwoot", logo: "chatwoot" },
+  { name: "Meta", logo: "meta" },
+  { name: "Shopify", logo: "shopify" },
   { name: "ERPNext", logo: "erpnext" },
   { name: "Microsoft Dynamics", logo: "microsoft-dynamics" },
-  { name: "Salesforce", logo: "salesforce" },
-  { name: "HubSpot", logo: "hubspot" },
-  { name: "Zoho CRM", logo: "zoho-crm" },
+  { name: "Google Sheets", logo: "google-sheets" },
 ];

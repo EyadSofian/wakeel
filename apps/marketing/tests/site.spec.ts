@@ -72,7 +72,6 @@ test.describe("hero", () => {
   test("the slogan is the H1, the scene is one labelled example, and the calls to action lead on", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/");
-    // The switch inside the H1 is decorative: the heading's accessible name is the slogan alone.
     await expect(page.getByRole("heading", { level: 1, name: "Vibe your AI agent" })).toBeVisible();
     await expect(page.getByRole("img", { name: /^Example: a store's agent/ })).toBeVisible();
     await expect(page.locator(".vh__ctas a")).toHaveCount(2);
@@ -86,10 +85,11 @@ test.describe("hero", () => {
         .last()
         .evaluate((el) => getComputedStyle(el).opacity),
     ).toBe("1");
-    // Real connections, by name, in the "Works with" row.
+    // Real connections, by name, in text and on the rings.
     for (const name of ["respond.io", "Salla", "Zid", "Odoo", "HubSpot"]) {
-      await expect(page.locator(".vh-chip", { hasText: name })).toBeVisible();
+      await expect(page.locator(".vh__works")).toContainText(name);
     }
+    await expect(page.locator(".vh-logo[title='Zid']")).toHaveCount(1);
   });
 
   test("Arabic: the title is Arabic, the slogan stays in English beside it, the page is right to left", async ({
@@ -98,7 +98,7 @@ test.describe("hero", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/ar/");
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("وكيلك الذكي");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("اصنع وكيلك");
     await expect(page.locator(".vh__slogan")).toHaveText("Vibe your AI agent");
     await page.screenshot({ path: `${SHOTS}/hero-ar-1440.png` });
   });
@@ -107,7 +107,7 @@ test.describe("hero", () => {
     const ctx = await browser.newContext({ reducedMotion: "reduce", viewport: { width: 1440, height: 900 } });
     const page = await ctx.newPage();
     await page.goto("/");
-    for (const selector of [".vh-switch__knob", ".vh-msg", ".mk-band__column"]) {
+    for (const selector of [".vh-ring", ".vh-logo", ".vh-msg", ".mk-band__column"]) {
       const name = await page
         .locator(selector)
         .first()
@@ -123,11 +123,11 @@ test.describe("hero", () => {
     await ctx.close();
   });
 
-  test("on a phone the hero keeps the copy and the conversation, without the side panes", async ({ page }) => {
+  test("on a phone the hero keeps the copy, the conversation and the rings without overflow", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/");
-    await expect(page.locator(".vh-pane--chat")).toBeVisible();
-    await expect(page.locator(".vh-pane--knowledge")).toBeHidden();
+    await expect(page.locator(".vh-chat")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     await page.screenshot({ path: `${SHOTS}/hero-390.png`, fullPage: false });
   });
 });
@@ -293,7 +293,7 @@ test.describe("Arabic", () => {
     await page.goto("/ar/");
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
     await expect(page.locator("html")).toHaveAttribute("lang", "ar");
-    await expect(page.locator("h1")).toContainText("وكيلك الذكي");
+    await expect(page.locator("h1")).toContainText("اصنع وكيلك");
     await expect(page.locator("link[hreflang='en']")).toHaveAttribute("href", "https://wakeelk.org/");
     await expect(page.getByRole("link", { name: "Read the site in English" }).first()).toHaveAttribute("href", "/");
   });

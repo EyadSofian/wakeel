@@ -1,132 +1,79 @@
-import { ArrowRight, BookOpenText, Check, FileText, Globe, SendHorizontal, ShieldCheck, Wrench } from "lucide-react";
-import { hero, heroWorksWith } from "../../content/hero";
+import { ArrowRight, FileText } from "lucide-react";
+import type { CSSProperties } from "react";
+import { hero, type OrbitLogo, orbitInner, orbitOuter } from "../../content/hero";
 import { ctasFor } from "../../content/nav";
 import { useLocale } from "../../i18n";
 import { Button } from "../Button";
 import "./vibe-hero.css";
 
-/** A logo from /logos, decorative: the name always sits next to it in text. */
-const logo = (id: string) => `/logos/${id}.svg`;
-
-/** Arabic and English in one switch: the knob moves between the two, the way the agent does. */
-function LanguageSwitch() {
+/** One ring of logos. Each sits at its own angle; the ring turns and each logo turns back upright. */
+function Ring({ logos, ring }: { logos: readonly OrbitLogo[]; ring: "outer" | "inner" }) {
   return (
-    <span className="vh-switch" aria-hidden="true">
-      <span className="vh-switch__label">ع</span>
-      <span className="vh-switch__label">EN</span>
-      <span className="vh-switch__knob" />
-    </span>
+    <div className={`vh-ring vh-ring--${ring}`}>
+      {logos.map((l, i) => (
+        <span
+          key={l.name}
+          className="vh-ring__slot"
+          // The angle is data, not an animation value: where on the circle this logo sits.
+          style={{ "--vh-at": `${(360 / logos.length) * i}deg` } as CSSProperties}
+        >
+          <span className="vh-logo" title={l.name}>
+            {l.logo ? (
+              <img src={`/logos/${l.logo}.svg`} alt="" width={28} height={28} />
+            ) : (
+              <span className="vh-logo__letter">{l.name.charAt(0)}</span>
+            )}
+          </span>
+        </span>
+      ))}
+    </div>
   );
 }
 
-/** The product window: Wakeelk's test chat with the agent's knowledge and tools beside it. */
-function ProductWindow() {
+function ChatCard() {
   const c = hero[useLocale()];
   return (
-    <div className="vh-app">
-      <div className="vh-app__bar">
-        <img src="/brand/wakeelk-mark.png" alt="" width={22} height={22} />
-        <span className="vh-app__title">{c.chatTitle}</span>
-        <span className="vh-app__tabs">
-          {c.tabs.map((t, i) => (
-            <span key={t} className={i === 1 ? "vh-app__tab vh-app__tab--on" : "vh-app__tab"}>
-              {t}
-            </span>
-          ))}
+    <div className="vh-chat">
+      <div className="vh-chat__head">
+        <span className="vh-chat__avatar">
+          <img src="/brand/wakeelk-mark.png" alt="" width={20} height={20} />
         </span>
-        <span className="vh-app__example">{c.example}</span>
+        <span className="vh-chat__who">
+          <span className="vh-chat__name">{c.chatTitle}</span>
+          <span className="vh-chat__status">
+            <span className="vh-chat__dot" />
+            {c.chatStatus}
+          </span>
+        </span>
+        <span className="vh-chat__example">{c.example}</span>
       </div>
-      <div className="vh-app__body">
-        <section className="vh-pane vh-pane--knowledge">
-          <p className="vh-pane__title">
-            <BookOpenText size={14} strokeWidth={2} aria-hidden="true" />
-            {c.knowledge.title}
-          </p>
-          <ul className="vh-list">
-            {c.knowledge.rows.map((r) => (
-              <li key={r.name} className={r.working ? "vh-item vh-item--working" : "vh-item"}>
-                <span className="vh-item__icon">
-                  {r.working ? (
-                    <Globe size={14} strokeWidth={2} aria-hidden="true" />
-                  ) : (
-                    <FileText size={14} strokeWidth={2} aria-hidden="true" />
-                  )}
-                </span>
-                <span className="vh-item__text">
-                  <bdi dir="auto">{r.name}</bdi>
-                  <span className={r.working ? "vh-item__meta vh-item__meta--working" : "vh-item__meta"}>
-                    {r.working ? null : <Check size={11} strokeWidth={2.5} aria-hidden="true" />}
-                    {r.state}
-                  </span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <section className="vh-pane vh-pane--chat">
-          <ol className="vh-thread">
-            {c.bubbles.map((b, i) => (
-              <li
-                // biome-ignore lint/suspicious/noArrayIndexKey: a fixed scripted conversation.
-                key={i}
-                className={`vh-msg vh-msg--${b.from}`}
-                data-step={i}
-              >
-                <p dir={b.dir}>{b.text}</p>
-                {b.source ? (
-                  <span className="vh-msg__source" dir={b.dir}>
-                    <FileText size={11} strokeWidth={2} aria-hidden="true" />
-                    {b.source}
-                  </span>
-                ) : null}
-              </li>
-            ))}
-          </ol>
-          <div className="vh-composer">
-            <span>{c.composer}</span>
-            <SendHorizontal size={16} strokeWidth={1.75} aria-hidden="true" className="mk-flip-rtl" />
-          </div>
-        </section>
-
-        <section className="vh-pane vh-pane--tools">
-          <p className="vh-pane__title">
-            <Wrench size={14} strokeWidth={2} aria-hidden="true" />
-            {c.tools.title}
-          </p>
-          <ul className="vh-list">
-            {c.tools.rows.map((r) => (
-              <li key={r.name} className="vh-item">
-                <span className="vh-item__icon vh-item__icon--logo">
-                  <img src={logo(r.logo)} alt="" width={16} height={16} />
-                </span>
-                <span className="vh-item__text">
-                  {r.name}
-                  <span className="vh-item__meta">
-                    {r.approval ? (
-                      <>
-                        <ShieldCheck size={11} strokeWidth={2} aria-hidden="true" />
-                        {r.approval}
-                      </>
-                    ) : (
-                      r.via
-                    )}
-                  </span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      </div>
+      <ol className="vh-chat__thread">
+        {c.bubbles.map((b, i) => (
+          <li
+            // biome-ignore lint/suspicious/noArrayIndexKey: a fixed scripted conversation.
+            key={i}
+            className={`vh-msg vh-msg--${b.from}`}
+            data-step={i}
+          >
+            <p dir={b.dir}>{b.text}</p>
+            {b.source ? (
+              <span className="vh-msg__source" dir={b.dir}>
+                <FileText size={11} strokeWidth={2} aria-hidden="true" />
+                {b.source}
+              </span>
+            ) : null}
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }
 
 /**
- * The home hero (owner, 2026-12-11; reworked the same night after "it looks AI-made"): one
- * statement, the calls to action, the tools it works with, and the real product directly beneath,
- * the way product-led SaaS heroes show the interface instead of decoration. Solid surfaces and
- * crisp borders only; the scene is labelled as an example and read out as one sentence.
+ * The home hero (owner, 2026-12-11; third pass after his review): the slogan, one sentence, the
+ * calls to action, and the agent's conversation at the centre of two slow rings of the tools it
+ * connects to. Solid surfaces and crisp lines only. The scene is one labelled example; the logos'
+ * names are also listed in text under the calls to action.
  */
 export function VibeHero() {
   const l = useLocale();
@@ -134,25 +81,13 @@ export function VibeHero() {
   const ctas = ctasFor(l);
   return (
     <section className="vh" aria-labelledby="hero-title">
-      <div className="vh__paint" aria-hidden="true">
-        <span />
-        <span />
-        <span />
-      </div>
-
       <div className="mk-container vh__copy">
         <p className="vh__badge">
           <span className="vh__badge-tag">{c.badgeTag}</span>
           {c.badge}
         </p>
         <h1 id="hero-title" className="vh__title">
-          <span className="vh__line">
-            {c.titleBefore} <LanguageSwitch />
-          </span>{" "}
-          <span className="vh__line">
-            <span className="vh__accent">{c.titleAccent}</span>
-            {c.titleAfter ? ` ${c.titleAfter}` : null}
-          </span>
+          <span className="vh__line">{c.titleTop}</span> <span className="vh__line vh__accent">{c.titleAccent}</span>
         </h1>
         {l === "ar" ? (
           <p className="vh__slogan" dir="ltr" lang="en">
@@ -172,28 +107,17 @@ export function VibeHero() {
             {ctas.secondary.label}
           </Button>
         </div>
-        <div className="vh__works">
-          <span className="vh__works-label">{c.worksWith}</span>
-          <ul className="vh__logos">
-            {heroWorksWith.map((w) => (
-              <li key={w.name} className="vh-chip">
-                {w.logo ? (
-                  <img src={logo(w.logo)} alt="" width={18} height={18} />
-                ) : (
-                  <span className="vh-chip__letter" aria-hidden="true">
-                    {w.name.charAt(0)}
-                  </span>
-                )}
-                {w.name}
-              </li>
-            ))}
-          </ul>
-        </div>
+        <p className="vh__works">{c.worksWith}</p>
       </div>
 
-      <div className="mk-container vh__product" role="img" aria-label={c.sceneLabel}>
-        <div aria-hidden="true">
-          <ProductWindow />
+      <div className="vh__stage" role="img" aria-label={c.sceneLabel}>
+        <div className="vh__orbit" aria-hidden="true">
+          <Ring logos={orbitInner} ring="outer" />
+          <Ring logos={orbitOuter} ring="inner" />
+          <span className="vh__disc" />
+        </div>
+        <div className="vh__center" aria-hidden="true">
+          <ChatCard />
         </div>
       </div>
     </section>

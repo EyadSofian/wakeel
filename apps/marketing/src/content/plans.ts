@@ -75,7 +75,7 @@ export const catalog: readonly CatalogPlan[] = [
     name: { en: "Starter", ar: "البداية" },
     audience: {
       en: "For a developer or a small business putting its first agents in front of customers.",
-      ar: "لمطوّر أو نشاط صغير يضع أول وكلائه أمام العملاء.",
+      ar: "للمطوّر أو النشاط الصغير الذي يضع أول وكلائه أمام العملاء.",
     },
     price: usd(200),
     allowances: [
@@ -99,7 +99,7 @@ export const catalog: readonly CatalogPlan[] = [
       },
       {
         claim: "arabic-retrieval",
-        text: { en: "Search that reads Arabic files properly", ar: "بحث يقرأ الملفات العربية صح" },
+        text: { en: "Search that reads Arabic files properly", ar: "بحث يقرأ الملفات العربية بدقة" },
         status: "available",
       },
       { claim: "byok", text: { en: "Your own model keys", ar: "مفاتيح النماذج الخاصة بك" }, status: "available" },
@@ -115,7 +115,7 @@ export const catalog: readonly CatalogPlan[] = [
       { claim: "handoff", text: { en: "Hand-off to a person", ar: "التحويل لموظف" }, status: "available" },
       {
         claim: "emulator",
-        text: { en: "Test chat before you publish", ar: "شات تجربة قبل النشر" },
+        text: { en: "Test chat before you publish", ar: "محادثة تجريبية قبل النشر" },
         status: "available",
       },
       {
@@ -133,7 +133,7 @@ export const catalog: readonly CatalogPlan[] = [
     name: { en: "Business", ar: "الأعمال" },
     audience: {
       en: "For a company running agents across sales, support and operations, with several teams.",
-      ar: "لشركة تشغّل وكلاء في المبيعات والدعم والعمليات، مع أكثر من فريق.",
+      ar: "للشركة التي تشغّل وكلاء في المبيعات والدعم والعمليات عبر أكثر من فريق.",
     },
     price: usd(400),
     allowances: [
@@ -206,7 +206,7 @@ export const catalog: readonly CatalogPlan[] = [
         status: "planned",
       },
     ],
-    support: { en: "Assisted onboarding and priority technical support", ar: "مساعدة في البداية ودعم فني بأولوية" },
+    support: { en: "Assisted onboarding and priority technical support", ar: "مساعدة في الإعداد ودعم فني بأولوية" },
     cta: { label: { en: "Talk to us", ar: "تواصل معنا" }, topic: "agency" },
     featured: true,
   },
@@ -214,7 +214,7 @@ export const catalog: readonly CatalogPlan[] = [
 
 export const agencyDescription: Text = {
   en: "Build and manage AI agents for your clients, with dedicated client workspaces and one place to run them. The branded portal is on the way.",
-  ar: "ابنِ وأدِر وكلاء ذكيين لعملائك، مع مساحة عمل مستقلة لكل عميل ومكان واحد تديرهم منه. بوابة العملاء بعلامتك في الطريق.",
+  ar: "ابنِ وكلاء ذكيين لعملائك وأدرهم، مع مساحة عمل مستقلة لكل عميل ومكان واحد لإدارتهم جميعًا. أما بوابة العملاء بعلامتك فهي قيد التطوير.",
 };
 
 export interface AddOn {
