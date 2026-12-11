@@ -1,12 +1,20 @@
 import { permissionsOf } from "@wakeel/auth";
 import {
   CreateWorkspaceRequest,
+  QuotaStatus,
   UpdateWorkspaceRequest,
   type WorkspaceResponse,
   type WorkspaceRole,
   type WorkspaceSummary,
 } from "@wakeel/contracts";
-import { createWorkspace, findMembershipByUser, getWorkspace, updateWorkspace, type Workspace } from "@wakeel/db";
+import {
+  createWorkspace,
+  findMembershipByUser,
+  getWorkspace,
+  quotaStatus,
+  updateWorkspace,
+  type Workspace,
+} from "@wakeel/db";
 import { audit } from "@wakeel/telemetry";
 import type { FastifyInstance } from "fastify";
 import { requireSession } from "../session";
@@ -80,6 +88,12 @@ export async function workspaceRoutes(app: FastifyInstance, deps: StudioDeps): P
     const ctx = await requirePermission(deps, request, reply, "workspace.read");
     const w = await deps.db.withWorkspace(ctx.workspaceId, getWorkspace);
     return toResponse(w, roleOf(ctx), permissionsFor(ctx));
+  });
+
+  /** Where the workspace stands against its plan (ADR-085 §2.3): the Studio's usage meters. */
+  app.get("/v1/workspaces/:workspaceId/quota", async (request, reply) => {
+    const ctx = await requirePermission(deps, request, reply, "workspace.read");
+    return QuotaStatus.parse(await deps.db.withWorkspace(ctx.workspaceId, (tx) => quotaStatus(tx, new Date())));
   });
 
   app.patch("/v1/workspaces/:workspaceId", async (request, reply) => {

@@ -36,6 +36,7 @@ export const ERRORS = {
   idempotency_mismatch: { status: 409, title: "This idempotency key was used with different content", fix: "Use a new key for a new request." },
   rate_limited: { status: 429, title: "Too many requests", fix: "Wait {retryAfter} seconds and try again." },
   quota_exceeded: { status: 429, title: "The workspace reached its {quota} limit", fix: "Raise the cap in usage settings or wait for the next period." },
+  plan_limit_reached: { status: 403, title: "Your plan allows {limit} {resource}", fix: "Remove one you no longer need or move to a larger plan. Nothing was charged and nothing was deleted." }, // ADR-085
   payload_too_large: { status: 413, title: "That is larger than {limit}", fix: "Send less data in one request." },
 
   // Publish and definition

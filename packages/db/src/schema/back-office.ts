@@ -1,5 +1,16 @@
 import { sql } from "drizzle-orm";
-import { boolean, index, integer, jsonb, pgTable, text, timestamp, unique, uniqueIndex } from "drizzle-orm/pg-core";
+import {
+  boolean,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  unique,
+  uniqueIndex,
+} from "drizzle-orm/pg-core";
 
 /**
  * Drizzle mirrors of migration 0025 (ADR-078). The SQL file is the source of truth; these
@@ -187,3 +198,17 @@ export const backOfficeTables = {
   trialGrants,
   entitlementGrants,
 } as const;
+
+// Quotas (ADR-085 §2.3) ----------------------------------------------------------------------------
+
+/** Tenant table: one row per accepted live message, keyed by its inbound event. */
+export const quotaTurns = pgTable(
+  "quota_turns",
+  {
+    workspaceId: text("workspace_id").notNull(),
+    period: text("period").notNull(),
+    eventId: text("event_id").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.workspaceId, t.eventId] })],
+);

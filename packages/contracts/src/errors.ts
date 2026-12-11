@@ -102,6 +102,11 @@ export const ERRORS = {
     title: "The workspace reached its {quota} limit",
     fix: "Raise the cap in usage settings or wait for the next period.",
   },
+  plan_limit_reached: {
+    status: 403,
+    title: "Your plan allows {limit} {resource}",
+    fix: "Remove one you no longer need or move to a larger plan. Nothing was charged and nothing was deleted.",
+  },
   payload_too_large: { status: 413, title: "That is larger than {limit}", fix: "Send less data in one request." },
 
   // ADR-039: the upload did not arrive as announced.

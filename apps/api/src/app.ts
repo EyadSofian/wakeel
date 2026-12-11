@@ -3,6 +3,7 @@ import { type Logger, METRICS_CONTENT_TYPE, renderMetrics } from "@wakeel/teleme
 import Fastify from "fastify";
 import { PROBLEM_CONTENT_TYPE, toAppError, toProblem } from "./problem";
 import { adminRoutes } from "./routes/admin";
+import { agencyRoutes } from "./routes/agencies";
 import { type AgentRoutesDeps, agentRoutes } from "./routes/agents";
 import { apiKeyRoutes } from "./routes/api-keys";
 import { auditRoutes } from "./routes/audit";
@@ -154,6 +155,7 @@ export function buildApp(options: AppOptions) {
     void app.register(adminRoutes, deps);
     void app.register(workspaceRoutes, deps);
     void app.register(memberRoutes, deps);
+    void app.register(agencyRoutes, deps);
     void app.register(invitationRoutes, deps);
     void app.register(apiKeyRoutes, deps);
     void app.register(auditRoutes, deps);
