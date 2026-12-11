@@ -24,6 +24,8 @@ export interface GraphNode {
   detail: string;
   /** Needs a person's approval before it runs. */
   approval: boolean;
+  /** For a specialist: the tools and knowledge it may use. */
+  uses: string[];
   x: number;
   y: number;
 }
@@ -51,8 +53,10 @@ export const TOOL_LABEL: Record<ToolKind, string> = {
   handoff: "Hand over",
 };
 
-const COLUMN = 280;
-const ROW = 112;
+/** Card width plus the gap between columns, the drop from the agent, and one card's height with its gap. */
+const COLUMN = 360;
+const DROP = 210;
+const STEP = 170;
 
 /** Spreads `count` items around 0, one `step` apart. */
 const spread = (i: number, count: number, step: number) => (i - (count - 1) / 2) * step;
@@ -63,69 +67,73 @@ function short(text: string, max = 90): string {
 }
 
 /**
- * The agent as a graph: the main agent in the middle, its specialists below it, and each tool and
- * knowledge base on the side of whoever uses it. A tool or knowledge base the main agent and a
- * specialist both use is drawn once, with an edge from each.
+ * The agent as a tree (owner's mockup, 2026-12-11): the main agent on top and, under it, a column
+ * each for its specialists, its tools and its knowledge, every card joined to the agent by an elbow
+ * line. What a specialist uses is listed on its card (`uses`), not drawn as more lines. `add` is
+ * where the dashed "Add component" card goes: the top of one more column at the end.
  */
-export function specToGraph(spec: AgentSpec): { nodes: GraphNode[]; edges: GraphEdge[] } {
+export function specToGraph(spec: AgentSpec): {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+  add: { x: number; y: number };
+} {
   const nodes: GraphNode[] = [];
   const edges: GraphEdge[] = [];
   nodes.push({
     id: "agent",
     selection: { kind: "agent" },
     category: "ai",
-    kindLabel: "Agent",
+    kindLabel: "Main agent",
     title: spec.name,
     detail: short(spec.summary || spec.instructions),
     approval: false,
+    uses: [],
     x: 0,
     y: 0,
   });
 
-  const knowledge = spec.knowledge.map((k, i) => ({
-    id: `knowledge:${k.name}`,
-    selection: { kind: "knowledge", name: k.name } as Selection,
-    category: "trigger" as Category,
-    kindLabel: k.autoRetrieve ? "Knowledge · searched first" : "Knowledge",
-    title: k.name,
-    detail: short(k.description),
-    approval: false,
-    x: -COLUMN * 1.2,
-    y: spread(i, spec.knowledge.length, ROW),
-  }));
-  const tools = spec.tools.map((t, i) => ({
-    id: `tool:${t.name}`,
-    selection: { kind: "tool", name: t.name } as Selection,
-    category: TOOL_CATEGORY[t.kind],
-    kindLabel: TOOL_LABEL[t.kind],
-    title: t.name,
-    detail: short(t.description),
-    approval: t.approval === "always",
-    x: COLUMN * 1.2,
-    y: spread(i, spec.tools.length, ROW),
-  }));
-  const subs = spec.subagents.map((s, i) => ({
-    id: `subagent:${s.name}`,
-    selection: { kind: "subagent", name: s.name } as Selection,
-    category: "logic" as Category,
-    kindLabel: "Specialist",
-    title: s.name,
-    detail: short(s.description),
-    approval: false,
-    x: spread(i, spec.subagents.length, COLUMN),
-    y: Math.max(ROW * 1.8, (Math.max(spec.tools.length, spec.knowledge.length) / 2 + 0.6) * ROW),
-  }));
-  nodes.push(...knowledge, ...tools, ...subs);
-
-  for (const k of knowledge) edges.push({ id: `agent->${k.id}`, from: "agent", to: k.id });
-  for (const t of tools) edges.push({ id: `agent->${t.id}`, from: "agent", to: t.id });
-  for (const s of spec.subagents) {
-    const id = `subagent:${s.name}`;
-    edges.push({ id: `agent->${id}`, from: "agent", to: id });
-    for (const name of s.tools) edges.push({ id: `${id}->tool:${name}`, from: id, to: `tool:${name}` });
-    for (const name of s.knowledge) edges.push({ id: `${id}->knowledge:${name}`, from: id, to: `knowledge:${name}` });
-  }
-  return { nodes, edges };
+  type Part = Omit<GraphNode, "x" | "y">;
+  const columns: Part[][] = [
+    spec.subagents.map((s) => ({
+      id: `subagent:${s.name}`,
+      selection: { kind: "subagent", name: s.name } as Selection,
+      category: "logic" as Category,
+      kindLabel: "Specialist",
+      title: s.name,
+      detail: short(s.description),
+      approval: false,
+      uses: [...s.tools, ...s.knowledge],
+    })),
+    spec.tools.map((t) => ({
+      id: `tool:${t.name}`,
+      selection: { kind: "tool", name: t.name } as Selection,
+      category: TOOL_CATEGORY[t.kind],
+      kindLabel: TOOL_LABEL[t.kind],
+      title: t.name,
+      detail: short(t.description),
+      approval: t.approval === "always",
+      uses: [],
+    })),
+    spec.knowledge.map((k) => ({
+      id: `knowledge:${k.name}`,
+      selection: { kind: "knowledge", name: k.name } as Selection,
+      category: "trigger" as Category,
+      kindLabel: k.autoRetrieve ? "Knowledge · searched first" : "Knowledge",
+      title: k.name,
+      detail: short(k.description),
+      approval: false,
+      uses: [],
+    })),
+  ].filter((c) => c.length > 0);
+  // One more column for the Add card, so the columns stay centred under the agent.
+  const count = columns.length + 1;
+  columns.forEach((column, c) => {
+    column.forEach((n, i) => {
+      nodes.push({ ...n, x: spread(c, count, COLUMN), y: DROP + i * STEP });
+      edges.push({ id: `agent->${n.id}`, from: "agent", to: n.id });
+    });
+  });
+  return { nodes, edges, add: { x: spread(columns.length, count, COLUMN), y: DROP } };
 }
 
 /** A name not yet used by any tool, specialist or knowledge search. */

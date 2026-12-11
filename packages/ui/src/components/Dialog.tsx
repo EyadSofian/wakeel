@@ -28,13 +28,13 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
           <RadixDialog.Portal forceMount>
             <RadixDialog.Overlay asChild forceMount>
               <motion.div
-                className="wk-scrim-blur fixed inset-0 bg-scrim"
+                className="wk-scrim-blur fixed inset-0 z-50 bg-scrim"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1, transition: enterTransition(tokens).opacity }}
                 exit={{ opacity: 0, transition: exitTransition(tokens) }}
               />
             </RadixDialog.Overlay>
-            <div className="pointer-events-none fixed inset-0 flex items-start justify-center pt-12">
+            <div className="pointer-events-none fixed inset-0 z-50 flex items-start justify-center pt-12">
               <RadixDialog.Content asChild forceMount>
                 <motion.div
                   className="pointer-events-auto flex w-inspector-max flex-col rounded-xl border border-hairline bg-surface wk-glass-strong"

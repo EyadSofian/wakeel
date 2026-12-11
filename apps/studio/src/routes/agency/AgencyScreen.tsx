@@ -45,7 +45,7 @@ const keys = {
   quota: (ws: string) => ["quota", ws] as const,
 };
 
-function useAgencies() {
+export function useAgencies() {
   return useQuery({
     queryKey: keys.agencies,
     queryFn: async () => z.object({ data: z.array(AgencySummary) }).parse(await api("GET", "/v1/agencies")).data,

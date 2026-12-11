@@ -266,6 +266,46 @@
   font-size: var(--font-size-micro);
   font-weight: var(--type-weight-medium);
 }
+/* Chips on a card: the model, what a specialist uses, a change's kind. */
+.wk-node-chip {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  overflow: hidden;
+  padding: var(--space-1) var(--space-3);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-full);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: var(--font-size-micro);
+  font-weight: var(--type-weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The dashed Add component card at the end of the row (owner's mockup). */
+.wk-node-add {
+  display: flex;
+  min-height: var(--size-control-lg);
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  padding: var(--space-6);
+  border: var(--size-hairline) dashed var(--border-strong);
+  border-radius: var(--radius-xl);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: var(--font-size-body);
+  font-weight: var(--type-weight-medium);
+  cursor: pointer;
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+.wk-node-add:hover,
+.wk-node-add:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
 /* The graph's zoom buttons: one quiet floating group. */
 .wk-flow-controls.react-flow__controls {
   overflow: hidden;
@@ -295,7 +335,6 @@
 .react-flow__edge.wk-agent-edge .react-flow__edge-path {
   stroke: var(--border-strong);
   stroke-width: 1.5;
-  stroke-dasharray: var(--run-dash) var(--run-dash);
 }
 .react-flow__edge.wk-agent-edge-used .react-flow__edge-path {
   stroke: var(--accent-border);
@@ -358,6 +397,128 @@
   color: var(--text-primary);
 }
 .wk-outline-row[aria-pressed="true"] {
+  background: var(--accent-subtle);
+  color: var(--accent-text);
+}
+.wk-outline-dot {
+  width: var(--space-4);
+  height: var(--space-4);
+  flex-shrink: 0;
+  margin-inline: var(--space-2);
+  border-radius: var(--radius-full);
+}
+.wk-outline-add {
+  display: flex;
+  width: 100%;
+  min-height: var(--size-control);
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  border: var(--size-hairline) dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+  font-size: var(--font-size-body);
+  font-weight: var(--type-weight-medium);
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+.wk-outline-add:hover {
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+/* Add component: search, kinds, and the grouped choices. */
+.wk-add-search {
+  display: flex;
+  min-height: var(--size-control);
+  align-items: center;
+  gap: var(--space-4);
+  padding-inline: var(--space-5);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+}
+/* The box shows the focus ring, not the input inside it. */
+.wk-add-search input:focus-visible {
+  outline: none;
+}
+.wk-add-search:focus-within {
+  border-color: var(--accent-border);
+  box-shadow: 0 0 0 var(--size-focus-ring) var(--accent-subtle);
+}
+.wk-add-list {
+  display: flex;
+  max-height: var(--size-picker-height);
+  flex-direction: column;
+  gap: var(--space-2);
+  overflow-y: auto;
+}
+.wk-add-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  text-align: start;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+.wk-add-row:hover,
+.wk-add-row:focus-visible {
+  background: var(--bg-subtle);
+}
+/* Wakeelk Architect: the request, then the proposed changes, each kept or left out. */
+.wk-architect {
+  display: flex;
+  width: 100%;
+  max-width: var(--size-chat-column);
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-6);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-xl);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-modal);
+  animation: wk-section-enter var(--duration-base) var(--ease-out) both;
+}
+.wk-architect-ask {
+  align-self: flex-end;
+  max-width: 85%;
+  padding: var(--space-3) var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--accent-subtle);
+  color: var(--text-primary);
+  font-size: var(--font-size-body);
+}
+.wk-architect-list {
+  display: flex;
+  max-height: var(--size-picker-height);
+  flex-direction: column;
+  gap: var(--space-2);
+  overflow-y: auto;
+}
+.wk-architect-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-4);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+}
+.wk-architect-keep {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--size-control-sm);
+  padding-inline: var(--space-4);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-full);
+  color: var(--text-secondary);
+  font-size: var(--font-size-small);
+  font-weight: var(--type-weight-medium);
+}
+.wk-architect-keep[aria-pressed="true"] {
+  border-color: var(--accent-border);
   background: var(--accent-subtle);
   color: var(--accent-text);
 }

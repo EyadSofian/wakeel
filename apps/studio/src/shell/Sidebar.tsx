@@ -24,7 +24,9 @@ import { BRAND } from "@wakeel/config/brand";
 import { useSyncExternalStore } from "react";
 import { useAgents } from "../agents/api";
 import { AgentAvatar } from "../agents/appearance";
+import { ApiError } from "../api/client";
 import { useSession, useSignOut, useWorkspace, useWorkspaces } from "../api/queries";
+import { useAgencies } from "../routes/agency/AgencyScreen";
 import { Menu, MenuItem } from "./Menu";
 import { markSignOut } from "./sign-out-intent";
 
@@ -300,6 +302,9 @@ export function Sidebar({ workspaceId, botId }: { workspaceId?: string; botId?: 
   const agents = useAgents(workspaceId ?? "", workspaceId !== undefined && botId !== undefined);
   const agent = agents.data?.find((a) => a.botId === botId);
   const agentName = agent?.name;
+  // An api without agencies (before migration 0028) answers 404: the Agency page is left out.
+  const agencies = useAgencies();
+  const agencyMissing = agencies.error instanceof ApiError && agencies.error.problem.status === 404;
   return (
     <aside
       className={`wk-sidebar ${collapsed ? "wk-sidebar--collapsed w-sidebar-collapsed" : "w-sidebar"}`}
@@ -363,7 +368,7 @@ export function Sidebar({ workspaceId, botId }: { workspaceId?: string; botId?: 
               ) : (
                 <p className="wk-side__label">Workspace</p>
               )}
-              {WORKSPACE.map((item) => (
+              {WORKSPACE.filter((item) => item.label !== "Agency" || !agencyMissing).map((item) => (
                 <NavItem key={item.label} item={item} workspaceId={workspaceId} botId={botId} collapsed={collapsed} />
               ))}
             </div>

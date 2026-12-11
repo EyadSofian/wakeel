@@ -93,6 +93,35 @@ export const SPEC = {
   tests: [],
 };
 
+export const PROPOSED = {
+  ...SPEC,
+  instructions: `${SPEC.instructions}\n- اجعل الردود قصيرة وواضحة.`,
+  tools: [
+    ...SPEC.tools,
+    {
+      kind: "http",
+      name: "payment_status",
+      description: "Checks whether an order's payment went through.",
+      approval: "never",
+      method: "GET",
+      url: "https://api.oasis.example/payments",
+      headers: {},
+      input: { type: "object", properties: {} },
+      timeoutMs: 10000,
+    },
+  ],
+  subagents: [
+    ...SPEC.subagents,
+    {
+      name: "refunds",
+      description: "Handles refund requests and explains when the money arrives.",
+      instructions: "Check the order and the refund policy in the help center, then explain the steps and timing.",
+      tools: ["orders", "payment_status"],
+      knowledge: ["help_center"],
+    },
+  ],
+};
+
 const at = (ms: number) => new Date(SHOT_TIME.getTime() - 60_000 + ms).toISOString();
 const tokens = { input: 1840, cachedInput: 5200, output: 96, reasoning: 0 };
 export const EVENTS = [
@@ -225,7 +254,7 @@ async function mockAgents(page: Page, state: MockState, opts: { invalid?: boolea
         data: [
           {
             id: "kbs_01m9es2j2qzp9vvvrfg07epa32",
-            label: "https://engosoft.example/",
+            label: "https://oasis.example/",
             kind: "crawl",
             status: "syncing",
             lastSyncedAt: null,
@@ -332,6 +361,9 @@ async function mockAgents(page: Page, state: MockState, opts: { invalid?: boolea
     }
     if (path === agentBase && method === "PUT")
       return json(route, 200, { botId: BOT, rev: 8, spec: SPEC, updatedAt: at(0) });
+    // The Architect proposes a refunds specialist, a payments tool and shorter replies.
+    if (path === `${agentBase}/architect` && method === "POST")
+      return json(route, 200, { rev: 8, spec: PROPOSED, updatedAt: at(0), notes: "" });
     if (path === `${agentBase}/runs`)
       return json(route, 200, { data: state === "empty" ? [] : RUNS, nextBefore: null });
     if (path.startsWith(`${agentBase}/runs/`)) {
@@ -510,6 +542,27 @@ const SHOTS: Shot[] = [
     },
   },
   { screen: "agent-build", route: `/w/${WS}/b/${BOT}`, states: ["default", "loading", "error"] },
+  {
+    screen: "agent-build-add",
+    route: `/w/${WS}/b/${BOT}`,
+    states: ["default"],
+    prepare: async (page) => {
+      await page.getByRole("button", { name: "Add component" }).last().click();
+      await expect(page.getByRole("dialog", { name: "Add component" })).toBeVisible();
+      await expect(page.getByText("Human handoff")).toBeVisible();
+    },
+  },
+  {
+    screen: "agent-build-architect",
+    route: `/w/${WS}/b/${BOT}`,
+    states: ["default"],
+    prepare: async (page) => {
+      await page.getByRole("textbox", { name: "Ask AI for a change" }).fill("أضف متخصصًا للاسترداد واجعل الردود أقصر");
+      await page.getByRole("button", { name: "Send" }).click();
+      await expect(page.getByText("Proposed changes to your agent")).toBeVisible();
+      await page.getByRole("button", { name: "Leave out payment_status" }).click();
+    },
+  },
   {
     screen: "agent-build-tool",
     route: `/w/${WS}/b/${BOT}`,
