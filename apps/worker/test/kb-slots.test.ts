@@ -1,7 +1,7 @@
 import { DelayedError, type Job } from "bullmq";
 import { describe, expect, test } from "vitest";
 import { ingestProcessor } from "../src/kb";
-import { INGEST_SLOTS, memorySlotStore, workspaceSlots } from "../src/kb/slots";
+import { INGEST_SLOTS, INGEST_WORK_SLOTS, memorySlotStore, workspaceSlots } from "../src/kb/slots";
 
 /**
  * ADR-087 §7 (8.19): one workspace's 50,000-document import must not starve another's ten-file
@@ -101,6 +101,58 @@ describe("ingestProcessor with slots", () => {
     // The slot is free again once the first stage ends, even when a stage throws.
     const third = fakeJob("4");
     await expect(processor(third.job, {} as never, "t4")).resolves.toBe("done");
+  });
+
+  test("only the embed stage waits for the model's four slots; other stages use the work pool (ADR-087 §7)", async () => {
+    const model = workspaceSlots(
+      memorySlotStore(() => 0),
+      { limit: 1, ttlMs: 60_000 },
+    );
+    const work = workspaceSlots(
+      memorySlotStore(() => 0),
+      { limit: 2, ttlMs: 60_000, pool: "work" },
+    );
+    let release: () => void = () => {};
+    const held = new Promise<void>((r) => {
+      release = r;
+    });
+    const ran: string[] = [];
+    const processor = ingestProcessor({} as never, {
+      slots: model,
+      workSlots: work,
+      now: () => 0,
+      random: () => 0,
+      run: async (_deps, data) => {
+        ran.push(`${data.stage}:${data.documentId}`);
+        await held;
+        return "done";
+      },
+    });
+    const job = (id: string, stage: string) =>
+      ({
+        id,
+        data: { workspaceId: "ws_a", documentId: `doc_${id}`, stage },
+        moveToDelayed: async () => {},
+      }) as unknown as Job;
+    // The model slot is busy with one embed...
+    const embedding = processor(job("1", "embed"), {} as never, "t1");
+    await expect(processor(job("2", "embed"), {} as never, "t2")).rejects.toBeInstanceOf(DelayedError);
+    // ...and fetch and parse still run, up to the work pool's own limit.
+    const fetching = processor(job("3", "fetch"), {} as never, "t3");
+    const parsing = processor(job("4", "parse"), {} as never, "t4");
+    await expect(processor(job("5", "chunk"), {} as never, "t5")).rejects.toBeInstanceOf(DelayedError);
+    expect(ran).toEqual(["embed:doc_1", "fetch:doc_3", "parse:doc_4"]);
+    release();
+    await Promise.all([embedding, fetching, parsing]);
+  });
+
+  test("the work pool's leases do not collide with the model pool's", async () => {
+    const store = memorySlotStore(() => 0);
+    const model = workspaceSlots(store, { limit: 1, ttlMs: 60_000 });
+    const work = workspaceSlots(store, { limit: 1, ttlMs: 60_000, pool: "work" });
+    expect(await model.acquire("ws_a", "a")).toBeTruthy();
+    expect(await work.acquire("ws_a", "b")).toBeTruthy();
+    expect(INGEST_WORK_SLOTS).toBeGreaterThan(INGEST_SLOTS);
   });
 
   test("a stage that throws still gives its slot back", async () => {

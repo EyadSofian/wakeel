@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { DEFAULT_AGENT_MODEL } from "@wakeel/contracts";
 import { Banner, Button } from "@wakeel/ui";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { useModels } from "../api/models";
 import { useWorkspace } from "../api/queries";
 import { AppShell } from "../shell/AppShell";
@@ -51,6 +51,9 @@ export function CreateAgent({ workspaceId, initialDescription }: { workspaceId: 
   const [progress, setProgress] = useState<CreateProgress | undefined>(undefined);
   const [knowledge, setKnowledge] = useState<KnowledgeProgress | undefined>(undefined);
   const [failure, setFailure] = useState<CreateFailed | undefined>(undefined);
+  // "Write the agent now": read by the create flow before each wait, so it is a ref, not state.
+  const proceed = useRef(false);
+  const [proceeding, setProceeding] = useState(false);
 
   const site = normaliseWebsite(website);
   const siteInvalid = website.trim().length > 0 && site === undefined;
@@ -80,6 +83,7 @@ export function CreateAgent({ workspaceId, initialDescription }: { workspaceId: 
         ...(site ? { website: site } : {}),
         files,
         models: models.data ?? [],
+        proceed: () => proceed.current,
         onProgress: (p) => {
           setProgress(p);
           if (p.knowledge) setKnowledge(p.knowledge);
@@ -113,7 +117,16 @@ export function CreateAgent({ workspaceId, initialDescription }: { workspaceId: 
     >
       {working && progress ? (
         <div className="wk-section-enter mx-auto w-full max-w-page px-10 pb-11 pt-10">
-          <VibeBuild steps={steps} progress={progress} knowledge={knowledge} />
+          <VibeBuild
+            steps={steps}
+            progress={progress}
+            knowledge={knowledge}
+            proceeding={proceeding}
+            onProceed={() => {
+              proceed.current = true;
+              setProceeding(true);
+            }}
+          />
         </div>
       ) : (
         <form
