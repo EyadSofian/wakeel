@@ -88,7 +88,7 @@ export const catalog: readonly CatalogPlan[] = [
     features: [
       { claim: "studio", text: { en: "Visual agent builder", ar: "منشئ وكلاء مرئي" }, status: "available" },
       {
-        claim: "autonomous-node",
+        claim: "specialists",
         text: { en: "A main agent with specialist agents", ar: "وكيل رئيسي مع وكلاء متخصصين" },
         status: "available",
       },
@@ -121,7 +121,7 @@ export const catalog: readonly CatalogPlan[] = [
       },
       { claim: "handoff", text: { en: "Hand-off to a person", ar: "التحويل لموظف" }, status: "available" },
       {
-        claim: "emulator",
+        claim: "test-chat",
         text: { en: "Test chat before you publish", ar: "محادثة تجريبية قبل النشر" },
         status: "available",
       },

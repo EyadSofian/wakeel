@@ -255,6 +255,33 @@ test("contact form validates and never claims the message was sent", async ({ pa
   await expect(page.getByRole("alert")).toContainText("name@example.com");
 });
 
+test("platform pages describe the agent builder, not the removed card canvas", async ({ page }) => {
+  const slugs = [
+    "",
+    "studio/",
+    "agents-and-tools/",
+    "knowledge-bases/",
+    "tables/",
+    "bridge-api/",
+    "human-handoff/",
+    "test-and-runs/",
+    "evaluations/",
+    "models/",
+  ];
+  for (const [prefix, banned] of [
+    ["/platform/", /canvas|autonomous node|\bnodes?\b|\bcards?\b|emulator/i],
+    ["/ar/platform/", /اللوحة|عقدة|عُقد|العقد|بطاقة|بطاقات|المحاكي/],
+  ] as const) {
+    for (const slug of slugs) {
+      const path = `${prefix}${slug}`;
+      const res = await page.goto(path);
+      expect(res?.status(), path).toBe(200);
+      const text = (await page.locator("main").textContent()) ?? "";
+      expect(text.match(banned), path).toBeNull();
+    }
+  }
+});
+
 test("preview builds are kept out of search engines", async ({ page }) => {
   const robots = await page.request.get("/robots.txt");
   expect(await robots.text()).toContain("Disallow: /");

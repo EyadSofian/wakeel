@@ -25,11 +25,11 @@ export const generalFaqs: readonly Faq[] = [
   },
   {
     q: "Can I test before going live?",
-    a: "Yes. The emulator runs your draft beside the canvas and evaluations run test suites before you publish. Test and evaluation traffic is not counted as conversations.",
+    a: "Yes. The Test screen lets you chat with the draft and shows each step as it runs, and evaluations run test cases before you publish. Test and evaluation traffic is not counted as conversations.",
   },
   {
     q: "What happens when a person needs to take over?",
-    a: "A handoff pauses the bot and sends your system an event with a reason and summary. Your team answers in your inbox, and releasing the handoff resumes the bot.",
+    a: "The agent calls its handoff tool, stops replying and sends your system an event with the reason. Your team answers in your inbox, and releasing the handoff resumes the agent.",
   },
   {
     q: "What support do you offer?",

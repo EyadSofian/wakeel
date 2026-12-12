@@ -29,7 +29,7 @@ export interface Feature {
 
 export type IconName =
   | "workflow"
-  | "sparkles"
+  | "network"
   | "book"
   | "table"
   | "plug"
@@ -50,108 +50,108 @@ export const features: readonly Feature[] = [
   {
     slug: "studio",
     name: "Studio",
-    blurb: "Describe an agent and edit it as a graph",
+    blurb: "Describe an agent and shape it on a graph",
     icon: "workflow",
     group: "Build",
     title: "From a description to a working agent.",
-    lead: "Describe what the agent should do and attach your documents. The Studio builds the main agent, the specialists it hands work to and the tools it may call, shows them as one graph, and lets you test the draft before anyone else sees it.",
-    claimIds: ["studio", "standard-node", "emulator", "versions"],
-    shot: "canvas",
+    lead: "Add your website and documents and say what the agent should do. The Wakeelk Architect drafts the main agent, the specialists it hands work to and the tools it may call. You see them as one graph, change them in plain words or by hand, and test the draft before anyone else sees it.",
+    claimIds: ["studio", "specialists", "test-chat", "versions"],
+    shot: "build-graph",
     steps: [
       {
-        title: "Describe and attach",
-        body: "Write the agent's job in plain language and add files or a website. The Architect proposes the agent, its specialists and its tools; nothing is added without your approval.",
+        title: "Start from what you have",
+        body: "Give the address of your website, drop up to 20 files (PDF, Word, Excel, PowerPoint, CSV and more) and, if you like, a few lines on what the agent is for. Reading starts at once.",
       },
       {
-        title: "Keep it typed",
-        body: "Variables have types and scopes, and workflows declare their inputs and outputs, so a mistake shows up while you build instead of in a live conversation.",
+        title: "Ask the Architect for changes",
+        body: "Write the change you want, in Arabic or English: “add a specialist for refunds”, “search the help centre before every reply”. The Architect lists what it will add or change, and nothing is kept until you apply it.",
       },
       {
-        title: "Test the draft",
-        body: "Chat with the draft you are editing. Each test turn has a timeline of every model call, search and tool call you can step through.",
+        title: "Edit any part on the graph",
+        body: "Click a part to open its settings: instructions, model, knowledge, or a tool’s address and inputs. Add component lists every specialist and tool, with what each one needs before it works.",
       },
       {
-        title: "Publish a version",
-        body: "Publishing creates a version that never changes. Compare versions, and roll back in one step if a change does not behave.",
+        title: "Test, then publish",
+        body: "Chat with the draft and watch each step as it runs. Publishing creates a version that never changes; your channels answer with the version you choose.",
       },
     ],
     example: {
-      title: "Example: an order-status flow",
+      title: "Example: an online store’s assistant",
       steps: [
-        "Greeting node sends a welcome message and asks what the customer needs.",
-        "A condition routes “where is my order” to an order node.",
-        "The order node asks for an order number and looks it up in a table.",
-        "If the order is not found, a handoff card passes the conversation to a person.",
+        "You add the store’s website and its returns policy, and ask for an assistant that answers order and shipping questions.",
+        "The Architect drafts a main agent with the help centre as knowledge, an orders table tool, and a specialist for returns.",
+        "You ask it to hand the chat to a person when a customer is upset; it adds a handoff tool, and you apply the change.",
+        "In Test you ask about an order in Arabic and see the search, the table lookup and the reply, each with its time.",
       ],
     },
     limits: [
       "Building is designed for a desktop browser; phones are not supported for editing.",
-      "Workflows are edited by one person at a time.",
+      "The Architect proposes; you decide. Review what it adds before you apply it.",
     ],
     faqs: [
       {
         q: "Do I need to write code?",
-        a: "Many flows need none: messages, questions, conditions, knowledge search and handoff are cards. When you need custom logic, a Run code card runs JavaScript in a sandbox.",
+        a: "No. Agents, specialists, knowledge, tables, HTTP requests and handoff are set up in forms. A Code tool is there for the occasional calculation, and it runs JavaScript in a sandbox.",
       },
       {
         q: "Can I test without affecting usage?",
-        a: "Yes. Emulator and evaluation traffic is flagged as test traffic and is not counted as conversations.",
+        a: "Yes. Test conversations and evaluation runs are flagged as test traffic and are not counted as conversations.",
       },
     ],
-    related: ["autonomous-engine", "traces", "evaluations"],
+    related: ["agents-and-tools", "test-and-runs", "knowledge-bases"],
   },
   {
-    slug: "autonomous-engine",
-    name: "Autonomous nodes",
-    blurb: "Let a model decide, inside limits you set",
-    icon: "sparkles",
+    slug: "agents-and-tools",
+    name: "Specialists and tools",
+    blurb: "A main agent, its specialists and the tools it may use",
+    icon: "network",
     group: "Build",
-    title: "Let the model decide only where you allow it.",
-    lead: "An Autonomous node gives a model a task, a list of tools and a set of exits. The model can only call the tools listed on the node and can only leave through exits you declared. The engine checks every step before it takes effect.",
-    claimIds: ["autonomous-node", "standard-node", "sandboxed-code"],
-    shot: "agent",
+    title: "The agent uses only what you gave it.",
+    lead: "Every agent has a main agent that talks to the customer. It can hand a separate job to a specialist agent and call the tools listed on it, and nothing else. A tool that changes data or contacts someone can wait for a person on your team to approve it.",
+    claimIds: ["specialists", "declared-tools", "sandboxed-code"],
+    shot: "tool-approval",
     steps: [
       {
         title: "Write the instructions",
-        body: "Describe what the node is for, what it must never do, and when it should leave. Instructions are separate from anything a user writes.",
+        body: "Say who the agent talks to, what it does, its tone and what it must never do. Your instructions are kept apart from anything a customer writes.",
+      },
+      {
+        title: "Add specialists",
+        body: "A specialist handles one kind of job, such as returns. It sees only the task the main agent gives it, not the whole conversation, and sends back its answer.",
       },
       {
         title: "List the tools",
-        body: "Tools come from cards you add to the node: search knowledge, look up a table, call a workflow, run code. Nothing is available implicitly.",
+        body: "Knowledge search, a table, an HTTP request to your own API, a short Code function, or handoff to a person. Each tool has a name and a sentence the model reads to decide when to call it.",
       },
       {
-        title: "Declare the exits",
-        body: "Each exit has a name and, when needed, a schema for what the model must provide, such as a summary for a handoff. The engine rejects an exit that does not exist or data that does not match.",
-      },
-      {
-        title: "Mix fixed and free steps",
-        body: "Keep payments, writes to other systems and policy wording in Standard nodes. Use an Autonomous node where open conversation helps.",
+        title: "Ask before it acts",
+        body: "Turn on “Ask a person before it runs” for any tool that writes or sends something. The run pauses and shows the action with Approve and Reject.",
       },
     ],
     example: {
-      title: "Example: an order assistant",
+      title: "Example: opening a support ticket",
       steps: [
-        "The node may search the help centre knowledge base and read an orders table.",
-        "It answers questions about orders, shipping and returns using only what those tools return.",
-        "When the customer asks for a refund, it leaves through a “refund request” exit with a summary.",
-        "A Standard node then hands the conversation to the support team’s inbox.",
+        "The main agent answers shipping questions from the help centre and reads the orders table.",
+        "A returns specialist checks whether an order can be returned and explains the next steps.",
+        "When a customer reports a damaged item, the agent prepares a call to the help desk’s ticket API.",
+        "Because the tool asks first, the run waits until someone on the team approves the ticket.",
       ],
     },
     limits: [
-      "Model output can still be wrong. Test with evaluations and keep a person in the loop for decisions that matter.",
-      "Long instructions are limited in size; reference material belongs in a knowledge base.",
+      "Model output can still be wrong. Test before you publish and ask for approval on actions that matter.",
+      "Each reply has limits on model calls, tool calls and time; when one is reached, the agent says so instead of guessing.",
     ],
     faqs: [
       {
         q: "How is this different from a chatbot prompt?",
-        a: "A prompt alone lets the model do anything it can phrase. Here the tools and exits are explicit, typed and validated by the engine, and every step is recorded in the trace.",
+        a: "A prompt alone lets the model try anything it can phrase. Here the tools are listed on the agent, their inputs are checked, risky ones wait for approval, and every step is recorded in the run.",
       },
       {
-        q: "Which models can run an Autonomous node?",
-        a: "The chat models listed in the platform’s model registry, from Anthropic and OpenAI, included in your plan.",
+        q: "Can a specialist use a tool that needs approval?",
+        a: "No. A specialist works out of sight of the customer, so an approval inside it could not be shown. Tools that need approval belong to the main agent.",
       },
     ],
-    related: ["studio", "models", "traces"],
+    related: ["studio", "models", "test-and-runs"],
   },
   {
     slug: "knowledge-bases",
@@ -160,12 +160,13 @@ export const features: readonly Feature[] = [
     icon: "book",
     group: "Know",
     title: "Give agents the right knowledge, and show where answers came from.",
-    lead: "Add files, text, single pages, sitemaps or a crawl of your site. Wakeelk splits them into passages, indexes them for both keyword and meaning, and returns the passages an answer used.",
+    lead: "Add files, text, single pages, sitemaps or your whole website. Wakeelk splits them into passages, indexes them for both keyword and meaning, and records the passages each answer used.",
     claimIds: ["knowledge-bases", "arabic-retrieval"],
+    shot: "knowledge-stages",
     steps: [
       {
         title: "Add sources",
-        body: "Upload files, paste text, or add a URL, a sitemap or a crawl. Web sources can re-sync every hour, six hours, day or week.",
+        body: "Upload files, paste text, or add a page, a sitemap or your website. Each source shows its progress, stage by stage, and says which pages could not be read and why.",
       },
       {
         title: "Search two ways",
@@ -176,8 +177,8 @@ export const features: readonly Feature[] = [
         body: "Arabic text is normalised the same way when it is indexed and when it is searched, and the retrieval tests include Egyptian, Gulf and mixed Arabic–English text.",
       },
       {
-        title: "Inspect the passages",
-        body: "See how a document was split and which passages a search returned, so you can fix the source instead of guessing.",
+        title: "Choose when to search",
+        body: "Let the agent search when a question needs it, or search before every reply when nearly every question does. You set how many passages each search returns.",
       },
     ],
     example: {
@@ -185,8 +186,8 @@ export const features: readonly Feature[] = [
       steps: [
         "A returns policy PDF and the help-centre sitemap are added to a knowledge base.",
         "A customer asks, in Arabic, whether opened items can be returned.",
-        "The search card returns the matching passages; the reply quotes the policy and links the page.",
-        "If no passage matches, the flow says so and offers a person.",
+        "The agent searches the knowledge base; the reply follows the policy and links the page.",
+        "If nothing matches, the agent says it does not know and offers a person.",
       ],
     },
     limits: [
@@ -203,7 +204,7 @@ export const features: readonly Feature[] = [
         a: "The embedding models listed in the platform’s model registry; the knowledge base records which one indexed it.",
       },
     ],
-    related: ["tables", "autonomous-engine", "traces"],
+    related: ["tables", "agents-and-tools", "test-and-runs"],
   },
   {
     slug: "tables",
@@ -212,7 +213,7 @@ export const features: readonly Feature[] = [
     icon: "table",
     group: "Know",
     title: "Structured data, typed and close to the conversation.",
-    lead: "Tables hold rows with typed columns: prices, stock, appointments, lead details. Your agent reads and updates them through cards, code and tools, with the same validation everywhere.",
+    lead: "Tables hold rows with typed columns: prices, stock, appointments, lead details. Add a table to an agent as a tool, and it can look rows up, or add and change them if you allow it.",
     claimIds: ["tables"],
     steps: [
       {
@@ -220,30 +221,30 @@ export const features: readonly Feature[] = [
         body: "Each column has a type, so a price is a number and a date is a date. Rows that do not match are rejected with a clear error.",
       },
       {
-        title: "Use rows in a flow",
-        body: "A Table card finds, inserts or updates rows. Filters select the rows you mean without writing a query.",
+        title: "Give the table to the agent",
+        body: "A Table tool reads rows by default. Allow updates only where the agent should write, such as saving a lead.",
       },
       {
-        title: "Give tables to the model",
-        body: "On an Autonomous node, a table becomes a tool the model can call, limited to the operations you allow.",
+        title: "Edit rows yourself",
+        body: "Open a table in the Studio to filter, add and correct rows. The agent sees the change on its next lookup.",
       },
     ],
     example: {
       title: "Example: lead capture",
       steps: [
-        "A sales flow asks for name, company and interest.",
-        "A Table card inserts a lead row; the column types reject an invalid email.",
-        "Later turns read the row back to personalise the follow-up.",
+        "The agent asks for name, company and interest.",
+        "Its leads table tool, allowed to write, adds a row; the column types reject an invalid email.",
+        "Later in the conversation the agent reads the row back to personalise the follow-up.",
       ],
     },
-    limits: ["Tables are for operational data a bot uses, not a replacement for your CRM or database."],
+    limits: ["Tables are for operational data an agent uses, not a replacement for your CRM or database."],
     faqs: [
       {
         q: "Can I connect a table to my own database?",
-        a: "Not directly. Keep your system of record where it is and expose a safe API endpoint; a Run code card can call it through the egress service.",
+        a: "Not directly. Keep your system of record where it is and expose a safe API endpoint; an HTTP request tool calls it through the egress service.",
       },
     ],
-    related: ["knowledge-bases", "studio", "bridge-api"],
+    related: ["knowledge-bases", "agents-and-tools", "bridge-api"],
   },
   {
     slug: "bridge-api",
@@ -252,10 +253,14 @@ export const features: readonly Feature[] = [
     icon: "plug",
     group: "Connect",
     title: "One API between your channels and your agent.",
-    lead: "The Bridge API is how your inbox, app or channel provider talks to a Wakeelk bot. Send user messages in over HTTP. Receive replies by signed webhook, by waiting on the request, or as a stream.",
+    lead: "The Bridge API is how your inbox, app or channel provider talks to a Wakeelk agent. Send user messages in over HTTP. Receive replies by signed webhook, by waiting on the request, or as a stream.",
     claimIds: ["bridge-api", "signed-webhooks", "handoff"],
     shot: "deliveries",
     steps: [
+      {
+        title: "Create a connection",
+        body: "In the agent’s Connections, add one for each system that sends it messages, such as your Chatwoot adapter. It gets a key, a webhook address and a signing secret, and answers with the version you choose.",
+      },
       {
         title: "Send messages in",
         body: "Post the user’s message with your own conversation id. Idempotency keys make retries safe.",
@@ -265,21 +270,17 @@ export const features: readonly Feature[] = [
         body: "Asynchronous signed webhooks for production, a synchronous wait for simple callers, or a server-sent event stream for live typing.",
       },
       {
-        title: "Verify every webhook",
-        body: "Webhooks are signed with a secret you hold and retried in order. A delivery log shows what was sent and what your server answered.",
-      },
-      {
-        title: "Handle handoff",
-        body: "When a flow hands off, you receive a handoff event and the bot stops replying until you release the conversation.",
+        title: "Check every delivery",
+        body: "Webhooks are signed with a secret you hold and retried in order. The Deliveries tab shows each event, its attempts and your server’s answer, and failed ones can be sent again.",
       },
     ],
     example: {
       title: "Example: a support inbox",
       steps: [
         "Your inbox receives a WhatsApp message and posts it to the Bridge API.",
-        "Wakeelk runs a turn and sends the reply to your webhook, signed.",
+        "Wakeelk runs the agent and sends the reply to your webhook, signed.",
         "Your inbox verifies the signature and delivers the reply on WhatsApp.",
-        "On handoff, the inbox assigns a person; releasing the handoff resumes the bot.",
+        "On handoff, the inbox assigns a person; releasing the handoff resumes the agent.",
       ],
     },
     limits: [
@@ -296,42 +297,42 @@ export const features: readonly Feature[] = [
         a: "Each delivery carries an HMAC signature and a timestamp. Verify both before trusting the body; signing secrets can be rotated with two active at once.",
       },
     ],
-    related: ["human-handoff", "traces", "studio"],
+    related: ["human-handoff", "test-and-runs", "studio"],
   },
   {
     slug: "human-handoff",
     name: "Human handoff",
-    blurb: "Pause the bot and let your team take over",
+    blurb: "Pause the agent and let your team take over",
     icon: "hand",
     group: "Connect",
     title: "Hand off when it matters, in the inbox you already use.",
-    lead: "A handoff card pauses the bot and sends your system a handoff event with a reason and summary. Your inbox assigns a person. When they release the conversation, automation resumes where it should.",
+    lead: "Give the agent a handoff tool and say when to use it. When it hands off, the agent stops replying and your system receives a handoff event with the reason. Your inbox assigns a person, and when they release the conversation the agent picks up again.",
     claimIds: ["handoff", "bridge-api", "inbox"],
     steps: [
       {
         title: "Decide when",
-        body: "Hand off from a fixed step, such as a refund request, or let an Autonomous node leave through a handoff exit with a summary.",
+        body: "Describe it in the tool’s “When to use it”: the customer asks for a person, is upset, or needs something the agent cannot do.",
       },
       {
-        title: "Pass context",
-        body: "The handoff event carries the reason and a summary so the person does not have to scroll back.",
+        title: "Tell your system",
+        body: "A signed handoff event carries the reason, and the whole conversation is already in your inbox.",
       },
       {
         title: "Stay silent",
-        body: "While a conversation is handed off, messages are still recorded but the bot does not reply.",
+        body: "While a conversation is handed off, messages are still recorded but the agent does not reply.",
       },
       {
         title: "Release",
-        body: "Your inbox calls release when the person is done; the next message starts a turn again.",
+        body: "Your inbox calls release when the person is done; the next message starts a reply again.",
       },
     ],
     example: {
       title: "Example: support escalation",
       steps: [
         "A customer asks for a refund on a damaged order.",
-        "The flow collects the order number and a photo, then hands off with a summary.",
+        "The agent collects the order number, then calls its handoff tool with the reason.",
         "The Chatwoot reference adapter adds a private note and assigns the support team.",
-        "The agent resolves it and sets the conversation back to pending, which releases the handoff.",
+        "The team resolves it and sets the conversation back to pending, which releases the handoff.",
       ],
     },
     limits: ["Wakeelk is not an inbox. People answer in the tool you already use."],
@@ -341,49 +342,53 @@ export const features: readonly Feature[] = [
         a: "No. Wakeelk is the agent; your inbox or helpdesk is where people work. That keeps channels, assignments and reporting in one place.",
       },
     ],
-    related: ["bridge-api", "autonomous-engine"],
+    related: ["bridge-api", "agents-and-tools"],
   },
   {
-    slug: "traces",
-    name: "Traces",
+    slug: "test-and-runs",
+    name: "Test and runs",
     blurb: "See every step behind every answer",
     icon: "route",
     group: "Observe",
-    title: "Understand every decision your agent made.",
-    lead: "Every turn records a trace: the nodes and cards that ran, what the model saw, the code it wrote, each tool call with its input and output, timings, and the variables before and after.",
-    claimIds: ["traces", "conversation-history", "trace-redaction"],
-    shot: "trace",
+    title: "Understand every step your agent took.",
+    lead: "Every reply is recorded as a run: the knowledge it searched, each model call with its tokens, each tool call with its input and output, and how long each step took. Watch it live in Test, or open any past run in Runs.",
+    claimIds: ["test-chat", "traces", "conversation-history", "trace-redaction"],
+    shot: "test-run",
     steps: [
       {
-        title: "Step through a turn",
-        body: "Play a turn step by step and open any step to see its input and output.",
+        title: "Test the draft",
+        body: "Ask what your customers would ask. Each step appears as it happens, and the graph shows which part of the agent is working.",
       },
       {
-        title: "Find slow steps",
-        body: "Each step shows how long it took, so you can see whether search, a tool or the model is the slow part.",
+        title: "Open any run",
+        body: "Runs lists every message the agent answered, live and in tests. Open one to see its steps and the conversation around it.",
       },
       {
-        title: "Replay against a draft",
-        body: "Re-run a recorded turn against your draft to check that a fix changes what it should.",
+        title: "Find problems fast",
+        body: "Filter to runs with a failed step or an error, and see which runs are waiting for someone to approve an action.",
       },
       {
         title: "Secrets stay out",
-        body: "Keys and signing secrets are never written to traces or logs.",
+        body: "Keys and signing secrets are never written to runs or logs.",
       },
     ],
     example: {
       title: "Example: why did it say that?",
       steps: [
         "A customer reports a wrong delivery estimate.",
-        "The trace shows the search returned last year’s shipping page.",
-        "You re-sync the source, replay the turn against the draft and confirm the new answer.",
+        "The run shows the search returned last year’s shipping page.",
+        "You re-sync the source, ask the same question in Test and confirm the new answer.",
       ],
     },
-    limits: ["Traces are kept for a limited retention period."],
+    limits: ["Runs are kept for a limited retention period."],
     faqs: [
       {
-        q: "Do traces include what users wrote?",
-        a: "Yes, a trace records the conversation content of that turn, so treat access to traces like access to conversations. Secrets are excluded.",
+        q: "Do runs include what users wrote?",
+        a: "Yes, a run records the conversation content of that reply, so treat access to runs like access to conversations. Secrets are excluded.",
+      },
+      {
+        q: "Are test conversations billed?",
+        a: "No. Test conversations are flagged as test traffic and are not counted as conversations or AI turns.",
       },
     ],
     related: ["evaluations", "studio", "knowledge-bases"],
@@ -395,13 +400,12 @@ export const features: readonly Feature[] = [
     icon: "check",
     group: "Observe",
     title: "Check behaviour before you publish, not after.",
-    lead: "Write test conversations with the outcome you expect: which node it ends in, what it must or must not say, which tool it should call. Run the suite in the Studio and review what failed.",
+    lead: "Write test conversations with the outcome you expect: what the reply must or must not say, and which tool the agent should call. Run them against the draft and review what failed.",
     claimIds: ["evaluations", "usage-metering"],
-    shot: "evals",
     steps: [
       {
         title: "Write cases",
-        body: "A case is a short conversation plus assertions about the result.",
+        body: "A case is a short conversation plus checks on the result.",
       },
       {
         title: "Run the suite",
@@ -409,7 +413,7 @@ export const features: readonly Feature[] = [
       },
       {
         title: "Review failures",
-        body: "Each failure links to its trace, so you can see where the behaviour went wrong.",
+        body: "Each failed case shows the reply and the check that failed, so you can see where the behaviour went wrong.",
       },
     ],
     example: {
@@ -417,12 +421,12 @@ export const features: readonly Feature[] = [
       steps: [
         "Twenty cases cover greetings, prices, refunds and handoff.",
         "After editing the instructions, you run the suite.",
-        "One refund case now skips the handoff; the trace shows why, and you fix the exit description.",
+        "One refund case no longer hands off; its run shows why, and you fix the handoff tool’s “When to use it”.",
       ],
     },
     limits: [
-      "Code cards are blocked while an evaluation runs, so cases that need them must use test data.",
-      "Assertions that ask a model to judge an answer are less reliable than exact checks.",
+      "Evaluations run through the API today; the Studio does not have an evaluations screen yet.",
+      "Checks that ask a model to judge an answer are less reliable than exact checks.",
     ],
     faqs: [
       {
@@ -430,7 +434,7 @@ export const features: readonly Feature[] = [
         a: "No. They catch regressions in the cases you wrote. Keep adding cases from real problems you find.",
       },
     ],
-    related: ["traces", "studio", "autonomous-engine"],
+    related: ["test-and-runs", "studio", "agents-and-tools"],
   },
   {
     slug: "models",
@@ -439,29 +443,32 @@ export const features: readonly Feature[] = [
     icon: "cpu",
     group: "Observe",
     title: "Your choice of model, included in your plan.",
-    lead: "Wakeelk works with models through one registry: Anthropic and OpenAI are ready today, and other providers such as Gemini, Llama, Mistral and DeepSeek are added on request. There are no keys to add: choose a model for each agent and see its usage alongside each turn.",
+    lead: "Wakeelk works with models through one registry: Anthropic and OpenAI are ready today, and other providers such as Gemini, Llama, Mistral and DeepSeek are added on request. There are no keys to add: choose a model for each agent and see its usage on each run.",
     claimIds: ["model-providers", "managed-models", "usage-metering"],
-    shot: "models",
     steps: [
       {
         title: "Choose",
         body: "Pick a model from the platform's list. It runs on Wakeelk's provider accounts; you never handle an API key.",
       },
       {
-        title: "Pick per node",
-        body: "Use a capable model where reasoning matters and a faster one for simple replies.",
+        title: "Pick per agent",
+        body: "Use a capable model for the main agent and a faster one for a specialist with a simple job. Up to two fallback models answer if the first one fails.",
+      },
+      {
+        title: "Set the thinking",
+        body: "More thinking helps multi-step questions and costs time on every reply. Leave it on automatic or set it yourself.",
       },
       {
         title: "Measure",
-        body: "Token usage is recorded per turn, so you can see where model spend goes.",
+        body: "Token usage is recorded on every run, so you can see where model use goes.",
       },
     ],
     example: {
-      title: "Example: two models in one bot",
+      title: "Example: two models in one agent",
       steps: [
-        "Greetings and short answers use a fast model.",
-        "The advisor node uses a stronger model for comparisons.",
-        "Traces show tokens per step for both.",
+        "The main agent uses a fast model for greetings and short answers.",
+        "A comparison specialist uses a stronger model with more thinking.",
+        "Runs show tokens per step for both.",
       ],
     },
     limits: [
@@ -474,7 +481,7 @@ export const features: readonly Feature[] = [
         a: "Yes, on request. Anthropic and OpenAI models are ready today; we add other providers’ models to your workspace’s registry when you ask.",
       },
     ],
-    related: ["autonomous-engine", "traces"],
+    related: ["agents-and-tools", "test-and-runs"],
   },
 ];
 

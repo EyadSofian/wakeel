@@ -1,19 +1,5 @@
-/**
- * Original illustrations in HTML and CSS, in the visitor's language. Node previews follow the Studio's
- * own node design (category colours, icon tiles, outputs); examples are labelled illustrative.
- */
-import {
-  BookOpen,
-  Code,
-  Database,
-  GitBranch,
-  MessageCircle,
-  MessageSquare,
-  Search,
-  Sparkles,
-  Users,
-  Workflow,
-} from "lucide-react";
+/** Original illustrations in HTML and CSS, in the visitor's language; examples are labelled illustrative. */
+import { BookOpen, Code, Database, MessageCircle, Users } from "lucide-react";
 import { integration } from "../../content/integrations";
 import { useStrings } from "../../content/localized";
 import { BrandLogo } from "../integrations/BrandLogo";
@@ -21,70 +7,6 @@ import { Illustrative } from "../Sections";
 import "./home.css";
 
 const ic = { size: 16, strokeWidth: 1.75, "aria-hidden": true } as const;
-
-export function StandardNodePreview() {
-  const n = useStrings().build.nodes;
-  return (
-    <div className="mk-node" data-cat="logic" aria-hidden="true">
-      <div className="mk-node__head">
-        <span className="mk-node__tile">
-          <Workflow {...ic} />
-        </span>
-        <span>
-          <strong>{n.greeting}</strong>
-          <small>{n.greetingMeta}</small>
-        </span>
-      </div>
-      <div className="mk-node__cards">
-        <div className="mk-node__card">
-          <MessageSquare {...ic} /> {n.say}
-        </div>
-        <div className="mk-node__card">
-          <MessageCircle {...ic} /> {n.ask}
-        </div>
-        <div className="mk-node__card mk-node__card--branch">
-          <GitBranch {...ic} /> {n.condition}
-        </div>
-      </div>
-      <div className="mk-node__outs">
-        <span>yes</span>
-        <span>no</span>
-      </div>
-    </div>
-  );
-}
-
-export function AutonomousNodePreview() {
-  const n = useStrings().build.nodes;
-  return (
-    <div className="mk-node" data-cat="ai" aria-hidden="true">
-      <div className="mk-node__head">
-        <span className="mk-node__tile">
-          <Sparkles {...ic} />
-        </span>
-        <span>
-          <strong>{n.assistant}</strong>
-          <small>{n.assistantMeta}</small>
-        </span>
-      </div>
-      <p className="mk-node__instructions">{n.instructions}</p>
-      <p className="mk-node__label">{n.tools}</p>
-      <div className="mk-node__chips">
-        <span>
-          <Search {...ic} /> searchKnowledge
-        </span>
-        <span>
-          <Database {...ic} /> findOrder
-        </span>
-      </div>
-      <p className="mk-node__label">{n.exits}</p>
-      <div className="mk-node__outs">
-        <span>resolved</span>
-        <span>needs_person</span>
-      </div>
-    </div>
-  );
-}
 
 export function KnowledgeDemo() {
   const k = useStrings().knowledge;

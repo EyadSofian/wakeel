@@ -42,15 +42,15 @@ Each image was checked at full size and at its card crop: no readable text or lo
 
 ## Product screenshots
 
-The Studio's committed baselines show the pilot customer's name and a real person's name, so they are not reused. The shots project has an opt-in switch, `MARKETING_SAMPLE_NAMES=1`, that renames those in the rendered page just before the shot (off by default, so baselines are unaffected). Captured on 2026-12-01:
+Every product image is a crop of one of the Studio's own screenshot baselines (`apps/studio/tests/__baselines__/`), rendered by its screenshot harness against the mock API. The fixtures use a fictional online store (Oasis Store, `oasis.example`, `shop.example`, `helpdesk.example.com`) with generic order, shipping and returns questions; no customer, training-company or course content, and no real person (owner, 2026-12-11). Crops remove the sidebar, so the workspace switcher and the signed-in person are not shown. Saved as JPEG at quality 86.
 
-```bash
-cd apps/studio
-MARKETING_SAMPLE_NAMES=1 pnpm exec playwright test --project=shots -g "(canvas default|canvas agent|emulator trace|emulator rtl|connection-deliveries default|settings-models default|versions default)-light-1440$"
-```
+| File | Baseline | Crop (x, y, w, h at 1440 × 900) |
+|---|---|---|
+| `build-graph.jpg` | `agent-build-default-light-1440.png` (PR #242, ADR-086 Build) | 248, 0, 1192, 900 |
+| `tool-approval.jpg` | `agent-build-tool-default-light-1440.png` (PR #242) | 248, 0, 1192, 900 |
+| `test-run.jpg` | `agent-test-default-light-1440.png` (PR #242) | 248, 0, 1192, 900 |
+| `deliveries.jpg` | `connection-deliveries-default-light-1440.png` (PR #242) | 248, 0, 1192, 660 |
+| `vibe-create.jpg` | `agent-create-default-light-1440.png` (2026-12-11, p22-1) | content only |
+| `knowledge-stages.jpg` | `knowledge-sources-light.png` (2026-12-11, p22-1) | content only |
 
-Then `sips -Z 1920 -s format jpeg -s formatOptions 82` into `apps/marketing/public/product/`. The evaluations screen's fixture is nearly empty, so it is not shown.
-
-### Studio v2 screens (2026-12-11)
-
-`vibe-create.jpg`, `knowledge-stages.jpg`, `test-run.jpg` and `build-graph.jpg` are the Studio's own screenshot baselines (`apps/studio/tests/__baselines__/agent-create-default-light-1440.png`, `knowledge-sources-light.png`, `agent-test-default-light-1440.png`, `agent-build-default-light-1440.png`), cropped to the screen's content so no workspace or person name shows, and saved as JPEG at quality 86. The fixtures use a fictional online store (`oasis.example`, `shop.example`) with generic order, shipping and returns questions; no training-company or course content (owner, 2026-12-11). No customer names, logos or numbers appear (owner, 2026-12-11).
+Not used: the Runs baseline (its fixture includes a training-course question), the Add component dialog (its backdrop is blurred, which the site does not show), the RTL Build baseline (the agent screens are not translated yet), and every `canvas-*` baseline, which shows the card canvas removed by ADR-079. The canvas-era files (`canvas.jpg`, `agent.jpg`, `trace.jpg`, `models.jpg`, `rtl.jpg`, `versions.jpg`) were deleted on 2026-12-12; `models.jpg` also showed workspace model keys, which customers no longer add.

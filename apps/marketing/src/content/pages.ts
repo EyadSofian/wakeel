@@ -9,7 +9,7 @@ const en = {
     ],
     platform: [
       "Platform — Wakeelk",
-      "Studio, autonomous nodes, knowledge bases, tables, the Bridge API, handoff, traces, evaluations and models.",
+      "The Studio, specialists and tools, knowledge bases, tables, the Bridge API, handoff, test and runs, evaluations and models.",
     ],
     solutions: [
       "Solutions — Wakeelk",
@@ -40,9 +40,9 @@ const en = {
   platform: {
     kicker: "Platform",
     title: "Everything an agent needs, nothing it should not have.",
-    lead: "Wakeelk has three parts that matter: a Studio to build in, a runtime that runs turns and records them, and a Bridge API that connects your channels. It is in private preview.",
+    lead: "Wakeelk has three parts that matter: a Studio where you describe and shape an agent, a runtime that answers each message and records every step, and a Bridge API that connects your channels. It is in private preview.",
     groupLead: {
-      Build: "Design conversations and decide where a model may act.",
+      Build: "Describe the agent, then decide what it may use.",
       Know: "Give agents your documents and your structured data.",
       Connect: "Plug agents into your inbox and your systems, and hand off to people.",
       Observe: "See what happened, test before you publish, and choose models.",
@@ -121,7 +121,7 @@ const en = {
     extra: [
       [
         "Explicit tools.",
-        "A model can only call the tools listed on its node and can only leave through declared exits; the engine validates both.",
+        "An agent can only call the tools listed on it, their inputs are checked, and a tool can wait for a person to approve it before it runs.",
       ],
       [
         "User text stays out of instructions.",
@@ -232,7 +232,7 @@ const ar: PageCopy = {
     ],
     platform: [
       "المنصة — وكيلك",
-      "الاستوديو والعُقد الذاتية وقواعد المعرفة والجداول وBridge API والتسليم والتتبّع والتقييمات والنماذج.",
+      "الاستوديو والمتخصصون والأدوات وقواعد المعرفة والجداول وBridge API والتحويل إلى موظف والاختبار والتشغيلات والتقييمات والنماذج.",
     ],
     solutions: ["الحلول — وكيلك", "كيف تستخدم الفرق وكيلك في الدعم والمبيعات والتجارة والتعليم والمؤسسات والوكالات."],
     integrations: ["التكاملات — وكيلك", "اربط وكيلك بصناديق الوارد والقنوات وأنظمة العملاء والمتاجر ومزودي النماذج."],
@@ -254,11 +254,11 @@ const ar: PageCopy = {
   platform: {
     kicker: "المنصة",
     title: "كل ما يحتاجه الوكيل، ولا شيء لا يجب أن يملكه.",
-    lead: "لوكيلك ثلاثة أجزاء مهمة: استوديو للبناء، ومحرك تشغيل يشغّل الجولات ويسجّلها، وBridge API تربط قنواتك. المنصة في مرحلة معاينة خاصة.",
+    lead: "لوكيلك ثلاثة أجزاء مهمة: استوديو تصف فيه الوكيل وتشكّله، ومحرك تشغيل يجيب عن كل رسالة ويسجّل كل خطوة، وBridge API تربط قنواتك. المنصة في مرحلة معاينة خاصة.",
     groupLead: {
-      Build: "صمّم المحادثات وحدّد أين يتصرف النموذج.",
+      Build: "صِف الوكيل، ثم حدّد ما يُسمح له باستخدامه.",
       Know: "أعطِ الوكيل مستنداتك وبياناتك المنظمة.",
-      Connect: "اربط الوكيل بصندوقك وأنظمتك، وسلّم للموظفين.",
+      Connect: "اربط الوكيل بصندوقك وأنظمتك، وحوّل المحادثة إلى موظفيك.",
       Observe: "اعرف ما حدث، واختبر قبل النشر، واختر النماذج.",
     },
   },
@@ -333,7 +333,7 @@ const ar: PageCopy = {
     extra: [
       [
         "أدوات صريحة.",
-        "النموذج يستدعي فقط الأدوات المدرجة على عقدته ويخرج فقط من المخارج المعلنة، والمحرك يتحقق من الاثنين.",
+        "الوكيل لا يستدعي إلا الأدوات المدرجة عليه، ومدخلاتها مفحوصة، ويمكن أن تنتظر الأداة موافقة شخص قبل تشغيلها.",
       ],
       ["نص المستخدم خارج التعليمات.", "ما يكتبه المستخدمون والمستندات والأدوات لا يوضع أبدًا في تعليمات النظام."],
       ["الخروج للشبكة.", "طلبات كود الوكيل للإنترنت تمر عبر خدمة خروج تحجب العناوين الخاصة والداخلية."],

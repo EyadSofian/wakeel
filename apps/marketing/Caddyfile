@@ -11,6 +11,12 @@
 
 	header /site-assets/* Cache-Control "public, max-age=31536000, immutable"
 
+	# Platform pages renamed when the card canvas was removed (ADR-079): keep old links working.
+	redir /platform/autonomous-engine* /platform/agents-and-tools/ permanent
+	redir /ar/platform/autonomous-engine* /ar/platform/agents-and-tools/ permanent
+	redir /platform/traces* /platform/test-and-runs/ permanent
+	redir /ar/platform/traces* /ar/platform/test-and-runs/ permanent
+
 	handle_errors 404 {
 		@ar path /ar /ar/*
 		rewrite @ar /ar/404.html
