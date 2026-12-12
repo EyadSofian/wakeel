@@ -18,8 +18,14 @@ export function AppShell({
   inspector,
   sidebar = true,
   bar = true,
+  dock,
   children,
 }: {
+  /**
+   * A floating control kept in its own band under the scrolling content (the home's view switcher),
+   * so it never covers a card at any scroll position, width or direction.
+   */
+  dock?: ReactNode;
   /** Off while Build's canvas is full screen (ADR-089). */
   sidebar?: boolean;
   /** ADR-089's context bar; off on screens with a `DashboardHeader`. */
@@ -52,7 +58,14 @@ export function AppShell({
       {bar ? <TopBar title={title} actions={actions} /> : null}
       <div className="flex min-h-0 flex-1">
         {panel}
-        <main className="wk-screen-enter wk-scroll min-h-0 min-w-0 flex-1 overflow-auto">{children}</main>
+        {dock ? (
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+            <main className="wk-screen-enter wk-scroll min-h-0 min-w-0 flex-1 overflow-auto">{children}</main>
+            {dock}
+          </div>
+        ) : (
+          <main className="wk-screen-enter wk-scroll min-h-0 min-w-0 flex-1 overflow-auto">{children}</main>
+        )}
         {inspector}
       </div>
     </DashboardFrame>
