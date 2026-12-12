@@ -97,7 +97,7 @@ function StageCounts({ k }: { k: KnowledgeProgress }) {
       {k.stages.map((st) => (
         <li key={st.stage} data-active={st.running > 0 ? "true" : undefined}>
           <span className="truncate text-small text-secondary">{STAGE_LABEL[st.stage] ?? st.stage}</span>
-          <span className="text-title font-semibold tabular-nums text-primary">{st.done.toLocaleString("en")}</span>
+          <span className="text-heading font-semibold tabular-nums text-primary">{st.done.toLocaleString("en")}</span>
           <span className="truncate text-small tabular-nums">
             {st.failed > 0 ? (
               <bdi className="text-error">{st.failed.toLocaleString("en")} failed</bdi>
