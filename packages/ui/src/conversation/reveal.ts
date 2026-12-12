@@ -9,7 +9,7 @@ import { stream } from "../motion";
  *   after it arrived. While deltas keep coming that is the model's own speed; a burst after a pause
  *   is spread out instead of landing at once; and a short stall in the stream is covered by the
  *   text flowing a little slower rather than stopping. The first word shows on the next frame, and
- *   the rest when the stream ends follows within the same lag.
+ *   the rest when the stream ends follows within the same lag. The first piece shows at once.
  * - **Words.** Arabic appears a whole word at a time, and while streaming an unfinished Arabic word
  *   is held back: its letters take another shape when the next letter joins them, so a half word
  *   would visibly change as it completes. Latin text, and any run longer than `stream.wordMax` (a
@@ -43,6 +43,8 @@ export class TextReveal {
     if (streaming && !this.#everStreamed) {
       this.#everStreamed = true;
       this.#lastTick ??= now;
+      // The first piece shows at the very first tick: the wait for the first words is over.
+      this.#budget = 1;
     }
     if (!text.startsWith(this.text.slice(0, this.#shown))) {
       // The final text differs from the partial (the reply was revised): keep what still matches.

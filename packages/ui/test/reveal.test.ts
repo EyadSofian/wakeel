@@ -65,9 +65,12 @@ describe("TextReveal", () => {
     expect(reveal.done).toBe(true);
   });
 
-  test("the first words show on the next frame, without waiting for more", () => {
+  test("the first word shows at once, without waiting for more", () => {
     const frames = play([{ atMs: 0, text: "أهلاً بيك " }]);
-    expect(frames.find((f) => f.shown.length > 0)?.at).toBeLessThanOrEqual(FRAME);
+    expect(frames[0]?.shown).toBe("أهلاً ");
+    const reveal = new TextReveal();
+    reveal.target("Goo", 100, true);
+    expect(reveal.text.slice(0, reveal.tick(100))).toBe("G");
   });
 
   // The longest pause between visible changes, in frames. Arabic waits for each word to be complete

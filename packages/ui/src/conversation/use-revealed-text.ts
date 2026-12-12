@@ -1,5 +1,5 @@
 import { useReducedMotion } from "motion/react";
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { TextReveal } from "./reveal";
 
 /**
@@ -18,10 +18,13 @@ export function useRevealedText(text: string, streaming: boolean): string {
   const active = reveal.current !== null && !reduced;
   const [shown, setShown] = useState(0);
 
-  useEffect(() => {
+  // Before paint, so a bubble that just appeared already shows its first piece.
+  useLayoutEffect(() => {
     const r = reveal.current;
     if (!r || reduced) return;
-    r.target(text, performance.now(), streaming);
+    const now = performance.now();
+    r.target(text, now, streaming);
+    setShown(r.tick(now));
     let frame = 0;
     const loop = (now: number) => {
       setShown(r.tick(now));
