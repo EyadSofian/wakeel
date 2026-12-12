@@ -13,6 +13,8 @@ import { type Selection, specIssues } from "./model";
  */
 
 export const SAVE_DELAY_MS = 800;
+/** Undo steps kept (ADR-089). */
+export const HISTORY_LIMIT = 50;
 
 export type SaveState = "saved" | "pending" | "saving" | "invalid" | { error: string };
 
@@ -28,6 +30,10 @@ export interface AgentState {
   save: SaveState;
   /** Set when a save found a newer revision and the draft was reloaded. */
   conflict: boolean;
+  /** When the last save finished, for "Saved n min ago" (ADR-089). */
+  savedAt: number | undefined;
+  canUndo: boolean;
+  canRedo: boolean;
   selection: Selection;
   select(selection: Selection): void;
   edit(change: (current: AgentSpecInput) => AgentSpecInput): void;
@@ -37,12 +43,17 @@ export interface AgentState {
   flush(): Promise<void>;
   dismissConflict(): void;
   setPublished(versionId: string): void;
+  /** Goes back one step: an edit, an add, a removal or an Architect change (ADR-089). */
+  undo(): void;
+  redo(): void;
 }
 
 export interface AgentStoreDeps {
   save(rev: number, spec: AgentSpec): Promise<{ rev: number; spec: AgentSpec }>;
   reload(): Promise<AgentDraftView>;
   timers?: { setTimeout(fn: () => void, ms: number): unknown; clearTimeout(handle: unknown): void };
+  /** Milliseconds since the epoch; a test passes a fake clock. */
+  now?: () => number;
 }
 
 export type AgentStore = StoreApi<AgentState>;
@@ -52,8 +63,14 @@ export function createAgentStore(view: AgentDraftView, deps: AgentStoreDeps): Ag
     setTimeout: (fn: () => void, ms: number) => window.setTimeout(fn, ms),
     clearTimeout: (h: unknown) => window.clearTimeout(h as number),
   };
+  const now = deps.now ?? Date.now;
   let timer: unknown;
   let inFlight: Promise<void> | undefined;
+  // Undo history (ADR-089): drafts before the current one, and drafts undone. Edits closer together
+  // than the save delay are one step, so typing a word is not a step per letter.
+  let past: AgentSpecInput[] = [];
+  let future: AgentSpecInput[] = [];
+  let lastEditAt = Number.NEGATIVE_INFINITY;
 
   return createStore<AgentState>((set, get) => {
     async function saveNow(): Promise<void> {
@@ -72,12 +89,28 @@ export function createAgentStore(view: AgentDraftView, deps: AgentStoreDeps): Ag
         try {
           const saved = await deps.save(rev, parsed.data);
           // Edits made while saving stay pending and go out next.
-          set((s) => ({ rev: saved.rev, save: s.candidate === candidate ? "saved" : "pending" }));
+          set((s) => ({
+            rev: saved.rev,
+            save: s.candidate === candidate ? "saved" : "pending",
+            savedAt: now(),
+          }));
           if (get().save === "pending") schedule();
         } catch (error) {
           if (error instanceof ApiError && error.code === "revision_conflict") {
             const fresh = await deps.reload();
-            set({ candidate: fresh.spec, spec: fresh.spec, rev: fresh.rev, issues: [], save: "saved", conflict: true });
+            // Someone else's draft is the base now; undoing into ours would overwrite it.
+            past = [];
+            future = [];
+            set({
+              candidate: fresh.spec,
+              spec: fresh.spec,
+              rev: fresh.rev,
+              issues: [],
+              save: "saved",
+              conflict: true,
+              canUndo: false,
+              canRedo: false,
+            });
             return;
           }
           set({ save: { error: error instanceof ApiError ? error.problem.title : "The draft could not be saved" } });
@@ -93,6 +126,26 @@ export function createAgentStore(view: AgentDraftView, deps: AgentStoreDeps): Ag
       timer = timers.setTimeout(() => void saveNow(), SAVE_DELAY_MS);
     }
 
+    /** Shows `candidate` and saves it once it validates, as an edit does. */
+    function show(candidate: AgentSpecInput) {
+      const issues = specIssues(candidate);
+      const parsed = issues.length === 0 ? AgentSpec.parse(candidate) : undefined;
+      set({
+        candidate,
+        issues,
+        save: issues.length === 0 ? "pending" : "invalid",
+        ...(parsed ? { spec: parsed } : {}),
+        canUndo: past.length > 0,
+        canRedo: future.length > 0,
+      });
+      if (parsed) schedule();
+    }
+
+    function remember(previous: AgentSpecInput) {
+      past = [...past, previous].slice(-HISTORY_LIMIT);
+      future = [];
+    }
+
     return {
       botId: view.botId,
       candidate: view.spec,
@@ -102,24 +155,43 @@ export function createAgentStore(view: AgentDraftView, deps: AgentStoreDeps): Ag
       issues: [],
       save: "saved",
       conflict: false,
+      savedAt: undefined,
+      canUndo: false,
+      canRedo: false,
       selection: { kind: "agent" },
       select: (selection) => set({ selection }),
       edit(change) {
-        const candidate = change(get().candidate);
-        const issues = specIssues(candidate);
-        const parsed = issues.length === 0 ? AgentSpec.parse(candidate) : undefined;
-        set({
-          candidate,
-          issues,
-          save: issues.length === 0 ? "pending" : "invalid",
-          ...(parsed ? { spec: parsed } : {}),
-        });
-        if (parsed) schedule();
+        const previous = get().candidate;
+        const candidate = change(previous);
+        if (candidate === previous) return;
+        const at = now();
+        if (at - lastEditAt >= SAVE_DELAY_MS) remember(previous);
+        else future = [];
+        lastEditAt = at;
+        show(candidate);
       },
       replace({ rev, spec }) {
         if (timer !== undefined) timers.clearTimeout(timer);
         timer = undefined;
-        set({ candidate: spec, spec, rev, issues: [], save: "saved" });
+        remember(get().candidate);
+        lastEditAt = Number.NEGATIVE_INFINITY;
+        set({ candidate: spec, spec, rev, issues: [], save: "saved", canUndo: true, canRedo: false });
+      },
+      undo() {
+        const previous = past.at(-1);
+        if (previous === undefined) return;
+        past = past.slice(0, -1);
+        future = [...future, get().candidate];
+        lastEditAt = Number.NEGATIVE_INFINITY;
+        show(previous);
+      },
+      redo() {
+        const next = future.at(-1);
+        if (next === undefined) return;
+        future = future.slice(0, -1);
+        past = [...past, get().candidate];
+        lastEditAt = Number.NEGATIVE_INFINITY;
+        show(next);
       },
       flush: saveNow,
       dismissConflict: () => set({ conflict: false }),
