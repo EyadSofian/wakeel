@@ -1,6 +1,6 @@
 # ADR-088 — Platform-managed model keys
 
-**Status:** proposed
+**Status:** accepted (approved by Eyad in writing, 2026-12-12)
 **Date:** 2026-12-12
 **Owner decision:** Eyad, 2026-12-12: "the customer does not put in a model API key; I give them the API. They choose the model they want, and every API is ours in the background."
 **Supersedes:** the BYOK default in architecture §7 and ADR-010 §"Keys"; the "no key" gate added by PR #214 (task p18-6).

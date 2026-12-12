@@ -1,5 +1,6 @@
 import {
   AppError,
+  type ModelTier,
   PlanCapabilities,
   PlanLimits,
   type QuotaResource,
@@ -156,4 +157,18 @@ export async function effectiveCapabilities(tx: Tx, now: Date): Promise<PlanCapa
     .where(and(eq(plans.key, entitlement.planKey), eq(plans.status, "published")))
     .limit(1);
   return PlanCapabilities.parse(plan?.capabilities ?? {});
+}
+
+/**
+ * The most expensive model tier the workspace's plan includes (ADR-088 §3.3), or `null` when the
+ * effective plan is not in the catalogue (pilots, legacy): like every other limit, nothing is gated.
+ */
+export async function effectiveModelTier(tx: Tx, now: Date): Promise<ModelTier | null> {
+  const entitlement = await loadEntitlement(tx, now);
+  const [plan] = await tx
+    .select({ capabilities: plans.capabilities })
+    .from(plans)
+    .where(and(eq(plans.key, entitlement.planKey), eq(plans.status, "published")))
+    .limit(1);
+  return plan ? PlanCapabilities.parse(plan.capabilities).modelTier : null;
 }

@@ -6,6 +6,7 @@ import {
   createWorkspace,
   type Database,
   effectiveLimits,
+  effectiveModelTier,
   grantEntitlement,
   quotaStatus,
   reserveTurn,
@@ -74,6 +75,19 @@ describe("quotas", () => {
     const status = await db.withWorkspace(ws, (tx) => quotaStatus(tx, new Date()));
     expect(status).toMatchObject({ planKey: "free", enforced: false, limits: null });
     await expect(db.withWorkspace(ws, (tx) => assertWithinPlan(tx, "agents", 1, new Date()))).resolves.toBeUndefined();
+  });
+
+  test("model tiers follow the plan, and a workspace on no catalogued plan is not gated (ADR-088)", async () => {
+    const { ws: free } = await tenant();
+    expect(await db.withWorkspace(free, (tx) => effectiveModelTier(tx, new Date()))).toBeNull();
+    for (const [plan, tier] of [
+      ["starter", "standard"],
+      ["business", "advanced"],
+      ["agency", "premium"],
+    ] as const) {
+      const { ws } = await tenant(plan);
+      expect(await db.withWorkspace(ws, (tx) => effectiveModelTier(tx, new Date())), plan).toBe(tier);
+    }
   });
 
   test("Starter allows five agents and refuses the sixth, saying why", async () => {

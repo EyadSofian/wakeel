@@ -13,10 +13,11 @@ import {
   masterKeyEnv,
   oauthEnv,
   objectStoreEnv,
+  platformModelEnv,
   redisEnv,
 } from "@wakeel/config";
-import { createDatabase, s3ObjectStore } from "@wakeel/db";
-import { createLlm } from "@wakeel/llm";
+import { createDatabase, effectiveModelTier, s3ObjectStore } from "@wakeel/db";
+import { createLlm, planModels, platformCredentials, platformKeysFrom, registry } from "@wakeel/llm";
 import { recordUsage, rerankThroughEgress, workspaceCredentials } from "@wakeel/retrieval/service";
 import { countMetric, createLogger } from "@wakeel/telemetry";
 import { Queue } from "bullmq";
@@ -35,6 +36,8 @@ const config = loadConfigOrExit({
   // testWebhook signs and sends through egress (ADR-029 §4).
   ...egressClientEnv,
   ...masterKeyEnv,
+  // ADR-088: Wakeelk's own provider keys; customers never enter one.
+  ...platformModelEnv,
   // Uploads are presigned against the object store (ADR-039).
   ...objectStoreEnv,
 });
@@ -119,9 +122,26 @@ if (config) {
     secretAccessKey: config.s3SecretAccessKey.reveal(),
   });
   const syncQueue = new Queue("kb-sync", { connection: { url: redisUrl, maxRetriesPerRequest: null } });
+  // ADR-088: platform keys first; a workspace's own key only for a provider the platform does not offer.
+  const credentials = platformCredentials(
+    platformKeysFrom({
+      anthropic: config.platformAnthropicApiKey.reveal(),
+      openai: config.platformOpenaiApiKey.reveal(),
+      google: config.platformGoogleApiKey.reveal(),
+      cohere: config.platformCohereApiKey.reveal(),
+      teiBaseUrl: config.platformTeiBaseUrl,
+      teiApiKey: config.platformTeiApiKey.reveal(),
+    }),
+    workspaceCredentials(db, keyring),
+  );
+  const plan = planModels({
+    registry,
+    planTier: (workspaceId) => db.withWorkspace(workspaceId, (tx) => effectiveModelTier(tx, new Date())),
+  });
   const llm = createLlm({
     onError: (provider) => countMetric("wakeel_llm_errors_total", { provider }),
-    credentials: workspaceCredentials(db, keyring),
+    credentials,
+    plan,
     onUsage: recordUsage(db),
     rerankFetch: rerankThroughEgress({ egressUrl: config.egressUrl, egressToken: config.egressToken.reveal() }),
   });
@@ -152,6 +172,7 @@ if (config) {
       },
     },
     agents: { llm },
+    models: { offeredProviders: () => credentials.offeredProviders() },
     knowledge: {
       llm,
       enqueueSync: async (job) => {

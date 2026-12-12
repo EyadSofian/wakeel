@@ -8,7 +8,7 @@ import { costMicroUsd, type ModelEntry, type Registry, registry as shippedRegist
 
 /**
  * The model layer's client (ADR-010, task 6.1): `stream` and `embed` over the AI SDK, with the key
- * resolved per call (BYOK), retries with backoff for retryable failures, the registry's fallback
+ * resolved per call (platform keys first, ADR-088), retries with backoff for retryable failures, the registry's fallback
  * models, and one usage event per successful call. `generateObject` and `rerank` arrive with the
  * tasks that first need them (6.7, 8.6).
  */
@@ -129,14 +129,23 @@ export interface UsageEvent {
   costMicroUsd: number;
 }
 
-/** Where keys come from (BYOK): the workspace's own, else the platform's if the plan allows it. */
+/**
+ * Where keys come from (ADR-088 §3.2): Wakeelk's own key for the provider first; the workspace's own
+ * key only for a provider the platform does not offer (a self-hosted or `openai-compatible`
+ * endpoint the customer runs). Customers never need a key for a model the platform sells.
+ */
 export interface CredentialSource {
+  /** The platform's key for the provider, from deployment configuration; undefined when not offered. */
+  platformKey(provider: ModelEntry["provider"]): Promise<Omit<Credential, "source"> | string | undefined>;
   workspaceKey(
     workspaceId: string,
     provider: ModelEntry["provider"],
   ): Promise<Omit<Credential, "source"> | string | undefined>;
-  platformKey(provider: ModelEntry["provider"]): Promise<Omit<Credential, "source"> | string | undefined>;
-  platformKeysAllowed(workspaceId: string): Promise<boolean>;
+}
+
+/** Which models the workspace's plan offers (ADR-088 §3.3). */
+export interface PlanModels {
+  allowsModel(workspaceId: string, modelId: string): Promise<boolean>;
 }
 
 export interface LlmDeps {
@@ -144,6 +153,8 @@ export interface LlmDeps {
   registry?: Registry;
   models?: ModelFactory;
   credentials: CredentialSource;
+  /** Absent: every model is allowed (tests, and deployments without plans). */
+  plan?: PlanModels;
   /** Writes the usage event (usage_events); a failure is the caller's to log, not to fail the call. */
   onUsage(event: UsageEvent): Promise<void>;
   sleep?(ms: number): Promise<void>;
@@ -229,13 +240,21 @@ export function createLlm(deps: LlmDeps): LlmClient {
   };
 
   async function credential(workspaceId: string, provider: ModelEntry["provider"]): Promise<Credential> {
+    const platform = await deps.credentials.platformKey(provider);
+    if (platform) return withSource(platform, "platform");
     const own = await deps.credentials.workspaceKey(workspaceId, provider);
     if (own) return withSource(own, "workspace");
-    if (await deps.credentials.platformKeysAllowed(workspaceId)) {
-      const platform = await deps.credentials.platformKey(provider);
-      if (platform) return withSource(platform, "platform");
-    }
-    throw new AppError("model_key_missing", { provider });
+    // The operator's failure, not the customer's: the fix never asks them for a key.
+    throw new AppError("model_unavailable_platform", { provider });
+  }
+
+  /**
+   * Refuses a model above the workspace's plan before anything is sent (ADR-088 §3.3). Only the
+   * requested model is checked: the registry's fallbacks are the platform's failover.
+   */
+  async function assertInPlan(workspaceId: string, modelId: string): Promise<void> {
+    if (deps.plan && !(await deps.plan.allowsModel(workspaceId, modelId)))
+      throw new AppError("model_not_in_plan", { model: modelId });
   }
 
   /**
@@ -243,8 +262,13 @@ export function createLlm(deps: LlmDeps): LlmClient {
    * failure is retryable (429, 5xx, timeouts), waiting 500 ms, 1 s, 2 s … with ±20% jitter. A failure
    * that is not retryable (a rejected key, a bad request) stops at once.
    */
-  async function withFallback<T>(modelId: string, attempt: (model: ModelEntry) => Promise<T>): Promise<T> {
+  async function withFallback<T>(
+    workspaceId: string,
+    modelId: string,
+    attempt: (model: ModelEntry) => Promise<T>,
+  ): Promise<T> {
     const first = registry.get(modelId);
+    await assertInPlan(workspaceId, first.id);
     const chain = [first, ...first.fallback.map((id) => registry.get(id))];
     let last: unknown;
     for (const model of chain) {
@@ -289,6 +313,7 @@ export function createLlm(deps: LlmDeps): LlmClient {
   return {
     async chatModel(request) {
       const model = registry.get(request.model);
+      await assertInPlan(request.context.workspaceId, model.id);
       const cred = await credential(request.context.workspaceId, model.provider);
       return langchainChatModel(model, cred, {
         reasoning: request.reasoning,
@@ -306,6 +331,7 @@ export function createLlm(deps: LlmDeps): LlmClient {
         throw new AppError("model_not_configured");
       if (!request.query.trim() || !request.documents.length || request.documents.length > 30)
         throw new AppError("validation_failed");
+      await assertInPlan(request.context.workspaceId, model.id);
       const cred = await credential(request.context.workspaceId, model.provider);
       const tei = model.provider === "tei";
       if (tei && !cred.baseURL) throw new AppError("model_not_configured");
@@ -409,7 +435,7 @@ export function createLlm(deps: LlmDeps): LlmClient {
         wake?.();
       };
 
-      const result = withFallback(request.model, async (model) => {
+      const result = withFallback(request.context.workspaceId, request.model, async (model) => {
         const cred = await credential(request.context.workspaceId, model.provider);
         // The silent-stream watchdog: re-armed on every part, it cancels the request when it fires.
         const silence = new AbortController();
@@ -516,7 +542,7 @@ export function createLlm(deps: LlmDeps): LlmClient {
     },
 
     async readImage(request) {
-      return withFallback(request.model, async (model) => {
+      return withFallback(request.context.workspaceId, request.model, async (model) => {
         if (!model.capabilities.vision) throw new AppError("model_lacks_vision", { model: model.id });
         const cred = await credential(request.context.workspaceId, model.provider);
         const run = streamText({
@@ -551,7 +577,7 @@ export function createLlm(deps: LlmDeps): LlmClient {
     },
 
     async embed(request) {
-      return withFallback(request.model, async (model) => {
+      return withFallback(request.context.workspaceId, request.model, async (model) => {
         const cred = await credential(request.context.workspaceId, model.provider);
         const out = await embedMany({ model: models.embedding(model, cred), values: request.values, maxRetries: 0 });
         const usage: TokenUsage = {

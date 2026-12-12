@@ -37,7 +37,6 @@ describe("direct rerank adapters", () => {
             ...(provider === "tei" ? { baseURL: "https://tei.example.test" } : {}),
           }),
           platformKey: async () => undefined,
-          platformKeysAllowed: async () => false,
         },
         onUsage: async (e) => {
           events.push(e);
@@ -78,7 +77,6 @@ describe("direct rerank adapters", () => {
       credentials: {
         workspaceKey: async () => ({ apiKey: "secret-canary", baseURL: "http://127.0.0.1" }),
         platformKey: async () => undefined,
-        platformKeysAllowed: async () => false,
       },
       onUsage: async () => {},
     });
@@ -91,7 +89,6 @@ describe("direct rerank adapters", () => {
       credentials: {
         workspaceKey: async () => ({ apiKey: "secret-canary", baseURL: "https://tei.example.test" }),
         platformKey: async () => undefined,
-        platformKeysAllowed: async () => false,
       },
       onUsage: async () => {},
       rerankFetch: async () => ({ status: 200, body: [{ index: 99, score: 1 }] }),
@@ -107,7 +104,6 @@ describe("direct rerank adapters", () => {
         credentials: {
           workspaceKey: async () => ({ apiKey: "k", baseURL: "https://tei.example.test" }),
           platformKey: async () => undefined,
-          platformKeysAllowed: async () => false,
         },
         onUsage: async () => {},
         sleep: async (ms) => {

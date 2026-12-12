@@ -10,6 +10,19 @@ export const MODEL_PROVIDERS = ["anthropic", "openai", "google", "openai-compati
 export const ModelProvider = z.enum(MODEL_PROVIDERS);
 export type ModelProvider = z.infer<typeof ModelProvider>;
 
+/**
+ * Model tiers (ADR-088 §3.3). Every registry model has one, set from its price; every plan names the
+ * highest it includes. Ordered from least to most expensive.
+ */
+export const MODEL_TIERS = ["standard", "advanced", "premium"] as const;
+export const ModelTier = z.enum(MODEL_TIERS);
+export type ModelTier = z.infer<typeof ModelTier>;
+
+/** Whether a plan whose highest tier is `plan` includes a `model` tier; `null` is no plan, so no gate. */
+export function tierAllows(plan: ModelTier | null, model: ModelTier): boolean {
+  return plan === null || MODEL_TIERS.indexOf(model) <= MODEL_TIERS.indexOf(plan);
+}
+
 /** One registry model as the Studio's ModelPicker shows it. */
 export const ModelSummary = z.object({
   id: z.string(),
@@ -20,7 +33,12 @@ export const ModelSummary = z.object({
   autonomy: z.enum(["supported", "experimental", "unsupported", "untested"]),
   /** USD per million tokens, input and output; null when unpriced. */
   prices: z.object({ inputPerMTok: z.number(), outputPerMTok: z.number() }).nullable(),
-  /** The workspace has a key for this model's provider. */
+  tier: ModelTier,
+  /** The platform has a key for the provider, or the workspace has its own (ADR-088 §3.2). */
+  available: z.boolean(),
+  /** The workspace's plan includes this model's tier (ADR-088 §3.3). */
+  inPlan: z.boolean(),
+  /** @deprecated Same value as `available`; kept until nothing reads it (ADR-088 §3.3). */
   keySet: z.boolean(),
 });
 export type ModelSummary = z.infer<typeof ModelSummary>;

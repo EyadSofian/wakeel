@@ -1,50 +1,54 @@
 import type { ModelSummary } from "@wakeel/contracts";
 import { describe, expect, test } from "vitest";
-import { embeddingModelFor, hasMissingKeys, missingKeys } from "./create";
+import { embeddingModelFor, hasUnavailableModels, unavailableModels } from "./create";
 
-const model = (id: string, provider: ModelSummary["provider"], kind: ModelSummary["kind"], keySet: boolean) =>
+const model = (id: string, provider: ModelSummary["provider"], kind: ModelSummary["kind"], available: boolean) =>
   ({
     id,
     provider,
     kind,
-    keySet,
+    tier: "standard",
+    available,
+    inPlan: true,
+    keySet: available,
     contextWindow: 1000,
     capabilities: { vision: false, caching: false, structuredOutput: true },
     autonomy: "untested",
     prices: null,
   }) satisfies ModelSummary;
 
-const terra = (keySet: boolean) => model("gpt-6.1-terra", "openai", "chat", keySet);
-const embedding = (keySet: boolean) => model("text-embedding-3-large", "openai", "embedding", keySet);
+const terra = (available: boolean) => model("gpt-6.1-terra", "openai", "chat", available);
+const embedding = (available: boolean) => model("text-embedding-3-large", "openai", "embedding", available);
 
-describe("missingKeys", () => {
-  test("nothing is missing when the agent's provider and an embedding model have keys", () => {
-    const m = missingKeys([terra(true), embedding(true)], "gpt-6.1-terra", true);
+/** ADR-088: the platform provides every model; the builder is never asked for a key. */
+describe("unavailableModels", () => {
+  test("nothing blocks when the platform offers the agent's model and an embedding model", () => {
+    const m = unavailableModels([terra(true), embedding(true)], "gpt-6.1-terra", true);
     expect(m).toEqual({ embedding: false });
-    expect(hasMissingKeys(m)).toBe(false);
+    expect(hasUnavailableModels(m)).toBe(false);
   });
 
-  test("a workspace with no keys at all is stopped before anything is created", () => {
-    const m = missingKeys([terra(false), embedding(false)], "gpt-6.1-terra", true);
-    expect(m).toEqual({ chat: "openai", embedding: true });
-    expect(hasMissingKeys(m)).toBe(true);
+  test("when the platform cannot serve the models, nothing is created", () => {
+    const m = unavailableModels([terra(false), embedding(false)], "gpt-6.1-terra", true);
+    expect(m).toEqual({ chat: "gpt-6.1-terra", embedding: true });
+    expect(hasUnavailableModels(m)).toBe(true);
   });
 
-  test("the embedding key matters only when there are files", () => {
-    expect(missingKeys([terra(true), embedding(false)], "gpt-6.1-terra", false)).toEqual({ embedding: false });
-    expect(missingKeys([terra(true), embedding(false)], "gpt-6.1-terra", true)).toEqual({ embedding: true });
+  test("the embedding model matters only when there are sources to read", () => {
+    expect(unavailableModels([terra(true), embedding(false)], "gpt-6.1-terra", false)).toEqual({ embedding: false });
+    expect(unavailableModels([terra(true), embedding(false)], "gpt-6.1-terra", true)).toEqual({ embedding: true });
   });
 
-  test("the workspace's own default model decides which provider needs a key", () => {
+  test("the workspace's own default model is the one checked", () => {
     const claude = model("claude-sonnet-5-5", "anthropic", "chat", false);
-    expect(missingKeys([terra(true), claude, embedding(true)], "claude-sonnet-5-5", false)).toEqual({
-      chat: "anthropic",
+    expect(unavailableModels([terra(true), claude, embedding(true)], "claude-sonnet-5-5", false)).toEqual({
+      chat: "claude-sonnet-5-5",
       embedding: false,
     });
   });
 });
 
-test("embeddingModelFor prefers text-embedding-3-large among the models with a key", () => {
+test("embeddingModelFor prefers text-embedding-3-large among the available models", () => {
   const small = model("text-embedding-3-small", "openai", "embedding", true);
   expect(embeddingModelFor([small, embedding(true)])).toBe("openai:text-embedding-3-large");
   expect(embeddingModelFor([small, embedding(false)])).toBe("openai:text-embedding-3-small");

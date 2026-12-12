@@ -19,7 +19,7 @@ import { fileRoutes } from "./routes/files";
 import { invitationRoutes } from "./routes/invitations";
 import { type KnowledgeDeps, knowledgeRoutes } from "./routes/knowledge";
 import { memberRoutes } from "./routes/members";
-import { modelRoutes } from "./routes/models";
+import { type ModelDeps as ModelRouteDeps, modelRoutes } from "./routes/models";
 import { portableRoutes } from "./routes/portable";
 import { tableRowRoutes } from "./routes/table-rows";
 import { tableRoutes } from "./routes/tables";
@@ -59,6 +59,8 @@ export interface AppOptions {
   /** Per-check limit for /health/ready. */
   readinessTimeoutMs?: number;
   knowledge?: KnowledgeDeps;
+  /** Which providers the platform has keys for (ADR-088); names only, never a key. */
+  models?: ModelRouteDeps["platform"];
   /** Studio v2 agents (ADR-079): the model layer the Architect drafts with. */
   agents?: { llm: AgentRoutesDeps["llm"] };
   evals?: EvalRoutesDeps;
@@ -173,7 +175,11 @@ export function buildApp(options: AppOptions) {
     void app.register(conversationHistoryRoutes, deps);
     void app.register(tableRoutes, deps);
     void app.register(tableRowRoutes, deps);
-    void app.register(modelRoutes, { studio: deps, keyring: deps.keyring });
+    void app.register(modelRoutes, {
+      studio: deps,
+      keyring: deps.keyring,
+      ...(options.models ? { platform: options.models } : {}),
+    });
   }
 
   // The Studio emulator runs the Bridge inbound path for the builder's session (ADR-025), and the

@@ -406,6 +406,9 @@ async function mockAgents(page: Page, state: MockState, opts: { invalid?: boolea
             capabilities: { vision: true, caching: true, structuredOutput: true },
             autonomy: "supported",
             prices: null,
+            tier: "standard",
+            available: true,
+            inPlan: true,
             keySet: true,
           },
           {
@@ -416,6 +419,9 @@ async function mockAgents(page: Page, state: MockState, opts: { invalid?: boolea
             capabilities: { vision: true, caching: true, structuredOutput: true },
             autonomy: "supported",
             prices: null,
+            tier: "standard",
+            available: true,
+            inPlan: true,
             keySet: true,
           },
           {
@@ -426,6 +432,9 @@ async function mockAgents(page: Page, state: MockState, opts: { invalid?: boolea
             capabilities: { vision: false, caching: false, structuredOutput: false },
             autonomy: "unsupported",
             prices: null,
+            tier: "standard",
+            available: true,
+            inPlan: true,
             keySet: true,
           },
         ],
@@ -494,9 +503,10 @@ const SHOTS: Shot[] = [
     },
   },
   {
-    // A workspace without model keys is told before anything is created (Create stays disabled).
-    // The shared mock's workspace default is claude-sonnet-5-5, so that is the model without a key.
-    screen: "agent-create-no-keys",
+    // When the platform cannot serve the models, Create says so before anything is created and
+    // stays disabled (ADR-088): an operator problem, never a key for the builder to add. The shared
+    // mock's workspace default is claude-sonnet-5-5, so that is the model that is down.
+    screen: "agent-create-models-down",
     route: `/w/${WS}/new-agent`,
     states: ["default"],
     prepare: async (page) => {
@@ -511,6 +521,9 @@ const SHOTS: Shot[] = [
               capabilities: { vision: true, caching: true, structuredOutput: true },
               autonomy: "supported",
               prices: null,
+              tier: "standard",
+              available: false,
+              inPlan: true,
               keySet: false,
             },
             {
@@ -521,13 +534,16 @@ const SHOTS: Shot[] = [
               capabilities: { vision: false, caching: false, structuredOutput: false },
               autonomy: "unsupported",
               prices: null,
+              tier: "standard",
+              available: false,
+              inPlan: true,
               keySet: false,
             },
           ],
         }),
       );
       await page.reload();
-      await expect(page.getByText("Add a model key first")).toBeVisible();
+      await expect(page.getByText("Models are not available right now")).toBeVisible();
     },
   },
   {

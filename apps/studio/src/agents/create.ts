@@ -82,30 +82,38 @@ export function knowledgeProgress(sources: readonly KnowledgeSourceSummary[]): K
   };
 }
 
-/** The embedding model new knowledge bases use: one the workspace has a key for. */
+/** The embedding model new knowledge bases use: one the platform (or the workspace) can serve. */
 export function embeddingModelFor(models: readonly ModelSummary[]): string | undefined {
-  const usable = models.filter((m) => m.kind === "embedding" && m.keySet);
+  const usable = models.filter((m) => m.kind === "embedding" && m.available);
   const pick = usable.find((m) => m.id === "text-embedding-3-large") ?? usable[0];
   return pick ? `${pick.provider}:${pick.id}` : undefined;
 }
 
-/** What the workspace still needs before Create can finish: a key for the agent's model, and an embedding key when there are files. */
-export interface MissingKeys {
-  /** The provider of the model new agents use, when the workspace has no key for it. */
+/**
+ * Models Create needs that cannot be served right now (ADR-088). The platform provides every model,
+ * so this is an operator problem, never a key the builder must add; Create waits rather than leave a
+ * half-made agent behind.
+ */
+export interface UnavailableModels {
+  /** The agent's model, when it cannot be served. */
   chat?: string;
-  /** True when files were given and no embedding model has a key. */
+  /** True when there are sources to read and no embedding model can be served. */
   embedding: boolean;
 }
 
-export function missingKeys(models: readonly ModelSummary[], agentModel: string, withFiles: boolean): MissingKeys {
+export function unavailableModels(
+  models: readonly ModelSummary[],
+  agentModel: string,
+  withSources: boolean,
+): UnavailableModels {
   const chat = models.find((m) => m.id === agentModel);
   return {
-    ...(chat && !chat.keySet ? { chat: chat.provider } : {}),
-    embedding: withFiles && embeddingModelFor(models) === undefined,
+    ...(chat && !chat.available ? { chat: chat.id } : {}),
+    embedding: withSources && embeddingModelFor(models) === undefined,
   };
 }
 
-export const hasMissingKeys = (m: MissingKeys): boolean => m.chat !== undefined || m.embedding;
+export const hasUnavailableModels = (m: UnavailableModels): boolean => m.chat !== undefined || m.embedding;
 
 export class CreateFailed extends Error {
   constructor(

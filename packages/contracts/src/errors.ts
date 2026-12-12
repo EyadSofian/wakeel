@@ -267,6 +267,18 @@ export const ERRORS = {
     title: "No key is set for {provider}",
     fix: "Add a {provider} key in Settings → Models, or choose a model from a provider that has one.",
   },
+  // ADR-088: a model the platform sells but has no key configured for. The operator's failure.
+  model_unavailable_platform: {
+    status: 503,
+    title: "Models from {provider} are not available right now",
+    fix: "Choose a model from another provider, or contact support if this continues.",
+  },
+  // ADR-088 §3.3: the workspace's plan does not include this model.
+  model_not_in_plan: {
+    status: 403,
+    title: "{model} is not included in your plan",
+    fix: "Choose a model your plan includes, or upgrade the plan to use this one.",
+  },
   // ADR-040: the OCR tier sends page images; the configured model must read images.
   model_lacks_vision: {
     status: 422,
@@ -514,5 +526,6 @@ export const FIELD_ERRORS = {
   mixedEmbeddingModels: "Choose knowledge bases that use the same embedding model, or search them separately.",
   providerAddressRequired: "Enter the HTTPS address of this provider's server.",
   unknownModel: "{model} is not available. Choose a model from the list.",
+  modelNotInPlan: "{model} is not included in your plan. Choose another model or upgrade the plan.",
   wrongModelKind: "{model} cannot be used here. Choose a {kind} model.",
 } as const;

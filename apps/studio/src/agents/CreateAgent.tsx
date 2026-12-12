@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { DEFAULT_AGENT_MODEL } from "@wakeel/contracts";
 import { Banner, Button } from "@wakeel/ui";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { useModels } from "../api/models";
 import { useWorkspace } from "../api/queries";
 import { AppShell } from "../shell/AppShell";
@@ -13,10 +13,10 @@ import {
   type CreateProgress,
   createAgentFrom,
   DEFAULT_PURPOSE,
-  hasMissingKeys,
+  hasUnavailableModels,
   type KnowledgeProgress,
-  missingKeys,
   normaliseWebsite,
+  unavailableModels,
 } from "./create";
 import { KnowledgeDrop, MAX_FILES } from "./KnowledgeDrop";
 import { stepsFor, VibeBuild } from "./VibeBuild";
@@ -27,8 +27,6 @@ import { stepsFor, VibeBuild } from "./VibeBuild";
  * line is a real step with real numbers (pages found and read, files read), and the agent opens in
  * the test chat when it is written. Nothing here needs to know what an agent is.
  */
-
-const PROVIDER_NAMES: Record<string, string> = { openai: "OpenAI", anthropic: "Anthropic", google: "Google" };
 
 /** One-tap purposes; each adds its sentence to "What should it do?". */
 const PURPOSES = [
@@ -61,18 +59,11 @@ export function CreateAgent({ workspaceId, initialDescription }: { workspaceId: 
   const working = progress !== undefined && failure === undefined;
   const agentModel =
     (workspace.data?.settings as { defaultModel?: string } | undefined)?.defaultModel ?? DEFAULT_AGENT_MODEL;
-  // Checked before anything is created, so a missing key never leaves a half-made agent behind.
-  const missing = missingKeys(models.data ?? [], agentModel, hasSources);
-  const blocked = models.isPending || hasMissingKeys(missing);
-  const waitingForKey = !models.isPending && hasMissingKeys(missing);
-  const refetchModels = models.refetch;
-  // Model settings open in another tab; coming back must show the key just added.
-  useEffect(() => {
-    if (!waitingForKey) return;
-    const onFocus = () => void refetchModels();
-    window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
-  }, [waitingForKey, refetchModels]);
+  // The platform provides every model (ADR-088). Checked before anything is created, so a model the
+  // platform cannot serve right now never leaves a half-made agent behind.
+  const unavailable = unavailableModels(models.data ?? [], agentModel, hasSources);
+  const blocked = models.isPending || hasUnavailableModels(unavailable);
+  const modelsDown = !models.isPending && hasUnavailableModels(unavailable);
 
   const addFiles = (list: File[]) => setFiles((current) => [...current, ...list].slice(0, MAX_FILES));
   const addPurpose = (text: string) =>
@@ -141,25 +132,17 @@ export function CreateAgent({ workspaceId, initialDescription }: { workspaceId: 
             </p>
           </div>
 
-          {waitingForKey ? (
-            <Banner tone="warning" title="Add a model key first">
+          {modelsDown ? (
+            <Banner tone="warning" title="Models are not available right now">
               <span className="flex flex-col gap-3">
                 <span>
-                  {missing.chat
-                    ? `The agent writes its replies with ${PROVIDER_NAMES[missing.chat] ?? missing.chat}, and this workspace has no key for it. `
-                    : ""}
-                  {missing.embedding ? "Reading your website and files needs an embedding key, such as OpenAI. " : ""}
-                  Add the key in Models, then come back: what you entered here stays.
+                  {unavailable.chat ? `${unavailable.chat} cannot answer at the moment. ` : ""}
+                  {unavailable.embedding ? "Reading websites and files is paused for the moment. " : ""}
+                  What you entered here stays. Try again in a few minutes, or contact support if this continues.
                 </span>
                 <span>
-                  <Button
-                    type="button"
-                    size="compact"
-                    onClick={() =>
-                      window.open(`/w/${encodeURIComponent(workspaceId)}/settings/models`, "_blank", "noopener")
-                    }
-                  >
-                    Open Models
+                  <Button type="button" size="compact" onClick={() => void models.refetch()}>
+                    Try again
                   </Button>
                 </span>
               </span>

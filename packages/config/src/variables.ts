@@ -233,6 +233,49 @@ export const oauthEnv = defineEnv({
   },
 });
 
+/**
+ * Platform-managed model keys (ADR-088 §3.1). Wakeelk pays the providers; customers never enter a
+ * key. A provider with no variable here offers no models, and the Studio says so. Never logged,
+ * returned or traced (CLAUDE.md §9). Read by the api (Architect, Settings → Models) and the worker.
+ */
+export const platformModelEnv = defineEnv({
+  platformAnthropicApiKey: {
+    env: "PLATFORM_ANTHROPIC_API_KEY",
+    schema: z.string().min(1).optional(),
+    description: "Wakeelk's Anthropic API key: every Claude model call uses it.",
+    secret: true,
+  },
+  platformOpenaiApiKey: {
+    env: "PLATFORM_OPENAI_API_KEY",
+    schema: z.string().min(1).optional(),
+    description: "Wakeelk's OpenAI API key: GPT models and the default embedding model use it.",
+    secret: true,
+  },
+  platformGoogleApiKey: {
+    env: "PLATFORM_GOOGLE_API_KEY",
+    schema: z.string().min(1).optional(),
+    description: "Wakeelk's Google AI API key, for Gemini models when the registry offers them.",
+    secret: true,
+  },
+  platformCohereApiKey: {
+    env: "PLATFORM_COHERE_API_KEY",
+    schema: z.string().min(1).optional(),
+    description: "Wakeelk's Cohere API key, for a Cohere reranker when the registry offers one.",
+    secret: true,
+  },
+  platformTeiBaseUrl: {
+    env: "PLATFORM_TEI_BASE_URL",
+    schema: z.url({ protocol: /^https?$/ }).optional(),
+    description: "Address of the platform's text-embeddings-inference reranker. Without it, searches skip reranking.",
+  },
+  platformTeiApiKey: {
+    env: "PLATFORM_TEI_API_KEY",
+    schema: z.string().min(1).optional(),
+    description: "Bearer token for the platform reranker, if it requires one.",
+    secret: true,
+  },
+});
+
 /** Queues from architecture §11. */
 export const QUEUE_NAMES = ["turn", "webhook", "kb-ingest", "kb-sync", "eval", "maintenance"] as const;
 export type QueueName = (typeof QUEUE_NAMES)[number];

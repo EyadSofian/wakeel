@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { ModelKeyStatus, type ModelSummary } from "@wakeel/contracts";
+import { grantEntitlement } from "@wakeel/db";
 import { superuserQuery } from "@wakeel/db/testing";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { type Browser, type Stack, signUp, startStack } from "./stack";
@@ -12,7 +13,8 @@ let stack: Stack;
 const KEY = `sk-ant-test-${randomBytes(12).toString("hex")}`;
 
 beforeAll(async () => {
-  stack = await startStack();
+  // The platform offers OpenAI here and not Anthropic, so both routes of ADR-088 §3.2 are covered.
+  stack = await startStack({ platformProviders: ["openai"] });
 });
 afterAll(async () => {
   await stack?.stop();
@@ -91,6 +93,70 @@ describe("model keys", () => {
     const stranger = await signUp(stack.app);
     expect((await stranger.get(`${ws}/model-keys`)).statusCode).toBe(404);
     expect((await stranger.send("PUT", `${ws}/model-keys/anthropic`, { apiKey: KEY })).statusCode).toBe(404);
+  });
+});
+
+describe("platform-managed models (ADR-088)", () => {
+  async function onPlan(owner: Browser, plan: "starter" | "business" | "agency") {
+    const ws = await workspace(owner);
+    const userId = (await owner.get("/v1/auth/session")).json().user.id as string;
+    await stack.db.withWorkspace(ws.split("/").at(-1) ?? "", (tx) =>
+      grantEntitlement(tx, { planKey: plan, planVersion: 1, reason: "models test", grantedBy: userId }),
+    );
+    return ws;
+  }
+
+  test("a provider the platform offers is available with no key; one it does not offer needs the workspace's own", async () => {
+    const owner = await signUp(stack.app);
+    const ws = await workspace(owner);
+    const models = (await owner.get(`${ws}/models`)).json().data as ModelSummary[];
+    expect(models.find((m) => m.id === "gpt-6.1-terra")).toMatchObject({ available: true, keySet: true });
+    expect(models.find((m) => m.id === "text-embedding-3-large")).toMatchObject({ available: true });
+    expect(models.find((m) => m.id === "claude-haiku-5-5")).toMatchObject({ available: false, keySet: false });
+    // No plan in the catalogue: nothing is gated.
+    expect(models.every((m) => m.inPlan)).toBe(true);
+  });
+
+  test("Starter includes standard models only, and says which are outside the plan", async () => {
+    const owner = await signUp(stack.app);
+    const ws = await onPlan(owner, "starter");
+    const models = (await owner.get(`${ws}/models`)).json().data as ModelSummary[];
+    const inPlan = Object.fromEntries(models.map((m) => [m.id, m.inPlan]));
+    expect(inPlan).toMatchObject({
+      "gpt-6.1-terra": true,
+      "gpt-6.1-sol": false,
+      "claude-opus-5-5": false,
+      "text-embedding-3-large": true,
+    });
+    expect(models.find((m) => m.id === "gpt-6.1-sol")).toMatchObject({ tier: "advanced" });
+  });
+
+  test("a default above the plan is refused with the reason, and one inside it is saved", async () => {
+    const owner = await signUp(stack.app);
+    const ws = await onPlan(owner, "starter");
+    const refused = await owner.send("PUT", `${ws}/model-defaults`, {
+      defaultModel: "gpt-6.1-sol",
+      utilityModel: null,
+    });
+    expect(refused.json()).toMatchObject({
+      code: "validation_failed",
+      errors: [{ path: "defaultModel", code: "model_not_in_plan" }],
+    });
+    const saved = await owner.send("PUT", `${ws}/model-defaults`, {
+      defaultModel: "gpt-6.1-terra",
+      utilityModel: null,
+    });
+    expect(saved.statusCode, saved.body).toBe(200);
+  });
+
+  test("Agency includes premium models", async () => {
+    const owner = await signUp(stack.app);
+    const ws = await onPlan(owner, "agency");
+    const saved = await owner.send("PUT", `${ws}/model-defaults`, {
+      defaultModel: "claude-opus-5-5",
+      utilityModel: null,
+    });
+    expect(saved.statusCode, saved.body).toBe(200);
   });
 });
 

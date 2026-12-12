@@ -6,6 +6,7 @@
       "provider": "anthropic",
       "providerModel": "claude-opus-5-5",
       "kind": "chat",
+      "tier": "premium",
       "contextWindow": 1000000,
       "maxOutput": 128000,
       "capabilities": {
@@ -28,6 +29,7 @@
       "provider": "anthropic",
       "providerModel": "claude-sonnet-5-5",
       "kind": "chat",
+      "tier": "advanced",
       "contextWindow": 1000000,
       "maxOutput": 128000,
       "capabilities": {
@@ -50,6 +52,7 @@
       "provider": "anthropic",
       "providerModel": "claude-haiku-5-5",
       "kind": "chat",
+      "tier": "standard",
       "contextWindow": 1000000,
       "maxOutput": 128000,
       "capabilities": {
@@ -76,6 +79,7 @@
       "provider": "openai",
       "providerModel": "gpt-6.1-sol",
       "kind": "chat",
+      "tier": "advanced",
       "contextWindow": 1050000,
       "maxOutput": 128000,
       "capabilities": {
@@ -105,6 +109,7 @@
       "provider": "openai",
       "providerModel": "gpt-6.1-terra",
       "kind": "chat",
+      "tier": "standard",
       "contextWindow": 1050000,
       "maxOutput": 128000,
       "capabilities": {
@@ -128,6 +133,7 @@
       "provider": "openai",
       "providerModel": "gpt-6-luna",
       "kind": "chat",
+      "tier": "standard",
       "contextWindow": 1050000,
       "maxOutput": 128000,
       "capabilities": {
@@ -157,6 +163,7 @@
       "provider": "openai",
       "providerModel": "gpt-4.1",
       "kind": "chat",
+      "tier": "advanced",
       "contextWindow": 1047576,
       "maxOutput": 32768,
       "capabilities": {
@@ -177,6 +184,7 @@
       "provider": "openai",
       "providerModel": "gpt-4.1-mini",
       "kind": "chat",
+      "tier": "standard",
       "contextWindow": 1047576,
       "maxOutput": 32768,
       "capabilities": {
@@ -206,6 +214,7 @@
       "provider": "openai",
       "providerModel": "text-embedding-3-large",
       "kind": "embedding",
+      "tier": "standard",
       "contextWindow": 8192,
       "prices": {
         "inputPerMTok": 0.13,
@@ -226,6 +235,7 @@
       "provider": "tei",
       "providerModel": "BAAI/bge-reranker-v2-m3",
       "kind": "rerank",
+      "tier": "standard",
       "contextWindow": 8192,
       "prices": null
     }

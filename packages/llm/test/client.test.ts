@@ -57,7 +57,11 @@ const unauthorized = () =>
 
 function setup(
   behaviour: Record<string, () => unknown>,
-  keys: { workspace?: string; platform?: string; allowed?: boolean } = {},
+  keys: {
+    workspace?: string;
+    platform?: string | null;
+    allowed?: (workspaceId: string, model: string) => boolean;
+  } = {},
 ) {
   const events: UsageEvent[] = [];
   const sleeps: number[] = [];
@@ -90,9 +94,11 @@ function setup(
     models: factory,
     credentials: {
       workspaceKey: async () => keys.workspace,
-      platformKey: async () => keys.platform ?? "platform-key",
-      platformKeysAllowed: async () => keys.allowed ?? true,
+      platformKey: async () => (keys.platform === null ? undefined : (keys.platform ?? "platform-key")),
     },
+    ...(keys.allowed
+      ? { plan: { allowsModel: async (ws: string, model: string) => keys.allowed?.(ws, model) ?? true } }
+      : {}),
     onUsage: async (e) => {
       events.push(e);
     },
@@ -237,18 +243,61 @@ describe("stream", () => {
   });
 });
 
-describe("credentials (BYOK)", () => {
-  test("the workspace's own key wins over the platform's", async () => {
+describe("credentials (ADR-088: platform-managed keys)", () => {
+  test("the platform's key is used even when the workspace stored its own", async () => {
     const s = setup({}, { workspace: "ws-key" });
+    await s.llm.stream(request).result;
+    expect(s.calls[0]?.credential).toEqual({ apiKey: "platform-key", source: "platform" });
+    expect(s.events[0]?.keySource).toBe("platform");
+  });
+
+  test("a provider the platform does not offer uses the workspace's own key", async () => {
+    const s = setup({}, { workspace: "ws-key", platform: null });
     await s.llm.stream(request).result;
     expect(s.calls[0]?.credential).toEqual({ apiKey: "ws-key", source: "workspace" });
     expect(s.events[0]?.keySource).toBe("workspace");
   });
 
-  test("without a workspace key and with platform keys not allowed by the plan, the call fails with model_key_missing", async () => {
-    const s = setup({}, { allowed: false });
-    await expect(s.llm.stream(request).result).rejects.toMatchObject({ code: "model_key_missing" });
+  test("with no platform key and no workspace key, the call fails as the platform's problem, never asking for a key", async () => {
+    const s = setup({}, { platform: null });
+    await expect(s.llm.stream(request).result).rejects.toMatchObject({ code: "model_unavailable_platform" });
     expect(s.calls).toEqual([]);
+  });
+});
+
+describe("plan gating (ADR-088 §3.3)", () => {
+  test("a model above the workspace's plan is refused before any provider call", async () => {
+    const s = setup({}, { allowed: (_ws, model) => model !== "main" });
+    await expect(s.llm.stream(request).result).rejects.toMatchObject({ code: "model_not_in_plan" });
+    expect(s.calls).toEqual([]);
+    expect(s.events).toEqual([]);
+  });
+
+  test("the plan is asked about the requested model for this workspace", async () => {
+    const asked: string[] = [];
+    const s = setup(
+      {},
+      {
+        allowed: (ws, model) => {
+          asked.push(`${ws}/${model}`);
+          return true;
+        },
+      },
+    );
+    await s.llm.stream(request).result;
+    expect(asked).toEqual([`${request.context.workspaceId}/main`]);
+  });
+
+  test("the registry's fallbacks are the platform's failover and are not gated", async () => {
+    const s = setup(
+      { main: rateLimited, backup: () => streamOf(["ok"]) },
+      { allowed: (_ws, model) => model === "main" },
+    );
+    const handle = s.llm.stream(request);
+    for await (const _ of handle.textStream) {
+      // drain
+    }
+    expect((await handle.result).model).toBe("backup");
   });
 });
 
@@ -314,7 +363,6 @@ describe("readImage (ADR-040, the OCR tier)", () => {
       credentials: {
         workspaceKey: async () => "k",
         platformKey: async () => "p",
-        platformKeysAllowed: async () => true,
       },
       onUsage: async (e) => void events.push(e),
       sleep: async () => {},

@@ -1,22 +1,22 @@
-import type { ModelKeyStatus, ModelProvider } from "@wakeel/contracts";
-import { Badge, Button, Dialog, EmptyState, Field, Input, Skeleton, Table, Td, THead, Th, Tr } from "@wakeel/ui";
-import { type FormEvent, useEffect, useState } from "react";
+import type { ModelSummary } from "@wakeel/contracts";
+import { Badge, Button, EmptyState, Field, Skeleton, Table, Td, THead, Th, Tr } from "@wakeel/ui";
+import { useEffect, useState } from "react";
 import { fieldErrors } from "../../../api/client";
-import { useDeleteModelKey, useModelDefaults, useModelKeys, useModels, usePutModelKey } from "../../../api/models";
+import { useModelDefaults, useModels } from "../../../api/models";
 import { useWorkspace } from "../../../api/queries";
 import { ProblemBanner } from "../../../shell/ProblemBanner";
 import { SettingsLayout } from "../../workspace/SettingsLayout";
-import { ModelPicker, PROVIDER_LABELS } from "./ModelPicker";
+import { ModelPicker, PROVIDER_LABELS, TIER_PLANS, unavailableReason } from "./ModelPicker";
 
-const date = new Intl.DateTimeFormat("en", { dateStyle: "medium" });
+const contextFormat = new Intl.NumberFormat("en", { notation: "compact" });
 
 /**
- * Settings → Models (task 6.2, design system §5.13): the provider keys this workspace brings, which
- * are write-only, and the default and utility models. Owners and admins manage keys.
+ * Settings → Models (task 6.2, ADR-088). Wakeelk provides every model and pays the provider, so
+ * there are no keys here: the workspace sees which models its plan includes and picks its defaults.
+ * Everyone can see the list; owners and admins change the defaults.
  */
 export function ModelsSettings({ workspaceId }: { workspaceId: string }) {
   const workspace = useWorkspace(workspaceId);
-  const canKeys = workspace.data?.permissions.includes("secret.read") ?? false;
   const canDefaults = workspace.data?.permissions.includes("workspace.update") ?? false;
   return (
     <SettingsLayout workspaceId={workspaceId} tab="models">
@@ -25,15 +25,10 @@ export function ModelsSettings({ workspaceId }: { workspaceId: string }) {
           <div>
             <ProblemBanner error={workspace.error} />
           </div>
-        ) : workspace.data && !canKeys ? (
-          <EmptyState
-            title="Only owners and admins manage models"
-            detail="Ask one of them to add a provider key or change the defaults."
-          />
         ) : (
           <>
-            <ProviderKeys workspaceId={workspaceId} enabled={canKeys} />
             <Defaults workspaceId={workspaceId} canEdit={canDefaults} />
+            <Included workspaceId={workspaceId} />
           </>
         )}
       </div>
@@ -53,225 +48,74 @@ function Section({ title, description, children }: { title: string; description:
   );
 }
 
-function ProviderKeys({ workspaceId, enabled }: { workspaceId: string; enabled: boolean }) {
-  const keys = useModelKeys(workspaceId, enabled);
-  const remove = useDeleteModelKey(workspaceId);
-  const [editing, setEditing] = useState<ModelProvider>();
-  const [removing, setRemoving] = useState<ModelProvider>();
+/** The chat models, most capable last, with whether the plan includes each and which plan does. */
+function Included({ workspaceId }: { workspaceId: string }) {
+  const models = useModels(workspaceId);
+  const chat = (models.data ?? []).filter((m) => m.kind === "chat");
   return (
     <Section
-      title="Provider keys"
-      description="Your own keys for each model provider. They are stored encrypted and never shown again; only their last four characters are."
+      title="Models"
+      description="Wakeelk provides every model and pays the provider. There are no keys to add: your plan decides which models your agents can use. Knowledge search is included on every plan."
     >
-      {keys.isError ? (
-        <ProblemBanner error={keys.error} />
+      {models.isError ? (
+        <ProblemBanner error={models.error} />
+      ) : !models.isPending && chat.length === 0 ? (
+        <EmptyState
+          title="No models are listed yet"
+          detail="This usually clears in a few minutes. Contact support if it does not."
+        />
       ) : (
-        <Table label="Provider keys">
+        <Table label="Models">
           <THead>
             <tr>
+              <Th>Model</Th>
               <Th>Provider</Th>
-              <Th>Key</Th>
-              <Th>Updated</Th>
-              <Th>
-                <span className="sr-only">Actions</span>
-              </Th>
+              <Th>Context</Th>
+              <Th>Included on</Th>
+              <Th>Status</Th>
             </tr>
           </THead>
           <tbody>
-            {keys.isPending
-              ? [0, 1, 2, 3, 4, 5].map((i) => (
+            {models.isPending
+              ? [0, 1, 2, 3, 4].map((i) => (
                   <Tr key={i} aria-hidden="true">
-                    {[0, 1, 2, 3].map((c) => (
+                    {[0, 1, 2, 3, 4].map((c) => (
                       <Td key={c}>
                         <Skeleton className="h-3 w-12" />
                       </Td>
                     ))}
                   </Tr>
                 ))
-              : (keys.data ?? []).map((k) => (
-                  <KeyRow
-                    key={k.provider}
-                    status={k}
-                    onSet={() => setEditing(k.provider)}
-                    onRemove={() => setRemoving(k.provider)}
-                    removing={remove.isPending}
-                  />
-                ))}
+              : chat.map((m) => <ModelRow key={m.id} model={m} />)}
           </tbody>
         </Table>
       )}
-      <Dialog
-        open={removing !== undefined}
-        onOpenChange={(o) => {
-          if (!o) {
-            remove.reset();
-            setRemoving(undefined);
-          }
-        }}
-        title={removing ? `Remove the ${PROVIDER_LABELS[removing]} key?` : ""}
-        description="Bots that use this provider stop working until a key is added again. This cannot be undone."
-        footer={
-          <>
-            <Button size="large" onClick={() => setRemoving(undefined)}>
-              Cancel
-            </Button>
-            <Button
-              variant="danger"
-              size="large"
-              disabled={remove.isPending}
-              onClick={() => removing && remove.mutate(removing, { onSuccess: () => setRemoving(undefined) })}
-            >
-              Remove key
-            </Button>
-          </>
-        }
-      >
-        {remove.isError ? <ProblemBanner error={remove.error} /> : <span className="sr-only">Confirm removing</span>}
-      </Dialog>
-      <KeyDialog workspaceId={workspaceId} provider={editing} onClose={() => setEditing(undefined)} />
     </Section>
   );
 }
 
-function KeyRow({
-  status: k,
-  onSet,
-  onRemove,
-  removing,
-}: {
-  status: ModelKeyStatus;
-  onSet: () => void;
-  onRemove: () => void;
-  removing: boolean;
-}) {
+function ModelRow({ model: m }: { model: ModelSummary }) {
+  const reason = unavailableReason(m);
   return (
     <Tr>
-      <Td className="font-medium">{PROVIDER_LABELS[k.provider]}</Td>
       <Td>
-        {k.set ? (
-          <span className="flex items-center gap-3">
-            <code dir="ltr" className="font-mono text-code-small text-secondary">
-              …{k.last4}
-            </code>
-            {k.baseUrl ? (
-              <span dir="ltr" className="truncate text-small text-tertiary">
-                {k.baseUrl}
-              </span>
-            ) : null}
-          </span>
+        <code dir="ltr" className="font-mono text-code-small text-primary">
+          {m.id}
+        </code>
+      </Td>
+      <Td className="text-secondary">{PROVIDER_LABELS[m.provider]}</Td>
+      <Td className="text-secondary">{contextFormat.format(m.contextWindow)} tokens</Td>
+      <Td className="text-secondary">{TIER_PLANS[m.tier]}</Td>
+      <Td>
+        {reason === undefined ? (
+          <Badge tone="success">Included</Badge>
+        ) : m.inPlan ? (
+          <Badge tone="warning">Not available right now</Badge>
         ) : (
-          <Badge>Not set</Badge>
+          <Badge>Needs the {reason}</Badge>
         )}
       </Td>
-      <Td className="text-secondary">{k.updatedAt ? date.format(new Date(k.updatedAt)) : "—"}</Td>
-      <Td className="text-end">
-        <span className="flex justify-end gap-3">
-          <Button
-            variant="ghost"
-            size="compact"
-            onClick={onSet}
-            aria-label={`${k.set ? "Replace" : "Add"} the ${PROVIDER_LABELS[k.provider]} key`}
-          >
-            {k.set ? "Replace" : "Add key"}
-          </Button>
-          {k.set ? (
-            <Button
-              variant="ghost"
-              size="compact"
-              disabled={removing}
-              onClick={onRemove}
-              aria-label={`Remove the ${PROVIDER_LABELS[k.provider]} key`}
-            >
-              Remove
-            </Button>
-          ) : null}
-        </span>
-      </Td>
     </Tr>
-  );
-}
-
-function KeyDialog({
-  workspaceId,
-  provider,
-  onClose,
-}: {
-  workspaceId: string;
-  provider: ModelProvider | undefined;
-  onClose: () => void;
-}) {
-  const put = usePutModelKey(workspaceId);
-  const [apiKey, setApiKey] = useState("");
-  const [baseUrl, setBaseUrl] = useState("");
-  const errors = fieldErrors(put.error);
-  const close = () => {
-    put.reset();
-    setApiKey("");
-    setBaseUrl("");
-    onClose();
-  };
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    if (!provider) return;
-    put.mutate(
-      {
-        provider,
-        apiKey,
-        ...((provider === "openai-compatible" || provider === "tei") && baseUrl.trim()
-          ? { baseUrl: baseUrl.trim() }
-          : {}),
-      },
-      { onSuccess: close },
-    );
-  };
-  return (
-    <Dialog
-      open={provider !== undefined}
-      onOpenChange={(o) => !o && close()}
-      title={provider ? `${PROVIDER_LABELS[provider]} key` : ""}
-      description="Paste the key from the provider's console. It is stored encrypted and cannot be shown again."
-      footer={
-        <>
-          <Button size="large" onClick={close}>
-            Cancel
-          </Button>
-          <Button type="submit" form="model-key-form" variant="primary" size="large" disabled={put.isPending}>
-            Save key
-          </Button>
-        </>
-      }
-    >
-      <form id="model-key-form" className="flex flex-col gap-6" onSubmit={submit} noValidate>
-        {put.isError && Object.keys(errors).length === 0 ? <ProblemBanner error={put.error} /> : null}
-        <Field label="API key" error={errors["apiKey"]}>
-          {(p) => (
-            <Input
-              {...p}
-              type="password"
-              autoComplete="off"
-              dir="ltr"
-              className="font-mono"
-              value={apiKey}
-              onChange={(e) => setApiKey(e.target.value)}
-            />
-          )}
-        </Field>
-        {provider === "openai-compatible" || provider === "tei" ? (
-          <Field label="Server address" help="The HTTPS address of the provider server." error={errors["baseUrl"]}>
-            {(p) => (
-              <Input
-                {...p}
-                dir="ltr"
-                inputMode="url"
-                placeholder="https://"
-                value={baseUrl}
-                onChange={(e) => setBaseUrl(e.target.value)}
-              />
-            )}
-          </Field>
-        ) : null}
-      </form>
-    </Dialog>
   );
 }
 
@@ -292,8 +136,14 @@ function Defaults({ workspaceId, canEdit }: { workspaceId: string; canEdit: bool
     setRerank(settings?.rerankModel ?? null);
   }, [settings?.defaultModel, settings?.utilityModel, settings?.rerankModel]);
 
+  // Nothing to choose from: the Models section below says why, and a Save button would do nothing.
+  if (models.data?.length === 0) return null;
+
   return (
-    <Section title="Defaults" description="Choose models for replies, summaries and knowledge search.">
+    <Section
+      title="Defaults"
+      description="The models your agents use unless they choose one. Models outside your plan are listed but cannot be chosen."
+    >
       {models.isError ? <ProblemBanner error={models.error} /> : null}
       {save.isError && Object.keys(errors).length === 0 ? <ProblemBanner error={save.error} /> : null}
       {models.isPending ? (
@@ -312,7 +162,7 @@ function Defaults({ workspaceId, canEdit }: { workspaceId: string; canEdit: bool
         >
           <Field
             label="Default model"
-            help="Used by Autonomous Nodes and AI cards that do not choose one."
+            help="New agents write their replies with this model."
             error={errors["defaultModel"]}
           >
             {(p) => (

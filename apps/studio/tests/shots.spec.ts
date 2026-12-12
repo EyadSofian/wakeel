@@ -398,19 +398,6 @@ async function prepare(page: Page, screen: Screen, state: ScreenState): Promise<
     await page.getByRole("button", { name: /^conversation\.topic: / }).click();
     await expect(page.getByRole("dialog")).toBeVisible();
   }
-  if (screen.id === "settings-models" && state === "rerank-key") {
-    await page.getByRole("button", { name: "Add the Rerank server key" }).click();
-    const dialog = page.getByRole("dialog");
-    await expect(dialog).toBeVisible();
-    await dialog.getByLabel("Server address").fill("https://rerank.example.test");
-    await dialog.getByLabel("API key").fill("synthetic-rerank-key");
-    await settled(dialog);
-  }
-  if (screen.id === "settings-models" && state === "edit") {
-    await page.getByRole("button", { name: "Add the OpenAI key" }).click();
-    await expect(page.getByRole("dialog")).toBeVisible();
-    await page.getByRole("dialog").getByLabel("API key").fill("sk-not-a-real-key-000000");
-  }
   if (state === "edit" && screen.id !== "settings-models") {
     await page.getByRole("button", { name: "Edit user.plan" }).click();
     await page.getByRole("dialog").getByLabel("Name").fill("tier");
@@ -539,7 +526,7 @@ for (const screen of selectedScreens()) {
           if (screen.mock && state !== "loading") await page.waitForLoadState("networkidle");
           await page.evaluate(() => document.fonts.ready);
           if (screen.id === "settings-models" && state === "loading") {
-            await expect(page.locator("table tbody tr")).toHaveCount(6);
+            await expect(page.locator("table tbody tr")).toHaveCount(5);
             await expect(
               page.getByRole("region", { name: "Defaults" }).locator('[aria-hidden="true"] > *'),
             ).toHaveCount(3);

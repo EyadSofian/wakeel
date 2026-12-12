@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ModelTier } from "./models";
 
 /**
  * What a plan allows (ADR-085 §2.1). Stored as `plans.limits` and `plans.capabilities` (migration
@@ -26,6 +27,8 @@ export const PlanCapabilities = z.object({
   templates: z.boolean().default(false),
   evaluations: z.boolean().default(false),
   whiteLabel: z.boolean().default(false),
+  /** The most expensive model tier the plan includes (ADR-088 §3.3). Missing means the lowest. */
+  modelTier: ModelTier.default("standard"),
 });
 export type PlanCapabilities = z.infer<typeof PlanCapabilities>;
 
@@ -57,7 +60,7 @@ export const PLAN_CATALOG_V1 = [
     monthlyCents: 20_000,
     annualCents: 228_000,
     limits: { agents: 5, workspaces: 1, members: 5, turnsPerMonth: 10_000, storageBytes: 2 * GB },
-    capabilities: { agency: false, templates: false, evaluations: false, whiteLabel: false },
+    capabilities: { agency: false, templates: false, evaluations: false, whiteLabel: false, modelTier: "standard" },
   },
   {
     key: "business",
@@ -65,7 +68,7 @@ export const PLAN_CATALOG_V1 = [
     monthlyCents: 40_000,
     annualCents: 456_000,
     limits: { agents: 25, workspaces: 5, members: 15, turnsPerMonth: 25_000, storageBytes: 10 * GB },
-    capabilities: { agency: false, templates: true, evaluations: true, whiteLabel: false },
+    capabilities: { agency: false, templates: true, evaluations: true, whiteLabel: false, modelTier: "advanced" },
   },
   {
     key: "agency",
@@ -83,7 +86,7 @@ export const PLAN_CATALOG_V1 = [
       customDomains: 1,
       concurrentRuns: 25,
     },
-    capabilities: { agency: true, templates: true, evaluations: true, whiteLabel: true },
+    capabilities: { agency: true, templates: true, evaluations: true, whiteLabel: true, modelTier: "premium" },
   },
 ] as const satisfies readonly {
   key: string;
