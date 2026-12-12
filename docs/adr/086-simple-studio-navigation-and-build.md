@@ -1,6 +1,6 @@
 # ADR-086 — A simpler Studio: one labelled sidebar, a two-zone Build, a tools catalogue and build motion
 
-**Status:** proposed (Eyad, 2026-12-12: "the Studio should be simpler so anyone vibe coding can use it"; "the sidebar looks very hard, honestly I don't even understand it"; "the animation is weak, it needs to be stronger")
+**Status:** accepted (Eyad, 2026-12-12: "موافق على ADR-086"). Context (Eyad, 2026-12-12: "the Studio should be simpler so anyone vibe coding can use it"; "the sidebar looks very hard, honestly I don't even understand it"; "the animation is weak, it needs to be stronger")
 
 **Changes:** ADR-080 (sidebar collapses to icons inside an agent; Build has an outline, the graph and a docked inspector), ADR-084 (sidebar groups), p22-1 Build layout (outline + graph + floating Ask AI + inspector), design system §2.6 motion tokens (adds tokens; removes none).
 

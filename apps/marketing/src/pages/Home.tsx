@@ -2,7 +2,7 @@ import { Button } from "../components/Button";
 import { VibeHero } from "../components/hero/VibeHero";
 import { HandoffTimeline, KnowledgeDemo } from "../components/home/Illustrations";
 import { Icon } from "../components/Icon";
-import { PricingBook } from "../components/pricing/PricingBook";
+import { PricingPlans } from "../components/pricing/PricingPlans";
 import { Checklist, CtaBand, FaqList, ProductFigure, SectionHead } from "../components/Sections";
 import { SolutionArt } from "../components/SolutionArt";
 import { agency, arabic, control, handoff, steps, tx } from "../content/home";
@@ -224,7 +224,7 @@ export function HomePage() {
             lead={s.pricing.lead}
             center
           />
-          <PricingBook />
+          <PricingPlans />
         </div>
       </section>
       <section className="mk-section mk-section--surface">
