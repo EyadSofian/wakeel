@@ -18,6 +18,7 @@ import {
   NewKnowledgeBase,
   NewKnowledgeSource,
   PatchKnowledgeBase,
+  PatchKnowledgeDocument,
   type RetrievalRecord,
   TestKnowledgeResult,
   TestKnowledgeSearch,
@@ -38,6 +39,7 @@ import {
   type KnowledgeBase,
   sql,
   type Tx,
+  updateDocument,
   updateKnowledgeBase,
 } from "@wakeel/db";
 import { type LlmClient, registry } from "@wakeel/llm";
@@ -106,8 +108,14 @@ const documentSummary = (d: KbDocument) => {
     quality: quality.success ? quality.data.quality.score : null,
     // Only a document that is failed now: a retry that succeeded leaves the old record in meta.
     error: d.status === "failed" && error.success ? failure(error.data.error) : null,
+    tags: d.tags,
+    accessGroups: d.accessGroups,
+    version: d.currentVersion,
+    managedBy: (d.meta as { sharepoint?: unknown }).sharepoint ? "sharepoint" : null,
+    revision: documentRevision(d),
   });
 };
+const documentRevision = (d: KbDocument) => revision([d.id, d.tags, d.accessGroups, d.updatedAt]);
 /**
  * A stored failure as the Studio may show it. Records are written from AppError (a catalogue title
  * with its parameters filled), so the title is ours; an unknown code becomes the generic failure,
@@ -322,8 +330,25 @@ export async function knowledgeRoutes(
     if (doc.kbId !== b.id) throw new AppError("not_found");
     return { b, doc };
   }
+  app.patch(`${item}/documents/:documentId`, (r, reply) =>
+    scoped(r, reply, true, async (tx, p) => {
+      const { doc } = await document(tx, p);
+      match(r, documentRevision(doc));
+      const patch = PatchKnowledgeDocument.parse(r.body ?? {});
+      const unique = (list: string[] | undefined) => (list ? [...new Set(list)] : undefined);
+      const tags = unique(patch.tags);
+      const accessGroups = unique(patch.accessGroups);
+      const updated = await updateDocument(tx, doc.id, {
+        ...(tags ? { tags } : {}),
+        ...(accessGroups ? { accessGroups } : {}),
+      });
+      const view = documentSummary(updated);
+      return reply.header("etag", view.revision).send(view);
+    }),
+  );
   app.get(`${item}/documents/:documentId`, async (r, reply) => {
     const { doc } = await scoped(r, reply, false, document);
+    reply.header("etag", documentRevision(doc));
     return KnowledgeDocumentDetail.parse({
       ...documentSummary(doc),
       markdown: doc.parsedKey ? new TextDecoder().decode(await studio.objectStore.get(doc.parsedKey)) : null,

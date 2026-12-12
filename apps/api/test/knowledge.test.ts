@@ -297,3 +297,49 @@ test("one bot's knowledge stays its own: another bot or workspace cannot list, s
   expect((await stranger.get(`${url}/sources`)).statusCode).toBe(404);
   expect((await stranger.send("POST", `${url}/test-search`, { query: "price" })).statusCode).toBe(404);
 });
+
+test("ADR-087 §4: a builder sets a document's tags and access groups with If-Match; connector documents say so", async () => {
+  const owner = await signUp(stack.app);
+  const ws = (await owner.send("POST", "/v1/workspaces", { name: "Docs", slug: "doc-labels" })).json().id;
+  const bot = (await owner.send("POST", `/v1/workspaces/${ws}/bots`, { name: "HR", slug: "hr-docs" })).json().id;
+  const base = `/v1/workspaces/${ws}/bots/${bot}/knowledge-bases`;
+  const kbId = (await owner.send("POST", base, { name: "HR", embeddingModel: "openai:text-embedding-3-large" })).json()
+    .id;
+  const sourceId = (
+    await owner.send("POST", `${base}/${kbId}/sources`, { source: { kind: "text", title: "سياسة", text: "نص" } })
+  ).json().id;
+  const [plain, synced] = await stack.db.withWorkspace(ws, async (tx) => [
+    await upsertDocument(tx, { kbId, sourceId, uri: "plain", title: "سياسة الرواتب" }),
+    await upsertDocument(tx, { kbId, sourceId, uri: "synced", title: "leave.pdf" }).then((d) =>
+      updateDocument(tx, d.id, { meta: { sharepoint: { driveId: "d", itemId: "i", cTag: "c" } } }),
+    ),
+  ]);
+  const url = `${base}/${kbId}/documents/${plain?.id}`;
+  const patch = (who: typeof owner, body: unknown, etag?: string) =>
+    stack.app.inject({
+      method: "PATCH",
+      url,
+      headers: { cookie: who.cookie, origin: STUDIO, "x-csrf-token": who.csrf, ...(etag ? { "if-match": etag } : {}) },
+      payload: body as object,
+    });
+  const detail = await owner.get(url);
+  expect(detail.json()).toMatchObject({ tags: [], accessGroups: [], managedBy: null, version: null });
+  const etag = detail.headers["etag"] as string;
+  expect(etag).toBe(detail.json().revision);
+
+  expect((await patch(owner, { tags: ["hr"] })).statusCode).toBe(400);
+  const changed = await patch(owner, { tags: ["hr", "hr", "رواتب"], accessGroups: ["finance"] }, etag);
+  expect(changed.statusCode, changed.body).toBe(200);
+  expect(changed.json()).toMatchObject({ tags: ["hr", "رواتب"], accessGroups: ["finance"] });
+  expect(changed.headers["etag"]).not.toBe(etag);
+  expect((await patch(owner, { tags: [] }, etag)).statusCode).toBe(409);
+  const tooMany = Array.from({ length: 51 }, (_, i) => `g${i}`);
+  expect((await patch(owner, { accessGroups: tooMany }, changed.headers["etag"] as string)).statusCode).toBe(400);
+  expect((await patch(owner, { owner: "x" }, changed.headers["etag"] as string)).statusCode).toBe(400);
+
+  const list = (await owner.get(`${base}/${kbId}/documents?limit=10`)).json().data;
+  expect(list.find((d: { id: string }) => d.id === synced?.id)).toMatchObject({ managedBy: "sharepoint" });
+
+  const stranger = await signUp(stack.app);
+  expect((await patch(stranger, { tags: [] }, changed.headers["etag"] as string)).statusCode).toBe(404);
+});
