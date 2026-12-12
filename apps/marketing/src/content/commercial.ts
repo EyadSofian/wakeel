@@ -43,10 +43,11 @@ export const plans: readonly Plan[] = [
     price: { kind: "fixed", currency: "USD", monthly: 600, annualDiscount: 0.05 },
     capabilities: [
       "studio",
-      "autonomous-node",
+      "specialists",
+      "declared-tools",
       "knowledge-bases",
       "tables",
-      "emulator",
+      "test-chat",
       "bridge-api",
       "handoff",
       "traces",

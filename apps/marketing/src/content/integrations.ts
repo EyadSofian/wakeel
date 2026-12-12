@@ -66,9 +66,9 @@ export const REVIEWED = "2026-12-01";
 const viaInbox =
   "Through an inbox or provider that calls the Bridge API; Wakeelk does not connect to the channel itself.";
 const viaApi =
-  "Your bot calls the system's API from a Run code card through the egress service; the system can post events to the Bridge API.";
+  "Your agent calls the system's API with an HTTP request tool, through the egress service; the system can post events to the Bridge API.";
 const viaWebhook =
-  "Wakeelk calls a webhook of your workflow from a code card; your workflow can call the Bridge API back.";
+  "Your agent calls a webhook of your workflow with an HTTP request tool; your workflow can call the Bridge API back.";
 
 export const integrations: readonly Integration[] = [
   // Inbox and support
@@ -85,7 +85,7 @@ export const integrations: readonly Integration[] = [
         "Chatwoot sends incoming messages to the adapter through an agent bot webhook.",
         "The adapter forwards them to your bot’s Bridge connection with idempotency keys.",
         "Replies come back to the adapter as signed webhooks and are posted to the conversation: text, choices, cards, links.",
-        "On handoff, the adapter adds a private note with the reason and summary, opens the conversation, assigns the team and adds a label.",
+        "On handoff, the adapter adds a private note with the reason, opens the conversation, assigns the team and adds a label.",
         "Setting the conversation back to pending releases the handoff; resolving it ends the conversation.",
       ],
       prerequisites: [
@@ -341,7 +341,7 @@ export const integrations: readonly Integration[] = [
     detail: {
       howItWorks: [
         "Create an n8n workflow that starts with a Webhook node.",
-        "In Wakeelk, a Run code card (or a code tool on an Autonomous node) posts to that webhook through the egress service.",
+        "In Wakeelk, give the agent an HTTP request tool that posts to that webhook; it goes through the egress service.",
         "The workflow does the work in your other systems: save a note, send an email, create a calendar event.",
         "If the workflow needs to message the user later, it calls the Bridge API with the conversation id.",
       ],
@@ -404,8 +404,8 @@ export const integrations: readonly Integration[] = [
     detail: {
       howItWorks: [
         "Create an Odoo user for the bot with only the access rights it needs, and an API key.",
-        "A Run code card calls Odoo’s external API through the egress service to read or create records, for example a CRM lead.",
-        "Store the Odoo URL and key as bot secrets so they never appear in code, logs or traces.",
+        "An HTTP request tool calls Odoo’s external API through the egress service to read or create records, for example a CRM lead.",
+        "Store the Odoo key as an agent secret so it never appears in instructions, logs or runs.",
         "An Odoo automation can call the Bridge API to send a follow-up message.",
       ],
       prerequisites: [
@@ -428,7 +428,7 @@ export const integrations: readonly Integration[] = [
     detail: {
       howItWorks: [
         "Create a HubSpot private app with only the scopes the bot needs, such as contacts and deals.",
-        "A Run code card calls the HubSpot API through the egress service with the app’s token, stored as a bot secret.",
+        "An HTTP request tool calls the HubSpot API through the egress service with the app’s token, stored as an agent secret.",
         "Typical calls: find a contact by email, create a contact, create a deal with the conversation summary.",
       ],
       prerequisites: ["A HubSpot account with permission to create private apps."],
@@ -505,7 +505,7 @@ export const integrations: readonly Integration[] = [
     detail: {
       howItWorks: [
         "Create a custom app in your Shopify admin with read access to the data the bot needs, such as orders and products.",
-        "A Run code card calls Shopify’s Admin API through the egress service with the app’s access token, stored as a bot secret.",
+        "An HTTP request tool calls Shopify’s Admin API through the egress service with the app’s access token, stored as an agent secret.",
         "The bot asks for an order number and email, looks the order up, and replies with its status.",
         "Anything that changes an order goes to a person through handoff.",
       ],
@@ -570,15 +570,14 @@ export const integrations: readonly Integration[] = [
     category: "Data and productivity",
     status: "api",
     summary: "Append rows and read lookups from a spreadsheet.",
-    method: "Through an automation tool’s Google Sheets step, or the Sheets API from a code card.",
+    method: "Through an automation tool’s Google Sheets step, called from your agent.",
     url: "https://www.google.com/sheets/about/",
     detail: {
       howItWorks: [
-        "The simplest path: a code card posts the row to an n8n, Make or Zapier webhook, and that workflow appends it to the sheet.",
-        "The direct path: a code card calls the Google Sheets API through the egress service with a service account, stored as a bot secret.",
+        "An HTTP request tool posts the row to an n8n, Make or Zapier webhook, and that workflow appends it to the sheet.",
         "For data the bot reads often, such as prices, prefer a Wakeelk table and sync it from the sheet with your automation tool.",
       ],
-      prerequisites: ["A Google account and, for the direct path, a Google Cloud project with the Sheets API enabled."],
+      prerequisites: ["A Google account and an automation tool with a Google Sheets step."],
       limits: ["We set the connection up with you."],
     },
     related: ["n8n", "airtable", "rest-api"],
@@ -860,8 +859,8 @@ export const integrations: readonly Integration[] = [
     detail: {
       howItWorks: [
         "Expose the data or action the bot needs as an HTTPS endpoint you control, with its own authentication.",
-        "A Run code card, or a code tool listed on an Autonomous node, calls it through the egress service.",
-        "Keep keys in bot secrets; they are never written to code, logs or traces.",
+        "An HTTP request tool on your agent calls it through the egress service.",
+        "Keep keys in agent secrets; they are never written to instructions, logs or runs.",
         "Your system can start or continue conversations by calling the Bridge API.",
       ],
       prerequisites: ["An HTTPS endpoint reachable from the internet."],
