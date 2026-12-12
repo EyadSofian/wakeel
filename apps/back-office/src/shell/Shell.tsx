@@ -1,10 +1,38 @@
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
+import { BRAND } from "@wakeel/config/brand";
 import type { AdminPermission } from "@wakeel/contracts";
-import { Button, ThemeToggle } from "@wakeel/ui";
+import {
+  Button,
+  Card,
+  DashboardFrame,
+  DashboardPage,
+  FRAME_CARD,
+  FRAME_ITEM,
+  FrameGroup,
+  FrameItemBody,
+  FrameNav,
+  Monogram,
+  useTheme,
+} from "@wakeel/ui";
+import {
+  ArrowUpRight,
+  Building2,
+  CreditCard,
+  Gauge,
+  Languages,
+  type LucideIcon,
+  Moon,
+  Plug,
+  ScrollText,
+  Settings,
+  ShieldCheck,
+  Sun,
+  Tags,
+  Users,
+} from "lucide-react";
 import { isCode } from "../api/client";
 import { useMe } from "../api/queries";
-import { type MessageKey, useLocale, useT } from "../i18n";
-import { LanguageSwitcher } from "./LanguageSwitcher";
+import { ENDONYM, LOCALES, type MessageKey, useLocale, useT } from "../i18n";
 import { ErrorState, Loading } from "./States";
 
 /**
@@ -19,20 +47,37 @@ import { ErrorState, Loading } from "./States";
 interface Module {
   to: string;
   label: MessageKey;
+  icon: LucideIcon;
   /** The permission the server requires for this module's first request. */
   needs: AdminPermission;
 }
 
-const MODULES: readonly Module[] = [
-  { to: "/", label: "nav.overview", needs: "overview.read" },
-  { to: "/users", label: "nav.users", needs: "users.read" },
-  { to: "/workspaces", label: "nav.workspaces", needs: "workspaces.read" },
-  { to: "/subscriptions", label: "nav.subscriptions", needs: "subscriptions.read" },
-  { to: "/plans", label: "nav.plans", needs: "plans.read" },
-  { to: "/integrations", label: "nav.integrations", needs: "integrations.read" },
-  { to: "/admins", label: "nav.admins", needs: "admins.read" },
-  { to: "/audit", label: "nav.audit", needs: "audit.read" },
-  { to: "/settings", label: "nav.settings", needs: "settings.read" },
+/** ADR-092: the operator's modules in three labelled groups on the shared dark column. */
+const GROUPS: readonly { label: MessageKey; modules: readonly Module[] }[] = [
+  {
+    label: "nav.groupPlatform",
+    modules: [
+      { to: "/", label: "nav.overview", icon: Gauge, needs: "overview.read" },
+      { to: "/users", label: "nav.users", icon: Users, needs: "users.read" },
+      { to: "/workspaces", label: "nav.workspaces", icon: Building2, needs: "workspaces.read" },
+    ],
+  },
+  {
+    label: "nav.groupBusiness",
+    modules: [
+      { to: "/subscriptions", label: "nav.subscriptions", icon: CreditCard, needs: "subscriptions.read" },
+      { to: "/plans", label: "nav.plans", icon: Tags, needs: "plans.read" },
+    ],
+  },
+  {
+    label: "nav.groupSystem",
+    modules: [
+      { to: "/integrations", label: "nav.integrations", icon: Plug, needs: "integrations.read" },
+      { to: "/admins", label: "nav.admins", icon: ShieldCheck, needs: "admins.read" },
+      { to: "/audit", label: "nav.audit", icon: ScrollText, needs: "audit.read" },
+      { to: "/settings", label: "nav.settings", icon: Settings, needs: "settings.read" },
+    ],
+  },
 ];
 
 /** Where a person goes to fix the two things that can block them. */
@@ -41,23 +86,48 @@ const STUDIO_SIGN_IN = "/sign-in";
 
 function Blocked({ title, body, action }: { title: string; body: string; action?: { href: string; label: string } }) {
   return (
-    <main className="bo-main" style={{ maxWidth: "48rem" }}>
-      <div className="bo-tile" role="alert">
-        <h1 className="text-heading font-semibold" dir="auto">
-          {title}
-        </h1>
-        <p className="text-body text-secondary" dir="auto">
-          {body}
-        </p>
-        {action === undefined ? null : (
-          <div className="pt-2">
-            <Button type="button" variant="primary" onClick={() => window.location.assign(action.href)}>
-              {action.label}
-            </Button>
-          </div>
-        )}
-      </div>
-    </main>
+    <DashboardFrame>
+      <main className="grid min-h-full place-items-center p-9">
+        <div className="w-full max-w-chat-column" role="alert">
+          <Card>
+            <h1 className="text-heading font-semibold" dir="auto">
+              {title}
+            </h1>
+            <p className="text-body text-secondary" dir="auto">
+              {body}
+            </p>
+            {action === undefined ? null : (
+              <div>
+                <Button type="button" variant="primary" onClick={() => window.location.assign(action.href)}>
+                  {action.label}
+                </Button>
+              </div>
+            )}
+          </Card>
+        </div>
+      </main>
+    </DashboardFrame>
+  );
+}
+
+/** The two controls every operator has: the theme, and the other language, named in itself. */
+function Preferences() {
+  const t = useT();
+  const { locale, setLocale } = useLocale();
+  const [theme, toggleTheme] = useTheme();
+  const other = LOCALES.find((l) => l !== locale) ?? locale;
+  return (
+    <>
+      <button type="button" className={FRAME_ITEM} onClick={toggleTheme}>
+        <FrameItemBody
+          icon={theme === "dark" ? <Sun /> : <Moon />}
+          label={theme === "dark" ? t("app.lightTheme") : t("app.darkTheme")}
+        />
+      </button>
+      <button type="button" className={FRAME_ITEM} lang={other} onClick={() => setLocale(other)}>
+        <FrameItemBody icon={<Languages />} label={ENDONYM[other]} />
+      </button>
+    </>
   );
 }
 
@@ -69,9 +139,11 @@ export function Shell() {
 
   if (me.isPending) {
     return (
-      <main className="bo-main">
-        <Loading />
-      </main>
+      <DashboardFrame>
+        <DashboardPage>
+          <Loading />
+        </DashboardPage>
+      </DashboardFrame>
     );
   }
 
@@ -98,62 +170,83 @@ export function Shell() {
       return <Blocked title={t("access.deniedTitle")} body={t("access.deniedBody")} />;
     }
     return (
-      <main className="bo-main">
-        <ErrorState error={me.error} onRetry={() => void me.refetch()} />
-      </main>
+      <DashboardFrame>
+        <DashboardPage>
+          <ErrorState error={me.error} onRetry={() => void me.refetch()} />
+        </DashboardPage>
+      </DashboardFrame>
     );
   }
 
   const allowed = new Set(me.data.permissions);
 
+  const person = me.data.user?.name || me.data.user?.email || "";
   return (
-    <div className="bo-shell">
-      <aside className="bo-sidebar">
-        <div className="flex flex-col gap-1">
-          <span className="text-body font-semibold" dir="auto">
-            {t("app.name")}
-          </span>
-          {me.data.roleName === null ? null : (
-            <span className="text-micro text-secondary" dir="auto">
-              {t("app.role", { role: me.data.roleName })}
-            </span>
-          )}
-        </div>
-
-        {/* `aria-current="page"` is what tells a screen reader where it is; the highlight is the
-            visual half of the same fact. */}
-        <nav className="bo-nav" aria-label={t("app.name")}>
-          {MODULES.map((m) => {
-            const can = allowed.has(m.needs);
-            const current = m.to === "/" ? path === "/" : path.startsWith(m.to);
-            if (!can) {
-              return (
-                <span key={m.to} className="bo-nav-link" aria-disabled="true" title={t("nav.noPermission")} dir="auto">
-                  {t(m.label)}
+    <DashboardFrame
+      nav={
+        <FrameNav
+          label={t("app.name")}
+          brand={
+            <>
+              <img src={BRAND.logo.mark} alt="" className="size-tile-sm object-contain" />
+              <span className="truncate" dir="auto">
+                {t("app.name")}
+              </span>
+            </>
+          }
+          footer={
+            <>
+              <Preferences />
+              <a className={FRAME_ITEM} href="/">
+                <FrameItemBody icon={<ArrowUpRight className="wk-flip-rtl" />} label={t("app.openStudio")} />
+              </a>
+              <div className={`${FRAME_CARD} wk-frame-card--quiet`}>
+                <Monogram name={person} shape="round" />
+                <span className="wk-frame-card__text">
+                  <span className="wk-frame-card__title" dir="auto">
+                    {person}
+                  </span>
+                  {me.data.roleName === null ? null : (
+                    <span className="wk-frame-card__meta" dir="auto">
+                      {me.data.roleName}
+                    </span>
+                  )}
                 </span>
-              );
-            }
-            return (
-              <Link key={m.to} to={m.to} className="bo-nav-link" aria-current={current ? "page" : undefined} dir="auto">
-                {t(m.label)}
-              </Link>
-            );
-          })}
-        </nav>
-
-        <div className="mt-auto flex flex-col gap-3">
-          {/* The shared control: one theme contract and one storage key across both applications. */}
-          <ThemeToggle labels={{ toLight: t("app.themeLight"), toDark: t("app.themeDark") }} />
-          <LanguageSwitcher />
-          <a className="bo-nav-link" href="/" dir="auto">
-            {t("app.openStudio")}
-          </a>
-        </div>
-      </aside>
-
-      <main className="bo-main" lang={locale}>
-        <Outlet />
+              </div>
+            </>
+          }
+        >
+          {/* `aria-current="page"` is what tells a screen reader where it is; the notch is the
+              visual half of the same fact. A module the role lacks stays listed, unavailable. */}
+          {GROUPS.map((group) => (
+            <FrameGroup key={group.label} label={t(group.label)}>
+              {group.modules.map((m) => {
+                const Glyph = m.icon;
+                const body = <FrameItemBody icon={<Glyph />} label={t(m.label)} />;
+                if (!allowed.has(m.needs)) {
+                  return (
+                    <span key={m.to} className={FRAME_ITEM} aria-disabled="true" title={t("nav.noPermission")}>
+                      {body}
+                    </span>
+                  );
+                }
+                const current = m.to === "/" ? path === "/" : path.startsWith(m.to);
+                return (
+                  <Link key={m.to} to={m.to} className={FRAME_ITEM} aria-current={current ? "page" : undefined}>
+                    {body}
+                  </Link>
+                );
+              })}
+            </FrameGroup>
+          ))}
+        </FrameNav>
+      }
+    >
+      <main className="wk-scroll min-h-0 flex-1 overflow-auto" lang={locale}>
+        <DashboardPage>
+          <Outlet />
+        </DashboardPage>
       </main>
-    </div>
+    </DashboardFrame>
   );
 }

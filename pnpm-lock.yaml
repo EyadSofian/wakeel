@@ -133,6 +133,9 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
+      '@playwright/test':
+        specifier: 1.65.0
+        version: 1.65.0
       '@tailwindcss/vite':
         specifier: 4.3.5
         version: 4.3.5(vite@8.3.8(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
@@ -775,6 +778,9 @@ importers:
       '@wakeel/auth':
         specifier: workspace:*
         version: link:../packages/auth
+      '@wakeel/bridge':
+        specifier: workspace:*
+        version: link:../packages/bridge
       '@wakeel/config':
         specifier: workspace:*
         version: link:../packages/config
@@ -793,6 +799,9 @@ importers:
       '@wakeel/sandbox-client':
         specifier: workspace:*
         version: link:../packages/sandbox-client
+      '@wakeel/testing':
+        specifier: workspace:*
+        version: link:../packages/testing
       ioredis:
         specifier: 6.0.0
         version: 6.0.0

@@ -1,7 +1,19 @@
 import { activityMessage, conversationDeltasChannel, deltaMessage } from "@wakeel/bridge";
 
-/** At most one partial-text publish per message in this window (ADR-062). */
-export const DELTA_INTERVAL_MS = 250;
+/**
+ * At most one partial-text publish per message in this window (ADR-062, ADR-091). Short enough that
+ * the client can show the text as a steady flow with little lag; the window grows with the text
+ * (each delta carries the whole message so far), so a long report still costs bounded bytes.
+ */
+export const DELTA_MIN_INTERVAL_MS = 50;
+export const DELTA_MAX_INTERVAL_MS = 250;
+/** Characters of text per millisecond of window: 1,600 characters still go every 50 ms. */
+const CHARS_PER_MS = 32;
+
+/** The window for a message whose text so far is `length` characters long. */
+export function deltaInterval(length: number): number {
+  return Math.min(DELTA_MAX_INTERVAL_MS, Math.max(DELTA_MIN_INTERVAL_MS, Math.round(length / CHARS_PER_MS)));
+}
 
 export type PartialMessage = { key: string; index: number; text: string; image?: { url: string; alt?: string } };
 
@@ -19,6 +31,8 @@ export interface DeltaPublisher {
   partial(p: PartialMessage): void;
   /** What the node is doing (ADR-067); sent at once when it changes, never throttled. */
   activity(activity: "thinking" | "looking_up"): void;
+  /** Sends what is pending now, without waiting for the window to end. */
+  flush(): void;
   /** Sends what is still pending; later calls are ignored. Call when the step ends. */
   close(): void;
 }
@@ -26,7 +40,7 @@ export interface DeltaPublisher {
 /**
  * Publishes a turn's partial reply text on the conversation's Redis delta channel, which the API's
  * SSE handler turns into `message.delta` events (ADR-062). The first text of a message goes at
- * once, then at most one every 250 ms, and the latest text always goes: when the window ends, when
+ * once, then at most one per `deltaInterval`, and the latest text always goes: when the window ends, when
  * the next message starts, and on close. Publishing is best-effort; a failure is reported, never
  * thrown into the turn.
  */
@@ -61,7 +75,7 @@ export function createDeltaPublisher(opts: {
     partial(p) {
       if (closed) return;
       if (lastKey !== undefined && p.key !== lastKey) flush();
-      const wait = lastSentAt + DELTA_INTERVAL_MS - opts.clock.now();
+      const wait = lastSentAt + deltaInterval(p.text.length) - opts.clock.now();
       if (p.key !== lastKey || wait <= 0) {
         pending = undefined;
         if (timer !== undefined) opts.clock.clearTimeout(timer as never);
@@ -78,6 +92,9 @@ export function createDeltaPublisher(opts: {
       opts
         .publish(channel, activityMessage({ turnId: opts.turnId, activity }))
         .catch((err: unknown) => opts.onError(err));
+    },
+    flush() {
+      if (!closed) flush();
     },
     close() {
       if (closed) return;

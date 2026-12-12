@@ -59,7 +59,7 @@ export function Admins() {
 
       {failure === null || failure === undefined ? null : <ErrorState error={failure} />}
 
-      <div className="bo-toolbar">
+      <div className="flex flex-wrap items-center gap-3">
         <label className="flex items-center gap-2 text-body">
           <input type="checkbox" checked={includeRevoked} onChange={(e) => setIncludeRevoked(e.target.checked)} />
           {t("admins.showRevoked")}
@@ -98,7 +98,7 @@ export function Admins() {
                       </span>
                     )}
                   </Td>
-                  <Td className="bo-num">
+                  <Td className="tabular-nums">
                     {a.revokedAt !== null
                       ? `${t("subs.revoked")} ${formatDate(new Date(a.revokedAt), { dateStyle: "medium" })}`
                       : formatDate(new Date(a.grantedAt), { dateStyle: "medium" })}
@@ -223,7 +223,7 @@ export function Admins() {
           </>
         }
       >
-        <p className="text-body text-secondary bo-num">{revokingUserId}</p>
+        <p className="text-body text-secondary">{revokingUserId}</p>
       </Dialog>
     </>
   );

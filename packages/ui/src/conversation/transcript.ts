@@ -22,6 +22,12 @@ export type TranscriptEntry =
       citations: Citation[];
       /** The newest turn's bot messages have usable buttons; earlier ones are history. */
       live: boolean;
+      /**
+       * The key of the partial this message replaced (ADR-091). Render the message under this key
+       * so the bubble that was streaming stays mounted and finishes its reveal instead of being
+       * swapped for a new one.
+       */
+      streamKey?: string;
     }
   | { kind: "error"; key: string; code: string; title: string; fix: string; turnId: string | undefined }
   | { kind: "handoff"; key: string; reason: string }
@@ -138,13 +144,19 @@ export function partialPayload(entry: Extract<TranscriptEntry, { kind: "partial"
 }
 
 const withoutPartials = (items: TranscriptEntry[]) => items.filter((i) => i.kind !== "partial");
+/** The key to render an entry under: a message keeps the key of the partial it replaced. */
+export const renderKey = (entry: TranscriptEntry): string =>
+  entry.kind === "message" ? (entry.streamKey ?? entry.key) : entry.key;
+
 /** `<turnId>:<iteration>` of a delta key: one model reply. */
 const attemptOf = (key: string) => key.slice(0, key.lastIndexOf(":"));
 
 /** One Bridge event from the turn's stream. `now` (ms, the caller's clock) times the turn. */
 export function applyEvent(t: Transcript, event: BridgeEvent, now?: number): Transcript {
   if (t.seen.has(event.id)) return t;
-  const seen = new Set(t.seen).add(event.id);
+  // A delta replaces text and is never replayed, so its id need not be kept (ADR-091): a long reply
+  // sends hundreds, and copying the set for each would grow with the square of the reply.
+  const seen = event.type === "message.delta" ? t.seen : new Set(t.seen).add(event.id);
   const next = { ...t, seen };
   switch (event.type) {
     case "typing": {
@@ -176,6 +188,9 @@ export function applyEvent(t: Transcript, event: BridgeEvent, now?: number): Tra
       const items = t.items.map((i, n) =>
         i.kind === "message" && i.live && n < lastFooter ? { ...i, live: false } : i,
       );
+      // The oldest partial bubble is this message being written: the final text takes its place.
+      const at = items.findIndex((i) => i.kind === "partial");
+      const partial = items[at];
       const entry: TranscriptEntry = {
         kind: "message",
         key: m.id,
@@ -183,9 +198,8 @@ export function applyEvent(t: Transcript, event: BridgeEvent, now?: number): Tra
         payload: m.payload,
         citations: m.citations,
         live: true,
+        ...(partial ? { streamKey: partial.key } : {}),
       };
-      // The oldest partial bubble is this message being written: the final text takes its place.
-      const at = items.findIndex((i) => i.kind === "partial");
       const clock = t.running ? firstWords(t, now) : t.clock;
       return {
         ...next,

@@ -1,5 +1,5 @@
 import { Check, ExternalLink, Route } from "lucide-react";
-import type { ReactNode } from "react";
+import { memo, type ReactNode, useMemo } from "react";
 import { type MdAlign, type MdBlock, type MdInline, parseMarkdown } from "./parse-markdown";
 
 /**
@@ -9,11 +9,13 @@ import { type MdAlign, type MdBlock, type MdInline, parseMarkdown } from "./pars
  * …", "**Why it suits you?** …") reads as one panel of sections, list items get a check mark, a link
  * on its own line is a button, and a bare URL shows its site name instead of the whole address.
  */
-export function Markdown({ text, look = "studio" }: { text: string; look?: "studio" | "chat" }) {
-  const blocks = parseMarkdown(text);
+export const Markdown = memo(function Markdown({ text, look = "studio" }: { text: string; look?: "studio" | "chat" }) {
+  // Parsed once per text: a transcript re-renders on every streamed delta (ADR-091), and only the
+  // message being written has new text.
+  const blocks = useMemo(() => parseMarkdown(text), [text]);
   if (look === "chat") return <ChatMarkdown blocks={blocks} />;
   return <div className="flex flex-col gap-3">{blocks.map((b, i) => block(b, i, "studio"))}</div>;
-}
+});
 
 type Look = "studio" | "chat";
 

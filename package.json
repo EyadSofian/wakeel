@@ -20,6 +20,7 @@
     "db:migrate": "tsx --env-file-if-exists=.env packages/db/src/cli/migrate.ts",
     "ui:contrast": "node tools/contrast.ts",
     "studio:shots": "pnpm --filter @wakeel/studio shots --",
+    "back-office:shots": "pnpm --filter @wakeel/back-office shots --",
     "studio:motion": "pnpm --filter @wakeel/studio motion --",
     "studio:perf": "pnpm --filter @wakeel/studio perf",
     "dev": "turbo run dev",
@@ -29,7 +30,9 @@
     "evals:retrieval": "tsx tools/evals-retrieval.ts",
     "evals:gate": "tsx tools/evals-gate.ts",
     "release:verify": "tsx tools/release.ts verify",
-    "release:deploy": "tsx tools/release.ts deploy"
+    "release:deploy": "tsx tools/release.ts deploy",
+    "studio:stream": "pnpm --filter @wakeel/studio stream --",
+    "stream:timing": "tsx tools/stream-timing.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.7",

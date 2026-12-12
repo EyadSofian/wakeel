@@ -69,6 +69,18 @@ export function TranscriptList({
     return () => observer.disconnect();
   }, []);
 
+  // A reply that is being written grows without adding an item (ADR-091): a reader at the bottom
+  // follows its new lines as they appear, instead of the text running on below the fold.
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el || typeof MutationObserver === "undefined") return;
+    const observer = new MutationObserver(() => {
+      if (atBottom.current && el.scrollHeight - el.scrollTop > el.clientHeight) el.scrollTop = el.scrollHeight;
+    });
+    observer.observe(el, { childList: true, subtree: true, characterData: true });
+    return () => observer.disconnect();
+  }, []);
+
   const toBottom = () => {
     const el = scroller.current;
     if (!el) return;

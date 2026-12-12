@@ -341,6 +341,51 @@ export async function platformOverview(db: NodePgDatabase): Promise<PlatformOver
   };
 }
 
+export interface PlatformActivity {
+  /** The last `days` UTC days, oldest first, `YYYY-MM-DD`. */
+  days: string[];
+  /** Accounts created per day. */
+  signups: number[];
+  /** Workspaces created per day. */
+  workspaces: number[];
+  /** How many workspaces are on each plan, most first. */
+  plans: { planKey: string; workspaces: number }[];
+}
+
+/**
+ * The Overview module's activity (ADR-092): sign-ups and new workspaces per day, and workspaces per
+ * plan. Platform tables only (`users`, `workspaces`): counts and plans, never anything inside a
+ * workspace. Trials are a tenant table under RLS, so they are not read here; listing trials across
+ * workspaces needs a security definer lookup (ADR-015 pattern) of its own.
+ */
+export async function platformActivity(db: NodePgDatabase, now: Date, days = 14): Promise<PlatformActivity> {
+  const dayList = Array.from({ length: days }, (_, i) =>
+    new Date(now.getTime() - (days - 1 - i) * 86_400_000).toISOString().slice(0, 10),
+  );
+  const since = `${dayList[0]}T00:00:00Z`;
+  const perDay = async (table: "users" | "workspaces") => {
+    const rows = (
+      await db.execute<{ day: string; n: number }>(sql`
+        select to_char(created_at at time zone 'UTC', 'YYYY-MM-DD') as day, count(*)::int as n
+        from ${sql.raw(table)}
+        where created_at >= ${since}::timestamptz
+        group by day`)
+    ).rows as { day: string; n: number }[];
+    const by = new Map(rows.map((r) => [r.day, r.n]));
+    return dayList.map((d) => by.get(d) ?? 0);
+  };
+  const plans = (
+    await db.execute<{ plan: string; n: number }>(sql`
+      select plan, count(*)::int as n from workspaces group by plan order by n desc, plan`)
+  ).rows as { plan: string; n: number }[];
+  return {
+    days: dayList,
+    signups: await perDay("users"),
+    workspaces: await perDay("workspaces"),
+    plans: plans.map((p) => ({ planKey: p.plan, workspaces: p.n })),
+  };
+}
+
 export interface PlatformListQuery {
   /** Matches an email or a name, case-insensitively. */
   search?: string;
