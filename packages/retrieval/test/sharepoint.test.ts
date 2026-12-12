@@ -193,3 +193,78 @@ describe("downloadSharePointFile", () => {
     expect(got.name).toBe("دليل.PDF");
   });
 });
+
+describe("SharePoint failures are codes with a reason, never raw bodies", () => {
+  const raw = (status: number, text: string) => async () => ({
+    status,
+    headers: {},
+    body: new TextEncoder().encode(text),
+  });
+
+  test.each([
+    [404, "{}", "not found in SharePoint"],
+    [500, "secret-ish body", "SharePoint answered 500"],
+    [200, "<html>not json</html>", "SharePoint sent a response that is not JSON"],
+    [403, "{}", "SharePoint refused the app; check its permissions and secret"],
+  ])("status %s", async (status, body, message) => {
+    const error = await listSharePointFiles(raw(status, body), "tok", config).catch((e: unknown) => e);
+    expect(error).toMatchObject({ code: "source_fetch_failed" });
+    expect(JSON.stringify(error)).toContain(message);
+    expect(JSON.stringify(error)).not.toContain("secret-ish");
+  });
+
+  test("a token response without a token fails", async () => {
+    await expect(sharepointToken(async () => ok({ token_type: "Bearer" }), config, "s")).rejects.toMatchObject({
+      code: "source_fetch_failed",
+    });
+  });
+
+  test("a failed download fails with the status", async () => {
+    await expect(
+      downloadSharePointFile(raw(502, ""), "tok", { driveId: "d", itemId: "i", name: "a.txt" }),
+    ).rejects.toMatchObject({ code: "source_fetch_failed" });
+  });
+
+  test("files without a known extension are skipped, and the library name matches in any case", async () => {
+    const g = graph([
+      [item("README", "/Policies"), item("ok.TXT", "/Policies"), { ...item("x.pdf", "/Policies"), size: undefined }],
+    ]);
+    const listing = await listSharePointFiles(g.http, "tok", { ...config, library: "documents" });
+    expect(listing.files.map((f) => f.name)).toEqual(["ok.TXT", "x.pdf"]);
+    expect(listing.skipped).toEqual([{ name: "README", reason: "unsupported_type" }]);
+  });
+
+  test("permissions without read access, and anonymous links, are handled", async () => {
+    const file = {
+      driveId: "d",
+      itemId: "i",
+      name: "x.pdf",
+      webUrl: "",
+      cTag: "",
+      folder: "/",
+      size: 1,
+      modifiedAt: "",
+    };
+    expect(
+      await sharepointAccessGroups(
+        async () => ok({ value: [{ roles: ["read"], link: { scope: "anonymous" } }] }),
+        "tok",
+        file,
+      ),
+    ).toEqual([]);
+    expect(
+      await sharepointAccessGroups(
+        async () => ok({ value: [{ roles: ["sp.full control"], grantedToV2: { group: { id: "g" } } }, {}] }),
+        "tok",
+        file,
+      ),
+    ).toEqual([SHAREPOINT_RESTRICTED_GROUP]);
+    expect(await sharepointAccessGroups(async () => ok({}), "tok", file)).toEqual([SHAREPOINT_RESTRICTED_GROUP]);
+  });
+
+  test("an item outside any root path is treated as the library root", async () => {
+    const g = graph([[{ ...item("a.md", ""), parentReference: {} }]]);
+    const listing = await listSharePointFiles(g.http, "tok", { ...config, folder: "/" });
+    expect(listing.files.map((f) => f.folder)).toEqual(["/"]);
+  });
+});
