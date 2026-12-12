@@ -73,3 +73,25 @@
 **Open** (both predate this change):
 - The run panel's durations mirror in the Arabic interface (#19 above).
 - The demo page does not follow the dark scheme: its dark shot is identical to the light one. The demo has always been light only.
+
+## Pass 3: after the Studio design review
+
+The Studio design session reviewed `default-light-1440` on #267 and found a fail on #7 and #19. The third card was cut off at the chat column's edge, mid-text, and nothing showed that the row scrolls, so it read as a layout bug.
+
+**Fixes**
+- **Studio** (the test chat and the dock, `studio` look): two or three cards wrap to as many whole `node-compact` columns as fit. At 1440 and 1280 that is two, with the third under them. No card is ever cut.
+- **Phone widget** (`chat` look): stays a swipe strip, with the next card peeking in by the same share (`w-3/5`).
+- **Run panel**, fixed in passing: the durations and counts mirrored in the Arabic interface ("ms 380", "s 3.9"). They are now `<bdi dir="ltr">`, as p24-2 did on Build, and the step detail ("4 passages found") is `dir="auto"`.
+
+| # | Check | Result | Evidence |
+|---|---|---|---|
+| 7 | Truncation | pass | `default-light-1440` and `default-dark-1280`: two whole cards side by side and the third, the title-card fallback, under them. Nothing is clipped. |
+| 15 | RTL | pass | `rtl-light-1440`: the cards wrap from the right. The run panel reads "380 ms", "1.7 s", "3.9 s · 2 model calls · 1 tool call". |
+| 19 | Unconsidered element | pass | None in the cards. In the run panel, the "Thinking" rows' model line (Latin) starts on the left under an Arabic interface. That is correct for its text, and the row stays readable. |
+
+All other checks are unchanged from pass 2.
+
+**Baselines:**
+- The 12 `agent-test-cards-*` baselines are re-shot.
+- No other agent baseline changed with this fix: they shoot the run panel only in the English interface.
+- The Build screens' shots (`agent-build-tool`, `agent-build-run`, `agent-build-model`) differ by about 1% between runs, in the React Flow graph's text, and a different set fails each run. That flake was there before this change and is not touched here.

@@ -395,10 +395,12 @@ export const textDirection = (text: string): "rtl" | "ltr" =>
 
 /**
  * Page cards under an answer (ADR-093 §6): the page's picture, its title, one short line and its
- * site as the link. One card spans the column up to a node's width; two or three sit in a row that
- * scrolls sideways, the next one peeking in. The whole card opens the page in a new tab.
+ * site as the link. One card spans the column up to a node's width. Two or three wrap to whole
+ * columns in the Studio, and swipe sideways on the chat page with the next one peeking in. The
+ * whole card opens the page in a new tab.
  */
 function PageCards({ items }: { items: readonly CardData[] }) {
+  const look = useContext(Look);
   if (items.length === 1) {
     const [only] = items;
     return only ? (
@@ -407,6 +409,18 @@ function PageCards({ items }: { items: readonly CardData[] }) {
       </div>
     ) : null;
   }
+  // The Studio's column is wide: the cards wrap to as many whole columns as fit, so none is cut off.
+  if (look === "studio")
+    return (
+      <ul aria-label="Pages" className="flex w-full flex-wrap gap-3">
+        {items.map((card) => (
+          <li key={card.source?.documentId ?? card.title} className="w-node-compact max-w-full">
+            <PageCard card={card} />
+          </li>
+        ))}
+      </ul>
+    );
+  // On a phone a row that swipes, the next card always peeking in by the same share.
   return (
     <ul aria-label="Pages" className="wk-scroll-row flex w-full snap-x snap-mandatory gap-3 overflow-x-auto">
       {items.map((card) => (
