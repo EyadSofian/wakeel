@@ -166,7 +166,14 @@ function check(dts: string, body: string): string[] {
     .map((d) => ts.flattenDiagnosticMessageText(d.messageText, " "));
 }
 
-describe("generateTypings (architecture §5.2)", () => {
+/*
+ * These tests run the TypeScript compiler, and the first `check` in the file pays for loading and
+ * parsing `lib.es2022.d.ts` from disk. That is seconds of real work, not a hang, and it was timing
+ * out against the 5s unit-test default on a loaded machine — reliably on Windows, where this suite
+ * runs 18 workers at once. The timeout describes the work rather than hiding a flake: a genuine
+ * stall still fails, it just gets long enough to be unambiguous.
+ */
+describe("generateTypings (architecture §5.2)", { timeout: 30_000 }, () => {
   test("the sample bot's typings", async () => {
     const { manifest, workflow, tables } = sampleBot();
     await expect(generateTypings({ manifest, workflow, tables })).toMatchFileSnapshot(
