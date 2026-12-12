@@ -35,6 +35,16 @@ export const PAIRS: { text: string; background: string; min: number }[] = [
   { text: "--accent-text", background: "--bg-surface", min: 4.5 },
   { text: "--accent-text", background: "--bg-canvas", min: 4.5 },
   { text: "--accent-text", background: "--accent-subtle", min: 4.5 },
+  // ADR-092: the dark navigation column, its labels and group headings, and the chart's pills.
+  { text: "--frame-rail-text", background: "--frame-rail", min: 4.5 },
+  { text: "--frame-rail-text", background: "--frame-rail-hover", min: 4.5 },
+  { text: "--frame-rail-text-strong", background: "--frame-rail-card", min: 4.5 },
+  { text: "--frame-rail-text-muted", background: "--frame-rail", min: 3 },
+  { text: "--chart-pill-ink", background: "--chart-pill", min: 4.5 },
+  { text: "--widget-ink-text", background: "--widget-ink", min: 4.5 },
+  { text: "--widget-ink-muted", background: "--widget-ink", min: 4.5 },
+  { text: "--feature-chip-ink", background: "--feature-chip", min: 4.5 },
+  { text: "--dashboard-feature-ink", background: "--dashboard-feature-surface", min: 4.5 },
   ...CATEGORIES.flatMap((c) => [
     { text: `--cat-${c}`, background: `--cat-${c}-subtle`, min: 3 },
     { text: `--cat-${c}`, background: "--bg-surface", min: 3 },

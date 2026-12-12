@@ -1,6 +1,34 @@
 import { SCREENSHOT_FIXTURES } from "@wakeel/testing/fixtures/rtl";
-import { Button, type Category, enterTransition, exitTransition, IconTile, useMotionTokens } from "@wakeel/ui";
-import { CircleStop, Code, LayoutList, type LucideIcon, Plus, Sparkles, UserRound, Zap } from "lucide-react";
+import {
+  ADD_CARD,
+  AddCardBody,
+  Button,
+  Card,
+  type Category,
+  enterTransition,
+  exitTransition,
+  FeatureCard,
+  IconTile,
+  LineChart,
+  ProgressRow,
+  StatCard,
+  useMotionTokens,
+  WidgetGrid,
+} from "@wakeel/ui";
+import {
+  ArrowUpRight,
+  Bot,
+  CircleStop,
+  Code,
+  LayoutList,
+  type LucideIcon,
+  MessagesSquare,
+  Plus,
+  Sparkles,
+  TriangleAlert,
+  UserRound,
+  Zap,
+} from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { type ReactNode, useState } from "react";
 
@@ -44,6 +72,13 @@ export function Gallery() {
         note='Rendered with dir="auto"; the fixture set from packages/testing.'
       >
         <ContentSection />
+      </Section>
+      <Section
+        id="dashboard"
+        title="Dashboard widgets"
+        note="ADR-092. Stat, add, feature, chart and progress cards; sample numbers for the reference only."
+      >
+        <DashboardSection />
       </Section>
       <Section id="motion" title="Motion" note="Fade and short travel on enter; fade on exit.">
         <MotionSection />
@@ -299,6 +334,65 @@ function MotionSection() {
           </motion.div>
         ) : null}
       </AnimatePresence>
+    </div>
+  );
+}
+
+/** Sample week for the reference; screens pass the activity endpoint's real series. */
+const SAMPLE_WEEK = [
+  ["Mon", "Monday 7 December", 42, 1],
+  ["Tue", "Tuesday 8 December", 61, 0],
+  ["Wed", "Wednesday 9 December", 88, 2],
+  ["Thu", "Thursday 10 December", 54, 0],
+  ["Fri", "Friday 11 December", 73, 1],
+  ["Sat", "Saturday 12 December", 30, 0],
+  ["Sun", "Sunday 13 December", 18, 0],
+] as const;
+
+function DashboardSection() {
+  return (
+    <div className="flex flex-col gap-7 pt-6">
+      <WidgetGrid>
+        <StatCard icon={<Bot />} value={3} caption="Live agents" trend={{ label: "1 draft", good: null }} />
+        <StatCard
+          icon={<MessagesSquare />}
+          tone="ink"
+          value={366}
+          caption="Messages this week"
+          trend={{ label: "+30% from last week", good: true }}
+        />
+        <StatCard icon={<TriangleAlert />} tone="neutral" value={4} caption="Errors this week" loading />
+        <a href="#dashboard" className={ADD_CARD}>
+          <AddCardBody icon={<Plus />} title="New agent" detail="Describe it, add your files, test it" />
+        </a>
+      </WidgetGrid>
+      <WidgetGrid variant="split">
+        <Card title="Messages" icon={<MessagesSquare />}>
+          <LineChart
+            label="Messages per day, last 7 days"
+            valueName="Messages"
+            statusName="Errors"
+            days={SAMPLE_WEEK.map(([label, title, value, status]) => ({ label, title, value, status }))}
+          />
+        </Card>
+        <div className="flex flex-col gap-7">
+          <FeatureCard
+            title="Business plan"
+            detail="Advanced models, evaluations and templates."
+            chips={["25 agents", "25,000 turns a month"]}
+            action={
+              <a href="#dashboard" className="wk-feature__action" aria-label="Compare plans">
+                <ArrowUpRight />
+              </a>
+            }
+          />
+          <Card title="Plan usage">
+            <ProgressRow label="Agents" used={3} limit={25} />
+            <ProgressRow label="Turns this month" used={20_400} limit={25_000} />
+            <ProgressRow label="Members" used={15} limit={15} />
+          </Card>
+        </div>
+      </WidgetGrid>
     </div>
   );
 }

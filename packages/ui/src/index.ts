@@ -12,6 +12,7 @@ export * from "./components/ThemeToggle";
 export * from "./components/Tile";
 export * from "./components/WakeelkIcon";
 export * from "./conversation";
+export * from "./dashboard";
 export * from "./editors";
 export * from "./motion";
 export * from "./password-strength";

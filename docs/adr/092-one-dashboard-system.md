@@ -80,7 +80,7 @@ Option C.
 The navigation surface:
 
 - **Labelled.** It is 232 px wide (`--size-frame-rail`), with 40 px rows (`--size-frame-row`): an icon and a 14 px label.
-- **Collapsible** to a 76 px column of icons (`--size-frame-rail-collapsed`), with tooltips and accessible names. The choice is remembered (the existing `wakeel-studio-sidebar` key).
+- **Collapsible** to a 76 px column of icons (`--size-frame-rail-collapsed`), with tooltips and accessible names. The choice is remembered (the existing `wakeel-studio-sidebar` key). The collapse control is the last row of the column, above the person (a 76 px column has no room for the mark and a button side by side in the brand row).
 - **Active row, the notch.** The active row takes the canvas colour and runs into the content edge. Its top and bottom corners curve outward into the dark column.
   - The concave corners are two pseudo-elements: a radius plus a solid box-shadow in the canvas colour. That is a shape, not elevation, and it uses no gradient.
   - In RTL the notch mirrors.
