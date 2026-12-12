@@ -1,5 +1,7 @@
 import { Link } from "@tanstack/react-router";
-import { Button, Dialog, Field, Input, Table, Td, THead, Th, Tr } from "@wakeel/ui";
+import { PLAN_CATALOG_V1 } from "@wakeel/contracts";
+import { Button, Dialog, Field, Input, StatCard, Table, Td, THead, Th, Tr, WidgetGrid } from "@wakeel/ui";
+import { FlaskConical, Tags } from "lucide-react";
 import { useState } from "react";
 import {
   useActivateTrial,
@@ -70,49 +72,55 @@ export function WorkspaceDetail({ workspaceId }: { workspaceId: string }) {
 
   return (
     <>
-      <Link to="/workspaces" className="text-body text-accent-text">
-        {t("workspace.back")}
-      </Link>
+      <ScreenHeader
+        crumbs={[
+          <Link key="workspaces" to="/workspaces">
+            {t("workspace.back")}
+          </Link>,
+        ]}
+        title={t("workspace.title")}
+        subtitle={workspaceId}
+      />
 
-      <ScreenHeader title={t("workspace.title")} subtitle={workspaceId} />
-
-      <div className="bo-tiles">
-        <div className="bo-tile">
-          <span className="text-body text-secondary">{t("workspace.entitlement")}</span>
-          <span className="bo-tile-figure" dir="auto">
-            {entitlement.planKey}
-          </span>
-          <span className="text-micro text-secondary" dir="auto">
-            {t("workspace.entitlementSource")}: {t(SOURCE_KEY[entitlement.source] ?? "workspace.source.none")}
-          </span>
-        </div>
-
+      <WidgetGrid>
+        <StatCard
+          icon={<Tags />}
+          tone="ink"
+          value={PLAN_CATALOG_V1.find((p) => p.key === entitlement.planKey)?.name ?? entitlement.planKey}
+          caption={t("workspace.entitlement")}
+          trend={{
+            label: `${t("workspace.entitlementSource")}: ${t(SOURCE_KEY[entitlement.source] ?? "workspace.source.none")}`,
+            good: null,
+          }}
+        />
         {trial === null ? null : (
-          <div className="bo-tile">
-            <span className="text-body text-secondary">{t("workspace.trialStatus")}</span>
-            <span className="text-heading font-semibold" dir="auto">
-              {t(TRIAL_STATUS_KEY[trial.status] ?? "trial.status.expired")}
-            </span>
-            <span className="text-micro text-secondary bo-num">
-              {t("workspace.trialEnds", {
-                when: formatDate(new Date(trial.endsAt), { dateStyle: "medium", timeStyle: "short" }),
-              })}
-            </span>
-            {trial.extensionCount > 0 ? (
-              <span className="text-micro text-tertiary">
-                {t("workspace.trialExtended", {
-                  count: trial.extensionCount,
-                  hours: Math.round(trial.extendedSeconds / 3600),
-                })}
-              </span>
-            ) : null}
-          </div>
+          <StatCard
+            icon={<FlaskConical />}
+            value={t(TRIAL_STATUS_KEY[trial.status] ?? "trial.status.expired")}
+            caption={t("workspace.trialStatus")}
+            trend={{
+              label: [
+                t("workspace.trialEnds", {
+                  when: formatDate(new Date(trial.endsAt), { dateStyle: "medium", timeStyle: "short" }),
+                }),
+                trial.extensionCount > 0
+                  ? t("workspace.trialExtended", {
+                      count: trial.extensionCount,
+                      hours: Math.round(trial.extendedSeconds / 3600),
+                    })
+                  : "",
+              ]
+                .filter(Boolean)
+                .join(" · "),
+              good: null,
+            }}
+          />
         )}
-      </div>
+      </WidgetGrid>
 
       {failure === null || failure === undefined ? null : <ErrorState error={failure} />}
 
-      <div className="bo-toolbar">
+      <div className="flex flex-wrap items-center gap-3">
         {trial === null || trial.status !== "active" ? (
           can("trials.activate") ? (
             <Button type="button" variant="primary" disabled={busy} onClick={() => setDialog("activate")}>
@@ -143,9 +151,7 @@ export function WorkspaceDetail({ workspaceId }: { workspaceId: string }) {
       <section className="flex flex-col gap-3">
         <h2 className="text-heading font-semibold">
           {t("subs.grants")}
-          {liveGrants.length > 0 ? (
-            <span className="text-body text-secondary bo-num"> ({liveGrants.length})</span>
-          ) : null}
+          {liveGrants.length > 0 ? <span className="text-body text-secondary"> ({liveGrants.length})</span> : null}
         </h2>
         <p className="text-micro text-tertiary" dir="auto">
           {t("subs.notBilling")}
@@ -172,8 +178,8 @@ export function WorkspaceDetail({ workspaceId }: { workspaceId: string }) {
                     {g.planKey} v{g.planVersion}
                   </Td>
                   <Td dir="auto">{g.reason}</Td>
-                  <Td className="bo-num">{formatDate(new Date(g.grantedAt), { dateStyle: "medium" })}</Td>
-                  <Td className="bo-num">
+                  <Td className="tabular-nums">{formatDate(new Date(g.grantedAt), { dateStyle: "medium" })}</Td>
+                  <Td className="tabular-nums">
                     {g.revokedAt !== null
                       ? `${t("subs.revoked")} ${formatDate(new Date(g.revokedAt), { dateStyle: "medium" })}`
                       : g.expiresAt === null
@@ -354,7 +360,7 @@ export function WorkspaceDetail({ workspaceId }: { workspaceId: string }) {
           </>
         }
       >
-        <p className="text-body text-secondary bo-num">{revoking}</p>
+        <p className="text-body text-secondary">{revoking}</p>
       </Dialog>
     </>
   );

@@ -48,6 +48,7 @@ describe("a customer cannot reach the Back Office", () => {
     for (const url of [
       "/v1/admin/me",
       "/v1/admin/overview",
+      "/v1/admin/overview/activity",
       "/v1/admin/users",
       "/v1/admin/workspaces",
       "/v1/admin/admins",
@@ -126,6 +127,50 @@ describe("two-factor is required", () => {
     const res = await admin.get("/v1/admin/overview");
     expect(res.statusCode, res.body).toBe(200);
     expect(typeof res.json().users).toBe("number");
+  });
+});
+
+describe("the overview's activity (ADR-092)", () => {
+  /*
+   * Counts per day and workspaces per plan: platform tables only, never a tenant's content. The
+   * sign-up and workspace made below must show up in today's figures.
+   */
+  test("counts today's sign-ups and workspace, and the workspaces per plan", async () => {
+    const admin = await signUp(stack.app);
+    await makeAdmin(admin, "readonly");
+    const before = (await admin.get("/v1/admin/overview/activity")).json() as {
+      signups: number[];
+      workspaces: number[];
+      plans: { planKey: string; workspaces: number }[];
+    };
+    const customer = await signUp(stack.app);
+    await workspaceFor(customer, `act-${Date.now().toString(36)}`);
+
+    const res = await admin.get("/v1/admin/overview/activity");
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.headers["cache-control"]).toBe("no-store");
+    const body = res.json() as typeof before & { days: string[] };
+    expect(body.days).toHaveLength(14);
+    expect(body.signups).toHaveLength(14);
+    expect(body.workspaces).toHaveLength(14);
+    expect(body.days.at(-1)).toBe(new Date().toISOString().slice(0, 10));
+    expect(body.signups.at(-1)).toBe((before.signups.at(-1) ?? 0) + 1);
+    expect(body.workspaces.at(-1)).toBe((before.workspaces.at(-1) ?? 0) + 1);
+    const total = (b: typeof before) => b.plans.reduce((n, p) => n + p.workspaces, 0);
+    expect(total(body)).toBe(total(before) + 1);
+    // Counts and plan keys only: no names, ids or content from inside a workspace.
+    expect(Object.keys(body).sort()).toEqual(["days", "plans", "signups", "workspaces"]);
+    expect(Object.keys(body.plans[0] ?? {}).sort()).toEqual(["planKey", "workspaces"]);
+  });
+
+  test("a reader gets it, and reading is not written to the audit log", async () => {
+    const reader = await signUp(stack.app);
+    await makeAdmin(reader, "readonly");
+    expect((await reader.get("/v1/admin/overview/activity")).statusCode).toBe(200);
+    const audit = await stack.db.platform.execute(
+      sql`select count(*)::int as n from admin_audit_log where actor_user_id = ${reader.userId}`,
+    );
+    expect((audit.rows[0] as { n: number }).n).toBe(0);
   });
 });
 

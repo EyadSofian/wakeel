@@ -15,8 +15,9 @@
     -->
     <script>
       try {
+        // Light is the standard theme (ADR-084, ADR-092); dark only when chosen.
         const theme = localStorage.getItem("wakeel-studio-theme");
-        if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+        document.documentElement.dataset.theme = theme === "dark" ? "dark" : "light";
       } catch {}
       try {
         const locale = localStorage.getItem("wakeel-studio-locale");

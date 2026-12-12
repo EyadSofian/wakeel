@@ -14,6 +14,7 @@ import {
   listPlatformUsers,
   listPlatformWorkspaces,
   loadEntitlement,
+  platformActivity,
   platformOverview,
   revokeAdmin,
   revokeEntitlement,
@@ -108,6 +109,12 @@ export async function adminRoutes(app: FastifyInstance, deps: StudioDeps): Promi
   app.get("/v1/admin/overview", async (request, reply) => {
     await requireAdmin(deps, request, reply, "overview.read");
     return reply.header("cache-control", "no-store").send(await platformOverview(deps.db.platform));
+  });
+
+  /** ADR-092 operator dashboard: per-day sign-ups and workspaces, plans, trials ending soon. */
+  app.get("/v1/admin/overview/activity", async (request, reply) => {
+    await requireAdmin(deps, request, reply, "overview.read");
+    return reply.header("cache-control", "no-store").send(await platformActivity(deps.db.platform, deps.now()));
   });
 
   // Users -----------------------------------------------------------------------------------------
