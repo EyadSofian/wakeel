@@ -17,7 +17,7 @@ export const generalFaqs: readonly Faq[] = [
   },
   {
     q: "Do I need my own model keys?",
-    a: "Yes. You add your own Anthropic or OpenAI keys, and the provider bills you directly for model usage. The Wakeelk plan price does not include model charges.",
+    a: "No. Models are included in your plan and run on Wakeelk's Anthropic and OpenAI accounts. You choose the model for each agent, and usage counts as AI turns against your plan. Other providers, such as Gemini, are added on request.",
   },
   {
     q: "How well does it handle Arabic?",
@@ -44,7 +44,7 @@ export const pricingFaqs: readonly Faq[] = [
   },
   {
     q: "Does the price include model usage?",
-    a: "No. You connect your own OpenAI, Anthropic or other model keys and the provider bills you directly, with no markup from us. WhatsApp, your inbox, your CRM and other services bill you under their own terms.",
+    a: "Yes. Model usage is included in every plan and counted as AI turns against the monthly allowance; you never open an account with a model provider. WhatsApp, your inbox, your CRM and other services bill you under their own terms.",
   },
   {
     q: "What is an AI turn?",

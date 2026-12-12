@@ -667,19 +667,19 @@ export const integrations: readonly Integration[] = [
     aliases: ["gpt", "chatgpt"],
     category: "Model providers",
     status: "ready",
-    summary: "Chat and embedding models from OpenAI, with your own key.",
-    method: "Listed in the platform’s model registry; add your OpenAI key in workspace settings.",
+    summary: "Chat and embedding models from OpenAI, included in your plan.",
+    method: "Listed in the platform’s model registry and run on Wakeelk’s OpenAI account.",
     url: "https://openai.com",
     detail: {
       howItWorks: [
-        "Add your OpenAI API key in the workspace’s model settings. It is stored encrypted and never written to logs or traces.",
-        "Choose an OpenAI chat model per Autonomous node, and the OpenAI embedding model for a knowledge base.",
-        "Token usage is recorded per turn so you can follow your spend.",
+        "Nothing to set up: OpenAI models run on Wakeelk’s own provider account, so no API key is stored in your workspace.",
+        "Choose an OpenAI chat model for each agent; knowledge bases use the OpenAI embedding model.",
+        "Usage is recorded per turn and counted as AI turns against your plan.",
       ],
-      prerequisites: ["An OpenAI API account with billing set up."],
+      prerequisites: ["Nothing beyond your Wakeelk plan."],
       limits: [
         "Only the OpenAI models in the platform’s model registry can be selected.",
-        "OpenAI bills you directly for model usage.",
+        "Model usage counts toward your plan’s AI turns.",
       ],
     },
     related: ["anthropic", "google-gemini"],
@@ -690,19 +690,19 @@ export const integrations: readonly Integration[] = [
     aliases: ["claude"],
     category: "Model providers",
     status: "ready",
-    summary: "Claude chat models from Anthropic, with your own key.",
-    method: "Listed in the platform’s model registry; add your Anthropic key in workspace settings.",
+    summary: "Claude chat models from Anthropic, included in your plan.",
+    method: "Listed in the platform’s model registry and run on Wakeelk’s Anthropic account.",
     url: "https://www.anthropic.com",
     detail: {
       howItWorks: [
-        "Add your Anthropic API key in the workspace’s model settings. It is stored encrypted and never written to logs or traces.",
-        "Choose a Claude model per Autonomous node.",
+        "Nothing to set up: Claude models run on Wakeelk’s own provider account, so no API key is stored in your workspace.",
+        "Choose a Claude model for each agent.",
         "Anthropic has no embedding models, so knowledge bases use an embedding model from another listed provider.",
       ],
-      prerequisites: ["An Anthropic API account with billing set up."],
+      prerequisites: ["Nothing beyond your Wakeelk plan."],
       limits: [
         "Only the Claude models in the platform’s model registry can be selected.",
-        "Anthropic bills you directly for model usage.",
+        "Model usage counts toward your plan’s AI turns.",
       ],
     },
     related: ["openai", "google-gemini"],
@@ -720,10 +720,10 @@ export const integrations: readonly Integration[] = [
       howItWorks: [
         "The platform’s model layer already includes a Google adapter.",
         "Tell us which Gemini models you want; we add them to the model registry with checked prices and limits.",
-        "You then add your Google AI key in the workspace’s model settings and choose Gemini per node.",
+        "You then choose Gemini for any agent; usage is included in your plan.",
       ],
-      prerequisites: ["A Google AI or Vertex AI account with billing set up."],
-      limits: ["Google bills you directly for model usage."],
+      prerequisites: ["Nothing beyond your Wakeelk plan."],
+      limits: ["Gemini is added on request, after its prices and limits are checked."],
     },
     related: ["openai", "anthropic"],
   },
@@ -734,7 +734,7 @@ export const integrations: readonly Integration[] = [
     category: "Model providers",
     status: "on-request",
     summary: "Mistral AI models for your agents, added on request.",
-    method: "We add the Mistral AI models you need to your workspace’s model registry; you use your own key.",
+    method: "We add the Mistral AI models you need to your workspace’s model registry; usage is included in your plan.",
     url: "https://mistral.ai",
   },
   {
@@ -743,7 +743,7 @@ export const integrations: readonly Integration[] = [
     category: "Model providers",
     status: "on-request",
     summary: "DeepSeek models for your agents, added on request.",
-    method: "We add the DeepSeek models you need to your workspace’s model registry; you use your own key.",
+    method: "We add the DeepSeek models you need to your workspace’s model registry; usage is included in your plan.",
     url: "https://www.deepseek.com",
   },
   {
@@ -753,7 +753,7 @@ export const integrations: readonly Integration[] = [
     category: "Model providers",
     status: "on-request",
     summary: "xAI Grok models for your agents, added on request.",
-    method: "We add the xAI Grok models you need to your workspace’s model registry; you use your own key.",
+    method: "We add the xAI Grok models you need to your workspace’s model registry; usage is included in your plan.",
     url: "https://x.ai",
   },
   {
@@ -763,7 +763,7 @@ export const integrations: readonly Integration[] = [
     category: "Model providers",
     status: "on-request",
     summary: "Meta Llama models for your agents, added on request.",
-    method: "We add the Meta Llama models you need to your workspace’s model registry; you use your own key.",
+    method: "We add the Meta Llama models you need to your workspace’s model registry; usage is included in your plan.",
     url: "https://www.llama.com",
   },
   {
@@ -773,7 +773,7 @@ export const integrations: readonly Integration[] = [
     category: "Model providers",
     status: "on-request",
     summary: "Cohere models for your agents, added on request.",
-    method: "We add the Cohere models you need to your workspace’s model registry; you use your own key.",
+    method: "We add the Cohere models you need to your workspace’s model registry; usage is included in your plan.",
     url: "https://cohere.com",
   },
   {
@@ -782,7 +782,7 @@ export const integrations: readonly Integration[] = [
     category: "Model providers",
     status: "on-request",
     summary: "Groq models for your agents, added on request.",
-    method: "We add the Groq models you need to your workspace’s model registry; you use your own key.",
+    method: "We add the Groq models you need to your workspace’s model registry; usage is included in your plan.",
     url: "https://groq.com",
   },
   {
@@ -791,7 +791,7 @@ export const integrations: readonly Integration[] = [
     category: "Model providers",
     status: "on-request",
     summary: "OpenRouter models for your agents, added on request.",
-    method: "We add the OpenRouter models you need to your workspace’s model registry; you use your own key.",
+    method: "We add the OpenRouter models you need to your workspace’s model registry; usage is included in your plan.",
     url: "https://openrouter.ai",
   },
   {
@@ -801,7 +801,7 @@ export const integrations: readonly Integration[] = [
     category: "Model providers",
     status: "on-request",
     summary: "Perplexity models for your agents, added on request.",
-    method: "We add the Perplexity models you need to your workspace’s model registry; you use your own key.",
+    method: "We add the Perplexity models you need to your workspace’s model registry; usage is included in your plan.",
     url: "https://www.perplexity.ai",
   },
   {
@@ -811,7 +811,8 @@ export const integrations: readonly Integration[] = [
     category: "Model providers",
     status: "on-request",
     summary: "Azure OpenAI models for your agents, added on request.",
-    method: "We add the Azure OpenAI models you need to your workspace’s model registry; you use your own key.",
+    method:
+      "We add the Azure OpenAI models you need to your workspace’s model registry; usage is included in your plan.",
     url: "https://azure.microsoft.com/products/ai-services/openai-service",
   },
   {
@@ -821,7 +822,8 @@ export const integrations: readonly Integration[] = [
     category: "Model providers",
     status: "on-request",
     summary: "Together AI models for your agents, added on request.",
-    method: "We add the Together AI models you need to your workspace’s model registry; you use your own key.",
+    method:
+      "We add the Together AI models you need to your workspace’s model registry; usage is included in your plan.",
     url: "https://www.together.ai",
   },
   {
@@ -831,7 +833,8 @@ export const integrations: readonly Integration[] = [
     category: "Model providers",
     status: "on-request",
     summary: "Hugging Face models for your agents, added on request.",
-    method: "We add the Hugging Face models you need to your workspace’s model registry; you use your own key.",
+    method:
+      "We add the Hugging Face models you need to your workspace’s model registry; usage is included in your plan.",
     url: "https://huggingface.co",
   },
   {
@@ -841,7 +844,7 @@ export const integrations: readonly Integration[] = [
     category: "Model providers",
     status: "on-request",
     summary: "Ollama models for your agents, added on request.",
-    method: "We add the Ollama models you need to your workspace’s model registry; you use your own key.",
+    method: "We add the Ollama models you need to your workspace’s model registry; usage is included in your plan.",
     url: "https://ollama.com",
   },
   // Developer and scheduling

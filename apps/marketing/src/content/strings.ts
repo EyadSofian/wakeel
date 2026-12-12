@@ -75,9 +75,9 @@ const en = {
       {
         id: "build",
         label: "Build",
-        title: "Lay out the conversation",
-        body: "Workflows of nodes and cards on one canvas. Fixed steps where the answer must not change, model-directed steps where open conversation helps.",
-        points: ["Standard and Autonomous nodes", "Typed variables", "Sandboxed code"],
+        title: "Describe the agent, watch it take shape",
+        body: "Write what the agent should do and attach your documents. The Studio builds the main agent, its specialists and its tools, and shows them as one graph you can edit.",
+        points: ["Specialist agents", "Tools you approve", "Sandboxed code"],
       },
       {
         id: "connect",
@@ -90,7 +90,7 @@ const en = {
         id: "test",
         label: "Test",
         title: "Try every turn before customers do",
-        body: "The emulator runs your draft beside the canvas, in any language. Test traffic is never counted as conversations.",
+        body: "Chat with the draft in any language and follow every step it took. Test traffic is never counted as conversations.",
         points: ["Right-to-left rendering", "Test as any user", "Evaluation suites"],
       },
       {
@@ -227,7 +227,7 @@ const en = {
   pricing: {
     kicker: "Pricing",
     title: "Three plans. Pay monthly or yearly.",
-    lead: "Every plan runs on your own model keys, so you pay the model provider directly and never pay us a markup on tokens.",
+    lead: "Models are included in every plan. You choose the model; we run it, meter it as AI turns and never ask for an API key.",
     group: "Billing period",
     monthly: "Monthly",
     annual: "Annual",
@@ -236,8 +236,7 @@ const en = {
     showingMonthly: "Showing monthly prices.",
     perMonth: "/month",
     billedMonthly: "Billed monthly in US dollars.",
-    chargedYearly: (charged: string, saving: string, pct: number) =>
-      `${charged} charged once a year. You save ${saving} (${pct}%).`,
+    chargedYearly: (charged: string, saving: string) => `${charged} a year, you save ${saving}.`,
     contactSales: "Contact sales",
     customQuote: "Custom quote",
     customAnnual: "Custom annual quote",
@@ -248,8 +247,8 @@ const en = {
     everythingIn: (name: string) => `Everything in ${name}, and:`,
     includes: "What you can use:",
     planned: "Planned",
-    byokNote:
-      "Prices exclude model usage: you connect your own OpenAI, Anthropic or other keys and the provider bills you. WhatsApp, your CRM and other third-party services bill you under their own terms. Planned features are not part of the plan until they ship.",
+    modelsNote:
+      "Prices include model usage up to each plan's AI turns. WhatsApp, your CRM and other third-party services bill you under their own terms. Planned features are not part of the plan until they ship.",
   },
   faq: {
     title: "Frequently asked questions",
@@ -372,9 +371,9 @@ const ar: Strings = {
       {
         id: "build",
         label: "البناء",
-        title: "صمّم المحادثة",
-        body: "مسارات من عُقد وبطاقات على لوحة واحدة: خطوات ثابتة حيث لا يجب أن تتغير الإجابة، وخطوات يقودها النموذج حيث تفيد المحادثة المفتوحة.",
-        points: ["عُقد قياسية وذاتية", "متغيرات محددة الأنواع", "كود معزول"],
+        title: "صِف الوكيل وشاهده يتشكّل",
+        body: "اكتب ما يجب أن يفعله الوكيل وأرفق مستنداتك، فيبني الاستوديو الوكيل الرئيسي والوكلاء المتخصصين والأدوات، ويعرضها في مخطط واحد قابل للتعديل.",
+        points: ["وكلاء متخصصون", "أدوات توافق عليها", "كود معزول"],
       },
       {
         id: "connect",
@@ -387,7 +386,7 @@ const ar: Strings = {
         id: "test",
         label: "الاختبار",
         title: "جرّب كل جولة قبل عملائك",
-        body: "المحاكي يشغّل المسودة بجانب اللوحة بأي لغة، ومحادثات الاختبار لا تُحتسب.",
+        body: "حاور المسودة بأي لغة وتتبّع كل خطوة قام بها، ومحادثات الاختبار لا تُحتسب.",
         points: ["عرض من اليمين لليسار", "اختبر كأي مستخدم", "مجموعات تقييم"],
       },
       {
@@ -516,7 +515,7 @@ const ar: Strings = {
   pricing: {
     kicker: "الأسعار",
     title: "ثلاث باقات. ادفع شهريًا أو سنويًا.",
-    lead: "تعمل جميع الباقات بمفاتيح النماذج الخاصة بك، فتدفع لمزوّد النموذج مباشرة دون أي زيادة منا على الاستهلاك.",
+    lead: "النماذج مشمولة في كل باقة. تختار النموذج، ونحن نشغّله ونحتسبه ردودًا ذكية، دون أن نطلب منك أي مفتاح API.",
     group: "فترة الفوترة",
     monthly: "شهري",
     annual: "سنوي",
@@ -525,8 +524,7 @@ const ar: Strings = {
     showingMonthly: "تُعرض الأسعار الشهرية.",
     perMonth: "/شهريًا",
     billedMonthly: "تُدفع شهريًا بالدولار الأمريكي.",
-    chargedYearly: (charged: string, saving: string, pct: number) =>
-      `${charged} تُدفع مرة واحدة سنويًا. توفّر ${saving} (${pct}%).`,
+    chargedYearly: (charged: string, saving: string) => `${charged} سنويًا، وتوفّر ${saving}.`,
     contactSales: "تواصل مع المبيعات",
     customQuote: "عرض سعر مخصص",
     customAnnual: "عرض سنوي مخصص",
@@ -537,8 +535,8 @@ const ar: Strings = {
     everythingIn: (name: string) => `كل ما في باقة ${name}، بالإضافة إلى:`,
     includes: "ما يمكنك استخدامه:",
     planned: "قريبًا",
-    byokNote:
-      "لا تشمل الأسعار استهلاك النماذج: تربط مفاتيح OpenAI أو Anthropic أو غيرها ويحاسبك المزوّد مباشرة. وتحاسبك واتساب وأنظمة إدارة العملاء والخدمات الأخرى وفق شروطها. الميزات الموسومة بـ«قريبًا» ليست جزءًا من الباقة حتى إطلاقها.",
+    modelsNote:
+      "تشمل الأسعار استخدام النماذج حتى حد الردود الذكية في كل باقة. وتحاسبك واتساب وأنظمة إدارة العملاء والخدمات الأخرى وفق شروطها. الميزات الموسومة بـ«قريبًا» ليست جزءًا من الباقة حتى إطلاقها.",
   },
   faq: {
     title: "الأسئلة الشائعة",

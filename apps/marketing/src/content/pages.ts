@@ -26,7 +26,7 @@ const en = {
     ],
     pricing: [
       "Pricing — Wakeelk",
-      "Starter $200, Business $400 and Agency $600 a month, 5% less billed yearly. Your own model keys; Enterprise by quote.",
+      "Starter $200, Business $400 and Agency $600 a month, 5% less billed yearly. Models included; Enterprise by quote.",
     ],
     security: [
       "Security — Wakeelk",
@@ -66,8 +66,8 @@ const en = {
     ],
     models: [
       "Model providers",
-      "Every major model provider, with your own keys.",
-      "Anthropic and OpenAI are ready today. Gemini, Llama, Mistral, DeepSeek, Grok and the others are added to your workspace on request. Your provider bills you directly for model usage.",
+      "Leading models, included in your plan.",
+      "Anthropic and OpenAI are ready today. Gemini, Llama, Mistral, DeepSeek, Grok and the others are added on request. Model usage is part of your plan, with no provider account or API key to manage.",
     ],
     reviewed: (d: string) =>
       `Statuses reviewed on ${d}. Product names and logos belong to their owners; listing a product does not mean it endorses Wakeelk or that we are partners.`,
@@ -77,7 +77,7 @@ const en = {
   pricing: {
     kicker: "Pricing",
     title: "Pick the plan that fits how you work.",
-    lead: "Starter for your first agents, Business for several teams, Agency for building agents for your clients. All three run on your own model keys.",
+    lead: "Starter for your first agents, Business for several teams, Agency for building agents for your clients. Models are included in all three.",
     todayTitle: "What the platform does today",
     todayBody:
       "Wakeelk is in private preview. These capabilities are built and running in the preview; what your order includes, and any limits, are confirmed in writing before you buy.",
@@ -86,7 +86,7 @@ const en = {
     whatItDoes: "What it does",
     othersTitle: "Charged separately, by others",
     othersBody:
-      "Model usage is billed to you by your model provider. Inbox, channel and messaging fees, such as WhatsApp conversation charges, are billed by those providers under their own terms.",
+      "Model usage is in your plan. Inbox, channel and messaging fees, such as WhatsApp conversation charges, are billed by those providers under their own terms.",
     buyTitle: "How to buy",
     buyBody:
       "Online checkout is not active yet. Book a demo or write to us, and we will confirm the order, limits and terms in writing before any payment.",
@@ -243,7 +243,7 @@ const ar: PageCopy = {
     ],
     pricing: [
       "الأسعار — وكيلك",
-      "البداية 200 دولار، الأعمال 400 دولار، الوكالات 600 دولار شهريًا، وأقل 5% سنويًا. بمفاتيح نماذجك؛ المؤسسات بعرض سعر.",
+      "البداية 200 دولار، الأعمال 400 دولار، الوكالات 600 دولار شهريًا، وأقل 5% سنويًا. النماذج مشمولة؛ والمؤسسات بعرض سعر.",
     ],
     security: ["الأمان — وكيلك", "كيف صُمم وكيلك لعزل البيانات وحماية الأسرار واحتواء الكود، وما لم يكتمل بعد."],
     about: ["من نحن — وكيلك", "وكيلك هو الوكيل في المنتصف، للفرق التي تملك قنواتها بالفعل."],
@@ -280,8 +280,8 @@ const ar: PageCopy = {
     ],
     models: [
       "مزودو النماذج",
-      "كل مزودي النماذج الكبار، بمفاتيحك أنت.",
-      "Anthropic وOpenAI جاهزة اليوم، وGemini وLlama وMistral وDeepSeek وGrok وغيرها تُضاف لمساحة عملك عند الطلب. المزود يحاسبك مباشرة على الاستخدام.",
+      "أبرز النماذج، مشمولة في باقتك.",
+      "Anthropic وOpenAI جاهزة اليوم، وGemini وLlama وMistral وDeepSeek وGrok وغيرها تُضاف عند الطلب. استخدام النماذج جزء من باقتك، دون حساب لدى مزود أو مفتاح API تديره.",
     ],
     reviewed: (d: string) =>
       `رُوجعت الحالات في ${d}. أسماء المنتجات وشعاراتها ملك لأصحابها، وذكرها لا يعني تأييدًا أو شراكة.`,
@@ -291,7 +291,7 @@ const ar: PageCopy = {
   pricing: {
     kicker: "الأسعار",
     title: "اختر الباقة التي تناسب طريقة عملك.",
-    lead: "باقة البداية لأول وكلائك، وباقة الأعمال لأكثر من فريق، وباقة الوكالات لبناء وكلاء لعملائك. وتعمل الباقات الثلاث بمفاتيح نماذجك.",
+    lead: "باقة البداية لأول وكلائك، وباقة الأعمال لأكثر من فريق، وباقة الوكالات لبناء وكلاء لعملائك. والنماذج مشمولة في الباقات الثلاث.",
     todayTitle: "ما تقدمه المنصة اليوم",
     todayBody:
       "وكيلك في مرحلة معاينة خاصة. هذه الإمكانات مبنية وتعمل في المعاينة، وما يتضمنه طلبك وأي حدود يُؤكَّد كتابيًا قبل الشراء.",
@@ -300,7 +300,7 @@ const ar: PageCopy = {
     whatItDoes: "ماذا تفعل",
     othersTitle: "تكاليف يحاسبك عليها آخرون",
     othersBody:
-      "استخدام النماذج يحاسبك عليه مزود النموذج، ورسوم الصناديق والقنوات والرسائل مثل محادثات واتساب يحاسبك عليها مزودوها وفق شروطهم.",
+      "استخدام النماذج داخل باقتك. أما رسوم الصناديق والقنوات والرسائل مثل محادثات واتساب فيحاسبك عليها مزودوها وفق شروطهم.",
     buyTitle: "طريقة الشراء",
     buyBody: "الدفع الإلكتروني غير مفعّل بعد. احجز عرضًا أو راسلنا، وسنؤكد الطلب والحدود والشروط كتابيًا قبل أي دفع.",
     faqTitle: "أسئلة عن الأسعار",
