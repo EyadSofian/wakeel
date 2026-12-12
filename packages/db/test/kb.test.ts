@@ -45,12 +45,22 @@ const tenant = async () => {
         ${`[${Array.from({ length: 1024 }, (_, i) => (i === 0 ? 1 : 0)).join(",")}]`}::vector, 3, 1)`);
     await tx.execute(sql`insert into kb_ingestion_jobs (id, workspace_id, kb_id, source_id, document_id, stage)
       values (${ids.job}, ${ws}, ${ids.kb}, ${ids.src}, ${ids.doc}, 'parse')`);
+    await tx.execute(sql`insert into kb_document_versions (workspace_id, document_id, version, content_hash, index_version, chunk_count, token_count)
+      values (${ws}, ${ids.doc}, 1, ${"a".repeat(64)}, 1, 1, 3)`);
     return f;
   });
   return { ws, botId: bot.id, userId, fileId: file.id, ...ids };
 };
 
-const TABLES = ["files", "knowledge_bases", "kb_sources", "kb_documents", "kb_chunks", "kb_ingestion_jobs"] as const;
+const TABLES = [
+  "files",
+  "knowledge_bases",
+  "kb_sources",
+  "kb_documents",
+  "kb_chunks",
+  "kb_ingestion_jobs",
+  "kb_document_versions",
+] as const;
 
 const count = (ws: string, table: string) =>
   db.withWorkspace(ws, async (tx) => {
@@ -120,6 +130,14 @@ describe("knowledge base tables, two tenants", () => {
     expect(await pgCode(doc)).toBe("23503");
   });
 
+  test("ADR-087 §5: B cannot record a version of A's document", async () => {
+    const write = db.withWorkspace(b.ws, (tx) =>
+      tx.execute(sql`insert into kb_document_versions (workspace_id, document_id, version, content_hash, index_version, chunk_count, token_count)
+        values (${b.ws}, ${a.doc}, 2, ${"b".repeat(64)}, 1, 1, 1)`),
+    );
+    expect(await pgCode(write)).toBe("23503");
+  });
+
   test("B cannot write a row owned by A", async () => {
     const write = db.withWorkspace(b.ws, (tx) =>
       tx.execute(sql`insert into knowledge_bases (id, workspace_id, bot_id, name, embedding_model)
@@ -135,7 +153,7 @@ describe("knowledge base tables, two tenants", () => {
     expect(r.rows).toEqual([{ text: "مرحبا بكم" }]);
   });
 
-  test("deleting a knowledge base removes its sources, documents, chunks and jobs", async () => {
+  test("deleting a knowledge base removes its sources, documents, chunks, jobs and versions", async () => {
     const t = await tenant();
     await db.withWorkspace(t.ws, (tx) => tx.execute(sql`delete from knowledge_bases where id = ${t.kb}`));
     for (const table of TABLES.slice(1)) expect(await count(t.ws, table)).toBe(0);

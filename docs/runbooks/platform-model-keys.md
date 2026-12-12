@@ -17,7 +17,7 @@ Each key is marked secret in `packages/config`: config errors and dumps never pr
 
 ## Deploy order
 
-1. Apply migrations through `0030_plan_model_tiers.sql` (0029 is the knowledge layer's), which gives the three catalogue plans their model tier.
+1. Apply migrations through `0033_plan_model_tiers.sql`, which gives the three catalogue plans their model tier.
 2. Set the variables above on **api** and **worker**, then deploy both.
 3. Check: Settings → Models lists the models with "Included" for the workspace's plan. Creating an agent no longer asks for a key.
 

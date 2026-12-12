@@ -561,6 +561,34 @@ describe("updateUser", () => {
   });
 });
 
+describe("ADR-087 §4 user groups (8.21)", () => {
+  test("the bridge sets a user's groups; omitted keeps them; an empty list clears them; they are not attributes", async () => {
+    const u = `cw_contact_${randomBytes(3).toString("hex")}`;
+    const first = BridgeUser.parse(
+      (await call(shared.a.key, "PUT", `/users/${u}`, { groups: ["finance", "مبيعات"] })).json(),
+    );
+    expect(first.groups).toEqual(["finance", "مبيعات"]);
+    expect(first.attributes).toEqual({});
+    const kept = BridgeUser.parse((await call(shared.a.key, "PUT", `/users/${u}`, { name: "منى" })).json());
+    expect(kept.groups).toEqual(["finance", "مبيعات"]);
+    const cleared = BridgeUser.parse((await call(shared.a.key, "PUT", `/users/${u}`, { groups: [] })).json());
+    expect(cleared.groups).toEqual([]);
+  });
+
+  test("groups arrive with a message too, and are bounded", async () => {
+    const conv = ext();
+    const userId = `cw_contact_${randomBytes(3).toString("hex")}`;
+    const sent = await send(shared.a.key, conv, { ...hello(), userId, user: { groups: ["hr"] } });
+    expect(sent.statusCode).toBe(202);
+    const user = BridgeUser.parse((await call(shared.a.key, "PUT", `/users/${userId}`, {})).json());
+    expect(user.groups).toEqual(["hr"]);
+    const tooMany = await call(shared.a.key, "PUT", `/users/${userId}`, {
+      groups: Array.from({ length: 51 }, (_, i) => `g${i}`),
+    });
+    expect(tooMany.statusCode).toBe(400);
+  });
+});
+
 describe("listMessages", () => {
   test("pages through the transcript in order with a cursor; Arabic and mixed text come back unchanged", async () => {
     autoWork = false;

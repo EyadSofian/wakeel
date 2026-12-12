@@ -662,6 +662,9 @@ importers:
       '@wakeel/llm':
         specifier: workspace:*
         version: link:../llm
+      js-tiktoken:
+        specifier: 1.0.21
+        version: 1.0.21
       linkedom:
         specifier: 0.18.14
         version: 0.18.14

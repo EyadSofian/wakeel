@@ -156,6 +156,42 @@ test("vibe's website read is a valid crawl source, queued for the worker and lis
   ]);
 });
 
+test("ADR-087 §6: a SharePoint library is a source with a schedule; anything else is refused with field errors", async () => {
+  const owner = await signUp(stack.app);
+  const ws = (await owner.send("POST", "/v1/workspaces", { name: "SP", slug: "sp-site" })).json().id;
+  const bot = (await owner.send("POST", `/v1/workspaces/${ws}/bots`, { name: "HR", slug: "hr" })).json().id;
+  const base = `/v1/workspaces/${ws}/bots/${bot}/knowledge-bases`;
+  const kb = await owner.send("POST", base, { name: "HR policies", embeddingModel: "openai:text-embedding-3-large" });
+  const sources = `${base}/${kb.json().id}/sources`;
+  const source = {
+    kind: "sharepoint",
+    siteUrl: "https://contoso.sharepoint.com/sites/HR",
+    folder: "Policies",
+    tenantId: "00000000-0000-0000-0000-000000000001",
+    clientId: "00000000-0000-0000-0000-000000000002",
+    clientSecret: "hr.sp_secret",
+    syncPermissions: true,
+  };
+  const created = await owner.send("POST", sources, { source, schedule: "6 hours" });
+  expect(created.statusCode, created.body).toBe(201);
+  expect(queued).toContainEqual({ workspaceId: ws, sourceId: created.json().id });
+  const listed = (await owner.get(`${sources}?limit=100`)).json().data;
+  expect(listed).toEqual([
+    expect.objectContaining({
+      kind: "sharepoint",
+      label: "https://contoso.sharepoint.com/sites/HR · Documents / Policies",
+    }),
+  ]);
+  for (const bad of [
+    { ...source, siteUrl: "https://evil.example.com/sites/HR" },
+    { ...source, tenantId: "not-a-guid" },
+    { ...source, clientSecret: "Has Spaces" },
+  ]) {
+    const refused = await owner.send("POST", sources, { source: bad });
+    expect(refused.statusCode, JSON.stringify(bad)).toBe(400);
+  }
+});
+
 test("a source says how many documents failed and why, instead of stopping short of its total", async () => {
   const owner = await signUp(stack.app);
   const ws = (await owner.send("POST", "/v1/workspaces", { name: "Counts", slug: "kb-counts" })).json().id as string;
