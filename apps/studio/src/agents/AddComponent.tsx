@@ -1,8 +1,8 @@
-import { BookOpenText, type Icon, MagnifyingGlass, Plus, UsersThree } from "@phosphor-icons/react";
+import { ArrowUpRight, BookOpenText, type Icon, MagnifyingGlass, Plus, UsersThree } from "@phosphor-icons/react";
 import { useNavigate } from "@tanstack/react-router";
 import type { AgentSpec } from "@wakeel/contracts";
 import { Button, CATEGORY_CLASSES, type Category, Dialog, SegmentedControl } from "@wakeel/ui";
-import { useMemo, useState } from "react";
+import { type CSSProperties, useMemo, useState } from "react";
 import { useKnowledgeBases } from "../api/knowledge";
 import { useTableSchemas } from "../api/tables";
 import { TOOL_ICONS } from "./agent-icons";
@@ -18,6 +18,10 @@ interface Choice {
   category: Category;
   label: string;
   detail: string;
+  /** What the part needs before it works, in the builder's words (ADR-086). */
+  needs: string;
+  /** Opens another page instead of adding a part. */
+  leaves?: boolean;
   /** Adds the part and returns what to select, or leaves the screen. */
   run: () => Selection | undefined;
 }
@@ -29,9 +33,9 @@ const GROUP_TITLE: Record<Choice["group"], string> = {
 };
 
 /**
- * Add component (owner's mockup, 2026-12-11): one place to add any part of the agent. Search, a
- * tab per kind, and the choices grouped, each with its tile and an Add button. Adding selects the
- * new part so its settings open on the end side.
+ * Add component (ADR-086; owner's mockup, 2026-12-11): a catalogue of every part the agent can
+ * have. Search, a tab per kind, and cards that say what each part does and what it needs before it
+ * works. Adding selects the new part so its settings open in the drawer.
  */
 export function AddComponentDialog({
   workspaceId,
@@ -74,6 +78,7 @@ export function AddComponentDialog({
         category: "logic",
         label: "Specialist agent",
         detail: "A second agent the main one hands a separate job to, like refunds.",
+        needs: "A name and what it is for. The Architect can write both.",
         run: () => {
           const next = addSubagent(spec);
           edit(() => next);
@@ -87,6 +92,7 @@ export function AddComponentDialog({
         category: "tool",
         label: "HTTP request",
         detail: "Call your API to look something up or make a change.",
+        needs: "Your API's address and, if it asks for one, a key.",
         run: addTool("http"),
       },
       {
@@ -96,6 +102,7 @@ export function AddComponentDialog({
         category: "tool",
         label: "Code",
         detail: "A small function that computes a value, run in the sandbox.",
+        needs: "A few lines of JavaScript. Nothing to connect.",
         run: addTool("code"),
       },
       ...(tables.data ?? []).map(
@@ -106,6 +113,7 @@ export function AddComponentDialog({
           category: "tool",
           label: `Table: ${t.name}`,
           detail: "Read rows from one of your tables.",
+          needs: "Nothing more. The table is already in this workspace.",
           run: () => {
             const tool = newTableTool(spec, t);
             edit((c) => ({ ...c, tools: [...(c.tools ?? []), tool] }));
@@ -113,6 +121,24 @@ export function AddComponentDialog({
           },
         }),
       ),
+      ...((tables.data ?? []).length === 0
+        ? [
+            {
+              id: "tables",
+              group: "tools",
+              icon: TOOL_ICONS.table,
+              category: "tool",
+              label: "Table",
+              detail: "Read and update rows of your own data, like orders or prices.",
+              needs: "A table. Create one in Tables first.",
+              leaves: true,
+              run: () => {
+                void navigate({ to: "/w/$workspaceId/b/$botId/tables", params: { workspaceId, botId } });
+                return undefined;
+              },
+            } satisfies Choice,
+          ]
+        : []),
       {
         id: "handoff",
         group: "tools",
@@ -120,6 +146,7 @@ export function AddComponentDialog({
         category: "human",
         label: "Human handoff",
         detail: "Pass the conversation to a person on your team.",
+        needs: "A connected channel where your team picks the chat up.",
         run: addTool("handoff"),
       },
       ...freeKbs.map(
@@ -130,6 +157,7 @@ export function AddComponentDialog({
           category: "trigger",
           label: kb.name,
           detail: "Search these documents before answering.",
+          needs: "Nothing more. The documents are already indexed.",
           run: () => {
             const next = addKnowledge(spec, kb);
             edit(() => next);
@@ -144,6 +172,8 @@ export function AddComponentDialog({
         category: "trigger",
         label: freeKbs.length === 0 ? "Add documents" : "Manage knowledge",
         detail: "Upload files or add a website in Knowledge, then attach it here.",
+        needs: "Files or a website address. Indexing takes a few minutes.",
+        leaves: true,
         run: () => {
           void navigate({ to: "/w/$workspaceId/b/$botId/knowledge", params: { workspaceId, botId } });
           return undefined;
@@ -169,8 +199,9 @@ export function AddComponentDialog({
           onClose();
         }
       }}
+      size="wide"
       title="Add component"
-      description="Add a specialist, a tool or knowledge to this agent."
+      description="Give the agent a specialist, a tool or knowledge. Each card says what it needs to work."
       footer={
         <Button variant="secondary" onClick={onClose}>
           Close
@@ -205,37 +236,50 @@ export function AddComponentDialog({
             <p className="px-2 py-6 text-small text-tertiary">Nothing matches “{query}”. Try another word.</p>
           ) : null}
           {groups.map((g) => (
-            <section key={g} className="flex flex-col gap-1">
-              <h3 className="px-2 pb-1 pt-3 text-small font-medium text-tertiary">{GROUP_TITLE[g]}</h3>
-              {shown
-                .filter((c) => c.group === g)
-                .map((c) => {
-                  const Glyph = c.icon;
-                  return (
-                    <button
-                      key={c.id}
-                      type="button"
-                      className="wk-add-row"
-                      onClick={() => {
-                        const s = c.run();
-                        setQuery("");
-                        onClose();
-                        if (s) onSelect(s);
-                      }}
-                    >
-                      <span className={`wk-node-tile ${CATEGORY_CLASSES[c.category].tile}`} aria-hidden="true">
-                        <Glyph className="size-icon" weight="duotone" />
-                      </span>
-                      <span className="flex min-w-0 flex-1 flex-col text-start">
-                        <span dir="auto" className="truncate text-body font-medium text-primary">
-                          {c.label}
+            <section key={g} className="flex flex-col gap-3">
+              <h3 className="px-1 pt-3 text-small font-medium text-tertiary">{GROUP_TITLE[g]}</h3>
+              <div className="wk-add-grid">
+                {shown
+                  .filter((c) => c.group === g)
+                  .map((c, i) => {
+                    const Glyph = c.icon;
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        className="wk-add-card wk-build-in"
+                        style={{ "--wk-order": Math.min(i, 5) } as CSSProperties}
+                        onClick={() => {
+                          const s = c.run();
+                          setQuery("");
+                          onClose();
+                          if (s) onSelect(s);
+                        }}
+                      >
+                        <span className="flex items-center gap-4">
+                          <span className={`wk-node-tile ${CATEGORY_CLASSES[c.category].tile}`} aria-hidden="true">
+                            <Glyph className="size-icon" weight="duotone" />
+                          </span>
+                          <span dir="auto" className="min-w-0 flex-1 truncate text-body font-semibold text-primary">
+                            {c.label}
+                          </span>
+                          {c.leaves ? (
+                            <ArrowUpRight
+                              className="size-icon shrink-0 text-tertiary"
+                              aria-label="Opens another page"
+                            />
+                          ) : (
+                            <Plus className="wk-add-card-plus size-icon shrink-0" weight="bold" aria-hidden="true" />
+                          )}
                         </span>
-                        <span className="truncate text-small text-tertiary">{c.detail}</span>
-                      </span>
-                      <Plus className="size-icon shrink-0 text-tertiary" weight="bold" aria-hidden="true" />
-                    </button>
-                  );
-                })}
+                        <span className="text-small text-secondary">{c.detail}</span>
+                        <span className="wk-add-needs">
+                          <span className="font-medium text-secondary">Needs</span> {c.needs}
+                        </span>
+                      </button>
+                    );
+                  })}
+              </div>
             </section>
           ))}
         </div>

@@ -76,6 +76,32 @@ describe("CSS motion tokens", () => {
   });
 });
 
+describe("ADR-086 Build motion", () => {
+  test("tokens.css mirrors the build sequence, drawer, rises and settle curve", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { build, liquid, stagger } = await import("../src/motion");
+    const css = readFileSync(new URL("../src/tokens.css", import.meta.url), "utf8");
+    const root = css.slice(0, css.indexOf("}"));
+    expect(root).toContain(`--motion-build-step: ${Math.round(stagger.build.each * 1000)}ms;`);
+    expect(root).toContain(`--motion-drawer: ${Math.round(build.drawer.visualDuration * 1000)}ms;`);
+    expect(root).toContain(`--motion-rise-screen: ${build.screen.rise}px;`);
+    expect(root).toContain(`--motion-rise-card: ${liquid.rise}px;`);
+    expect(root).toContain(`--ease-settle: cubic-bezier(${build.settle.join(", ")});`);
+    expect(build.drawer.bounce).toBe(0);
+  });
+
+  test("reduced motion stops the sequence and every rise", async () => {
+    const { readFileSync } = await import("node:fs");
+    const css = readFileSync(new URL("../src/tokens.css", import.meta.url), "utf8");
+    const reduced = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce)"));
+    const block = reduced.slice(0, reduced.indexOf("}"));
+    expect(block).toContain("--motion-build-step: 0ms;");
+    expect(block).toContain("--motion-rise-screen: 0px;");
+    expect(block).toContain("--motion-rise-card: 0px;");
+    expect(block).toContain("--motion-drawer: 80ms;");
+  });
+});
+
 describe("ADR-082 motion modes", () => {
   test("expressive settles visibly but never wobbles; reduced motion removes rise and cascade", async () => {
     const { liquid, MAX_EXPRESSIVE_BOUNCE } = await import("../src/motion");

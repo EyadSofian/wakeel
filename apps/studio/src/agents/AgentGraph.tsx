@@ -1,6 +1,6 @@
 import { type Icon, Plus, ShieldCheck } from "@phosphor-icons/react";
 import type { AgentSpec } from "@wakeel/contracts";
-import { CATEGORY_CLASSES } from "@wakeel/ui";
+import { CATEGORY_CLASSES, stagger } from "@wakeel/ui";
 import {
   Background,
   BackgroundVariant,
@@ -12,7 +12,7 @@ import {
   ReactFlow,
   type Node as RFNode,
 } from "@xyflow/react";
-import { memo, useMemo } from "react";
+import { type CSSProperties, memo, useMemo, useRef } from "react";
 import { partIcon } from "./agent-icons";
 import { TONES } from "./appearance";
 import { type GraphNode, type Selection, selectionId, specToGraph } from "./model";
@@ -37,12 +37,14 @@ interface NodeData extends Record<string, unknown> {
   active: boolean;
   /** Worked in the last run (the test chat). */
   used: boolean;
+  /** Place in the build sequence (ADR-086), or undefined when the card arrives without one. */
+  order?: number;
 }
 
 type AgentRFNode = RFNode<NodeData, "agent">;
 
 const AgentNode = memo(function AgentNode({ data }: NodeProps<AgentRFNode>) {
-  const { node, icon: Glyph, tile, model, selected, active, used } = data;
+  const { node, icon: Glyph, tile, model, selected, active, used, order } = data;
   const c = CATEGORY_CLASSES[node.category];
   const main = node.selection.kind === "agent";
   return (
@@ -53,7 +55,12 @@ const AgentNode = memo(function AgentNode({ data }: NodeProps<AgentRFNode>) {
         selected ? "wk-node-selected" : used || active ? c.border : "",
         // ADR-082: the light travels around what is working right now.
         active ? "wk-processing wk-glow" : "",
+        order === undefined ? "" : "wk-build-in",
       ].join(" ")}
+      // The place in the sequence, not a timing: the stylesheet turns it into a delay (ADR-086).
+      style={
+        order === undefined ? undefined : ({ "--wk-order": Math.min(order, BUILD_MAX_ITEMS - 1) } as CSSProperties)
+      }
     >
       <Handle id="in-left" type="target" position={Position.Left} className="wk-agent-handle" isConnectable={false} />
       <div className="flex items-center gap-4">
@@ -99,14 +106,24 @@ const AgentNode = memo(function AgentNode({ data }: NodeProps<AgentRFNode>) {
   );
 });
 
+/** Cards after this many arrive with the last one (ADR-086 `build.maxItems`). */
+const BUILD_MAX_ITEMS = stagger.build.maxItems;
+
 interface AddData extends Record<string, unknown> {
   onAdd: () => void;
+  /** Arrives after the cards (ADR-086). */
+  order: number;
 }
 
 /** The dashed card at the end of the row: opens Add component. */
 const AddNode = memo(function AddNode({ data }: NodeProps<RFNode<AddData, "add">>) {
   return (
-    <button type="button" className="wk-node-add w-node" onClick={data.onAdd}>
+    <button
+      type="button"
+      className="wk-node-add wk-build-in w-node"
+      style={{ "--wk-order": data.order } as CSSProperties}
+      onClick={data.onAdd}
+    >
       <Plus className="size-icon-lg" weight="bold" aria-hidden="true" />
       Add component
     </button>
@@ -123,7 +140,13 @@ export function AgentGraph({
   used = new Set<string>(),
   label = "Agent graph",
   onAdd,
+  minFitZoom = 0.3,
+  cascade = false,
 }: {
+  /** The smallest zoom fitting may choose; Build keeps cards readable and lets people pan. */
+  minFitZoom?: number;
+  /** Cards present when the graph mounts arrive one after another (ADR-086). */
+  cascade?: boolean;
   spec: AgentSpec;
   selection?: Selection;
   onSelect?: (s: Selection) => void;
@@ -146,10 +169,13 @@ export function AgentGraph({
   const usedKey = [...used].sort().join("|");
   // biome-ignore lint/correctness/useExhaustiveDependencies: the keys stand for the sets' contents.
   const lit = useMemo(() => ({ active: new Set(active), used: new Set(used) }), [activeKey, usedKey]);
+  // The cards present at mount play the sequence; one added later arrives on its own, first in line.
+  const firstIds = useRef<ReadonlySet<string> | null>(null);
+  if (firstIds.current === null) firstIds.current = new Set(graph.nodes.map((n) => n.id));
   const nodes = useMemo<RFNode[]>(
     () => [
       ...graph.nodes.map(
-        (n): AgentRFNode => ({
+        (n, i): AgentRFNode => ({
           id: n.id,
           type: "agent",
           position: { x: n.x, y: n.y },
@@ -164,6 +190,7 @@ export function AgentGraph({
             selected: n.id === selectedId,
             active: lit.active.has(n.id),
             used: lit.used.has(n.id),
+            ...(cascade ? { order: firstIds.current?.has(n.id) ? i : 0 } : {}),
           },
           draggable: false,
           connectable: false,
@@ -176,7 +203,7 @@ export function AgentGraph({
               id: "add",
               type: "add",
               position: graph.add,
-              data: { onAdd },
+              data: { onAdd, order: Math.min(graph.nodes.length, BUILD_MAX_ITEMS - 1) },
               draggable: false,
               connectable: false,
               selectable: false,
@@ -184,7 +211,7 @@ export function AgentGraph({
           ]
         : []),
     ],
-    [graph, spec, selectedId, lit, onSelect, onAdd],
+    [graph, spec, selectedId, lit, onSelect, onAdd, cascade],
   );
   const edges = useMemo<Edge[]>(
     () =>
@@ -210,7 +237,7 @@ export function AgentGraph({
         nodeTypes={nodeTypes}
         nodeOrigin={[0.5, 0]}
         fitView
-        fitViewOptions={{ padding: 0.14, maxZoom: 1 }}
+        fitViewOptions={{ padding: 0.08, minZoom: minFitZoom, maxZoom: 1 }}
         minZoom={0.3}
         maxZoom={1.5}
         nodesDraggable={false}

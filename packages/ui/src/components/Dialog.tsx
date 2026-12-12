@@ -17,9 +17,11 @@ export interface DialogProps {
   children: ReactNode;
   /** Buttons on the end side: the cancel action first, the primary action last. */
   footer: ReactNode;
+  /** `wide` for a catalogue of cards (ADR-086 Add component); forms keep the default width. */
+  size?: "default" | "wide";
 }
 
-export function Dialog({ open, onOpenChange, title, description, children, footer }: DialogProps) {
+export function Dialog({ open, onOpenChange, title, description, children, footer, size = "default" }: DialogProps) {
   const tokens = useMotionTokens();
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
@@ -37,7 +39,7 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
             <div className="pointer-events-none fixed inset-0 z-50 flex items-start justify-center pt-12">
               <RadixDialog.Content asChild forceMount>
                 <motion.div
-                  className="pointer-events-auto flex w-inspector-max flex-col rounded-xl border border-hairline bg-surface wk-glass-strong"
+                  className={`pointer-events-auto flex ${size === "wide" ? "w-dialog-wide" : "w-inspector-max"} max-w-full flex-col rounded-xl border border-hairline bg-surface wk-glass-strong`}
                   initial={{ opacity: 0, y: tokens.travel, scale: tokens.popScale }}
                   animate={{
                     opacity: 1,
