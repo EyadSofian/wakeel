@@ -131,3 +131,22 @@ describe("rowLayout", () => {
     expect(at.parts.slice(3).map((p) => p.x)).toEqual(rowLayout(2).parts.map((p) => p.x));
   });
 });
+
+describe("cardsPerRow", () => {
+  test.each([
+    [440, 2],
+    [600, 2],
+    [872, 3],
+    [1400, 3],
+  ])("a %d px canvas at 90 %% holds %d cards a row", async (width, n) => {
+    const { cardsPerRow } = await import("./build-model");
+    expect(cardsPerRow(width, 0.9)).toBe(n);
+  });
+
+  test("rowLayout takes the row size it is given", async () => {
+    const { rowLayout, NODE_STEP } = await import("./build-model");
+    const at = rowLayout(4, 2);
+    expect(new Set(at.parts.map((p) => p.y)).size).toBe(2);
+    expect(at.parts.slice(0, 2).map((p) => p.x)).toEqual([-NODE_STEP / 2, NODE_STEP / 2]);
+  });
+});

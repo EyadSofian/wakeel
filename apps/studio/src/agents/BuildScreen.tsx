@@ -17,7 +17,7 @@ import {
 } from "@phosphor-icons/react";
 import { Banner, Button, CATEGORY_CLASSES, EmptyState } from "@wakeel/ui";
 import { ReactFlowProvider, useReactFlow, useViewport } from "@xyflow/react";
-import { type DragEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { type DragEvent, type ReactNode, type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { AppShell } from "../shell/AppShell";
 import { Menu, MenuItem } from "../shell/Menu";
 import { type AddTab, ComponentsList, PART_DRAG_TYPE, useComponentChoices } from "./AddComponent";
@@ -26,7 +26,7 @@ import { AgentGraph } from "./AgentGraph";
 import { AgentActions, ConflictBanner } from "./AgentLayout";
 import { ArchitectPanel } from "./Architect";
 import { partIcon } from "./agent-icons";
-import { partsOf } from "./build-model";
+import { cardsPerRow, partsOf } from "./build-model";
 import { AgentSettingsForm, Inspector } from "./Inspector";
 import { removeSelection, type Selection, selectionId } from "./model";
 import { useAgent } from "./store";
@@ -44,8 +44,37 @@ type CanvasTab = "builder" | "knowledge" | "tools" | "settings";
 type PanelTab = "components" | "architect";
 
 const ZOOMS = [0.5, 0.75, 1, 1.25] as const;
-/** The graph's own fit: room above the cards, and under them for the minimap. */
-const FIT_PADDING = { top: "32px", bottom: "120px", x: "72px" } as const;
+/**
+ * Build shows the cards at full size (ADR-089, owner's review 2026-12-12): fitting never zooms out
+ * past 90 %. What does not fit is reached by panning, and the main agent stays in view at the top.
+ */
+const MIN_FIT_ZOOM = 0.9;
+/**
+ * Room around the cards. The minimap sits in the top end corner, beside the main agent, where no
+ * card ever is when the graph opens.
+ */
+const FIT_ROOM = { top: 32, side: 24, bottom: 32 } as const;
+
+/**
+ * Fits the agent into the canvas at 90–100 %. If it is taller or wider than that, it is centred
+ * across and pinned to the top, so the main agent is the first thing seen.
+ */
+function useAgentFit(canvas: RefObject<HTMLDivElement | null>) {
+  const flow = useReactFlow();
+  return useCallback(() => {
+    const box = canvas.current?.getBoundingClientRect();
+    const nodes = flow.getNodes();
+    if (!box || box.width === 0 || nodes.length === 0) return;
+    const bounds = flow.getNodesBounds(nodes);
+    const roomW = box.width - FIT_ROOM.side * 2;
+    const roomH = box.height - FIT_ROOM.top - FIT_ROOM.bottom;
+    const zoom = Math.min(1, Math.max(MIN_FIT_ZOOM, Math.min(roomW / bounds.width, roomH / bounds.height)));
+    const x = box.width / 2 - (bounds.x + bounds.width / 2) * zoom;
+    const spare = roomH - bounds.height * zoom;
+    const y = FIT_ROOM.top + Math.max(0, spare / 2) - bounds.y * zoom;
+    void flow.setViewport({ x, y, zoom });
+  }, [canvas, flow]);
+}
 
 /** A text field has the keyboard: undo there is the field's own. */
 const typing = (t: EventTarget | null) =>
@@ -82,15 +111,29 @@ function Build({ workspaceId, botId }: { workspaceId: string; botId: string }) {
   // Bumped when the Architect applies a change, so the graph plays its build sequence again.
   const [build, setBuild] = useState(0);
   const dock = useRef<HTMLElement>(null);
-  const flow = useReactFlow();
-
-  // Opening or closing a zone resizes the canvas: fit the agent to the new room so no card is left
-  // under the inspector. A pan the person made is kept until then.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: refits when a zone opens or closes, not on every render.
+  const canvas = useRef<HTMLDivElement>(null);
+  const fit = useAgentFit(canvas);
+  // How many cards a row holds at full size, from the canvas's width.
+  const [perRow, setPerRow] = useState(3);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the canvas element is drawn again when the Builder tab comes back.
   useEffect(() => {
-    const frame = requestAnimationFrame(() => void flow.fitView({ padding: FIT_PADDING, minZoom: 0.5, maxZoom: 1 }));
+    const el = canvas.current;
+    if (!el) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setPerRow(cardsPerRow(entry.contentRect.width, MIN_FIT_ZOOM));
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [tab]);
+
+  // Opening or closing a zone, a new row size or a part added or removed: fit the agent to the
+  // room again so no card is left under the inspector. A pan the person made is kept until then.
+  const parts = spec.subagents.length + spec.tools.length + spec.knowledge.length;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refits when the room or the parts change, not on every render.
+  useEffect(() => {
+    const frame = requestAnimationFrame(fit);
     return () => cancelAnimationFrame(frame);
-  }, [panel === null, dockOpen, fullscreen]);
+  }, [panel === null, dockOpen, fullscreen, perRow, parts, tab, build, fit]);
 
   const openTest = useCallback(() => {
     setFullscreen(false);
@@ -192,13 +235,20 @@ function Build({ workspaceId, botId }: { workspaceId: string; botId: string }) {
       <div className="wk-build">
         <div className="wk-build-top">
           <div className="wk-build-canvas">
-            <CanvasBar tab={tab} onTab={setTab} fullscreen={fullscreen} onFullscreen={() => setFullscreen((f) => !f)} />
+            <CanvasBar
+              tab={tab}
+              onTab={setTab}
+              onFit={fit}
+              fullscreen={fullscreen}
+              onFullscreen={() => setFullscreen((f) => !f)}
+            />
             <ConflictBanner />
             <IssuesBanner />
             <div className="relative min-h-0 flex-1">
               {tab === "builder" ? (
                 // biome-ignore lint/a11y/noStaticElementInteractions: a drop target for rows dragged from the panel; clicking a row adds it too.
                 <div
+                  ref={canvas}
                   className={`h-full ${dropping ? "wk-canvas-drop" : ""}`}
                   onDragOver={(e) => {
                     if (!e.dataTransfer.types.includes(PART_DRAG_TYPE)) return;
@@ -218,12 +268,14 @@ function Build({ workspaceId, botId }: { workspaceId: string; botId: string }) {
                     onRun={openTest}
                     active={chat.active}
                     used={chat.used}
-                    minFitZoom={0.5}
+                    minFitZoom={MIN_FIT_ZOOM}
+                    perRow={perRow}
                     cascade
                     minimap
                     pan={pan}
                   >
                     <ToolStrip
+                      onFit={fit}
                       pan={pan}
                       onPan={setPan}
                       onAdd={() => openAdd("all")}
@@ -239,12 +291,13 @@ function Build({ workspaceId, botId }: { workspaceId: string; botId: string }) {
                 <PartsList kind={tab} onAdd={() => openAdd(tab)} />
               )}
             </div>
+            {/* The dock sits under the canvas only; the inspector keeps the full height (review, 2026-12-12). */}
+            {fullscreen ? null : (
+              <TestDock ref={dock} chat={chat} open={dockOpen} onToggle={() => setDockOpen((o) => !o)} />
+            )}
           </div>
           {fullscreen ? null : <Inspector workspaceId={workspaceId} botId={botId} onAddTool={() => openAdd("tools")} />}
         </div>
-        {fullscreen ? null : (
-          <TestDock ref={dock} chat={chat} open={dockOpen} onToggle={() => setDockOpen((o) => !o)} />
-        )}
       </div>
     </AppShell>
   );
@@ -254,9 +307,11 @@ function Build({ workspaceId, botId }: { workspaceId: string; botId: string }) {
 function CanvasBar({
   tab,
   onTab,
+  onFit,
   fullscreen,
   onFullscreen,
 }: {
+  onFit: () => void;
   tab: CanvasTab;
   onTab: (t: CanvasTab) => void;
   fullscreen: boolean;
@@ -358,7 +413,7 @@ function CanvasBar({
               icon={<CornersOut />}
               onSelect={() => {
                 close();
-                if (onCanvas) void flow.fitView({ padding: FIT_PADDING });
+                if (onCanvas) onFit();
               }}
             >
               Fit to screen
@@ -372,17 +427,18 @@ function CanvasBar({
 
 /** The vertical tools on the canvas's start side (ADR-089): select, pan, fit, add and remove. */
 function ToolStrip({
+  onFit,
   pan,
   onPan,
   onAdd,
   onRemove,
 }: {
+  onFit: () => void;
   pan: boolean;
   onPan: (pan: boolean) => void;
   onAdd: () => void;
   onRemove: (() => void) | undefined;
 }) {
-  const flow = useReactFlow();
   return (
     <div className="wk-tool-strip" role="toolbar" aria-label="Canvas tools" aria-orientation="vertical">
       <button
@@ -410,7 +466,7 @@ function ToolStrip({
         className="wk-strip-button"
         aria-label="Fit to screen"
         title="Fit to screen"
-        onClick={() => void flow.fitView({ padding: FIT_PADDING })}
+        onClick={onFit}
       >
         <CornersOut className="size-icon-lg" aria-hidden="true" />
       </button>

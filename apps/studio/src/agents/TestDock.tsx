@@ -1,5 +1,5 @@
 import { ArrowCounterClockwise, CaretDown, CheckCircle, CircleNotch, Flask, XCircle } from "@phosphor-icons/react";
-import { Button, Chip, Composer, EmptyState, TranscriptList, TypingIndicator } from "@wakeel/ui";
+import { Button, Chip, Composer, TranscriptList, TypingIndicator } from "@wakeel/ui";
 import { forwardRef, useMemo, useState } from "react";
 import { fmtMs, liveStatus, timeline } from "./run-timeline";
 import { Timeline } from "./Timeline";
@@ -82,13 +82,14 @@ export const TestDock = forwardRef<HTMLElement, { chat: Chat; open: boolean; onT
                   ) : null
                 }
                 empty={
-                  <div className="flex flex-col items-center gap-5">
-                    <EmptyState
-                      title="Talk to your agent"
-                      detail="Ask what your customers would ask. You are testing the latest draft, and it is never billed."
-                    />
+                  // Centred in the dock, the starters right under it (review, 2026-12-12).
+                  <div className="wk-dock-empty">
+                    <p className="text-body font-semibold text-primary">Talk to your agent</p>
+                    <p className="wk-dock-empty-detail text-small text-secondary">
+                      Ask what your customers would ask. Test chats are never billed.
+                    </p>
                     {spec.starters.length > 0 ? (
-                      <div className="flex flex-wrap justify-center gap-3">
+                      <div className="flex flex-wrap justify-center gap-2 pt-2">
                         {spec.starters.map((s) => (
                           <Chip key={s} pressed={false} onClick={() => void send(s)}>
                             <span dir="auto">{s}</span>

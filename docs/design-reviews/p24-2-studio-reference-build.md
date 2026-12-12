@@ -88,3 +88,33 @@ The sidebar changed on every screen, so every other shot was re-shot too (`pnpm 
 
 - **Card cascade.** Delays are `index × build.each` (70 ms) up to `build.maxItems`, and each card takes `duration.slower`. Under reduced motion, every card has delay 0 and takes 80 ms. Checked by `motion-build.spec.ts` "build sequence".
 - **Components panel.** It slides from the start edge by `--motion-rise-card` over `--motion-drawer` (280 ms), checked against `build.drawer.visualDuration`. Under reduced motion it is an 80 ms opacity change with 0 px travel. Frames at 0 / 25 / 50 / 75 / 100 % show it fading in and settling with the × visible.
+
+## Third pass: design-system review of `agent-build-default-light-1440` (2026-12-12)
+
+| # | Check | Result | Evidence |
+|---|---|---|---|
+| 14 | Empty space and cramping | fail | The canvas opened at 64 %, so card titles read at about 9 px. The reference opens at 100 % with 40 px tiles and 15–16 px titles |
+| 7 | Truncation and overlap | fail | The test dock ran under the inspector too, so "Capabilities" sat under the fold and the inspector scrolled behind the dock |
+| 17 | States | fail | The dock's empty chat sat against its tabs, and its long line wrapped badly. The starters floated apart from it |
+
+### Fixes
+
+- **Cards at full size.**
+  - Fitting never goes below 90 %. What doesn't fit is reached by panning: the agent is centred across the canvas and pinned to the top, so the main card is always in view (`useAgentFit`).
+  - Card titles are `text-title` (16 px), subtitles are 13 px, and tiles are 40 px. Cards are 236 px wide.
+  - A row holds what the canvas width allows at 90 %, two or three cards (`cardsPerRow`, unit-tested).
+  - Lower rows take their line from the side that faces the trunk, so no line runs through a card. The anchor dots are no longer drawn.
+  - The minimap moved to the top end corner, beside the main card, where no card sits when the graph opens. Under 640 px of canvas it hides.
+- **Dock under the canvas only.** The inspector now runs the full height, and Capabilities shows at 1440 without scrolling. The trace column is 272 px. Under 560 px of dock it hides, and the trace stays one tab away.
+- **Empty chat.**
+  - A centred block: "Talk to your agent", one short line ("Ask what your customers would ask. Test chats are never billed."), and the starters right under it.
+  - Under 420 px the short line drops, so the block never touches the tabs.
+
+### After
+
+| # | Check | Result | Evidence |
+|---|---|---|---|
+| 14 | Empty space and cramping | pass | `agent-build` default-light-1440 opens at 100 % and every card shows whole. At 1280 it opens at 90 % with the first two rows in view, and the rest pans |
+| 7 | Truncation and overlap | pass | At 1440, Capabilities with its three rows sits above the fold of the full-height inspector. The minimap covers no card in any Build shot |
+| 17 | States | pass | The empty chat is centred with its starters at 1280 and 1440, LTR and RTL |
+| 15 | RTL | pass | `agent-build-run` rtl-dark-1280 and `agent-build` rtl-light-1440: the inspector is on the left at full height and the dock is under the canvas. The canvas keeps its own left-to-right frame (React Flow), so the strip and the minimap stay opposite each other |

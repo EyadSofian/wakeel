@@ -1814,14 +1814,14 @@ button.wk-side-card:hover {
   stroke: var(--border-strong);
   stroke-width: 1.5;
 }
+/* Lines meet the card's edge; the anchors themselves are not drawn (a card has three, one used). */
 .wk-canvas .react-flow__handle.wk-agent-handle {
   width: var(--size-status-dot);
   min-width: 0;
   height: var(--size-status-dot);
   min-height: 0;
   border: none;
-  background: var(--text-tertiary);
-  opacity: 1;
+  opacity: 0;
 }
 .wk-minimap.react-flow__minimap {
   --xy-minimap-background-color: var(--bg-surface);
@@ -1834,9 +1834,10 @@ button.wk-side-card:hover {
   width: var(--size-minimap-w);
   height: var(--size-minimap-h);
 }
-[dir="rtl"] .wk-minimap.react-flow__minimap {
-  right: auto;
-  left: 0;
+/* The canvas keeps its own left-to-right frame in RTL too, so the minimap stays opposite the strip. */
+/* Below the canvas bar's edge, clear of the tabs. */
+.wk-minimap.react-flow__minimap {
+  margin: var(--space-6);
 }
 
 /* The docked inspector. */
@@ -2006,6 +2007,7 @@ button.wk-side-card:hover {
 
 /* The test dock: the chat, and the trace under the inspector. */
 .wk-dock {
+  container-type: inline-size;
   display: flex;
   height: var(--size-dock);
   flex-shrink: 0;
@@ -2023,7 +2025,7 @@ button.wk-side-card:hover {
 }
 .wk-dock-trace {
   display: flex;
-  width: var(--size-inspector-min);
+  width: var(--size-resource-panel);
   flex-shrink: 0;
   flex-direction: column;
   border-inline-start: var(--size-hairline) solid var(--border-hairline);
@@ -2137,7 +2139,18 @@ button.wk-side-card:hover {
 .wk-dock-tab {
   white-space: nowrap;
 }
+@container (max-width: 420px) {
+  .wk-dock-empty-detail {
+    display: none;
+  }
+}
 @container (max-width: 520px) {
+  .wk-dock-head > svg {
+    display: none;
+  }
+  .wk-dock-tab {
+    padding-inline: var(--space-4);
+  }
   .wk-dock-reset-label {
     position: absolute;
     width: 1px;
@@ -2147,5 +2160,28 @@ button.wk-side-card:hover {
   }
   .wk-dock-tabs {
     margin-inline-start: var(--space-2);
+  }
+}
+/* The dock's empty chat: one short block in the middle, the starters under it. */
+.wk-dock-empty {
+  display: flex;
+  padding-block: var(--space-4);
+  max-width: var(--size-picker);
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline: auto;
+  text-align: center;
+}
+/* A narrow dock keeps the chat; the trace stays one tab away (Execution trace). */
+@container (max-width: 560px) {
+  .wk-dock-trace {
+    display: none;
+  }
+}
+/* A canvas too narrow for the overview keeps the cards in view instead. */
+@container (max-width: 640px) {
+  .wk-minimap.react-flow__minimap {
+    display: none;
   }
 }

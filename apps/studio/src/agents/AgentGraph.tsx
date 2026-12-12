@@ -70,14 +70,16 @@ const AgentNode = memo(function AgentNode({ data }: NodeProps<AgentRFNode>) {
       }
     >
       <Handle id="in-top" type="target" position={Position.Top} className="wk-agent-handle" isConnectable={false} />
+      <Handle id="in-left" type="target" position={Position.Left} className="wk-agent-handle" isConnectable={false} />
+      <Handle id="in-right" type="target" position={Position.Right} className="wk-agent-handle" isConnectable={false} />
       <span className={`wk-node-tile ${tile}`} aria-hidden="true">
         <Glyph className="size-icon-lg" weight="duotone" />
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
-        <span dir="auto" className="truncate text-body font-semibold text-primary">
+        <span dir="auto" className="truncate text-title font-semibold text-primary">
           {node.title}
         </span>
-        <span className="flex items-center gap-2 truncate text-small text-tertiary">
+        <span className="flex items-center gap-2 truncate text-small text-secondary">
           {node.approval ? (
             <ShieldCheck
               className="size-icon-sm shrink-0 text-cat-human"
@@ -161,8 +163,11 @@ export function AgentGraph({
   cascade = false,
   minimap = false,
   pan = true,
+  perRow = 3,
   children,
 }: {
+  /** Cards in a row under the agent (ADR-089); Build passes what its width holds at full size. */
+  perRow?: number;
   spec: AgentSpec;
   selection?: Selection;
   onSelect?: (s: Selection) => void;
@@ -201,7 +206,7 @@ export function AgentGraph({
   const firstIds = useRef<ReadonlySet<string> | null>(null);
   if (firstIds.current === null) firstIds.current = new Set(graph.nodes.map((n) => n.id));
   const nodes = useMemo<AgentRFNode[]>(() => {
-    const layout = rowLayout(graph.nodes.length - 1);
+    const layout = rowLayout(graph.nodes.length - 1, perRow);
     return graph.nodes.map((n, i) => ({
       id: n.id,
       type: "agent",
@@ -223,13 +228,24 @@ export function AgentGraph({
       },
       // The graph is controlled, so measured sizes never reach these objects; the minimap needs a
       // size to draw a card, and this is the compact card's (--size-node-compact by one tile row).
-      initialWidth: 212,
-      initialHeight: 66,
+      initialWidth: 236,
+      initialHeight: 70,
       draggable: false,
       connectable: false,
       selectable: Boolean(onSelect),
     }));
-  }, [graph, spec, selectedId, lit, onSelect, onRemove, onRun, cascade]);
+  }, [graph, spec, selectedId, lit, onSelect, onRemove, onRun, cascade, perRow]);
+  // Cards in the first row take their line from the top; lower rows from the side that faces the
+  // trunk, so the line runs down the trunk and never through a card above (review, 2026-12-12).
+  const targetHandle = useMemo(() => {
+    const at = new Map(nodes.map((n) => [n.id, n.position]));
+    const firstRow = Math.min(...nodes.slice(1).map((n) => n.position.y));
+    return (id: string) => {
+      const p = at.get(id);
+      if (!p || p.y === firstRow || p.x === 0) return "in-top";
+      return p.x < 0 ? "in-right" : "in-left";
+    };
+  }, [nodes]);
   const edges = useMemo<Edge[]>(
     () =>
       graph.edges.map((e) => ({
@@ -237,14 +253,14 @@ export function AgentGraph({
         source: e.from,
         target: e.to,
         sourceHandle: "out-bottom",
-        targetHandle: "in-top",
+        targetHandle: targetHandle(e.to),
         // Orthogonal lines from one trunk under the agent (ADR-089 reference).
         type: "smoothstep",
         pathOptions: { borderRadius: 8 },
         className: lit.active.has(e.to) || lit.used.has(e.to) ? "wk-agent-edge-used" : "wk-agent-edge",
         animated: lit.active.has(e.to),
       })),
-    [graph, lit],
+    [graph, lit, targetHandle],
   );
   return (
     <figure className="wk-canvas wk-grid m-0 h-full w-full" aria-label={label}>
@@ -272,7 +288,7 @@ export function AgentGraph({
         {minimap ? (
           <MiniMap
             className="wk-minimap"
-            position="bottom-right"
+            position="top-right"
             pannable
             zoomable
             ariaLabel="Overview of the agent"

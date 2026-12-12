@@ -209,10 +209,10 @@
   --size-resource-panel: 272px;
   --size-node: 288px;
   /* ADR-089: the compact canvas card, the test dock's height and its trace column. */
-  --size-node-compact: 212px;
+  --size-node-compact: 236px;
   --size-dock: 256px;
-  --size-minimap-w: 144px;
-  --size-minimap-h: 96px;
+  --size-minimap-w: 120px;
+  --size-minimap-h: 80px;
   --size-inspector: 360px;
   --size-inspector-min: 320px;
   --size-inspector-max: 520px;
