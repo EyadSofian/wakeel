@@ -79,3 +79,7 @@ describe("the context in the index", () => {
     expect(toIndexRows([chunk], [Array(1024).fill(0)])[0]?.context).toBeNull();
   });
 });
+
+test("a header with no spaces is cut at the limit", () => {
+  expect(cleanContext("ب".repeat(1000))).toHaveLength(400);
+});

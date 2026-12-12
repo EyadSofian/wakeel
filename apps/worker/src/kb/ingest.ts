@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { KB_LIMITS } from "@wakeel/config";
-import { AppError } from "@wakeel/contracts";
+import { AppError, KbSourceConfig } from "@wakeel/contracts";
 import {
   countChunks,
   type Database,
@@ -29,6 +29,7 @@ import {
   chunkOptionsFor,
   cleanContext,
   contextRequest,
+  downloadSharePointFile,
   type EmbedBatch,
   embedAll,
   embeddingInput,
@@ -42,6 +43,7 @@ import {
   tokenCounter,
 } from "@wakeel/retrieval";
 import type { Logger } from "@wakeel/telemetry";
+import { type SharePointDocMeta, type SharePointPort, sharepointSession } from "./sources";
 
 /**
  * The ingestion pipeline (task 8.4, architecture §8.1, ADR-041): fetch → parse → normalise → chunk →
@@ -82,6 +84,8 @@ export interface IngestDeps {
     botId: string;
     model: string;
   }): (request: { system: string; messages: { role: "user"; content: string }[] }) => Promise<string>;
+  /** ADR-087 §6: SharePoint files are downloaded through Graph with the source's app token. */
+  sharepoint?: SharePointPort;
   /** Remote sources (url, sitemap, crawl); fetched through egress. */
   fetchRemote?(ctx: { workspaceId: string; url: string }): Promise<FetchedContent>;
   enqueue(job: IngestJob): Promise<void>;
@@ -303,6 +307,19 @@ export async function runStage(deps: IngestDeps, job: IngestJob): Promise<"done"
       }
       case "text":
         return { body: enc.encode(String(config["text"] ?? "")), mime: "text/markdown", name: doc.uri };
+      case "sharepoint": {
+        const meta = (doc.meta as { sharepoint?: SharePointDocMeta }).sharepoint;
+        if (!deps.sharepoint || !meta)
+          throw new AppError("source_fetch_failed", { url: doc.uri, message: "the file is not linked to SharePoint" });
+        const parsed = KbSourceConfig.parse({ kind: "sharepoint", ...config });
+        if (parsed.kind !== "sharepoint") throw new Error("not a SharePoint source");
+        const { http, token } = await sharepointSession(deps.sharepoint, ws, parsed);
+        return downloadSharePointFile(http, token, {
+          driveId: meta.driveId,
+          itemId: meta.itemId,
+          name: doc.title || doc.uri,
+        });
+      }
       default: {
         if (!deps.fetchRemote) throw new Error(`no fetcher for ${source.kind} sources`);
         return deps.fetchRemote({ workspaceId: ws, url: doc.uri });

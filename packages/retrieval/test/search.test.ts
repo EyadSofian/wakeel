@@ -368,3 +368,51 @@ describe("ADR-087 §1 neighbour expansion", () => {
     expect(passages[0]?.text).toContain(fixture?.text ?? "Revit 2024 ريفيت");
   });
 });
+
+describe("neighbour expansion edges", () => {
+  const documentId = newId("doc");
+  const at = (ordinal: number | undefined, text: string): SearchCandidate => ({
+    chunkId: newId("chk"),
+    documentId,
+    kbId,
+    sourceId: newId("src"),
+    language: "ar",
+    title: "دليل",
+    uri: "https://example.test/x",
+    headingPath: ["قسم"],
+    text,
+    score: 0,
+    meta: {},
+    ...(ordinal === undefined ? {} : { ordinal }),
+  });
+  const run = (matched: SearchCandidate, neighbours: SearchCandidate[]) =>
+    createSearch({
+      resolve: async (ids) => ids.map((id) => ({ id, embeddingModel: "embedding", indexVersion: 1 })),
+      embed: async () => Array(1024).fill(0.01),
+      candidates: async () => ({ dense: [matched], lexical: [] }),
+      rerank: async (_q, p) => p.map((_, index) => ({ index, score: 1 })),
+      neighbours: async () => neighbours,
+    })({ query: "س", kbIds: [kbId], expand: "neighbours" });
+  const long = (n: number, w = "كلمة") => Array.from({ length: n }, (_, i) => `${w}${i}`).join(" ");
+
+  test("a long next chunk is kept from its start, cut at a word", async () => {
+    const next = at(2, long(2000, "تالي"));
+    const { passages } = await run(at(1, "المطابق"), [next]);
+    const text = passages[0]?.text ?? "";
+    expect(text).toContain("تالي0 ");
+    expect(text).not.toContain("تالي1999");
+  });
+
+  test("a matched chunk that fills the budget alone gets no neighbours", async () => {
+    const matched = at(1, long(1200));
+    const { passages } = await run(matched, [at(0, "قبل"), at(2, "بعد")]);
+    expect(passages[0]?.text).toBe(matched.text);
+    expect(passages[0]?.meta["expandedFrom"]).toBeUndefined();
+  });
+
+  test("a candidate without a position is returned as it is", async () => {
+    const lone = at(undefined, "بلا ترتيب");
+    const { passages } = await run(lone, [at(0, "قبل")]);
+    expect(passages[0]?.text).toBe("بلا ترتيب");
+  });
+});

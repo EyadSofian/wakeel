@@ -131,7 +131,7 @@ function harness() {
       outcomes.push(`${job.stage}:${await runStage(ingest, job)}`);
     }
   }
-  return { sync, drain, outcomes, clock: () => now };
+  return { sync, ingest, drain, outcomes, clock: () => now };
 }
 
 async function tenant() {
@@ -302,5 +302,182 @@ describe("scheduled re-sync", () => {
     expect(queued).toEqual(expect.arrayContaining([due.id, dueB.id]));
     expect(queued).not.toContain(fresh.id);
     expect(queued).not.toContain(never.id);
+  });
+});
+
+describe("ADR-087 §6 SharePoint source (8.20)", () => {
+  const enc = new TextEncoder();
+  const ok = (body: unknown) => ({ status: 200, headers: {}, body: enc.encode(JSON.stringify(body)) });
+  const SECRET = "app-secret-value-123";
+
+  /** A fake tenant: a site, a library, files with content and permissions; tests edit it between syncs. */
+  function fakeSharePoint() {
+    const files = new Map<string, { path: string; cTag: string; text: string; groups: string[] }>();
+    const calls: string[] = [];
+    const http = async (r: { method: string; url: string; headers: Record<string, string>; body?: string }) => {
+      calls.push(`${r.method} ${r.url.split("?")[0]}`);
+      if (r.url.startsWith("https://login.microsoftonline.com/")) {
+        return new URLSearchParams(r.body).get("client_secret") === SECRET
+          ? ok({ access_token: "tok" })
+          : { status: 401, headers: {}, body: enc.encode("{}") };
+      }
+      if (r.headers["authorization"] !== "Bearer tok") return { status: 401, headers: {}, body: enc.encode("{}") };
+      if (r.url.includes("/sites/contoso.sharepoint.com:/sites/HR")) return ok({ id: "site-1" });
+      if (r.url.includes("/sites/site-1/drives")) return ok({ value: [{ id: "drive-1", name: "Documents" }] });
+      if (r.url.includes("/root/delta"))
+        return ok({
+          value: [...files].map(([name, f]) => ({
+            id: `item-${name}`,
+            name,
+            file: {},
+            size: f.text.length,
+            webUrl: `https://contoso.sharepoint.com/sites/HR/Shared%20Documents${f.path}/${encodeURIComponent(name)}`,
+            cTag: f.cTag,
+            parentReference: { path: `/drive/root:${f.path}` },
+            lastModifiedDateTime: "2026-12-01T10:00:00Z",
+          })),
+        });
+      const perm = /items\/item-([^/]+)\/permissions/.exec(r.url);
+      if (perm) {
+        const f = files.get(decodeURIComponent(perm[1] as string));
+        return ok({ value: (f?.groups ?? []).map((id) => ({ roles: ["read"], grantedToV2: { group: { id } } })) });
+      }
+      const content = /items\/item-([^/]+)\/content/.exec(r.url);
+      if (content) {
+        const f = files.get(decodeURIComponent(content[1] as string));
+        return { status: 200, headers: {}, body: enc.encode(f?.text ?? "") };
+      }
+      return { status: 404, headers: {}, body: enc.encode("{}") };
+    };
+    const port = {
+      http: () => http,
+      clientSecret: async (_ws: string, name: string) => (name === "hr.sp_secret" ? SECRET : undefined),
+    };
+    return { files, calls, port };
+  }
+
+  const spConfig = {
+    siteUrl: "https://contoso.sharepoint.com/sites/HR",
+    library: "Documents",
+    folder: "Policies",
+    tenantId: "00000000-0000-0000-0000-000000000001",
+    clientId: "00000000-0000-0000-0000-000000000002",
+    clientSecret: "hr.sp_secret",
+    syncPermissions: true,
+    maxFiles: 100,
+  };
+
+  const docs = async (ws: string, sourceId: string) =>
+    (await db.withWorkspace(ws, (tx) => listDocuments(tx, { sourceId })))
+      .map((d) => ({ title: d.title, status: d.status, tags: d.tags, groups: d.accessGroups }))
+      .sort((a, b) => a.title.localeCompare(b.title));
+
+  test("syncs a library folder: documents with folder tags and permission groups, indexed through Graph", async () => {
+    const t = await tenant();
+    const h = harness();
+    const sp = fakeSharePoint();
+    sp.files.set("leave.md", {
+      path: "/Policies",
+      cTag: "c1",
+      text: "# الإجازات\n\nثلاثون يوما في السنة.",
+      groups: ["g-hr"],
+    });
+    sp.files.set("pay.md", { path: "/Policies/Finance", cTag: "c1", text: "# الرواتب\n\nتصرف يوم ٢٥.", groups: [] });
+    sp.files.set("other.md", { path: "/Other", cTag: "c1", text: "خارج المجلد", groups: [] });
+    const sync = { ...h.sync, sharepoint: sp.port };
+    const source = await db.withWorkspace(t.ws, (tx) =>
+      createSource(tx, { kbId: t.kb.id, kind: "sharepoint", config: spConfig, schedule: "1 hour" }),
+    );
+    const result = await syncSource(sync, t.ws, source.id);
+    expect(result.documents).toBe(2);
+    h.ingest.sharepoint = sp.port;
+    await h.drain();
+    expect(await docs(t.ws, source.id)).toEqual([
+      { title: "leave.md", status: "ready", tags: ["sharepoint:Documents/Policies"], groups: ["entra:g-hr"] },
+      {
+        title: "pay.md",
+        status: "ready",
+        tags: ["sharepoint:Documents/Policies/Finance"],
+        groups: ["sharepoint:restricted"],
+      },
+    ]);
+    expect(await chunkTexts(t.ws)).toEqual(expect.arrayContaining(["ثلاثون يوما في السنة.", "تصرف يوم ٢٥."]));
+    expect(sp.calls.some((c) => c.includes(SECRET))).toBe(false);
+  });
+
+  test("re-sync: unchanged files are not downloaded, changed ones re-index, permission changes apply, removed files go", async () => {
+    const t = await tenant();
+    const h = harness();
+    const sp = fakeSharePoint();
+    h.ingest.sharepoint = sp.port;
+    sp.files.set("a.md", { path: "/Policies", cTag: "c1", text: "# أ\n\nالنص الأول.", groups: ["g1"] });
+    sp.files.set("b.md", { path: "/Policies", cTag: "c1", text: "# ب\n\nنص ب.", groups: ["g1"] });
+    sp.files.set("c.md", { path: "/Policies", cTag: "c1", text: "# ج\n\nنص ج.", groups: ["g1"] });
+    const sync = { ...h.sync, sharepoint: sp.port };
+    const source = await db.withWorkspace(t.ws, (tx) =>
+      createSource(tx, { kbId: t.kb.id, kind: "sharepoint", config: spConfig }),
+    );
+    await syncSource(sync, t.ws, source.id);
+    await h.drain();
+    sp.calls.length = 0;
+    h.outcomes.length = 0;
+
+    sp.files.set("a.md", { path: "/Policies", cTag: "c2", text: "# أ\n\nالنص المعدل.", groups: ["g1"] });
+    sp.files.set("b.md", { path: "/Policies", cTag: "c1", text: "# ب\n\nنص ب.", groups: ["g2"] });
+    sp.files.delete("c.md");
+    const again = await syncSource(sync, t.ws, source.id);
+    expect(again.removed).toBe(1);
+    await h.drain();
+    expect(sp.calls.filter((c) => c.endsWith("/content"))).toEqual([
+      "GET https://graph.microsoft.com/v1.0/drives/drive-1/items/item-a.md/content",
+    ]);
+    expect(await docs(t.ws, source.id)).toEqual([
+      { title: "a.md", status: "ready", tags: ["sharepoint:Documents/Policies"], groups: ["entra:g1"] },
+      { title: "b.md", status: "ready", tags: ["sharepoint:Documents/Policies"], groups: ["entra:g2"] },
+    ]);
+    expect(await chunkTexts(t.ws)).toContain("النص المعدل.");
+    expect(await chunkTexts(t.ws)).not.toContain("نص ج.");
+  });
+
+  test("a missing secret fails the source with a code that names the secret, never a value", async () => {
+    const t = await tenant();
+    const h = harness();
+    const sp = fakeSharePoint();
+    const source = await db.withWorkspace(t.ws, (tx) =>
+      createSource(tx, { kbId: t.kb.id, kind: "sharepoint", config: { ...spConfig, clientSecret: "missing.secret" } }),
+    );
+    await expect(syncSource({ ...h.sync, sharepoint: sp.port }, t.ws, source.id)).rejects.toMatchObject({
+      code: "source_fetch_failed",
+    });
+    const stored = await db.withWorkspace(t.ws, (tx) => getSource(tx, source.id));
+    expect(stored.status).toBe("failed");
+    expect(JSON.stringify(stored.error)).toContain("missing.secret");
+    expect(sp.calls).toEqual([]);
+  });
+
+  test("an empty listing fails rather than deleting every document", async () => {
+    const t = await tenant();
+    const h = harness();
+    const sp = fakeSharePoint();
+    h.ingest.sharepoint = sp.port;
+    sp.files.set("a.md", { path: "/Policies", cTag: "c1", text: "# أ\n\nنص.", groups: [] });
+    const sync = { ...h.sync, sharepoint: sp.port };
+    const source = await db.withWorkspace(t.ws, (tx) =>
+      createSource(tx, { kbId: t.kb.id, kind: "sharepoint", config: spConfig }),
+    );
+    await syncSource(sync, t.ws, source.id);
+    sp.files.clear();
+    await expect(syncSource(sync, t.ws, source.id)).rejects.toMatchObject({ code: "source_fetch_failed" });
+    expect(await docs(t.ws, source.id)).toHaveLength(1);
+  });
+
+  test("scheduled SharePoint sources are due like sitemaps", async () => {
+    const t = await tenant();
+    const source = await db.withWorkspace(t.ws, (tx) =>
+      createSource(tx, { kbId: t.kb.id, kind: "sharepoint", config: spConfig, schedule: "1 hour" }),
+    );
+    const queued: string[] = [];
+    await enqueueDueSyncs({ db, enqueueSync: async (j) => void queued.push(j.sourceId) }, new Date(), 1000);
+    expect(queued).toContain(source.id);
   });
 });
