@@ -26,7 +26,7 @@ export default defineConfig({
       testMatch: /(shots|content|agents-shots)\.spec\.ts/,
       use: { contextOptions: { reducedMotion: "reduce" } },
     },
-    { name: "motion", testMatch: /motion(-models|-dashboard)?\.spec\.ts/ },
+    { name: "motion", testMatch: /motion(-models|-dashboard|-build)?\.spec\.ts/ },
     // Flows on the mock API that need no dev stack: trace playback of a recorded turn (task 6.9).
     {
       name: "flows",
