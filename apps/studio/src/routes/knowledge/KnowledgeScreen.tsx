@@ -37,6 +37,7 @@ import { Page, PageHeader } from "../../shell/PageHeader";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 import { ModelPicker } from "../settings/models/ModelPicker";
 import { AddKnowledge } from "./AddKnowledge";
+import { AccessBadge, DocumentAccess } from "./DocumentAccess";
 import { IngestActivity } from "./IngestActivity";
 import { activity, pollEvery } from "./ingest";
 import { fixFor, SourceCard } from "./SourceCard";
@@ -445,6 +446,7 @@ function Documents({ path }: { path: string }) {
             <tr>
               <Th>Document</Th>
               <Th>Status</Th>
+              <Th>Access</Th>
               <Th>Language</Th>
               <Th>Tokens</Th>
               <Th>Parse quality</Th>
@@ -454,9 +456,17 @@ function Documents({ path }: { path: string }) {
             {rows.map((d) => (
               <Tr key={d.id}>
                 <Td>
-                  <Button variant="ghost" onClick={() => setId(d.id)}>
-                    <span dir="auto">{d.title}</span>
-                  </Button>
+                  <div className="flex flex-col items-start gap-1">
+                    <Button variant="ghost" onClick={() => setId(d.id)}>
+                      <span dir="auto">{d.title}</span>
+                    </Button>
+                    {d.tags.length > 0 && (
+                      // px-6 is the default button's own inline padding, so the tags line up with the title.
+                      <span dir="auto" className="px-6 text-small text-secondary">
+                        {d.tags.join(" · ")}
+                      </span>
+                    )}
+                  </div>
                 </Td>
                 <Td>
                   <div className="flex flex-col items-start gap-1">
@@ -470,6 +480,9 @@ function Documents({ path }: { path: string }) {
                       </span>
                     ) : null}
                   </div>
+                </Td>
+                <Td>
+                  <AccessBadge groups={d.accessGroups} />
                 </Td>
                 <Td>{d.language ?? "—"}</Td>
                 <Td>{d.tokenCount}</Td>
@@ -504,6 +517,7 @@ function DocumentDetail({ path, close }: { path: string; close: () => void }) {
       </div>
       {document.isError && <ProblemBanner error={document.error} />}
       {chunks.isError && <ProblemBanner error={chunks.error} />}
+      {document.data && <DocumentAccess key={document.data.revision} path={path} document={document.data} />}
       {document.isPending || chunks.isPending ? (
         <Pending />
       ) : (
@@ -523,6 +537,11 @@ function DocumentDetail({ path, close }: { path: string; close: () => void }) {
                   <h4 dir="auto" className="text-small text-secondary">
                     {c.headingPath.join(" / ") || `Chunk ${c.ordinal + 1}`}
                   </h4>
+                  {c.context && (
+                    <p dir="auto" className="text-small text-secondary">
+                      {c.context}
+                    </p>
+                  )}
                   <p dir="auto" className="whitespace-pre-wrap break-words">
                     {c.text}
                   </p>

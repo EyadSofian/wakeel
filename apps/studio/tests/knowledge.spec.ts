@@ -87,12 +87,40 @@ for (const theme of ["light", "dark"] as const) {
         status: "ready",
         tokenCount: 12,
         quality: 0.9,
+        // ADR-087 §4–5: tags, who may see it, and the version search serves.
+        tags: ["سياسات", "الاسترجاع"],
+        accessGroups: ["خدمة العملاء"],
+        version: 3,
+        managedBy: null,
+        revision: '"doc-3"',
       };
-      if (endpoint === `${path}/documents`) return route.fulfill({ json: { data: [document], nextCursor: null } });
-      if (endpoint === `${path}/documents/${DOC}`) return route.fulfill({ json: { ...document, markdown: passage } });
+      const synced = {
+        ...document,
+        id: "doc_01m7a256m0a13warwhczsjhx9c",
+        title: "leave-policy.pdf",
+        language: "en",
+        tags: ["sharepoint:Documents/Policies"],
+        accessGroups: ["entra:g-hr", "sharepoint:HR Members"],
+        managedBy: "sharepoint",
+      };
+      if (endpoint === `${path}/documents`)
+        return route.fulfill({ json: { data: [document, synced], nextCursor: null } });
+      if (endpoint === `${path}/documents/${DOC}`)
+        return route.fulfill({ json: { ...document, markdown: passage }, headers: { etag: document.revision } });
       if (endpoint === `${path}/documents/${DOC}/chunks`)
         return route.fulfill({
-          json: { data: [{ id: CHUNK, ordinal: 0, text: passage, headingPath: ["الاسترجاع"] }], nextCursor: null },
+          json: {
+            data: [
+              {
+                id: CHUNK,
+                ordinal: 0,
+                text: passage,
+                headingPath: ["الاسترجاع"],
+                context: "سياسة إرجاع الطلبات خلال ١٤ يومًا (returns policy)",
+              },
+            ],
+            nextCursor: null,
+          },
         });
       if (endpoint === `${path}/test-search`) {
         expect(route.request().postDataJSON()).toEqual({ query: "إزاي أرجع ORD-12؟" });
@@ -169,10 +197,18 @@ for (const theme of ["light", "dark"] as const) {
     await expect(upload.getByRole("button", { name: "Retry" })).toBeVisible();
     await expect(page).toHaveScreenshot(`knowledge-sources-${theme}.png`, { fullPage: true });
     await page.getByRole("button", { name: "Documents", exact: true }).click();
-    await expect(page.getByText("Ready", { exact: true })).toBeVisible();
+    await expect(page.getByText("Ready", { exact: true }).first()).toBeVisible();
     await page.getByRole("button", { name: "دليل المرتجعات" }).click();
     const preview = page.getByRole("region", { name: "Document preview" });
     await expect(preview.getByText(passage).first()).toHaveCSS("direction", "rtl");
+    const documentsTable = page.getByRole("table", { name: "Documents" });
+    await expect(documentsTable.getByText("خدمة العملاء")).toBeVisible();
+    await expect(documentsTable.getByText("2 groups")).toBeVisible();
+    await expect(documentsTable.getByText("سياسات · الاسترجاع")).toBeVisible();
+    const access = preview.getByRole("region", { name: "Access and tags" });
+    await expect(access.getByRole("textbox", { name: "Who can see it" })).toHaveValue("خدمة العملاء");
+    await expect(access.getByRole("textbox", { name: "Tags" })).toHaveCSS("direction", "rtl");
+    await expect(preview.getByText("(returns policy)", { exact: false })).toBeVisible();
     await expect(page).toHaveScreenshot(`knowledge-documents-${theme}.png`);
     await page.getByRole("button", { name: "Test search", exact: true }).click();
     await page.getByRole("textbox", { name: "Search query" }).fill("إزاي أرجع ORD-12؟");

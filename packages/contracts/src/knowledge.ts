@@ -51,8 +51,26 @@ export const KnowledgeDocumentSummary = z.object({
   tokenCount: z.number().int().nonnegative(),
   quality: z.number().nullable(),
   error: KnowledgeFailure.nullable().default(null),
+  /** ADR-087 §4: search narrowing labels and who may see the document (empty = everyone). */
+  tags: z.array(z.string()).default([]),
+  accessGroups: z.array(z.string()).default([]),
+  /** ADR-087 §5: the indexed version search serves. */
+  version: z.number().int().positive().nullable().default(null),
+  /** Set when a connector owns tags and groups; Studio edits would be replaced on the next sync. */
+  managedBy: z.enum(["sharepoint"]).nullable().default(null),
+  /** For If-Match on PATCH. */
+  revision: z.string().default(""),
 });
 export type KnowledgeDocumentSummary = z.infer<typeof KnowledgeDocumentSummary>;
+const DocumentLabels = z
+  .array(z.string().trim().min(1, "Enter a name").max(100, "Use 100 characters or fewer"))
+  .max(50, "Use 50 or fewer");
+/** `PATCH …/documents/{id}`: tags and access groups (ADR-087 §4). */
+export const PatchKnowledgeDocument = z.strictObject({
+  tags: DocumentLabels.optional(),
+  accessGroups: DocumentLabels.optional(),
+});
+export type PatchKnowledgeDocument = z.infer<typeof PatchKnowledgeDocument>;
 export const KnowledgeDocumentDetail = KnowledgeDocumentSummary.extend({ markdown: z.string().nullable() });
 export const KnowledgeChunk = z.object({
   id: ChunkId,
