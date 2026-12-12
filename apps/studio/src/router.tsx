@@ -20,6 +20,7 @@ import type { ConnectionTab } from "./routes/connections/ConnectionDetail";
 import { AppShell } from "./shell/AppShell";
 import { RequireSession } from "./shell/RequireSession";
 import { ErrorState, NotFoundState } from "./shell/States";
+import { WorkspaceFrame } from "./shell/WorkspaceFrame";
 
 /*
  * Everything behind sign-in loads on demand (ADR-066). The authentication routes are the only
@@ -48,6 +49,31 @@ const TablesScreen = lazyRouteComponent(() => import("./routes/tables/TablesScre
 const ApiKeys = lazyRouteComponent(() => import("./routes/workspace/ApiKeys"), "ApiKeys");
 const General = lazyRouteComponent(() => import("./routes/workspace/General"), "General");
 const Members = lazyRouteComponent(() => import("./routes/workspace/Members"), "Members");
+
+/**
+ * Every workspace screen's code, fetched in the browser's idle time once the frame is up (ADR-092),
+ * so moving between pages never waits on the network and never suspends to a blank area.
+ */
+export function preloadScreens(): void {
+  for (const screen of [
+    AgentLayout,
+    AgentsHome,
+    BuildScreen,
+    CreateAgent,
+    RunsScreen,
+    TestScreen,
+    ConnectionDetail,
+    ConnectionsScreen,
+    AgencyScreen,
+    KnowledgeScreen,
+    ModelsSettings,
+    TablesScreen,
+    ApiKeys,
+    General,
+    Members,
+  ])
+    void screen.preload?.();
+}
 
 /** One boundary for every lazily-loaded screen. Blank, because a flash of spinner is worse. */
 const rootRoute = createRootRoute({
@@ -161,7 +187,15 @@ const inviteRoute = createRoute({
   },
 });
 
-const workspaceRoute = createRoute({ getParentRoute: () => rootRoute, path: "/w/$workspaceId" });
+const workspaceRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/w/$workspaceId",
+  // ADR-092: one frame for every page of the workspace; pages swap inside it.
+  component: function WorkspaceRoute() {
+    const { workspaceId } = workspaceRoute.useParams();
+    return <WorkspaceFrame workspaceId={workspaceId} preload={preloadScreens} />;
+  },
+});
 
 const homeRoute = createRoute({
   getParentRoute: () => workspaceRoute,
@@ -405,6 +439,8 @@ export const router = createRouter({
     galleryRoute,
     errorPreviewRoute,
   ]),
+  // A screen's code starts loading when the pointer rests on its link, so the swap is immediate.
+  defaultPreload: "intent",
   defaultNotFoundComponent: NotFoundState,
   defaultErrorComponent: () => <ErrorState />,
 });
