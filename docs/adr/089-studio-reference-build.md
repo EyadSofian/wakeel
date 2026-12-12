@@ -1,6 +1,6 @@
 # ADR-089 — Build follows the 2026-12-12 reference: components panel, canvas, inspector and test dock
 
-**Status:** proposed
+**Status:** accepted (Eyad, 2026-12-12: "موافق على ADR-089")
 **Date:** 2026-12-12
 **Owner input:** Eyad sent a reference mockup on 2026-12-12 and asked that the Studio's agent screen look like it.
 **Supersedes:** ADR-086 §"Navigation" (sidebar rows) and §"Build" (the two-zone layout). ADR-086's motion tokens and its catalogue's "Needs" lines stay.
