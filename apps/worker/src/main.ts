@@ -15,7 +15,7 @@ import {
   workerEnv,
 } from "@wakeel/config";
 import { AppError, mintCapabilityToken } from "@wakeel/contracts";
-import { createDatabase, pendingEvalRuns, s3ObjectStore, workspaces } from "@wakeel/db";
+import { createDatabase, pendingEvalRuns, readSecretValue, s3ObjectStore, workspaces } from "@wakeel/db";
 import { createLlm } from "@wakeel/llm";
 import { CRAWLER_USER_AGENT, httpParser, visionOcr } from "@wakeel/retrieval";
 import {
@@ -31,6 +31,7 @@ import { agentEgress } from "./agent/egress";
 import { evalProcessor } from "./eval/run";
 import {
   egressGet,
+  egressRequest,
   enqueueDueSyncs,
   INGEST_SLOT_TTL_MS,
   INGEST_SLOTS,
@@ -41,6 +42,7 @@ import {
   mimeOf,
   redisSlotStore,
   rerankThroughEgress,
+  type SharePointPort,
   syncEnqueuer,
   syncProcessor,
   turnKnowledge,
@@ -115,6 +117,14 @@ if (config) {
   const keyring = {
     current: { version: config.masterKeyVersion, key: config.masterKey.reveal() },
     previous: config.previousMasterKeys.reveal(),
+  };
+  // ADR-087 §6: Microsoft Graph through egress; the Entra app's secret is read from the workspace's
+  // sealed secrets only when a SharePoint source syncs or downloads.
+  const sharepoint: SharePointPort = {
+    http: (workspaceId) =>
+      egressRequest({ egressUrl: config.egressUrl, egressToken: config.egressToken.reveal(), workspaceId }),
+    clientSecret: async (workspaceId, name) =>
+      (await db.withWorkspace(workspaceId, (tx) => readSecretValue(tx, keyring, workspaceId, name)))?.reveal(),
   };
   // The model layer (task 6.1): workspace keys only, one usage event per call.
   const usage = recordUsage(db);
@@ -247,6 +257,7 @@ if (config) {
           },
           embed: ingestEmbedder(llm),
           contextualize: ingestContextualizer(llm),
+          sharepoint,
           // URL, sitemap and crawl pages are fetched through egress (ADR-020), never directly.
           fetchRemote: async ({ workspaceId, url }) => {
             const res = await egressFor(workspaceId)(url, { "user-agent": CRAWLER_USER_AGENT });
@@ -269,6 +280,7 @@ if (config) {
         minIntervalMs: KB_LIMITS.crawlMinIntervalMs,
         enqueueIngest,
         logger,
+        sharepoint,
       }),
       webhook: webhookProcessor({
         db,

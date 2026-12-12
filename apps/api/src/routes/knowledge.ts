@@ -120,7 +120,14 @@ function failure(f: { code: string; title: string }): { code: string; title: str
 const sourceRevision = (s: KbSource) => revision([s.id, s.kind, s.config, s.schedule]);
 async function sourceSummary(tx: Tx, s: KbSource) {
   const c = KbSourceConfig.parse({ kind: s.kind, ...(s.config as object) });
-  const label = c.kind === "file" ? (await getFile(tx, c.fileId)).name : c.kind === "text" ? c.title : c.url;
+  const label =
+    c.kind === "file"
+      ? (await getFile(tx, c.fileId)).name
+      : c.kind === "text"
+        ? c.title
+        : c.kind === "sharepoint"
+          ? `${c.siteUrl} · ${c.library}${c.folder ? ` / ${c.folder}` : ""}`
+          : c.url;
   const counts = await tx.execute(sql`select count(*)::int as documents,
     count(*) filter(where status='ready')::int as ready,
     count(*) filter(where status='failed')::int as failed from kb_documents where source_id=${s.id}`);

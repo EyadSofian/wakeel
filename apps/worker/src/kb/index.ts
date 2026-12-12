@@ -5,11 +5,11 @@ import { type IngestDeps, type IngestJob, runStage } from "./ingest";
 import type { WorkspaceSlots } from "./slots";
 import { type SyncDeps, syncSource } from "./sources";
 
-export { egressGet, mimeOf } from "./egress";
+export { egressGet, egressRequest, mimeOf } from "./egress";
 export { cleanMarkdown, type IngestDeps, type IngestJob, ingestDocument, runStage } from "./ingest";
 export { rerankThroughEgress, turnKnowledge } from "./search";
 export { INGEST_SLOT_TTL_MS, INGEST_SLOTS, memorySlotStore, redisSlotStore, workspaceSlots } from "./slots";
-export { enqueueDueSyncs, type SyncDeps, type SyncResult, syncSource } from "./sources";
+export { enqueueDueSyncs, type SharePointPort, type SyncDeps, type SyncResult, syncSource } from "./sources";
 
 /** `kb-ingest` (architecture §11): one stage per job, 5 attempts with exponential backoff. */
 export function ingestEnqueuer(queue: Queue): (job: IngestJob) => Promise<void> {
