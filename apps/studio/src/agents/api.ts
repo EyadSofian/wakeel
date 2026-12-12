@@ -109,6 +109,54 @@ export function useAgents(ws: string, enabled = true) {
   });
 }
 
+/** ADR-090: an archived agent, and when the worker deletes it for good. */
+export const ArchivedAgent = z.object({
+  botId: z.string(),
+  name: z.string(),
+  appearance: AgentAppearance.nullable().default(null),
+  archivedAt: z.string(),
+  purgeAt: z.string(),
+});
+export type ArchivedAgent = z.infer<typeof ArchivedAgent>;
+
+const archivedKey = (ws: string) => [...agentKeys.list(ws), "archived"] as const;
+
+export function useArchivedAgents(ws: string, enabled = true) {
+  return useQuery({
+    queryKey: archivedKey(ws),
+    enabled,
+    queryFn: async () =>
+      z.object({ data: z.array(ArchivedAgent) }).parse(await api("GET", `/v1/workspaces/${ws}/agents/archived`)).data,
+  });
+}
+
+/**
+ * Archive, restore and permanent delete (ADR-090). Each one refreshes both lists, the workspace
+ * (its agent count) and the activity panel, since all of them change.
+ */
+export function useAgentLifecycle(ws: string) {
+  const client = useQueryClient();
+  const refresh = () => {
+    void client.invalidateQueries({ queryKey: agentKeys.list(ws) });
+    void client.invalidateQueries({ queryKey: ["workspace", ws] });
+  };
+  const bot = (botId: string) => `/v1/workspaces/${ws}/bots/${botId}`;
+  return {
+    archive: useMutation({
+      mutationFn: (botId: string) => api("POST", `${bot(botId)}/archive`),
+      onSuccess: refresh,
+    }),
+    restore: useMutation({
+      mutationFn: (botId: string) => api("POST", `${bot(botId)}/restore`),
+      onSuccess: refresh,
+    }),
+    remove: useMutation({
+      mutationFn: (botId: string) => api("DELETE", bot(botId)),
+      onSuccess: refresh,
+    }),
+  };
+}
+
 export async function loadAgentDraft(ws: string, botId: string): Promise<AgentDraftView> {
   const raw = await api<Omit<AgentDraftView, "spec"> & { spec: unknown }>("GET", agentPaths.draft(ws, botId));
   return { ...raw, spec: AgentSpec.parse(raw.spec) };

@@ -24,6 +24,45 @@ interface Shot {
 const SHOTS: Shot[] = [
   { screen: "agents-home", route: `/w/${WS}`, states: ["default", "empty", "loading", "error"] },
   {
+    // ADR-090: archived agents with Restore and Delete permanently, and the empty shelf.
+    screen: "agents-archived",
+    route: `/w/${WS}`,
+    states: ["default", "empty", "error"],
+    prepare: async (page, state) => {
+      await page.getByRole("button", { name: /^Archived/ }).click();
+      await page.waitForLoadState("networkidle");
+      // A 500 is retried twice before it is shown; shoot the problem, not the skeleton.
+      if (state === "error")
+        await expect(page.getByText("Something went wrong on our side")).toBeVisible({ timeout: 10_000 });
+    },
+  },
+  {
+    // The card's ⋯ menu → Archive agent: what stops, what is kept, how long it can come back.
+    screen: "agent-archive-dialog",
+    route: `/w/${WS}`,
+    states: ["default", "rtl"],
+    prepare: async (page) => {
+      await page.getByRole("button", { name: `More for ${SPEC.name}` }).click();
+      await page.getByRole("menuitem", { name: "Archive agent" }).click();
+      await expect(page.getByRole("dialog", { name: "Archive agent" })).toBeVisible();
+    },
+  },
+  {
+    // Delete permanently asks for the agent's name; half of it typed keeps the button off.
+    screen: "agent-delete-dialog",
+    route: `/w/${WS}`,
+    states: ["default"],
+    prepare: async (page) => {
+      await page.getByRole("button", { name: /^Archived/ }).click();
+      await page
+        .getByRole("button", { name: /^Delete .* permanently$/ })
+        .first()
+        .click();
+      await page.getByLabel("Type the agent's name to confirm").fill("مساعد الحجوزات");
+      await expect(page.getByRole("dialog", { name: "Delete agent permanently" })).toBeVisible();
+    },
+  },
+  {
     screen: "agent-create",
     route: `/w/${WS}/new-agent`,
     states: ["default", "rtl"],

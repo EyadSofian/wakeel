@@ -80,6 +80,12 @@ export function describeActivity(entry: AuditEntryResponse, names: { agent(id: s
       return `deleted ${String(meta["name"] ?? "an agent")}`;
     case "bot.rolled_back":
       return `rolled back ${target}`;
+    case "bot.archived":
+      return `archived ${String(meta["name"] ?? "an agent")}`;
+    case "bot.unarchived":
+      return `restored ${String(meta["name"] ?? target)}`;
+    case "bot.purged":
+      return `deleted ${String(meta["name"] ?? "an agent")} after 30 days in the archive`;
     case "member.joined":
       return "joined the workspace";
     case "member.role_changed":
@@ -101,4 +107,19 @@ export function describeActivity(entry: AuditEntryResponse, names: { agent(id: s
     default:
       return entry.action.replace(/[._]/g, " ");
   }
+}
+
+/**
+ * ADR-090: when an archived agent is deleted for good, as people read it: "in 29 days", "today".
+ * Whole days, rounded down, so the line never promises more time than is left.
+ */
+export function purgeLabel(purgeAtIso: string, now = Date.now()): string {
+  const days = Math.floor((Date.parse(purgeAtIso) - now) / 86_400_000);
+  if (days <= 0) return "Deleted within a day";
+  return `Deleted in ${days} ${days === 1 ? "day" : "days"}`;
+}
+
+/** Whether the typed confirmation matches the agent's name; spaces at the ends do not count. */
+export function confirmsName(typed: string, name: string): boolean {
+  return typed.trim() !== "" && typed.trim() === name.trim();
 }

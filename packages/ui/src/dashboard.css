@@ -184,6 +184,13 @@
   background: var(--bg-muted);
   color: var(--text-primary);
 }
+/* ADR-090: Agents / Archived on the Agents page; labelled segments size to their text. */
+.wk-segmented.wk-segmented-text > button {
+  width: auto;
+  padding-inline: var(--space-5);
+  font-size: var(--text-body);
+  font-weight: 500;
+}
 .wk-menu-enter {
   animation: wk-section-enter var(--duration-fast) var(--ease-out) both;
 }
