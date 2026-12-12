@@ -5,3 +5,4 @@ export { type EmbedBatch, EmbeddingDimensionError, embedAll, fitVector, INDEX_DI
 export { type IndexRow, toIndexRows } from "./indexer";
 export * from "./parse/index";
 export * from "./search";
+export { assertEmbeddable, chunkOptionsFor, type TokenCounter, tokenCounter } from "./tokens";

@@ -21,8 +21,10 @@ import {
   updateDocument,
 } from "@wakeel/db";
 import {
+  assertEmbeddable,
   type Chunk,
   chunkMarkdown,
+  chunkOptionsFor,
   type EmbedBatch,
   embedAll,
   embeddingInput,
@@ -33,6 +35,7 @@ import {
   parseText,
   parseWithParser,
   toIndexRows,
+  tokenCounter,
 } from "@wakeel/retrieval";
 import type { Logger } from "@wakeel/telemetry";
 
@@ -201,7 +204,7 @@ export async function runStage(deps: IngestDeps, job: IngestJob): Promise<"done"
       case "chunk": {
         const h = hash as string;
         const markdown = dec.decode(await deps.objectStore.get(artifactKey(ws, doc, h, "md")));
-        const chunks = chunkMarkdown(markdown);
+        const chunks = chunkMarkdown(markdown, chunkOptionsFor(kb.embeddingModel));
         await putJson(deps.objectStore, artifactKey(ws, doc, h, "chunks.json"), chunks);
         await deps.db.withWorkspace(ws, (tx) => finishStage(tx, documentId, "chunk", h));
         return "done";
@@ -210,10 +213,9 @@ export async function runStage(deps: IngestDeps, job: IngestJob): Promise<"done"
         const h = hash as string;
         const chunks = await getJson<Chunk[]>(deps.objectStore, artifactKey(ws, doc, h, "chunks.json"));
         const embed = deps.embed({ workspaceId: ws, botId: kb.botId, model: kb.embeddingModel });
-        const vectors = await embedAll(
-          embed,
-          chunks.map((c) => embeddingInput(c, doc.title)),
-        );
+        const inputs = chunks.map((c) => embeddingInput(c, doc.title));
+        assertEmbeddable(inputs, tokenCounter(kb.embeddingModel));
+        const vectors = await embedAll(embed, inputs);
         await putJson(deps.objectStore, artifactKey(ws, doc, h, `v${kb.indexVersion}.vectors.json`), vectors);
         await deps.db.withWorkspace(ws, (tx) => finishStage(tx, documentId, "embed", h));
         return "done";

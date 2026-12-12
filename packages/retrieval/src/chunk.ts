@@ -18,7 +18,11 @@ export interface ChunkOptions {
   targetTokens: number;
   maxTokens: number;
   overlap: number;
+  /** The embedding model's token count (ADR-087 §2); the estimate when we have no tokenizer for it. */
+  countTokens?: (text: string) => number;
 }
+
+type Count = (text: string) => number;
 
 export const CHUNK_DEFAULTS: ChunkOptions = { targetTokens: 350, maxTokens: 500, overlap: 0.15 };
 
@@ -129,19 +133,19 @@ function breakLongWords(text: string): string {
   });
 }
 
-function splitLong(input: string, max: number): string[] {
+function splitLong(input: string, max: number, count: Count = estimateTokens): string[] {
   const text = breakLongWords(input);
-  if (estimateTokens(text) <= max) return [text];
+  if (count(text) <= max) return [text];
   const sentences = text.match(/[^.!?؟।\n]+[.!?؟।]*\s*|\n+/gu) ?? [text];
   const parts: string[] = [];
   let buf = "";
   for (const s of sentences) {
-    if (estimateTokens(s) > max) {
+    if (count(s) > max) {
       if (buf.trim()) parts.push(buf.trim());
       buf = "";
       let words: string[] = [];
       for (const w of s.split(/\s+/u).filter(Boolean)) {
-        if (words.length && estimateTokens([...words, w].join(" ")) > max) {
+        if (words.length && count([...words, w].join(" ")) > max) {
           parts.push(words.join(" "));
           words = [];
         }
@@ -150,7 +154,7 @@ function splitLong(input: string, max: number): string[] {
       if (words.length) buf = words.join(" ");
       continue;
     }
-    if (buf && estimateTokens(buf + s) > max) {
+    if (buf && count(buf + s) > max) {
       parts.push(buf.trim());
       buf = "";
     }
@@ -161,9 +165,9 @@ function splitLong(input: string, max: number): string[] {
 }
 
 /** A table over the limit becomes runs of rows, each with the header and separator repeated. */
-function splitTable(input: string, max: number): string[] {
+function splitTable(input: string, max: number, count: Count = estimateTokens): string[] {
   const table = breakLongWords(input);
-  if (estimateTokens(table) <= max) return [table];
+  if (count(table) <= max) return [table];
   const rows = table.split("\n");
   const hasHeader = rows.length > 1 && /^\|\s*:?-{3,}/.test(rows[1] ?? "");
   const head = hasHeader ? rows.slice(0, 2) : [];
@@ -171,7 +175,7 @@ function splitTable(input: string, max: number): string[] {
   const out: string[] = [];
   let run: string[] = [];
   for (const row of body) {
-    if (run.length && estimateTokens([...head, ...run, row].join("\n")) > max) {
+    if (run.length && count([...head, ...run, row].join("\n")) > max) {
       out.push([...head, ...run].join("\n"));
       run = [];
     }
@@ -179,26 +183,27 @@ function splitTable(input: string, max: number): string[] {
   }
   if (run.length) out.push([...head, ...run].join("\n"));
   // A single row longer than a chunk is split like prose rather than kept whole.
-  return out.flatMap((part) => (estimateTokens(part) > max ? splitLong(part, max) : [part]));
+  return out.flatMap((part) => (count(part) > max ? splitLong(part, max, count) : [part]));
 }
 
 /** The tail of `text` worth about `tokens` tokens, cut at a word boundary. */
-function tail(text: string, tokens: number): string {
+function tail(text: string, tokens: number, count: Count = estimateTokens): string {
   if (tokens <= 0) return "";
   const words = text.split(/\s+/u).filter(Boolean);
   const kept: string[] = [];
   for (let i = words.length - 1; i >= 0; i--) {
     const next = [words[i] as string, ...kept];
-    if (estimateTokens(next.join(" ")) > tokens) break;
+    if (count(next.join(" ")) > tokens) break;
     kept.unshift(words[i] as string);
   }
   return kept.join(" ");
 }
 
 export function chunkMarkdown(markdown: string, options: ChunkOptions = CHUNK_DEFAULTS): Chunk[] {
+  const count = options.countTokens ?? estimateTokens;
   const chunks: Chunk[] = [];
   const push = (path: string[], text: string, kind: Chunk["kind"]) => {
-    chunks.push({ ordinal: chunks.length, headingPath: path, text, tokenCount: estimateTokens(text), kind });
+    chunks.push({ ordinal: chunks.length, headingPath: path, text, tokenCount: count(text), kind });
   };
 
   for (const section of sections(markdown)) {
@@ -214,17 +219,17 @@ export function chunkMarkdown(markdown: string, options: ChunkOptions = CHUNK_DE
       if (block.kind === "table") {
         // Tables are atomic and never share a chunk with prose (ADR-007 §5).
         flush();
-        for (const part of splitTable(block.text, options.maxTokens)) push(section.path, part, "table");
+        for (const part of splitTable(block.text, options.maxTokens, count)) push(section.path, part, "table");
         overlapFrom = "";
         continue;
       }
-      for (const piece of splitLong(block.text, options.maxTokens)) {
+      for (const piece of splitLong(block.text, options.maxTokens, count)) {
         const joined = buf ? `${buf}\n\n${piece}` : piece;
-        if (buf && estimateTokens(joined) > options.targetTokens) {
+        if (buf && count(joined) > options.targetTokens) {
           flush();
-          const carry = tail(overlapFrom, Math.floor(options.targetTokens * options.overlap));
+          const carry = tail(overlapFrom, Math.floor(options.targetTokens * options.overlap), count);
           const withCarry = carry ? `${carry}\n\n${piece}` : piece;
-          buf = estimateTokens(withCarry) <= options.maxTokens ? withCarry : piece;
+          buf = count(withCarry) <= options.maxTokens ? withCarry : piece;
         } else {
           buf = joined;
         }
