@@ -1425,3 +1425,23 @@ button.wk-side-card:hover {
   margin-block-start: var(--space-2);
   border-radius: var(--radius-md);
 }
+
+/*
+ * Arabic interface, English copy (p23-3). Only the auth screens have Arabic messages yet (ADR-066);
+ * elsewhere an English sentence inside the mirrored page took the page's direction, so its full
+ * stop landed at the start of the line (".you"). Each block of text now takes its direction from
+ * its own first letter, as `dir="auto"` does for user text. Chrome then aligns such a block by its
+ * own direction, which would send English headings to the left of an Arabic page, so the block is
+ * held on the page's start edge (the right) unless it sits in centred text. Zero specificity, so a
+ * component's own alignment still wins. `.wk-text` marks copy that has to sit in a span (inside a
+ * label, where a paragraph is not allowed).
+ */
+:where(:root[dir="rtl"]) :where(p, h1, h2, h3, h4, h5, h6, li, label, dt, dd, th, td, figcaption, legend, .wk-text) {
+  unicode-bidi: plaintext;
+}
+:where(:root[dir="rtl"])
+  :where(p, h1, h2, h3, h4, h5, h6, li, label, dt, dd, th, td, figcaption, legend, .wk-text):not(
+    :where(.text-center, .text-center *, .text-end, .text-end *)
+  ) {
+  text-align: right;
+}
