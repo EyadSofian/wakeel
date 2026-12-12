@@ -200,6 +200,7 @@ export async function updateUser(deps: Pick<BridgeDeps, "db">, ctx: BridgeContex
       botId: ctx.connection.botId,
       externalId,
       patch: userPatch(data),
+      ...(data.groups ? { groups: data.groups } : {}),
     }),
   );
   return userView(user);
@@ -287,6 +288,7 @@ export async function inbound(
               botId: ctx.connection.botId,
               externalId: userExternalId as string,
               patch: userPatch(input.user ?? {}),
+              ...(input.user?.groups ? { groups: input.user.groups } : {}),
             })
           : known;
       if (conv && conv.endUserId !== user.id)
