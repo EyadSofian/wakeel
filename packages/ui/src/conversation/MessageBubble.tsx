@@ -21,6 +21,7 @@ import { Select } from "../components/Field";
 import { useMotionTokens } from "../use-motion-tokens";
 import { Markdown } from "./Markdown";
 import { QuickReplies } from "./QuickReplies";
+import { useRevealedText, withoutOpenMarks } from "./use-revealed-text";
 
 /** What a builder did with an interactive message: picked an option, or a card's "say" action. */
 export type BubbleAction = { type: "postback"; value: string; label: string } | { type: "say"; text: string };
@@ -41,6 +42,11 @@ export interface MessageBubbleProps {
   variant?: "studio" | "chat";
   /** For a choice the user already answered: the value they picked, kept marked. */
   picked?: string | undefined;
+  /**
+   * The text is still being written (ADR-091): it is revealed as a steady flow. Keep the bubble
+   * mounted when the final message replaces the partial, and the reveal finishes instead of jumping.
+   */
+  streaming?: boolean;
 }
 
 const Look = createContext<"studio" | "chat">("studio");
@@ -58,13 +64,21 @@ export function MessageBubble({
   disabled,
   variant = "studio",
   picked,
+  streaming = false,
 }: MessageBubbleProps) {
   const user = direction === "in";
   const act = disabled ? undefined : onAction;
   return (
     <Look.Provider value={variant}>
       <div className={`flex w-full flex-col gap-3 ${user ? "items-end" : "items-start"}`}>
-        <Body payload={payload} user={user} onAction={act} disabled={disabled === true} picked={picked} />
+        <Body
+          payload={payload}
+          user={user}
+          onAction={act}
+          disabled={disabled === true}
+          picked={picked}
+          streaming={streaming}
+        />
         {citations.length > 0 ? <Citations citations={citations} /> : null}
       </div>
     </Look.Provider>
@@ -125,6 +139,16 @@ const BUBBLE = {
   },
 } as const;
 
+/**
+ * Markdown text that may still be streaming (ADR-091). Every text message renders through this, so a
+ * partial and the final message that replaces it are the same component and the reveal carries on.
+ */
+function StreamedMarkdown({ text, look, streaming }: { text: string; look: "studio" | "chat"; streaming: boolean }) {
+  const shown = useRevealedText(text, streaming);
+  const visible = shown.length < text.length ? withoutOpenMarks(shown) : shown;
+  return <Markdown text={visible || "…"} look={look} />;
+}
+
 function Bubble({ user, children }: { user: boolean; children: ReactNode }) {
   const look = useContext(Look);
   return (
@@ -140,12 +164,14 @@ function Body({
   onAction,
   disabled,
   picked,
+  streaming,
 }: {
   payload: BotMessagePayload | UserMessagePayload;
   user: boolean;
   onAction: ((a: BubbleAction) => void) | undefined;
   disabled: boolean;
   picked: string | undefined;
+  streaming: boolean;
 }) {
   const look = useContext(Look);
   const pick = (o: Option) => onAction?.({ type: "postback", value: o.value, label: o.label });
@@ -156,7 +182,7 @@ function Body({
           {payload.format === "plain" ? (
             <PlainText text={payload.text} />
           ) : (
-            <Markdown text={payload.text} look={look} />
+            <StreamedMarkdown text={payload.text} look={look} streaming={streaming} />
           )}
         </Bubble>
       );

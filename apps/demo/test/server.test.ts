@@ -111,6 +111,32 @@ describe("messages", () => {
     });
   });
 
+  test("Arabic split across two upstream reads passes through whole, unbuffered (ADR-091)", async () => {
+    const frame = 'event: message.delta\ndata: {"id":"evt_1","data":{"text":"أهلاً بيك"}}\n\n';
+    const bytes = new TextEncoder().encode(frame);
+    // Cut inside the two bytes of an Arabic letter.
+    const cut = new TextEncoder().encode(frame.slice(0, frame.indexOf("أ"))).length + 1;
+    const { post } = await start(
+      () =>
+        new Response(
+          new ReadableStream<Uint8Array>({
+            start(controller) {
+              controller.enqueue(bytes.slice(0, cut));
+              controller.enqueue(bytes.slice(cut));
+              controller.close();
+            },
+          }),
+          { headers: { "content-type": "text/event-stream" } },
+        ),
+    );
+    const res = await post({ ...ids, message: { type: "text", text: "أهلاً" } });
+    expect(res.headers.get("cache-control")).toBe("no-store, no-transform");
+    expect(res.headers.get("x-accel-buffering")).toBe("no");
+    const body = await res.text();
+    expect(body.startsWith(frame)).toBe(true);
+    expect(body).not.toContain("\uFFFD");
+  });
+
   test("the chosen mode goes as a user attribute, not as message text", async () => {
     const { post, calls } = await start();
     await post({ ...ids, mode: "customer", message: { type: "text", text: "عايز أتعلم Revit" } });

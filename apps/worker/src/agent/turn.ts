@@ -1,5 +1,5 @@
 import { type RunTurnOptions, runTurn, StoreCheckpointSaver, type TurnInput, type TurnResult } from "@wakeel/agents";
-import { activityMessage, conversationDeltasChannel, deltaMessage } from "@wakeel/bridge";
+import { activityMessage, conversationDeltasChannel } from "@wakeel/bridge";
 import {
   type AgentRunEvent,
   type AgentSpec,
@@ -19,21 +19,24 @@ import {
 } from "@wakeel/db";
 import type { Logger } from "@wakeel/telemetry";
 import { z } from "zod";
+import type { DeltaClock } from "../turn/deltas";
 import { botMessageId } from "../turn/message-id";
+import { agentEventsChannel, createAgentDeltas } from "./deltas";
 import { type AgentPortDeps, type AgentTurnContext, agentPorts, dbCheckpointStore } from "./ports";
 
 /**
  * One agent turn in the worker (ADR-079): turns the inbound events into the runtime's input, runs
  * the agent, and makes its work visible everywhere it is read:
  *
- * - reply text streams to Bridge SSE readers as `message.delta` (ADR-062) while the model writes;
- * - every run event is published on `agent-events:<conversation>` for the Studio's live run view,
- *   and stored (tokens excepted) as the turn's trace for the Runs screen;
+ * - reply text streams to Bridge SSE readers as `message.delta` (ADR-062) while the model writes, at
+ *   a steady pace rather than one frame per token (ADR-091);
+ * - every run event is published on `agent-events:<conversation>` for the Studio's live run view
+ *   (tokens merged per window), and stored (tokens excepted) as the turn's trace for the Runs screen;
  * - each finished message is stored and put in the outbox at once, so webhooks and SSE get it
  *   without waiting for the rest of the turn.
  */
 
-export const agentEventsChannel = (conversationId: string) => `agent-events:${conversationId}`;
+export { agentEventsChannel };
 
 /** An approval arrives as an inbound `event` named `agent.approval` (Studio test chat or the Bridge). */
 export const APPROVAL_EVENT = "agent.approval";
@@ -74,6 +77,8 @@ export interface AgentTurnRun {
   appendOutbox(tx: Tx, events: readonly NewOutboxEvent[]): Promise<void>;
   notify(): Promise<void>;
   now(): Date;
+  /** Paces the streamed reply text; real timers unless a test passes a fake clock. */
+  clock?: DeltaClock;
   signal?: AbortSignal;
 }
 
@@ -125,8 +130,15 @@ export async function runAgentTurn(run: AgentTurnRun): Promise<AgentTurnOutcome>
     });
   };
 
-  // Partial reply text for Bridge SSE readers, one message key per model step.
-  const deltas = new Map<string, string>();
+  // Partial reply text for Bridge SSE readers (one message key per model step) and the run events
+  // for the Studio's live view, both paced (ADR-091).
+  const live = createAgentDeltas({
+    conversationId: ctx.conversationId,
+    turnId: ctx.turnId,
+    publish: run.publish,
+    clock: run.clock ?? { now: () => run.now().getTime(), setTimeout, clearTimeout },
+    onError: (err) => run.log.warn({ err }, "publish failed"),
+  });
   const publishQuiet = (channel: string, message: string) =>
     run.publish(channel, message).catch((err: unknown) => run.log.warn({ err }, "publish failed"));
 
@@ -167,22 +179,8 @@ export async function runAgentTurn(run: AgentTurnRun): Promise<AgentTurnOutcome>
   };
 
   const emit = (event: AgentRunEvent) => {
-    void publishQuiet(agentEventsChannel(ctx.conversationId), JSON.stringify({ turnId: ctx.turnId, event }));
-    if (event.type === "token") {
-      if (event.agent !== "main") return;
-      const text = (deltas.get(event.stepId) ?? "") + event.text;
-      deltas.set(event.stepId, text);
-      void publishQuiet(
-        conversationDeltasChannel(ctx.conversationId),
-        deltaMessage({
-          turnId: ctx.turnId,
-          key: `${ctx.turnId}:${event.stepId}`,
-          index: 0,
-          text: text.slice(0, 16_000),
-        }),
-      );
-      return;
-    }
+    live.event(event);
+    if (event.type === "token") return;
     if (event.type === "tool_started" && event.agent === "main") {
       void publishQuiet(
         conversationDeltasChannel(ctx.conversationId),
@@ -262,6 +260,7 @@ export async function runAgentTurn(run: AgentTurnRun): Promise<AgentTurnOutcome>
       },
     });
   }
+  live.close();
   flushEvents();
   await messages;
   await writes;

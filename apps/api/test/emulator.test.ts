@@ -143,6 +143,9 @@ describe("sending messages", () => {
     });
     expect(res.statusCode).toBe(200);
     expect(res.headers["content-type"]).toContain("text/event-stream");
+    // ADR-091: no proxy on the way may compress or hold back the stream.
+    expect(res.headers["cache-control"]).toBe("no-store, no-transform");
+    expect(res.headers["x-accel-buffering"]).toBe("no");
     const frames = res.body
       .split("\n\n")
       .filter(Boolean)

@@ -4,6 +4,7 @@ import {
   emptyTranscript,
   MessageBubble,
   partialPayload,
+  renderKey,
   requestFailed,
   Sheet,
   startTurn,
@@ -325,7 +326,7 @@ export function App() {
           : ("system" as const);
     return [
       {
-        key: entry.key,
+        key: renderKey(entry),
         side,
         node: isBot(entry) ? (
           <BotTurn first={!isBot(before)} name={botName} mode={ids.mode}>
@@ -848,12 +849,14 @@ function renderEntry({
           picked={pickedValue(after)}
         />
       );
-      // Copy and reply belong under the bot's answers; the visitor's own words need neither.
-      if (!answer || entry.direction === "in") return bubble;
+      // Copy and reply belong under the bot's answers; the visitor's own words need neither. A bot
+      // message keeps the same wrapper with or without them, so the bubble that streamed it stays
+      // mounted and finishes its reveal (ADR-091).
+      if (entry.direction === "in") return bubble;
       return (
         <div className="flex flex-col gap-1">
           {bubble}
-          <MessageTools text={answer} onReply={() => onReply(answer)} />
+          {answer ? <MessageTools text={answer} onReply={() => onReply(answer)} /> : null}
         </div>
       );
     }
@@ -861,7 +864,18 @@ function renderEntry({
       // Text still being written (ADR-062), or a picture whose line is done (ADR-070), so it loads
       // while the rest is written; the final message replaces it. It ends an answer only while the
       // answer is being written, when copy and reply wait.
-      return <MessageBubble variant="chat" direction="out" payload={partialPayload(entry)} citations={[]} disabled />;
+      return (
+        <div className="flex flex-col gap-1">
+          <MessageBubble
+            variant="chat"
+            direction="out"
+            payload={partialPayload(entry)}
+            citations={[]}
+            disabled
+            streaming
+          />
+        </div>
+      );
     case "error":
       // The bot has already apologised in its own words; a second notice would only repeat it, so
       // only the way forward is offered.

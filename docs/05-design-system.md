@@ -148,6 +148,8 @@ Library: Motion (`motion/react`). All values come from `packages/ui/src/motion.t
 | `spring.gentle` | `{ type: "spring", visualDuration: 0.24, bounce: 0.10 }` | Entrances that travel: node add, dialog, palette |
 | `ease.out` | `cubic-bezier(0.2, 0, 0, 1)` | Opacity and colour (non-spring) |
 | `stagger.list` | 24 ms per item, max 8 items | Trace steps, emulator message groups |
+| `stream.maxLag` | 240 ms (`duration.slower`) | Streamed reply text: how far it trails what has arrived (ADR-091) |
+| `stream.wordMax` | 24 characters | Streamed reply text: longest unfinished Arabic word held back until it is complete |
 
 Rules:
 - Bounce never exceeds 0.10. Nothing overshoots visibly.
@@ -155,7 +157,8 @@ Rules:
 - Only `transform` and `opacity` animate. Layout animation uses Motion `layout` on the smallest subtree that changed.
 - No animation runs during canvas pan or zoom. No looping animation anywhere except the three-dot typing indicator, a determinate progress bar and the run path's flowing dash (ADR-033).
 - ADR-033 interaction motion: buttons and clickable tiles shrink to `press.scale` while held; dialogs enter from `pop.scale`; cards lift by `lift.y` on hover; bot tiles tilt up to `tilt.max` degrees toward a mouse pointer; pages and table rows rise in with `stagger.list`. All values are in `motion.ts` and mirrored in `tokens.css`.
-- `prefers-reduced-motion: reduce`: all springs and travel are replaced by an 80 ms opacity change; pan inertia is off; trace playback jumps step to step; the typing indicator is static text "Typing…". `useMotionTokens()` returns the reduced set; components do not check the media query themselves.
+- Streamed reply text (ADR-091) is revealed at the pace that shows each arrival `stream.maxLag` later: Arabic a whole word at a time, Latin a grapheme at a time. The bubble that streamed a message stays mounted when the final message replaces it.
+- `prefers-reduced-motion: reduce`: all springs and travel are replaced by an 80 ms opacity change; pan inertia is off; trace playback jumps step to step; the typing indicator is static text "Typing…"; streamed text shows as it arrives. `useMotionTokens()` returns the reduced set; components do not check the media query themselves.
 
 ### 2.7 Focus
 

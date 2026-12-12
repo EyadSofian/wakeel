@@ -99,6 +99,17 @@ export const typewriter = {
   /** The caret blink. Fed to CSS as a custom property so no timing is written in a stylesheet. */
   caretBlink: 1.1,
 } as const;
+
+/**
+ * ADR-091: streamed reply text. The reply is revealed at the pace the model writes it, so it reads
+ * as one flow rather than jumps each time a delta lands. `maxLag` is how far the shown text trails
+ * what has arrived: a burst is spread over this long, a shorter stall is covered by the flow slowing,
+ * and the rest is shown this long after the stream ends. `wordMax` is the longest unfinished Arabic
+ * word held back until it is complete (its letters change shape as the next one joins); a longer
+ * run (a URL, a code) is shown a grapheme at a time. With reduced motion text shows as it arrives.
+ */
+export const stream = { maxLag: duration.slower, wordMax: 24 } as const;
+
 /** Scale a thing starts from when it grows in (§5.1 node add, §5.15 command palette). */
 export const scale = {
   /** Node add: 0.96 → 1. */
