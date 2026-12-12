@@ -43,3 +43,41 @@ export const book = {
   slide: { type: "spring", duration: 0.7, bounce: 0 },
   swipe: 40,
 } as const;
+
+/**
+ * Scroll reveal (owner, 2026-12-12: "the animation is there but weak"). Blocks below the fold rise
+ * into place as they enter the window, one after another. Content already on screen at load never
+ * moves, and reduced motion skips it entirely, so nothing is ever hidden from a reader without JS.
+ */
+export const reveal = {
+  /** Distance a block rises, in px. */
+  rise: 28,
+  spring: { type: "spring", duration: 0.8, bounce: 0 },
+  /** Delay between siblings, in seconds. */
+  stagger: 0.07,
+  /** Most siblings that wait their turn; later ones arrive with the last. */
+  maxSteps: 6,
+  /** How much of a block must be visible before it starts. */
+  amount: 0.15,
+  /** Blocks entering within this many ms of each other count as one burst and stagger. */
+  burstWindow: 120,
+} as const;
+
+/**
+ * Price change on the billing switch: the figures turn like the edge of a page, one plan after the
+ * next, keeping the price book's page-turn feel on the plan sheet.
+ */
+export const priceTurn = {
+  out: { duration: 0.16, ease: [0.4, 0, 1, 1] },
+  in: { type: "spring", duration: 0.55, bounce: 0.18 },
+  cascade: 0.06,
+  /** Angle the figure turns through, in degrees. */
+  angle: 75,
+} as const;
+
+/** The plan sheet's columns rise in together the first time the sheet enters the window. */
+export const sheetIn = {
+  rise: 40,
+  spring: { type: "spring", duration: 0.9, bounce: 0.08 },
+  stagger: 0.09,
+} as const;

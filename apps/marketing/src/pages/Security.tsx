@@ -7,7 +7,7 @@ import { useLocale, useT } from "../i18n";
 const DESIGNED = [
   "tenant-isolation",
   "members-roles",
-  "byok",
+  "managed-models",
   "trace-redaction",
   "signed-webhooks",
   "sandboxed-code",

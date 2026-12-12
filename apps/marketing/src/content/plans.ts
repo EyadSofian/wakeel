@@ -74,8 +74,8 @@ export const catalog: readonly CatalogPlan[] = [
     id: "starter",
     name: { en: "Starter", ar: "البداية" },
     audience: {
-      en: "For a developer or a small business putting its first agents in front of customers.",
-      ar: "للمطوّر أو النشاط الصغير الذي يضع أول وكلائه أمام العملاء.",
+      en: "For a team putting its first production agents in front of customers.",
+      ar: "للفريق الذي يضع أول وكلائه في الإنتاج أمام العملاء.",
     },
     price: usd(200),
     allowances: [
@@ -89,7 +89,7 @@ export const catalog: readonly CatalogPlan[] = [
       { claim: "studio", text: { en: "Visual agent builder", ar: "منشئ وكلاء مرئي" }, status: "available" },
       {
         claim: "autonomous-node",
-        text: { en: "Standard and autonomous nodes", ar: "عُقد قياسية وعُقد ذاتية" },
+        text: { en: "A main agent with specialist agents", ar: "وكيل رئيسي مع وكلاء متخصصين" },
         status: "available",
       },
       {
@@ -102,7 +102,14 @@ export const catalog: readonly CatalogPlan[] = [
         text: { en: "Search that reads Arabic files properly", ar: "بحث يقرأ الملفات العربية بدقة" },
         status: "available",
       },
-      { claim: "byok", text: { en: "Your own model keys", ar: "مفاتيح النماذج الخاصة بك" }, status: "available" },
+      {
+        claim: "managed-models",
+        text: {
+          en: "Anthropic and OpenAI models included, no API keys",
+          ar: "نماذج Anthropic وOpenAI مشمولة، دون مفاتيح API",
+        },
+        status: "available",
+      },
       {
         text: { en: "Custom tools that call your APIs", ar: "أدوات مخصصة تستدعي أنظمتك" },
         status: "available",
@@ -234,43 +241,52 @@ export const addOns: readonly AddOn[] = [
 export const tx = (l: Locale, t: Text) => t[l];
 export const planName = (id: PlanId) => catalog.find((p) => p.id === id)?.name ?? { en: id, ar: id };
 
-/** The words of the price book's own pages (cover, how it works, extras, back cover). */
+/** Words of the plan sheet that are not plan data: the Enterprise strip and the "in every plan" row. */
 export const bookText = {
-  coverKicker: { en: "Wakeelk pricing", ar: "أسعار وكيلك" },
-  coverTitle: { en: "Three plans. One platform.", ar: "ثلاث باقات. منصة واحدة." },
-  coverHint: { en: "Turn the page", ar: "اقلب الصفحة" },
-  howTitle: { en: "How pricing works", ar: "كيف تعمل الأسعار" },
   howPoints: {
     en: [
-      "You pay a flat monthly price for the platform, or 5% less paid yearly.",
-      "Model usage is billed by your model provider on your own keys, with no markup from us.",
+      "A flat monthly price for the platform, or 5% less paid yearly.",
+      "Model usage is included: every plan comes with AI turns a month on models we run for you.",
       "Test chats in the Studio never count toward your allowances.",
       "Reaching an allowance never charges you on its own; extra capacity is bought only when you approve it.",
     ],
     ar: [
-      "تدفع سعرًا شهريًا ثابتًا للمنصة، أو أقل بنسبة 5% عند الدفع سنويًا.",
-      "يحاسبك مزوّد النموذج على الاستهلاك بمفاتيحك أنت، دون أي زيادة منا.",
+      "سعر شهري ثابت للمنصة، أو أقل بنسبة 5% عند الدفع سنويًا.",
+      "استخدام النماذج مشمول: كل باقة تأتي بعدد من الردود الذكية شهريًا على نماذج نشغّلها لك.",
       "لا تُحتسب محادثات التجربة في الاستوديو ضمن حدودك.",
       "لا يترتب على بلوغ الحد أي خصم تلقائي، ولا تُشترى السعة الإضافية إلا بموافقتك.",
     ],
   },
   everyPlan: { en: "In every plan", ar: "في كل الباقات" },
-  extrasTitle: { en: "Add-ons and Enterprise", ar: "الإضافات وباقة المؤسسات" },
   enterpriseTitle: { en: "Enterprise", ar: "المؤسسات" },
-  enterpriseBody: {
-    en: "Your own capacity, deployment, integrations and security review, agreed in writing.",
-    ar: "سعة ونشر وتكاملات ومراجعة أمان خاصة بك، باتفاق مكتوب.",
-  },
   enterpriseCta: { en: "Contact sales", ar: "تواصل مع المبيعات" },
-  backTitle: { en: "Ready to build your agent?", ar: "مستعد لبناء وكيلك؟" },
-  backBody: {
-    en: "Book a demo and we will set up your first agent with your own files.",
-    ar: "احجز عرضًا وسنُعدّ وكيلك الأول بملفاتك أنت.",
+} as const;
+
+export const sheetText = {
+  enterpriseKicker: { en: "For large organisations", ar: "للمؤسسات الكبيرة" },
+  enterpriseBody: {
+    en: "Allowances, deployment and review sized to your organisation, quoted after we understand your traffic and systems.",
+    ar: "حدود ونشر ومراجعة على مقاس مؤسستك، بعرض سعر بعد أن نفهم حجم محادثاتك وأنظمتك.",
   },
-  backCta: { en: "Book a demo", ar: "احجز عرضًا" },
-  page: { en: "Page", ar: "صفحة" },
-  of: { en: "of", ar: "من" },
-  previous: { en: "Previous page", ar: "الصفحة السابقة" },
-  next: { en: "Next page", ar: "الصفحة التالية" },
-  bookLabel: { en: "Pricing book", ar: "كتيّب الأسعار" },
+  enterprisePoints: {
+    en: [
+      "Allowances sized to your traffic",
+      "Deployment requirements reviewed with your team",
+      "Security questionnaire and invoiced billing",
+      "Onboarding and support scope agreed in writing",
+    ],
+    ar: [
+      "حدود على مقاس حجم محادثاتك",
+      "متطلبات النشر تُراجع مع فريقك",
+      "استبيان الأمان والدفع بالفاتورة",
+      "الإعداد ونطاق الدعم باتفاق مكتوب",
+    ],
+  },
+  /** Row groups of the comparison matrix: allowances first, then what each plan adds. */
+  groups: {
+    allowances: { en: "Monthly allowances", ar: "الحدود الشهرية" },
+    starter: { en: "Build and run", ar: "البناء والتشغيل" },
+    business: { en: "Teams and quality", ar: "الفرق والجودة" },
+    agency: { en: "Agencies", ar: "الوكالات" },
+  },
 } as const;
