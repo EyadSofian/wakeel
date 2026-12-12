@@ -138,6 +138,7 @@
   --spacing-inspector: var(--size-inspector);
   --spacing-inspector-min: var(--size-inspector-min);
   --spacing-inspector-max: var(--size-inspector-max);
+  --spacing-dialog-wide: var(--size-dialog-wide);
   --spacing-emulator: var(--size-emulator);
   --spacing-emulator-min: var(--size-emulator-min);
   --spacing-emulator-max: var(--size-emulator-max);

@@ -62,3 +62,57 @@ export function egressGet(options: { egressUrl: string; egressToken: string; wor
 export function mimeOf(res: HttpResponse): string {
   return (res.headers["content-type"] ?? "application/octet-stream").split(";")[0]?.trim().toLowerCase() ?? "";
 }
+
+/**
+ * Any method through egress, for APIs such as Microsoft Graph (ADR-087 §6). Egress drops the
+ * `authorization` header when a redirect leaves the origin, so Graph's download redirects never
+ * carry the token to the file host. Errors name the URL without its query and never echo a body.
+ */
+export function egressRequest(options: { egressUrl: string; egressToken: string; workspaceId: string }) {
+  const endpoint = new URL("/v1/fetch", options.egressUrl);
+  return async (request: {
+    method: "GET" | "POST";
+    url: string;
+    headers: Record<string, string>;
+    body?: string;
+  }): Promise<{ status: number; headers: Record<string, string>; body: Uint8Array }> => {
+    const where = request.url.split("?")[0] ?? request.url;
+    let res: Response;
+    try {
+      res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${options.egressToken}` },
+        body: JSON.stringify({
+          workspaceId: options.workspaceId,
+          url: request.url,
+          method: request.method,
+          headers: request.headers,
+          ...(request.body === undefined ? {} : { body: request.body, bodyEncoding: "utf8" }),
+          redirect: "follow",
+          timeoutMs: TIMEOUT_MS,
+        }),
+        signal: AbortSignal.timeout(TIMEOUT_MS + 2_000),
+      });
+    } catch (e) {
+      throw new AppError(
+        "source_fetch_failed",
+        { url: where, message: "the egress service could not be reached" },
+        { cause: e },
+      );
+    }
+    const payload: unknown = await res.json().catch(() => undefined);
+    if (res.status !== 200) {
+      const problem = Problem.safeParse(payload);
+      throw new AppError("source_fetch_failed", {
+        url: where,
+        message: problem.success ? problem.data.title : `egress answered ${res.status}`,
+      });
+    }
+    const r = FetchResult.parse(payload);
+    return {
+      status: r.status,
+      headers: Object.fromEntries(r.headers.map(([k, v]) => [k.toLowerCase(), v])),
+      body: Uint8Array.from(Buffer.from(r.body, "base64")),
+    };
+  };
+}

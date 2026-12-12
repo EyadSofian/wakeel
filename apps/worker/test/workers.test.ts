@@ -3,7 +3,9 @@ import { RedisContainer, type StartedRedisContainer } from "@testcontainers/redi
 import { AppError } from "@wakeel/contracts";
 import { createLogger } from "@wakeel/telemetry";
 import { Queue, QueueEvents } from "bullmq";
+import { Redis } from "ioredis";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { ingestProcessor, redisSlotStore, workspaceSlots } from "../src/kb";
 import { startWorkers } from "../src/workers";
 
 /** Integration against a real Redis (same image as docker-compose). */
@@ -128,4 +130,47 @@ describe("startWorkers", () => {
     expect(finished).toBe(true);
     await queue.close();
   });
+
+  test("ADR-087 §7: one workspace runs one stage at a time on a real queue; waiting uses no attempt", async () => {
+    const client = new Redis(url);
+    let active = 0;
+    let peak = 0;
+    const done: string[] = [];
+    const running = startWorkers({
+      redisUrl: url,
+      queues: ["kb-ingest"],
+      concurrency: 3,
+      processors: {
+        "kb-ingest": ingestProcessor({} as never, {
+          slots: workspaceSlots(redisSlotStore(client), { limit: 1, ttlMs: 60_000 }),
+          random: () => 0,
+          run: async (_deps, job) => {
+            active++;
+            peak = Math.max(peak, active);
+            await new Promise((r) => setTimeout(r, 50));
+            active--;
+            done.push(job.documentId);
+            return "done";
+          },
+        }),
+      },
+      logger,
+    });
+    await running.ready();
+    const queue = new Queue("kb-ingest", { connection: connection() });
+    const events = new QueueEvents("kb-ingest", { connection: connection() });
+    await events.waitUntilReady();
+    const jobs = await Promise.all(
+      ["a", "b"].map((id) =>
+        queue.add("stage", { workspaceId: "ws_slots", documentId: id, stage: "embed" }, { attempts: 1 }),
+      ),
+    );
+    await Promise.all(jobs.map((j) => j.waitUntilFinished(events, 20_000)));
+    expect(peak).toBe(1);
+    expect(done.sort()).toEqual(["a", "b"]);
+    for (const j of jobs) expect((await queue.getJob(j.id ?? ""))?.attemptsMade ?? 0).toBeLessThanOrEqual(1);
+    expect(logs.some((l) => l["msg"] === "job failed" && l["queue"] === "kb-ingest")).toBe(false);
+    await running.close();
+    await Promise.all([queue.close(), events.close(), client.quit()]);
+  }, 30_000);
 });

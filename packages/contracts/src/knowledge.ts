@@ -59,6 +59,8 @@ export const KnowledgeChunk = z.object({
   ordinal: z.number().int().nonnegative(),
   text: z.string(),
   headingPath: z.array(z.string()),
+  /** ADR-087 §1: the model-written header, when the knowledge base uses them. */
+  context: z.string().nullable().default(null),
 });
 export type KnowledgeChunk = z.infer<typeof KnowledgeChunk>;
 export const TestKnowledgeSearch = SearchRequest.omit({ kbIds: true });

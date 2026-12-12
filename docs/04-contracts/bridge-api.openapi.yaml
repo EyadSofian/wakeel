@@ -541,6 +541,14 @@ components:
           type: object
           description: Free-form data readable by the bot as `user.attributes.*`. At most 16 KB.
           additionalProperties: true
+        groups:
+          type: array
+          maxItems: 50
+          items: { type: string, minLength: 1, maxLength: 100 }
+          description: >-
+            The groups this user belongs to in your system (ADR-087). Knowledge documents with access
+            groups are searched only for users holding one of them. Replaces the stored list; `[]`
+            clears it. Not readable by the bot.
 
     User:
       type: object
@@ -553,6 +561,7 @@ components:
         phone: { type: string }
         locale: { type: string }
         attributes: { type: object, additionalProperties: true }
+        groups: { type: array, items: { type: string } }
         createdAt: { type: string, format: date-time }
 
     SendMessageRequest:

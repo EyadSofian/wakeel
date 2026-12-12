@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { KB_LIMITS } from "@wakeel/config";
-import { AppError } from "@wakeel/contracts";
+import { AppError, KbSourceConfig } from "@wakeel/contracts";
 import {
   countChunks,
   type Database,
@@ -11,18 +11,25 @@ import {
   getKnowledgeBase,
   getSource,
   getStages,
+  getWorkspace,
   type IngestionStage,
   type KbDocument,
   type KbSettings,
   type ObjectStore,
+  recordDocumentVersion,
   replaceChunks,
   setFileSha256,
   startStage,
   updateDocument,
 } from "@wakeel/db";
 import {
+  assertEmbeddable,
   type Chunk,
   chunkMarkdown,
+  chunkOptionsFor,
+  cleanContext,
+  contextRequest,
+  downloadSharePointFile,
   type EmbedBatch,
   embedAll,
   embeddingInput,
@@ -33,8 +40,10 @@ import {
   parseText,
   parseWithParser,
   toIndexRows,
+  tokenCounter,
 } from "@wakeel/retrieval";
 import type { Logger } from "@wakeel/telemetry";
+import { type SharePointDocMeta, type SharePointPort, sharepointSession } from "./sources";
 
 /**
  * The ingestion pipeline (task 8.4, architecture §8.1, ADR-041): fetch → parse → normalise → chunk →
@@ -66,6 +75,17 @@ export interface IngestDeps {
   ocr(ctx: { workspaceId: string; botId: string; settings: KbSettings }): Promise<OcrPort | undefined>;
   /** Embeds with the KB's model under the workspace's key; usage is recorded by the model layer. */
   embed(ctx: { workspaceId: string; botId: string; model: string }): EmbedBatch;
+  /**
+   * ADR-087 §1: writes one chunk's contextual header with `model`, for knowledge bases that opt in.
+   * Usage is recorded by the model layer as ingestion, never as a conversation.
+   */
+  contextualize?(ctx: {
+    workspaceId: string;
+    botId: string;
+    model: string;
+  }): (request: { system: string; messages: { role: "user"; content: string }[] }) => Promise<string>;
+  /** ADR-087 §6: SharePoint files are downloaded through Graph with the source's app token. */
+  sharepoint?: SharePointPort;
   /** Remote sources (url, sitemap, crawl); fetched through egress. */
   fetchRemote?(ctx: { workspaceId: string; url: string }): Promise<FetchedContent>;
   enqueue(job: IngestJob): Promise<void>;
@@ -201,7 +221,7 @@ export async function runStage(deps: IngestDeps, job: IngestJob): Promise<"done"
       case "chunk": {
         const h = hash as string;
         const markdown = dec.decode(await deps.objectStore.get(artifactKey(ws, doc, h, "md")));
-        const chunks = chunkMarkdown(markdown);
+        const chunks = chunkMarkdown(markdown, chunkOptionsFor(kb.embeddingModel));
         await putJson(deps.objectStore, artifactKey(ws, doc, h, "chunks.json"), chunks);
         await deps.db.withWorkspace(ws, (tx) => finishStage(tx, documentId, "chunk", h));
         return "done";
@@ -210,7 +230,10 @@ export async function runStage(deps: IngestDeps, job: IngestJob): Promise<"done"
         const h = hash as string;
         const chunks = await getJson<Chunk[]>(deps.objectStore, artifactKey(ws, doc, h, "chunks.json"));
         const embed = deps.embed({ workspaceId: ws, botId: kb.botId, model: kb.embeddingModel });
-        const vectors = await embedAll(embed, chunks.map(embeddingInput));
+        const contexts = await chunkContexts(chunks, h);
+        const inputs = chunks.map((c, i) => embeddingInput({ ...c, context: contexts?.[i] }, doc.title));
+        assertEmbeddable(inputs, tokenCounter(kb.embeddingModel));
+        const vectors = await embedAll(embed, inputs);
         await putJson(deps.objectStore, artifactKey(ws, doc, h, `v${kb.indexVersion}.vectors.json`), vectors);
         await deps.db.withWorkspace(ws, (tx) => finishStage(tx, documentId, "embed", h));
         return "done";
@@ -222,19 +245,56 @@ export async function runStage(deps: IngestDeps, job: IngestJob): Promise<"done"
           deps.objectStore,
           artifactKey(ws, doc, h, `v${kb.indexVersion}.vectors.json`),
         );
-        const rows = toIndexRows(chunks, vectors);
+        const contexts = (kb.settings as KbSettings).contextualHeaders
+          ? await getJson<string[]>(deps.objectStore, artifactKey(ws, doc, h, `v${kb.indexVersion}.contexts.json`))
+          : undefined;
+        const rows = toIndexRows(
+          chunks.map((c, i) => ({ ...c, context: contexts?.[i] })),
+          vectors,
+          { title: doc.title },
+        );
         // One transaction: the chunks, the stage record and the ready status change together.
         await deps.db.withWorkspace(ws, async (tx) => {
           await replaceChunks(tx, { kbId: doc.kbId, documentId, indexVersion: kb.indexVersion, rows });
-          await updateDocument(tx, documentId, {
-            status: "ready",
-            tokenCount: chunks.reduce((n, c) => n + c.tokenCount, 0),
+          const tokenCount = chunks.reduce((n, c) => n + c.tokenCount, 0);
+          await updateDocument(tx, documentId, { status: "ready", tokenCount });
+          // ADR-087 §5: the version is recorded with the chunk swap, so search and history agree.
+          await recordDocumentVersion(tx, {
+            documentId,
+            contentHash: h,
+            parsedKey: doc.parsedKey,
+            indexVersion: kb.indexVersion,
+            chunkCount: rows.length,
+            tokenCount,
           });
           await finishStage(tx, documentId, "index", h);
         });
         return "done";
       }
     }
+  }
+
+  /**
+   * ADR-087 §1: the chunks' contextual headers when the KB opts in, else undefined. They are stored
+   * next to the vectors, so a retried embed stage does not pay for them twice. No model, no headers,
+   * no index: the stage fails with model_not_configured rather than indexing chunks without them.
+   */
+  async function chunkContexts(chunks: Chunk[], h: string): Promise<string[] | undefined> {
+    const settings = kb.settings as KbSettings;
+    if (!settings.contextualHeaders) return undefined;
+    const key = artifactKey(ws, doc, h, `v${kb.indexVersion}.contexts.json`);
+    if (await deps.objectStore.head(key)) return getJson<string[]>(deps.objectStore, key);
+    const model =
+      settings.contextModel ?? (await deps.db.withWorkspace(ws, (tx) => getWorkspace(tx))).settings.utilityModel;
+    if (!model || !deps.contextualize) throw new AppError("model_not_configured");
+    const write = deps.contextualize({ workspaceId: ws, botId: kb.botId, model });
+    const markdown = dec.decode(await deps.objectStore.get(artifactKey(ws, doc, h, "md")));
+    const out: string[] = [];
+    // Sequential on purpose: the document prefix is identical for every chunk, so each call after
+    // the first reads it from the provider's prompt cache; the workspace's ingest slots cap the rest.
+    for (const c of chunks) out.push(cleanContext(await write(contextRequest({ title: doc.title, markdown }, c))));
+    await putJson(deps.objectStore, key, out);
+    return out;
   }
 
   async function fetchContent(): Promise<FetchedContent> {
@@ -247,6 +307,19 @@ export async function runStage(deps: IngestDeps, job: IngestJob): Promise<"done"
       }
       case "text":
         return { body: enc.encode(String(config["text"] ?? "")), mime: "text/markdown", name: doc.uri };
+      case "sharepoint": {
+        const meta = (doc.meta as { sharepoint?: SharePointDocMeta }).sharepoint;
+        if (!deps.sharepoint || !meta)
+          throw new AppError("source_fetch_failed", { url: doc.uri, message: "the file is not linked to SharePoint" });
+        const parsed = KbSourceConfig.parse({ kind: "sharepoint", ...config });
+        if (parsed.kind !== "sharepoint") throw new Error("not a SharePoint source");
+        const { http, token } = await sharepointSession(deps.sharepoint, ws, parsed);
+        return downloadSharePointFile(http, token, {
+          driveId: meta.driveId,
+          itemId: meta.itemId,
+          name: doc.title || doc.uri,
+        });
+      }
       default: {
         if (!deps.fetchRemote) throw new Error(`no fetcher for ${source.kind} sources`);
         return deps.fetchRemote({ workspaceId: ws, url: doc.uri });

@@ -15,7 +15,7 @@ import {
   workerEnv,
 } from "@wakeel/config";
 import { AppError, mintCapabilityToken } from "@wakeel/contracts";
-import { createDatabase, pendingEvalRuns, s3ObjectStore, workspaces } from "@wakeel/db";
+import { createDatabase, pendingEvalRuns, readSecretValue, s3ObjectStore, workspaces } from "@wakeel/db";
 import { createLlm } from "@wakeel/llm";
 import { CRAWLER_USER_AGENT, httpParser, visionOcr } from "@wakeel/retrieval";
 import {
@@ -31,15 +31,22 @@ import { agentEgress } from "./agent/egress";
 import { evalProcessor } from "./eval/run";
 import {
   egressGet,
+  egressRequest,
   enqueueDueSyncs,
+  INGEST_SLOT_TTL_MS,
+  INGEST_SLOTS,
+  ingestContextualizer,
   ingestEmbedder,
   ingestEnqueuer,
   ingestProcessor,
   mimeOf,
+  redisSlotStore,
   rerankThroughEgress,
+  type SharePointPort,
   syncEnqueuer,
   syncProcessor,
   turnKnowledge,
+  workspaceSlots,
 } from "./kb/index";
 import { rollupUsage } from "./maintenance/usage-rollup";
 import {
@@ -110,6 +117,14 @@ if (config) {
   const keyring = {
     current: { version: config.masterKeyVersion, key: config.masterKey.reveal() },
     previous: config.previousMasterKeys.reveal(),
+  };
+  // ADR-087 §6: Microsoft Graph through egress; the Entra app's secret is read from the workspace's
+  // sealed secrets only when a SharePoint source syncs or downloads.
+  const sharepoint: SharePointPort = {
+    http: (workspaceId) =>
+      egressRequest({ egressUrl: config.egressUrl, egressToken: config.egressToken.reveal(), workspaceId }),
+    clientSecret: async (workspaceId, name) =>
+      (await db.withWorkspace(workspaceId, (tx) => readSecretValue(tx, keyring, workspaceId, name)))?.reveal(),
   };
   // The model layer (task 6.1): workspace keys only, one usage event per call.
   const usage = recordUsage(db);
@@ -227,29 +242,37 @@ if (config) {
             ),
         },
       ),
-      "kb-ingest": ingestProcessor({
-        db,
-        objectStore,
-        parser,
-        // ADR-041 §4: the OCR tier uses the knowledge base's vision model; none set means no OCR.
-        ocr: async ({ workspaceId, botId, settings }) => {
-          const model = settings.ocrModel;
-          if (!model) return undefined;
-          return visionOcr(async (input) =>
-            llm.readImage({ ...input, model, purpose: "kb_ocr", context: { workspaceId, mode: "live", botId } }),
-          );
+      "kb-ingest": ingestProcessor(
+        {
+          db,
+          objectStore,
+          parser,
+          // ADR-041 §4: the OCR tier uses the knowledge base's vision model; none set means no OCR.
+          ocr: async ({ workspaceId, botId, settings }) => {
+            const model = settings.ocrModel;
+            if (!model) return undefined;
+            return visionOcr(async (input) =>
+              llm.readImage({ ...input, model, purpose: "kb_ocr", context: { workspaceId, mode: "live", botId } }),
+            );
+          },
+          embed: ingestEmbedder(llm),
+          contextualize: ingestContextualizer(llm),
+          sharepoint,
+          // URL, sitemap and crawl pages are fetched through egress (ADR-020), never directly.
+          fetchRemote: async ({ workspaceId, url }) => {
+            const res = await egressFor(workspaceId)(url, { "user-agent": CRAWLER_USER_AGENT });
+            if (res.status !== 200)
+              throw new AppError("source_fetch_failed", { url, message: `the page answered ${res.status}` });
+            return { body: res.body, mime: mimeOf(res), name: url };
+          },
+          enqueue: enqueueIngest,
+          logger,
         },
-        embed: ingestEmbedder(llm),
-        // URL, sitemap and crawl pages are fetched through egress (ADR-020), never directly.
-        fetchRemote: async ({ workspaceId, url }) => {
-          const res = await egressFor(workspaceId)(url, { "user-agent": CRAWLER_USER_AGENT });
-          if (res.status !== 200)
-            throw new AppError("source_fetch_failed", { url, message: `the page answered ${res.status}` });
-          return { body: res.body, mime: mimeOf(res), name: url };
+        {
+          // ADR-087 §7: at most INGEST_SLOTS stages per workspace at once, leased in Redis.
+          slots: workspaceSlots(redisSlotStore(publisher), { limit: INGEST_SLOTS, ttlMs: INGEST_SLOT_TTL_MS }),
         },
-        enqueue: enqueueIngest,
-        logger,
-      }),
+      ),
       "kb-sync": syncProcessor({
         db,
         get: egressFor,
@@ -257,6 +280,7 @@ if (config) {
         minIntervalMs: KB_LIMITS.crawlMinIntervalMs,
         enqueueIngest,
         logger,
+        sharepoint,
       }),
       webhook: webhookProcessor({
         db,
