@@ -213,7 +213,8 @@ function data(state: MockState) {
     id: WS,
     name,
     slug: "oasis",
-    plan: "free",
+    // One coherent workspace: the plan here, in /quota and on the Agency screen is the same.
+    plan: "agency",
     region: "default",
     settings: state === "empty" ? {} : { defaultModel: "claude-sonnet-5-5", utilityModel: "claude-haiku-5-5" },
     createdAt: T0,
@@ -451,7 +452,11 @@ export async function mockApi(
           customDomains: 1,
           concurrentRuns: 25,
         },
-        used: { agents: 4, members: 3, storageBytes: 1048576, turnsPerMonth: 1240 },
+        // The agents list has two live agents and the members list four people (empty: none yet).
+        used:
+          state === "empty"
+            ? { agents: 0, members: 1, storageBytes: 0, turnsPerMonth: 0 }
+            : { agents: 2, members: 4, storageBytes: 1048576, turnsPerMonth: 1240 },
       });
     }
     if (path === "/v1/agencies") {

@@ -1181,16 +1181,15 @@
   background: var(--error);
 }
 
-/* The floating view switcher: it floats over the page, so it has the pop shadow. */
+/*
+ * The floating view switcher sits in its own band under the scrolling content (AppShell's dock), so
+ * it never covers a card. The pill itself floats on the canvas, so it has the pop shadow.
+ */
 .wk-switcher-dock {
-  position: sticky;
-  z-index: 20;
   display: flex;
+  flex-shrink: 0;
   justify-content: center;
-  margin-block-start: auto;
-  padding-block-start: var(--space-8);
-  inset-block-end: var(--space-8);
-  pointer-events: none;
+  padding-block: var(--space-4) var(--space-6);
 }
 .wk-switcher {
   display: inline-flex;
