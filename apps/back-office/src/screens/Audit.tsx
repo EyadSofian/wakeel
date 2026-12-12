@@ -46,7 +46,7 @@ export function Audit() {
           <tbody>
             {entries.map((e) => (
               <Tr key={e.id}>
-                <Td className="bo-num">
+                <Td className="tabular-nums">
                   {formatDate(new Date(e.createdAt), { dateStyle: "medium", timeStyle: "short" })}
                 </Td>
                 <Td dir="auto">{e.action}</Td>
@@ -55,7 +55,7 @@ export function Audit() {
                   {e.targetType}
                   {e.targetId === null ? "" : ` · ${e.targetId}`}
                 </Td>
-                <Td className="bo-num">{e.targetWorkspaceId ?? "—"}</Td>
+                <Td className="tabular-nums">{e.targetWorkspaceId ?? "—"}</Td>
               </Tr>
             ))}
           </tbody>

@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import { Button, Field, Input, Table, Td, THead, Th, Tr } from "@wakeel/ui";
+import { Button, HeaderSearch, Table, Td, THead, Th, Tr } from "@wakeel/ui";
+import { Search } from "lucide-react";
 import { useState } from "react";
 import { type PlatformWorkspace, useWorkspaces } from "../api/queries";
 import { type MessageKey, useLocale, useT } from "../i18n";
@@ -44,26 +45,19 @@ export function Workspaces() {
 
   return (
     <>
-      <ScreenHeader title={t("workspaces.title")} subtitle={t("workspaces.subtitle")} />
-
-      <div className="bo-toolbar">
-        <Field label={t("state.search")}>
-          {(p) => (
-            <Input
-              {...p}
-              type="search"
-              value={search}
-              placeholder={t("state.searchWorkspaces")}
-              onChange={(e) => onSearch(e.target.value)}
-            />
-          )}
-        </Field>
-        {search === "" ? null : (
-          <Button type="button" variant="secondary" onClick={() => onSearch("")}>
-            {t("state.clear")}
-          </Button>
-        )}
-      </div>
+      <ScreenHeader
+        title={t("workspaces.title")}
+        subtitle={t("workspaces.subtitle")}
+        action={
+          <HeaderSearch
+            label={t("state.search")}
+            value={search}
+            onChange={onSearch}
+            placeholder={t("state.searchWorkspaces")}
+            icon={<Search />}
+          />
+        }
+      />
 
       {workspaces.isPending ? <Loading /> : null}
       {workspaces.isError ? <ErrorState error={workspaces.error} onRetry={() => void workspaces.refetch()} /> : null}
@@ -94,9 +88,9 @@ export function Workspaces() {
                   <Td dir="auto">{w.name}</Td>
                   <Td dir="auto">{w.slug}</Td>
                   <Td dir="auto">{w.plan}</Td>
-                  <Td className="bo-num">{w.memberCount}</Td>
+                  <Td className="tabular-nums">{w.memberCount}</Td>
                   <Td dir="auto">{trialCell(w)}</Td>
-                  <Td className="bo-num">{formatDate(new Date(w.createdAt), { dateStyle: "medium" })}</Td>
+                  <Td className="tabular-nums">{formatDate(new Date(w.createdAt), { dateStyle: "medium" })}</Td>
                   <Td>
                     <Link to="/workspaces/$workspaceId" params={{ workspaceId: w.id }} className="text-accent-text">
                       {t("workspaces.open")}
@@ -107,7 +101,7 @@ export function Workspaces() {
             </tbody>
           </Table>
 
-          <div className="bo-pager">
+          <div className="flex items-center gap-3">
             <Button
               type="button"
               variant="secondary"
@@ -116,7 +110,7 @@ export function Workspaces() {
             >
               {t("state.previous")}
             </Button>
-            <span className="text-micro text-secondary bo-num">{t("state.page", { page: cursors.length + 1 })}</span>
+            <span className="text-micro text-secondary">{t("state.page", { page: cursors.length + 1 })}</span>
             <Button
               type="button"
               variant="secondary"

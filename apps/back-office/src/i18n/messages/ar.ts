@@ -16,6 +16,8 @@ export const ar: Record<MessageKey, string> = {
   "app.openStudio": "فتح الاستوديو",
   "app.themeLight": "التبديل إلى المظهر الفاتح",
   "app.themeDark": "التبديل إلى المظهر الداكن",
+  "app.lightTheme": "المظهر الفاتح",
+  "app.darkTheme": "المظهر الداكن",
   "app.theme": "المظهر",
   "app.language": "اللغة",
 
@@ -30,6 +32,9 @@ export const ar: Record<MessageKey, string> = {
   "nav.admins": "المسؤولون والأدوار",
   "nav.audit": "سجل التغييرات",
   "nav.settings": "الإعدادات",
+  "nav.groupPlatform": "المنصة",
+  "nav.groupBusiness": "الأعمال",
+  "nav.groupSystem": "النظام",
   "nav.noPermission": "دورك لا يتضمن هذا",
 
   // Shared states
@@ -65,6 +70,12 @@ export const ar: Record<MessageKey, string> = {
   "overview.workspaces": "مساحات العمل",
   "overview.activeTrials": "تجارب جارية",
   "overview.admins": "المسؤولون",
+  "overview.greeting.morning": "صباح الخير، {name}",
+  "overview.greeting.afternoon": "طاب يومك، {name}",
+  "overview.greeting.evening": "مساء الخير، {name}",
+  "overview.greetingPlain.morning": "صباح الخير",
+  "overview.greetingPlain.afternoon": "طاب يومك",
+  "overview.greetingPlain.evening": "مساء الخير",
   "overview.countsOnly": "أعداد فقط. لا تُقرأ أي بيانات للعملاء لإنتاج هذه الصفحة.",
 
   // Users

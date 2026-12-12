@@ -1,10 +1,11 @@
-import { Button } from "@wakeel/ui";
+import { Card, DashboardHeader, EmptyState, Skeleton } from "@wakeel/ui";
 import type { ReactNode } from "react";
 import { ApiError } from "../api/client";
 import { useT } from "../i18n";
 
 /**
- * The four states every screen has (design system: no screen ships without them).
+ * The four states every screen has (design system: no screen ships without them), on the shared
+ * dashboard cards (ADR-092).
  *
  * They live together because the alternative is each screen inventing its own, which is how a
  * product ends up with four spellings of "that did not load".
@@ -14,9 +15,17 @@ export function Loading() {
   const t = useT();
   // `aria-busy` with polite live text, so a screen reader is told once rather than on every row.
   return (
-    <p className="text-body text-secondary" role="status" aria-busy="true">
-      {t("state.loading")}
-    </p>
+    <div role="status" aria-busy="true">
+      <span className="sr-only">{t("state.loading")}</span>
+      <Card>
+        <div className="flex flex-col gap-5" aria-hidden="true">
+          <Skeleton className="h-6 w-11" />
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-4 w-full" />
+        </div>
+      </Card>
+    </div>
   );
 }
 
@@ -30,51 +39,53 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
   const t = useT();
   const problem = error instanceof ApiError ? error.problem : undefined;
   return (
-    <div className="flex flex-col gap-3" role="alert">
-      <p className="text-body font-medium">{problem?.title ?? t("state.errorTitle")}</p>
-      {problem?.fix === undefined ? null : (
-        <p className="text-body text-secondary" dir="auto">
-          {problem.fix}
+    <div role="alert">
+      <Card>
+        <p className="text-title font-semibold" dir="auto">
+          {problem?.title ?? t("state.errorTitle")}
         </p>
-      )}
-      {problem?.requestId === undefined ? null : <p className="text-micro text-tertiary bo-num">{problem.requestId}</p>}
-      {onRetry === undefined ? null : (
-        <div>
-          <Button type="button" variant="secondary" onClick={onRetry}>
-            {t("state.retry")}
-          </Button>
-        </div>
-      )}
+        {problem?.fix === undefined ? null : (
+          <p className="text-body text-secondary" dir="auto">
+            {problem.fix}
+          </p>
+        )}
+        {problem?.requestId === undefined ? null : (
+          <p className="text-micro text-tertiary tabular-nums">{problem.requestId}</p>
+        )}
+        {onRetry === undefined ? null : (
+          <div>
+            <button type="button" className="wk-tool-button" onClick={onRetry}>
+              {t("state.retry")}
+            </button>
+          </div>
+        )}
+      </Card>
     </div>
   );
 }
 
-export function Empty({ children }: { children?: ReactNode }) {
+export function Empty({ children }: { children?: string }) {
   const t = useT();
   return (
-    <p className="text-body text-secondary" dir="auto">
-      {children ?? t("state.empty")}
-    </p>
+    <Card>
+      <EmptyState title={children ?? t("state.empty")} />
+    </Card>
   );
 }
 
-/** A heading and a one-line explanation, at the top of every screen. */
-export function ScreenHeader({ title, subtitle, action }: { title: string; subtitle?: string; action?: ReactNode }) {
-  return (
-    <header className="bo-header">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-title font-semibold" dir="auto">
-          {title}
-        </h1>
-        {subtitle === undefined ? null : (
-          <p className="text-body text-secondary" dir="auto">
-            {subtitle}
-          </p>
-        )}
-      </div>
-      {action}
-    </header>
-  );
+/** The page header: a title and a one-line explanation, with the screen's own actions. */
+export function ScreenHeader({
+  title,
+  subtitle,
+  action,
+  crumbs,
+}: {
+  title: string;
+  subtitle?: string;
+  action?: ReactNode;
+  crumbs?: ReactNode[];
+}) {
+  return <DashboardHeader crumbs={crumbs} title={title} description={subtitle} actions={action} />;
 }
 
 /**
@@ -86,13 +97,10 @@ export function ScreenHeader({ title, subtitle, action }: { title: string; subti
  */
 export function NotBuilt({ title, body }: { title: string; body: string }) {
   return (
-    <div className="bo-tile" role="note">
-      <p className="text-body font-medium" dir="auto">
-        {title}
-      </p>
-      <p className="text-body text-secondary" dir="auto">
-        {body}
-      </p>
+    <div role="note">
+      <Card>
+        <EmptyState title={title} detail={body} />
+      </Card>
     </div>
   );
 }

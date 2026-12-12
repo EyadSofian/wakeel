@@ -12,6 +12,8 @@ export const en = {
   "app.openStudio": "Open Studio",
   "app.themeLight": "Switch to the light theme",
   "app.themeDark": "Switch to the dark theme",
+  "app.lightTheme": "Light theme",
+  "app.darkTheme": "Dark theme",
   "app.theme": "Theme",
   "app.language": "Language",
 
@@ -26,6 +28,9 @@ export const en = {
   "nav.admins": "Admins and roles",
   "nav.audit": "Audit log",
   "nav.settings": "Settings",
+  "nav.groupPlatform": "Platform",
+  "nav.groupBusiness": "Business",
+  "nav.groupSystem": "System",
   "nav.noPermission": "Your role does not include this",
 
   // Shared states
@@ -62,6 +67,12 @@ export const en = {
   "overview.workspaces": "Workspaces",
   "overview.activeTrials": "Trials running",
   "overview.admins": "Administrators",
+  "overview.greeting.morning": "Good morning, {name}",
+  "overview.greeting.afternoon": "Good afternoon, {name}",
+  "overview.greeting.evening": "Good evening, {name}",
+  "overview.greetingPlain.morning": "Good morning",
+  "overview.greetingPlain.afternoon": "Good afternoon",
+  "overview.greetingPlain.evening": "Good evening",
   "overview.countsOnly": "Counts only. No customer content is read to produce this page.",
 
   // Users

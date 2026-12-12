@@ -1,4 +1,5 @@
-import { Button, Field, Input, Table, Td, THead, Th, Tr } from "@wakeel/ui";
+import { Button, HeaderSearch, Table, Td, THead, Th, Tr } from "@wakeel/ui";
+import { Search } from "lucide-react";
 import { useState } from "react";
 import { useUsers } from "../api/queries";
 import { useLocale, useT } from "../i18n";
@@ -34,26 +35,19 @@ export function Users() {
 
   return (
     <>
-      <ScreenHeader title={t("users.title")} subtitle={t("users.subtitle")} />
-
-      <div className="bo-toolbar">
-        <Field label={t("state.search")}>
-          {(p) => (
-            <Input
-              {...p}
-              type="search"
-              value={search}
-              placeholder={t("state.searchPlaceholder")}
-              onChange={(e) => onSearch(e.target.value)}
-            />
-          )}
-        </Field>
-        {search === "" ? null : (
-          <Button type="button" variant="secondary" onClick={() => onSearch("")}>
-            {t("state.clear")}
-          </Button>
-        )}
-      </div>
+      <ScreenHeader
+        title={t("users.title")}
+        subtitle={t("users.subtitle")}
+        action={
+          <HeaderSearch
+            label={t("state.search")}
+            value={search}
+            onChange={onSearch}
+            placeholder={t("state.searchPlaceholder")}
+            icon={<Search />}
+          />
+        }
+      />
 
       {users.isPending ? <Loading /> : null}
       {users.isError ? <ErrorState error={users.error} onRetry={() => void users.refetch()} /> : null}
@@ -84,14 +78,14 @@ export function Users() {
                   <Td dir="auto">{u.name}</Td>
                   <Td>{u.emailVerified ? t("users.yes") : t("users.no")}</Td>
                   <Td>{u.twoFactorEnabled ? t("users.yes") : t("users.no")}</Td>
-                  <Td className="bo-num">{u.workspaceCount}</Td>
-                  <Td className="bo-num">{formatDate(new Date(u.createdAt), { dateStyle: "medium" })}</Td>
+                  <Td className="tabular-nums">{u.workspaceCount}</Td>
+                  <Td className="tabular-nums">{formatDate(new Date(u.createdAt), { dateStyle: "medium" })}</Td>
                 </Tr>
               ))}
             </tbody>
           </Table>
 
-          <div className="bo-pager">
+          <div className="flex items-center gap-3">
             <Button
               type="button"
               variant="secondary"
@@ -100,7 +94,7 @@ export function Users() {
             >
               {t("state.previous")}
             </Button>
-            <span className="text-micro text-secondary bo-num">{t("state.page", { page: cursors.length + 1 })}</span>
+            <span className="text-micro text-secondary">{t("state.page", { page: cursors.length + 1 })}</span>
             <Button
               type="button"
               variant="secondary"

@@ -18,6 +18,9 @@ export interface AdminMe {
   allPermissions: readonly AdminPermission[];
 }
 
+/** The administrator, with the name and address from their session for the greeting and the column. */
+export type AdminViewer = AdminMe & { user: { name: string; email: string } | null };
+
 export interface Overview {
   users: number;
   verifiedUsers: number;
@@ -142,9 +145,10 @@ export function useMe() {
   return useQuery({
     queryKey: ["me"],
     queryFn: async () => {
-      const session = await api.get<{ csrfToken?: string }>("/v1/auth/session");
+      const session = await api.get<{ csrfToken?: string; user?: { name: string; email: string } }>("/v1/auth/session");
       rememberCsrf(session.csrfToken);
-      return api.get<AdminMe>("/v1/admin/me");
+      const me = await api.get<AdminMe>("/v1/admin/me");
+      return { ...me, user: session.user ?? null } satisfies AdminViewer;
     },
     retry: false,
   });
