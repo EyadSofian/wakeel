@@ -1,10 +1,11 @@
-import { Badge, Chip, EmptyState, Skeleton, Table, Td, THead, Th, Tr } from "@wakeel/ui";
+import { Badge, EmptyState, SEGMENT_ITEM, Skeleton, Table, Td, THead, Th, Tr } from "@wakeel/ui";
 import { useState } from "react";
 import { AppShell } from "../shell/AppShell";
+import { Page, PageHeader } from "../shell/PageHeader";
 import { ProblemBanner } from "../shell/ProblemBanner";
 import { AgentActions } from "./AgentLayout";
 import { type AgentRun, useAgentRun, useAgentRuns } from "./api";
-import { Breadcrumb } from "./Breadcrumb";
+import { useAgentCrumbs } from "./Breadcrumb";
 import { fmtMs } from "./run-timeline";
 import { RunSummary, Timeline } from "./Timeline";
 
@@ -30,43 +31,53 @@ export function RunsScreen({ workspaceId, botId }: { workspaceId: string; botId:
   const runs = useAgentRuns(workspaceId, botId, failedOnly);
   const list = runs.data ?? [];
 
+  const crumbs = useAgentCrumbs(workspaceId, botId);
   return (
     <AppShell
-      title={<Breadcrumb workspaceId={workspaceId} page="Runs" />}
+      bar={false}
       workspaceId={workspaceId}
       botId={botId}
       active="Runs"
-      actions={<AgentActions workspaceId={workspaceId} botId={botId} />}
       inspector={
         open ? (
           <RunPanel workspaceId={workspaceId} botId={botId} turnId={open} onClose={() => setOpen(undefined)} />
         ) : undefined
       }
     >
-      <div className="wk-section-enter flex flex-col gap-6 px-9 py-8">
-        <div className="flex items-end justify-between gap-6">
-          <div className="flex flex-col gap-2">
-            <h1 className="text-heading text-primary">Runs</h1>
-            <p className="text-body text-secondary">
-              Every message the agent answered, live and in tests, with its steps, time and tokens.
-            </p>
-          </div>
-          <fieldset className="m-0 flex gap-3 border-0 p-0">
-            <legend className="sr-only">Show</legend>
-            <Chip pressed={!failedOnly} onClick={() => setFailedOnly(false)}>
-              All
-            </Chip>
-            <Chip pressed={failedOnly} onClick={() => setFailedOnly(true)}>
-              Problems
-            </Chip>
-          </fieldset>
-        </div>
+      <Page crumbs={crumbs}>
+        <PageHeader
+          title="Conversations"
+          description="Every message the agent answered, live and in tests, with its steps, time and tokens."
+          actions={
+            <>
+              <fieldset className="wk-segments m-0" aria-label="Show">
+                <button
+                  type="button"
+                  className={SEGMENT_ITEM}
+                  aria-pressed={!failedOnly}
+                  onClick={() => setFailedOnly(false)}
+                >
+                  All
+                </button>
+                <button
+                  type="button"
+                  className={SEGMENT_ITEM}
+                  aria-pressed={failedOnly}
+                  onClick={() => setFailedOnly(true)}
+                >
+                  Problems
+                </button>
+              </fieldset>
+              <AgentActions workspaceId={workspaceId} botId={botId} />
+            </>
+          }
+        />
         {runs.error ? (
           <ProblemBanner error={runs.error} />
         ) : !runs.isPending && list.length === 0 ? (
           <div className="wk-dashboard-table">
             <EmptyState
-              title={failedOnly ? "No problems" : "No runs yet"}
+              title={failedOnly ? "No problems" : "No conversations yet"}
               detail={
                 failedOnly
                   ? "Runs with a failed step or error appear here."
@@ -137,7 +148,7 @@ export function RunsScreen({ workspaceId, botId }: { workspaceId: string; botId:
             </Table>
           </div>
         )}
-      </div>
+      </Page>
     </AppShell>
   );
 }

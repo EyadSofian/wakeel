@@ -19,7 +19,7 @@ import {
   tabClasses,
 } from "@wakeel/ui";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
-import { Breadcrumb } from "../../agents/Breadcrumb";
+import { useAgentCrumbs } from "../../agents/Breadcrumb";
 import { fieldErrors } from "../../api/client";
 import {
   type ConnectionKey,
@@ -67,14 +67,10 @@ export function ConnectionDetail({ tab, ...ids }: Ids & { tab: ConnectionTab }) 
   const c = connection.data;
   const status = c ? connectionStatus(c) : undefined;
 
+  const crumbs = useAgentCrumbs(ids.workspaceId, ids.botId);
   return (
-    <AppShell
-      title={<Breadcrumb workspaceId={ids.workspaceId} page="Connections" />}
-      active="Connections"
-      workspaceId={ids.workspaceId}
-      botId={ids.botId}
-    >
-      <Page>
+    <AppShell bar={false} active="Connections" workspaceId={ids.workspaceId} botId={ids.botId}>
+      <Page crumbs={crumbs}>
         <div className="flex flex-col gap-6">
           <Link
             to="/w/$workspaceId/b/$botId/connections"

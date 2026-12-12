@@ -3,6 +3,7 @@ import { BRIDGE_EVENT_TYPES, type StudioConnection } from "@wakeel/contracts";
 import {
   Badge,
   Button,
+  Card,
   Dialog,
   EmptyState,
   Field,
@@ -17,7 +18,7 @@ import {
 } from "@wakeel/ui";
 import { Plus } from "lucide-react";
 import { type FormEvent, useState } from "react";
-import { Breadcrumb } from "../../agents/Breadcrumb";
+import { useAgentCrumbs } from "../../agents/Breadcrumb";
 import { fieldErrors } from "../../api/client";
 import { useConnections, useCreateConnection } from "../../api/connections";
 import { AppShell } from "../../shell/AppShell";
@@ -37,16 +38,12 @@ export function ConnectionsScreen({ workspaceId, botId }: { workspaceId: string;
   const [creating, setCreating] = useState(false);
   const icon = <Plus className="size-icon" strokeWidth={1.5} aria-hidden="true" />;
 
+  const crumbs = useAgentCrumbs(workspaceId, botId);
   return (
-    <AppShell
-      title={<Breadcrumb workspaceId={workspaceId} page="Connections" />}
-      active="Connections"
-      workspaceId={workspaceId}
-      botId={botId}
-    >
-      <Page>
+    <AppShell bar={false} active="Connections" workspaceId={workspaceId} botId={botId}>
+      <Page crumbs={crumbs}>
         <PageHeader
-          title="Connections"
+          title="Integrations"
           description="Each bridge that sends messages to this bot and receives its replies by webhook."
           actions={
             <Button variant="primary" icon={icon} onClick={() => setCreating(true)}>
@@ -59,10 +56,12 @@ export function ConnectionsScreen({ workspaceId, botId }: { workspaceId: string;
             <ProblemBanner error={connections.error} />
           </div>
         ) : connections.data && connections.data.length === 0 ? (
-          <EmptyState
-            title="No connections yet"
-            detail="Create one for each bridge, such as your Chatwoot adapter, to give it a key and a webhook."
-          />
+          <Card>
+            <EmptyState
+              title="No connections yet"
+              detail="Create one for each bridge, such as your Chatwoot adapter, to give it a key and a webhook."
+            />
+          </Card>
         ) : (
           <Table label="Connections">
             <THead>

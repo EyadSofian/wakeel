@@ -1,4 +1,5 @@
-import type { AgentActivity, AuditEntryResponse } from "@wakeel/contracts";
+import { type AgentActivity, type AuditEntryResponse, PLAN_CATALOG_V1, type QuotaStatus } from "@wakeel/contracts";
+import type { ChartDay } from "@wakeel/ui";
 
 /**
  * The numbers on a home card, from the activity endpoint: this week's total, the change from the
@@ -122,4 +123,70 @@ export function purgeLabel(purgeAtIso: string, now = Date.now()): string {
 /** Whether the typed confirmation matches the agent's name; spaces at the ends do not count. */
 export function confirmsName(typed: string, name: string): boolean {
   return typed.trim() !== "" && typed.trim() === name.trim();
+}
+
+/**
+ * ADR-092 home: the workspace's daily messages and errors, every agent added up, for the last `days`
+ * days of the activity endpoint. Days come as `YYYY-MM-DD` in UTC; they are read at noon UTC so no
+ * time zone moves a day across midnight.
+ */
+export function workspaceDays(activity: AgentActivity | undefined, days = 7, locale = "en"): ChartDay[] {
+  if (!activity) return [];
+  const short = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
+  const long = new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+  const from = Math.max(0, activity.days.length - days);
+  return activity.days.slice(from).map((day, j) => {
+    const i = from + j;
+    const date = new Date(`${day}T12:00:00Z`);
+    return {
+      label: short.format(date),
+      title: long.format(date),
+      value: activity.data.reduce((sum, d) => sum + (d.messages[i] ?? 0), 0),
+      status: activity.data.reduce((sum, d) => sum + (d.errors[i] ?? 0), 0),
+    };
+  });
+}
+
+/** Every agent's daily values added up, for `weekStat` over the whole workspace. */
+export function workspaceTotals(activity: AgentActivity | undefined, key: "messages" | "errors"): number[] {
+  if (!activity) return [];
+  return activity.days.map((_, i) => activity.data.reduce((sum, d) => sum + (d[key][i] ?? 0), 0));
+}
+
+const CAPABILITY_LABEL = {
+  agency: "Client workspaces",
+  templates: "Templates",
+  evaluations: "Evaluations",
+  whiteLabel: "White label",
+} as const;
+const TIER_LABEL = { standard: "Standard models", advanced: "Advanced models", premium: "Premium models" } as const;
+
+/**
+ * The plan card (ADR-092 FeatureCard): the plan's name, its main limits in one line, and what it
+ * includes as chips, from the published catalogue (ADR-085). A workspace on no catalogued plan (a
+ * pilot) gets its plan id and the fact that nothing is enforced; nothing is invented for it.
+ */
+export function planSummary(quota: QuotaStatus | undefined): { title: string; detail: string; chips: string[] } | null {
+  if (!quota) return null;
+  const plan = PLAN_CATALOG_V1.find((p) => p.key === quota.planKey);
+  const name = plan?.name ?? `${quota.planKey.charAt(0).toUpperCase()}${quota.planKey.slice(1)}`;
+  if (!plan || !quota.enforced) {
+    return { title: `${name} plan`, detail: "A custom plan: no limits are enforced.", chips: [] };
+  }
+  const n = new Intl.NumberFormat("en");
+  const agents = plan.limits.agents === null ? "Unlimited agents" : `${n.format(plan.limits.agents)} agents`;
+  const chips: string[] = [TIER_LABEL[plan.capabilities.modelTier]];
+  for (const [key, label] of Object.entries(CAPABILITY_LABEL) as [keyof typeof CAPABILITY_LABEL, string][]) {
+    if (plan.capabilities[key]) chips.push(label);
+  }
+  return {
+    title: `${name} plan`,
+    detail: `${agents} · ${n.format(plan.limits.turnsPerMonth)} AI turns a month`,
+    chips,
+  };
+}
+
+/** "Nour", from "Nour Hassan"; empty when the session has no name. */
+export function firstName(name: string | undefined): string {
+  return name?.trim().split(/\s+/)[0] ?? "";
 }

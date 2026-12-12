@@ -22,7 +22,7 @@ function StateBody({ title, detail, action }: { title: string; detail?: string; 
 export function NotFoundState() {
   const error = ERRORS.not_found;
   return (
-    <AppShell title="Not found">
+    <AppShell bar={false}>
       <StateBody
         title={error.title}
         detail={error.fix}
@@ -42,7 +42,7 @@ export function ErrorState({ requestId }: { requestId?: string }) {
   // title and the action that fixes them.
   const detail = requestId === undefined ? undefined : fill(error.fix, { requestId });
   return (
-    <AppShell title="Error">
+    <AppShell bar={false}>
       <StateBody
         title={error.title}
         detail={detail}

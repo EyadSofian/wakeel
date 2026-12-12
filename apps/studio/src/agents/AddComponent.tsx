@@ -11,7 +11,7 @@ import {
 } from "@phosphor-icons/react";
 import { useNavigate } from "@tanstack/react-router";
 import type { AgentSpec } from "@wakeel/contracts";
-import { CATEGORY_CLASSES, type Category, Chip, Kbd } from "@wakeel/ui";
+import { CATEGORY_CLASSES, type Category, Count, Kbd, TypeTile } from "@wakeel/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useKnowledgeBases } from "../api/knowledge";
 import { useTableSchemas } from "../api/tables";
@@ -258,9 +258,15 @@ export function ComponentsList({
               ["knowledge", "Knowledge"],
             ] as const
           ).map(([value, label]) => (
-            <Chip key={value} pressed={tab === value} onClick={() => setTab(value)}>
+            <button
+              key={value}
+              type="button"
+              aria-pressed={tab === value}
+              className="wk-kind-chip"
+              onClick={() => setTab(value)}
+            >
               {label}
-            </Chip>
+            </button>
           ))}
         </fieldset>
       </div>
@@ -277,8 +283,9 @@ export function ComponentsList({
             <section key={g} className="flex flex-col">
               <h3>
                 <button type="button" className="wk-parts-group" aria-expanded={open} onClick={() => toggle(g)}>
-                  <GroupIcon className="size-icon-lg text-secondary" aria-hidden="true" />
+                  <TypeTile icon={<GroupIcon weight="duotone" />} tone="ink" size="sm" />
                   <span className="flex-1 text-start">{GROUP_TITLE[g]}</span>
+                  <Count>{shown.filter((c) => c.group === g).length}</Count>
                   <CaretDown
                     className={`size-icon text-tertiary transition-transform ${open ? "rotate-180" : ""}`}
                     aria-hidden="true"
@@ -296,6 +303,7 @@ export function ComponentsList({
                           <button
                             type="button"
                             className="wk-part-row"
+                            data-category={c.category}
                             title={`Needs: ${c.needs}`}
                             draggable={!c.leaves}
                             onDragStart={(e) => {
@@ -307,6 +315,14 @@ export function ComponentsList({
                               if (s) onSelect(s);
                             }}
                           >
+                            <svg
+                              className="wk-part-row__shape"
+                              viewBox="0 0 96 96"
+                              aria-hidden="true"
+                              focusable="false"
+                            >
+                              <path d="M96 0V78C78 82 66 70 60 54C53 36 40 30 24 26C12 23 6 12 6 0Z" />
+                            </svg>
                             <span className={`wk-node-tile ${CATEGORY_CLASSES[c.category].tile}`} aria-hidden="true">
                               <Glyph className="size-icon-lg" weight="duotone" />
                             </span>

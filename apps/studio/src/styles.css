@@ -52,37 +52,6 @@
   fill-opacity: 0.35;
 }
 
-/* Transitions (ADR-017): visible at rest, the accent when selected. */
-.wk-edge {
-  stroke: var(--text-tertiary);
-  stroke-width: 1.5;
-  fill: none;
-}
-.wk-edge-selected {
-  stroke: var(--accent);
-  stroke-width: 2;
-}
-.wk-arrow-fill {
-  fill: var(--text-tertiary);
-}
-.wk-arrow-fill-selected {
-  fill: var(--accent);
-}
-/* The run overlay (design system §5.1): transitions the last emulator turn followed. */
-.wk-edge-ran {
-  stroke: var(--accent-border);
-  stroke-width: 2;
-}
-.wk-arrow-fill-ran {
-  fill: var(--accent-border);
-}
-/* Trace playback (design system §5.3): the card the replay reaches takes its tint over 200 ms. */
-.wk-card-row {
-  transition:
-    background-color var(--duration-slow) var(--ease-out),
-    border-color var(--duration-slow) var(--ease-out);
-}
-
 /*
  * Ports (ADR-017): a 10 px dot in the node's category colour with a surface ring, on the node's end
  * edge; the hit area is 8 px larger on each side. Inputs are a dot on the start edge of the header.
@@ -228,12 +197,7 @@
   border-color: var(--border-strong);
   box-shadow: var(--shadow-lift);
 }
-.wk-node-main {
-  padding: var(--space-7);
-  border-color: var(--accent-border);
-  /* ADR-082 halo: the agent at the centre of its graph, static. */
-  background: radial-gradient(ellipse at 0% 0%, var(--glow-faint), transparent 65%), var(--bg-surface);
-}
+
 .wk-node-selected,
 .wk-node-selected:hover {
   border-color: var(--accent);
@@ -249,23 +213,7 @@
   place-items: center;
   border-radius: var(--radius-md);
 }
-.wk-node-main .wk-node-tile {
-  width: var(--size-tile-lg);
-  height: var(--size-tile-lg);
-  border-radius: var(--radius-lg);
-}
-.wk-node-approval {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-full);
-  background: var(--cat-human-subtle);
-  color: var(--cat-human);
-  font-size: var(--font-size-micro);
-  font-weight: var(--type-weight-medium);
-}
+
 /* Chips on a card: the model, what a specialist uses, a change's kind. */
 .wk-node-chip {
   display: inline-flex;
@@ -282,56 +230,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* The dashed Add component card at the end of the row (owner's mockup). */
-.wk-node-add {
-  display: flex;
-  min-height: var(--size-control-lg);
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-4);
-  padding: var(--space-6);
-  border: var(--size-hairline) dashed var(--border-strong);
-  border-radius: var(--radius-xl);
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: var(--font-size-body);
-  font-weight: var(--type-weight-medium);
-  cursor: pointer;
-  transition:
-    border-color var(--duration-fast) var(--ease-out),
-    color var(--duration-fast) var(--ease-out);
-}
-.wk-node-add:hover,
-.wk-node-add:focus-visible {
-  border-color: var(--accent);
-  color: var(--accent-text);
-}
-/* The graph's zoom buttons: one quiet floating group. */
-.wk-flow-controls.react-flow__controls {
-  overflow: hidden;
-  border: var(--size-hairline) solid var(--border-hairline);
-  border-radius: var(--radius-md);
-  background: var(--bg-surface);
-  box-shadow: var(--shadow-pop);
-}
-.wk-flow-controls .react-flow__controls-button {
-  width: var(--size-control);
-  height: var(--size-control);
-  border: none;
-  border-block-end: var(--size-hairline) solid var(--border-hairline);
-  background: var(--bg-surface);
-  color: var(--text-secondary);
-}
-.wk-flow-controls .react-flow__controls-button:last-child {
-  border-block-end: none;
-}
-.wk-flow-controls .react-flow__controls-button:hover {
-  background: var(--bg-subtle);
-  color: var(--text-primary);
-}
-.wk-flow-controls .react-flow__controls-button svg {
-  fill: currentColor;
-}
+
 .react-flow__edge.wk-agent-edge .react-flow__edge-path {
   stroke: var(--border-strong);
   stroke-width: 1.5;
@@ -340,10 +239,7 @@
   stroke: var(--accent-border);
   stroke-width: 2;
 }
-.wk-agent-node-active {
-  outline: var(--size-focus-ring) solid var(--accent-subtle);
-  animation: wk-agent-working var(--run-loop) var(--ease-out) infinite;
-}
+
 .wk-pulse-dot {
   animation: wk-agent-working var(--run-loop) var(--ease-out) infinite;
 }
@@ -457,26 +353,7 @@
 .wk-architect-input::placeholder {
   color: var(--text-tertiary);
 }
-/* The graph's own toolbar: Add component, on the end side above the cards. */
-.wk-graph-toolbar {
-  position: absolute;
-  inset-block-start: var(--space-6);
-  inset-inline-end: var(--space-6);
-  display: flex;
-  gap: var(--space-3);
-}
-.wk-drawer {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-end: 0;
-  z-index: 20;
-  display: flex;
-  width: var(--size-inspector);
-  border-inline-start: var(--size-hairline) solid var(--border-hairline);
-  background: var(--bg-surface);
-  box-shadow: var(--shadow-modal);
-  animation: wk-drawer-in var(--motion-drawer) var(--ease-out) both;
-}
+
 @keyframes wk-drawer-in {
   from {
     translate: 100% 0;
@@ -485,9 +362,7 @@
     translate: 0 0;
   }
 }
-[dir="rtl"] .wk-drawer {
-  animation-name: wk-drawer-in-rtl;
-}
+
 @keyframes wk-drawer-in-rtl {
   from {
     translate: -100% 0;
@@ -549,56 +424,7 @@
   border-color: var(--accent-border);
   box-shadow: 0 0 0 var(--size-focus-ring) var(--accent-subtle);
 }
-.wk-add-list {
-  display: flex;
-  max-height: var(--size-picker-height);
-  flex-direction: column;
-  gap: var(--space-2);
-  overflow-y: auto;
-}
-/* ADR-086 catalogue: two cards to a row, each saying what the part does and what it needs. */
-.wk-add-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-4);
-}
-.wk-add-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-5);
-  border: var(--size-hairline) solid var(--border-hairline);
-  border-radius: var(--radius-lg);
-  background: var(--bg-surface);
-  text-align: start;
-  transition:
-    border-color var(--duration-fast) var(--ease-out),
-    translate var(--duration-fast) var(--ease-out),
-    box-shadow var(--duration-fast) var(--ease-out);
-}
-.wk-add-card:hover,
-.wk-add-card:focus-visible {
-  border-color: var(--accent-border);
-  box-shadow: var(--shadow-lift);
-  translate: 0 var(--lift);
-}
-.wk-add-card:active {
-  scale: var(--press-scale);
-}
-.wk-add-card-plus {
-  color: var(--text-tertiary);
-  transition: color var(--duration-fast) var(--ease-out);
-}
-.wk-add-card:hover .wk-add-card-plus {
-  color: var(--accent-text);
-}
-.wk-add-needs {
-  margin-top: auto;
-  padding-top: var(--space-3);
-  border-top: var(--size-hairline) solid var(--border-hairline);
-  color: var(--text-tertiary);
-  font-size: var(--font-size-small);
-}
+
 /* Wakeelk Architect: the request, then the proposed changes, each kept or left out. */
 .wk-architect {
   display: flex;
@@ -1261,143 +1087,6 @@
   padding-block-end: calc(var(--size-control-lg) + var(--space-8));
 }
 
-/*
- * Sidebar (owner, 2026-12-11: "no consistent spacing, the sidebar inside and out is bad"). One
- * system: a quiet grey column, every row the same height on the 4 px grid, groups with a label and
- * the same gap, the workspace and the open agent as matching cards, and the active page as a white
- * raised row with a turquoise icon. Collapsed, every row is the same square.
- */
-.wk-sidebar {
-  background: var(--bg-subtle);
-}
-.wk-side__brand {
-  display: flex;
-  height: var(--size-topbar);
-  flex-shrink: 0;
-  align-items: center;
-  gap: var(--space-4);
-  padding-inline: var(--space-6);
-}
-.wk-sidebar--collapsed .wk-side__brand {
-  justify-content: center;
-  padding-inline: 0;
-}
-.wk-side__switcher {
-  padding: 0 var(--space-5) var(--space-5);
-}
-.wk-side__nav {
-  display: flex;
-  min-height: 0;
-  flex: 1;
-  flex-direction: column;
-  gap: var(--space-1);
-  overflow-y: auto;
-  padding: 0 var(--space-5) var(--space-5);
-}
-.wk-side__group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  margin-top: var(--space-6);
-}
-.wk-side__subgroup {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  margin-top: var(--space-4);
-}
-.wk-side__label {
-  padding: 0 var(--space-5) var(--space-3);
-  color: var(--text-tertiary);
-  font-size: var(--font-size-micro);
-  font-weight: var(--type-weight-medium);
-}
-.wk-side__rule {
-  margin: 0 var(--space-4) var(--space-4);
-  border-top: var(--size-hairline) solid var(--border-hairline);
-}
-.wk-side__foot {
-  padding: var(--space-5);
-  border-top: var(--size-hairline) solid var(--border-hairline);
-}
-
-/* Rows. */
-.wk-sidebar .wk-nav-item {
-  height: calc(var(--size-control) + var(--space-2));
-  gap: var(--space-5);
-  padding-inline: var(--space-5);
-  border: var(--size-hairline) solid transparent;
-  border-radius: var(--radius-md);
-}
-.wk-sidebar .wk-nav-item:hover {
-  background: var(--bg-muted);
-}
-.wk-sidebar .wk-nav-item[data-status="active"] {
-  border-color: var(--border-hairline);
-  background: var(--bg-surface);
-  box-shadow: var(--shadow-node);
-  color: var(--text-primary);
-}
-.wk-sidebar .wk-nav-item[data-status="active"] svg {
-  color: var(--accent-text);
-}
-.wk-nav-item--icon {
-  width: var(--size-control-lg);
-  height: var(--size-control-lg);
-  justify-content: center;
-  align-self: center;
-  padding-inline: 0;
-}
-.wk-sidebar .wk-nav-item.wk-nav-item--icon {
-  height: var(--size-control-lg);
-  padding-inline: 0;
-}
-
-/* The workspace and the open agent: matching cards. */
-.wk-side-card {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-3);
-  border: var(--size-hairline) solid var(--border-hairline);
-  border-radius: var(--radius-lg);
-  background: var(--bg-surface);
-  text-align: start;
-  transition: border-color var(--duration-fast) var(--ease-out);
-}
-button.wk-side-card:hover {
-  border-color: var(--border-strong);
-}
-.wk-side-card--static {
-  margin-bottom: var(--space-3);
-}
-.wk-side-card--icon {
-  justify-content: center;
-  padding: var(--space-2);
-  border-color: transparent;
-  background: transparent;
-}
-.wk-side-user {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-3);
-  border-radius: var(--radius-lg);
-  text-align: start;
-  transition: background-color var(--duration-fast) var(--ease-out);
-}
-.wk-side-user:hover {
-  background: var(--bg-muted);
-}
-.wk-sidebar-agent-tile {
-  display: grid;
-  width: var(--size-tile);
-  height: var(--size-tile);
-  flex-shrink: 0;
-  place-items: center;
-  border-radius: var(--radius-md);
-}
-
 /* ADR-083 appearance picker. */
 .wk-appearance-preview {
   display: grid;
@@ -1493,28 +1182,7 @@ button.wk-side-card:hover {
 [dir="rtl"] .wk-flip-rtl {
   scale: -1 1;
 }
-.wk-side__collapse {
-  display: grid;
-  width: var(--size-control-sm);
-  height: var(--size-control-sm);
-  flex-shrink: 0;
-  place-items: center;
-  border-radius: var(--radius-sm);
-  color: var(--text-tertiary);
-  transition:
-    background-color var(--duration-fast) var(--ease-out),
-    color var(--duration-fast) var(--ease-out);
-}
-.wk-side__collapse:hover {
-  background: var(--bg-muted);
-  color: var(--text-primary);
-}
-.wk-sidebar--collapsed .wk-side__brand img {
-  display: none;
-}
-.wk-side__nav > .wk-side__rule {
-  margin: var(--space-5) var(--space-4);
-}
+
 .wk-icon-button {
   display: grid;
   width: var(--size-control-sm);
@@ -1565,7 +1233,7 @@ button.wk-side-card:hover {
   flex-shrink: 0;
   flex-direction: column;
   border-inline-end: var(--size-hairline) solid var(--border-hairline);
-  background: var(--bg-surface);
+  background: var(--bg-canvas);
   animation: wk-panel-in var(--motion-drawer) var(--ease-out) both;
 }
 /* It slides in from the start edge; with reduced motion the distance is 0 and only opacity changes. */
@@ -1598,13 +1266,15 @@ button.wk-side-card:hover {
 .wk-start-panel .wk-architect-head {
   display: none;
 }
+/* ADR-092: the panel's two tabs as the dashboard's pill, the chosen one in ink. */
 .wk-panel-switch {
   display: flex;
   min-width: 0;
   gap: var(--space-1);
   padding: var(--space-1);
-  border-radius: var(--radius-md);
-  background: var(--bg-subtle);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-full);
+  background: var(--bg-surface);
 }
 .wk-panel-switch-tab {
   display: inline-flex;
@@ -1612,22 +1282,26 @@ button.wk-side-card:hover {
   align-items: center;
   gap: var(--space-3);
   padding-inline: var(--space-4);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-full);
   color: var(--text-secondary);
   font-size: var(--font-size-small);
   font-weight: var(--type-weight-medium);
   white-space: nowrap;
+  transition:
+    background-color var(--duration-base) var(--ease-out),
+    color var(--duration-base) var(--ease-out);
 }
-.wk-panel-switch-tab {
-  border: var(--size-hairline) solid transparent;
+.wk-panel-switch-tab:hover {
+  color: var(--text-primary);
 }
 .wk-panel-switch-tab[aria-selected="true"] {
-  border-color: var(--border-hairline);
-  background: var(--bg-surface);
-  color: var(--text-primary);
+  background: var(--widget-ink);
+  color: var(--widget-ink-text);
 }
 .wk-start-panel .wk-add-search {
   height: var(--size-control-lg);
+  border-radius: var(--radius-full);
+  background: var(--bg-surface);
 }
 .wk-parts-list {
   display: flex;
@@ -1643,30 +1317,77 @@ button.wk-side-card:hover {
   height: var(--size-control-lg);
   align-items: center;
   gap: var(--space-4);
-  padding-inline: var(--space-3);
+  margin-block: var(--space-3) var(--space-2);
+  padding-inline: var(--space-1);
   color: var(--text-primary);
-  font-size: var(--font-size-title);
+  font-size: var(--font-size-body);
   font-weight: var(--type-weight-semibold);
 }
+/*
+ * ADR-092: each component is a small card in its category's colour (the node library is one of the
+ * places category colours belong, ADR-017): the tinted tile, and the dashboard's corner shape in
+ * the category's tint. Hover lifts it and takes the category's edge.
+ */
 .wk-part-row {
+  position: relative;
+  isolation: isolate;
   display: flex;
   width: 100%;
   align-items: center;
   gap: var(--space-5);
-  padding: var(--space-3) var(--space-4);
+  overflow: hidden;
+  padding: var(--space-5);
   border: var(--size-hairline) solid var(--border-hairline);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background: var(--bg-surface);
   text-align: start;
   cursor: pointer;
   transition:
     border-color var(--duration-fast) var(--ease-out),
-    background-color var(--duration-fast) var(--ease-out);
+    box-shadow var(--duration-fast) var(--ease-out),
+    translate var(--duration-fast) var(--ease-out);
 }
 .wk-part-row:hover,
 .wk-part-row:focus-visible {
-  border-color: var(--border-strong);
-  background: var(--bg-subtle);
+  border-color: var(--wk-part-edge, var(--border-strong));
+  box-shadow: var(--shadow-lift);
+  translate: 0 var(--lift);
+}
+.wk-part-row__shape {
+  position: absolute;
+  z-index: -1;
+  width: var(--size-tile-lg);
+  height: var(--size-tile-lg);
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  fill: var(--wk-part-tint, var(--bg-subtle));
+}
+[dir="rtl"] .wk-part-row__shape {
+  scale: -1 1;
+}
+.wk-part-row[data-category="trigger"] {
+  --wk-part-tint: var(--cat-trigger-subtle);
+  --wk-part-edge: var(--cat-trigger-border);
+}
+.wk-part-row[data-category="logic"] {
+  --wk-part-tint: var(--cat-logic-subtle);
+  --wk-part-edge: var(--cat-logic-border);
+}
+.wk-part-row[data-category="ai"] {
+  --wk-part-tint: var(--cat-ai-subtle);
+  --wk-part-edge: var(--cat-ai-border);
+}
+.wk-part-row[data-category="tool"] {
+  --wk-part-tint: var(--cat-tool-subtle);
+  --wk-part-edge: var(--cat-tool-border);
+}
+.wk-part-row[data-category="human"] {
+  --wk-part-tint: var(--cat-human-subtle);
+  --wk-part-edge: var(--cat-human-border);
+}
+.wk-part-row[data-category="flow"] {
+  --wk-part-tint: var(--cat-flow-subtle);
+  --wk-part-edge: var(--cat-flow-border);
 }
 .wk-part-row[draggable="true"]:active {
   cursor: grabbing;
@@ -1887,14 +1608,62 @@ button.wk-side-card:hover {
   flex-shrink: 0;
   flex-direction: column;
   border-inline-start: var(--size-hairline) solid var(--border-hairline);
+  background: var(--bg-canvas);
+}
+/*
+ * ADR-092 inspector: a profile card for the selected part (its tile, name and kind, the dashboard's
+ * corner shape in the accent tint), the tabs as one pill, then the fields as a stack of cards.
+ */
+.wk-insp-hero {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-5);
+  overflow: hidden;
+  margin: var(--space-5) var(--space-5) 0;
+  padding: var(--space-6);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-xl);
   background: var(--bg-surface);
 }
 .wk-inspector-tabs {
   display: flex;
   flex-shrink: 0;
+  margin: var(--space-5) var(--space-5) 0;
+}
+.wk-inspector-tabs > button {
+  flex: 1;
+  justify-content: center;
+}
+.wk-inspector-tabs > button[aria-selected="true"] {
+  background: var(--widget-ink);
+  color: var(--widget-ink-text);
+}
+.wk-insp-body {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-5);
+  overflow-y: auto;
+  padding: var(--space-5);
+}
+.wk-insp-card {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
   gap: var(--space-6);
-  padding-inline: var(--space-7);
-  border-bottom: var(--size-hairline) solid var(--border-hairline);
+  padding: var(--space-6);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-xl);
+  background: var(--bg-surface);
+}
+.wk-insp-card__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
 }
 .wk-switch {
   position: relative;
@@ -1934,10 +1703,9 @@ button.wk-side-card:hover {
   height: var(--size-tile-sm);
   flex-shrink: 0;
   place-items: center;
-  border: var(--size-hairline) solid var(--border-hairline);
-  border-radius: var(--radius-xs);
-  background: var(--bg-subtle);
-  color: var(--text-secondary);
+  border-radius: var(--radius-sm);
+  background: var(--accent-subtle);
+  color: var(--accent-text);
   font-size: var(--font-size-micro);
   font-weight: var(--type-weight-semibold);
 }
@@ -1983,7 +1751,10 @@ button.wk-side-card:hover {
   opacity: 0.55;
 }
 .wk-advanced {
-  border-bottom: var(--size-hairline) solid var(--border-hairline);
+  flex-shrink: 0;
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-xl);
+  background: var(--bg-surface);
 }
 .wk-advanced-summary {
   display: flex;
@@ -2141,18 +1912,36 @@ button.wk-side-card:hover {
   }
 }
 /* The panel's kind chips fit on one line, as in the reference. */
-.wk-kind-chips > button[aria-pressed] {
-  height: var(--size-tile-sm);
-  padding-inline: var(--space-4);
-  font-size: var(--font-size-micro);
-}
+/* The kinds as one pill across the panel (ADR-092), the chosen one in ink. */
 .wk-kind-chips {
   display: flex;
   min-width: 0;
-  gap: var(--space-2);
+  gap: var(--space-1);
   margin: 0;
-  padding: 0;
-  border: none;
+  padding: var(--space-1);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-full);
+  background: var(--bg-surface);
+}
+.wk-kind-chip {
+  height: var(--size-control-sm);
+  min-width: 0;
+  flex: 1 1 auto;
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-full);
+  color: var(--text-secondary);
+  font-size: var(--font-size-small);
+  font-weight: var(--type-weight-medium);
+  transition:
+    background-color var(--duration-base) var(--ease-out),
+    color var(--duration-base) var(--ease-out);
+}
+.wk-kind-chip:hover {
+  color: var(--text-primary);
+}
+.wk-kind-chip[aria-pressed="true"] {
+  background: var(--widget-ink);
+  color: var(--widget-ink-text);
 }
 #agent-instructions {
   max-height: calc(var(--size-control-lg) * 4);

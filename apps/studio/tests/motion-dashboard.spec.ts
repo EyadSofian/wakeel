@@ -14,9 +14,10 @@ for (const reduced of [false, true]) {
     await page.emulateMedia({ reducedMotion: reduced ? "reduce" : "no-preference" });
     await mockApi(page, "default");
     await page.goto(`/w/${WS}`);
-    await expect(page.getByRole("region", { name: "Workspace overview" })).toHaveAttribute("aria-busy", "false");
+    await expect(page.getByRole("heading", { level: 1, name: /^Good (morning|afternoon|evening)/ })).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
-    await expect(page.locator(".wk-rail")).toHaveCSS("width", "72px");
+    // ADR-092: the labelled dark column, with exactly one row cut into the content.
+    await expect(page.locator(".wk-frame-nav")).toHaveCSS("width", "232px");
     await expect(page.locator('nav[aria-label="Studio"] [aria-current="page"]')).toHaveCount(1);
     const section = page.locator(".wk-section-enter").first();
     await expect(section).toHaveCSS("animation-name", reduced ? "none" : "wk-section-enter");

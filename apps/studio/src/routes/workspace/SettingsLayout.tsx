@@ -29,7 +29,7 @@ export function SettingsLayout({
   children: ReactNode;
 }) {
   return (
-    <AppShell title={<span className="text-primary">Settings</span>} active="Settings" workspaceId={workspaceId}>
+    <AppShell bar={false} active="Settings" workspaceId={workspaceId}>
       <Page>
         <div className="flex flex-col gap-6">
           <PageHeader
