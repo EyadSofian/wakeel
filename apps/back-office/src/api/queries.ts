@@ -154,6 +154,20 @@ export function useMe() {
   });
 }
 
+/** Per-day sign-ups and workspaces, and workspaces per plan (ADR-092 operator dashboard). */
+export interface OverviewActivity {
+  days: string[];
+  signups: number[];
+  workspaces: number[];
+  plans: { planKey: string; workspaces: number }[];
+}
+
+export const useOverviewActivity = () =>
+  useQuery({
+    queryKey: ["overview", "activity"],
+    queryFn: () => api.get<OverviewActivity>("/v1/admin/overview/activity"),
+  });
+
 export const useOverview = () =>
   useQuery({ queryKey: ["overview"], queryFn: () => api.get<Overview>("/v1/admin/overview") });
 
@@ -183,8 +197,9 @@ export const useAdmins = (includeRevoked: boolean) =>
       api.get<{ admins: AdminGrantRow[]; roles: AdminRole[] }>(`/v1/admin/admins${qs({ includeRevoked })}`),
   });
 
-export const useAudit = (actorUserId?: string, targetWorkspaceId?: string) =>
+export const useAudit = (actorUserId?: string, targetWorkspaceId?: string, enabled = true) =>
   useQuery({
+    enabled,
     queryKey: ["audit", actorUserId ?? "", targetWorkspaceId ?? ""],
     queryFn: () =>
       api.get<{ entries: AuditEntry[]; hasMore: boolean }>(`/v1/admin/audit${qs({ actorUserId, targetWorkspaceId })}`),

@@ -48,7 +48,7 @@ for (const screen of SCREENS.filter((s) => !ONLY || s.id === ONLY))
           if (state !== "loading") await page.waitForLoadState("networkidle");
           // A 500 is retried twice before it is shown; shoot the problem, not the skeleton.
           if (state === "error")
-            await expect(page.getByText("Something went wrong on our side")).toBeVisible({ timeout: 10_000 });
+            await expect(page.getByText("Something went wrong on our side").first()).toBeVisible({ timeout: 10_000 });
           await page.evaluate(() => document.fonts.ready);
           mkdirSync(`${SHOTS_DIR}/${screen.id}`, { recursive: true });
           await page.screenshot({ path: `${SHOTS_DIR}/${screen.id}/${name}.png` });

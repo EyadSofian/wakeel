@@ -68,6 +68,22 @@ export async function mockApi(page: Page, state: MockState): Promise<void> {
         activeTrials: empty ? 0 : 27,
         admins: empty ? 0 : 6,
       });
+    if (path === "/v1/admin/overview/activity") {
+      const days = Array.from({ length: 14 }, (_, i) => at(13 - i).slice(0, 10));
+      return json(route, 200, {
+        days,
+        signups: empty ? days.map(() => 0) : [6, 9, 4, 12, 8, 5, 7, 11, 14, 9, 16, 12, 8, 10],
+        workspaces: empty ? days.map(() => 0) : [2, 3, 1, 4, 2, 1, 3, 4, 5, 2, 6, 4, 3, 2],
+        plans: empty
+          ? []
+          : [
+              { planKey: "free", workspaces: 248 },
+              { planKey: "starter", workspaces: 102 },
+              { planKey: "business", workspaces: 71 },
+              { planKey: "agency", workspaces: 15 },
+            ],
+      });
+    }
     if (path === "/v1/admin/users")
       return json(route, 200, {
         hasMore: !empty,

@@ -76,6 +76,14 @@ export const ar: Record<MessageKey, string> = {
   "overview.greetingPlain.morning": "صباح الخير",
   "overview.greetingPlain.afternoon": "طاب يومك",
   "overview.greetingPlain.evening": "مساء الخير",
+  "overview.signups": "التسجيلات",
+  "overview.signupsChart": "التسجيلات يوميًا خلال آخر 7 أيام",
+  "overview.weekTotals": "{signups} تسجيلًا · {workspaces} مساحة عمل جديدة هذا الأسبوع",
+  "overview.noSignups": "لا تسجيلات خلال آخر 7 أيام",
+  "overview.byPlan": "مساحات العمل حسب الخطة",
+  "overview.planShare": "{count} · ‏{percent}٪",
+  "overview.latestAudit": "أحدث الإجراءات الإدارية",
+  "overview.openAudit": "فتح سجل التغييرات",
   "overview.countsOnly": "أعداد فقط. لا تُقرأ أي بيانات للعملاء لإنتاج هذه الصفحة.",
 
   // Users

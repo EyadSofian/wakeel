@@ -73,6 +73,14 @@ export const en = {
   "overview.greetingPlain.morning": "Good morning",
   "overview.greetingPlain.afternoon": "Good afternoon",
   "overview.greetingPlain.evening": "Good evening",
+  "overview.signups": "Sign-ups",
+  "overview.signupsChart": "Sign-ups per day, last 7 days",
+  "overview.weekTotals": "{signups} sign-ups · {workspaces} new workspaces this week",
+  "overview.noSignups": "No sign-ups in the last 7 days",
+  "overview.byPlan": "Workspaces by plan",
+  "overview.planShare": "{count} · {percent}%",
+  "overview.latestAudit": "Latest administrative actions",
+  "overview.openAudit": "Open the audit log",
   "overview.countsOnly": "Counts only. No customer content is read to produce this page.",
 
   // Users

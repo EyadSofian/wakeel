@@ -146,6 +146,9 @@ describe("markup contract", () => {
     expect(out).toContain('role="meter"');
     expect(out).toContain('aria-valuetext="20 of 25"');
     expect(out).toContain('data-tone="warning"');
+    const share = html(h(ProgressRow, { label: "Free", used: 10, limit: 10, status: false }));
+    expect(share).toContain('role="meter"');
+    expect(share).not.toContain("data-tone");
     const open = html(h(ProgressRow, { label: "Agents", used: 3, limit: null }));
     expect(open).not.toContain('role="meter"');
     expect(open).toContain("3 · No limit");

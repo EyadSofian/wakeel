@@ -208,6 +208,7 @@ export function ProgressRow({
   limit,
   format = (n) => formatStat(n),
   describe = (u, l) => (l === null ? `${u} · No limit` : `${u} of ${l}`),
+  status = true,
 }: {
   label: string;
   used: number;
@@ -215,6 +216,8 @@ export function ProgressRow({
   format?: (n: number) => string;
   /** The value as words, for the locale: "3 of 25", "٣ من ٢٥", "12 · No limit". */
   describe?: (used: string, limit: string | null) => string;
+  /** A quota warns at 80 % and fails at 100 %; a share of a whole (plans, sources) has no status. */
+  status?: boolean;
 }) {
   const p = progressOf(used, limit);
   const text = describe(format(used), limit === null ? null : format(limit));
@@ -238,7 +241,7 @@ export function ProgressRow({
           aria-valuemax={limit ?? 0}
           aria-valuenow={Math.min(used, limit ?? used)}
           aria-valuetext={text}
-          data-tone={p.tone === "normal" ? undefined : (p.tone satisfies ProgressTone)}
+          data-tone={!status || p.tone === "normal" ? undefined : (p.tone satisfies ProgressTone)}
         >
           <span className="wk-progress__fill" style={{ "--wk-ratio": p.ratio } as CSSProperties} />
         </span>
