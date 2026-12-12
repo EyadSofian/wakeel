@@ -52,7 +52,7 @@ Rows, top to bottom (labels from the reference; each maps to a route that exists
 | Workspace switcher: name and **plan** | — | always |
 | Agents | `/w/:ws` | always |
 | Knowledge | `/w/:ws/b/:bot/knowledge` | an agent is open |
-| Tools | `/w/:ws/b/:bot/tables` (Tables, the only tool data with its own screen) — labelled **Tables** | an agent is open |
+| Tables (the reference's "Tools": tables are the only tool data with a screen of their own) | `/w/:ws/b/:bot/tables` | an agent is open |
 | Integrations | `/w/:ws/b/:bot/connections` | an agent is open |
 | Conversations | `/w/:ws/b/:bot/runs` | an agent is open |
 | — divider — | | |
@@ -61,11 +61,11 @@ Rows, top to bottom (labels from the reference; each maps to a route that exists
 | Settings | `/w/:ws/settings/general` | always |
 | User: name and **role** | menu: theme, sign out | always |
 
-Overview, Analytics and Billing are left out until they have screens. The collapse chevron moves into the brand row (reference) and the top bar's toggle goes. The open agent's own page list (ADR-086 "Set up / Go live") goes: those pages are the rows above, and Build and Test are reached from the agent.
+Overview, Analytics and Billing are left out until they have screens. The collapse chevron moves into the brand row (reference) and the top bar's toggle goes. The open agent's own page list (ADR-086 "Set up / Go live") goes: those pages are the rows above, and Agents stays the active row on Build and Test, which are reached from the agent.
 
 ### Top bar
 
-Breadcrumb **Studio / Agents / *agent*** (Agents links to the list), then a **Published** (success) or **Draft** badge. On the end side: the save state as "Saved just now" / "Saved n min ago" (from the time the last save finished, refreshed every 30 s; "Saving…" and the error states as today), an outlined **Test** button that opens the test dock and puts the cursor in its box, the filled **Publish** button, and a ⋯ menu with Full-screen test (the Test page), Conversations and Integrations.
+Breadcrumb **Studio / Agents / *agent*** (Agents links to the list), then a **Published** (success) or **Draft** badge. On the end side: the save state as "Saved just now" / "Saved n min ago" (from the time the last save finished, refreshed every 30 s; "Saving…" and the error states as today), a **Test** button that opens the test dock and puts the cursor in its box (a plain secondary button: the reference's teal outline would be a second accented action next to Publish, §2.1), the filled **Publish** button, and a ⋯ menu with Full-screen test (the Test page), Conversations and Integrations.
 
 ### Build
 
@@ -78,21 +78,21 @@ Breadcrumb **Studio / Agents / *agent*** (Agents links to the list), then a **Pu
 └─────────┴────────────┴───────────────────────────┴─────────────────┘
 ```
 
-- **Start panel** (`--size-panel`), with two tabs in its header: **Components** (the reference's Add component) and **Architect** (ADR-079's Architect, unchanged inside). It closes with its × and reopens from the canvas strip's + button.
+- **Start panel** (`--size-resource-panel`, 272 px; 360 px while the Architect tab is open, so its proposals stay readable), with two tabs in its header: **Components** (the reference's Add component) and **Architect** (ADR-079's Architect, unchanged inside). It closes with its × and reopens from the canvas strip's + button.
   - Components: search with a ⌘K hint (⌘K or Ctrl+K focuses it), chips All / Agents / Tools / Knowledge, sections Agents (Specialist), Knowledge (each knowledge base in the workspace, or "Add documents in Knowledge first"), Tools (HTTP request, Code, Table, Human handoff). Each row: tinted tile, name, one line, drag handle. Click adds the part and selects it; dragging a row onto the canvas does the same (the graph is laid out from the spec, so where it is dropped does not matter). A row that cannot be added yet says why and is disabled. ADR-086's "Needs" line becomes the row's tooltip.
 - **Canvas tabs**: **Builder** (the graph), **Knowledge** and **Tools** (the same parts as a list, each row opening the inspector, with an Add button), **Settings** (the agent's conversation settings: greeting, first questions, language, appearance, limits). No Flows tab.
 - **Canvas controls**, top end: undo, redo, fit, zoom % (a menu: 50 %, 75 %, 100 %, 125 %, Fit). Fullscreen hides the sidebar, the start panel and the dock until pressed again or Escape.
 - **Tool strip**, start side of the canvas, vertical: select, pan (space-drag also pans), fit, add component, remove the selected part (disabled on the main agent).
-- **Cards**: tinted tile, title, subtitle (what kind of part it is), ⋯ menu (Edit, Remove; Remove absent on the main agent). The main agent's card also has a **run** button that opens the test dock. No run button on tools (no endpoint). Approval shows as a small shield on the card.
-- **Layout**: the main agent on top; its specialists, tools and knowledge in one row under it, joined by orthogonal (step) edges from one trunk. No labelled branches: the runtime has none.
+- **Cards** (`--size-node-compact`, 212 px; the main agent's 48 px wider): tinted tile, title, subtitle (what kind of part it is), ⋯ menu (Edit, Remove; Remove absent on the main agent). A part's ⋯ shows on hover, focus or selection, so its name has the card's width. The main agent's card also has a **run** button that opens the test dock. No run button on tools (no endpoint). Approval shows as a small shield on the card.
+- **Layout**: the main agent on top; its specialists, tools and knowledge in centred rows of up to three under it, joined by orthogonal (step) edges from one trunk. Lines are neutral (`--border-strong`); only lines to parts a run used take the accent. No labelled branches: the runtime has none. The graph refits when a zone opens or closes, leaving room under the cards for the minimap.
 - **Minimap**: bottom end corner, solid surface with a hairline, pannable.
-- **Inspector** (`--size-inspector`, docked, always open): shows the main agent when nothing else is selected. Header: tile, name, kind, ⋯ (Remove for parts). Tabs:
-  - agent: **Configuration** (Name; Model as a list with each provider's mark, only chat models, ADR-088: models outside the plan or unavailable are disabled with the reason, never a key field; Instructions with an expand button that opens a large editor dialog; Capabilities; Advanced, collapsed: summary, thinking, fallback model) and **Conversation** (greeting, first questions, language);
+- **Inspector** (`--size-inspector-min`, 320 px, docked, always open): shows the main agent when nothing else is selected. Header: tile, name, kind, ⋯ (Remove for parts). Tabs:
+  - agent: **Configuration** (Name; Model as a list with each provider's mark (its initial on a quiet tile: Wakeelk ships no third-party logos), only chat models, ADR-088: models outside the plan or unavailable are disabled with the reason, never a key field; Instructions with an expand button that opens a large editor dialog; Capabilities; Advanced, collapsed: summary, thinking, fallback model) and **Conversation** (greeting, first questions, language);
   - tool: **Configuration** and **Inputs** (the input schema, which tools have);
   - specialist and knowledge: Configuration only.
   - No Outputs tab: nothing in the spec describes outputs.
 - **Capabilities** rows: *Search knowledge before answering* (a real toggle: `autoRetrieve` on the agent's knowledge; disabled with "Add knowledge first" when there is none), *Tools* (count and an Add button, no toggle: there is no switch for tools in the spec), *Conversation memory* (shown on and locked, "Always on: the agent remembers the conversation").
-- **Test dock** (`--size-dock` high, collapsible to its header): the test chat (the Test page's chat, same hook, same emulator API, never billed) with tabs Chat / Execution trace and Reset; beside it, under the inspector, the execution trace of the shown run: one row per step from `run-timeline.ts` (the real run events), with a green check, a red error or a spinner, the detail and the duration. The graph lights the working part, as on the Test page.
+- **Test dock** (`--size-dock`, 256 px high, collapsible to its header): the test chat (the Test page's chat, same hook, same emulator API, never billed) with tabs Chat / Execution trace and Reset; beside it, under the inspector, the execution trace of the shown run: one row per step from `run-timeline.ts` (the real run events), with a green check, a red error or a spinner, the detail and the duration. The graph lights the working part, as on the Test page.
 - **Undo and redo**: the agent store keeps the last 50 drafts (edits, adds, removals and Architect changes); undo and redo replace the candidate and save as any edit does. Typing in one field within 800 ms is one step. ⌘Z / ⌘⇧Z when focus is not in a text field.
 
 ### Proposed for later (needs runtime or registry work; not built)
@@ -103,13 +103,17 @@ Breadcrumb **Studio / Agents / *agent*** (Agents links to the list), then a **Pu
 - **Overview, Analytics, Billing** pages, and workspace-level Knowledge, Tools, Integrations and Conversations lists.
 - **Run a single tool** from its card: needs a tool-test endpoint.
 
+### Tokens
+
+Sizes only (§2.3): `--size-node-compact` 212 px, `--size-dock` 256 px, `--size-minimap-w` 144 px, `--size-minimap-h` 96 px.
+
 ### Motion
 
-No new tokens. Cards keep ADR-086's `build.each` cascade; the start panel and the dock open with `drawer`; reduced motion is the 80 ms opacity change.
+No new motion tokens. Cards keep ADR-086's `build.each` cascade; the start panel slides in from the start edge by `--motion-rise-card` over `drawer`; reduced motion is the 80 ms opacity change with no travel.
 
 ## Consequences
 
-- Build shows four zones again at 1440: sidebar 248, panel 280, inspector 360, leaving about 550 px for the canvas. Cards shrink to the reference's compact size (`--size-node`) so a typical agent fits; the minimap and fit cover the rest. At 1280 the start panel starts closed.
+- Build shows four zones again at 1440: sidebar 248, panel 272, inspector 320, leaving about 600 px for the canvas. Cards shrink to the compact size so a typical agent fits at about 65 %; the minimap and fit cover the rest. At 1280 the start panel starts closed, and with it open the canvas tabs show icons only.
 - The Test page stays for a full-screen test; Build's dock uses the same hook, so the two cannot drift.
 - The sidebar's agent groups go; Build and Test are reached from the agent list, the breadcrumb and the Test button.
 - Screenshot baselines for every screen change (sidebar on all of them).
