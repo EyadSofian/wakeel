@@ -41,3 +41,7 @@ All 19 checks pass on the re-shot images (`empty-dark-1440` shows only the expla
 ## Motion
 
 `motion-models.spec.ts` recorded the provider key dialog, which no longer exists, so it is removed with the dialog. The screen has no new animated interaction: the pickers are native selects and the table has no transitions.
+
+## Pass 3 (after merging main with the simplified Studio, #242)
+
+Main's new labelled sidebar (ADR-086) changed every shot of these screens. Re-shot `settings-models` and `agent-create-models-down` on top of it. `default-light-1440` and `rtl-light-1280` keep the same layout; in RTL the sidebar mirrors to the right and the table columns mirror. All 19 checks still pass. The `agent-build*` shots pass unchanged against main's baselines after the Inspector change, because the mock's models are all available and in plan, so the select shows no reason.
