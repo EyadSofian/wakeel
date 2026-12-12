@@ -1,6 +1,6 @@
 # ADR-087 — Enterprise knowledge layer
 
-Status: proposed · Date: 2026-12-12 · Amends ADR-007 §5, ADR-043 · Supersedes ADR-059 (PR #147) · Build-plan rows: 8.13–8.20
+Status: accepted (Eyad, 2026-12-12: "موافق على الـ ADRs التلاتة، كمّل") · Date: 2026-12-12 · Amends ADR-007 §5, ADR-043 · Supersedes ADR-059 (PR #147) · Build-plan rows: 8.13–8.20
 
 ## Context
 
@@ -231,9 +231,15 @@ Build-plan rows, in this order:
 - **8.19** — per-workspace ingest concurrency and the provider token bucket;
 - **8.20** — SharePoint, Google Drive, Confluence and Notion sources.
 
-## Questions for Eyad
+## Answers (Eyad, 2026-12-12)
 
-1. **Access groups:** the platform hides any document that has access groups until the Bridge sends
-   the user's groups. Is that the right default (recommended), or should groups be ignored until then?
-2. **Contextual headers:** opt-in per KB (recommended), or on for every KB under 100,000 chunks?
-3. **First connector:** SharePoint (recommended for enterprise in the Gulf and Egypt) or Google Drive?
+All three recommendations were accepted:
+
+1. **Access groups:** a document with access groups is hidden from every search until the Bridge
+   sends the user's verified groups. Built in 8.16; the Bridge side is 8.21.
+2. **Contextual headers (AI-written chunk summaries):** opt-in per knowledge base
+   (`KbSettings.contextualHeaders`, default false).
+3. **First connector:** SharePoint (Microsoft Graph), then Google Drive, Confluence and Notion.
+
+Build order after 8.13–8.17: 8.19 per-workspace ingest concurrency, 8.18 contextual headers,
+8.21 Bridge user groups, 8.20 SharePoint, then 8.22 Studio fields for tags and access groups.
