@@ -42,14 +42,37 @@
 
 All 19 pass on the re-shot set.
 
+## Pass 3: peer review (2026-12-13)
+
+A teammate session reviewed the `overview` baseline: five stat cards and then an empty page, which is not a dashboard.
+
+**Fix:** Overview is now an operator dashboard built only from data the platform can count without reading customer content.
+
+- **The API:** a new `GET /v1/admin/overview/activity`.
+  - It reads the platform tables `users` and `workspaces`: sign-ups and new workspaces per day for 14 days, and workspaces per plan.
+  - It is behind `overview.read`, like the other overview read, and is not written to the audit log.
+  - API tests: a customer gets 403, a reader gets 200 with `no-store`, today's new sign-up and workspace show up in the counts, the response carries only counts and plan keys, and the read writes no audit entry. `apps/api` admin suite: 23 of 23.
+- **The page:**
+  - a sign-ups chart (last 7 days, with the week's sign-up and workspace totals);
+  - "Workspaces by plan" bars (shares with no warning colour, a new `status={false}` on `ProgressRow`);
+  - the latest five administrative actions, shown only for a role with `audit.read`, linking to the audit log.
+- **States:** the empty state says "No sign-ups in the last 7 days". When the platform counts fail, the page shows one error, not three.
+- **Arabic:** all strings are in the catalogue (the catalogue test passes).
+
+**Left out, on purpose:**
+- *Trials ending soon.* `trials` is a tenant table under RLS, so the platform handle cannot list it across workspaces. It needs a security definer lookup (the ADR-015 pattern) with its own migration and review. This also means the existing "Trials running" figure and the Workspaces list's trial column, which read `trials` through the platform handle, probably always show 0 or empty in production. That was already true before this work, and I've proposed it as a follow-up.
+- *An open problem list* (failed ingestion or payments). Failed ingestion is tenant data, and there are no payments yet.
+
+**Evidence:** `p27-4/overview-before-review-light-1440.png` against `overview-after-review-light-1440.png` and `overview-after-review-ar-dark-1440.png`. Back Office shots: 112 of 112.
+
 ## Seven gates
 
 | Gate | Score | Evidence |
 |---|---|---|
-| Enterprise quality | 9 | 112 of 112 shots pass, across light, dark, Arabic, empty, loading and error. |
+| Enterprise quality | 9 | 112 of 112 shots pass, across light, dark, Arabic, empty, loading and error. After the peer review, Overview is a working dashboard (chart, plan shares, latest actions), not a row of numbers. |
 | Best practices | 9 | The permission gate is unchanged: nothing renders before `/v1/admin/me` answers, and every screen's data is re-checked on the server. Rows are links with `aria-current`. Disabled modules stay visible, as the original design required. |
 | Performance | not measured | No profiling was run. The app's own CSS is now 15 lines, down from 152. |
-| Security | 9 | The new data is the operator's name and email, from the session the app already fetched. No other new data is read. No inline styles remain. Light is pinned by default, like the Studio. |
+| Security | 9 | The new route reads platform tables only, behind `overview.read`, with no names or ids from inside a workspace; a test asserts the response's keys. The new data is the operator's name and email, from the session the app already fetched. No other new data is read. No inline styles remain. Light is pinned by default, like the Studio. |
 | DRY | 9 | The frame, header, cards, `StatCard`, empty, error and loading states, and the theme hook are all shared with the Studio. `bo-shell`, `bo-sidebar`, `bo-nav`, `bo-tile` and the rest are deleted. |
 | Clean code | 9 | The catalogue test passes (en and ar keys match, with matching placeholders). The Back Office has 330 tests, all passing. |
 | Shared components and design | 9 | The app draws nothing of its own: `styles.css` only imports the shared layers. |
