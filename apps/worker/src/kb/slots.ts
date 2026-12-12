@@ -9,6 +9,17 @@ import type { Redis } from "ioredis";
 /** Stages one workspace may run at once: four saturate a 1 M tokens-per-minute embedding quota. */
 export const INGEST_SLOTS = 4;
 
+/**
+ * Stages that do not call a model (fetch, parse, normalise, chunk, index) share a wider pool. They
+ * were behind the same four slots as embedding, so a 150-page site queued its fast stages behind
+ * the slow one and took minutes. Twelve keeps one tenant from filling the worker (fairness) without
+ * idling it.
+ */
+export const INGEST_WORK_SLOTS = 12;
+
+/** The ingest stages that spend the provider's tokens-per-minute quota, and so take a model slot. */
+export const MODEL_STAGES: ReadonlySet<string> = new Set(["embed"]);
+
 /** Longer than any stage takes; only a crashed worker's slot waits this long to free itself. */
 export const INGEST_SLOT_TTL_MS = 15 * 60_000;
 
@@ -24,12 +35,14 @@ export interface Slot {
   holder: string;
 }
 
-export function workspaceSlots(store: SlotStore, options: { limit: number; ttlMs: number }) {
+export function workspaceSlots(store: SlotStore, options: { limit: number; ttlMs: number; pool?: string }) {
+  // The model pool keeps the original key names, so leases held across a deploy stay valid.
+  const prefix = options.pool ? `kb-ingest:${options.pool}-slot` : "kb-ingest:slot";
   return {
     /** A free slot for `holder`, or undefined when the workspace already runs `limit` stages. */
     async acquire(workspaceId: string, holder: string): Promise<Slot | undefined> {
       for (let i = 0; i < options.limit; i++) {
-        const key = `kb-ingest:slot:${workspaceId}:${i}`;
+        const key = `${prefix}:${workspaceId}:${i}`;
         if (await store.claim(key, holder, options.ttlMs)) return { key, holder };
       }
       return undefined;

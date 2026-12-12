@@ -12,7 +12,8 @@
     "shots": "node scripts/review.ts shots",
     "motion": "node scripts/review.ts motion",
     "perf": "playwright test --project=perf",
-    "e2e": "playwright test -c playwright.e2e.config.ts"
+    "e2e": "playwright test -c playwright.e2e.config.ts",
+    "stream": "playwright test --project=stream"
   },
   "dependencies": {
     "@phosphor-icons/react": "2.1.10",

@@ -36,6 +36,8 @@ export default defineConfig({
     // Canvas performance budget (design system §5.1), `pnpm studio:perf`. Device scale 1: a
     // mid-range laptop, not a retina review shot.
     { name: "perf", testMatch: /perf\.spec\.ts/, use: { deviceScaleFactor: 1 } },
+    // Streamed reply smoothness (ADR-091), `pnpm studio:stream`: what the test chat shows per frame.
+    { name: "stream", testMatch: /stream-timing\.spec\.ts/, use: { deviceScaleFactor: 1 } },
   ],
   webServer: {
     command: "pnpm exec vite build && pnpm exec vite preview",

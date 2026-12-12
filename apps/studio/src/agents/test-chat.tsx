@@ -6,6 +6,7 @@ import {
   HandoffBanner,
   MessageBubble,
   partialPayload,
+  renderKey,
   requestFailed,
   startTurn,
   type Transcript,
@@ -182,7 +183,7 @@ export function useTestChat(workspaceId: string, botId: string) {
 
   const items = useMemo<TranscriptItem[]>(() => {
     const out: TranscriptItem[] = transcript.items.map((entry) => ({
-      key: entry.key,
+      key: renderKey(entry),
       side:
         entry.kind === "partial"
           ? "bot"
@@ -220,6 +221,7 @@ export function useTestChat(workspaceId: string, botId: string) {
               citations={[]}
               onAction={() => undefined}
               disabled
+              streaming
             />
           </BotLine>
         ) : entry.kind === "error" || entry.kind === "problem" ? (

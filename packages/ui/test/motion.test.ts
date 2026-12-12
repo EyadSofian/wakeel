@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { duration, ease, exitDuration, MAX_BOUNCE, motionTokens, spring, stagger } from "../src/motion";
+import { duration, ease, exitDuration, MAX_BOUNCE, motionTokens, spring, stagger, stream } from "../src/motion";
 
 describe("motion tokens match design system §2.6", () => {
   test("durations in seconds", () => {
@@ -19,6 +19,10 @@ describe("motion tokens match design system §2.6", () => {
   test("ease and stagger", () => {
     expect(ease.out).toEqual([0.2, 0, 0, 1]);
     expect(stagger.list).toEqual({ each: 0.024, maxItems: 8 });
+  });
+
+  test("streamed text trails what arrived by at most the slower duration (ADR-091)", () => {
+    expect(stream).toEqual({ maxLag: 0.24, wordMax: 24 });
   });
 
   test("exit is 0.75× the enter duration", () => {

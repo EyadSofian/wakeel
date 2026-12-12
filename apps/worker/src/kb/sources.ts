@@ -186,20 +186,31 @@ export async function syncSource(deps: SyncDeps, workspaceId: string, sourceId: 
       case "sitemap":
       case "crawl": {
         const p = new Politeness(deps.get(workspaceId), deps.clock, deps.minIntervalMs);
+        // Each page is stored and queued for reading the moment it is found, so reading runs
+        // alongside the walk and the source's page count climbs on screen from the first page.
+        const stored = new Set<string>();
+        const onPage = async (page: { url: string }) => {
+          if (stored.has(page.url)) return;
+          stored.add(page.url);
+          await store([page.url]);
+        };
         const found =
           config.kind === "sitemap"
-            ? await fromSitemap(p, {
-                sitemapUrl: config.url,
-                maxPages: config.maxPages,
-                maxSitemaps: 50,
-                sameOriginOnly: true,
-              })
-            : await crawl(p, {
-                start: config.url,
-                maxDepth: config.maxDepth,
-                maxPages: config.maxPages,
-                sameOriginOnly: config.sameOriginOnly,
-              });
+            ? await fromSitemap(
+                p,
+                { sitemapUrl: config.url, maxPages: config.maxPages, maxSitemaps: 50, sameOriginOnly: true },
+                onPage,
+              )
+            : await crawl(
+                p,
+                {
+                  start: config.url,
+                  maxDepth: config.maxDepth,
+                  maxPages: config.maxPages,
+                  sameOriginOnly: config.sameOriginOnly,
+                },
+                onPage,
+              );
         // Nothing found because the site is down or blocks us is a failure, not "every page was
         // removed": deleting the whole knowledge base on an outage would be the worst outcome.
         if (found.pages.length === 0) {
@@ -207,7 +218,8 @@ export async function syncSource(deps: SyncDeps, workspaceId: string, sourceId: 
           throw new AppError("source_fetch_failed", { url: config.url, message: `no pages found (${reason})` });
         }
         const urls = found.pages.map((x) => x.url);
-        const documents = await store(urls);
+        // Every page was stored as it was found; this only catches one the callback did not see.
+        const documents = stored.size + (await store(urls.filter((u) => !stored.has(u))));
         const keep = new Set(urls);
         const removed = await deps.db.withWorkspace(workspaceId, async (tx) => {
           let n = 0;

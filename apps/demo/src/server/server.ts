@@ -216,6 +216,8 @@ async function onMessage(deps: DemoDeps, req: IncomingMessage, res: ServerRespon
   res.writeHead(200, {
     ...SECURITY_HEADERS,
     "content-type": "text/event-stream; charset=utf-8",
+    // ADR-091: no proxy on the way may compress or hold back the stream.
+    "cache-control": "no-store, no-transform",
     "x-accel-buffering": "no",
   });
   const stream = Readable.fromWeb(upstream.body as never);
@@ -240,9 +242,12 @@ async function onMessage(deps: DemoDeps, req: IncomingMessage, res: ServerRespon
     }
   };
   let buffer = "";
+  // A multi-byte character (every Arabic letter) can be split across two reads; decoding each read
+  // on its own would turn both halves into replacement characters.
+  const decoder = new TextDecoder("utf-8");
   try {
     for await (const chunk of stream) {
-      buffer += Buffer.isBuffer(chunk) ? chunk.toString("utf8") : String(chunk);
+      buffer += typeof chunk === "string" ? chunk : decoder.decode(chunk as Uint8Array, { stream: true });
       let end = buffer.indexOf("\n\n");
       while (end !== -1) {
         const frame = buffer.slice(0, end + 2);
