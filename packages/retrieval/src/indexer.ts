@@ -15,6 +15,8 @@ export interface IndexRow {
   embedding: number[];
   tokenCount: number;
   meta: { kind: Chunk["kind"] };
+  /** ADR-087 §1: the model-written context sentence, or null when the KB does not use them. */
+  context: string | null;
 }
 
 /** The title and heading path are searchable too: a question naming the course or section should find its chunks. */
@@ -29,5 +31,6 @@ export function toIndexRows(chunks: Chunk[], embeddings: number[][], document: {
     embedding: embeddings[i] as number[],
     tokenCount: c.tokenCount,
     meta: { kind: c.kind },
+    context: c.context?.trim() || null,
   }));
 }

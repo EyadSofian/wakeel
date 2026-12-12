@@ -326,7 +326,8 @@ export async function knowledgeRoutes(
     scoped(r, reply, false, async (tx, p) => {
       const { b, doc } = await document(tx, p);
       const q = pagination(r, ChunkId);
-      const result = await tx.execute(sql`select id, ordinal, text, heading_path as "headingPath" from kb_chunks
+      const result =
+        await tx.execute(sql`select id, ordinal, text, heading_path as "headingPath", context from kb_chunks
       where document_id=${doc.id} and kb_id=${b.id} and index_version=${b.indexVersion}
       and (${q.cursor}='' or (ordinal,id) > (select ordinal,id from kb_chunks where id=${q.cursor} and document_id=${doc.id} and kb_id=${b.id} and index_version=${b.indexVersion}))
       order by ordinal,id limit ${q.limit + 1}`);

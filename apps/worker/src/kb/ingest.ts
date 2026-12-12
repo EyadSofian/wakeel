@@ -11,6 +11,7 @@ import {
   getKnowledgeBase,
   getSource,
   getStages,
+  getWorkspace,
   type IngestionStage,
   type KbDocument,
   type KbSettings,
@@ -26,6 +27,8 @@ import {
   type Chunk,
   chunkMarkdown,
   chunkOptionsFor,
+  cleanContext,
+  contextRequest,
   type EmbedBatch,
   embedAll,
   embeddingInput,
@@ -70,6 +73,15 @@ export interface IngestDeps {
   ocr(ctx: { workspaceId: string; botId: string; settings: KbSettings }): Promise<OcrPort | undefined>;
   /** Embeds with the KB's model under the workspace's key; usage is recorded by the model layer. */
   embed(ctx: { workspaceId: string; botId: string; model: string }): EmbedBatch;
+  /**
+   * ADR-087 §1: writes one chunk's contextual header with `model`, for knowledge bases that opt in.
+   * Usage is recorded by the model layer as ingestion, never as a conversation.
+   */
+  contextualize?(ctx: {
+    workspaceId: string;
+    botId: string;
+    model: string;
+  }): (request: { system: string; messages: { role: "user"; content: string }[] }) => Promise<string>;
   /** Remote sources (url, sitemap, crawl); fetched through egress. */
   fetchRemote?(ctx: { workspaceId: string; url: string }): Promise<FetchedContent>;
   enqueue(job: IngestJob): Promise<void>;
@@ -214,7 +226,8 @@ export async function runStage(deps: IngestDeps, job: IngestJob): Promise<"done"
         const h = hash as string;
         const chunks = await getJson<Chunk[]>(deps.objectStore, artifactKey(ws, doc, h, "chunks.json"));
         const embed = deps.embed({ workspaceId: ws, botId: kb.botId, model: kb.embeddingModel });
-        const inputs = chunks.map((c) => embeddingInput(c, doc.title));
+        const contexts = await chunkContexts(chunks, h);
+        const inputs = chunks.map((c, i) => embeddingInput({ ...c, context: contexts?.[i] }, doc.title));
         assertEmbeddable(inputs, tokenCounter(kb.embeddingModel));
         const vectors = await embedAll(embed, inputs);
         await putJson(deps.objectStore, artifactKey(ws, doc, h, `v${kb.indexVersion}.vectors.json`), vectors);
@@ -228,7 +241,14 @@ export async function runStage(deps: IngestDeps, job: IngestJob): Promise<"done"
           deps.objectStore,
           artifactKey(ws, doc, h, `v${kb.indexVersion}.vectors.json`),
         );
-        const rows = toIndexRows(chunks, vectors, { title: doc.title });
+        const contexts = (kb.settings as KbSettings).contextualHeaders
+          ? await getJson<string[]>(deps.objectStore, artifactKey(ws, doc, h, `v${kb.indexVersion}.contexts.json`))
+          : undefined;
+        const rows = toIndexRows(
+          chunks.map((c, i) => ({ ...c, context: contexts?.[i] })),
+          vectors,
+          { title: doc.title },
+        );
         // One transaction: the chunks, the stage record and the ready status change together.
         await deps.db.withWorkspace(ws, async (tx) => {
           await replaceChunks(tx, { kbId: doc.kbId, documentId, indexVersion: kb.indexVersion, rows });
@@ -248,6 +268,29 @@ export async function runStage(deps: IngestDeps, job: IngestJob): Promise<"done"
         return "done";
       }
     }
+  }
+
+  /**
+   * ADR-087 §1: the chunks' contextual headers when the KB opts in, else undefined. They are stored
+   * next to the vectors, so a retried embed stage does not pay for them twice. No model, no headers,
+   * no index: the stage fails with model_not_configured rather than indexing chunks without them.
+   */
+  async function chunkContexts(chunks: Chunk[], h: string): Promise<string[] | undefined> {
+    const settings = kb.settings as KbSettings;
+    if (!settings.contextualHeaders) return undefined;
+    const key = artifactKey(ws, doc, h, `v${kb.indexVersion}.contexts.json`);
+    if (await deps.objectStore.head(key)) return getJson<string[]>(deps.objectStore, key);
+    const model =
+      settings.contextModel ?? (await deps.db.withWorkspace(ws, (tx) => getWorkspace(tx))).settings.utilityModel;
+    if (!model || !deps.contextualize) throw new AppError("model_not_configured");
+    const write = deps.contextualize({ workspaceId: ws, botId: kb.botId, model });
+    const markdown = dec.decode(await deps.objectStore.get(artifactKey(ws, doc, h, "md")));
+    const out: string[] = [];
+    // Sequential on purpose: the document prefix is identical for every chunk, so each call after
+    // the first reads it from the provider's prompt cache; the workspace's ingest slots cap the rest.
+    for (const c of chunks) out.push(cleanContext(await write(contextRequest({ title: doc.title, markdown }, c))));
+    await putJson(deps.objectStore, key, out);
+    return out;
   }
 
   async function fetchContent(): Promise<FetchedContent> {

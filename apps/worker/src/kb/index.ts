@@ -62,6 +62,37 @@ const SLOT_RETRY_JITTER_MS = 2_000;
  * Runs one ingestion stage. With `slots`, a workspace runs at most its limit of stages at once
  * (ADR-087 §7); a stage that finds none free goes back to the delayed set without using an attempt.
  */
+/**
+ * The contextual-header call (ADR-087 §1): the KB's context model, no reasoning, the document and
+ * chunk as data. `purpose: "kb_context"` keeps it out of conversation counts and bills it as ingestion.
+ */
+export function ingestContextualizer(llm: {
+  stream(request: {
+    model: string;
+    system: string;
+    messages: { role: "user"; content: string }[];
+    reasoning?: "none" | "low" | "medium" | "high";
+    purpose: string;
+    context: { workspaceId: string; mode: "live"; botId: string };
+  }): { textStream: AsyncIterable<string>; result: Promise<{ text: string }> };
+}): NonNullable<IngestDeps["contextualize"]> {
+  return ({ workspaceId, botId, model }) =>
+    async (request) => {
+      const handle = llm.stream({
+        model: modelId(model),
+        ...request,
+        reasoning: "none",
+        purpose: "kb_context",
+        context: { workspaceId, mode: "live", botId },
+      });
+      // Streaming clients settle `result` only once the stream has been read.
+      for await (const _chunk of handle.textStream) {
+        // The whole text is in `result`.
+      }
+      return (await handle.result).text;
+    };
+}
+
 export function ingestProcessor(
   deps: IngestDeps,
   options: {

@@ -30,6 +30,10 @@ export const KbSettings = z.object({
   ocrModel: ModelRef.optional(),
   maxOcrPages: z.number().int().min(1).max(500).optional(),
   minScore: z.number().finite().optional(),
+  /** ADR-087 §1: a model-written header per chunk (opt-in, Eyad 2026-12-12). */
+  contextualHeaders: z.boolean().optional(),
+  /** The model that writes the headers; the workspace's utility model when unset. */
+  contextModel: ModelRef.optional(),
 });
 export type KbSettings = z.infer<typeof KbSettings>;
 

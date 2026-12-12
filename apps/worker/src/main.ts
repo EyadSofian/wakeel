@@ -34,6 +34,7 @@ import {
   enqueueDueSyncs,
   INGEST_SLOT_TTL_MS,
   INGEST_SLOTS,
+  ingestContextualizer,
   ingestEmbedder,
   ingestEnqueuer,
   ingestProcessor,
@@ -245,6 +246,7 @@ if (config) {
             );
           },
           embed: ingestEmbedder(llm),
+          contextualize: ingestContextualizer(llm),
           // URL, sitemap and crawl pages are fetched through egress (ADR-020), never directly.
           fetchRemote: async ({ workspaceId, url }) => {
             const res = await egressFor(workspaceId)(url, { "user-agent": CRAWLER_USER_AGENT });

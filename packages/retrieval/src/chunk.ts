@@ -12,6 +12,8 @@ export interface Chunk {
   tokenCount: number;
   /** "table" chunks hold one table (or a run of its rows); "text" chunks hold prose and lists. */
   kind: "text" | "table";
+  /** ADR-087 §1: a model-written sentence placing the chunk in its document, when the KB opts in. */
+  context?: string;
 }
 
 export interface ChunkOptions {
@@ -49,13 +51,17 @@ const countWords = (s: string) => s.split(/\s+/u).filter(Boolean).length;
 
 /**
  * The string sent to the embedding model and the lexical index for a chunk (ADR-087 §1):
- * `title › heading path`, a newline, then the text. The title is what tells ten courses' "الأسعار"
+ * `title › heading path`, a newline, the chunk's context sentence when the KB has one, then the text. The title is what tells ten courses' "الأسعار"
  * chunks apart; it is skipped when blank or already the first heading.
  */
-export function embeddingInput(chunk: Pick<Chunk, "headingPath" | "text">, title = ""): string {
+export function embeddingInput(
+  chunk: Pick<Chunk, "headingPath" | "text"> & { context?: string | null },
+  title = "",
+): string {
   const name = title.trim();
   const path = name && chunk.headingPath[0]?.trim() !== name ? [name, ...chunk.headingPath] : chunk.headingPath;
-  return path.length > 0 ? `${path.join(" › ")}\n${chunk.text}` : chunk.text;
+  const lines = [path.join(" › "), chunk.context?.trim() ?? "", chunk.text].filter(Boolean);
+  return lines.join("\n");
 }
 
 interface Block {
