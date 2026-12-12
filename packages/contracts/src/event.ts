@@ -16,6 +16,12 @@ export const UserData = z.object({
   locale: Locale.optional(),
   /** Free-form attributes, readable as `user.attributes.*`. Max 16 KB serialised. */
   attributes: z.record(z.string().max(64), Json).optional(),
+  /**
+   * ADR-087 §4: the groups this user belongs to in the tenant's system. Knowledge documents with
+   * access groups are searched only for users holding one of them. Replaces the stored list when
+   * present; `[]` clears it. Not readable by the bot.
+   */
+  groups: z.array(z.string().trim().min(1).max(100)).max(50).optional(),
 });
 export type UserData = z.infer<typeof UserData>;
 

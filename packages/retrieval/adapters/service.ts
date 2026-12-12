@@ -7,6 +7,7 @@ import {
   SearchRequest,
 } from "@wakeel/contracts";
 import {
+  conversationAccessGroups,
   type Database,
   getWorkspace,
   insertUsageEvent,
@@ -72,6 +73,13 @@ export function turnKnowledge(
           // reranker (every new one) searches with the fused hybrid order instead of failing every
           // search with model_not_configured (found live, 2026-12-11).
           const rerankModel = settings.settings.rerankModel;
+          // ADR-087 §4: the conversation's verified groups decide which grouped documents it may
+          // see. They come from the Bridge-set end user, never from the request or the model.
+          const accessGroups = turn.conversationId
+            ? await deps.db.withWorkspace(turn.workspaceId, (tx) =>
+                conversationAccessGroups(tx, turn.conversationId as string),
+              )
+            : [];
           const search = createSearch({
             resolve: (ids) => deps.db.withWorkspace(turn.workspaceId, (tx) => resolveSearchBases(tx, turn.botId, ids)),
             embed: async (model, query) => {
@@ -86,9 +94,13 @@ export function turnKnowledge(
               return vector;
             },
             candidates: (input) =>
-              deps.db.withWorkspace(turn.workspaceId, (tx) => searchCandidates(tx, turn.botId, input)),
+              deps.db.withWorkspace(turn.workspaceId, (tx) =>
+                searchCandidates(tx, turn.botId, { ...input, accessGroups }),
+              ),
             neighbours: (refs) =>
-              deps.db.withWorkspace(turn.workspaceId, (tx) => searchNeighbours(tx, turn.botId, request.kbIds, refs)),
+              deps.db.withWorkspace(turn.workspaceId, (tx) =>
+                searchNeighbours(tx, turn.botId, request.kbIds, refs, accessGroups),
+              ),
             rerank: async (query, candidates) => {
               if (!rerankModel) {
                 rerankNotSet = true;
