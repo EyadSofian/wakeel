@@ -153,7 +153,10 @@ declare namespace Guest {
       readonly documentIds?: string[];
       readonly sourceIds?: string[];
       readonly languages?: string[];
+      readonly tags?: string[];
+      readonly updatedAfter?: string;
     };
+    readonly expand?: "none" | "neighbours";
   };
 
   /** Operators a column condition can use. */
