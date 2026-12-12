@@ -15,7 +15,8 @@ import { BOT, mockAgents, SHOTS_DIR, WS } from "./agents-fixtures";
  *
  * STREAM_FRAMES: the frames file. STREAM_LABEL: the result's name (before, after). STREAM_CPU: CPU
  * throttling (default 4, a mid-range laptop under load). STREAM_KEYS: comma-separated keys to run.
- * STREAM_VIDEO=1 records each run.
+ * STREAM_VIDEO=1 records each run at full size. STREAM_PAGE=test runs on the Test page, whose chat
+ * fills the screen (for recordings), instead of Build's test dock.
  */
 
 interface Replay {
@@ -31,7 +32,11 @@ const replays: Record<string, Replay> = FILE ? JSON.parse(readFileSync(FILE, "ut
 const keys = (process.env["STREAM_KEYS"]?.split(",") ?? Object.keys(replays)).filter((k) => replays[k]);
 const OUT = `${SHOTS_DIR}/stream-timing`;
 
-test.use({ viewport: { width: 1440, height: 900 }, ...(process.env["STREAM_VIDEO"] ? { video: "on" } : {}) });
+const VIEWPORT = { width: 1440, height: 900 };
+test.use({
+  viewport: VIEWPORT,
+  ...(process.env["STREAM_VIDEO"] ? { video: { mode: "on" as const, size: VIEWPORT } } : {}),
+});
 test.describe.configure({ mode: "serial" });
 
 /** One local server per run: the test chat's POST stream and its live run events, on one clock. */
@@ -97,9 +102,7 @@ for (const key of keys) {
         if (/\/agent\/test\/[^/]+\/events$/.test(url.pathname)) return route.continue({ url: `${origin}/events` });
         return route.fallback();
       });
-      // The reply's first two characters find its bubble, so the first visible character is timed.
-      const prefix = [...replay.text].slice(0, 2).join("");
-      await page.addInitScript((prefix: string) => {
+      await page.addInitScript(() => {
         const w = window as unknown as {
           __post?: number;
           __samples: [number, number][];
@@ -124,23 +127,23 @@ for (const key of keys) {
             w.__frames.push(t - last);
             const log = document.querySelector('[role="log"]');
             let length = 0;
-            if (log)
-              for (const el of Array.from(log.querySelectorAll(":scope > div")).reverse()) {
-                const text = el.textContent ?? "";
-                if (text.includes(prefix)) {
-                  length = text.length;
-                  break;
-                }
-              }
+            // The newest bot message: a line with the agent's tile and a text bubble (the typing
+            // indicator has the tile but no bubble). "…" is the empty bubble's placeholder.
+            const lines = log ? Array.from(log.querySelectorAll(":scope > div")) : [];
+            const bot = lines
+              .reverse()
+              .find((el) => el.querySelector(".wk-chat-avatar") && el.querySelector(".text-content"));
+            const text = (bot?.querySelector(".text-content")?.textContent ?? "").trim();
+            if (text !== "…") length = text.length;
             w.__samples.push([t - w.__post, length]);
           }
           last = t;
           requestAnimationFrame(tick);
         };
         requestAnimationFrame(tick);
-      }, prefix);
+      });
 
-      await page.goto(`/w/${WS}/b/${BOT}`);
+      await page.goto(`/w/${WS}/b/${BOT}${process.env["STREAM_PAGE"] === "test" ? "/test" : ""}`);
       await expect(page.getByRole("textbox", { name: "Message the agent" })).toBeVisible();
       const cdp = await page.context().newCDPSession(page);
       if (CPU > 1) await cdp.send("Emulation.setCPUThrottlingRate", { rate: CPU });
