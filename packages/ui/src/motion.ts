@@ -54,6 +54,25 @@ export const stagger = {
    * is a screen settling rather than an effect being performed.
    */
   form: { each: 0.11, maxItems: 8 },
+  /**
+   * ADR-086: the agent's cards arriving on Build, one after another, so the builder watches the
+   * agent assemble rather than a picture appearing. Slower than a list so each card is its own
+   * arrival; a dozen take under a second, and cards after the twelfth arrive with it.
+   */
+  build: { each: 0.07, maxItems: 12 },
+} as const;
+
+/**
+ * ADR-086 Build motion. `drawer` is the inspector sliding in from the end edge: it travels its own
+ * width, so it is slower than a panel and does not bounce. `screen` is how far a screen's content
+ * rises as it enters; `card` how far a card the Architect just added rises (ADR-082 `liquid.rise`).
+ * `settle` is the CSS curve for those rises: a small overshoot, the CSS stand-in for the
+ * expressive spring. Mirrored in tokens.css (a test checks).
+ */
+export const build = {
+  drawer: { type: "spring", visualDuration: 0.28, bounce: 0 },
+  screen: { rise: 10 },
+  settle: [0.34, 1.3, 0.64, 1] as CubicBezier,
 } as const;
 
 /**

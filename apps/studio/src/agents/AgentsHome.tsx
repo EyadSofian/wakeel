@@ -13,8 +13,8 @@ import {
 } from "@phosphor-icons/react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import type { AgentActivity, AuditEntryResponse } from "@wakeel/contracts";
-import { Badge, buttonClasses, EmptyState, Skeleton, Table, Td, THead, Th, Tr } from "@wakeel/ui";
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { Badge, buttonClasses, EmptyState, Skeleton, stagger, Table, Td, THead, Th, Tr } from "@wakeel/ui";
+import { type CSSProperties, useMemo, useState, useSyncExternalStore } from "react";
 import { ApiError } from "../api/client";
 import { useMembers, useWorkspace } from "../api/queries";
 import { AppShell } from "../shell/AppShell";
@@ -105,16 +105,19 @@ function AgentCard({
   agent,
   workspaceId,
   activity,
+  order,
 }: {
   agent: AgentListItem;
   workspaceId: string;
   activity: AgentActivity | undefined;
+  /** Place in the cards' arrival (ADR-086); the stylesheet turns it into a delay. */
+  order: number;
 }) {
   const navigate = useNavigate();
   const data = activityFor(activity, agent.botId);
   const params = { workspaceId, botId: agent.botId };
   return (
-    <article className="wk-agent-card group">
+    <article className="wk-agent-card wk-build-in group" style={{ "--wk-order": order } as CSSProperties}>
       <div className="flex items-start gap-5">
         <Link to="/w/$workspaceId/b/$botId" params={params} className="flex min-w-0 flex-1 items-start gap-5">
           <AgentAvatar appearance={agent.appearance} botId={agent.botId} />
@@ -297,7 +300,7 @@ export function AgentsHome({ workspaceId }: { workspaceId: string }) {
   const name = workspace.data?.name ?? "";
 
   return (
-    <AppShell title={<span className="text-primary">Home</span>} workspaceId={workspaceId} active="Home">
+    <AppShell title={<span className="text-primary">Agents</span>} workspaceId={workspaceId} active="Agents">
       <div className="wk-section-enter flex min-h-full flex-col gap-9 px-10 pb-11 pt-9">
         <header className="flex flex-wrap items-center gap-7">
           {loading ? (
@@ -392,8 +395,14 @@ export function AgentsHome({ workspaceId }: { workspaceId: string }) {
               <div className="wk-agent-grid">
                 {loading
                   ? [0, 1].map((i) => <CardSkeleton key={i} />)
-                  : list.map((a) => (
-                      <AgentCard key={a.botId} agent={a} workspaceId={workspaceId} activity={activity.data} />
+                  : list.map((a, i) => (
+                      <AgentCard
+                        key={a.botId}
+                        agent={a}
+                        workspaceId={workspaceId}
+                        activity={activity.data}
+                        order={Math.min(i, stagger.build.maxItems - 1)}
+                      />
                     ))}
               </div>
             ) : (
