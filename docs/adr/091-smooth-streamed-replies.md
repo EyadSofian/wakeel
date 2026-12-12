@@ -59,13 +59,22 @@ A delta that carries only the new characters would cut bytes further. It would c
 
 ## Consequences
 
-- Measured after the change (same streams, same machine, 4× CPU throttling): see `docs/perf/p26-1-streaming.md`. In short:
-  - the largest pause between visible changes falls from 250–333 ms to the length of a long word;
-  - the most characters added in one frame falls from 43–106 to a word;
-  - the agent path sends about one frame per 50 ms instead of one per token.
+- Measured after the change (same streams, same machine, CPU slowed 4×). Full tables in `docs/perf/p26-1-streaming.md`.
+  - **Largest jump** (most characters added in one frame): from 36–106 to 8–18.
+  - **Largest pause between visible changes:**
+    - English: from 183–250 ms to 50 ms.
+    - Arabic: from 250–333 ms to 150–200 ms. What remains is the model stream's own stalls longer than the lag.
+  - **The agent path:**
+    - one frame per 50 ms instead of one per token;
+    - 74 KB instead of 246 KB for a 700-character reply;
+    - 609 KB instead of 2.6 MB for 2,800 characters.
+  - **First visible character:**
+    - English: unchanged (14–24 ms).
+    - Arabic: its first whole word, 64–114 ms after the first delta.
 - The visible text trails the stream by about 240 ms by design, and a held-back Arabic word by up to two deltas. The final text shows within 240 ms of the stream's end. That trade buys a flow without stops: a person cannot see that text is a quarter second behind the model, but sees every stop.
 - More Redis publishes per second on the Autonomous Node path: 20/s per message being written, instead of 4/s.
-- More SSE bytes for long Autonomous Node replies. Bounded by the growing window: at most about 64 KB/s per message for 8,000+ characters of Arabic.
+- More SSE bytes for Autonomous Node replies: 609 KB instead of 182 KB for 2,800 characters. The growing window bounds this to about 64 KB/s per message for 8,000+ characters of Arabic.
 - `message.delta`'s contract is unchanged. Webhooks still never see deltas.
 - `pnpm stream:timing` (worker and Redis hops) and `pnpm studio:stream` (what the test chat shows per frame) measure this again after any change to the path.
 - Not measured: Railway's edge proxy in production, and real provider streams. The model stream is a seeded replica of provider pacing (steady, and with network stalls). A production capture would confirm both.
+- Open: on the demo page a long answer becomes a panel of sections once its second labelled line arrives (ADR-061). Mid-stream that changes the layout under the reader. It predates this ADR; when the panel should form while streaming is Eyad's call.
