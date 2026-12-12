@@ -32,7 +32,7 @@ export interface Discovered {
 
 export interface Skipped {
   url: string;
-  reason: "robots" | "off_origin" | "limit" | "http_error" | "fetch_failed";
+  reason: "robots" | "off_origin" | "limit" | "http_error" | "fetch_failed" | "too_large" | "unsupported_type";
 }
 
 export interface DiscoveryResult {

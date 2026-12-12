@@ -35,6 +35,8 @@ export const endUsers = pgTable("end_users", {
   externalId: text("external_id").notNull(),
   attributes: jsonb("attributes").notNull().default(sql`'{}'::jsonb`),
   vars: jsonb("vars").notNull().default(sql`'{}'::jsonb`),
+  /** ADR-087 §4: set only by the Bridge; matched against kb_documents.access_groups. */
+  accessGroups: text("access_groups").array().notNull().default(sql`'{}'`),
   createdAt: at("created_at").notNull().defaultNow(),
   updatedAt: at("updated_at").notNull().defaultNow(),
 });

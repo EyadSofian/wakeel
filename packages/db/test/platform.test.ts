@@ -274,7 +274,8 @@ describe("lookups (ADR-015)", () => {
        from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'lookup' order by 1`,
     );
     // Each new lookup is added here on purpose, and reviewed (ADR-015). 0006 adds the turn worker's
-    // three; 0009 adds the webhook janitor's (ADR-028); 0017 the knowledge base re-sync's (ADR-042).
+    // three; 0009 adds the webhook janitor's (ADR-028); 0017 the knowledge base re-sync's (ADR-042);
+    // 0032 its successor with SharePoint sources (ADR-087 §6), as the migrator cannot replace the old one.
     expect(rows.map((r) => r.proname)).toEqual([
       "api_key_by_prefix",
       "conversation_workspace",
@@ -282,6 +283,7 @@ describe("lookups (ADR-015)", () => {
       "conversations_to_wake",
       "invitation_by_token_hash",
       "kb_sources_due",
+      "kb_sources_due_v2",
       "user_workspace_ids",
       "webhook_streams_due",
     ]);
@@ -306,7 +308,8 @@ describe("lookups (ADR-015)", () => {
       "trace_maintenance.drop_empty_trace_partition()",
     ]);
     expect(rows.filter((row) => maintenance.has(row.fn))).toHaveLength(2);
-    expect(rows.filter((row) => !maintenance.has(row.fn))).toHaveLength(8);
+    // Nine lookups since 0032 added kb_sources_due_v2 (ADR-087 §6).
+    expect(rows.filter((row) => !maintenance.has(row.fn))).toHaveLength(9);
     for (const r of rows) {
       const ddl = maintenance.has(r.fn);
       expect(r, r.fn).toMatchObject({ owner: ddl ? "app_migrator" : "app_lookup", public_exec: false, rw_exec: true });

@@ -463,6 +463,28 @@ export const KbSourceConfig = z.discriminatedUnion("kind", [
     maxPages: z.int().min(1).max(1_000).default(100),
     sameOriginOnly: z.boolean().default(true),
   }),
+  /**
+   * ADR-087 §6: a SharePoint document library through Microsoft Graph, app-only. The customer's
+   * Entra app has `Sites.Read.All` or `Sites.Selected`; its client secret is a workspace secret,
+   * named here, never stored in the source.
+   */
+  z.strictObject({
+    kind: z.literal("sharepoint"),
+    siteUrl: httpUrl.refine(
+      (u) => /^https:\/\/[a-z0-9-]+\.sharepoint\.com(\/|$)/i.test(u),
+      "Use your SharePoint site address, https://….sharepoint.com/sites/…",
+    ),
+    library: z.string().trim().min(1).max(200).default("Documents"),
+    /** A folder inside the library; the whole library when unset. */
+    folder: z.string().trim().max(400).optional(),
+    tenantId: z.guid("Enter the directory (tenant) ID from Entra"),
+    clientId: z.guid("Enter the application (client) ID from Entra"),
+    /** The name of the workspace secret that holds the app's client secret. */
+    clientSecret: SecretName,
+    /** Map SharePoint permissions to access groups (ADR-087 §4); files shared only with people are hidden. */
+    syncPermissions: z.boolean().default(false),
+    maxFiles: z.int().min(1).max(50_000).default(5_000),
+  }),
 ]);
 export type KbSourceConfig = z.infer<typeof KbSourceConfig>;
 

@@ -3,6 +3,7 @@ import { emptyState, newId } from "@wakeel/contracts";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, inject, test } from "vitest";
 import {
+  conversationAccessGroups,
   createBot,
   createDatabase,
   createWorkspace,
@@ -147,5 +148,43 @@ describe("two tenants", () => {
     await expect(
       db.withWorkspace(other.ws, (tx) => ensureEmulatorConnection(tx, { botId: a.botId, sessionId: s })),
     ).rejects.toThrow();
+  });
+});
+
+describe("ADR-087 §4 user groups (8.21)", () => {
+  test("a conversation's groups are its end user's, set only by an explicit list, and invisible to other tenants", async () => {
+    const b = await builder();
+    const other = await builder();
+    const conn = await db.withWorkspace(b.ws, async (tx) =>
+      ensureEmulatorConnection(tx, { botId: b.botId, sessionId: await b.session() }),
+    );
+    const convId = await db.withWorkspace(b.ws, async (tx) => {
+      const user = await upsertEndUser(tx, {
+        connectionId: conn.id,
+        botId: b.botId,
+        externalId: "grouped",
+        patch: {},
+        groups: ["finance", "مبيعات"],
+      });
+      expect(user.groups).toEqual(["finance", "مبيعات"]);
+      const kept = await upsertEndUser(tx, { connectionId: conn.id, botId: b.botId, externalId: "grouped", patch: {} });
+      expect(kept.groups).toEqual(["finance", "مبيعات"]);
+      const conv = await ensureConversation(tx, {
+        connectionId: conn.id,
+        botId: b.botId,
+        endUserId: user.id,
+        externalId: "emu-groups",
+        mode: "emulator",
+        state: emptyState() as never,
+        stateBytes: 10,
+      });
+      return conv.id;
+    });
+    expect(await db.withWorkspace(b.ws, (tx) => conversationAccessGroups(tx, convId))).toEqual(["finance", "مبيعات"]);
+    expect(await db.withWorkspace(other.ws, (tx) => conversationAccessGroups(tx, convId))).toEqual([]);
+    await db.withWorkspace(b.ws, (tx) =>
+      upsertEndUser(tx, { connectionId: conn.id, botId: b.botId, externalId: "grouped", patch: {}, groups: [] }),
+    );
+    expect(await db.withWorkspace(b.ws, (tx) => conversationAccessGroups(tx, convId))).toEqual([]);
   });
 });

@@ -111,7 +111,10 @@ export function knowledgeTool(k: KnowledgeSpec, ports: AgentPorts): CompiledTool
         type: "string",
         minLength: 1,
         maxLength: 500,
-        description: "What to look for, in the words the documents likely use. Keep the user's language.",
+        // ADR-087 §3: the model rewrites follow-ups in the same call that searches, so "how much?"
+        // after a question about a course is searched with that course's name, at no extra hop.
+        description:
+          "A standalone search query, in the words the documents likely use. When the user's message refers to something named earlier in the conversation (a course, product, order or policy), put its name in the query. Keep the user's language and dialect, and keep names, codes and English terms as written.",
       },
     },
     required: ["query"],

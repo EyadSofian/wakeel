@@ -10,6 +10,7 @@ import {
   SearchRequest,
 } from "@wakeel/contracts";
 import { queryTokens } from "./arabic";
+import { estimateTokens } from "./chunk";
 import { fitVector } from "./embed";
 
 export type { SearchCandidate } from "@wakeel/contracts";
@@ -27,8 +28,21 @@ export interface SearchPorts {
     filters?: SearchFilters;
   }): Promise<{ dense: SearchCandidate[]; lexical: SearchCandidate[] }>;
   rerank(query: string, candidates: readonly SearchCandidate[]): Promise<{ index: number; score: number }[]>;
+  /**
+   * ADR-087 §1: the chunks at ordinal ±1 of each reference, in the same document and index version,
+   * under the same bot boundary as `candidates`. Without it, `expand` is ignored.
+   */
+  neighbours?(refs: readonly NeighbourRef[]): Promise<SearchCandidate[]>;
   trace?(attrs: RetrievalTrace): void;
 }
+
+export interface NeighbourRef {
+  documentId: string;
+  ordinal: number;
+}
+
+/** An expanded passage stays under this many estimated tokens; the matched chunk is never cut. */
+export const PASSAGE_MAX_TOKENS = 900;
 
 export interface RetrievalTrace {
   query: string;
@@ -156,18 +170,21 @@ export function createSearch(ports: SearchPorts) {
       if (seen.size !== fused.length) throw new AppError("model_unavailable");
     }
     ranked.sort(compare);
-    const selected = ranked
+    const eligible = ranked
       // The score floor is on the reranker's scale; fused scores are not comparable to it.
       .filter((row) => {
         if (rerankError) return true;
         const floor = resolved.find((kb) => kb.id === row.kbId)?.minScore;
         return floor === undefined || row.score >= floor;
-      })
-      .slice(0, request.topK);
+      });
+    const selected =
+      request.expand === "neighbours" && ports.neighbours
+        ? await expandNeighbours(eligible, request.topK, kbIds, ports.neighbours)
+        : eligible.slice(0, request.topK).map((row) => ({ row, text: row.text, added: [] as string[] }));
     // From here to `update` nothing awaits: the labels are taken in one step.
     const ledger = isLedger(previous) ? previous : undefined;
     const citations = structuredClone(SearchCitations.parse((ledger ? ledger.current() : previous) ?? {}));
-    const passages: Passage[] = selected.map((row) => {
+    const passages: Passage[] = selected.map(({ row, text, added }) => {
       const label = `c${citations.next++}`;
       citations.sources[label] = CitationSource.parse({
         documentId: row.documentId,
@@ -182,10 +199,10 @@ export function createSearch(ports: SearchPorts) {
         title: row.title,
         ...(row.uri ? { uri: row.uri } : {}),
         headingPath: row.headingPath,
-        text: row.text,
+        text,
         score: row.score,
         cite: `[[${label}]]`,
-        meta: row.meta,
+        meta: added.length ? { ...row.meta, expandedFrom: added } : row.meta,
       };
     });
     ledger?.update(citations);
@@ -202,4 +219,111 @@ export function createSearch(ports: SearchPorts) {
     });
     return { passages, citations };
   };
+}
+
+const samePath = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
+
+/**
+ * ADR-087 §1 neighbour expansion. One port call loads the ±1 neighbours of the best candidates; each
+ * passage becomes previous + matched + next within its section, with the chunker's overlap removed
+ * and the neighbours trimmed from their far side to `PASSAGE_MAX_TOKENS`. A candidate already inside
+ * an earlier passage does not take a second slot, so `topK` passages carry more distinct text.
+ */
+async function expandNeighbours(
+  eligible: readonly SearchCandidate[],
+  topK: number,
+  kbIds: readonly string[],
+  load: NonNullable<SearchPorts["neighbours"]>,
+): Promise<{ row: SearchCandidate; text: string; added: string[] }[]> {
+  const pool = eligible.slice(0, topK * 2);
+  const refs = pool.flatMap((r) => (r.ordinal === undefined ? [] : [{ documentId: r.documentId, ordinal: r.ordinal }]));
+  const found = refs.length
+    ? (await load(refs)).map((row) => CandidateSchema.parse(row)).filter((row) => kbIds.includes(row.kbId))
+    : [];
+  const at = (row: SearchCandidate, step: number) => {
+    const ordinal = row.ordinal;
+    if (ordinal === undefined) return undefined;
+    return found.find(
+      (n) =>
+        n.documentId === row.documentId && n.ordinal === ordinal + step && samePath(n.headingPath, row.headingPath),
+    );
+  };
+  const covered = new Set<string>();
+  const out: { row: SearchCandidate; text: string; added: string[] }[] = [];
+  for (const row of eligible) {
+    if (out.length >= topK) break;
+    if (covered.has(row.chunkId)) continue;
+    covered.add(row.chunkId);
+    const prev = at(row, -1);
+    const next = at(row, 1);
+    const usePrev = prev && !covered.has(prev.chunkId) ? prev : undefined;
+    const useNext = next && !covered.has(next.chunkId) ? next : undefined;
+    let before = usePrev ? dropSharedSuffix(usePrev.text, row.text) : "";
+    let after = useNext ? dropSharedPrefix(useNext.text, row.text) : "";
+    const budget = Math.max(0, PASSAGE_MAX_TOKENS - estimateTokens(row.text));
+    const afterShare = Math.min(estimateTokens(after), before ? Math.floor(budget / 2) : budget);
+    after = keepHead(after, afterShare);
+    before = keepTail(before, budget - estimateTokens(after));
+    const added: string[] = [];
+    if (usePrev && before) {
+      added.push(usePrev.chunkId);
+      covered.add(usePrev.chunkId);
+    }
+    if (useNext && after) {
+      added.push(useNext.chunkId);
+      covered.add(useNext.chunkId);
+    }
+    out.push({ row, text: [before, row.text, after].filter(Boolean).join("\n\n"), added });
+  }
+  return out;
+}
+
+const words = (text: string) => [...text.matchAll(/\S+/gu)];
+
+/** `prev` without the words it shares with the start of `matched` (the chunker's carried overlap). */
+function dropSharedSuffix(prev: string, matched: string): string {
+  const p = words(prev),
+    m = words(matched);
+  for (let k = Math.min(p.length, m.length, 300); k > 0; k--) {
+    if (p.slice(-k).every((w, i) => w[0] === m[i]?.[0])) return prev.slice(0, p[p.length - k]?.index ?? 0).trim();
+  }
+  return prev.trim();
+}
+
+/** `next` without the words it repeats from the end of `matched`. */
+function dropSharedPrefix(next: string, matched: string): string {
+  const n = words(next),
+    m = words(matched);
+  for (let k = Math.min(n.length, m.length, 300); k > 0; k--) {
+    if (n.slice(0, k).every((w, i) => w[0] === m[m.length - k + i]?.[0])) {
+      const last = n[k - 1];
+      return last ? next.slice((last.index ?? 0) + last[0].length).trim() : next.trim();
+    }
+  }
+  return next.trim();
+}
+
+/** The longest run of whole words from the start of `text` within `tokens`. */
+function keepHead(text: string, tokens: number): string {
+  if (!text || estimateTokens(text) <= tokens) return text;
+  let end = 0;
+  for (const w of words(text)) {
+    const stop = (w.index ?? 0) + w[0].length;
+    if (estimateTokens(text.slice(0, stop)) > tokens) break;
+    end = stop;
+  }
+  return text.slice(0, end).trim();
+}
+
+/** The longest run of whole words from the end of `text` within `tokens`. */
+function keepTail(text: string, tokens: number): string {
+  if (!text || estimateTokens(text) <= tokens) return text;
+  const all = words(text);
+  let start = text.length;
+  for (let i = all.length - 1; i >= 0; i--) {
+    const from = all[i]?.index ?? 0;
+    if (estimateTokens(text.slice(from)) > tokens) break;
+    start = from;
+  }
+  return text.slice(start).trim();
 }

@@ -194,6 +194,17 @@ describe("compiled tools", () => {
       error: "The turn ran out of time",
     });
   });
+
+  test("the search tool asks for a query that names what a follow-up refers to", async () => {
+    const h = harness();
+    const tools = await compileTools(all, h.ports, signal);
+    const search = tools.get("search_courses");
+    const schema = search?.langchain.schema as { properties: { query: { description: string } } };
+    const description = schema.properties.query.description;
+    expect(description).toMatch(/standalone/i);
+    expect(description).toMatch(/earlier in the conversation/i);
+    expect(description).toMatch(/names, codes/i);
+  });
 });
 
 describe("history and budgets", () => {

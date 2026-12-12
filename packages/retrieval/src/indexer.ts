@@ -15,19 +15,22 @@ export interface IndexRow {
   embedding: number[];
   tokenCount: number;
   meta: { kind: Chunk["kind"] };
+  /** ADR-087 §1: the model-written context sentence, or null when the KB does not use them. */
+  context: string | null;
 }
 
-/** The heading path is searchable too: a question naming the section should find its chunks. */
-export function toIndexRows(chunks: Chunk[], embeddings: number[][]): IndexRow[] {
+/** The title and heading path are searchable too: a question naming the course or section should find its chunks. */
+export function toIndexRows(chunks: Chunk[], embeddings: number[][], document: { title?: string } = {}): IndexRow[] {
   if (chunks.length !== embeddings.length) throw new Error("one embedding per chunk");
   return chunks.map((c, i) => ({
     ordinal: c.ordinal,
     headingPath: c.headingPath,
     text: c.text,
     textNorm: normalizeArabic(c.text),
-    lexTokens: indexTokens(embeddingInput(c)).join(" "),
+    lexTokens: indexTokens(embeddingInput(c, document.title)).join(" "),
     embedding: embeddings[i] as number[],
     tokenCount: c.tokenCount,
     meta: { kind: c.kind },
+    context: c.context?.trim() || null,
   }));
 }

@@ -1,6 +1,25 @@
 import { AppError, KbSourceConfig } from "@wakeel/contracts";
-import { type Database, deleteDocument, getFile, listDocuments, updateSource, upsertDocument } from "@wakeel/db";
-import { type CrawlClock, crawl, type DiscoveryResult, fromSitemap, type HttpGet, Politeness } from "@wakeel/retrieval";
+import {
+  type Database,
+  deleteDocument,
+  getFile,
+  listDocuments,
+  updateDocument,
+  updateSource,
+  upsertDocument,
+} from "@wakeel/db";
+import {
+  type CrawlClock,
+  crawl,
+  type DiscoveryResult,
+  fromSitemap,
+  type GraphHttp,
+  type HttpGet,
+  listSharePointFiles,
+  Politeness,
+  sharepointAccessGroups,
+  sharepointToken,
+} from "@wakeel/retrieval";
 import type { Logger } from "@wakeel/telemetry";
 import type { IngestJob } from "./ingest";
 
@@ -18,7 +37,39 @@ export interface SyncDeps {
   minIntervalMs: number;
   enqueueIngest(job: IngestJob): Promise<void>;
   logger: Logger;
+  /** ADR-087 §6: Microsoft Graph through egress, and the workspace secret holding the app's secret. */
+  sharepoint?: SharePointPort;
 }
+
+export interface SharePointPort {
+  http(workspaceId: string): GraphHttp;
+  clientSecret(workspaceId: string, name: string): Promise<string | undefined>;
+}
+
+/** What a SharePoint document remembers about its file, in `kb_documents.meta.sharepoint`. */
+export interface SharePointDocMeta {
+  driveId: string;
+  itemId: string;
+  cTag: string;
+}
+
+/** An app-only Graph token for a SharePoint source; the secret is read here and goes nowhere else. */
+export async function sharepointSession(
+  port: SharePointPort,
+  workspaceId: string,
+  config: Extract<KbSourceConfig, { kind: "sharepoint" }>,
+): Promise<{ http: GraphHttp; token: string }> {
+  const secret = await port.clientSecret(workspaceId, config.clientSecret);
+  if (!secret)
+    throw new AppError("source_fetch_failed", {
+      url: config.siteUrl,
+      message: `the workspace secret "${config.clientSecret}" is not set`,
+    });
+  const http = port.http(workspaceId);
+  return { http, token: await sharepointToken(http, config, secret) };
+}
+
+const sameList = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
 
 export interface SyncResult {
   documents: number;
@@ -74,6 +125,63 @@ export async function syncSource(deps: SyncDeps, workspaceId: string, sourceId: 
           });
         }
         return { documents: await store([config.url]), removed: 0, skipped: [] };
+      }
+      case "sharepoint": {
+        if (!deps.sharepoint)
+          throw new AppError("source_fetch_failed", {
+            url: config.siteUrl,
+            message: "SharePoint is not available here",
+          });
+        const { http, token } = await sharepointSession(deps.sharepoint, workspaceId, config);
+        const listing = await listSharePointFiles(http, token, config);
+        // As with sitemaps: an empty answer is more likely a lost permission than an empty library,
+        // and deleting the whole knowledge base on it would be the worst outcome.
+        if (listing.files.length === 0)
+          throw new AppError("source_fetch_failed", { url: config.siteUrl, message: "no readable files found" });
+        const existing = new Map(
+          (await deps.db.withWorkspace(workspaceId, (tx) => listDocuments(tx, { sourceId }))).map((d) => [d.uri, d]),
+        );
+        const toIngest: string[] = [];
+        for (const file of listing.files) {
+          const groups = config.syncPermissions ? await sharepointAccessGroups(http, token, file) : [];
+          const tags = [`sharepoint:${config.library}${file.folder === "/" ? "" : file.folder}`];
+          const prev = existing.get(file.webUrl);
+          const prevMeta = (prev?.meta as { sharepoint?: SharePointDocMeta } | undefined)?.sharepoint;
+          const contentChanged = !prev || prevMeta?.cTag !== file.cTag || prev.status === "failed";
+          if (!contentChanged && sameList(prev.tags, tags) && sameList(prev.accessGroups, groups)) continue;
+          // Groups and tags apply to search at once; only new content needs the pipeline.
+          const doc = await deps.db.withWorkspace(workspaceId, async (tx) => {
+            const d = prev ?? (await upsertDocument(tx, { kbId, sourceId, uri: file.webUrl, title: file.name }));
+            const meta: SharePointDocMeta = { driveId: file.driveId, itemId: file.itemId, cTag: file.cTag };
+            return updateDocument(tx, d.id, {
+              title: file.name,
+              tags,
+              accessGroups: groups,
+              meta: { ...(d.meta as object), sharepoint: meta },
+            });
+          });
+          if (contentChanged) toIngest.push(doc.id);
+        }
+        for (const id of toIngest) await deps.enqueueIngest({ workspaceId, documentId: id, stage: "fetch" });
+        const keep = new Set(listing.files.map((f) => f.webUrl));
+        const removed = await deps.db.withWorkspace(workspaceId, async (tx) => {
+          let n = 0;
+          for (const d of existing.values()) {
+            if (keep.has(d.uri)) continue;
+            await deleteDocument(tx, d.id);
+            n++;
+          }
+          return n;
+        });
+        if (removed > 0) deps.logger.info({ sourceId, removed }, "removed files no longer in SharePoint");
+        return {
+          documents: listing.files.length,
+          removed,
+          skipped: listing.skipped.map((x) => ({
+            url: x.name,
+            reason: x.reason === "over_limit" ? "limit" : x.reason,
+          })),
+        };
       }
       case "sitemap":
       case "crawl": {
