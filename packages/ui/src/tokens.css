@@ -161,7 +161,6 @@
   --size-row-table: 52px;
   --size-row-card: 36px;
   --size-topbar: 64px;
-  --size-rail: 72px;
   /* ADR-080: the labelled sidebar, expanded and collapsed. */
   --size-sidebar: 248px;
   --size-sidebar-collapsed: 64px;
@@ -192,16 +191,52 @@
   --size-file-stack: 200px;
   --size-stage-art: 160px;
   --size-activity: 340px;
-  --size-rail-item: 44px;
-  --size-rail-marker: 3px;
+  /*
+   * ADR-092 dashboard frame: the dark navigation column with its notch, and the widgets. The
+   * column is the light theme's only dark surface; in the dark theme it is a step lighter than the
+   * canvas, so the active row still reads as cut into the content.
+   */
+  --frame-rail: var(--neutral-950);
+  --frame-rail-hover: var(--neutral-850);
+  --frame-rail-card: var(--neutral-900);
+  --frame-rail-border: var(--neutral-800);
+  --frame-rail-text: var(--neutral-300);
+  --frame-rail-text-muted: var(--neutral-400);
+  --frame-rail-text-strong: var(--neutral-100);
+  --chart-line: var(--accent);
+  --chart-grid: var(--border-hairline);
+  --chart-pill: var(--neutral-950);
+  --chart-pill-ink: var(--neutral-white);
+  --widget-shape: var(--accent-subtle);
+  --widget-shape-ink: var(--bg-subtle);
+  --widget-ink: var(--neutral-950);
+  --widget-ink-text: var(--neutral-white);
+  --widget-ink-muted: var(--neutral-400);
+  --chart-fill: color-mix(in srgb, var(--brand-turquoise) 10%, transparent);
+  --feature-line: color-mix(in srgb, var(--neutral-950) 14%, transparent);
+  --feature-chip: var(--neutral-white);
+  --feature-chip-ink: var(--neutral-950);
+  /* A meter bar at 80 %: the warning hue at a fill's lightness (the --warning text colour reads brown). */
+  --meter-warning: oklch(0.78 0.15 75);
+  --size-frame-rail: 232px;
+  --size-frame-rail-collapsed: 76px;
+  --size-frame-row: 40px;
+  --size-notch: 16px;
+  --size-stat-shape: 96px;
+  --size-chart: 240px;
+  --size-progress: 8px;
+  --size-switcher: 44px;
+  --size-stat-tile: 48px;
+  --size-widget-min: 208px;
+  --size-chart-col: 48px;
+  --size-chart-stroke: 3px;
+  --size-search: 272px;
+  --size-tip: 176px;
+  --size-page-wide: 1360px;
+  --font-size-stat: 40px;
+  --line-height-stat: 48px;
   --size-dashboard-count: 48px;
   --size-dashboard-title: 28px;
-  --rail-surface: var(--neutral-950);
-  --rail-border: var(--neutral-800);
-  --rail-text: var(--neutral-300);
-  --rail-hover: var(--neutral-800);
-  --rail-selected: color-mix(in srgb, var(--brand-turquoise) 18%, var(--neutral-950));
-  --rail-selected-border: color-mix(in srgb, var(--brand-turquoise) 34%, var(--neutral-950));
   --dashboard-wash: color-mix(in srgb, var(--brand-turquoise) 7%, var(--bg-surface));
   --dashboard-feature-surface: var(--brand-turquoise);
   --dashboard-feature-ink: var(--neutral-950);
@@ -426,6 +461,17 @@
     --shadow-lift: 0 12px 28px -10px oklch(0 0 0 / 0.65), 0 2px 6px -2px oklch(0 0 0 / 0.4);
     --shadow-halo: 0 0 0 3px var(--accent-border);
     --shadow-press: 0 1px 0 oklch(1 0 0 / 0.16) inset, 0 1px 2px oklch(0 0 0 / 0.4);
+    --frame-rail: var(--neutral-850);
+    --frame-rail-hover: var(--neutral-800);
+    --frame-rail-card: var(--neutral-800);
+    --frame-rail-border: var(--neutral-700);
+    --chart-pill: var(--neutral-100);
+    --chart-pill-ink: var(--neutral-950);
+    --widget-ink: var(--neutral-100);
+    --widget-ink-text: var(--neutral-950);
+    --widget-ink-muted: var(--neutral-600);
+    --meter-warning: var(--warning);
+    --chart-fill: color-mix(in srgb, var(--brand-turquoise) 6%, transparent);
     --run-sweep: var(--brand-turquoise);
     /* ADR-066 authentication surfaces, dark. */
     --auth-page-veil: oklch(0.17 0.02 215 / 0.12);
@@ -499,6 +545,17 @@
   --shadow-lift: 0 12px 28px -10px oklch(0 0 0 / 0.65), 0 2px 6px -2px oklch(0 0 0 / 0.4);
   --shadow-halo: 0 0 0 3px var(--accent-border);
   --shadow-press: 0 1px 0 oklch(1 0 0 / 0.16) inset, 0 1px 2px oklch(0 0 0 / 0.4);
+  --frame-rail: var(--neutral-850);
+  --frame-rail-hover: var(--neutral-800);
+  --frame-rail-card: var(--neutral-800);
+  --frame-rail-border: var(--neutral-700);
+  --chart-pill: var(--neutral-100);
+  --chart-pill-ink: var(--neutral-950);
+  --widget-ink: var(--neutral-100);
+  --widget-ink-text: var(--neutral-950);
+  --widget-ink-muted: var(--neutral-600);
+  --meter-warning: var(--warning);
+  --chart-fill: color-mix(in srgb, var(--brand-turquoise) 6%, transparent);
   --run-sweep: var(--brand-turquoise);
   /* ADR-066 authentication surfaces, dark. */
   --auth-page-veil: oklch(0.17 0.02 215 / 0.12);

@@ -82,6 +82,9 @@
   --text-display: var(--font-size-display);
   --text-display--line-height: var(--line-height-display);
   --text-display--font-weight: var(--type-weight-semibold);
+  --text-stat: var(--font-size-stat);
+  --text-stat--line-height: var(--line-height-stat);
+  --text-stat--font-weight: var(--type-weight-semibold);
   --text-code-small: var(--font-size-small);
   --text-code-small--line-height: var(--line-height-code-small);
   --text-code-body: var(--font-size-body);
@@ -124,9 +127,15 @@
   --spacing-row-table: var(--size-row-table);
   --spacing-row-card: var(--size-row-card);
   --spacing-topbar: var(--size-topbar);
-  --spacing-rail: var(--size-rail);
   --spacing-sidebar: var(--size-sidebar);
   --spacing-sidebar-collapsed: var(--size-sidebar-collapsed);
+  --spacing-frame-rail: var(--size-frame-rail);
+  --spacing-frame-rail-collapsed: var(--size-frame-rail-collapsed);
+  --spacing-frame-row: var(--size-frame-row);
+  --spacing-chart: var(--size-chart);
+  --spacing-progress: var(--size-progress);
+  --spacing-switcher: var(--size-switcher);
+  --spacing-page-wide: var(--size-page-wide);
   --spacing-spark: var(--size-spark);
   --spacing-hero-tile: var(--size-hero-tile);
   --spacing-file-card: var(--size-file-card);
