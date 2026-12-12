@@ -3,6 +3,7 @@ import { Readability } from "@mozilla/readability";
 import { parseHTML } from "linkedom";
 import TurndownService from "turndown";
 import { tables } from "turndown-plugin-gfm";
+import { extractPageMeta } from "./page-meta";
 import { scoreQuality } from "./quality";
 import type { ParsedDocument } from "./types";
 
@@ -14,6 +15,8 @@ import type { ParsedDocument } from "./types";
 export function parseHtml(html: string, options: { url?: string } = {}): ParsedDocument {
   const { document } = parseHTML(html);
   const pageTitle = document.querySelector("title")?.textContent?.trim() || null;
+  // ADR-093 §1: before Readability, which removes the head's tags and the page's pictures.
+  const page = extractPageMeta(document as never, options.url);
   // Readability mutates the document; it keeps <table> content and heading levels.
   // linkedom's document is DOM-shaped; Readability's type names the browser's Document.
   const article = new Readability(document as unknown as ConstructorParameters<typeof Readability>[0], {
@@ -30,9 +33,9 @@ export function parseHtml(html: string, options: { url?: string } = {}): ParsedD
   const markdown = title ? `# ${title}\n\n${body}` : body;
   const text = markdown;
   const chars = [...text].filter((c) => /[\p{L}\p{N}]/u.test(c)).length;
-  void options.url;
   return {
     title,
+    ...(page ? { page } : {}),
     markdown,
     pages: [{ number: 1, chars, ocr: false }],
     via: "readability",
