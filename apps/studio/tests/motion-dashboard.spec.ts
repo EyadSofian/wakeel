@@ -44,7 +44,7 @@ for (const reduced of [false, true]) {
       }
       await page.screenshot({ path: `${directory}/section-entry-${mode}-${percent}.png`, animations: "allow" });
     }
-    const home = page.getByRole("navigation", { name: "Studio" }).getByRole("link", { name: "Home", exact: true });
+    const home = page.getByRole("navigation", { name: "Studio" }).getByRole("link", { name: "Agents", exact: true });
     await home.focus();
     await expect(home).toHaveCSS("outline-width", "2px");
   });

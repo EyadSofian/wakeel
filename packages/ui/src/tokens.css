@@ -211,6 +211,8 @@
   --size-inspector: 360px;
   --size-inspector-min: 320px;
   --size-inspector-max: 520px;
+  /* ADR-086: the Add component catalogue, two cards to a row. */
+  --size-dialog-wide: 720px;
   --size-emulator: 380px;
   --size-emulator-min: 340px;
   --size-emulator-max: 560px;
@@ -321,6 +323,12 @@
    * of its own.
    */
   --motion-stagger-step: 110ms;
+  /* ADR-086 Build motion; must equal `stagger.build`, `build` and `liquid.rise` in motion.ts. */
+  --motion-build-step: 70ms;
+  --motion-drawer: 280ms;
+  --motion-rise-screen: 10px;
+  --motion-rise-card: 14px;
+  --ease-settle: cubic-bezier(0.34, 1.3, 0.64, 1);
   --size-meter: 3px;
   /* One scrollbar for the product: the accent only on the thumb, and only enough to find it. */
   --scrollbar-thumb: color-mix(in srgb, var(--brand-orange) 42%, transparent);
@@ -346,6 +354,11 @@
     --lift: 0px;
     --travel: 0px;
     --stagger-each: 0ms;
+    --motion-build-step: 0ms;
+    --motion-drawer: 80ms;
+    --motion-rise-screen: 0px;
+    --motion-rise-card: 0px;
+    --ease-settle: var(--ease-out);
   }
 }
 

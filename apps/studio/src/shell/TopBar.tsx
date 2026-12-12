@@ -6,16 +6,8 @@ import { useSidebarCollapsed } from "./Sidebar";
  * ADR-080: the context bar. The sidebar toggle, where you are (a breadcrumb), and the screen's own
  * actions on the end side.
  */
-export function TopBar({
-  title,
-  actions,
-  scope = "workspace",
-}: {
-  title: ReactNode;
-  actions?: ReactNode;
-  scope?: "workspace" | "agent";
-}) {
-  const [collapsed, toggle] = useSidebarCollapsed(scope);
+export function TopBar({ title, actions }: { title: ReactNode; actions?: ReactNode }) {
+  const [collapsed, toggle] = useSidebarCollapsed();
   return (
     <header className="flex h-topbar shrink-0 items-center gap-5 border-b border-hairline bg-canvas px-7">
       <button
