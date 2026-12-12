@@ -13,6 +13,7 @@ import {
   updateDocument,
   upsertDocument,
 } from "../src/index";
+import { listDocumentVersions, recordDocumentVersion } from "../src/repos/kb";
 import { resolveSearchBases, searchCandidates, searchNeighbours } from "../src/repos/search";
 
 const urls = inject("db");
@@ -193,5 +194,102 @@ describe("hybrid candidates on real Postgres", () => {
       [],
     );
     expect(await db.withWorkspace(a.workspace.id, (tx) => searchNeighbours(tx, a.bot.id, [own.kb.id], []))).toEqual([]);
+  });
+
+  describe("ADR-087 §4–5 metadata, access and versions", () => {
+    const fresh = async (title: string, patch: { tags?: string[]; accessGroups?: string[] }) => {
+      const own = a.rows[1];
+      if (!own) throw new Error("missing fixture");
+      return db.withWorkspace(a.workspace.id, async (tx) => {
+        const d = await upsertDocument(tx, {
+          kbId: own.kb.id,
+          sourceId: own.source.id,
+          uri: `https://example.test/${randomBytes(4).toString("hex")}`,
+          title,
+        });
+        await updateDocument(tx, d.id, { status: "ready", ...patch });
+        await replaceChunks(tx, {
+          kbId: own.kb.id,
+          documentId: d.id,
+          indexVersion: 1,
+          rows: [
+            {
+              ordinal: 0,
+              headingPath: [],
+              text: `سياسة ${title}`,
+              textNorm: `سياس ${title}`,
+              lexTokens: `سياس ${title}`,
+              embedding: vector,
+              tokenCount: 2,
+              meta: {},
+            },
+          ],
+        });
+        return { kbId: own.kb.id, doc: d };
+      });
+    };
+    const lexical = (kbId: string, token: string, extra: Partial<Parameters<typeof searchCandidates>[2]> = {}) =>
+      db
+        .withWorkspace(a.workspace.id, (tx) =>
+          searchCandidates(tx, a.bot.id, { kbIds: [kbId], vector, tokens: [token], ...extra }),
+        )
+        .then((r) => r.lexical.map((c) => c.documentId));
+
+    test("tags and updatedAfter narrow both legs", async () => {
+      const hr = await fresh("hrpolicy", { tags: ["hr", "policies"] });
+      expect(await lexical(hr.kbId, "hrpolicy", { filters: { tags: ["hr"] } })).toEqual([hr.doc.id]);
+      expect(await lexical(hr.kbId, "hrpolicy", { filters: { tags: ["finance"] } })).toEqual([]);
+      expect(await lexical(hr.kbId, "hrpolicy", { filters: { updatedAfter: "2000-01-01T00:00:00.000Z" } })).toEqual([
+        hr.doc.id,
+      ]);
+      expect(await lexical(hr.kbId, "hrpolicy", { filters: { updatedAfter: "2999-01-01T00:00:00.000Z" } })).toEqual([]);
+    });
+
+    test("a document with access groups is hidden unless the caller holds one of them", async () => {
+      const secret = await fresh("payroll", { accessGroups: ["finance", 'hr"lead'] });
+      expect(await lexical(secret.kbId, "payroll")).toEqual([]);
+      expect(await lexical(secret.kbId, "payroll", { accessGroups: ["sales"] })).toEqual([]);
+      expect(await lexical(secret.kbId, "payroll", { accessGroups: ["finance"] })).toEqual([secret.doc.id]);
+      // Each group is its own parameter: quotes and commas cannot forge a second group.
+      expect(await lexical(secret.kbId, "payroll", { accessGroups: ['hr"lead'] })).toEqual([secret.doc.id]);
+      expect(await lexical(secret.kbId, "payroll", { accessGroups: ['sales","finance'] })).toEqual([]);
+      const dense = await db.withWorkspace(a.workspace.id, (tx) =>
+        searchCandidates(tx, a.bot.id, { kbIds: [secret.kbId], vector, tokens: [] }),
+      );
+      expect(dense.dense.map((c) => c.documentId)).not.toContain(secret.doc.id);
+      const near = await db.withWorkspace(a.workspace.id, (tx) =>
+        searchNeighbours(tx, a.bot.id, [secret.kbId], [{ documentId: secret.doc.id, ordinal: 1 }]),
+      );
+      expect(near).toEqual([]);
+    });
+
+    test("versions are recorded once per content, kept to twenty, and named on passages", async () => {
+      const open = await fresh("versioned", {});
+      const record = (hash: string) =>
+        db.withWorkspace(a.workspace.id, (tx) =>
+          recordDocumentVersion(tx, {
+            documentId: open.doc.id,
+            contentHash: hash.repeat(64),
+            parsedKey: null,
+            indexVersion: 1,
+            chunkCount: 1,
+            tokenCount: 2,
+          }),
+        );
+      expect((await record("a")).version).toBe(1);
+      expect((await record("a")).version).toBe(1);
+      expect((await record("b")).version).toBe(2);
+      const [hit] = (
+        await db.withWorkspace(a.workspace.id, (tx) =>
+          searchCandidates(tx, a.bot.id, { kbIds: [open.kbId], vector, tokens: ["versioned"] }),
+        )
+      ).lexical;
+      expect(hit?.meta).toMatchObject({ version: 2 });
+      for (let i = 0; i < 25; i++) await record(i % 2 ? "c" : "d");
+      const versions = await db.withWorkspace(a.workspace.id, (tx) => listDocumentVersions(tx, open.doc.id));
+      expect(versions).toHaveLength(20);
+      expect(versions[0]?.version).toBe(27);
+      expect(await db.withWorkspace(b.workspace.id, (tx) => listDocumentVersions(tx, open.doc.id))).toEqual([]);
+    });
   });
 });

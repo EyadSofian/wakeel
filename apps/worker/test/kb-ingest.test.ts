@@ -10,6 +10,7 @@ import {
   type Database,
   getDocument,
   getStages,
+  listDocumentVersions,
   markFileReady,
   memoryObjectStore,
   sql,
@@ -242,6 +243,13 @@ describe("ingestion pipeline", () => {
       (await tx.execute(sql`select text from kb_chunks where document_id = ${doc.id}`)).rows.map((r) => r["text"]),
     );
     expect(texts).toEqual(["سياسة جديدة."]);
+    // ADR-087 §5: each content gets a version; the document serves the newest one.
+    const versions = await db.withWorkspace(t.ws, (tx) => listDocumentVersions(tx, doc.id));
+    expect(versions.map((v) => [v.version, v.chunkCount])).toEqual([
+      [2, 1],
+      [1, 2],
+    ]);
+    expect((await db.withWorkspace(t.ws, (tx) => getDocument(tx, doc.id))).currentVersion).toBe(2);
   });
 
   test("an uploaded Arabic PDF goes through the parser and the OCR tier; the file gets its sha256", async () => {

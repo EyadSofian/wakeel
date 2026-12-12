@@ -8,6 +8,10 @@ export const SearchFilters = z.strictObject({
   documentIds: z.array(DocumentId).min(1).max(200).optional(),
   sourceIds: z.array(KbSourceId).min(1).max(200).optional(),
   languages: z.array(z.string().min(1).max(35)).min(1).max(20).optional(),
+  /** ADR-087 §4: documents carrying any of these tags. */
+  tags: z.array(z.string().trim().min(1).max(100)).min(1).max(20).optional(),
+  /** ADR-087 §4: documents changed at or after this time. */
+  updatedAfter: IsoDateTime.optional(),
 });
 export type SearchFilters = z.infer<typeof SearchFilters>;
 

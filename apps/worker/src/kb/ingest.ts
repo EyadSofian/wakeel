@@ -15,6 +15,7 @@ import {
   type KbDocument,
   type KbSettings,
   type ObjectStore,
+  recordDocumentVersion,
   replaceChunks,
   setFileSha256,
   startStage,
@@ -231,9 +232,16 @@ export async function runStage(deps: IngestDeps, job: IngestJob): Promise<"done"
         // One transaction: the chunks, the stage record and the ready status change together.
         await deps.db.withWorkspace(ws, async (tx) => {
           await replaceChunks(tx, { kbId: doc.kbId, documentId, indexVersion: kb.indexVersion, rows });
-          await updateDocument(tx, documentId, {
-            status: "ready",
-            tokenCount: chunks.reduce((n, c) => n + c.tokenCount, 0),
+          const tokenCount = chunks.reduce((n, c) => n + c.tokenCount, 0);
+          await updateDocument(tx, documentId, { status: "ready", tokenCount });
+          // ADR-087 §5: the version is recorded with the chunk swap, so search and history agree.
+          await recordDocumentVersion(tx, {
+            documentId,
+            contentHash: h,
+            parsedKey: doc.parsedKey,
+            indexVersion: kb.indexVersion,
+            chunkCount: rows.length,
+            tokenCount,
           });
           await finishStage(tx, documentId, "index", h);
         });
