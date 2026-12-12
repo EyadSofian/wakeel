@@ -92,8 +92,15 @@ async function sendBotMessage(
     case "card":
     case "carousel": {
       const items = payload.type === "card" ? [payload] : payload.items;
+      if (!selectable) {
+        // No rich content on this channel: one text per card, so each link gets the channel's own
+        // preview (WhatsApp previews the first link of a message, from the page's og:image).
+        for (const item of items) await cw.sendMessage(id, { content: cardsAsText([item]) });
+        return;
+      }
       return cw.sendMessage(id, {
-        content: items.map((c) => c.title).join("\n"),
+        // A client that ignores `content_attributes` shows `content`: it carries the links too (ADR-093 §6).
+        content: cardsAsText(items),
         content_type: "cards",
         content_attributes: {
           items: items.map((c) => ({
@@ -123,4 +130,16 @@ async function sendBotMessage(
       }
       return;
   }
+}
+
+/** Cards as plain text: the title, then the short line and the link when the card has them. */
+export function cardsAsText(
+  items: readonly { title: string; subtitle?: string; actions: { type: string; value: string }[] }[],
+): string {
+  return items
+    .map((c) => {
+      const link = c.actions.find((a) => a.type === "url")?.value;
+      return [c.title, c.subtitle, link].filter(Boolean).join("\n");
+    })
+    .join("\n\n");
 }

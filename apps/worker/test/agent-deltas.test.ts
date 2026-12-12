@@ -38,6 +38,38 @@ function setup() {
 }
 
 describe("agent deltas", () => {
+  test("a page card goes at once on the step's delta, and every delta after it keeps it (ADR-093)", async () => {
+    const { clock, stream } = setup();
+    const seen: { at: number; text: string; cards: number }[] = [];
+    const card = {
+      title: "دبلومة إدارة المرافق",
+      imageUrl: "https://academy.example.test/fm.webp",
+      actions: [{ type: "url" as const, label: "academy.example.test", value: "https://academy.example.test/fm" }],
+    };
+    const live = createAgentDeltas({
+      conversationId: "conv_2",
+      turnId: TURN,
+      clock,
+      onError: () => {},
+      publish: async (channel, message) => {
+        const d = channel === "conversation-deltas:conv_2" ? parseDeltaMessage(message) : undefined;
+        if (d) seen.push({ at: clock.now(), text: d.text, cards: d.cards?.length ?? 0 });
+      },
+    });
+    live.event(token("أنسب دبلومة ليك"));
+    await clock.advance(10);
+    live.event({ type: "cards", stepId: "main:1", cards: [card] });
+    // Inside the 50 ms window, but a new card is a finished block: it goes now, with the text so far.
+    expect(seen).toEqual([
+      { at: 0, text: "أنسب دبلومة ليك", cards: 0 },
+      { at: 10, text: "أنسب دبلومة ليك", cards: 1 },
+    ]);
+    await clock.advance(60);
+    live.event(token(" هي إدارة المرافق."));
+    expect(seen.at(-1)).toEqual({ at: 70, text: "أنسب دبلومة ليك هي إدارة المرافق.", cards: 1 });
+    void stream;
+  });
+
   test("the first words go at once, then at most one delta per 50 ms with the whole text so far", async () => {
     const { clock, deltas, stream } = setup();
     stream.event(token("أهلاً"));

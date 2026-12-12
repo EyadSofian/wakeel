@@ -180,6 +180,64 @@ describe("agent turns", () => {
     expect(await botTexts(c)).toHaveLength(2);
   });
 
+  test("page cards: sent whole on the delta, stored as a card message right after the text (ADR-093)", async () => {
+    const c = await seed();
+    const documentId = newId("doc");
+    const page = {
+      url: "https://academy.example.test/ar/courses/facility-management",
+      title: "دبلومة إدارة المرافق المعتمدة",
+      image: "https://academy.example.test/img/fm.webp",
+      kind: "course" as const,
+      price: { amount: "12500", currency: "EGP" },
+    };
+    const withCards = AgentSpec.parse({
+      ...spec,
+      knowledge: [{ kbId: newId("kb"), name: "site", description: "The academy's website pages.", autoRetrieve: true }],
+    });
+    await db.withWorkspace(c.ws, (tx) =>
+      tx.execute(sql`update agent_drafts set spec = ${JSON.stringify(withCards)}::jsonb where bot_id = ${c.botId}`),
+    );
+    const code = documentId.slice(-6);
+    const model = fakeModel().respond(
+      new AIMessage(`أنسب دبلومة ليك هي إدارة المرافق المعتمدة.\n[[card:${code}]]\nمدتها ثمانية أسابيع.`),
+    );
+    const { d, published } = deps(model);
+    d.agents = {
+      ...(d.agents as NonNullable<TurnDeps["agents"]>),
+      knowledge: () => ({
+        search: async () => ({
+          passages: [{ title: page.title, text: "ثمانية أسابيع، 12,500 جنيه.", score: 0.9, documentId, page }],
+        }),
+      }),
+    };
+    await send(c, "عايز كورس إدارة مرافق");
+    await drainConversation(d, c.conversationId);
+
+    const rows = (await su(
+      "select type, payload from messages where conversation_id = $1 and direction = 'out' order by seq",
+      [c.conversationId],
+    )) as { type: string; payload: Record<string, unknown> }[];
+    expect(rows.map((r) => r.type)).toEqual(["text", "card"]);
+    expect(rows[0]?.payload["text"]).toBe("أنسب دبلومة ليك هي إدارة المرافق المعتمدة.\nمدتها ثمانية أسابيع.");
+    expect(rows[1]?.payload).toEqual({
+      type: "card",
+      title: page.title,
+      subtitle: "12500 EGP",
+      imageUrl: page.image,
+      actions: [{ type: "url", label: "academy.example.test", value: page.url }],
+      source: { kind: "kb_page", documentId },
+    });
+    const outbox = (await su("select type from outbox_events where conversation_id = $1 order by seq", [
+      c.conversationId,
+    ])) as { type: string }[];
+    expect(outbox.map((o) => o.type)).toEqual(["message.created", "message.created", "turn.completed"]);
+    const deltas = published
+      .filter((p) => p.channel === `conversation-deltas:${c.conversationId}`)
+      .map((p) => JSON.parse(p.message) as { text?: string; cards?: unknown[] });
+    expect(deltas.some((x) => x.cards?.length === 1)).toBe(true);
+    expect(deltas.every((x) => !x.text?.includes("[[card"))).toBe(true);
+  });
+
   test("pauses for approval in one turn and runs the action once when approved in the next", async () => {
     const c = await seed();
     const model = fakeModel()

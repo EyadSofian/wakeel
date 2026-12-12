@@ -1,4 +1,5 @@
 import { activityMessage, conversationDeltasChannel, deltaMessage } from "@wakeel/bridge";
+import type { CardBody } from "@wakeel/contracts";
 
 /**
  * At most one partial-text publish per message in this window (ADR-062, ADR-091). Short enough that
@@ -15,7 +16,14 @@ export function deltaInterval(length: number): number {
   return Math.min(DELTA_MAX_INTERVAL_MS, Math.max(DELTA_MIN_INTERVAL_MS, Math.round(length / CHARS_PER_MS)));
 }
 
-export type PartialMessage = { key: string; index: number; text: string; image?: { url: string; alt?: string } };
+export type PartialMessage = {
+  key: string;
+  index: number;
+  text: string;
+  image?: { url: string; alt?: string };
+  /** ADR-093: finished page cards under this message; they always go at once, like a picture. */
+  cards?: CardBody[];
+};
 
 export interface DeltaClock {
   now(): number;
@@ -54,6 +62,7 @@ export function createDeltaPublisher(opts: {
   const channel = conversationDeltasChannel(opts.conversationId);
   let pending: PartialMessage | undefined;
   let lastKey: string | undefined;
+  let lastCards = 0;
   let lastSentAt = Number.NEGATIVE_INFINITY;
   let timer: unknown;
   let closed = false;
@@ -61,6 +70,7 @@ export function createDeltaPublisher(opts: {
 
   const send = (p: PartialMessage) => {
     lastKey = p.key;
+    lastCards = p.cards?.length ?? 0;
     lastSentAt = opts.clock.now();
     opts.publish(channel, deltaMessage({ turnId: opts.turnId, ...p })).catch((err: unknown) => opts.onError(err));
   };
@@ -76,7 +86,9 @@ export function createDeltaPublisher(opts: {
       if (closed) return;
       if (lastKey !== undefined && p.key !== lastKey) flush();
       const wait = lastSentAt + deltaInterval(p.text.length) - opts.clock.now();
-      if (p.key !== lastKey || wait <= 0) {
+      // A new card is a finished block: it goes at once, like a new message (ADR-093 §4).
+      const newCards = (p.cards?.length ?? 0) !== lastCards;
+      if (p.key !== lastKey || wait <= 0 || newCards) {
         pending = undefined;
         if (timer !== undefined) opts.clock.clearTimeout(timer as never);
         timer = undefined;
