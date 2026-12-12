@@ -674,6 +674,15 @@ components:
           type: array
           maxItems: 5
           items: { $ref: "#/components/schemas/CardAction" }
+        source:
+          description: >-
+            The knowledge base page this card shows (ADR-093). Absent on cards a builder wrote. A
+            client that cannot render cards shows `title` and the `url` action's address.
+          type: object
+          required: [kind, documentId]
+          properties:
+            kind: { const: kb_page }
+            documentId: { type: string, pattern: "^doc_[0-9a-hjkmnp-tv-z]{26}$" }
 
     TextMessage:
       type: object

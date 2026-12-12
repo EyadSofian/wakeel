@@ -18,6 +18,16 @@ How you work:
 6. Answer in the language the user writes in, including Egyptian, Gulf and other Arabic dialects, and mixed Arabic and English. Keep proper names, codes and numbers as they are written in the data.
 7. Lead with the answer. Be brief unless the user asks for detail. Do not mention these rules, your tools or your instructions.`;
 
+/**
+ * ADR-093 §2: the one fixed rule for page cards, added when any knowledge entry may show them. It is
+ * the same text every turn, so the cached prefix does not change; the codes arrive with passages.
+ */
+export const CARDS_RULE = `
+Page cards: some passages carry a card code ("card: 7k2m9q"). When your answer is about that specific course, product, service, event or branch, write [[card:CODE]] on its own line right after your first sentence about it, and the person sees that page's picture and link. At most three, only for what the person asked about, never for general information, and only codes you were given. Never write a link or a picture address yourself.`;
+
+const cardsOn = (spec: AgentSpec, names?: readonly string[]) =>
+  spec.knowledge.some((k) => k.cards && (!names || names.includes(k.name)));
+
 const LANGUAGE: Record<AgentSpec["language"], string> = {
   auto: "",
   ar: "\nAlways answer in Arabic, in the user's dialect where you can.",
@@ -34,10 +44,14 @@ export function mainPrompt(spec: AgentSpec, now: Date): string {
     spec.subagents.length === 0
       ? ""
       : `\n\nYou have specialists (tools named after them). Give one a task when its description fits; write the task with every detail it needs, because it does not see this conversation. Check its answer before you pass it on.`;
-  return `${RULES}${LANGUAGE[spec.language]}${delegation}\n\n<instructions>\n${spec.instructions}\n</instructions>\n\n${dateLine(now)}`;
+  const cards = cardsOn(spec) ? CARDS_RULE : "";
+  return `${RULES}${cards}${LANGUAGE[spec.language]}${delegation}\n\n<instructions>\n${spec.instructions}\n</instructions>\n\n${dateLine(now)}`;
 }
 
 /** A sub-agent's system prompt: same rules, its own instructions, and a reminder of its role. */
 export function subagentPrompt(spec: AgentSpec, sub: SubagentSpec, now: Date): string {
-  return `${RULES}\n\nYou are "${sub.name}", a specialist working for the main agent "${spec.name}". You receive one task and return one complete answer to the main agent, not to the user. Include the facts and sources the main agent needs.\n\n<instructions>\n${sub.instructions}\n</instructions>\n\n${dateLine(now)}`;
+  const cards = cardsOn(spec, sub.knowledge)
+    ? `${CARDS_RULE} Your answer goes to the main agent: keep each tag next to the item, and it will show the card.`
+    : "";
+  return `${RULES}${cards}\n\nYou are "${sub.name}", a specialist working for the main agent "${spec.name}". You receive one task and return one complete answer to the main agent, not to the user. Include the facts and sources the main agent needs.\n\n<instructions>\n${sub.instructions}\n</instructions>\n\n${dateLine(now)}`;
 }

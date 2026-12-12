@@ -113,6 +113,8 @@ export const SearchCandidate = z.object({
   meta: z.record(z.string(), Json).default({}),
   /** Position in its document (ADR-087 §1); absent from adapters that cannot expand. */
   ordinal: z.number().int().nonnegative().optional(),
+  /** ADR-093 §2: the document's page metadata; a stored value that no longer parses is dropped. */
+  page: PageMeta.nullish().catch(undefined),
 });
 export type SearchCandidate = z.infer<typeof SearchCandidate>;
 

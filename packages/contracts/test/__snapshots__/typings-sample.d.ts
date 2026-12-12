@@ -58,6 +58,10 @@ declare namespace Guest {
         label: string;
         value: string;
       }>;
+      source?: {
+        kind: "kb_page";
+        documentId: string;
+      };
       type: "card";
     }
     | {
@@ -71,6 +75,10 @@ declare namespace Guest {
           label: string;
           value: string;
         }>;
+        source?: {
+          kind: "kb_page";
+          documentId: string;
+        };
       }>;
     }
     | {
@@ -144,6 +152,20 @@ declare namespace Guest {
     readonly score: number;
     readonly cite: string;
     readonly meta: { readonly [key: string]: Guest.Json };
+    readonly page?: {
+      readonly url?: string;
+      readonly title?: string;
+      readonly description?: string;
+      readonly image?: string;
+      readonly imageAlt?: string;
+      readonly kind: "course" | "product" | "event" | "place" | "service" | "page";
+      readonly price?: {
+        readonly amount: string;
+        readonly currency?: string;
+      };
+      readonly startDate?: string;
+      readonly siteName?: string;
+    };
   };
   type SearchRequest = {
     readonly query: string;

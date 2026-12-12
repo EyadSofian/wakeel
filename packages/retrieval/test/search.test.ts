@@ -123,6 +123,25 @@ describe("architecture §8.2 pipeline", () => {
     await expect(search({ query: "policy", kbIds: [kbId] })).rejects.toThrow("reranker offline");
   });
 
+  test("a passage carries its page metadata; a stored page that no longer parses is dropped (ADR-093 §2)", async () => {
+    const page = {
+      url: "https://example.test/policy",
+      title: "سياسة الاسترجاع",
+      image: "https://cdn.example.test/p.jpg",
+    };
+    const good = { ...candidate("سياسة الاسترجاع"), page } as unknown as SearchCandidate;
+    const bad = { ...candidate("سياسة الدفع"), page: { image: "javascript:alert(1)" } } as unknown as SearchCandidate;
+    const search = createSearch({
+      resolve: async () => [{ id: kbId, embeddingModel: "embedding", indexVersion: 1 }],
+      embed: async () => Array(1024).fill(0.01),
+      candidates: async () => ({ dense: [good, bad], lexical: [] }),
+      rerank: async (_q, list) => list.map((_, index) => ({ index, score: 1 - index / 10 })),
+    });
+    const result = await search({ query: "سياسة", kbIds: [kbId] });
+    expect(result.passages[0]?.page).toEqual({ ...page, kind: "page" });
+    expect(result.passages[1]?.page).toBeUndefined();
+  });
+
   test("filters survive the request boundary unchanged", async () => {
     const s = setup();
     const filters = { documentIds: [newId("doc")], sourceIds: [newId("src")], languages: ["ar"] };

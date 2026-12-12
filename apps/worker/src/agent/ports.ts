@@ -1,5 +1,5 @@
 import type { AgentPorts, CheckpointStore, HttpRequest } from "@wakeel/agents";
-import { AppError, type Json, type ModelSpec, type SecretRef } from "@wakeel/contracts";
+import { AppError, type Json, type ModelSpec, type PageMeta, type SecretRef } from "@wakeel/contracts";
 import {
   type Database,
   deleteCheckpointThread,
@@ -33,7 +33,9 @@ export interface AgentTurnContext {
 }
 
 export interface KnowledgeSearch {
-  search(raw: unknown): Promise<{ passages: { title: string; text: string; score: number }[] }>;
+  search(raw: unknown): Promise<{
+    passages: { title: string; text: string; score: number; documentId?: string; page?: PageMeta }[];
+  }>;
 }
 
 export interface AgentPortDeps {
@@ -113,7 +115,14 @@ export function agentPorts(deps: AgentPortDeps, turn: AgentTurnContext): AgentPo
     knowledge: {
       async search({ kbId, query, topK }) {
         const { passages } = await deps.knowledge.search({ query, kbIds: [kbId], topK, expand: "neighbours" });
-        return passages.map((p) => ({ text: p.text, source: p.title, score: p.score }));
+        // ADR-093 §2: the document and its page travel with the passage, so the agent can show a card.
+        return passages.map((p) => ({
+          text: p.text,
+          source: p.title,
+          score: p.score,
+          ...(p.documentId ? { documentId: p.documentId } : {}),
+          ...(p.page ? { page: p.page } : {}),
+        }));
       },
     },
     tables: {

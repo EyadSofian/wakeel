@@ -122,6 +122,8 @@ export const KnowledgeSpec = z.object({
   description: Description,
   topK: z.number().int().min(1).max(20).default(6),
   autoRetrieve: z.boolean().default(false),
+  /** ADR-093 §2: passages from pages with a picture may be shown as cards under the reply. */
+  cards: z.boolean().default(true),
 });
 export type KnowledgeSpec = z.infer<typeof KnowledgeSpec>;
 
