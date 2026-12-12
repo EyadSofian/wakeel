@@ -1194,7 +1194,7 @@
   flex-shrink: 0;
   flex-direction: column;
   border-inline-end: var(--size-hairline) solid var(--border-hairline);
-  background: var(--bg-surface);
+  background: var(--bg-canvas);
   animation: wk-panel-in var(--motion-drawer) var(--ease-out) both;
 }
 /* It slides in from the start edge; with reduced motion the distance is 0 and only opacity changes. */
@@ -1227,13 +1227,15 @@
 .wk-start-panel .wk-architect-head {
   display: none;
 }
+/* ADR-092: the panel's two tabs as the dashboard's pill, the chosen one in ink. */
 .wk-panel-switch {
   display: flex;
   min-width: 0;
   gap: var(--space-1);
   padding: var(--space-1);
-  border-radius: var(--radius-md);
-  background: var(--bg-subtle);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-full);
+  background: var(--bg-surface);
 }
 .wk-panel-switch-tab {
   display: inline-flex;
@@ -1241,22 +1243,26 @@
   align-items: center;
   gap: var(--space-3);
   padding-inline: var(--space-4);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-full);
   color: var(--text-secondary);
   font-size: var(--font-size-small);
   font-weight: var(--type-weight-medium);
   white-space: nowrap;
+  transition:
+    background-color var(--duration-base) var(--ease-out),
+    color var(--duration-base) var(--ease-out);
 }
-.wk-panel-switch-tab {
-  border: var(--size-hairline) solid transparent;
+.wk-panel-switch-tab:hover {
+  color: var(--text-primary);
 }
 .wk-panel-switch-tab[aria-selected="true"] {
-  border-color: var(--border-hairline);
-  background: var(--bg-surface);
-  color: var(--text-primary);
+  background: var(--widget-ink);
+  color: var(--widget-ink-text);
 }
 .wk-start-panel .wk-add-search {
   height: var(--size-control-lg);
+  border-radius: var(--radius-full);
+  background: var(--bg-surface);
 }
 .wk-parts-list {
   display: flex;
@@ -1272,30 +1278,77 @@
   height: var(--size-control-lg);
   align-items: center;
   gap: var(--space-4);
-  padding-inline: var(--space-3);
+  margin-block: var(--space-3) var(--space-2);
+  padding-inline: var(--space-1);
   color: var(--text-primary);
-  font-size: var(--font-size-title);
+  font-size: var(--font-size-body);
   font-weight: var(--type-weight-semibold);
 }
+/*
+ * ADR-092: each component is a small card in its category's colour (the node library is one of the
+ * places category colours belong, ADR-017): the tinted tile, and the dashboard's corner shape in
+ * the category's tint. Hover lifts it and takes the category's edge.
+ */
 .wk-part-row {
+  position: relative;
+  isolation: isolate;
   display: flex;
   width: 100%;
   align-items: center;
   gap: var(--space-5);
-  padding: var(--space-3) var(--space-4);
+  overflow: hidden;
+  padding: var(--space-5);
   border: var(--size-hairline) solid var(--border-hairline);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background: var(--bg-surface);
   text-align: start;
   cursor: pointer;
   transition:
     border-color var(--duration-fast) var(--ease-out),
-    background-color var(--duration-fast) var(--ease-out);
+    box-shadow var(--duration-fast) var(--ease-out),
+    translate var(--duration-fast) var(--ease-out);
 }
 .wk-part-row:hover,
 .wk-part-row:focus-visible {
-  border-color: var(--border-strong);
-  background: var(--bg-subtle);
+  border-color: var(--wk-part-edge, var(--border-strong));
+  box-shadow: var(--shadow-lift);
+  translate: 0 var(--lift);
+}
+.wk-part-row__shape {
+  position: absolute;
+  z-index: -1;
+  width: var(--size-tile-lg);
+  height: var(--size-tile-lg);
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  fill: var(--wk-part-tint, var(--bg-subtle));
+}
+[dir="rtl"] .wk-part-row__shape {
+  scale: -1 1;
+}
+.wk-part-row[data-category="trigger"] {
+  --wk-part-tint: var(--cat-trigger-subtle);
+  --wk-part-edge: var(--cat-trigger-border);
+}
+.wk-part-row[data-category="logic"] {
+  --wk-part-tint: var(--cat-logic-subtle);
+  --wk-part-edge: var(--cat-logic-border);
+}
+.wk-part-row[data-category="ai"] {
+  --wk-part-tint: var(--cat-ai-subtle);
+  --wk-part-edge: var(--cat-ai-border);
+}
+.wk-part-row[data-category="tool"] {
+  --wk-part-tint: var(--cat-tool-subtle);
+  --wk-part-edge: var(--cat-tool-border);
+}
+.wk-part-row[data-category="human"] {
+  --wk-part-tint: var(--cat-human-subtle);
+  --wk-part-edge: var(--cat-human-border);
+}
+.wk-part-row[data-category="flow"] {
+  --wk-part-tint: var(--cat-flow-subtle);
+  --wk-part-edge: var(--cat-flow-border);
 }
 .wk-part-row[draggable="true"]:active {
   cursor: grabbing;
@@ -1516,14 +1569,62 @@
   flex-shrink: 0;
   flex-direction: column;
   border-inline-start: var(--size-hairline) solid var(--border-hairline);
+  background: var(--bg-canvas);
+}
+/*
+ * ADR-092 inspector: a profile card for the selected part (its tile, name and kind, the dashboard's
+ * corner shape in the accent tint), the tabs as one pill, then the fields as a stack of cards.
+ */
+.wk-insp-hero {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-5);
+  overflow: hidden;
+  margin: var(--space-5) var(--space-5) 0;
+  padding: var(--space-6);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-xl);
   background: var(--bg-surface);
 }
 .wk-inspector-tabs {
   display: flex;
   flex-shrink: 0;
+  margin: var(--space-5) var(--space-5) 0;
+}
+.wk-inspector-tabs > button {
+  flex: 1;
+  justify-content: center;
+}
+.wk-inspector-tabs > button[aria-selected="true"] {
+  background: var(--widget-ink);
+  color: var(--widget-ink-text);
+}
+.wk-insp-body {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-5);
+  overflow-y: auto;
+  padding: var(--space-5);
+}
+.wk-insp-card {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
   gap: var(--space-6);
-  padding-inline: var(--space-7);
-  border-bottom: var(--size-hairline) solid var(--border-hairline);
+  padding: var(--space-6);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-xl);
+  background: var(--bg-surface);
+}
+.wk-insp-card__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
 }
 .wk-switch {
   position: relative;
@@ -1563,10 +1664,9 @@
   height: var(--size-tile-sm);
   flex-shrink: 0;
   place-items: center;
-  border: var(--size-hairline) solid var(--border-hairline);
-  border-radius: var(--radius-xs);
-  background: var(--bg-subtle);
-  color: var(--text-secondary);
+  border-radius: var(--radius-sm);
+  background: var(--accent-subtle);
+  color: var(--accent-text);
   font-size: var(--font-size-micro);
   font-weight: var(--type-weight-semibold);
 }
@@ -1612,7 +1712,10 @@
   opacity: 0.55;
 }
 .wk-advanced {
-  border-bottom: var(--size-hairline) solid var(--border-hairline);
+  flex-shrink: 0;
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-xl);
+  background: var(--bg-surface);
 }
 .wk-advanced-summary {
   display: flex;
@@ -1770,18 +1873,36 @@
   }
 }
 /* The panel's kind chips fit on one line, as in the reference. */
-.wk-kind-chips > button[aria-pressed] {
-  height: var(--size-tile-sm);
-  padding-inline: var(--space-4);
-  font-size: var(--font-size-micro);
-}
+/* The kinds as one pill across the panel (ADR-092), the chosen one in ink. */
 .wk-kind-chips {
   display: flex;
   min-width: 0;
-  gap: var(--space-2);
+  gap: var(--space-1);
   margin: 0;
-  padding: 0;
-  border: none;
+  padding: var(--space-1);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-full);
+  background: var(--bg-surface);
+}
+.wk-kind-chip {
+  height: var(--size-control-sm);
+  min-width: 0;
+  flex: 1 1 auto;
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-full);
+  color: var(--text-secondary);
+  font-size: var(--font-size-small);
+  font-weight: var(--type-weight-medium);
+  transition:
+    background-color var(--duration-base) var(--ease-out),
+    color var(--duration-base) var(--ease-out);
+}
+.wk-kind-chip:hover {
+  color: var(--text-primary);
+}
+.wk-kind-chip[aria-pressed="true"] {
+  background: var(--widget-ink);
+  color: var(--widget-ink-text);
 }
 #agent-instructions {
   max-height: calc(var(--size-control-lg) * 4);

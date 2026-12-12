@@ -1,4 +1,25 @@
-import { ArrowsOutSimple, CaretDown, CaretRight, Check, DotsThree, Robot, Trash } from "@phosphor-icons/react";
+import {
+  ArrowsOutSimple,
+  BookOpenText,
+  Brain,
+  CaretDown,
+  CaretRight,
+  Check,
+  Code,
+  DotsThree,
+  Globe,
+  type Icon,
+  IdentificationCard,
+  Lightning,
+  MagnifyingGlass,
+  NotePencil,
+  Robot,
+  Table,
+  Toolbox,
+  Trash,
+  UsersThree,
+  Wrench,
+} from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import {
   AgentAppearance,
@@ -15,9 +36,10 @@ import {
   Dialog,
   Field,
   Input,
+  SEGMENT_ITEM,
   Select,
   Textarea,
-  tabClasses,
+  TypeTile,
 } from "@wakeel/ui";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { z } from "zod";
@@ -42,10 +64,30 @@ function useIssue(path: string): string | undefined {
   return useAgent((s) => s.issues.find((i) => i.path === path || i.path.startsWith(`${path}.`))?.message);
 }
 
-function Section({ title, children }: { title?: string; children: ReactNode }) {
+/**
+ * One group of fields as a card on the inspector's canvas (ADR-092): an ink tile and a title, then
+ * the fields. The inspector reads as a stack of cards, like the dashboard, not one long form.
+ */
+function Section({
+  title,
+  icon: Glyph = NotePencil,
+  actions,
+  children,
+}: {
+  title?: string;
+  icon?: Icon;
+  actions?: ReactNode;
+  children: ReactNode;
+}) {
   return (
-    <section className="flex flex-col gap-6 border-b border-hairline px-7 py-7">
-      {title ? <h3 className="text-body font-semibold text-primary">{title}</h3> : null}
+    <section className="wk-insp-card">
+      {title ? (
+        <header className="wk-insp-card__head">
+          <TypeTile icon={<Glyph weight="duotone" />} tone="ink" size="sm" />
+          <h3 className="flex-1 text-body font-semibold text-primary">{title}</h3>
+          {actions}
+        </header>
+      ) : null}
       {children}
     </section>
   );
@@ -198,7 +240,10 @@ export function Inspector({
 
   return (
     <aside aria-label="Inspector" className="wk-inspector">
-      <header className="flex items-center gap-5 px-7 pt-6 pb-5">
+      <header className="wk-insp-hero">
+        <svg className="wk-stat__shape" viewBox="0 0 96 96" aria-hidden="true" focusable="false">
+          <path d="M96 0V78C78 82 66 70 60 54C53 36 40 30 24 26C12 23 6 12 6 0Z" />
+        </svg>
         <span
           className={`wk-node-tile wk-node-tile--lg ${
             selection.kind === "agent" && spec.appearance
@@ -248,21 +293,21 @@ export function Inspector({
           </Menu>
         ) : null}
       </header>
-      <div role="tablist" aria-label="Settings sections" className="wk-inspector-tabs">
+      <div role="tablist" aria-label="Settings sections" className="wk-segments wk-inspector-tabs">
         {tabs.map((t) => (
           <button
             key={t.id}
             type="button"
             role="tab"
             aria-selected={tab === t.id}
-            className={tabClasses(tab === t.id)}
+            className={SEGMENT_ITEM}
             onClick={() => setTab({ for: id, tab: t.id })}
           >
             {t.label}
           </button>
         ))}
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="wk-insp-body wk-scroll">
         {body ?? (
           <p className="p-7 text-body text-secondary">
             This part was removed or renamed. Select it again on the canvas.
@@ -293,7 +338,7 @@ function AgentFields({
   const instructionsIssue = useIssue("instructions");
   return (
     <>
-      <Section>
+      <Section title="Agent" icon={IdentificationCard}>
         <Field label="Name" error={useIssue("name")}>
           {(c) => (
             <Input
@@ -316,23 +361,26 @@ function AgentFields({
             />
           )}
         </Field>
+      </Section>
+      <Section
+        title="Instructions"
+        icon={NotePencil}
+        actions={
+          <button
+            type="button"
+            className="wk-icon-button"
+            aria-label="Open the instructions in a large editor"
+            title="Expand"
+            onClick={() => setExpanded(true)}
+          >
+            <ArrowsOutSimple className="size-icon" aria-hidden="true" />
+          </button>
+        }
+      >
         <div className="flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-4">
-            <label htmlFor="agent-instructions" className="text-body font-medium text-primary">
-              Instructions
-            </label>
-            <button
-              type="button"
-              className="wk-icon-button"
-              aria-label="Open the instructions in a large editor"
-              title="Expand"
-              onClick={() => setExpanded(true)}
-            >
-              <ArrowsOutSimple className="size-icon" aria-hidden="true" />
-            </button>
-          </div>
           <Textarea
             id="agent-instructions"
+            aria-label="Instructions"
             value={candidate.instructions}
             onChange={(e) => set({ instructions: e.target.value })}
             rows={6}
@@ -368,9 +416,10 @@ function AgentFields({
           />
         </Dialog>
       </Section>
-      <Section title="Capabilities">
-        <ul className="flex flex-col gap-4">
+      <Section title="Capabilities" icon={Lightning}>
+        <ul className="flex flex-col gap-5">
           <CapabilityRow
+            icon={MagnifyingGlass}
             label="Search knowledge before answering"
             help={
               caps.searchFirst === "unavailable"
@@ -386,6 +435,7 @@ function AgentFields({
             />
           </CapabilityRow>
           <CapabilityRow
+            icon={Wrench}
             label="Tools and integrations"
             help={
               caps.toolCount === 0
@@ -399,7 +449,11 @@ function AgentFields({
               </Button>
             ) : null}
           </CapabilityRow>
-          <CapabilityRow label="Conversation memory" help="Always on: the agent remembers the conversation.">
+          <CapabilityRow
+            icon={Brain}
+            label="Conversation memory"
+            help="Always on: the agent remembers the conversation."
+          >
             <Switch label="Conversation memory" checked disabled onChange={() => undefined} />
           </CapabilityRow>
         </ul>
@@ -592,10 +646,20 @@ export function AgentSettingsForm({ botId }: { botId: string }) {
   );
 }
 
-function CapabilityRow({ label, help, children }: { label: string; help: string; children?: ReactNode }) {
+function CapabilityRow({
+  icon: Glyph,
+  label,
+  help,
+  children,
+}: {
+  icon: Icon;
+  label: string;
+  help: string;
+  children?: ReactNode;
+}) {
   return (
     <li className="flex items-start gap-4">
-      <Check className="mt-1 size-icon shrink-0 text-tertiary" weight="bold" aria-hidden="true" />
+      <TypeTile icon={<Glyph weight="duotone" />} tone="accent" size="sm" />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="wk-text text-body text-primary">{label}</span>
         <span className="wk-text text-small text-tertiary">{help}</span>
@@ -761,7 +825,7 @@ function SubagentFields({
     set({ [field]: on ? [...(sub[field] ?? []), name] : (sub[field] ?? []).filter((n) => n !== name) });
   return (
     <>
-      <Section title="Specialist">
+      <Section title="Specialist" icon={UsersThree}>
         <Field
           label="Name"
           help="Lower case, digits and underscores. The main agent calls it by this name."
@@ -806,7 +870,7 @@ function SubagentFields({
           )}
         </Field>
       </Section>
-      <Section title="What it can use">
+      <Section title="What it can use" icon={Toolbox}>
         {usable.length === 0 && (candidate.knowledge ?? []).length === 0 ? (
           <p className="text-body text-secondary">
             Add tools or knowledge to the agent first; then give them to this specialist here.
@@ -936,7 +1000,7 @@ function ToolFields({
         />
       ) : null}
       {tool.kind === "code" ? (
-        <Section title="Code">
+        <Section title="Code" icon={Code}>
           <Field
             label="JavaScript"
             help="Runs in the sandbox. `input` holds what the agent passes; return the result."
@@ -1063,7 +1127,7 @@ function HttpFields({
   const writeHeaders = (rows: [string, string | { secret: string }][]) =>
     set({ headers: Object.fromEntries(rows.filter(([k]) => k)) } as Partial<ToolSpec>);
   return (
-    <Section title="Request">
+    <Section title="Request" icon={Globe}>
       <div className="flex flex-col gap-5">
         <Field label="Method">
           {(c) => (
@@ -1162,7 +1226,7 @@ function TableFields({
 }) {
   const tables = useTableSchemas(workspaceId, botId);
   return (
-    <Section title="Table">
+    <Section title="Table" icon={Table}>
       <Field label="Table">
         {(c) => (
           <Select {...c} value={tableId} onChange={(e) => set({ tableId: e.target.value } as Partial<ToolSpec>)}>
@@ -1215,7 +1279,7 @@ function KnowledgeFields({
   const set = (patch: Partial<typeof k>) =>
     edit((c) => ({ ...c, knowledge: (c.knowledge ?? []).map((x, i) => (i === index ? { ...x, ...patch } : x)) }));
   return (
-    <Section title="Knowledge">
+    <Section title="Knowledge" icon={BookOpenText}>
       <Field
         label="Name"
         help={`The agent searches it with the tool search_${k.name.replace(/^search_/, "")}.`}
