@@ -51,8 +51,8 @@ function Toggle({
         onChange={(e) => onChange(e.target.checked)}
       />
       <span className="flex flex-col">
-        <span className="text-body text-primary">{label}</span>
-        {help ? <span className="text-small text-tertiary">{help}</span> : null}
+        <span className="wk-text text-body text-primary">{label}</span>
+        {help ? <span className="wk-text text-small text-tertiary">{help}</span> : null}
       </span>
     </label>
   );
