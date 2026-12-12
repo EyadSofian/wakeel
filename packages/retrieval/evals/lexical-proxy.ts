@@ -114,5 +114,8 @@ export function lexicalProxy(options: ProxyOptions) {
   };
 }
 
-/** Production's embedded and indexed text today: heading path and chunk text. */
-export const productionInput = (c: RealisticChunk) => embeddingInput(c);
+/** Production's indexed text: the document title, heading path and chunk text (ADR-087 §1). */
+export const productionInput = (c: RealisticChunk) => embeddingInput(c, c.page.title);
+
+/** The indexed text before ADR-087: heading path and chunk text. Kept to report the change. */
+export const legacyInput = (c: RealisticChunk) => embeddingInput(c);

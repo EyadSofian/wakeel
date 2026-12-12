@@ -210,7 +210,10 @@ export async function runStage(deps: IngestDeps, job: IngestJob): Promise<"done"
         const h = hash as string;
         const chunks = await getJson<Chunk[]>(deps.objectStore, artifactKey(ws, doc, h, "chunks.json"));
         const embed = deps.embed({ workspaceId: ws, botId: kb.botId, model: kb.embeddingModel });
-        const vectors = await embedAll(embed, chunks.map(embeddingInput));
+        const vectors = await embedAll(
+          embed,
+          chunks.map((c) => embeddingInput(c, doc.title)),
+        );
         await putJson(deps.objectStore, artifactKey(ws, doc, h, `v${kb.indexVersion}.vectors.json`), vectors);
         await deps.db.withWorkspace(ws, (tx) => finishStage(tx, documentId, "embed", h));
         return "done";
@@ -222,7 +225,7 @@ export async function runStage(deps: IngestDeps, job: IngestJob): Promise<"done"
           deps.objectStore,
           artifactKey(ws, doc, h, `v${kb.indexVersion}.vectors.json`),
         );
-        const rows = toIndexRows(chunks, vectors);
+        const rows = toIndexRows(chunks, vectors, { title: doc.title });
         // One transaction: the chunks, the stage record and the ready status change together.
         await deps.db.withWorkspace(ws, async (tx) => {
           await replaceChunks(tx, { kbId: doc.kbId, documentId, indexVersion: kb.indexVersion, rows });

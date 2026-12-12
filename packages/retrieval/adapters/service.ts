@@ -14,6 +14,7 @@ import {
   readSecretValue,
   resolveSearchBases,
   searchCandidates,
+  searchNeighbours,
 } from "@wakeel/db";
 import type { CallContext, LlmClient, RerankHttpRequest, UsageEvent } from "@wakeel/llm";
 import { queryTokens } from "../src/arabic";
@@ -86,6 +87,8 @@ export function turnKnowledge(
             },
             candidates: (input) =>
               deps.db.withWorkspace(turn.workspaceId, (tx) => searchCandidates(tx, turn.botId, input)),
+            neighbours: (refs) =>
+              deps.db.withWorkspace(turn.workspaceId, (tx) => searchNeighbours(tx, turn.botId, request.kbIds, refs)),
             rerank: async (query, candidates) => {
               if (!rerankModel) {
                 rerankNotSet = true;

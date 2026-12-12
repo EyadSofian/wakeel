@@ -43,9 +43,15 @@ export function estimateTokens(text: string): number {
 
 const countWords = (s: string) => s.split(/\s+/u).filter(Boolean).length;
 
-/** The string sent to the embedding model for a chunk. */
-export function embeddingInput(chunk: Pick<Chunk, "headingPath" | "text">): string {
-  return chunk.headingPath.length > 0 ? `${chunk.headingPath.join(" › ")}\n${chunk.text}` : chunk.text;
+/**
+ * The string sent to the embedding model and the lexical index for a chunk (ADR-087 §1):
+ * `title › heading path`, a newline, then the text. The title is what tells ten courses' "الأسعار"
+ * chunks apart; it is skipped when blank or already the first heading.
+ */
+export function embeddingInput(chunk: Pick<Chunk, "headingPath" | "text">, title = ""): string {
+  const name = title.trim();
+  const path = name && chunk.headingPath[0]?.trim() !== name ? [name, ...chunk.headingPath] : chunk.headingPath;
+  return path.length > 0 ? `${path.join(" › ")}\n${chunk.text}` : chunk.text;
 }
 
 interface Block {

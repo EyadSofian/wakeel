@@ -16,6 +16,8 @@ export const SearchRequest = z.strictObject({
   kbIds: z.array(KnowledgeBaseId).min(1).max(20),
   topK: z.number().int().min(1).max(20).default(5),
   filters: SearchFilters.optional(),
+  /** ADR-087 §1: "neighbours" joins each passage with the chunks before and after it in its section; absent means "none". */
+  expand: z.enum(["none", "neighbours"]).optional(),
 });
 export type SearchRequest = z.infer<typeof SearchRequest>;
 
@@ -50,6 +52,8 @@ export const SearchCandidate = z.object({
   text: z.string(),
   score: z.number().finite(),
   meta: z.record(z.string(), Json).default({}),
+  /** Position in its document (ADR-087 §1); absent from adapters that cannot expand. */
+  ordinal: z.number().int().nonnegative().optional(),
 });
 export type SearchCandidate = z.infer<typeof SearchCandidate>;
 

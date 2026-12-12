@@ -112,7 +112,7 @@ export function agentPorts(deps: AgentPortDeps, turn: AgentTurnContext): AgentPo
       }),
     knowledge: {
       async search({ kbId, query, topK }) {
-        const { passages } = await deps.knowledge.search({ query, kbIds: [kbId], topK });
+        const { passages } = await deps.knowledge.search({ query, kbIds: [kbId], topK, expand: "neighbours" });
         return passages.map((p) => ({ text: p.text, source: p.title, score: p.score }));
       },
     },

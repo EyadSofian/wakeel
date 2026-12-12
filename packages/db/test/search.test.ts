@@ -13,7 +13,7 @@ import {
   updateDocument,
   upsertDocument,
 } from "../src/index";
-import { resolveSearchBases, searchCandidates } from "../src/repos/search";
+import { resolveSearchBases, searchCandidates, searchNeighbours } from "../src/repos/search";
 
 const urls = inject("db");
 let db: Database;
@@ -147,5 +147,51 @@ describe("hybrid candidates on real Postgres", () => {
       searchCandidates(tx, b.bot.id, { kbIds: [own.kb.id], vector, tokens: ["') OR true --"] }),
     );
     expect(result).toEqual({ dense: [], lexical: [] });
+  });
+
+  test("ADR-087 §1: neighbours are the active version's ±1 chunks, inside the bot and tenant boundary", async () => {
+    const own = a.rows[0];
+    if (!own) throw new Error("missing fixture");
+    const chunk = (ordinal: number, text: string) => ({
+      ordinal,
+      headingPath: ["الأسعار"],
+      text,
+      textNorm: text,
+      lexTokens: text,
+      embedding: vector,
+      tokenCount: 3,
+      meta: {},
+    });
+    const doc = await db.withWorkspace(a.workspace.id, async (tx) => {
+      const d = await upsertDocument(tx, {
+        kbId: own.kb.id,
+        sourceId: own.source.id,
+        uri: "https://example.test/revit",
+        title: "ريفيت",
+      });
+      await updateDocument(tx, d.id, { status: "ready" });
+      for (const indexVersion of [1, 2])
+        await replaceChunks(tx, {
+          kbId: own.kb.id,
+          documentId: d.id,
+          indexVersion,
+          rows: [0, 1, 2, 3].map((o) => chunk(o, `v${indexVersion} جزء ${o}`)),
+        });
+      return d;
+    });
+    const refs = [{ documentId: doc.id, ordinal: 1 }];
+    const found = await db.withWorkspace(a.workspace.id, (tx) => searchNeighbours(tx, a.bot.id, [own.kb.id], refs));
+    expect(found.map((c) => [c.ordinal, c.text]).sort()).toEqual([
+      [0, "v1 جزء 0"],
+      [2, "v1 جزء 2"],
+    ]);
+    expect(found[0]).toMatchObject({ documentId: doc.id, kbId: own.kb.id, title: "ريفيت" });
+    expect(
+      await db.withWorkspace(a.workspace.id, (tx) => searchNeighbours(tx, a.otherBot.id, [own.kb.id], refs)),
+    ).toEqual([]);
+    expect(await db.withWorkspace(b.workspace.id, (tx) => searchNeighbours(tx, b.bot.id, [own.kb.id], refs))).toEqual(
+      [],
+    );
+    expect(await db.withWorkspace(a.workspace.id, (tx) => searchNeighbours(tx, a.bot.id, [own.kb.id], []))).toEqual([]);
   });
 });

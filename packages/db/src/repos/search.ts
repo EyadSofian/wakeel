@@ -20,6 +20,9 @@ export async function resolveSearchBases(tx: Tx, botId: string, kbIds: readonly 
   }));
 }
 
+const COLUMNS = sql`c.id as "chunkId", c.document_id as "documentId", c.kb_id as "kbId", d.source_id as "sourceId", d.lang as language, d.title, d.uri, c.heading_path as "headingPath", c.text, c.meta, c.ordinal`;
+const JOINS = sql`kb_chunks c join knowledge_bases k on k.id = c.kb_id and k.workspace_id = c.workspace_id join kb_documents d on d.id = c.document_id and d.workspace_id = c.workspace_id`;
+
 /** Both legs share one parameterized predicate and the active index version (architecture §8.2). */
 export async function searchCandidates(
   tx: Tx,
@@ -62,8 +65,8 @@ export async function searchCandidates(
       )})`,
     );
   const where = sql.join(filters, sql` and `);
-  const columns = sql`c.id as "chunkId", c.document_id as "documentId", c.kb_id as "kbId", d.source_id as "sourceId", d.lang as language, d.title, d.uri, c.heading_path as "headingPath", c.text, c.meta`;
-  const joins = sql`kb_chunks c join knowledge_bases k on k.id = c.kb_id and k.workspace_id = c.workspace_id join kb_documents d on d.id = c.document_id and d.workspace_id = c.workspace_id`;
+  const columns = COLUMNS;
+  const joins = JOINS;
   const vector = `[${input.vector.join(",")}]`;
   await tx.execute(sql`set local hnsw.iterative_scan = 'relaxed_order'`);
   // Relaxed HNSW scans may emit slightly out of order; materialize then order the returned set.
@@ -90,4 +93,35 @@ export async function searchCandidates(
     dense: dense.rows.map((row) => SearchCandidate.parse(row)),
     lexical: lexical.rows.map((row) => SearchCandidate.parse(row)),
   };
+}
+
+/**
+ * ADR-087 §1: the chunks at ordinal ±1 of each reference, from the KB's active index version and
+ * ready documents, under the same bot boundary as `searchCandidates`. One query for every reference.
+ */
+export async function searchNeighbours(
+  tx: Tx,
+  botId: string,
+  kbIds: readonly string[],
+  refs: readonly { documentId: string; ordinal: number }[],
+) {
+  const pairs = refs.flatMap((r) => [
+    [r.documentId, r.ordinal - 1],
+    [r.documentId, r.ordinal + 1],
+  ]);
+  const wanted = pairs.filter(([, ordinal]) => (ordinal as number) >= 0).slice(0, 200);
+  if (!wanted.length || !kbIds.length) return [];
+  const ids = sql.join(
+    kbIds.map((id) => sql`${id}`),
+    sql`, `,
+  );
+  const list = sql.join(
+    wanted.map(([documentId, ordinal]) => sql`(${documentId}, ${ordinal}::integer)`),
+    sql`, `,
+  );
+  const rows = await tx.execute(sql`select ${COLUMNS}, 0 as score from ${JOINS}
+    where k.bot_id = ${botId} and c.kb_id in (${ids}) and c.index_version = k.index_version
+      and d.status = 'ready' and (c.document_id, c.ordinal) in (${list})
+    order by c.document_id, c.ordinal`);
+  return rows.rows.map((row) => SearchCandidate.parse(row));
 }
