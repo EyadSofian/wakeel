@@ -32,14 +32,18 @@ import { evalProcessor } from "./eval/run";
 import {
   egressGet,
   enqueueDueSyncs,
+  INGEST_SLOT_TTL_MS,
+  INGEST_SLOTS,
   ingestEmbedder,
   ingestEnqueuer,
   ingestProcessor,
   mimeOf,
+  redisSlotStore,
   rerankThroughEgress,
   syncEnqueuer,
   syncProcessor,
   turnKnowledge,
+  workspaceSlots,
 } from "./kb/index";
 import { rollupUsage } from "./maintenance/usage-rollup";
 import {
@@ -227,29 +231,35 @@ if (config) {
             ),
         },
       ),
-      "kb-ingest": ingestProcessor({
-        db,
-        objectStore,
-        parser,
-        // ADR-041 §4: the OCR tier uses the knowledge base's vision model; none set means no OCR.
-        ocr: async ({ workspaceId, botId, settings }) => {
-          const model = settings.ocrModel;
-          if (!model) return undefined;
-          return visionOcr(async (input) =>
-            llm.readImage({ ...input, model, purpose: "kb_ocr", context: { workspaceId, mode: "live", botId } }),
-          );
+      "kb-ingest": ingestProcessor(
+        {
+          db,
+          objectStore,
+          parser,
+          // ADR-041 §4: the OCR tier uses the knowledge base's vision model; none set means no OCR.
+          ocr: async ({ workspaceId, botId, settings }) => {
+            const model = settings.ocrModel;
+            if (!model) return undefined;
+            return visionOcr(async (input) =>
+              llm.readImage({ ...input, model, purpose: "kb_ocr", context: { workspaceId, mode: "live", botId } }),
+            );
+          },
+          embed: ingestEmbedder(llm),
+          // URL, sitemap and crawl pages are fetched through egress (ADR-020), never directly.
+          fetchRemote: async ({ workspaceId, url }) => {
+            const res = await egressFor(workspaceId)(url, { "user-agent": CRAWLER_USER_AGENT });
+            if (res.status !== 200)
+              throw new AppError("source_fetch_failed", { url, message: `the page answered ${res.status}` });
+            return { body: res.body, mime: mimeOf(res), name: url };
+          },
+          enqueue: enqueueIngest,
+          logger,
         },
-        embed: ingestEmbedder(llm),
-        // URL, sitemap and crawl pages are fetched through egress (ADR-020), never directly.
-        fetchRemote: async ({ workspaceId, url }) => {
-          const res = await egressFor(workspaceId)(url, { "user-agent": CRAWLER_USER_AGENT });
-          if (res.status !== 200)
-            throw new AppError("source_fetch_failed", { url, message: `the page answered ${res.status}` });
-          return { body: res.body, mime: mimeOf(res), name: url };
+        {
+          // ADR-087 §7: at most INGEST_SLOTS stages per workspace at once, leased in Redis.
+          slots: workspaceSlots(redisSlotStore(publisher), { limit: INGEST_SLOTS, ttlMs: INGEST_SLOT_TTL_MS }),
         },
-        enqueue: enqueueIngest,
-        logger,
-      }),
+      ),
       "kb-sync": syncProcessor({
         db,
         get: egressFor,
