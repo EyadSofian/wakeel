@@ -617,7 +617,24 @@ export function AgentsHome({ workspaceId }: { workspaceId: string }) {
   );
 
   return (
-    <AppShell bar={false} workspaceId={workspaceId} active="Agents">
+    <AppShell
+      bar={false}
+      workspaceId={workspaceId}
+      active="Agents"
+      dock={
+        <FloatingSwitcher
+          label="Show"
+          title="View"
+          value={shelf}
+          onChange={setShelf}
+          options={[
+            { value: "overview", label: "Overview" },
+            { value: "agents", label: "Agents" },
+            { value: "archived", label: archivedCount > 0 ? `Archived (${archivedCount})` : "Archived" },
+          ]}
+        />
+      }
+    >
       <DashboardPage>
         <DashboardHeader
           title={greeting}
@@ -805,18 +822,6 @@ export function AgentsHome({ workspaceId }: { workspaceId: string }) {
             </WidgetGrid>
           </>
         )}
-
-        <FloatingSwitcher
-          label="Show"
-          title="View"
-          value={shelf}
-          onChange={setShelf}
-          options={[
-            { value: "overview", label: "Overview" },
-            { value: "agents", label: "Agents" },
-            { value: "archived", label: archivedCount > 0 ? `Archived (${archivedCount})` : "Archived" },
-          ]}
-        />
       </DashboardPage>
     </AppShell>
   );

@@ -22,7 +22,7 @@ import { BRAND } from "@wakeel/config/brand";
 import { FRAME_CARD, FRAME_ITEM, FrameGroup, FrameItemBody, FrameNav, Monogram, useTheme } from "@wakeel/ui";
 import { useSyncExternalStore } from "react";
 import { ApiError } from "../api/client";
-import { useSession, useSignOut, useWorkspace, useWorkspaces } from "../api/queries";
+import { useQuota, useSession, useSignOut, useWorkspace, useWorkspaces } from "../api/queries";
 import { useAgencies } from "../routes/agency/AgencyScreen";
 import { Menu, MenuItem } from "./Menu";
 import { markSignOut } from "./sign-out-intent";
@@ -145,6 +145,10 @@ function WorkspaceMenu({ workspaceId, collapsed }: { workspaceId: string; collap
   const navigate = useNavigate();
   const workspace = useWorkspace(workspaceId);
   const workspaces = useWorkspaces();
+  // The plan in force (trial or grant included) comes from /quota, the source the home's plan card
+  // and usage read; the stored plan id is only the fallback for a role that cannot read quota.
+  const quota = useQuota(workspaceId);
+  const plan = quota.data?.planKey ?? workspace.data?.plan;
   const name = workspace.data?.name ?? "";
   return (
     <Menu
@@ -159,7 +163,7 @@ function WorkspaceMenu({ workspaceId, collapsed }: { workspaceId: string; collap
                 <span className="wk-frame-card__title">
                   <bdi dir="auto">{name || " "}</bdi>
                 </span>
-                <span className="wk-frame-card__meta">{planLabel(workspace.data?.plan)}</span>
+                <span className="wk-frame-card__meta">{planLabel(plan)}</span>
               </span>
               <CaretUpDown className="size-icon shrink-0" aria-hidden="true" />
             </>
