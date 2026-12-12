@@ -5,6 +5,7 @@ import {
   parseActivityMessage,
   parseDeltaMessage,
   requestFingerprint,
+  SSE_HEADERS,
   sseFrame,
   toActivityEvent,
   toBridgeEvent,
@@ -387,12 +388,7 @@ async function stream(
 ) {
   reply.hijack();
   const res = reply.raw;
-  res.writeHead(200, {
-    "content-type": "text/event-stream; charset=utf-8",
-    "cache-control": "no-store",
-    connection: "keep-alive",
-    "x-request-id": reply.request.id,
-  });
+  res.writeHead(200, { ...SSE_HEADERS, "x-request-id": reply.request.id });
   const seen = new Set<string>();
   const sentSpans = new Map<string, string>();
   let finished = false;

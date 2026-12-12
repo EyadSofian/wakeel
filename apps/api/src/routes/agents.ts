@@ -1,4 +1,5 @@
 import { draftAgent } from "@wakeel/agents";
+import { SSE_HEADERS } from "@wakeel/bridge";
 import {
   ACTIVITY_DAYS,
   AGENT_SPEC_VERSION,
@@ -392,12 +393,7 @@ export async function agentRoutes(app: FastifyInstance, deps: AgentRoutesDeps): 
     if (!conversation) throw new AppError("not_found");
     reply.hijack();
     const res = reply.raw;
-    res.writeHead(200, {
-      "content-type": "text/event-stream; charset=utf-8",
-      "cache-control": "no-store",
-      connection: "keep-alive",
-      "x-request-id": request.id,
-    });
+    res.writeHead(200, { ...SSE_HEADERS, "x-request-id": request.id });
     res.write(": open\n\n");
     const stop = await deps.bridge.signals.listen(`agent-events:${conversation.id}`, (raw) => {
       if (res.destroyed) return;
