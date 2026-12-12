@@ -110,7 +110,6 @@ async function main() {
       workspaceKey: async (_ws, p) =>
         p === "openai" ? { apiKey: openai } : p === "tei" ? { apiKey: tei, baseURL } : undefined,
       platformKey: async () => undefined,
-      platformKeysAllowed: async () => false,
     },
     onUsage: async (event) => void usage.push(event),
     rerankFetch: async (request) => {
