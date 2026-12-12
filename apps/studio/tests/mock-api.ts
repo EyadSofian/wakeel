@@ -375,6 +375,27 @@ export async function mockApi(
           })
         : json(route, 200, d.session);
     }
+    /*
+     * Which social providers this deployment has. Unmocked, this 404ed, `useProviders` came back
+     * empty and the Studio hid the whole social block — so the Google button, which is the first
+     * thing most people reach for, appeared in none of the auth screenshots and had never been
+     * through a review. Production answers exactly this (checked 2026-12-11).
+     */
+    if (path === "/v1/auth/providers") return json(route, 200, { providers: ["google"] });
+    /*
+     * Taking a demo with an address that already has an account. Unmocked, this request fell
+     * through and the sign-up error shot had no error to show — it only ever passed because the
+     * unmocked providers call above was itself failing and rendering a banner.
+     */
+    if (path === "/v1/auth/sign-up") {
+      return json(route, 409, {
+        ...internal,
+        status: 409,
+        code: "email_taken",
+        title: "An account with this email already exists",
+        fix: "Sign in instead, or use a different email.",
+      });
+    }
     if (path === "/v1/auth/sign-in") {
       return json(route, 401, {
         ...internal,

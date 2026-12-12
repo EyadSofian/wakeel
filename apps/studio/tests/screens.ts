@@ -167,6 +167,22 @@ SCREENS.push(
   },
 
   /*
+   * Sign-in carrying a failed social sign-in.
+   *
+   * Its own entry rather than another state of `sign-in`, because what produces it is the query
+   * string, not the mock data: better-auth redirects the browser here with its own code after a
+   * Google sign-in it would not complete. The code below is the exact string seen in production.
+   */
+  {
+    id: "sign-in-provider-error",
+    route: "/sign-in?error=account+not+linked",
+    states: ["default", "rtl"],
+    sizes: AUTH_SIZES,
+    mock: true,
+    interactions: [],
+  },
+
+  /*
    * Take a Demo. It was never in this list, so the screen a new customer meets first was the one
    * screen with no review at all.
    */

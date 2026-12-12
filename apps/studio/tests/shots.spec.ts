@@ -53,7 +53,8 @@ const mockStateFor = (screen: Screen, state: ScreenState): MockState => {
    * to the product and the shot captures the wrong screen entirely -- which is what happened to
    * sign-up the moment it was added here, because only sign-in was named.
    */
-  if (["sign-in", "sign-up", "forgot-password", "reset-password"].includes(screen.id)) return "signed-out";
+  if (["sign-in", "sign-in-provider-error", "sign-up", "forgot-password", "reset-password"].includes(screen.id))
+    return "signed-out";
   // The emulator's states are its own; the canvas behind it always loads.
   if (screen.id === "emulator") return "default";
   if (state === "empty" && screen.id === "canvas") return "default";
@@ -255,6 +256,22 @@ async function prepare(page: Page, screen: Screen, state: ScreenState): Promise<
     await page.getByLabel("Password", { exact: true }).fill("not the password");
     await page.getByRole("button", { name: "Sign in" }).click();
     await expect(page.getByRole("alert")).toBeVisible();
+    return;
+  }
+  /*
+   * Take a Demo with an address that is already registered. Scripted, like sign-in's, because the
+   * screen has no error until the form is submitted: what used to fill this state was the
+   * unmocked `/v1/auth/providers` call failing and drawing its own banner, which made the one
+   * state nobody had designed look designed.
+   */
+  if (screen.id === "sign-up" && state === "error") {
+    await page.getByLabel("Full name", { exact: true }).fill("Eyad Sofian");
+    await page.getByLabel("Email address", { exact: true }).fill("eyad@engosoft.test");
+    await page.getByLabel("Password", { exact: true }).fill("correct horse battery");
+    await page.getByLabel("Confirm password", { exact: true }).fill("correct horse battery");
+    // The label is the demo's, not a generic "Create account" (auth.demo.submit).
+    await page.getByRole("button", { name: "Start my free trial" }).click();
+    await expect(page.getByRole("alert").first()).toBeVisible();
     return;
   }
   if (state === "error") {
