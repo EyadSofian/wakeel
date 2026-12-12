@@ -121,7 +121,7 @@ export const arabic: { kicker: Text; title: Text; lead: Text; points: readonly T
 
 export const control: { kicker: Text; title: Text; lead: Text; cards: readonly (Card & { claim: string })[] } = {
   kicker: { en: "Control and security", ar: "التحكم والأمان" },
-  title: { en: "Your data, your keys, your rules", ar: "بياناتك ومفاتيحك وقواعدك" },
+  title: { en: "Your data stays yours", ar: "بياناتك تبقى ملكك" },
   lead: {
     en: "Designed so each business's data stays its own, and checked by tests that run on every change.",
     ar: "مصمّم لتبقى بيانات كل نشاط خاصة به، وتتحقق من ذلك اختبارات تعمل مع كل تغيير.",
@@ -136,11 +136,11 @@ export const control: { kicker: Text; title: Text; lead: Text; cards: readonly (
       },
     },
     {
-      claim: "byok",
-      title: { en: "Your own model keys", ar: "مفاتيح النماذج الخاصة بك" },
+      claim: "managed-models",
+      title: { en: "Models without the key management", ar: "نماذج دون إدارة مفاتيح" },
       body: {
-        en: "Use your OpenAI, Anthropic or other keys. They are stored encrypted and never shown again.",
-        ar: "استخدم مفاتيح OpenAI أو Anthropic أو غيرها، وتُخزَّن مشفرة ولا تُعرض مرة أخرى.",
+        en: "Choose Anthropic or OpenAI models per agent. We hold the provider accounts, so no API key ever sits in your workspace.",
+        ar: "اختر نماذج Anthropic أو OpenAI لكل وكيل. نحن نتولى حسابات المزودين، فلا يُحفظ أي مفتاح API في مساحة عملك.",
       },
     },
     {

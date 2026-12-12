@@ -50,25 +50,25 @@ export const features: readonly Feature[] = [
   {
     slug: "studio",
     name: "Studio",
-    blurb: "Build conversations as workflows of nodes and cards",
+    blurb: "Describe an agent and edit it as a graph",
     icon: "workflow",
     group: "Build",
-    title: "Design every conversation on one canvas.",
-    lead: "The Studio lays out a conversation as workflows of nodes and cards. You decide which steps are fixed and which ones a model may handle, and you test the draft beside the canvas before anyone else sees it.",
+    title: "From a description to a working agent.",
+    lead: "Describe what the agent should do and attach your documents. The Studio builds the main agent, the specialists it hands work to and the tools it may call, shows them as one graph, and lets you test the draft before anyone else sees it.",
     claimIds: ["studio", "standard-node", "emulator", "versions"],
     shot: "canvas",
     steps: [
       {
-        title: "Lay out the flow",
-        body: "Add nodes to a workflow and fill them with cards: send a message, ask a question, check a condition, set a variable, search knowledge, run code or hand off to a person.",
+        title: "Describe and attach",
+        body: "Write the agent's job in plain language and add files or a website. The Architect proposes the agent, its specialists and its tools; nothing is added without your approval.",
       },
       {
         title: "Keep it typed",
         body: "Variables have types and scopes, and workflows declare their inputs and outputs, so a mistake shows up while you build instead of in a live conversation.",
       },
       {
-        title: "Test beside the canvas",
-        body: "The emulator runs the draft you are editing. Each test turn has a trace you can step through, and you can start a test from any node.",
+        title: "Test the draft",
+        body: "Chat with the draft you are editing. Each test turn has a timeline of every model call, search and tool call you can step through.",
       },
       {
         title: "Publish a version",
@@ -148,7 +148,7 @@ export const features: readonly Feature[] = [
       },
       {
         q: "Which models can run an Autonomous node?",
-        a: "The chat models listed in the platform’s model registry, from Anthropic and OpenAI, using your own keys.",
+        a: "The chat models listed in the platform’s model registry, from Anthropic and OpenAI, included in your plan.",
       },
     ],
     related: ["studio", "models", "traces"],
@@ -435,17 +435,17 @@ export const features: readonly Feature[] = [
   {
     slug: "models",
     name: "Models",
-    blurb: "Choose models and bring your own keys",
+    blurb: "Choose a model; usage is included",
     icon: "cpu",
     group: "Observe",
-    title: "Your choice of model, with your own keys.",
-    lead: "Wakeelk works with models through one registry: Anthropic and OpenAI are ready today, and other providers such as Gemini, Llama, Mistral and DeepSeek are added on request. Add your keys, choose a model per node, and see model usage alongside each turn.",
-    claimIds: ["model-providers", "byok", "usage-metering"],
+    title: "Your choice of model, included in your plan.",
+    lead: "Wakeelk works with models through one registry: Anthropic and OpenAI are ready today, and other providers such as Gemini, Llama, Mistral and DeepSeek are added on request. There are no keys to add: choose a model for each agent and see its usage alongside each turn.",
+    claimIds: ["model-providers", "managed-models", "usage-metering"],
     shot: "models",
     steps: [
       {
-        title: "Add keys",
-        body: "Keys are stored encrypted per workspace and are never written to logs or traces.",
+        title: "Choose",
+        body: "Pick a model from the platform's list. It runs on Wakeelk's provider accounts; you never handle an API key.",
       },
       {
         title: "Pick per node",
@@ -466,7 +466,7 @@ export const features: readonly Feature[] = [
     },
     limits: [
       "Only the models listed in the platform’s model registry can be selected.",
-      "Model provider charges are billed by the provider to your account.",
+      "Model usage is included in your plan and counted as AI turns.",
     ],
     faqs: [
       {
