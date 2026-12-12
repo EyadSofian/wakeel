@@ -131,11 +131,14 @@ const SHOTS: Shot[] = [
     // The live build after "Build my agent": the crawl is reading the site.
     screen: "agent-vibe-building",
     route: `/w/${WS}/new-agent`,
-    states: ["default"],
+    states: ["default", "rtl"],
+    // p26-2: while the crawl walks the site, the running step shows pages found so far, every
+    // stage's live count, and "Write the agent now".
     prepare: async (page) => {
       await page.getByPlaceholder("yourcompany.com").fill("oasis.example");
       await page.getByRole("button", { name: "Build my agent" }).click();
-      await expect(page.getByText("17 pages read of 42 found")).toBeVisible();
+      await expect(page.getByText("42 pages found so far · 17 read")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Write the agent now" })).toBeVisible();
     },
   },
   {

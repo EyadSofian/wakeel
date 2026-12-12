@@ -158,6 +158,21 @@ describe("crawl", () => {
     expect(s.log.every((l) => l.ua.startsWith("WakeelBot/"))).toBe(true);
   });
 
+  test("hands each page over as soon as it is found, before the crawl ends", async () => {
+    const s = site(pages);
+    const seen: { url: string; requestsSoFar: number }[] = [];
+    const r = await crawl(
+      s.politeness(),
+      { start: "https://shop.example/", maxDepth: 2, maxPages: 50, sameOriginOnly: true },
+      async (page) => {
+        seen.push({ url: page.url, requestsSoFar: s.log.length });
+      },
+    );
+    expect(seen.map((x) => x.url)).toEqual(r.pages.map((x) => x.url));
+    // The home page is handed over long before the last request: the pipeline can start at once.
+    expect(seen[0]?.requestsSoFar).toBeLessThan(s.log.length);
+  });
+
   test("stops at the page limit", async () => {
     const r = await crawl(site(pages).politeness(), {
       start: "https://shop.example/",
@@ -242,6 +257,15 @@ describe("fromSitemap", () => {
       sameOriginOnly: true,
     });
     expect(r.pages.map((p) => p.url)).toEqual(["https://shop.example/a", "https://shop.example/b"]);
+    const handed: string[] = [];
+    await fromSitemap(
+      s.politeness(),
+      { sitemapUrl: "https://shop.example/sitemap.xml", maxPages: 2, maxSitemaps: 10, sameOriginOnly: true },
+      async (page) => {
+        handed.push(page.url);
+      },
+    );
+    expect(handed).toEqual(["https://shop.example/a", "https://shop.example/b"]);
     expect(r.skipped).toEqual(
       expect.arrayContaining([
         { url: "https://shop.example/secret/x", reason: "robots" },

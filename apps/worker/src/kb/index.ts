@@ -2,13 +2,20 @@ import { DelayedError, type Job, type Queue } from "bullmq";
 import { modelId } from "../turn/handoff-summary";
 import type { Processor } from "../workers";
 import { type IngestDeps, type IngestJob, runStage } from "./ingest";
-import type { WorkspaceSlots } from "./slots";
+import { MODEL_STAGES, type WorkspaceSlots } from "./slots";
 import { type SyncDeps, syncSource } from "./sources";
 
 export { egressGet, egressRequest, mimeOf } from "./egress";
 export { cleanMarkdown, type IngestDeps, type IngestJob, ingestDocument, runStage } from "./ingest";
 export { rerankThroughEgress, turnKnowledge } from "./search";
-export { INGEST_SLOT_TTL_MS, INGEST_SLOTS, memorySlotStore, redisSlotStore, workspaceSlots } from "./slots";
+export {
+  INGEST_SLOT_TTL_MS,
+  INGEST_SLOTS,
+  INGEST_WORK_SLOTS,
+  memorySlotStore,
+  redisSlotStore,
+  workspaceSlots,
+} from "./slots";
 export { enqueueDueSyncs, type SharePointPort, type SyncDeps, type SyncResult, syncSource } from "./sources";
 
 /** `kb-ingest` (architecture §11): one stage per job, 5 attempts with exponential backoff. */
@@ -96,7 +103,10 @@ export function ingestContextualizer(llm: {
 export function ingestProcessor(
   deps: IngestDeps,
   options: {
+    /** The model pool: stages in MODEL_STAGES wait for one of these. */
     slots?: WorkspaceSlots;
+    /** The work pool for every other stage; without it those stages are not limited per workspace. */
+    workSlots?: WorkspaceSlots;
     now?: () => number;
     random?: () => number;
     run?: (deps: IngestDeps, job: IngestJob) => Promise<unknown>;
@@ -105,8 +115,9 @@ export function ingestProcessor(
   const run = options.run ?? runStage;
   return async (job: Job, _log, token) => {
     const data = job.data as IngestJob;
-    if (!options.slots) return run(deps, data);
-    const slot = await options.slots.acquire(data.workspaceId, `${job.id ?? data.documentId}:${token ?? ""}`);
+    const pool = MODEL_STAGES.has(data.stage) ? options.slots : options.workSlots;
+    if (!pool) return run(deps, data);
+    const slot = await pool.acquire(data.workspaceId, `${job.id ?? data.documentId}:${token ?? ""}`);
     if (!slot) {
       const now = (options.now ?? Date.now)();
       const jitter = Math.floor((options.random ?? Math.random)() * SLOT_RETRY_JITTER_MS);
@@ -116,7 +127,7 @@ export function ingestProcessor(
     try {
       return await run(deps, data);
     } finally {
-      await options.slots.release(slot);
+      await pool.release(slot);
     }
   };
 }

@@ -195,6 +195,32 @@ describe("crawl source against a local site", () => {
     expect(h.outcomes.filter((o) => o.endsWith("index:done"))).toHaveLength(1);
   });
 
+  test("each page is stored and queued for reading while the crawl is still walking the site", async () => {
+    resetSite();
+    const t = await tenant();
+    const h = harness();
+    const source = await db.withWorkspace(t.ws, (tx) =>
+      createSource(tx, { kbId: t.kb.id, kind: "crawl", config: { url: `${origin}/`, maxDepth: 2, maxPages: 10 } }),
+    );
+    // Record, at each queued page, how many site requests had been made and how many documents
+    // the source showed: both must be mid-crawl, not at its end.
+    const at: { hits: number; documents: number }[] = [];
+    const sync = {
+      ...h.sync,
+      enqueueIngest: async (job: IngestJob) => {
+        const documents = (await db.withWorkspace(t.ws, (tx) => listDocuments(tx, { sourceId: source.id }))).length;
+        at.push({ hits: hits.length, documents });
+        await h.sync.enqueueIngest(job);
+      },
+    };
+    hits.length = 0;
+    const result = await syncSource(sync, t.ws, source.id);
+    expect(result.documents).toBe(5);
+    expect(at).toHaveLength(5);
+    expect(at[0]?.hits).toBeLessThan(hits.length);
+    expect(at.map((x) => x.documents)).toEqual([1, 2, 3, 4, 5]);
+  });
+
   test("the crawler never sends two requests to the site within a second", async () => {
     resetSite();
     const t = await tenant();
