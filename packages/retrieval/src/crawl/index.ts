@@ -7,6 +7,7 @@ export {
   fromSitemap,
   type HttpGet,
   type HttpResponse,
+  type OnPage,
   Politeness,
   type Skipped,
 } from "./crawler";

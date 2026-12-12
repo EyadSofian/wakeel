@@ -90,8 +90,15 @@ export interface CrawlOptions {
   sameOriginOnly: boolean;
 }
 
+/**
+ * Called with each page the moment it is found, so the caller can store it and start reading it
+ * while discovery goes on. A site of 150 pages takes minutes to walk at one request a second;
+ * without this nothing moved, on screen or in the pipeline, until the walk ended.
+ */
+export type OnPage = (page: Discovered) => Promise<void>;
+
 /** Breadth-first crawl from `start`. Returns the pages that answered 200, with their responses. */
-export async function crawl(p: Politeness, o: CrawlOptions): Promise<DiscoveryResult> {
+export async function crawl(p: Politeness, o: CrawlOptions, onPage?: OnPage): Promise<DiscoveryResult> {
   const pages: Discovered[] = [];
   const skipped: Skipped[] = [];
   const seen = new Set<string>();
@@ -122,7 +129,9 @@ export async function crawl(p: Politeness, o: CrawlOptions): Promise<DiscoveryRe
       skipped.push({ url, reason: "http_error" });
       continue;
     }
-    pages.push({ url: canonical(res.url), depth, response: res });
+    const page = { url: canonical(res.url), depth, response: res };
+    pages.push(page);
+    await onPage?.(page);
     if (depth >= o.maxDepth || !isHtml(res)) continue;
     for (const link of extractLinks(dec.decode(res.body), res.url)) {
       if (seen.has(link)) continue;
@@ -141,6 +150,7 @@ export async function crawl(p: Politeness, o: CrawlOptions): Promise<DiscoveryRe
 export async function fromSitemap(
   p: Politeness,
   o: { sitemapUrl: string; maxPages: number; maxSitemaps: number; sameOriginOnly: boolean },
+  onPage?: OnPage,
 ): Promise<DiscoveryResult> {
   const pages: Discovered[] = [];
   const skipped: Skipped[] = [];
@@ -176,7 +186,9 @@ export async function fromSitemap(
         skipped.push({ url, reason: "robots" });
         continue;
       }
-      pages.push({ url, depth: 0 });
+      const page = { url, depth: 0 };
+      pages.push(page);
+      await onPage?.(page);
     }
   }
   return { pages, skipped };
