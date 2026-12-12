@@ -1,6 +1,6 @@
 # ADR-092: One dashboard system for the Studio and the Back Office
 
-**Status:** proposed (2026-12-12). Waits for Eyad's written OK.
+**Status:** accepted (Eyad, 2026-12-13: "Approve ADR-092").
 **Owner input:** on 2026-12-12 Eyad sent a dashboard reference and asked that every page of the Studio and the Back Office (the operator control plane at `/admin`) be rebuilt on one shared system. He asked for the composition and quality of the reference, at the level of ClickUp, in Wakeelk's own identity, so the result looks enterprise, premium and deliberate rather than AI-made.
 **Supersedes:**
 - ADR-084 §"One sidebar system": the quiet grey column with white raised rows.
