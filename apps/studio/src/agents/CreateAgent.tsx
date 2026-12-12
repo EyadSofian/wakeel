@@ -1,8 +1,8 @@
-import { ArrowRight, Globe, Sparkle, WarningCircle } from "@phosphor-icons/react";
+import { ArrowRight, ChatCircleText, Files, Globe, Sparkle, WarningCircle } from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { DEFAULT_AGENT_MODEL } from "@wakeel/contracts";
-import { Banner, Button } from "@wakeel/ui";
+import { Banner, Button, DashboardHeader, DashboardPage, TypeTile } from "@wakeel/ui";
 import { type FormEvent, useRef, useState } from "react";
 import { useModels } from "../api/models";
 import { useWorkspace } from "../api/queries";
@@ -100,23 +100,9 @@ export function CreateAgent({ workspaceId, initialDescription }: { workspaceId: 
   const steps = stepsFor(site !== undefined, files.length, progress ?? { step: "agent" }, knowledge);
 
   return (
-    <AppShell
-      title={
-        <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-3">
-          <Link to="/w/$workspaceId" params={{ workspaceId }} className="text-secondary hover:text-primary">
-            Home
-          </Link>
-          <span aria-hidden="true" className="text-tertiary">
-            /
-          </span>
-          <span className="text-primary">New agent</span>
-        </nav>
-      }
-      workspaceId={workspaceId}
-      active="Home"
-    >
+    <AppShell bar={false} workspaceId={workspaceId} active="Agents">
       {working && progress ? (
-        <div className="wk-section-enter mx-auto w-full max-w-page px-10 pb-11 pt-10">
+        <DashboardPage>
           <VibeBuild
             steps={steps}
             progress={progress}
@@ -127,23 +113,25 @@ export function CreateAgent({ workspaceId, initialDescription }: { workspaceId: 
               setProceeding(true);
             }}
           />
-        </div>
+        </DashboardPage>
       ) : (
         <form
           onSubmit={(e) => void submit(e)}
-          className="wk-section-enter wk-halo-backdrop mx-auto flex w-full max-w-chat-column flex-col gap-9 px-9 pb-11 pt-10"
+          className="wk-section-enter wk-halo-backdrop mx-auto flex w-full max-w-chat-column flex-col gap-8 px-9 pb-11 pt-9"
         >
-          <div className="flex flex-col gap-4">
-            <span className="wk-vibe-eyebrow">
-              <Sparkle className="size-icon" weight="fill" aria-hidden="true" />
-              Vibe your AI agent
-            </span>
-            <h1 className="text-display font-semibold text-primary">Build an agent that knows your business</h1>
-            <p className="text-content text-secondary">
-              Add your website and your documents. It reads every page, learns your company and gives you an agent to
-              talk to in minutes.
-            </p>
-          </div>
+          <DashboardHeader
+            crumbs={[
+              <Link key="agents" to="/w/$workspaceId" params={{ workspaceId }}>
+                Agents
+              </Link>,
+              <span key="new" className="inline-flex items-center gap-2">
+                <Sparkle className="size-icon text-accent-text" weight="fill" aria-hidden="true" />
+                Vibe your AI agent
+              </span>,
+            ]}
+            title="Build an agent that knows your business"
+            description="Add your website and your documents. It reads every page, learns your company and gives you an agent to talk to in minutes."
+          />
 
           {modelsDown ? (
             <Banner tone="warning" title="Models are not available right now">
@@ -163,9 +151,12 @@ export function CreateAgent({ workspaceId, initialDescription }: { workspaceId: 
           ) : null}
 
           <div className="wk-vibe-card wk-glass-panel wk-glow-focus">
-            <label className="flex flex-col gap-3">
-              <span className="text-body font-medium text-primary">
-                Your website <span className="font-normal text-tertiary">Optional</span>
+            <label className="wk-vibe-field">
+              <span className="wk-vibe-field__head">
+                <TypeTile icon={<Globe weight="duotone" />} tone="accent" size="sm" />
+                <span className="text-body font-semibold text-primary">
+                  Your website <span className="font-normal text-tertiary">Optional</span>
+                </span>
               </span>
               <span className={`wk-search wk-glow-focus ${siteInvalid ? "border-error" : ""}`}>
                 <Globe className="size-icon-lg shrink-0 text-tertiary" aria-hidden="true" />
@@ -185,9 +176,12 @@ export function CreateAgent({ workspaceId, initialDescription }: { workspaceId: 
               </span>
             </label>
 
-            <div className="flex flex-col gap-3">
-              <span className="text-body font-medium text-primary">
-                Your documents <span className="font-normal text-tertiary">Optional</span>
+            <div className="wk-vibe-field">
+              <span className="wk-vibe-field__head">
+                <TypeTile icon={<Files weight="duotone" />} tone="ink" size="sm" />
+                <span className="text-body font-semibold text-primary">
+                  Your documents <span className="font-normal text-tertiary">Optional</span>
+                </span>
               </span>
               <KnowledgeDrop
                 files={files}
@@ -196,9 +190,12 @@ export function CreateAgent({ workspaceId, initialDescription }: { workspaceId: 
               />
             </div>
 
-            <label className="flex flex-col gap-3">
-              <span className="text-body font-medium text-primary">
-                What should it do? <span className="font-normal text-tertiary">Optional</span>
+            <label className="wk-vibe-field">
+              <span className="wk-vibe-field__head">
+                <TypeTile icon={<ChatCircleText weight="duotone" />} tone="neutral" size="sm" />
+                <span className="text-body font-semibold text-primary">
+                  What should it do? <span className="font-normal text-tertiary">Optional</span>
+                </span>
               </span>
               <textarea
                 value={description}

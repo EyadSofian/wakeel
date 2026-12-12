@@ -489,6 +489,17 @@
   font-size: var(--font-size-small);
   font-weight: var(--type-weight-medium);
 }
+/* Each input of the vibe form: a tile and its title, then the field (ADR-092). */
+.wk-vibe-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.wk-vibe-field__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
 .wk-vibe-card {
   display: flex;
   flex-direction: column;
@@ -499,24 +510,7 @@
   background: var(--bg-surface);
   box-shadow: var(--shadow-node);
 }
-.wk-vibe-drop {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-5);
-  padding: var(--space-8);
-  border: var(--size-hairline) dashed var(--border-strong);
-  border-radius: var(--radius-lg);
-  background: var(--bg-subtle);
-  transition:
-    border-color var(--duration-fast) var(--ease-out),
-    background-color var(--duration-fast) var(--ease-out);
-}
-.wk-vibe-drop-active {
-  border-color: var(--accent);
-  background: var(--accent-subtle);
-}
+
 .wk-vibe-textarea {
   width: 100%;
   resize: vertical;
@@ -558,12 +552,7 @@
   background: var(--accent-subtle);
   color: var(--accent-text);
 }
-.wk-vibe-build {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--space-11);
-}
+
 .wk-vibe-rail {
   position: relative;
   height: var(--space-2);
@@ -578,113 +567,6 @@
   border-radius: inherit;
   background: var(--accent);
   transition: width var(--duration-slower) var(--ease-out);
-}
-.wk-vibe-step {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-5);
-  padding: var(--space-5) var(--space-6);
-  border: var(--size-hairline) solid transparent;
-  border-radius: var(--radius-lg);
-  animation: wk-section-enter var(--duration-slower) var(--ease-out) both;
-}
-.wk-vibe-step-current {
-  border-color: var(--border-hairline);
-  background: var(--bg-surface);
-  box-shadow: var(--shadow-node);
-}
-.wk-vibe-step-icon {
-  display: grid;
-  width: var(--size-tile);
-  height: var(--size-tile);
-  flex-shrink: 0;
-  place-items: center;
-  border-radius: var(--radius-full);
-  background: var(--success-subtle);
-  color: var(--success);
-}
-.wk-vibe-step-current .wk-vibe-step-icon {
-  background: var(--accent-subtle);
-  color: var(--accent-text);
-}
-.wk-vibe-stage {
-  display: flex;
-  width: var(--size-vibe-stage);
-  flex-shrink: 0;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-9);
-  padding: var(--space-10) var(--space-8);
-  border: var(--size-hairline) solid var(--border-hairline);
-  border-radius: var(--radius-xl);
-  background: var(--bg-surface);
-}
-.wk-vibe-core {
-  position: relative;
-  display: grid;
-  width: var(--size-vibe-core);
-  height: var(--size-vibe-core);
-  place-items: center;
-}
-.wk-vibe-orbit {
-  position: absolute;
-  inset: 0;
-  border: var(--size-hairline) dashed var(--accent-border);
-  border-radius: var(--radius-full);
-  animation: wk-spin var(--vibe-orbit-loop) linear infinite;
-}
-.wk-vibe-orbit::after {
-  position: absolute;
-  top: calc(-1 * var(--space-2));
-  inset-inline-start: 50%;
-  width: var(--space-4);
-  height: var(--space-4);
-  border-radius: var(--radius-full);
-  background: var(--accent);
-  content: "";
-}
-.wk-vibe-orbit-2 {
-  inset: var(--space-8);
-  border-color: var(--border-strong);
-  animation-duration: var(--vibe-orbit-loop-2);
-  animation-direction: reverse;
-}
-.wk-vibe-orbit-2::after {
-  background: var(--brand-orange);
-}
-.wk-vibe-core-tile {
-  display: grid;
-  width: var(--size-hero-tile);
-  height: var(--size-hero-tile);
-  place-items: center;
-  border-radius: var(--radius-xl);
-  background: var(--accent);
-  color: var(--text-on-accent);
-  box-shadow: var(--shadow-lift);
-}
-.wk-vibe-counters {
-  display: grid;
-  width: 100%;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-5);
-  text-align: center;
-}
-.wk-vibe-counters > div {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-.wk-vibe-count {
-  color: var(--text-primary);
-  font-size: var(--font-size-heading);
-  font-weight: var(--type-weight-semibold);
-  font-variant-numeric: tabular-nums;
-}
-@media (prefers-reduced-motion: reduce) {
-  .wk-vibe-orbit,
-  .wk-vibe-step {
-    animation: none;
-  }
 }
 
 /* ADR-082 knowledge drop: a stack of file cards that fans out, files as rows with their type. */
@@ -919,17 +801,20 @@
   padding: 0;
   list-style: none;
 }
+/* ADR-092: each stage is a small stat card; a stage with work running takes the accent edge. */
 .wk-stage-counts > li {
   display: flex;
+  min-width: 0;
   flex-direction: column;
   gap: var(--space-1);
-  padding: var(--space-4) var(--space-5);
+  padding: var(--space-5);
   border: var(--size-hairline) solid var(--border-hairline);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background: var(--bg-surface);
 }
 .wk-stage-counts > li[data-active="true"] {
-  border-color: var(--border-strong);
+  border-color: var(--accent-border);
+  background: var(--accent-subtle);
 }
 /* "Write the agent now": a quiet choice under the running step, never the page's primary action. */
 .wk-proceed {

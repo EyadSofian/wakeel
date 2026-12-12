@@ -275,7 +275,8 @@ export function Sidebar({ workspaceId, botId }: { workspaceId?: string; botId?: 
   const path = useLocation({ select: (l) => l.pathname });
   const inSettings = path.includes("/settings/") && !path.includes("/settings/members");
   // Build and Test belong to Agents: the open agent's other pages have rows of their own.
-  const inAgent = botId !== undefined && /\/b\/[^/]+(\/test)?\/?$/.test(path);
+  // New agent belongs to Agents too: it is where an agent starts.
+  const inAgent = (botId !== undefined && /\/b\/[^/]+(\/test)?\/?$/.test(path)) || path.endsWith("/new-agent");
   // An api without agencies (before migration 0028) answers 404: Workspaces is left out.
   const agencies = useAgencies();
   const agencyMissing = agencies.error instanceof ApiError && agencies.error.problem.status === 404;
