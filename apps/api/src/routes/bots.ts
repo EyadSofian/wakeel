@@ -9,6 +9,7 @@ import {
   type Workflow,
 } from "@wakeel/contracts";
 import {
+  archiveBot,
   assertWithinPlan,
   type Bot,
   createBot,
@@ -20,6 +21,8 @@ import {
   getDraftDoc,
   listBots,
   listDraftDocs,
+  purgeAt,
+  restoreBot,
   saveDraftDoc,
   updateBot,
 } from "@wakeel/db";
@@ -138,6 +141,46 @@ export async function botRoutes(app: FastifyInstance, deps: StudioDeps): Promise
       return after;
     });
     return toBot(bot);
+  });
+
+  /** ADR-090: the agent stops answering and leaves every list, but keeps its data for 30 days. */
+  app.post(`${base}/:botId/archive`, async (request, reply) => {
+    const ctx = await requirePermission(deps, request, reply, "bot.delete");
+    const botId = (request.params as { botId: string }).botId;
+    const now = new Date();
+    const archived = await deps.db.withWorkspace(ctx.workspaceId, async (tx) => {
+      const bot = await archiveBot(tx, botId, now);
+      await audit(tx, auditActor(ctx, request), {
+        action: "bot.archived",
+        target: { type: "bot", id: botId },
+        meta: { name: bot.name },
+      });
+      return bot;
+    });
+    return {
+      botId,
+      name: archived.name,
+      archivedAt: now.toISOString(),
+      purgeAt: purgeAt(now).toISOString(),
+    };
+  });
+
+  /** ADR-090: brings an archived agent back, if the plan still has room for it. */
+  app.post(`${base}/:botId/restore`, async (request, reply) => {
+    const ctx = await requirePermission(deps, request, reply, "bot.delete");
+    const botId = (request.params as { botId: string }).botId;
+    const restored = await deps.db.withWorkspace(ctx.workspaceId, async (tx) => {
+      const now = new Date();
+      await assertWithinPlan(tx, "agents", 1, now);
+      const bot = await restoreBot(tx, botId, now);
+      await audit(tx, auditActor(ctx, request), {
+        action: "bot.unarchived",
+        target: { type: "bot", id: botId },
+        meta: { name: bot.name },
+      });
+      return bot;
+    });
+    return { botId, name: restored.name };
   });
 
   app.delete(`${base}/:botId`, async (request, reply) => {

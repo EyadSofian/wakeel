@@ -19,7 +19,6 @@ import {
 import {
   agentActivity,
   agentReferenceIssues,
-  archiveBot,
   assertWithinPlan,
   createAgent,
   effectiveModelTier,
@@ -36,7 +35,6 @@ import {
   listTurnEvents,
   publishAgent,
   purgeAt,
-  restoreBot,
   saveAgentDraft,
   sql,
   type Tx,
@@ -185,46 +183,6 @@ export async function agentRoutes(app: FastifyInstance, deps: AgentRoutesDeps): 
         purgeAt: purgeAt(a.archivedAt).toISOString(),
       })),
     };
-  });
-
-  /** ADR-090: the agent stops answering and leaves every list, but keeps its data for 30 days. */
-  app.post(`${ws}/bots/:botId/archive`, async (request, reply) => {
-    const member = await requireMember(studio, request, reply, "bot.delete");
-    const botId = BotId.parse((request.params as { botId: string }).botId);
-    const now = new Date();
-    const archived = await studio.db.withWorkspace(member.workspaceId, async (tx) => {
-      const bot = await archiveBot(tx, botId, now);
-      await audit(tx, auditActor(member, request), {
-        action: "bot.archived",
-        target: { type: "bot", id: botId },
-        meta: { name: bot.name },
-      });
-      return bot;
-    });
-    return {
-      botId,
-      name: archived.name,
-      archivedAt: now.toISOString(),
-      purgeAt: purgeAt(now).toISOString(),
-    };
-  });
-
-  /** ADR-090: brings an archived agent back, if the plan still has room for it. */
-  app.post(`${ws}/bots/:botId/restore`, async (request, reply) => {
-    const member = await requireMember(studio, request, reply, "bot.delete");
-    const botId = BotId.parse((request.params as { botId: string }).botId);
-    const restored = await studio.db.withWorkspace(member.workspaceId, async (tx) => {
-      const now = new Date();
-      await assertWithinPlan(tx, "agents", 1, now);
-      const bot = await restoreBot(tx, botId, now);
-      await audit(tx, auditActor(member, request), {
-        action: "bot.unarchived",
-        target: { type: "bot", id: botId },
-        meta: { name: bot.name },
-      });
-      return bot;
-    });
-    return { botId, name: restored.name };
   });
 
   /** Live traffic per agent per day for the home cards; a day without traffic is a zero. */

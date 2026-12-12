@@ -67,7 +67,7 @@ describe("bots", () => {
     ]);
   });
 
-  test("rename, then delete; each writes an audit entry", async () => {
+  test("rename, archive, then delete; each writes an audit entry (ADR-090)", async () => {
     const owner = await signUp(stack.app);
     const ws = await workspaceOf(owner);
     const botId = await newBot(owner, ws, "Old name");
@@ -77,12 +77,17 @@ describe("bots", () => {
     const manifest = (await owner.get(`/v1/workspaces/${ws}/bots/${botId}/docs/manifest/manifest`)).json();
     expect(manifest.doc.name).toBe("New name");
     expect(manifest.rev).toBe(1);
+    // ADR-090: a live bot is never deleted in one request; it is archived first.
+    const live = await owner.send("DELETE", `/v1/workspaces/${ws}/bots/${botId}`);
+    expect(live.statusCode).toBe(409);
+    expect(live.json().code).toBe("agent_not_archived");
+    expect((await owner.send("POST", `/v1/workspaces/${ws}/bots/${botId}/archive`)).statusCode).toBe(200);
     expect((await owner.send("DELETE", `/v1/workspaces/${ws}/bots/${botId}`)).statusCode).toBe(204);
     expect((await owner.get(`/v1/workspaces/${ws}/bots/${botId}`)).json().code).toBe("not_found");
     const actions = (await owner.get(`/v1/workspaces/${ws}/audit-log`))
       .json()
       .data.map((e: { action: string }) => e.action);
-    expect(actions.slice(0, 3)).toEqual(["bot.deleted", "bot.updated", "bot.created"]);
+    expect(actions.slice(0, 4)).toEqual(["bot.deleted", "bot.archived", "bot.updated", "bot.created"]);
   });
 });
 
