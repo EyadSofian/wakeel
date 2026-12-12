@@ -181,6 +181,24 @@ export async function knowledgeRoutes(
       return action(tx, p, actor.workspaceId);
     });
   }
+  /**
+   * A write, answered only once its transaction has committed. Sending from inside the transaction
+   * let a client get 201 for a knowledge base and then 404 when it used the id at once, because the
+   * row was not committed yet (flaky `knowledge.test.ts`, 2026-12-12).
+   */
+  async function write(
+    r: FastifyRequest,
+    reply: FastifyReply,
+    action: (
+      tx: Tx,
+      p: ReturnType<typeof parseParams>,
+      ws: string,
+    ) => Promise<{ code: number; etag?: string; body?: unknown }>,
+  ) {
+    const out = await scoped(r, reply, true, action);
+    if (out.etag) reply.header("etag", out.etag);
+    return reply.code(out.code).send(out.body);
+  }
   async function kb(tx: Tx, p: ReturnType<typeof parseParams>, lock = false) {
     const id = required(p.kbId);
     const found = await tx.execute(
@@ -214,13 +232,13 @@ export async function knowledgeRoutes(
     }),
   );
   app.post(root, (r, reply) =>
-    scoped(r, reply, true, async (tx, p) => {
+    write(r, reply, async (tx, p) => {
       const body = NewKnowledgeBase.parse(r.body);
       const model = registry.get(body.embeddingModel.split(":").slice(1).join(":"));
       if (model.kind !== "embedding" || !body.embeddingModel.startsWith(`${model.provider}:`))
         throw new AppError("validation_failed");
       const b = summary(await createKnowledgeBase(tx, { ...body, botId: p.botId }));
-      return reply.code(201).header("etag", b.revision).send(b);
+      return { code: 201, etag: b.revision, body: b };
     }),
   );
   app.get(item, (r, reply) =>
@@ -230,15 +248,15 @@ export async function knowledgeRoutes(
     }),
   );
   app.patch(item, (r, reply) =>
-    scoped(r, reply, true, async (tx, p) => {
+    write(r, reply, async (tx, p) => {
       const current = await kb(tx, p, true);
       match(r, summary(current).revision);
       const b = summary(await updateKnowledgeBase(tx, current.id, PatchKnowledgeBase.parse(r.body)));
-      return reply.header("etag", b.revision).send(b);
+      return { code: 200, etag: b.revision, body: b };
     }),
   );
   app.delete(item, (r, reply) =>
-    scoped(r, reply, true, async (tx, p) => {
+    write(r, reply, async (tx, p) => {
       await tx.execute(sql`select id from bots where id=${p.botId} for update`);
       const bot = await getBot(tx, p.botId);
       const current = await kb(tx, p, true);
@@ -256,7 +274,7 @@ export async function knowledgeRoutes(
         if (uses.length) throw new AppError("resource_in_use", { usages: uses.join(", ") });
       }
       await deleteKnowledgeBase(tx, current.id);
-      return reply.code(204).send();
+      return { code: 204 };
     }),
   );
   app.get(`${item}/sources`, (r, reply) =>
@@ -301,12 +319,12 @@ export async function knowledgeRoutes(
     return reply.code(202).send({ accepted: true });
   });
   app.delete(`${item}/sources/:sourceId`, (r, reply) =>
-    scoped(r, reply, true, async (tx, p) => {
+    write(r, reply, async (tx, p) => {
       await kb(tx, p, true);
       const s = await source(tx, p);
       match(r, sourceRevision(s));
       await deleteSource(tx, s.id);
-      return reply.code(204).send();
+      return { code: 204 };
     }),
   );
   app.get(`${item}/documents`, (r, reply) =>
@@ -331,7 +349,7 @@ export async function knowledgeRoutes(
     return { b, doc };
   }
   app.patch(`${item}/documents/:documentId`, (r, reply) =>
-    scoped(r, reply, true, async (tx, p) => {
+    write(r, reply, async (tx, p) => {
       const { doc } = await document(tx, p);
       match(r, documentRevision(doc));
       const patch = PatchKnowledgeDocument.parse(r.body ?? {});
@@ -343,7 +361,7 @@ export async function knowledgeRoutes(
         ...(accessGroups ? { accessGroups } : {}),
       });
       const view = documentSummary(updated);
-      return reply.header("etag", view.revision).send(view);
+      return { code: 200, etag: view.revision, body: view };
     }),
   );
   app.get(`${item}/documents/:documentId`, async (r, reply) => {
