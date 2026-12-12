@@ -131,7 +131,6 @@ describe("LlmClient.chatModel", () => {
       credentials: {
         workspaceKey: async () => "sk-ws",
         platformKey: async () => undefined,
-        platformKeysAllowed: async () => false,
       },
       onUsage: async (e) => {
         events.push(e);
@@ -169,12 +168,11 @@ describe("LlmClient.chatModel", () => {
     });
   });
 
-  test("refuses when there is no key", async () => {
+  test("refuses when neither the platform nor the workspace has a key", async () => {
     const llm = createLlm({
       credentials: {
         workspaceKey: async () => undefined,
         platformKey: async () => undefined,
-        platformKeysAllowed: async () => false,
       },
       onUsage: async () => undefined,
     });
@@ -186,7 +184,7 @@ describe("LlmClient.chatModel", () => {
         context: { workspaceId: "ws_1", mode: "live" },
       }),
     ).rejects.toMatchObject({
-      code: "model_key_missing",
+      code: "model_unavailable_platform",
     });
   });
 });

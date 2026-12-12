@@ -9,14 +9,22 @@ import {
   masterKeyEnv,
   objectStoreEnv,
   parserClientEnv,
+  platformModelEnv,
   redisEnv,
   sandboxClientEnv,
   WORKER_LIMITS,
   workerEnv,
 } from "@wakeel/config";
 import { AppError, mintCapabilityToken } from "@wakeel/contracts";
-import { createDatabase, pendingEvalRuns, readSecretValue, s3ObjectStore, workspaces } from "@wakeel/db";
-import { createLlm } from "@wakeel/llm";
+import {
+  createDatabase,
+  effectiveModelTier,
+  pendingEvalRuns,
+  readSecretValue,
+  s3ObjectStore,
+  workspaces,
+} from "@wakeel/db";
+import { createLlm, planModels, platformCredentials, platformKeysFrom, registry } from "@wakeel/llm";
 import { CRAWLER_USER_AGENT, httpParser, visionOcr } from "@wakeel/retrieval";
 import {
   createAutonomyRunPort,
@@ -73,6 +81,8 @@ const config = loadConfigOrExit({
   ...sandboxClientEnv,
   ...egressClientEnv,
   ...masterKeyEnv,
+  // ADR-088: Wakeelk's own provider keys; customers never enter one.
+  ...platformModelEnv,
   // Knowledge base ingestion (task 8.4): the object store and the parser service.
   ...objectStoreEnv,
   ...parserClientEnv,
@@ -126,11 +136,28 @@ if (config) {
     clientSecret: async (workspaceId, name) =>
       (await db.withWorkspace(workspaceId, (tx) => readSecretValue(tx, keyring, workspaceId, name)))?.reveal(),
   };
-  // The model layer (task 6.1): workspace keys only, one usage event per call.
+  // The model layer (task 6.1, ADR-088): platform keys first; a workspace's own key only for a provider the platform does not offer.
+  const credentials = platformCredentials(
+    platformKeysFrom({
+      anthropic: config.platformAnthropicApiKey.reveal(),
+      openai: config.platformOpenaiApiKey.reveal(),
+      google: config.platformGoogleApiKey.reveal(),
+      cohere: config.platformCohereApiKey.reveal(),
+      teiBaseUrl: config.platformTeiBaseUrl,
+      teiApiKey: config.platformTeiApiKey.reveal(),
+    }),
+    workspaceCredentials(db, keyring),
+  );
+  const plan = planModels({
+    registry,
+    planTier: (workspaceId) => db.withWorkspace(workspaceId, (tx) => effectiveModelTier(tx, new Date())),
+  });
+  // One usage event per call.
   const usage = recordUsage(db);
   const llm = createLlm({
     onError: (provider) => countMetric("wakeel_llm_errors_total", { provider }),
-    credentials: workspaceCredentials(db, keyring),
+    credentials,
+    plan,
     rerankFetch: rerankThroughEgress({ egressUrl: config.egressUrl, egressToken: config.egressToken.reveal() }),
     onUsage: (e) => usage(e).catch((err: unknown) => logger.error({ err, model: e.model }, "usage event not written")),
   });

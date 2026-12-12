@@ -9,6 +9,7 @@ import {
 } from "@wakeel/auth";
 import type { SendResult, WebhookRequest } from "@wakeel/bridge";
 import { API_LIMITS } from "@wakeel/config";
+import type { ModelProvider } from "@wakeel/contracts";
 import { createDatabase, type Database, type Keyring, memoryObjectStore } from "@wakeel/db";
 import { type StartedTestDatabase, startTestDatabase } from "@wakeel/db/testing";
 import { createLogger } from "@wakeel/telemetry";
@@ -84,6 +85,8 @@ export async function startStack(
      * "google-only" and gets the refusal.
      */
     publicRegistration?: "open" | "google-only";
+    /** Providers the platform has keys for (ADR-088). None by default. */
+    platformProviders?: ModelProvider[];
   } = {},
 ): Promise<Stack> {
   const [pg, redisContainer]: [StartedTestDatabase, StartedRedisContainer] = await Promise.all([
@@ -157,6 +160,7 @@ export async function startStack(
     studio: deps,
     ...(options.knowledge ? { knowledge: options.knowledge } : {}),
     ...(options.agents ? { agents: options.agents } : {}),
+    models: { offeredProviders: () => options.platformProviders ?? [] },
     ...(subscriber && work
       ? {
           bridge: {

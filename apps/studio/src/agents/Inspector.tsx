@@ -1,11 +1,18 @@
 import { Trash, X } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
-import { AgentAppearance, type AgentSpecInput, type HttpToolSpec, type ToolSpec } from "@wakeel/contracts";
+import {
+  AgentAppearance,
+  type AgentSpecInput,
+  type HttpToolSpec,
+  type ModelSummary,
+  type ToolSpec,
+} from "@wakeel/contracts";
 import { Badge, Button, CATEGORY_CLASSES, type Category, Field, Input, Select, Textarea } from "@wakeel/ui";
 import type { ReactNode } from "react";
 import type { z } from "zod";
 import { useModels } from "../api/models";
 import { useTableSchemas } from "../api/tables";
+import { unavailableReason } from "../routes/settings/models/ModelPicker";
 import { partIcon } from "./agent-icons";
 import { AppearancePicker, TONES } from "./appearance";
 import { removeSelection, renameReference, type Selection, TOOL_LABEL } from "./model";
@@ -288,22 +295,14 @@ function AgentFields({
         </Field>
       </Section>
       <Section title="Model">
-        <Field
-          label="Model"
-          help={
-            chat.find((m) => m.id === model.id)?.keySet === false
-              ? "There is no key for this model's provider. Add one in Settings → Models."
-              : undefined
-          }
-          error={useIssue("model")}
-        >
+        <Field label="Model" help={modelHelp(chat.find((m) => m.id === model.id))} error={useIssue("model")}>
           {(c) => (
             <Select {...c} value={model.id} onChange={(e) => set({ model: { ...model, id: e.target.value } })}>
               {chat.some((m) => m.id === model.id) ? null : <option value={model.id}>{model.id}</option>}
               {chat.map((m) => (
-                <option key={m.id} value={m.id}>
+                <option key={m.id} value={m.id} disabled={unavailableReason(m) !== undefined && m.id !== model.id}>
                   {m.id}
-                  {m.keySet ? "" : " (no key)"}
+                  {unavailableReason(m) ? ` (${unavailableReason(m)})` : ""}
                 </option>
               ))}
             </Select>
@@ -943,4 +942,16 @@ function KnowledgeFields({
       </div>
     </Section>
   );
+}
+
+/**
+ * What the Model field says about the chosen model (ADR-088). Wakeelk provides every model, so this
+ * is about the plan or a platform outage, never a key to add.
+ */
+function modelHelp(m: ModelSummary | undefined): string | undefined {
+  if (!m) return undefined;
+  if (!m.inPlan)
+    return `Not included in your plan. It needs the ${unavailableReason(m)}; choose another model to save.`;
+  if (!m.available) return "This model is not available right now. Choose another one, or try again later.";
+  return undefined;
 }

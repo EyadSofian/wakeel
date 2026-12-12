@@ -61,7 +61,6 @@ test("each call stores one usage event whose cost follows the registry's prices"
     credentials: {
       workspaceKey: async () => "ws-key",
       platformKey: async () => undefined,
-      platformKeysAllowed: async () => false,
     },
     onUsage: (e) =>
       db.withWorkspace(e.workspaceId, async (tx) => {

@@ -11,6 +11,21 @@ describe("registry", () => {
     expect(registry.get("claude-opus-5-5")).toMatchObject({ provider: "anthropic", contextWindow: 1_000_000 });
   });
 
+  test("every model has the tier ADR-088 §3.3 sets; knowledge models are always standard", () => {
+    const tiers = Object.fromEntries(registry.models().map((m) => [m.id, m.tier]));
+    expect(tiers).toMatchObject({
+      "claude-haiku-5-5": "standard",
+      "gpt-6-luna": "standard",
+      "gpt-6.1-terra": "standard",
+      "gpt-4.1-mini": "standard",
+      "claude-sonnet-5-5": "advanced",
+      "gpt-6.1-sol": "advanced",
+      "gpt-4.1": "advanced",
+      "claude-opus-5-5": "premium",
+    });
+    for (const m of registry.models()) if (m.kind !== "chat") expect(m.tier, m.id).toBe("standard");
+  });
+
   test("an unknown model is model_not_configured, naming it", () => {
     expect(() => registry.get("gpt-nonexistent")).toThrow(expect.objectContaining({ code: "model_not_configured" }));
   });

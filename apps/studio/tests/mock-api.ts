@@ -589,48 +589,39 @@ export async function mockApi(
     }
     if (path.endsWith("/api-keys"))
       return json(route, 200, { data: state === "empty" ? [] : d.apiKeys, nextCursor: null });
-    // Settings → Models (task 6.2).
-    if (path === `/v1/workspaces/${WS}/model-keys`) {
-      const set = state !== "empty";
-      return json(route, 200, {
-        data: [
-          { provider: "anthropic", set, last4: set ? "Q2xk" : null, baseUrl: null, updatedAt: set ? T0 : null },
-          { provider: "openai", set: false, last4: null, baseUrl: null, updatedAt: null },
-          { provider: "google", set: false, last4: null, baseUrl: null, updatedAt: null },
-          { provider: "cohere", set: false, last4: null, baseUrl: null, updatedAt: null },
-          { provider: "tei", set: false, last4: null, baseUrl: null, updatedAt: null },
-          {
-            provider: "openai-compatible",
-            set,
-            last4: set ? "9fZa" : null,
-            baseUrl: set ? "https://llm.oasis.example/v1/openai-compatible/with/a/long/path" : null,
-            updatedAt: set ? "2026-11-10T08:00:00.000Z" : null,
-          },
-        ],
-        nextCursor: null,
-      });
-    }
+    // Settings → Models (task 6.2, ADR-088): no keys; the plan decides which models are included.
     if (path === `/v1/workspaces/${WS}/models`) {
-      const keySet = state !== "empty";
-      const model = (id: string, input: number, output: number) => ({
+      if (state === "empty") return json(route, 200, { data: [], nextCursor: null });
+      // The mock workspace is on Business: premium models are listed but not included.
+      const model = (id: string, tier: "standard" | "advanced" | "premium", input: number, output: number) => ({
         id,
         provider: "anthropic",
         kind: "chat",
+        tier,
         contextWindow: 1_000_000,
         capabilities: { vision: true, caching: true, structuredOutput: true },
         autonomy: "untested",
         prices: { inputPerMTok: input, outputPerMTok: output },
-        keySet,
+        available: true,
+        inPlan: tier !== "premium",
+        keySet: true,
       });
       return json(route, 200, {
         data: [
-          model("claude-opus-5-5", 4, 20),
-          model("claude-sonnet-5-5", 2, 10),
-          model("claude-haiku-5-5", 0.1, 0.5),
+          model("claude-haiku-5-5", "standard", 0.1, 0.5),
+          { ...model("gpt-6.1-terra", "standard", 1, 5), provider: "openai", contextWindow: 400_000 },
+          model("claude-sonnet-5-5", "advanced", 2, 10),
           {
-            ...model("bge-reranker-v2-m3", 0, 0),
-            provider: "tei",
+            ...model("gpt-6.1-sol", "advanced", 2, 10),
+            provider: "openai",
+            contextWindow: 400_000,
+            available: false,
             keySet: false,
+          },
+          model("claude-opus-5-5", "premium", 4, 20),
+          {
+            ...model("bge-reranker-v2-m3", "standard", 0, 0),
+            provider: "tei",
             kind: "rerank",
             contextWindow: 8192,
             prices: null,

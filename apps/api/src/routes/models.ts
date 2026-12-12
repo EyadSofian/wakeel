@@ -7,12 +7,15 @@ import {
   type ModelKeyStatus,
   ModelProvider,
   type ModelSummary,
+  type ModelTier,
   modelBaseUrlSecret,
   modelKeySecret,
   PutModelKeyRequest,
+  tierAllows,
 } from "@wakeel/contracts";
 import {
   deleteSecret,
+  effectiveModelTier,
   getWorkspace,
   type Keyring,
   listSecrets,
@@ -31,12 +34,16 @@ export interface ModelDeps {
   /** Seals provider keys in workspace_secrets (task 1.5). */
   keyring: Keyring;
   registry?: Registry;
+  /** Providers Wakeelk has keys for (ADR-088 §3.1). Absent: none, so only workspace keys count. */
+  platform?: { offeredProviders(): readonly ModelProvider[] };
 }
 
 /**
- * Settings → Models (task 6.2, design system §5.13): the registry's models with whether the
- * workspace can use them, the provider keys (write-only: only their last four characters come
- * back), and the default and utility models.
+ * Settings → Models (task 6.2, ADR-088): the registry's models with whether the workspace can use
+ * them (a platform key, or its own for a provider the platform does not offer) and whether its plan
+ * includes them, and the default, utility and rerank models. The `/model-keys` routes remain for
+ * providers the platform does not offer; keys are write-only (only their last four characters come
+ * back).
  */
 export async function modelRoutes(app: FastifyInstance, deps: ModelDeps): Promise<void> {
   const registry = deps.registry ?? shippedRegistry;
@@ -63,11 +70,17 @@ export async function modelRoutes(app: FastifyInstance, deps: ModelDeps): Promis
     );
   }
 
+  const now = () => deps.studio.now();
+
   app.get(`${base}/models`, async (request, reply) => {
     const ctx = await requireMember(deps.studio, request, reply, "bot.read");
-    const keys = await deps.studio.db.withWorkspace(ctx.workspaceId, async (tx) => {
+    const offered = new Set(deps.platform?.offeredProviders() ?? []);
+    const { keys, tier } = await deps.studio.db.withWorkspace(ctx.workspaceId, async (tx) => {
       const names = new Set((await listSecrets(tx)).map((s) => s.name));
-      return new Set(MODEL_PROVIDERS.filter((p) => names.has(modelKeySecret(p))));
+      return {
+        keys: new Set(MODEL_PROVIDERS.filter((p) => offered.has(p) || names.has(modelKeySecret(p)))),
+        tier: await effectiveModelTier(tx, now()),
+      };
     });
     const data: ModelSummary[] = registry.models().map((m) => ({
       id: m.id,
@@ -77,6 +90,9 @@ export async function modelRoutes(app: FastifyInstance, deps: ModelDeps): Promis
       capabilities: m.capabilities,
       autonomy: m.autonomy,
       prices: m.prices ? { inputPerMTok: m.prices.inputPerMTok, outputPerMTok: m.prices.outputPerMTok } : null,
+      tier: m.tier,
+      available: keys.has(m.provider),
+      inPlan: tierAllows(tier, m.tier),
       keySet: keys.has(m.provider),
     }));
     return { data, nextCursor: null };
@@ -163,6 +179,22 @@ export async function modelRoutes(app: FastifyInstance, deps: ModelDeps): Promis
     });
     if (errors.length > 0) throw new AppError("validation_failed", {}, { errors });
     const settings = await deps.studio.db.withWorkspace(ctx.workspaceId, async (tx) => {
+      // ADR-088 §3.3: a model is chosen only from the plan's tiers.
+      const tier: ModelTier | null = await effectiveModelTier(tx, now());
+      const outside = (["defaultModel", "utilityModel", "rerankModel"] as const).flatMap((field) => {
+        const id = body[field];
+        const model = id ? registry.models().find((m) => m.id === id) : undefined;
+        return model && !tierAllows(tier, model.tier)
+          ? [
+              {
+                path: field,
+                code: "model_not_in_plan",
+                message: fill(FIELD_ERRORS.modelNotInPlan, { model: model.id }),
+              },
+            ]
+          : [];
+      });
+      if (outside.length > 0) throw new AppError("validation_failed", {}, { errors: outside });
       const before = await getWorkspace(tx);
       const next = {
         ...before.settings,

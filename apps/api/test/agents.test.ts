@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { fakeModel } from "@langchain/core/testing";
 import { AgentSpec, newId } from "@wakeel/contracts";
-import { insertAgentEvents } from "@wakeel/db";
+import { grantEntitlement, insertAgentEvents } from "@wakeel/db";
 import { superuserQuery } from "@wakeel/db/testing";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { type Browser, type Stack, signUp, startStack } from "./stack";
@@ -120,6 +120,36 @@ describe("agents", () => {
       payload: { spec: { ...changed, instructions: "x" } },
     });
     expect(invalid.statusCode).toBe(400);
+  });
+
+  test("an agent cannot be saved with a model above the workspace's plan (ADR-088 §3.3)", async () => {
+    const owner = await signUp(stack.app);
+    const a = await agentOf(owner);
+    const userId = (await owner.get("/v1/auth/session")).json().user.id as string;
+    await stack.db.withWorkspace(a.ws, (tx) =>
+      grantEntitlement(tx, { planKey: "starter", planVersion: 1, reason: "plan gate test", grantedBy: userId }),
+    );
+    const spec = AgentSpec.parse((await owner.get(a.base)).json().spec);
+    const save = (next: unknown, rev: string) =>
+      stack.app.inject({
+        method: "PUT",
+        url: a.base,
+        headers: {
+          cookie: owner.cookie,
+          origin: "https://studio.wakeel.test",
+          "x-csrf-token": owner.csrf,
+          "if-match": rev,
+        },
+        payload: { spec: next },
+      });
+    const premium = await save({ ...spec, model: { ...spec.model, id: "claude-opus-5-5" } }, '"0"');
+    expect(premium.statusCode, premium.body).toBe(400);
+    expect(premium.json()).toMatchObject({
+      code: "validation_failed",
+      errors: [{ path: "spec.model.id", code: "model_not_in_plan" }],
+    });
+    const standard = await save({ ...spec, model: { ...spec.model, id: "claude-haiku-5-5" } }, '"0"');
+    expect(standard.statusCode, standard.body).toBe(200);
   });
 
   test("drafts the agent with the Architect and publishes it", async () => {

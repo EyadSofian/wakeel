@@ -9,8 +9,11 @@ import {
   ApprovalDecision,
   BotId,
   DEFAULT_AGENT_MODEL,
+  FIELD_ERRORS,
+  fill,
   type Json,
   TurnId,
+  tierAllows,
   UserData,
 } from "@wakeel/contracts";
 import {
@@ -18,6 +21,7 @@ import {
   agentReferenceIssues,
   assertWithinPlan,
   createAgent,
+  effectiveModelTier,
   ensureEmulatorConnection,
   findConversation,
   getAgentDraft,
@@ -31,8 +35,9 @@ import {
   publishAgent,
   saveAgentDraft,
   sql,
+  type Tx,
 } from "@wakeel/db";
-import type { LlmClient } from "@wakeel/llm";
+import { type LlmClient, registry } from "@wakeel/llm";
 import { turnKnowledge } from "@wakeel/retrieval/service";
 import { audit } from "@wakeel/telemetry";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
@@ -57,6 +62,31 @@ export interface AgentRoutesDeps {
   studio: StudioDeps;
   bridge: BridgeDeps;
   llm: Pick<LlmClient, "chatModel" | "embed" | "rerank">;
+}
+
+/**
+ * Refuses a spec whose main or specialist model is above the workspace's plan (ADR-088 §3.3), so the
+ * builder hears it when saving rather than from a failed live turn. Fallbacks are not checked: the
+ * runtime gate covers only the requested model too. Unknown ids are left to the runtime's own error.
+ */
+async function assertSpecInPlan(tx: Tx, spec: unknown, now: Date): Promise<void> {
+  const parsed = AgentSpec.safeParse(spec);
+  if (!parsed.success) return;
+  const tier = await effectiveModelTier(tx, now);
+  if (tier === null) return;
+  const chosen: { path: string; id: string }[] = [
+    { path: "spec.model.id", id: parsed.data.model.id },
+    ...parsed.data.subagents.flatMap((s, i) =>
+      s.model ? [{ path: `spec.subagents.${i}.model.id`, id: s.model.id }] : [],
+    ),
+  ];
+  const errors = chosen.flatMap(({ path, id }) => {
+    const model = registry.models().find((m) => m.id === id);
+    return model && !tierAllows(tier, model.tier)
+      ? [{ path, code: "model_not_in_plan", message: fill(FIELD_ERRORS.modelNotInPlan, { model: id }) }]
+      : [];
+  });
+  if (errors.length > 0) throw new AppError("validation_failed", {}, { errors });
 }
 
 /** The model a new agent gets when the workspace names none. */
@@ -216,9 +246,10 @@ export async function agentRoutes(app: FastifyInstance, deps: AgentRoutesDeps): 
     const { botId } = BotParams.parse(request.params);
     const expectedRev = expectedRevision(request);
     const { spec } = SaveAgentBody.parse(request.body);
-    const draft = await studio.db.withWorkspace(member.workspaceId, (tx) =>
-      saveAgentDraft(tx, { botId, expectedRev, spec, userId: member.session.user.id }),
-    );
+    const draft = await studio.db.withWorkspace(member.workspaceId, async (tx) => {
+      await assertSpecInPlan(tx, spec, studio.now());
+      return saveAgentDraft(tx, { botId, expectedRev, spec, userId: member.session.user.id });
+    });
     return reply
       .header("etag", etag(draft.rev))
       .send({ botId, rev: draft.rev, spec: draft.spec, updatedAt: draft.updatedAt.toISOString() });

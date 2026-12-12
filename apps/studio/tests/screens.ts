@@ -279,11 +279,11 @@ SCREENS.push(
   },
 );
 
-// Settings → Models (task 6.2): keys and defaults, and the key dialog open (`edit`).
+// Settings → Models (task 6.2, ADR-088): the defaults and the models the plan includes; no keys.
 SCREENS.push({
   id: "settings-models",
   route: `/w/${WS}/settings/models`,
-  states: ["default", "focus", "empty", "loading", "error", "rtl", "edit", "rerank-key"],
+  states: ["default", "focus", "empty", "loading", "error", "rtl"],
   sizes: DESKTOP,
   mock: true,
   interactions: [],
