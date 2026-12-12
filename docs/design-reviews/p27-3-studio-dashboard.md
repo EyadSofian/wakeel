@@ -103,14 +103,25 @@ Pass 2 passes all 19:
 
 The ADR-082 glow stays only on the running stage.
 
+## Pass 3: peer review (2026-12-13)
+
+A teammate session reviewed the `agents-home` baseline and found three problems.
+
+| # | Finding | Fix | Evidence |
+|---|---|---|---|
+| 13, 14 | The floating view switcher sat on top of the Agents card header and hid its "Last edited" control. | The switcher is now in its own band under the scrolling content (`AppShell` `dock`), so it covers nothing at any scroll position, width or direction. | `p27-3/home-before-review-light-1440.png` against `home-after-review-light-1440.png` and `home-after-review-rtl-1280.png` |
+| 16 | The fixture contradicted itself: "Free plan" in the column, "Agency plan" on the plan card, and "Agents 4 · No limit" against "2 agents" in the header. | The column now reads the plan in force from `/quota`, the same source as the plan card and the usage card; the stored plan id is only a fallback. The mock is one workspace: plan agency, 2 agents used out of 2 listed, 4 members out of 4 listed. | After shots: "Agency plan" in both places, "Agents 2 · No limit", "Members 4 of 25" |
+
+Result: all 19 pass after pass 3. All Studio shots were re-shot: 431 pass, plus the same 12 that also fail on main.
+
 ## Seven gates (each scored out of 10; the evidence is measured or the gate says "not measured")
 
 | Gate | Score | Evidence |
 |---|---|---|
-| Enterprise quality | 9 | Both passes are above. All 431 Studio shots run. The 12 that fail are the sign-up and forgot-password error shots, which fail on main too (`role=alert` never appears); a sibling session already recorded this. |
+| Enterprise quality | 9 | All three passes are above, including the peer review's switcher overlap and the contradicting fixture, both fixed with before and after shots. All 431 Studio shots run. The 12 that fail are the sign-up and forgot-password error shots, which fail on main too (`role=alert` never appears); a sibling session already recorded this. |
 | Best practices | 9 | Roles are radiogroup on the switcher and meter on the progress rows. The chart has keyboard and arrow navigation in reading order. Every row is a real `<a>` with `aria-current`. The theme logic is one `useTheme` hook. |
 | Performance | not measured | No profiling against main was run. Facts I have: the built CSS is 184 KB and the main JS 847 KB (`vite build`). The chart is SVG plus HTML, with no chart library added. The only new dependency is `react-dom` as a dev dependency of `packages/ui`, for tests. |
 | Security | 9 | No new endpoint and no `dangerouslySetInnerHTML`. User, bot and model text renders with `dir="auto"`. The home reads only existing endpoints (`/agents/activity`, `/quota`, the audit log), which are already permission-checked; a 403 or 404 on quota hides the card. |
 | DRY | 9 | The following moved into `packages/ui`: `initials`, the theme toggle (three copies became one), the page header, the frame, the widgets and `useQuota` (it was private to Agency). The Agency stat tiles are now `StatCard`. 510 dead CSS lines were removed in p27-3. |
 | Clean code | 9 | `styles.css` is down from 2 187 to 1 900 lines. The unrouted `WorkspaceOverview.tsx` is deleted, along with the dead ADR-086 Build rules (`wk-edge`, `wk-drawer`, `wk-graph-toolbar`, …). The pure helpers (`workspaceDays`, `planSummary`, `chartGeometry`, `progressOf`) have unit tests. |
-| Shared components and design | 9 | Every Studio screen renders `DashboardFrame` + `FrameNav`. Pages use `DashboardHeader` through `Page` and `PageHeader`. Tables take the card radius from `Table`. `pnpm ui:contrast` passes 76 of 76 pairs. |
+| Shared components and design | 9 | The plan has one source (`/quota`) for the column, the plan card and the usage card. Every Studio screen renders `DashboardFrame` + `FrameNav`. Pages use `DashboardHeader` through `Page` and `PageHeader`. Tables take the card radius from `Table`. `pnpm ui:contrast` passes 76 of 76 pairs. |
