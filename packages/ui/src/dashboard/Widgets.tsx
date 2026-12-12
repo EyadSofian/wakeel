@@ -224,7 +224,9 @@ export function ProgressRow({
         <span className="wk-progress__label" dir="auto">
           {label}
         </span>
-        <span className="wk-progress__value">{text}</span>
+        <span className="wk-progress__value" dir="auto">
+          {text}
+        </span>
       </div>
       {p.ratio === null ? null : (
         // biome-ignore lint/a11y/useSemanticElements: <meter> cannot be styled to the token bar in every engine

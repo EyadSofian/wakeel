@@ -115,7 +115,7 @@ export function initials(name: string): string {
 export function Monogram({ name, shape = "square" }: { name: string; shape?: "square" | "round" }) {
   return (
     <span className={`wk-monogram ${shape === "round" ? "wk-monogram--round" : ""}`} aria-hidden="true">
-      {initials(name)}
+      {name.trim() ? initials(name) : null}
     </span>
   );
 }

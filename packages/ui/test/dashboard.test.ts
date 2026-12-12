@@ -186,7 +186,8 @@ describe("markup contract", () => {
 
   test("the header, cards and add card render their parts", () => {
     expect(html(h(DashboardHeader, { title: "Agents", crumbs: ["Studio"] }))).toContain('aria-label="Breadcrumb"');
-    expect(html(h(Card, { title: "Plan usage" }, "x"))).toContain('<h2 class="wk-card__title">');
+    // biome-ignore lint/correctness/noChildrenProp: createElement in a .ts test takes children as a prop
+    expect(html(h(Card, { title: "Plan usage", children: "x" }))).toContain('<h2 class="wk-card__title">');
     expect(html(h(FeatureCard, { title: "Business plan", chips: ["25 agents"] }))).toContain("25 agents");
     expect(ADD_CARD).toBe("wk-add-card");
     expect(html(h(AddCardBody, { title: "New agent", icon: h("svg") }))).toContain("New agent");

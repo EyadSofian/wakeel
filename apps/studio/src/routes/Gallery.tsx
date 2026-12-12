@@ -379,7 +379,7 @@ function DashboardSection() {
           <FeatureCard
             title="Business plan"
             detail="Advanced models, evaluations and templates."
-            chips={["25 agents", "25,000 turns a month"]}
+            chips={["25 agents", "25,000 AI turns a month"]}
             action={
               <a href="#dashboard" className="wk-feature__action" aria-label="Compare plans">
                 <ArrowUpRight />
@@ -388,7 +388,7 @@ function DashboardSection() {
           />
           <Card title="Plan usage">
             <ProgressRow label="Agents" used={3} limit={25} />
-            <ProgressRow label="Turns this month" used={20_400} limit={25_000} />
+            <ProgressRow label="AI turns this month" used={20_400} limit={25_000} />
             <ProgressRow label="Members" used={15} limit={15} />
           </Card>
         </div>
