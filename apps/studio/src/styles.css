@@ -369,63 +369,166 @@
   }
 }
 
-/* ADR-080 Build: the outline, and Ask AI floating over the graph. */
-.wk-outline {
+/*
+ * ADR-086 Build: Wakeelk Architect docked on the start side, the graph in the rest, the inspector as
+ * a drawer over the graph. Only the drawer floats, so only it has a shadow.
+ */
+.wk-architect-panel {
   display: flex;
-  width: var(--size-resource-panel);
+  width: var(--size-inspector);
   flex-shrink: 0;
   flex-direction: column;
   border-inline-end: var(--size-hairline) solid var(--border-hairline);
   background: var(--bg-surface);
 }
-.wk-outline-row {
+.wk-architect-head {
   display: flex;
-  min-height: var(--size-control-lg);
   align-items: center;
   gap: var(--space-5);
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-6) var(--space-7);
+  border-bottom: var(--size-hairline) solid var(--border-hairline);
+}
+.wk-architect-mark {
+  display: grid;
+  width: var(--size-tile);
+  height: var(--size-tile);
+  flex-shrink: 0;
+  place-items: center;
   border-radius: var(--radius-md);
-  color: var(--text-secondary);
-  font-size: var(--font-size-body);
-  font-weight: var(--type-weight-medium);
-  transition:
-    background-color var(--duration-fast) var(--ease-out),
-    color var(--duration-fast) var(--ease-out);
-}
-.wk-outline-row:hover {
-  background: var(--bg-subtle);
-  color: var(--text-primary);
-}
-.wk-outline-row[aria-pressed="true"] {
   background: var(--accent-subtle);
   color: var(--accent-text);
 }
-.wk-outline-dot {
-  width: var(--space-4);
-  height: var(--space-4);
-  flex-shrink: 0;
-  margin-inline: var(--space-2);
-  border-radius: var(--radius-full);
-}
-.wk-outline-add {
+.wk-architect-body {
   display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-5);
+  overflow-y: auto;
+  padding: var(--space-6) var(--space-7);
+}
+.wk-architect-example {
   width: 100%;
-  min-height: var(--size-control);
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-3);
-  border: var(--size-hairline) dashed var(--border-strong);
-  border-radius: var(--radius-md);
+  padding: var(--space-4) var(--space-5);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
   color: var(--text-secondary);
-  font-size: var(--font-size-body);
-  font-weight: var(--type-weight-medium);
+  font-size: var(--font-size-small);
+  text-align: start;
   transition:
     border-color var(--duration-fast) var(--ease-out),
-    color var(--duration-fast) var(--ease-out);
+    color var(--duration-fast) var(--ease-out),
+    translate var(--duration-fast) var(--ease-out);
 }
-.wk-outline-add:hover {
-  border-color: var(--accent);
-  color: var(--accent-text);
+.wk-architect-example:hover,
+.wk-architect-example:focus-visible {
+  border-color: var(--accent-border);
+  color: var(--text-primary);
+  translate: 0 var(--lift);
+}
+.wk-architect-example:active {
+  scale: var(--press-scale);
+}
+.wk-architect-compose {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: var(--space-5);
+  padding: var(--space-4) var(--space-4) var(--space-4) var(--space-5);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-xl);
+  background: var(--bg-surface);
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+.wk-architect-compose:focus-within {
+  border-color: var(--accent-border);
+  box-shadow: 0 0 0 var(--size-focus-ring) var(--accent-subtle);
+}
+.wk-architect-input {
+  width: 100%;
+  resize: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: var(--font-size-body);
+  outline: none;
+}
+.wk-architect-input::placeholder {
+  color: var(--text-tertiary);
+}
+/* The graph's own toolbar: Add component, on the end side above the cards. */
+.wk-graph-toolbar {
+  position: absolute;
+  inset-block-start: var(--space-6);
+  inset-inline-end: var(--space-6);
+  display: flex;
+  gap: var(--space-3);
+}
+.wk-drawer {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  z-index: 20;
+  display: flex;
+  width: var(--size-inspector);
+  border-inline-start: var(--size-hairline) solid var(--border-hairline);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-modal);
+  animation: wk-drawer-in var(--motion-drawer) var(--ease-out) both;
+}
+@keyframes wk-drawer-in {
+  from {
+    translate: 100% 0;
+  }
+  to {
+    translate: 0 0;
+  }
+}
+[dir="rtl"] .wk-drawer {
+  animation-name: wk-drawer-in-rtl;
+}
+@keyframes wk-drawer-in-rtl {
+  from {
+    translate: -100% 0;
+  }
+  to {
+    translate: 0 0;
+  }
+}
+/* A card joining the graph: its place in the sequence times its arrival (ADR-086). */
+.wk-build-in {
+  animation: wk-build-in var(--duration-slower) var(--ease-settle) both;
+  animation-delay: calc(var(--wk-order, 0) * var(--motion-build-step));
+}
+@keyframes wk-build-in {
+  from {
+    opacity: 0;
+    translate: 0 var(--motion-rise-card);
+    scale: var(--press-scale);
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+  }
+}
+.wk-node:active {
+  scale: var(--press-scale);
+}
+/* Every screen's content rises into place as it opens. */
+.wk-screen-enter {
+  animation: wk-screen-enter var(--duration-slower) var(--ease-out) both;
+}
+@keyframes wk-screen-enter {
+  from {
+    opacity: 0;
+    translate: 0 var(--motion-rise-screen);
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
 }
 /* Add component: search, kinds, and the grouped choices. */
 .wk-add-search {
@@ -453,31 +556,54 @@
   gap: var(--space-2);
   overflow-y: auto;
 }
-.wk-add-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-5);
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-md);
-  text-align: start;
-  transition: background-color var(--duration-fast) var(--ease-out);
+/* ADR-086 catalogue: two cards to a row, each saying what the part does and what it needs. */
+.wk-add-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
 }
-.wk-add-row:hover,
-.wk-add-row:focus-visible {
-  background: var(--bg-subtle);
+.wk-add-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  text-align: start;
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    translate var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+.wk-add-card:hover,
+.wk-add-card:focus-visible {
+  border-color: var(--accent-border);
+  box-shadow: var(--shadow-lift);
+  translate: 0 var(--lift);
+}
+.wk-add-card:active {
+  scale: var(--press-scale);
+}
+.wk-add-card-plus {
+  color: var(--text-tertiary);
+  transition: color var(--duration-fast) var(--ease-out);
+}
+.wk-add-card:hover .wk-add-card-plus {
+  color: var(--accent-text);
+}
+.wk-add-needs {
+  margin-top: auto;
+  padding-top: var(--space-3);
+  border-top: var(--size-hairline) solid var(--border-hairline);
+  color: var(--text-tertiary);
+  font-size: var(--font-size-small);
 }
 /* Wakeelk Architect: the request, then the proposed changes, each kept or left out. */
 .wk-architect {
   display: flex;
-  width: 100%;
-  max-width: var(--size-chat-column);
   flex-direction: column;
   gap: var(--space-5);
-  padding: var(--space-6);
-  border: var(--size-hairline) solid var(--border-hairline);
-  border-radius: var(--radius-xl);
-  background: var(--bg-surface);
-  box-shadow: var(--shadow-modal);
   animation: wk-section-enter var(--duration-base) var(--ease-out) both;
 }
 .wk-architect-ask {
@@ -521,41 +647,6 @@
   border-color: var(--accent-border);
   background: var(--accent-subtle);
   color: var(--accent-text);
-}
-.wk-ask-bar {
-  display: flex;
-  width: 100%;
-  max-width: var(--size-chat-column);
-  align-items: center;
-  gap: var(--space-5);
-  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-6);
-  border: var(--size-hairline) solid var(--border-hairline);
-  border-radius: var(--radius-xl);
-  background: var(--bg-surface);
-  box-shadow: var(--shadow-modal);
-  transition:
-    border-color var(--duration-fast) var(--ease-out),
-    box-shadow var(--duration-fast) var(--ease-out);
-}
-.wk-ask-bar:focus-within {
-  border-color: var(--accent-border);
-  box-shadow:
-    0 0 0 var(--size-focus-ring) var(--accent-subtle),
-    var(--shadow-modal);
-}
-.wk-ask-note {
-  display: flex;
-  width: 100%;
-  max-width: var(--size-chat-column);
-  align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-4) var(--space-6);
-  border: var(--size-hairline) solid var(--border-hairline);
-  border-radius: var(--radius-lg);
-  background: var(--bg-surface);
-  box-shadow: var(--shadow-pop);
-  font-size: var(--font-size-body);
-  animation: wk-section-enter var(--duration-base) var(--ease-out) both;
 }
 
 /* ADR-081 Vibe: the input card and the live build. */
@@ -1169,6 +1260,12 @@
   flex-direction: column;
   gap: var(--space-1);
   margin-top: var(--space-6);
+}
+.wk-side__subgroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-top: var(--space-4);
 }
 .wk-side__label {
   padding: 0 var(--space-5) var(--space-3);

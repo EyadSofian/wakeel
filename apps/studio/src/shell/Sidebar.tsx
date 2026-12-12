@@ -3,23 +3,20 @@ import {
   Buildings,
   CaretUpDown,
   Check,
-  Cpu,
   GearSix,
   Graph,
-  House,
   type Icon,
-  Key,
   Moon,
   Play,
   PlugsConnected,
   Plus,
   Pulse,
+  Robot,
   SignOut as SignOutIcon,
   Sun,
   Table,
-  Users,
 } from "@phosphor-icons/react";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { BRAND } from "@wakeel/config/brand";
 import { useSyncExternalStore } from "react";
 import { useAgents } from "../agents/api";
@@ -31,9 +28,9 @@ import { Menu, MenuItem } from "./Menu";
 import { markSignOut } from "./sign-out-intent";
 
 /**
- * ADR-080: the labelled sidebar. The workspace at the top, then the open agent's sections, then the
- * workspace's own pages, and the signed-in person at the bottom. It collapses to icons (the top
- * bar's toggle); the choice is remembered.
+ * ADR-086: one labelled sidebar on every screen, expanded unless the person collapses it. The
+ * workspace at the top, then Agents, the open agent's pages in two groups (set it up, then take it
+ * live), the workspace's own pages, and the signed-in person at the bottom.
  */
 
 type To =
@@ -45,10 +42,7 @@ type To =
   | "/w/$workspaceId/b/$botId/tables"
   | "/w/$workspaceId/b/$botId/connections"
   | "/w/$workspaceId/agency"
-  | "/w/$workspaceId/settings/general"
-  | "/w/$workspaceId/settings/members"
-  | "/w/$workspaceId/settings/models"
-  | "/w/$workspaceId/settings/api-keys";
+  | "/w/$workspaceId/settings/general";
 
 interface Item {
   label: string;
@@ -56,52 +50,57 @@ interface Item {
   to: To;
 }
 
-const AGENT: Item[] = [
-  { label: "Build", icon: Graph, to: "/w/$workspaceId/b/$botId" },
-  { label: "Test", icon: Play, to: "/w/$workspaceId/b/$botId/test" },
-  { label: "Runs", icon: Pulse, to: "/w/$workspaceId/b/$botId/runs" },
-  { label: "Knowledge", icon: BookOpenText, to: "/w/$workspaceId/b/$botId/knowledge" },
-  { label: "Tables", icon: Table, to: "/w/$workspaceId/b/$botId/tables" },
-  { label: "Connections", icon: PlugsConnected, to: "/w/$workspaceId/b/$botId/connections" },
+/** The open agent's pages, in the order someone builds it (ADR-086). */
+const AGENT_GROUPS: { label: string; items: Item[] }[] = [
+  {
+    label: "Set up",
+    items: [
+      { label: "Build", icon: Graph, to: "/w/$workspaceId/b/$botId" },
+      { label: "Knowledge", icon: BookOpenText, to: "/w/$workspaceId/b/$botId/knowledge" },
+      { label: "Tables", icon: Table, to: "/w/$workspaceId/b/$botId/tables" },
+    ],
+  },
+  {
+    label: "Go live",
+    items: [
+      { label: "Test", icon: Play, to: "/w/$workspaceId/b/$botId/test" },
+      { label: "Connections", icon: PlugsConnected, to: "/w/$workspaceId/b/$botId/connections" },
+      { label: "Runs", icon: Pulse, to: "/w/$workspaceId/b/$botId/runs" },
+    ],
+  },
 ];
 
+/** Members, Models and API keys are tabs of Settings (ADR-086), so the sidebar stays short. */
 const WORKSPACE: Item[] = [
   { label: "Agency", icon: Buildings, to: "/w/$workspaceId/agency" },
-  { label: "Members", icon: Users, to: "/w/$workspaceId/settings/members" },
-  { label: "Models", icon: Cpu, to: "/w/$workspaceId/settings/models" },
-  { label: "API keys", icon: Key, to: "/w/$workspaceId/settings/api-keys" },
   { label: "Settings", icon: GearSix, to: "/w/$workspaceId/settings/general" },
 ];
 
-/*
- * Remembered separately for workspace pages and agent pages: the agent's Build canvas needs the
- * room, so inside an agent the sidebar starts as icons until the person expands it there.
- */
+/** One remembered choice for every screen; nothing starts collapsed (ADR-086). */
 const listeners = new Set<() => void>();
-const keyFor = (scope: "workspace" | "agent") => `wakeel-studio-sidebar-${scope}`;
+const STORAGE_KEY = "wakeel-studio-sidebar";
 
-function readCollapsed(scope: "workspace" | "agent"): boolean {
+function readCollapsed(): boolean {
   try {
-    const stored = localStorage.getItem(keyFor(scope));
-    return stored === null ? scope === "agent" : stored === "collapsed";
+    return localStorage.getItem(STORAGE_KEY) === "collapsed";
   } catch {
-    return scope === "agent";
+    return false;
   }
 }
 
 /** Whether the sidebar shows icons only, shared by the sidebar and the top bar's toggle. */
-export function useSidebarCollapsed(scope: "workspace" | "agent" = "workspace"): [boolean, () => void] {
+export function useSidebarCollapsed(): [boolean, () => void] {
   const collapsed = useSyncExternalStore(
     (notify) => {
       listeners.add(notify);
       return () => listeners.delete(notify);
     },
-    () => readCollapsed(scope),
+    readCollapsed,
     () => false,
   );
   const toggle = () => {
     try {
-      localStorage.setItem(keyFor(scope), collapsed ? "expanded" : "collapsed");
+      localStorage.setItem(STORAGE_KEY, collapsed ? "expanded" : "collapsed");
     } catch {
       // Without storage the choice lasts for this page only.
     }
@@ -128,13 +127,16 @@ function NavItem({
   botId,
   collapsed,
   exact = false,
+  section = false,
 }: {
   item: Item;
   workspaceId: string;
   botId: string | undefined;
   collapsed: boolean;
-  /** Active only on this exact page (Home, Build), not on the pages under it. */
+  /** Active only on this exact page (Agents, Build), not on the pages under it. */
   exact?: boolean;
+  /** Active for a whole section the link only opens the first page of (Settings and its tabs). */
+  section?: boolean;
 }) {
   const Glyph = item.icon;
   return (
@@ -142,12 +144,17 @@ function NavItem({
       to={item.to}
       params={{ workspaceId, botId: botId ?? "" }}
       activeOptions={{ exact }}
+      {...(section ? { "data-status": "active", "aria-current": "page" as const } : {})}
       title={collapsed ? item.label : undefined}
       className={`wk-nav-item ${collapsed ? "wk-nav-item--icon" : ""}`}
     >
       {({ isActive }) => (
         <>
-          <Glyph className="size-icon-lg shrink-0" weight={isActive ? "duotone" : "regular"} aria-hidden="true" />
+          <Glyph
+            className="size-icon-lg shrink-0"
+            weight={isActive || section ? "duotone" : "regular"}
+            aria-hidden="true"
+          />
           {collapsed ? <span className="sr-only">{item.label}</span> : <span className="truncate">{item.label}</span>}
         </>
       )}
@@ -298,7 +305,9 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
 }
 
 export function Sidebar({ workspaceId, botId }: { workspaceId?: string; botId?: string }) {
-  const [collapsed] = useSidebarCollapsed(botId ? "agent" : "workspace");
+  const [collapsed] = useSidebarCollapsed();
+  const path = useLocation({ select: (l) => l.pathname });
+  const inSettings = path.includes("/settings/");
   const agents = useAgents(workspaceId ?? "", workspaceId !== undefined && botId !== undefined);
   const agent = agents.data?.find((a) => a.botId === botId);
   const agentName = agent?.name;
@@ -321,7 +330,7 @@ export function Sidebar({ workspaceId, botId }: { workspaceId?: string; botId?: 
           </div>
           <nav className="wk-side__nav" aria-label="Pages">
             <NavItem
-              item={{ label: "Home", icon: House, to: "/w/$workspaceId" }}
+              item={{ label: "Agents", icon: Robot, to: "/w/$workspaceId" }}
               workspaceId={workspaceId}
               botId={botId}
               collapsed={collapsed}
@@ -350,15 +359,24 @@ export function Sidebar({ workspaceId, botId }: { workspaceId?: string; botId?: 
                     </span>
                   )}
                 </div>
-                {AGENT.map((item) => (
-                  <NavItem
-                    key={item.label}
-                    item={item}
-                    workspaceId={workspaceId}
-                    botId={botId}
-                    collapsed={collapsed}
-                    exact={item.label === "Build"}
-                  />
+                {AGENT_GROUPS.map((group) => (
+                  <div key={group.label} className="wk-side__subgroup">
+                    {collapsed ? (
+                      <span className="wk-side__rule" aria-hidden="true" />
+                    ) : (
+                      <p className="wk-side__label">{group.label}</p>
+                    )}
+                    {group.items.map((item) => (
+                      <NavItem
+                        key={item.label}
+                        item={item}
+                        workspaceId={workspaceId}
+                        botId={botId}
+                        collapsed={collapsed}
+                        exact={item.label === "Build"}
+                      />
+                    ))}
+                  </div>
                 ))}
               </div>
             ) : null}
@@ -369,7 +387,14 @@ export function Sidebar({ workspaceId, botId }: { workspaceId?: string; botId?: 
                 <p className="wk-side__label">Workspace</p>
               )}
               {WORKSPACE.filter((item) => item.label !== "Agency" || !agencyMissing).map((item) => (
-                <NavItem key={item.label} item={item} workspaceId={workspaceId} botId={botId} collapsed={collapsed} />
+                <NavItem
+                  key={item.label}
+                  item={item}
+                  workspaceId={workspaceId}
+                  botId={botId}
+                  collapsed={collapsed}
+                  section={item.label === "Settings" && inSettings}
+                />
               ))}
             </div>
           </nav>

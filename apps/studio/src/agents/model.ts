@@ -54,7 +54,7 @@ export const TOOL_LABEL: Record<ToolKind, string> = {
 };
 
 /** Card width plus the gap between columns, the drop from the agent, and one card's height with its gap. */
-const COLUMN = 360;
+const COLUMN = 320;
 const DROP = 210;
 const STEP = 170;
 

@@ -1,4 +1,4 @@
-import { Trash } from "@phosphor-icons/react";
+import { Trash, X } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import { AgentAppearance, type AgentSpecInput, type HttpToolSpec, type ToolSpec } from "@wakeel/contracts";
 import { Badge, Button, CATEGORY_CLASSES, type Category, Field, Input, Select, Textarea } from "@wakeel/ui";
@@ -58,7 +58,16 @@ function Toggle({
   );
 }
 
-export function Inspector({ workspaceId, botId }: { workspaceId: string; botId: string }) {
+export function Inspector({
+  workspaceId,
+  botId,
+  onClose,
+}: {
+  workspaceId: string;
+  botId: string;
+  /** Build's drawer (ADR-086): shows a close button in the header. */
+  onClose?: () => void;
+}) {
   const selection = useAgent((s) => s.selection);
   const candidate = useAgent((s) => s.candidate);
   const edit = useAgent((s) => s.edit);
@@ -139,7 +148,11 @@ export function Inspector({ workspaceId, botId }: { workspaceId: string; botId: 
   return (
     <aside
       aria-label="Inspector"
-      className="flex w-inspector min-w-inspector-min shrink-0 flex-col overflow-y-auto border-s border-hairline bg-surface"
+      className={
+        onClose
+          ? "flex h-full w-full flex-col overflow-y-auto bg-surface"
+          : "flex w-inspector min-w-inspector-min shrink-0 flex-col overflow-y-auto border-s border-hairline bg-surface"
+      }
     >
       <header className="sticky top-0 z-10 flex items-center gap-5 border-b border-hairline bg-surface px-7 py-6">
         <span
@@ -152,12 +165,23 @@ export function Inspector({ workspaceId, botId }: { workspaceId: string; botId: 
         >
           <Glyph className="size-icon-lg" weight="duotone" />
         </span>
-        <div className="flex min-w-0 flex-col">
+        <div className="flex min-w-0 flex-1 flex-col">
           <span className="text-small text-tertiary">{kind}</span>
           <h2 dir="auto" className="truncate text-title font-semibold text-primary">
             {title}
           </h2>
         </div>
+        {onClose ? (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close the settings"
+            title="Close (Esc)"
+            className="flex size-control shrink-0 items-center justify-center rounded-md text-tertiary transition-colors hover:bg-subtle hover:text-primary"
+          >
+            <X className="size-icon-lg" aria-hidden="true" />
+          </button>
+        ) : null}
       </header>
       {body ?? (
         <p className="p-6 text-body text-secondary">This part was removed or renamed. Select it again in the graph.</p>
