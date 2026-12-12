@@ -43,6 +43,7 @@ import {
   enqueueDueSyncs,
   INGEST_SLOT_TTL_MS,
   INGEST_SLOTS,
+  INGEST_WORK_SLOTS,
   ingestContextualizer,
   ingestEmbedder,
   ingestEnqueuer,
@@ -304,6 +305,12 @@ if (config) {
         {
           // ADR-087 §7: at most INGEST_SLOTS stages per workspace at once, leased in Redis.
           slots: workspaceSlots(redisSlotStore(publisher), { limit: INGEST_SLOTS, ttlMs: INGEST_SLOT_TTL_MS }),
+          // The stages that do not call a model share a wider pool, so a crawl's pages keep moving.
+          workSlots: workspaceSlots(redisSlotStore(publisher), {
+            limit: INGEST_WORK_SLOTS,
+            ttlMs: INGEST_SLOT_TTL_MS,
+            pool: "work",
+          }),
         },
       ),
       "kb-sync": syncProcessor({

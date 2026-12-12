@@ -178,6 +178,12 @@ New source kinds `sharepoint`, `google_drive`, `confluence`, `notion`:
 - Per-workspace ingest concurrency: at most 4 running `kb-ingest` jobs per workspace (BullMQ group
   concurrency, or a per-workspace semaphore in Redis), so one tenant's 50,000-document import cannot
   starve another's ten-file upload.
+  - **Amended 2026-12-12 (p26-2), after a live 150-page crawl:** the 4 slots applied to every stage,
+    so fetch, parse, normalise, chunk and index waited behind embedding although they spend no
+    tokens. The 4 now apply only to stages that call a model (`embed`, which also writes the
+    opt-in contextual headers). Every other stage shares a per-workspace work pool of 12. Both
+    pools still keep one tenant from filling the worker. The reason for the 4 (saturating 1 M TPM)
+    is unchanged.
 - A global token bucket per embedding provider keeps the platform under its tokens-per-minute
   (platform-managed keys, 2026-12-12).
 - Plan limits (ADR-085) gain `kbChunks` and `kbDocuments`; ingestion refuses beyond them with
