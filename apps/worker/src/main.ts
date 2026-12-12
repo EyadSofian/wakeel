@@ -57,6 +57,7 @@ import {
   workspaceSlots,
 } from "./kb/index";
 import { rollupUsage } from "./maintenance/usage-rollup";
+import { purgeArchivedAgents } from "./turn/agent-purge";
 import {
   aiPort,
   autonomyPort,
@@ -263,6 +264,11 @@ if (config) {
             }
           },
           "kb-resync": () => enqueueDueSyncs({ db, enqueueSync }, new Date()),
+          // ADR-090: agents archived longer than the restore window are deleted for good.
+          "agent-purge": async () => {
+            const purged = await purgeArchivedAgents(db, new Date());
+            if (purged > 0) logger.info({ purged }, "archived agents purged");
+          },
           "trace-retention": () =>
             maintainTraces(db, objectStore, new Date(), config.traceRetention, () =>
               logger.warn({ code: "trace_payload_delete_failed" }, "trace payload deletion will be retried"),
@@ -357,6 +363,12 @@ if (config) {
         "trace-retention",
         { every: 60 * 60 * 1000 },
         { name: "trace-retention", opts: { removeOnComplete: true, removeOnFail: 100 } },
+      );
+    if (config.queues.includes("maintenance"))
+      await maintenanceQueue.upsertJobScheduler(
+        "agent-purge",
+        { every: 60 * 60 * 1000 },
+        { name: "agent-purge", opts: { removeOnComplete: true, removeOnFail: 100 } },
       );
     if (config.queues.includes("maintenance"))
       await maintenanceQueue.upsertJobScheduler(

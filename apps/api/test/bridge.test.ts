@@ -12,12 +12,14 @@ import {
   TurnResult,
 } from "@wakeel/contracts";
 import {
+  archiveBot,
   createBot,
   createBridgeConnection,
   createDatabase,
   createWorkspace,
   type Database,
   insertApiKey,
+  restoreBot,
   revokeApiKey,
   sql,
 } from "@wakeel/db";
@@ -670,6 +672,17 @@ describe("keys and connections", () => {
     );
     const res = await send(t.a.key, ext(), hello());
     expect(res.json()).toMatchObject({ status: 409, code: "connection_disabled" });
+  });
+
+  test("an archived agent's connections are agent_archived until it is restored (ADR-090)", async () => {
+    const t = await tenant();
+    await db.withWorkspace(t.ws, (tx) => archiveBot(tx, t.botId, new Date()));
+    const refused = await send(t.a.key, ext(), hello());
+    expect(refused.json()).toMatchObject({ status: 409, code: "agent_archived" });
+    expect((await call(t.b.key, "GET", `/conversations/${ext()}`)).json()).toMatchObject({ code: "agent_archived" });
+    await db.withWorkspace(t.ws, (tx) => restoreBot(tx, t.botId, new Date()));
+    const accepted = await send(t.a.key, ext(), hello());
+    expect(accepted.statusCode, accepted.body).toBe(202);
   });
 });
 

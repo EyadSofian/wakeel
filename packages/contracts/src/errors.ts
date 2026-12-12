@@ -424,6 +424,17 @@ export const ERRORS = {
     title: "This bot is not an agent",
     fix: "Open it from the agents list, or create a new agent.",
   },
+  // ADR-090: archive first, purge after 30 days.
+  agent_archived: {
+    status: 409,
+    title: "This agent is archived and does not answer",
+    fix: "Restore it in Studio under Agents, then Archived, or connect this channel to another agent.",
+  },
+  agent_not_archived: {
+    status: 409,
+    title: "Only an archived agent can be deleted",
+    fix: "Archive the agent first. It can be restored for 30 days, then it is deleted.",
+  },
   architect_failed: {
     status: 502,
     title: "The agent could not be drafted from your description",

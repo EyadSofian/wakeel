@@ -29,10 +29,12 @@ import {
   getWorkspace,
   listAgentRuns,
   listAgents,
+  listArchivedAgents,
   listDocuments,
   listKnowledgeBases,
   listTurnEvents,
   publishAgent,
+  purgeAt,
   saveAgentDraft,
   sql,
   type Tx,
@@ -168,6 +170,19 @@ export async function agentRoutes(app: FastifyInstance, deps: AgentRoutesDeps): 
     const member = await requireMember(studio, request, reply, "bot.read");
     const agents = await studio.db.withWorkspace(member.workspaceId, (tx) => listAgents(tx));
     return { data: agents.map((a) => ({ ...a, updatedAt: a.updatedAt.toISOString() })) };
+  });
+
+  /** ADR-090: archived agents with the date each one is deleted for good. */
+  app.get(`${ws}/agents/archived`, async (request, reply) => {
+    const member = await requireMember(studio, request, reply, "bot.read");
+    const agents = await studio.db.withWorkspace(member.workspaceId, (tx) => listArchivedAgents(tx));
+    return {
+      data: agents.map((a) => ({
+        ...a,
+        archivedAt: a.archivedAt.toISOString(),
+        purgeAt: purgeAt(a.archivedAt).toISOString(),
+      })),
+    };
   });
 
   /** Live traffic per agent per day for the home cards; a day without traffic is a zero. */

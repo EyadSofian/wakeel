@@ -1,6 +1,6 @@
 import type { AuditEntryResponse } from "@wakeel/contracts";
 import { describe, expect, test } from "vitest";
-import { changeLabel, describeActivity, sparkPaths, weekStat } from "./home-model";
+import { changeLabel, confirmsName, describeActivity, purgeLabel, sparkPaths, weekStat } from "./home-model";
 
 describe("weekStat", () => {
   test("totals this week and compares with the week before", () => {
@@ -48,4 +48,44 @@ test("describeActivity names the agent, in words", () => {
   expect(describeActivity(entry("bot.published", { number: 3 }), names)).toBe("published مساعد الكورسات (version 3)");
   expect(describeActivity(entry("bot.created"), names)).toBe("created مساعد الكورسات");
   expect(describeActivity(entry("config_var.set"), names)).toBe("config var set");
+});
+
+describe("archive (ADR-090)", () => {
+  const now = Date.parse("2026-12-12T10:00:00Z");
+  const at = (days: number, hours = 0) => new Date(now + days * 86_400_000 + hours * 3_600_000).toISOString();
+
+  test.each([
+    [at(30), "Deleted in 30 days"],
+    [at(1, 5), "Deleted in 1 day"],
+    [at(0, 23), "Deleted within a day"],
+    [at(-1), "Deleted within a day"],
+  ])("purgeLabel(%s) is %s", (iso, label) => {
+    expect(purgeLabel(iso, now)).toBe(label);
+  });
+
+  test.each([
+    ["مساعد المبيعات", "مساعد المبيعات", true],
+    ["  مساعد المبيعات ", "مساعد المبيعات", true],
+    ["مساعد", "مساعد المبيعات", false],
+    ["", "", false],
+    ["Sales agent", "sales agent", false],
+  ])("confirmsName(%j, %j) is %s", (typed, name, ok) => {
+    expect(confirmsName(typed, name)).toBe(ok);
+  });
+
+  test("describes archive, restore and purge in the activity panel", () => {
+    const entry = (action: string): AuditEntryResponse => ({
+      id: "aud_1",
+      at: at(0),
+      action,
+      actor: { type: "user", id: "usr_1" },
+      target: { type: "bot", id: "bot_1" },
+      meta: { name: "مساعد المبيعات" },
+      ip: null,
+    });
+    const names = { agent: () => undefined };
+    expect(describeActivity(entry("bot.archived"), names)).toBe("archived مساعد المبيعات");
+    expect(describeActivity(entry("bot.unarchived"), names)).toBe("restored مساعد المبيعات");
+    expect(describeActivity(entry("bot.purged"), names)).toBe("deleted مساعد المبيعات after 30 days in the archive");
+  });
 });

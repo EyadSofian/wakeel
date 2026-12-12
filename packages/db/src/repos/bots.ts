@@ -7,7 +7,7 @@ import {
   seedBot,
   Workflow,
 } from "@wakeel/contracts";
-import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import type { Tx } from "../client";
 import { botDraftDocs, bots } from "../schema/bots";
 import { rethrowUnique } from "./errors";
@@ -212,6 +212,65 @@ export async function updateBot(
 export async function deleteBot(tx: Tx, botId: string): Promise<void> {
   const deleted = await tx.delete(bots).where(eq(bots.id, botId)).returning({ id: bots.id });
   if (deleted.length === 0) throw new AppError("not_found");
+}
+
+/** ADR-090: how long an archived agent can be restored before the worker deletes it. */
+export const AGENT_RESTORE_DAYS = 30;
+
+/** The moment an agent archived at `archivedAt` is purged. */
+export const purgeAt = (archivedAt: Date): Date => new Date(archivedAt.getTime() + AGENT_RESTORE_DAYS * 86_400_000);
+
+/**
+ * Archives a live bot (ADR-090): it leaves every list, stops answering on the Bridge and stops
+ * counting against the plan, but keeps all its data until it is restored or purged.
+ */
+export async function archiveBot(tx: Tx, botId: string, now: Date): Promise<Bot> {
+  const [row] = await tx
+    .update(bots)
+    .set({ archivedAt: now, updatedAt: now })
+    .where(and(eq(bots.id, botId), isNull(bots.archivedAt)))
+    .returning();
+  if (!row) throw new AppError("not_found");
+  return toBot(row);
+}
+
+/** Brings an archived bot back. The caller checks the plan's agent limit in the same transaction. */
+export async function restoreBot(tx: Tx, botId: string, now: Date): Promise<Bot> {
+  const [row] = await tx
+    .update(bots)
+    .set({ archivedAt: null, updatedAt: now })
+    .where(and(eq(bots.id, botId), isNotNull(bots.archivedAt)))
+    .returning();
+  if (!row) throw new AppError("not_found");
+  return toBot(row);
+}
+
+/**
+ * Permanently deletes an archived bot and, by cascade, everything it owns. A live bot is
+ * `agent_not_archived`, so one request can never erase an agent that is still answering.
+ */
+export async function deleteArchivedBot(tx: Tx, botId: string): Promise<{ name: string; slug: string }> {
+  const [row] = await tx
+    .delete(bots)
+    .where(and(eq(bots.id, botId), isNotNull(bots.archivedAt)))
+    .returning({ name: bots.name, slug: bots.slug });
+  if (row) return row;
+  const [live] = await tx.select({ id: bots.id }).from(bots).where(eq(bots.id, botId));
+  throw new AppError(live ? "agent_not_archived" : "not_found");
+}
+
+/** Whether a bot exists and is archived; the Bridge refuses traffic for one. */
+export async function isBotArchived(tx: Tx, botId: string): Promise<boolean> {
+  const [row] = await tx.select({ archivedAt: bots.archivedAt }).from(bots).where(eq(bots.id, botId));
+  return row?.archivedAt != null;
+}
+
+/** Deletes the workspace's bots archived before `cutoff` (the worker's `agent-purge` job). */
+export async function purgeArchivedBots(tx: Tx, cutoff: Date): Promise<{ id: string; name: string }[]> {
+  return tx
+    .delete(bots)
+    .where(and(isNotNull(bots.archivedAt), lt(bots.archivedAt, cutoff)))
+    .returning({ id: bots.id, name: bots.name });
 }
 
 export async function listDraftDocs(tx: Tx, botId: string): Promise<DraftDoc[]> {

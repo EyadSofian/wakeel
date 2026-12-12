@@ -10,6 +10,7 @@ import {
   Plus,
   Pulse,
   SquaresFour,
+  Trash,
 } from "@phosphor-icons/react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import type { AgentActivity, AuditEntryResponse } from "@wakeel/contracts";
@@ -21,7 +22,8 @@ import { AppShell } from "../shell/AppShell";
 import { Menu, MenuItem } from "../shell/Menu";
 import { ProblemBanner } from "../shell/ProblemBanner";
 import { initials } from "../shell/Sidebar";
-import { type AgentListItem, useAgentActivity, useAgents, useRecentActivity } from "./api";
+import { ArchiveAgentDialog, ArchivedAgents } from "./ArchiveAgent";
+import { type AgentListItem, useAgentActivity, useAgents, useArchivedAgents, useRecentActivity } from "./api";
 import { AgentAvatar } from "./appearance";
 import { activityFor, ago, changeLabel, describeActivity, sparkPaths, type WeekStat, weekStat } from "./home-model";
 
@@ -106,14 +108,18 @@ function AgentCard({
   workspaceId,
   activity,
   order,
+  canManage,
 }: {
   agent: AgentListItem;
   workspaceId: string;
   activity: AgentActivity | undefined;
   /** Place in the cards' arrival (ADR-086); the stylesheet turns it into a delay. */
   order: number;
+  /** `bot.delete`: may archive (ADR-090). */
+  canManage: boolean;
 }) {
   const navigate = useNavigate();
+  const [archiving, setArchiving] = useState(false);
   const data = activityFor(activity, agent.botId);
   const params = { workspaceId, botId: agent.botId };
   return (
@@ -185,11 +191,34 @@ function AgentCard({
                 >
                   Connections
                 </MenuItem>
+                {canManage ? (
+                  <>
+                    <hr className="my-2 border-hairline" />
+                    <MenuItem
+                      icon={<Trash />}
+                      tone="danger"
+                      onSelect={() => {
+                        close();
+                        setArchiving(true);
+                      }}
+                    >
+                      Archive agent
+                    </MenuItem>
+                  </>
+                ) : null}
               </>
             )}
           </Menu>
         </div>
       </div>
+      {archiving ? (
+        <ArchiveAgentDialog
+          workspaceId={workspaceId}
+          agent={agent}
+          live={agent.publishedVersionId !== null}
+          onClose={() => setArchiving(false)}
+        />
+      ) : null}
       {agent.summary ? (
         <p dir="auto" className="line-clamp-2 text-body text-secondary">
           {agent.summary}
@@ -283,7 +312,10 @@ export function AgentsHome({ workspaceId }: { workspaceId: string }) {
   const [view, setView] = useView();
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<"updated" | "name">("updated");
+  const [shelf, setShelf] = useState<"active" | "archived">("active");
   const canCreate = workspace.data?.permissions.includes("bot.create") ?? false;
+  const canManage = workspace.data?.permissions.includes("bot.delete") ?? false;
+  const archivedCount = useArchivedAgents(workspaceId).data?.length ?? 0;
   const error = workspace.error ?? agents.error;
   const loading = workspace.isPending || agents.isPending;
   const all = agents.data ?? [];
@@ -333,50 +365,64 @@ export function AgentsHome({ workspaceId }: { workspaceId: string }) {
         <div className="wk-home-columns">
           <section aria-label="Agents" className="flex min-w-0 flex-1 flex-col gap-6">
             <div className="flex items-center gap-4">
-              <label className="wk-search">
-                <MagnifyingGlass className="size-icon-lg shrink-0 text-tertiary" aria-hidden="true" />
-                <span className="sr-only">Search agents</span>
-                <input
-                  type="search"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search agents"
-                  dir="auto"
-                  className="min-w-0 flex-1 bg-transparent text-body text-primary outline-none placeholder:text-tertiary"
-                />
-              </label>
-              <button
-                type="button"
-                onClick={() => setSort(sort === "updated" ? "name" : "updated")}
-                className="wk-tool-button"
-                title={sort === "updated" ? "Sorted by last edited" : "Sorted by name"}
-              >
-                <ArrowsDownUp className="size-icon-lg" />
-                <span>{sort === "updated" ? "Last edited" : "Name"}</span>
-              </button>
-              <fieldset className="wk-segmented" aria-label="View">
-                <button
-                  type="button"
-                  aria-pressed={view === "grid"}
-                  aria-label="Cards"
-                  title="Cards"
-                  onClick={() => setView("grid")}
-                >
-                  <SquaresFour className="size-icon-lg" weight={view === "grid" ? "fill" : "regular"} />
+              <fieldset className="wk-segmented wk-segmented-text" aria-label="Show">
+                <button type="button" aria-pressed={shelf === "active"} onClick={() => setShelf("active")}>
+                  Agents
                 </button>
-                <button
-                  type="button"
-                  aria-pressed={view === "list"}
-                  aria-label="List"
-                  title="List"
-                  onClick={() => setView("list")}
-                >
-                  <ListBullets className="size-icon-lg" weight={view === "list" ? "bold" : "regular"} />
+                <button type="button" aria-pressed={shelf === "archived"} onClick={() => setShelf("archived")}>
+                  Archived{archivedCount > 0 ? ` (${archivedCount})` : ""}
                 </button>
               </fieldset>
+              {shelf === "active" ? (
+                <>
+                  <label className="wk-search">
+                    <MagnifyingGlass className="size-icon-lg shrink-0 text-tertiary" aria-hidden="true" />
+                    <span className="sr-only">Search agents</span>
+                    <input
+                      type="search"
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                      placeholder="Search agents"
+                      dir="auto"
+                      className="min-w-0 flex-1 bg-transparent text-body text-primary outline-none placeholder:text-tertiary"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setSort(sort === "updated" ? "name" : "updated")}
+                    className="wk-tool-button"
+                    title={sort === "updated" ? "Sorted by last edited" : "Sorted by name"}
+                  >
+                    <ArrowsDownUp className="size-icon-lg" />
+                    <span>{sort === "updated" ? "Last edited" : "Name"}</span>
+                  </button>
+                  <fieldset className="wk-segmented" aria-label="View">
+                    <button
+                      type="button"
+                      aria-pressed={view === "grid"}
+                      aria-label="Cards"
+                      title="Cards"
+                      onClick={() => setView("grid")}
+                    >
+                      <SquaresFour className="size-icon-lg" weight={view === "grid" ? "fill" : "regular"} />
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={view === "list"}
+                      aria-label="List"
+                      title="List"
+                      onClick={() => setView("list")}
+                    >
+                      <ListBullets className="size-icon-lg" weight={view === "list" ? "bold" : "regular"} />
+                    </button>
+                  </fieldset>
+                </>
+              ) : null}
             </div>
 
-            {error ? (
+            {shelf === "archived" ? (
+              <ArchivedAgents workspaceId={workspaceId} canManage={canManage} />
+            ) : error ? (
               <ProblemBanner error={error} />
             ) : !loading && all.length === 0 ? (
               <div className="wk-dashboard-table">
@@ -402,6 +448,7 @@ export function AgentsHome({ workspaceId }: { workspaceId: string }) {
                         workspaceId={workspaceId}
                         activity={activity.data}
                         order={Math.min(i, stagger.build.maxItems - 1)}
+                        canManage={canManage}
                       />
                     ))}
               </div>

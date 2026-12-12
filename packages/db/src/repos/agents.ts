@@ -476,6 +476,28 @@ export async function listAgents(tx: Tx): Promise<AgentListItem[]> {
   }));
 }
 
+export interface ArchivedAgentItem {
+  botId: string;
+  name: string;
+  appearance: AgentAppearance | null;
+  archivedAt: Date;
+}
+
+/** The workspace's archived agents (ADR-090), most recently archived first. */
+export async function listArchivedAgents(tx: Tx): Promise<ArchivedAgentItem[]> {
+  const result = await tx.execute(sql`select b.id, b.name, b.archived_at, d.spec->'appearance' as appearance
+    from bots b join agent_drafts d on d.bot_id = b.id
+    where b.archived_at is not null
+    order by b.archived_at desc, b.id desc
+    limit 500`);
+  return result.rows.map((r) => ({
+    botId: String(r["id"]),
+    name: String(r["name"]),
+    appearance: AgentAppearance.safeParse(r["appearance"]).data ?? null,
+    archivedAt: new Date(r["archived_at"] as string),
+  }));
+}
+
 /** One agent's live traffic on one UTC day (the home cards' numbers and sparklines). */
 export interface AgentActivityDay {
   botId: string;

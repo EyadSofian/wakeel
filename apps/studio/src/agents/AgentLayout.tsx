@@ -6,14 +6,17 @@ import {
   PaperPlaneTilt,
   Play,
   PlugsConnected,
+  Trash,
 } from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Outlet, useNavigate } from "@tanstack/react-router";
 import { Banner, Button, Dialog, Field, Input, Skeleton, Textarea, WakeelkIcon } from "@wakeel/ui";
 import { type FormEvent, useEffect, useState } from "react";
+import { useWorkspace } from "../api/queries";
 import { AppShell } from "../shell/AppShell";
 import { Menu, MenuItem } from "../shell/Menu";
 import { ProblemBanner } from "../shell/ProblemBanner";
+import { ArchiveAgentDialog } from "./ArchiveAgent";
 import { agentKeys, loadAgentDraft, saveAgentDraft, usePublishAgent } from "./api";
 import { savedAgo } from "./build-model";
 import { type AgentStore, AgentStoreContext, createAgentStore, type SaveState, useAgent } from "./store";
@@ -121,6 +124,10 @@ export function AgentActions({
   const navigate = useNavigate();
   const now = useMinuteClock();
   const [publishing, setPublishing] = useState(false);
+  const [archiving, setArchiving] = useState(false);
+  const name = useAgent((s) => s.spec.name);
+  const live = useAgent((s) => s.publishedVersionId !== null);
+  const canManage = useWorkspace(workspaceId).data?.permissions.includes("bot.delete") ?? false;
   const label = saveLabel(save, savedAt, now);
   const go = (
     to: "/w/$workspaceId/b/$botId/test" | "/w/$workspaceId/b/$botId/runs" | "/w/$workspaceId/b/$botId/connections",
@@ -186,10 +193,34 @@ export function AgentActions({
             >
               Integrations
             </MenuItem>
+            {canManage ? (
+              <>
+                <hr className="my-2 border-hairline" />
+                <MenuItem
+                  icon={<Trash />}
+                  tone="danger"
+                  onSelect={() => {
+                    close();
+                    setArchiving(true);
+                  }}
+                >
+                  Archive agent
+                </MenuItem>
+              </>
+            ) : null}
           </>
         )}
       </Menu>
       <PublishDialog workspaceId={workspaceId} botId={botId} open={publishing} onOpenChange={setPublishing} />
+      {archiving ? (
+        <ArchiveAgentDialog
+          workspaceId={workspaceId}
+          agent={{ botId, name }}
+          live={live}
+          onClose={() => setArchiving(false)}
+          onArchived={() => void navigate({ to: "/w/$workspaceId", params: { workspaceId } })}
+        />
+      ) : null}
     </>
   );
 }

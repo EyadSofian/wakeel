@@ -264,6 +264,33 @@ export async function mockAgents(page: Page, state: MockState, opts: { invalid?:
         nextCursor: null,
       });
     }
+    // ADR-090: two archived agents, one archived today and one about to be purged.
+    if (path === `/v1/workspaces/${WS}/agents/archived`) {
+      if (state === "loading") return;
+      if (state === "error") return json(route, 500, problem);
+      const archived = (botId: string, name: string, appearance: unknown, daysAgo: number) => ({
+        botId,
+        name,
+        appearance,
+        archivedAt: at(-daysAgo * 86_400_000),
+        purgeAt: at((30 - daysAgo) * 86_400_000),
+      });
+      return json(route, 200, {
+        data:
+          state === "empty"
+            ? []
+            : [
+                archived(
+                  "bot_01m9es2j2qzp9vvvrfg07epa21",
+                  "مساعد الحجوزات · Bookings",
+                  { icon: "airplane", color: "trigger" },
+                  0,
+                ),
+                archived("bot_01m9es2j2qzp9vvvrfg07epa22", "Old FAQ bot", null, 28),
+              ],
+      });
+    }
+    if (/\/bots\/[^/]+\/(archive|restore)$/.test(path) && method === "POST") return json(route, 200, {});
     if (path === `/v1/workspaces/${WS}/agents/activity`) {
       if (state === "loading") return;
       const days = Array.from({ length: 14 }, (_, i) => at(-(13 - i) * 86_400_000).slice(0, 10));
