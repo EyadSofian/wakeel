@@ -106,6 +106,7 @@ export const kbChunks = pgTable("kb_chunks", {
   textNorm: text("text_norm").notNull(),
   lex: tsvector("lex").notNull(),
   embedding: vector("embedding"),
+  context: text("context"),
   tokenCount: integer("token_count").notNull(),
   meta: jsonb("meta").notNull().default(sql`'{}'::jsonb`),
   indexVersion: integer("index_version").notNull(),

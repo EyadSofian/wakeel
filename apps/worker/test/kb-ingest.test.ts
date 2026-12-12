@@ -347,3 +347,99 @@ describe("cleanMarkdown", () => {
     expect(out.length).toBeLessThan(400);
   });
 });
+
+describe("ADR-087 §1 contextual headers (8.18), opt-in per knowledge base", () => {
+  const withContexts = (h: ReturnType<typeof harness>) => {
+    const asked: { model: string; system: string; content: string }[] = [];
+    const embedded: string[][] = [];
+    const embed = h.deps.embed;
+    h.deps.embed = (ctx) => async (values) => {
+      embedded.push(values);
+      return embed(ctx)(values);
+    };
+    h.deps.contextualize =
+      ({ model }) =>
+      async (request) => {
+        const content = request.messages[0]?.content ?? "";
+        asked.push({ model, system: request.system, content });
+        const passage = content.slice(content.indexOf("<passage>"));
+        return `"سياق: ${passage.includes("450") ? "أسعار الباقات" : "سياسة الاسترجاع"} (context)"`;
+      };
+    return { asked, embedded };
+  };
+  const settings = (t: Awaited<ReturnType<typeof tenant>>, value: object) =>
+    db.withWorkspace(t.ws, (tx) =>
+      tx.execute(sql`update knowledge_bases set settings = ${JSON.stringify(value)}::jsonb where id = ${t.kb.id}`),
+    );
+  const contexts = (t: Awaited<ReturnType<typeof tenant>>, documentId: string) =>
+    db.withWorkspace(t.ws, async (tx) =>
+      (
+        await tx.execute(sql`select context from kb_chunks where document_id = ${documentId} order by ordinal`)
+      ).rows.map((r) => r["context"]),
+    );
+
+  test("off by default: no model call, no context", async () => {
+    const t = await tenant();
+    const h = harness();
+    const seen = withContexts(h);
+    const doc = await textDocument(t, MD);
+    await ingestDocument(h.deps, t.ws, doc.id);
+    await h.drain();
+    expect(seen.asked).toEqual([]);
+    expect(await contexts(t, doc.id)).toEqual([null, null]);
+  });
+
+  test("on: one header per chunk from the chosen model, in the index and the embedded text", async () => {
+    const t = await tenant();
+    await settings(t, { contextualHeaders: true, contextModel: "openai:gpt-6-luna" });
+    const h = harness();
+    const seen = withContexts(h);
+    const doc = await textDocument(t, MD);
+    await ingestDocument(h.deps, t.ws, doc.id);
+    expect((await h.drain()).at(-1)).toBe("index:done");
+    expect(seen.asked).toHaveLength(2);
+    expect(seen.asked.every((a) => a.model === "openai:gpt-6-luna" && !a.system.includes("الاسترجاع"))).toBe(true);
+    expect(seen.asked[0]?.content).toContain("<document");
+    expect(await contexts(t, doc.id)).toEqual(["سياق: سياسة الاسترجاع (context)", "سياق: أسعار الباقات (context)"]);
+    expect(seen.embedded.flat().some((v) => v.includes("سياق: أسعار الباقات (context)"))).toBe(true);
+  });
+
+  test("falls back to the workspace's utility model", async () => {
+    const t = await tenant();
+    await settings(t, { contextualHeaders: true });
+    await db.withWorkspace(t.ws, (tx) =>
+      tx.execute(
+        sql`update workspaces set settings = '{"utilityModel":"openai:gpt-6-luna"}'::jsonb where id = ${t.ws}`,
+      ),
+    );
+    const h = harness();
+    const seen = withContexts(h);
+    const doc = await textDocument(t, MD);
+    await ingestDocument(h.deps, t.ws, doc.id);
+    await h.drain();
+    expect(new Set(seen.asked.map((a) => a.model))).toEqual(new Set(["openai:gpt-6-luna"]));
+  });
+
+  test("on without any model fails the embed stage with a code; nothing is indexed without its header", async () => {
+    const t = await tenant();
+    await settings(t, { contextualHeaders: true });
+    const h = harness();
+    withContexts(h);
+    const doc = await textDocument(t, MD);
+    await ingestDocument(h.deps, t.ws, doc.id);
+    await expect(h.drain()).rejects.toMatchObject({ code: "model_not_configured" });
+    expect(await contexts(t, doc.id)).toEqual([]);
+  });
+
+  test("a retried embed stage reuses the headers it already wrote", async () => {
+    const t = await tenant();
+    await settings(t, { contextualHeaders: true, contextModel: "openai:gpt-6-luna" });
+    const h = harness();
+    const seen = withContexts(h);
+    h.calls.failEmbed = 1;
+    const doc = await textDocument(t, MD);
+    await ingestDocument(h.deps, t.ws, doc.id);
+    expect((await h.drain()).at(-1)).toBe("index:done");
+    expect(seen.asked).toHaveLength(2);
+  });
+});

@@ -291,6 +291,7 @@ export async function replaceChunks(
       embedding: number[];
       tokenCount: number;
       meta: Record<string, unknown>;
+      context?: string | null;
     }[];
   },
 ): Promise<void> {
@@ -312,6 +313,7 @@ export async function replaceChunks(
         embedding: r.embedding,
         tokenCount: r.tokenCount,
         meta: r.meta,
+        context: r.context ?? null,
         indexVersion: input.indexVersion,
       })),
     );
