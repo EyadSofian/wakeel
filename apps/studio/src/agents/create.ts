@@ -35,9 +35,24 @@ export interface CreateInput {
   files: File[];
   models: ModelSummary[];
   onProgress(p: CreateProgress): void;
+  /**
+   * The person chose "Write the agent now" while the knowledge is still being read. Checked before
+   * each wait; reading carries on in the background and the agent can search what is read.
+   */
+  proceed?: () => boolean;
   /** Clock and sleep for waiting on indexing; real ones by default, fakes in tests. */
   wait?: { sleep(ms: number): Promise<void>; now(): number; timeoutMs?: number; everyMs?: number };
 }
+
+/**
+ * How long the build waits for the knowledge before writing the agent anyway. Long enough for a
+ * 150-page site with documents; it only guards against a source that never finishes. Until p26-2 it
+ * was four minutes, which wrote agents from three files while their website was still being read.
+ */
+export const KNOWLEDGE_WAIT_MS = 20 * 60_000;
+
+/** The ingestion stages in pipeline order, for the build's live counts. */
+export const STAGE_ORDER = ["fetch", "parse", "normalise", "chunk", "embed", "index"] as const;
 
 /** What a new agent does when the person wrote nothing: answer about the company, hand over when asked. */
 export const DEFAULT_PURPOSE =
@@ -65,6 +80,10 @@ export interface KnowledgeProgress {
   settled: boolean;
   /** Labels of sources that failed (a site that blocks robots, a file with no text). */
   failed: string[];
+  /** A website source is still walking the site, so more pages may be found. */
+  crawling: boolean;
+  /** Each stage's counts summed across sources, in pipeline order; stages nothing reached are left out. */
+  stages: { stage: string; done: number; running: number; failed: number }[];
 }
 
 /** Sums the sources' counters into what the build screen shows. */
@@ -79,7 +98,26 @@ export function knowledgeProgress(sources: readonly KnowledgeSourceSummary[]): K
     // A source turns "ready" when its pages are queued, not read: the documents decide (ingest.ts).
     settled: sources.length > 0 && sources.every((s) => isSettled(sourcePhase(s))),
     failed: sources.filter((s) => sourcePhase(s) === "failed").map((s) => s.label),
+    crawling: web.some((s) => s.status === "syncing"),
+    stages: sumStages(sources),
   };
+}
+
+function sumStages(sources: readonly KnowledgeSourceSummary[]): KnowledgeProgress["stages"] {
+  const sums = new Map<string, { stage: string; done: number; running: number; failed: number }>();
+  for (const s of sources)
+    for (const st of s.stages) {
+      const t = sums.get(st.stage) ?? { stage: st.stage, done: 0, running: 0, failed: 0 };
+      t.done += st.done;
+      t.running += st.running;
+      t.failed += st.failed;
+      sums.set(st.stage, t);
+    }
+  const rank = (stage: string) => {
+    const i = (STAGE_ORDER as readonly string[]).indexOf(stage);
+    return i === -1 ? STAGE_ORDER.length : i;
+  };
+  return [...sums.values()].sort((a, b) => rank(a.stage) - rank(b.stage));
 }
 
 /** The embedding model new knowledge bases use: one the platform (or the workspace) can serve. */
@@ -151,12 +189,13 @@ export async function uploadKnowledgeFile(workspaceId: string, botId: string, fi
 
 export async function createAgentFrom(
   input: CreateInput,
-): Promise<{ botId: string; notes: string; knowledge?: KnowledgeProgress }> {
+): Promise<{ botId: string; notes: string; knowledge?: KnowledgeProgress; early: boolean }> {
   const { workspaceId: ws } = input;
   const description = input.description.trim() || DEFAULT_PURPOSE;
   let botId: string | undefined;
   let step: CreateStep = "agent";
   let learned: KnowledgeProgress | undefined;
+  let early = false;
   try {
     input.onProgress({ step });
     const created = await api<{ botId: string; rev: number }>("POST", agentPaths.list(ws), {
@@ -205,12 +244,18 @@ export async function createAgentFrom(
         sleep: (ms: number) => new Promise<void>((r) => setTimeout(r, ms)),
         now: () => Date.now(),
       };
-      const deadline = wait.now() + (wait.timeoutMs ?? 240_000);
+      const deadline = wait.now() + (wait.timeoutMs ?? KNOWLEDGE_WAIT_MS);
       for (;;) {
         const page = await api<{ data: KnowledgeSourceSummary[] }>("GET", `${sources}?limit=100`);
         learned = knowledgeProgress(page.data);
         input.onProgress({ step, knowledge: learned });
-        if (learned.settled || wait.now() >= deadline) break;
+        if (learned.settled) break;
+        // Writing before everything is read is the person's choice, or the guard against a source
+        // that never ends; either way the result says so, so the screen can tell them.
+        if (input.proceed?.() || wait.now() >= deadline) {
+          early = true;
+          break;
+        }
         await wait.sleep(wait.everyMs ?? 1500);
       }
     }
@@ -219,7 +264,7 @@ export async function createAgentFrom(
     input.onProgress({ step, ...(learned ? { knowledge: learned } : {}) });
     const drafted = await askArchitect(ws, botId, rev, description, "new");
     rev = drafted.rev;
-    return { botId, notes: drafted.notes, ...(learned ? { knowledge: learned } : {}) };
+    return { botId, notes: drafted.notes, early, ...(learned ? { knowledge: learned } : {}) };
   } catch (cause) {
     throw new CreateFailed(botId, step, cause);
   }

@@ -98,7 +98,16 @@ describe("vibe helpers", () => {
 
 test("a source step stays working until its own counters finish", async () => {
   const { stepState } = await import("./create");
-  const reading = { pagesFound: 42, pagesRead: 17, files: 2, filesRead: 1, settled: false, failed: [] };
+  const reading = {
+    pagesFound: 42,
+    pagesRead: 17,
+    files: 2,
+    filesRead: 1,
+    settled: false,
+    failed: [],
+    crawling: false,
+    stages: [],
+  };
   const read = { ...reading, pagesRead: 42, filesRead: 2, settled: true };
   expect(stepState("website", { step: "learning" }, reading)).toBe("working");
   expect(stepState("files", { step: "learning" }, reading)).toBe("working");

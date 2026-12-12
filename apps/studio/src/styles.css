@@ -1082,6 +1082,45 @@
   background: var(--accent-subtle);
   color: var(--text-primary);
 }
+/* p26-2: the pipeline's live counts inside the running step, one cell per stage. */
+.wk-stage-counts {
+  display: grid;
+  /* Six stages in one row, in pipeline order; the Studio's narrowest card still fits six. */
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  margin-top: var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+.wk-stage-counts > li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-4) var(--space-5);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+}
+.wk-stage-counts > li[data-active="true"] {
+  border-color: var(--border-strong);
+}
+/* "Write the agent now": a quiet choice under the running step, never the page's primary action. */
+.wk-proceed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-5);
+  padding: var(--space-5) var(--space-6);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--bg-subtle);
+}
+.wk-proceed > p {
+  flex: 1 1 var(--size-vibe-stage);
+  margin: 0;
+}
 .wk-step-waiting {
   display: flex;
   align-items: center;

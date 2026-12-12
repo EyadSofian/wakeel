@@ -258,7 +258,15 @@ export async function mockAgents(page: Page, state: MockState, opts: { invalid?:
             revision: "1",
             documents: 42,
             ready: 17,
-            stages: [],
+            // p26-2: the pipeline's live counts while the crawl is still walking the site.
+            stages: [
+              { stage: "fetch", done: 40, running: 2, failed: 1 },
+              { stage: "parse", done: 36, running: 1, failed: 0 },
+              { stage: "normalise", done: 33, running: 0, failed: 0 },
+              { stage: "chunk", done: 30, running: 1, failed: 0 },
+              { stage: "embed", done: 21, running: 4, failed: 0 },
+              { stage: "index", done: 17, running: 1, failed: 0 },
+            ],
           },
         ],
         nextCursor: null,
