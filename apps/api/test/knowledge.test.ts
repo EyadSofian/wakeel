@@ -194,13 +194,17 @@ test("ADR-087 §6: a SharePoint library is a source with a schedule; anything el
 
 test("a source says how many documents failed and why, instead of stopping short of its total", async () => {
   const owner = await signUp(stack.app);
-  const ws = (await owner.send("POST", "/v1/workspaces", { name: "Counts", slug: "kb-counts" })).json().id as string;
-  const bot = (await owner.send("POST", `/v1/workspaces/${ws}/bots`, { name: "Counts", slug: "counts" })).json()
-    .id as string;
+  // Each setup step asserts its own status, so a failure names the step that broke.
+  const wsRes = await owner.send("POST", "/v1/workspaces", { name: "Counts", slug: "kb-counts" });
+  expect(wsRes.statusCode, wsRes.body).toBe(201);
+  const ws = wsRes.json().id as string;
+  const botRes = await owner.send("POST", `/v1/workspaces/${ws}/bots`, { name: "Counts", slug: "counts" });
+  expect(botRes.statusCode, botRes.body).toBe(201);
+  const bot = botRes.json().id as string;
   const base = `/v1/workspaces/${ws}/bots/${bot}/knowledge-bases`;
-  const kbId = (
-    await owner.send("POST", base, { name: "Site", embeddingModel: "openai:text-embedding-3-large" })
-  ).json().id as string;
+  const kbRes = await owner.send("POST", base, { name: "Site", embeddingModel: "openai:text-embedding-3-large" });
+  expect(kbRes.statusCode, kbRes.body).toBe(201);
+  const kbId = kbRes.json().id as string;
   const sources = `${base}/${kbId}/sources`;
   const created = await owner.send("POST", sources, {
     source: { kind: "crawl", url: "https://shop.example/", ...FIRST_WEBSITE_CRAWL },
