@@ -116,12 +116,17 @@ neighbour fetch (one indexed query on `(document_id, index_version, ordinal)`, ~
 
 - Chunk sizes are counted in the embedding model's tokens when we have its tokenizer in-process:
   `js-tiktoken` (MIT, already in the lockfile through LangChain) with `cl100k_base` for OpenAI
-  `text-embedding-3-*`. Other models fall back to the current estimate, which errs high.
-- The chunker takes a `countTokens` function; the target stays at 350 and the maximum at 500 in the
-  model's tokens, with a hard check that no embedding input exceeds the model's input limit
-  (8,191 for `text-embedding-3-*`) before the call.
-- `kb_chunks.token_count` becomes exact for those models, so ingestion usage and context budgets
-  are exact too.
+  `text-embedding-3-*`. Other models fall back to the current estimate.
+- Measured on the realistic set: the estimate is **1.86× low** for Arabic under `cl100k_base`
+  (1.48 characters per token, not 2.5). A chunk sized at "350" is really ~650 tokens, so usage and
+  context budgets were about half the truth.
+- With the exact counter the chunker targets **650 and caps at 900** `cl100k` tokens: on the
+  realistic set that gives the same 156 chunks as the estimate's 350/500 (350/500 exact would give
+  178 smaller chunks). Retrieval therefore behaves as the golden sets measured it while
+  `kb_chunks.token_count`, ingestion usage and context budgets become exact. Changing the chunk size
+  itself is a separate change, gated on the model-backed suite.
+- No embedding input may exceed the model's limit (8,191 for `text-embedding-3-*`): the embed stage
+  refuses it with `payload_too_large` before the call.
 
 ### 3. Conversational query rewriting
 
@@ -196,7 +201,7 @@ New source kinds `sharepoint`, `google_drive`, `confluence`, `notion`:
 |---|---|---|---|
 | Neighbour expansion at read time, not parent-child re-chunking | Answers split over chunks, with no re-index | One more query per search (~5 ms); longer passages in the prompt | Model-backed follow-up and table slices stay under 0.90 with expansion on |
 | Contextual headers opt-in, not default | Code-switched and near-miss recall where KBs are curated | Ingestion cost ~$100–200 per 1 M chunks; a utility call per chunk | Model-backed code-switched recall gains ≥ 0.05 on two customer KBs: make it the default for KBs under 100,000 chunks |
-| Tokenizer in-process for OpenAI embedders only | Exact sizes and usage without a service call | Two counting paths | The default embedder changes to one without a JS tokenizer |
+| Tokenizer in-process for OpenAI embedders only, chunk boundaries kept | Exact usage and limits with no change to what retrieval measured | Two counting paths; chunks stay ~650 real tokens | The model-backed suite shows smaller chunks gain recall, or the default embedder changes to one without a JS tokenizer |
 | Access groups in SQL from the verified identity | No prompt can widen what a user sees | Needs the Bridge to carry signed groups; until then grouped docs are hidden | A customer needs per-chunk (not per-document) permissions |
 | Postgres + pgvector, not a vector database | One store, RLS, transactions with the chunk swap | HNSW memory per instance | HNSW for the largest tenants exceeds 50 % of instance memory after `halfvec` |
 | Per-workspace ingest concurrency of 4 | Fairness between tenants | A single large import takes longer | Provider TPM grows enough that four jobs no longer saturate it |
