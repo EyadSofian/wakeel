@@ -245,6 +245,14 @@ function mapTwoFactorError(e: unknown): AppError {
   return new AppError("two_factor_failed");
 }
 
+/**
+ * Whether better-auth refused a verification send because the address is already confirmed. Matched
+ * on its error code rather than the sentence, which is prose and may be reworded between versions.
+ */
+function isAlreadyVerified(e: unknown): boolean {
+  return e instanceof APIError && String((e.body as { code?: unknown } | undefined)?.code) === "EMAIL_ALREADY_VERIFIED";
+}
+
 export function createAuthService(options: AuthOptions): AuthService {
   const limiter = createSignInLimiter(options.redis, { maxFailures: options.signInFailuresPerMinute });
   /*
@@ -549,13 +557,31 @@ export function createAuthService(options: AuthOptions): AuthService {
     async sendVerificationEmail(ctx) {
       const { value: session } = await this.getSession(ctx);
       if (!session) throw new AppError("unauthenticated");
+      /*
+       * Already confirmed: there is nothing to send, and saying so is the whole answer.
+       *
+       * Checked here rather than only around the call below so that a tab which has not noticed
+       * the address was confirmed elsewhere does not spend one of this account's few verification
+       * sends to be told nothing happened.
+       */
+      if (session.user.emailVerified) throw new AppError("email_already_verified");
       // Counted before the send, so a provider that is slow or failing cannot be hammered either.
       await verificationLimiter.check(session.user.id);
       await verificationLimiter.record(session.user.id);
-      await auth.api.sendVerificationEmail({
-        body: { email: session.user.email, callbackURL: options.studioOrigin },
-        headers: forward(ctx),
-      });
+      try {
+        await auth.api.sendVerificationEmail({
+          body: { email: session.user.email, callbackURL: options.studioOrigin },
+          headers: forward(ctx),
+        });
+      } catch (e) {
+        /*
+         * The same answer for the race the check above cannot close: confirmed on another device
+         * between reading the session and asking for the mail. better-auth calls this a 400, which
+         * reached the boundary uncaught and was reported as a 500 on our side.
+         */
+        if (isAlreadyVerified(e)) throw new AppError("email_already_verified");
+        throw e;
+      }
     },
 
     async verifyEmail(token, ctx) {

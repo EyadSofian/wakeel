@@ -165,6 +165,30 @@ describe("email verification", () => {
     expect(unchanged.json().user.emailVerified).toBe(true);
   });
 
+  /*
+   * Found in production: a person verified on their phone, then pressed "Send the link again" on
+   * the laptop tab that had not noticed. better-auth answers that with a 400 it calls
+   * EMAIL_ALREADY_VERIFIED, which nothing caught, so the boundary read it as an unknown throw and
+   * returned 500 "Something went wrong on our side" — our own bug reported as our own fault, with
+   * no way for the Studio to tell the person the good news.
+   */
+  test("resending to an address that is already verified says so, and does not fail", async () => {
+    const user = await signUp(stack.app, uniqueEmail());
+    await post("/v1/auth/email/send-verification", {}, { cookie: user.cookie, "x-csrf-token": user.csrf });
+    const token = tokenFrom(sentMail().at(-1)?.text ?? "");
+    expect((await post("/v1/auth/email/verify", { token })).statusCode).toBe(204);
+
+    const before = sentMail().length;
+    const again = await post(
+      "/v1/auth/email/send-verification",
+      {},
+      { cookie: user.cookie, "x-csrf-token": user.csrf },
+    );
+    expect(again.statusCode).toBe(409);
+    expect(again.json().code).toBe("email_already_verified");
+    expect(sentMail().length, "nothing to send, so nothing was sent").toBe(before);
+  });
+
   test("a bad verification token is refused", async () => {
     const res = await post("/v1/auth/email/verify", { token: "nope" });
     expect(res.statusCode).toBe(400);

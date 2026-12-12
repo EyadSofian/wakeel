@@ -38,6 +38,17 @@ export const ERRORS = {
     title: "Confirm your email address first",
     fix: "Open the link we sent when you signed up, or ask for a new one.",
   },
+  /*
+   * Asking for another verification link when the address is already confirmed. Not a 400: the
+   * request was well formed and the account is in a better state than the caller thought, so this
+   * is the "you are already there" conflict. The Studio reads this code as good news and carries
+   * the person on rather than showing it as a failure.
+   */
+  email_already_verified: {
+    status: 409,
+    title: "This address is already confirmed",
+    fix: "Nothing more to do. Carry on.",
+  },
   two_factor_required: {
     status: 401,
     title: "Enter your two-factor code",
