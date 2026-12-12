@@ -14,11 +14,16 @@ import { THEMES } from "./screens";
  * Writes apps/studio/.shots/<screen>/<state>-<theme>-<width>.png and compares with the baselines.
  */
 
+/** The mock api's states, plus `focus`: default data with the shot's element focused from the keyboard. */
+type ShotState = MockState | "focus";
+
 interface Shot {
   screen: string;
   route: string;
-  states: MockState[];
-  prepare?: (page: Page, state: MockState) => Promise<void>;
+  states: ShotState[];
+  prepare?: (page: Page, state: ShotState) => Promise<void>;
+  /** The test chat's answer comes with page cards (ADR-093). */
+  cards?: boolean;
 }
 
 const SHOTS: Shot[] = [
@@ -277,6 +282,37 @@ const SHOTS: Shot[] = [
   },
   { screen: "agent-test-empty", route: `/w/${WS}/b/${BOT}/test`, states: ["default"] },
   {
+    // ADR-093: an Arabic answer with three page cards under it; the third picture fails and leaves
+    // a title card. The rtl state mirrors the interface as choosing Arabic does.
+    screen: "agent-test-cards",
+    route: `/w/${WS}/b/${BOT}/test`,
+    states: ["default", "focus", "rtl"],
+    cards: true,
+    prepare: async (page, state) => {
+      await page.getByRole("textbox", { name: "Message the agent" }).fill("عايز كورس إدارة مرافق معتمد");
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("link", { name: /دبلومة إدارة المرافق المعتمدة/ })).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      await expect(page.getByText("Run 1 of 1")).toBeVisible();
+      // Both pictures have loaded and the failed one has left its frame.
+      await expect
+        .poll(() =>
+          page
+            .locator('a[href^="https://academy.example.test"] img')
+            .evaluateAll((imgs) =>
+              imgs.map((i) => (i as HTMLImageElement).complete && (i as HTMLImageElement).naturalWidth > 0),
+            ),
+        )
+        .toEqual([true, true]);
+      // The keyboard reaches the first card: its focus ring must show.
+      if (state === "focus") {
+        await page.getByRole("textbox", { name: "Message the agent" }).focus();
+        await page.keyboard.press("Shift+Tab");
+        await page.getByRole("link", { name: /دبلومة إدارة المرافق المعتمدة/ }).focus();
+      }
+    },
+  },
+  {
     screen: "agent-runs",
     route: `/w/${WS}/b/${BOT}/runs`,
     states: ["default", "empty"],
@@ -298,7 +334,9 @@ for (const shot of SHOTS) {
           // The rtl state mirrors the whole interface the way choosing Arabic does (ADR-086 review).
           if (state === "rtl") await page.addInitScript(() => localStorage.setItem("wakeel-studio-locale", "ar"));
           await page.setViewportSize({ width, height });
-          await mockAgents(page, state === "rtl" ? "default" : state);
+          await mockAgents(page, state === "rtl" || state === "focus" ? "default" : state, {
+            cards: shot.cards ?? false,
+          });
           await page.clock.setFixedTime(SHOT_TIME);
           await page.goto(shot.route);
           if (state !== "loading") await page.waitForLoadState("networkidle");

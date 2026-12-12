@@ -601,3 +601,11 @@
 .wk-focus-underline:focus-visible {
   outline: none;
 }
+
+/*
+ * A page card in a sideways-scrolling row (ADR-093) draws its focus ring inside itself, over its
+ * picture: the row's overflow would clip the ring above to a partial line.
+ */
+.wk-focus-inset:focus-visible {
+  outline: none;
+}

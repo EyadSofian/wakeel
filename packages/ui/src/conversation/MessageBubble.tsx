@@ -104,7 +104,20 @@ export function retryUrl(url: string): string {
  * 2026-11-30 engosoft.com dropped about one in six) otherwise leaves an empty frame. A second
  * failure leaves the frame out.
  */
-function Picture({ url, alt, className, waiting }: { url: string; alt: string; className: string; waiting?: string }) {
+function Picture({
+  url,
+  alt,
+  className,
+  waiting,
+  onFailed,
+}: {
+  url: string;
+  alt: string;
+  className: string;
+  waiting?: string;
+  /** Called once the picture has failed twice, so the caller can drop its frame. */
+  onFailed?: () => void;
+}) {
   const look = useContext(Look);
   const [state, setState] = useState<{ url: string; attempt: 0 | 1; status: "loading" | "loaded" | "failed" }>({
     url,
@@ -122,7 +135,10 @@ function Picture({ url, alt, className, waiting }: { url: string; alt: string; c
       decoding="async"
       referrerPolicy="no-referrer"
       onLoad={() => setState({ ...current, status: "loaded" })}
-      onError={() => setState({ ...current, ...(current.attempt === 0 ? { attempt: 1 } : { status: "failed" }) })}
+      onError={() => {
+        setState({ ...current, ...(current.attempt === 0 ? { attempt: 1 } : { status: "failed" }) });
+        if (current.attempt === 1) onFailed?.();
+      }}
       className={`${className} ${current.status === "loading" && waiting ? waiting : ""}`}
     />
   );
@@ -286,8 +302,10 @@ function Body({
         </>
       );
     case "card":
+      if (isPage(payload)) return <PageCards items={[payload]} />;
       return <CardView card={payload} onAction={onAction} />;
     case "carousel":
+      if (payload.items.every(isPage)) return <PageCards items={payload.items} />;
       return <Carousel items={payload.items} onAction={onAction} />;
     case "custom":
       return (
@@ -365,7 +383,94 @@ type CardData = {
   subtitle?: string | undefined;
   imageUrl?: string | undefined;
   actions: readonly { type: "postback" | "url" | "say"; label: string; value: string }[];
+  source?: { kind: "kb_page"; documentId: string } | undefined;
 };
+
+/** A card the agent chose from a knowledge base page (ADR-093), not one a builder wrote. */
+const isPage = (card: CardData) => card.source?.kind === "kb_page";
+const isWebAddress = (value: string) => /^https?:\/\//i.test(value);
+/** The direction of a text's first strong letter, as `dir="auto"` decides it for one element. */
+export const textDirection = (text: string): "rtl" | "ltr" =>
+  /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]/u.test(/\p{L}/u.exec(text)?.[0] ?? "") ? "rtl" : "ltr";
+
+/**
+ * Page cards under an answer (ADR-093 §6): the page's picture, its title, one short line and its
+ * site as the link. One card spans the column up to a node's width; two or three sit in a row that
+ * scrolls sideways, the next one peeking in. The whole card opens the page in a new tab.
+ */
+function PageCards({ items }: { items: readonly CardData[] }) {
+  if (items.length === 1) {
+    const [only] = items;
+    return only ? (
+      <div className="w-full max-w-node">
+        <PageCard card={only} />
+      </div>
+    ) : null;
+  }
+  return (
+    <ul aria-label="Pages" className="wk-scroll-row flex w-full snap-x snap-mandatory gap-3 overflow-x-auto">
+      {items.map((card) => (
+        <li key={card.source?.documentId ?? card.title} className="w-3/5 max-w-node-compact shrink-0 snap-start">
+          <PageCard card={card} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function PageCard({ card }: { card: CardData }) {
+  // A picture that fails twice leaves a title card, with no empty frame where it was.
+  const [pictureFailed, setPictureFailed] = useState(false);
+  const link = card.actions.find((a) => a.type === "url" && isWebAddress(a.value));
+  const frame = "flex h-full w-full flex-col overflow-hidden rounded-lg border border-hairline bg-surface text-start";
+  const body = (
+    <>
+      {card.imageUrl && !pictureFailed ? (
+        <div className="h-card-media w-full shrink-0 overflow-hidden border-b border-hairline bg-subtle">
+          <Picture
+            url={card.imageUrl}
+            alt=""
+            className="size-full object-cover"
+            onFailed={() => setPictureFailed(true)}
+          />
+        </div>
+      ) : null}
+      {/* The card reads in its title's direction, so an Arabic title and its price line align together. */}
+      <div dir={textDirection(card.title)} className="flex flex-1 flex-col gap-1 p-4">
+        <h3 dir="auto" className="line-clamp-2 text-content font-semibold text-primary">
+          {card.title}
+        </h3>
+        {card.subtitle ? (
+          <p className="line-clamp-2 text-small text-secondary tabular-nums">
+            {/* Its own direction inside the card's: "12,500 EGP · 2027-01-15" must not reorder in an Arabic card. */}
+            <span dir="auto">{card.subtitle}</span>
+          </p>
+        ) : null}
+        {link ? (
+          <span className="mt-auto flex items-center gap-1 pt-2 text-small text-accent-text">
+            <span dir="ltr" className="truncate">
+              {link.label}
+            </span>
+            <ExternalLink className="size-icon-sm shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          </span>
+        ) : null}
+      </div>
+    </>
+  );
+  if (!link) return <article className={frame}>{body}</article>;
+  return (
+    <a
+      href={link.value}
+      target="_blank"
+      rel="noopener noreferrer nofollow"
+      referrerPolicy="no-referrer"
+      // The focus ring is drawn inside the card, over the picture: the scrolling row would clip an outer one.
+      className={`${frame} relative wk-press wk-focus-inset hover:border-strong focus-visible:after:pointer-events-none focus-visible:after:absolute focus-visible:after:inset-0 focus-visible:after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-accent`}
+    >
+      {body}
+    </a>
+  );
+}
 
 /** One "label: value" line of a card: a price, a duration. */
 export type CardRow = {

@@ -90,10 +90,17 @@ function linkLabel(page: ShowablePage): string {
 
 /** The price (with the date after it), else the date, else the description cut at a word. */
 function shortLine(page: ShowablePage): string | undefined {
-  const price = page.price ? [page.price.amount, page.price.currency].filter(Boolean).join(" ") : undefined;
+  const price = page.price ? [amount(page.price.amount), page.price.currency].filter(Boolean).join(" ") : undefined;
   if (price) return page.startDate ? `${price} · ${page.startDate}` : price;
   if (page.startDate) return page.startDate;
   return page.description ? clip(page.description, 140) : undefined;
+}
+
+/** "12500" → "12,500", "3499.00" → "3,499"; anything already formatted stays as the page wrote it. */
+function amount(raw: string): string {
+  if (!/^\d+(\.\d+)?$/.test(raw)) return raw;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n.toLocaleString("en-US", { maximumFractionDigits: 2 }) : raw;
 }
 
 function clip(text: string, max: number): string {
