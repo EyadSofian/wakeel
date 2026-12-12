@@ -5,12 +5,14 @@
   "type": "module",
   "devDependencies": {
     "@wakeel/auth": "workspace:*",
+    "@wakeel/bridge": "workspace:*",
     "@wakeel/config": "workspace:*",
     "@wakeel/contracts": "workspace:*",
     "@wakeel/db": "workspace:*",
     "@wakeel/llm": "workspace:*",
     "@wakeel/retrieval": "workspace:*",
     "@wakeel/sandbox-client": "workspace:*",
+    "@wakeel/testing": "workspace:*",
     "ioredis": "6.0.0"
   },
   "scripts": {
