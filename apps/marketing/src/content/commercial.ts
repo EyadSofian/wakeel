@@ -52,10 +52,10 @@ export const plans: readonly Plan[] = [
       "traces",
       "evaluations",
       "usage-metering",
-      "byok",
+      "managed-models",
     ],
     terms: [
-      "Model provider charges are separate: you use your own model keys.",
+      "Model usage is included up to the plan's monthly AI turns.",
       "Limits and included usage are agreed in writing before purchase.",
       `Email support at ${SUPPORT_EMAIL}.`,
     ],

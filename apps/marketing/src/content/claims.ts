@@ -20,7 +20,8 @@ export const claims: readonly Claim[] = [
     id: "studio",
     name: "Visual Studio",
     status: "preview",
-    wording: "Lay out a conversation as workflows of nodes and cards.",
+    wording:
+      "Describe an agent and attach documents; the Studio builds the agent, its specialists and tools as a graph you can edit.",
     limits: "Building is designed for a desktop browser; phones are not supported for editing.",
   },
   {
@@ -134,15 +135,17 @@ export const claims: readonly Claim[] = [
     name: "Model providers",
     status: "preview",
     wording:
-      "Use Anthropic and OpenAI models with your own keys today; other providers are added to your workspace on request.",
+      "Choose from the Anthropic and OpenAI models in the platform's registry; other providers are added on request.",
     limits:
       "Only models in the platform's model registry can be selected; other providers' models are added on request.",
   },
   {
-    id: "byok",
-    name: "Your own model keys",
+    id: "managed-models",
+    name: "Models included",
     status: "preview",
-    wording: "Bring your own model keys; they are stored encrypted per workspace.",
+    wording:
+      "Models run on Wakeelk's provider accounts and are included in your plan; you choose the model, with no API keys to set up.",
+    limits: "Usage is metered as AI turns against the plan's monthly allowance.",
   },
   {
     id: "chatwoot-adapter",
