@@ -14,7 +14,7 @@ import {
   createBot,
   createWorkflowDoc,
   type DraftDoc,
-  deleteBot,
+  deleteArchivedBot,
   deleteWorkflowDoc,
   getBot,
   getDraftDoc,
@@ -143,9 +143,9 @@ export async function botRoutes(app: FastifyInstance, deps: StudioDeps): Promise
   app.delete(`${base}/:botId`, async (request, reply) => {
     const ctx = await requirePermission(deps, request, reply, "bot.delete");
     const { botId } = request.params as { botId: string };
+    // ADR-090: only an archived bot can be deleted, so one request never erases a live agent.
     await deps.db.withWorkspace(ctx.workspaceId, async (tx) => {
-      const bot = await getBot(tx, botId);
-      await deleteBot(tx, botId);
+      const bot = await deleteArchivedBot(tx, botId);
       await audit(tx, auditActor(ctx, request), {
         action: "bot.deleted",
         target: { type: "bot", id: botId },

@@ -292,6 +292,65 @@ describe("agents", () => {
     expect(one.json().messages[0]).toMatchObject({ direction: "in", payload: { text: "عندكم كورسات إيه؟" } });
   });
 
+  test("archives an agent, lists it as archived, restores it, and deletes it only once archived (ADR-090)", async () => {
+    const owner = await signUp(stack.app);
+    const a = await agentOf(owner);
+    const bot = `/v1/workspaces/${a.ws}/bots/${a.botId}`;
+
+    const live = await owner.send("DELETE", bot);
+    expect(live.statusCode, live.body).toBe(409);
+    expect(live.json().code).toBe("agent_not_archived");
+
+    const archived = await owner.send("POST", `${bot}/archive`);
+    expect(archived.statusCode, archived.body).toBe(200);
+    const { archivedAt, purgeAt } = archived.json();
+    expect(new Date(purgeAt).getTime() - new Date(archivedAt).getTime()).toBe(30 * 86_400_000);
+
+    expect((await owner.get(`/v1/workspaces/${a.ws}/agents`)).json().data).toEqual([]);
+    expect((await owner.get(a.base)).statusCode).toBe(404);
+    const list = (await owner.get(`/v1/workspaces/${a.ws}/agents/archived`)).json();
+    expect(list.data).toEqual([expect.objectContaining({ botId: a.botId, name: "مساعد المبيعات", purgeAt })]);
+    expect((await owner.send("POST", `${bot}/archive`)).statusCode).toBe(404);
+
+    const restored = await owner.send("POST", `${bot}/restore`);
+    expect(restored.statusCode, restored.body).toBe(200);
+    expect((await owner.get(a.base)).statusCode).toBe(200);
+    expect((await owner.get(`/v1/workspaces/${a.ws}/agents/archived`)).json().data).toEqual([]);
+
+    expect((await owner.send("POST", `${bot}/archive`)).statusCode).toBe(200);
+    const deleted = await owner.send("DELETE", bot);
+    expect(deleted.statusCode, deleted.body).toBe(204);
+    expect((await owner.send("POST", `${bot}/restore`)).statusCode).toBe(404);
+
+    const actions = (await superuserQuery(
+      stack.pg.urls,
+      "select action from audit_log where workspace_id = $1 and target_id = $2 order by at, id",
+      [a.ws, a.botId],
+    )) as { action: string }[];
+    expect(actions.map((r) => r.action)).toEqual([
+      "bot.created",
+      "bot.archived",
+      "bot.unarchived",
+      "bot.archived",
+      "bot.deleted",
+    ]);
+  });
+
+  test("another workspace's member cannot archive, restore or delete the agent (ADR-090)", async () => {
+    const owner = await signUp(stack.app);
+    const stranger = await signUp(stack.app);
+    const a = await agentOf(owner);
+    const own = await workspace(stranger);
+    const foreign = `/v1/workspaces/${own}/bots/${a.botId}`;
+    expect((await stranger.send("POST", `${foreign}/archive`)).statusCode).toBe(404);
+    expect((await stranger.send("POST", `/v1/workspaces/${a.ws}/bots/${a.botId}/archive`)).statusCode).toBe(404);
+    await owner.send("POST", `/v1/workspaces/${a.ws}/bots/${a.botId}/archive`);
+    expect((await stranger.send("POST", `${foreign}/restore`)).statusCode).toBe(404);
+    expect((await stranger.send("DELETE", foreign)).statusCode).toBe(404);
+    expect((await stranger.get(`/v1/workspaces/${own}/agents/archived`)).json().data).toEqual([]);
+    expect((await owner.get(`/v1/workspaces/${a.ws}/agents/archived`)).json().data).toHaveLength(1);
+  });
+
   test("another workspace's member cannot read, change, test or publish the agent", async () => {
     const owner = await signUp(stack.app);
     const stranger = await signUp(stack.app);

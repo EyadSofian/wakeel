@@ -44,6 +44,10 @@ export const AUDIT_ACTIONS = [
   "file.created",
   "file.uploaded",
   "agency.created",
+  // ADR-090: archive an agent, bring it back, and the worker's purge after the restore window.
+  "bot.archived",
+  "bot.unarchived",
+  "bot.purged",
 ] as const;
 export type AuditActionName = (typeof AUDIT_ACTIONS)[number];
 
