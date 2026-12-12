@@ -73,9 +73,9 @@ Breadcrumb **Studio / Agents / *agent*** (Agents links to the list), then a **Pu
 ┌ sidebar ┬ components ┬──────────── canvas ─────────────┬ inspector ┐
 │         │  (closable)│ tabs · undo redo · fit · zoom %  │           │
 │         │            │ tool strip · cards · minimap     │           │
-│         │            ├──────── test dock ──────────────────────────┤
-│         │            │ Test agent (Chat | Trace)  │ Execution trace │
-└─────────┴────────────┴───────────────────────────┴─────────────────┘
+│         │            ├──────── test dock ───────────────┤           │
+│         │            │ Test agent (Chat | Trace) │ Trace│           │
+└─────────┴────────────┴──────────────────────────────────┴───────────┘
 ```
 
 - **Start panel** (`--size-resource-panel`, 272 px; 360 px while the Architect tab is open, so its proposals stay readable), with two tabs in its header: **Components** (the reference's Add component) and **Architect** (ADR-079's Architect, unchanged inside). It closes with its × and reopens from the canvas strip's + button.
@@ -83,16 +83,17 @@ Breadcrumb **Studio / Agents / *agent*** (Agents links to the list), then a **Pu
 - **Canvas tabs**: **Builder** (the graph), **Knowledge** and **Tools** (the same parts as a list, each row opening the inspector, with an Add button), **Settings** (the agent's conversation settings: greeting, first questions, language, appearance, limits). No Flows tab.
 - **Canvas controls**, top end: undo, redo, fit, zoom % (a menu: 50 %, 75 %, 100 %, 125 %, Fit). Fullscreen hides the sidebar, the start panel and the dock until pressed again or Escape.
 - **Tool strip**, start side of the canvas, vertical: select, pan (space-drag also pans), fit, add component, remove the selected part (disabled on the main agent).
-- **Cards** (`--size-node-compact`, 212 px; the main agent's 48 px wider): tinted tile, title, subtitle (what kind of part it is), ⋯ menu (Edit, Remove; Remove absent on the main agent). A part's ⋯ shows on hover, focus or selection, so its name has the card's width. The main agent's card also has a **run** button that opens the test dock. No run button on tools (no endpoint). Approval shows as a small shield on the card.
-- **Layout**: the main agent on top; its specialists, tools and knowledge in centred rows of up to three under it, joined by orthogonal (step) edges from one trunk. Lines are neutral (`--border-strong`); only lines to parts a run used take the accent. No labelled branches: the runtime has none. The graph refits when a zone opens or closes, leaving room under the cards for the minimap.
-- **Minimap**: bottom end corner, solid surface with a hairline, pannable.
-- **Inspector** (`--size-inspector-min`, 320 px, docked, always open): shows the main agent when nothing else is selected. Header: tile, name, kind, ⋯ (Remove for parts). Tabs:
+- **Cards** (`--size-node-compact`, 236 px; the main agent's 48 px wider; 40 px tile, 16 px title, 13 px subtitle): tinted tile, title, subtitle (what kind of part it is), ⋯ menu (Edit, Remove; Remove absent on the main agent). A part's ⋯ shows on hover, focus or selection, so its name has the card's width. The main agent's card also has a **run** button that opens the test dock. No run button on tools (no endpoint). Approval shows as a small shield on the card.
+- **Layout**: the main agent on top; its specialists, tools and knowledge in centred rows under it, as many as the canvas holds at 90 % (two or three), joined by orthogonal (step) edges from one trunk; lower rows take their line from the side facing the trunk. Lines are neutral (`--border-strong`); only lines to parts a run used take the accent. No labelled branches: the runtime has none.
+- **Zoom**: the cards show at full size. Fitting stays between 90 % and 100 %; what does not fit is reached by panning, with the main agent pinned at the top. The graph refits when a zone opens or closes or a part is added or removed.
+- **Minimap**: top end corner, beside the main agent, where no card is when the graph opens (the reference has it bottom end; there it covered cards once the graph was taller than the canvas). Hidden on a canvas under 640 px.
+- **Inspector** (`--size-inspector-min`, 320 px, docked, always open, the full height of the screen): shows the main agent when nothing else is selected. Header: tile, name, kind, ⋯ (Remove for parts). Tabs:
   - agent: **Configuration** (Name; Model as a list with each provider's mark (its initial on a quiet tile: Wakeelk ships no third-party logos), only chat models, ADR-088: models outside the plan or unavailable are disabled with the reason, never a key field; Instructions with an expand button that opens a large editor dialog; Capabilities; Advanced, collapsed: summary, thinking, fallback model) and **Conversation** (greeting, first questions, language);
   - tool: **Configuration** and **Inputs** (the input schema, which tools have);
   - specialist and knowledge: Configuration only.
   - No Outputs tab: nothing in the spec describes outputs.
 - **Capabilities** rows: *Search knowledge before answering* (a real toggle: `autoRetrieve` on the agent's knowledge; disabled with "Add knowledge first" when there is none), *Tools* (count and an Add button, no toggle: there is no switch for tools in the spec), *Conversation memory* (shown on and locked, "Always on: the agent remembers the conversation").
-- **Test dock** (`--size-dock`, 256 px high, collapsible to its header): the test chat (the Test page's chat, same hook, same emulator API, never billed) with tabs Chat / Execution trace and Reset; beside it, under the inspector, the execution trace of the shown run: one row per step from `run-timeline.ts` (the real run events), with a green check, a red error or a spinner, the detail and the duration. The graph lights the working part, as on the Test page.
+- **Test dock** (`--size-dock`, 256 px high, under the canvas only, collapsible to its header): the test chat (the Test page's chat, same hook, same emulator API, never billed) with tabs Chat / Execution trace and Reset; beside it, in the dock, the execution trace of the shown run (hidden when the dock is under 560 px wide; the Execution trace tab shows it): one row per step from `run-timeline.ts` (the real run events), with a green check, a red error or a spinner, the detail and the duration. The graph lights the working part, as on the Test page.
 - **Undo and redo**: the agent store keeps the last 50 drafts (edits, adds, removals and Architect changes); undo and redo replace the candidate and save as any edit does. Typing in one field within 800 ms is one step. ⌘Z / ⌘⇧Z when focus is not in a text field.
 
 ### Proposed for later (needs runtime or registry work; not built)
@@ -105,7 +106,7 @@ Breadcrumb **Studio / Agents / *agent*** (Agents links to the list), then a **Pu
 
 ### Tokens
 
-Sizes only (§2.3): `--size-node-compact` 212 px, `--size-dock` 256 px, `--size-minimap-w` 144 px, `--size-minimap-h` 96 px.
+Sizes only (§2.3): `--size-node-compact` 236 px, `--size-dock` 256 px, `--size-minimap-w` 120 px, `--size-minimap-h` 80 px.
 
 ### Motion
 
@@ -113,7 +114,7 @@ No new motion tokens. Cards keep ADR-086's `build.each` cascade; the start panel
 
 ## Consequences
 
-- Build shows four zones again at 1440: sidebar 248, panel 272, inspector 320, leaving about 600 px for the canvas. Cards shrink to the compact size so a typical agent fits at about 65 %; the minimap and fit cover the rest. At 1280 the start panel starts closed, and with it open the canvas tabs show icons only.
+- Build shows four zones again at 1440: sidebar 248, panel 272, inspector 320, leaving about 600 px for the canvas. Cards stay at 90–100 %; a larger agent pans, and the minimap shows where the view is. At 1280 the start panel starts closed, and with it open the canvas tabs show icons only.
 - The Test page stays for a full-screen test; Build's dock uses the same hook, so the two cannot drift.
 - The sidebar's agent groups go; Build and Test are reached from the agent list, the breadcrumb and the Test button.
 - Screenshot baselines for every screen change (sidebar on all of them).
