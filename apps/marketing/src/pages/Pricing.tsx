@@ -1,10 +1,19 @@
 import { Check, Clock, Minus } from "lucide-react";
+import { Fragment } from "react";
 import { Button } from "../components/Button";
-import { PricingBook } from "../components/pricing/PricingBook";
+import { PricingPlans } from "../components/pricing/PricingPlans";
 import { Checklist, CtaBand, FaqList, SectionHead } from "../components/Sections";
-import { faqsFor } from "../content/localized";
+import { faqsFor, useStrings } from "../content/localized";
 import { pages } from "../content/pages";
-import { addOns, agencyDescription, type CatalogPlan, catalog, type PlanFeature, tx } from "../content/plans";
+import {
+  addOns,
+  agencyDescription,
+  type CatalogPlan,
+  catalog,
+  type PlanFeature,
+  sheetText,
+  tx,
+} from "../content/plans";
 import { formatUsd } from "../content/pricing";
 import { localePath, useLocale, useT } from "../i18n";
 
@@ -14,12 +23,10 @@ function featuresOf(plan: CatalogPlan): readonly PlanFeature[] {
   return [...(parent ? featuresOf(parent) : []), ...plan.features];
 }
 
-/** The rows of the comparison: each feature once, in the order the plans introduce them. */
-const rows: readonly PlanFeature[] = catalog.flatMap((p) => p.features);
-
 export function PricingPage() {
   const l = useLocale();
   const c = useT(pages).pricing;
+  const t = useStrings().pricing;
   const n = (v: number) => new Intl.NumberFormat(l === "ar" ? "ar-EG" : "en-US").format(v);
   const agency = catalog.find((p) => p.id === "agency");
   return (
@@ -27,38 +34,51 @@ export function PricingPage() {
       <section className="mk-page-hero mk-section--tint">
         <div className="mk-container">
           <SectionHead level={1} center kicker={c.kicker} title={c.title} lead={c.lead} />
-          <PricingBook />
+          <PricingPlans />
         </div>
       </section>
 
       <section className="mk-section mk-section--surface" aria-labelledby="compare-title">
         <div className="mk-container">
           <SectionHead id="compare-title" title={c.compareTitle} lead={c.compareLead} />
-          <div className="mk-table-scroll">
-            <table className="mk-table mk-compare">
+          <div className="mk-matrix-wrap">
+            <table className="mk-matrix">
               <caption className="mk-sr-only">{c.compareTitle}</caption>
               <thead>
                 <tr>
-                  <th scope="col">{c.feature}</th>
+                  <th scope="col">
+                    <span className="mk-sr-only">{c.feature}</span>
+                  </th>
                   {catalog.map((p) => (
                     <th key={p.id} scope="col" data-featured={p.featured ? "" : undefined}>
-                      {tx(l, p.name)}
+                      <span className="mk-matrix__plan">
+                        <strong>{tx(l, p.name)}</strong>
+                        <span dir="ltr">
+                          {formatUsd(p.price.monthly)}
+                          {t.perMonth}
+                        </span>
+                      </span>
                     </th>
                   ))}
                 </tr>
               </thead>
               <tbody>
+                <tr className="mk-matrix__group">
+                  <th scope="rowgroup" colSpan={catalog.length + 1}>
+                    {tx(l, sheetText.groups.allowances)}
+                  </th>
+                </tr>
                 {(agency?.allowances ?? []).map((a) => (
                   <tr key={a.label.en}>
                     <th scope="row">{tx(l, a.label)}</th>
                     {catalog.map((p) => {
                       const mine = p.allowances.find((x) => x.label.en === a.label.en);
                       return (
-                        <td key={p.id} className="mk-compare__num">
+                        <td key={p.id} className="mk-matrix__num" data-featured={p.featured ? "" : undefined}>
                           {!mine ? (
-                            <Minus size={16} aria-label={c.notIncluded} />
+                            <Minus size={16} className="mk-matrix__no" aria-label={c.notIncluded} />
                           ) : mine.value === null ? (
-                            tx(l, { en: "No limit", ar: "بدون حد" })
+                            t.noAgentLimit
                           ) : (
                             `${n(mine.value)}${mine.unit ? ` ${tx(l, mine.unit)}` : ""}`
                           )}
@@ -67,27 +87,41 @@ export function PricingPage() {
                     })}
                   </tr>
                 ))}
-                {rows.map((f) => (
-                  <tr key={f.text.en}>
-                    <th scope="row">
-                      {tx(l, f.text)}
-                      {f.status === "planned" ? <span className="mk-tier__planned">{c.plannedShort}</span> : null}
-                    </th>
-                    {catalog.map((p) => {
-                      const has = featuresOf(p).some((x) => x.text.en === f.text.en);
-                      return (
-                        <td key={p.id}>
-                          {!has ? (
-                            <Minus size={16} className="mk-compare__no" aria-label={c.notIncluded} />
-                          ) : f.status === "planned" ? (
-                            <Clock size={16} className="mk-compare__soon" aria-label={c.plannedShort} />
-                          ) : (
-                            <Check size={16} className="mk-compare__yes" aria-label={c.included} />
-                          )}
-                        </td>
-                      );
-                    })}
-                  </tr>
+                {catalog.map((owner) => (
+                  <Fragment key={owner.id}>
+                    <tr className="mk-matrix__group">
+                      <th scope="rowgroup" colSpan={catalog.length + 1}>
+                        {tx(l, sheetText.groups[owner.id])}
+                      </th>
+                    </tr>
+                    {owner.features.map((f) => (
+                      <tr key={f.text.en}>
+                        <th scope="row">
+                          {tx(l, f.text)}
+                          {f.status === "planned" ? <span className="mk-tier__planned">{c.plannedShort}</span> : null}
+                        </th>
+                        {catalog.map((p) => {
+                          const has = featuresOf(p).some((x) => x.text.en === f.text.en);
+                          return (
+                            <td key={p.id} data-featured={p.featured ? "" : undefined}>
+                              {!has ? (
+                                <Minus size={16} className="mk-matrix__no" aria-label={c.notIncluded} />
+                              ) : f.status === "planned" ? (
+                                <Clock size={16} className="mk-matrix__soon" aria-label={c.plannedShort} />
+                              ) : (
+                                <Check
+                                  size={18}
+                                  strokeWidth={2.25}
+                                  className="mk-matrix__yes"
+                                  aria-label={c.included}
+                                />
+                              )}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </Fragment>
                 ))}
               </tbody>
             </table>
