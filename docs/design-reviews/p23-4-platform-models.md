@@ -45,3 +45,7 @@ All 19 checks pass on the re-shot images (`empty-dark-1440` shows only the expla
 ## Pass 3 (after merging main with the simplified Studio, #242)
 
 Main's new labelled sidebar (ADR-086) changed every shot of these screens. Re-shot `settings-models` and `agent-create-models-down` on top of it. `default-light-1440` and `rtl-light-1280` keep the same layout; in RTL the sidebar mirrors to the right and the table columns mirror. All 19 checks still pass. The `agent-build*` shots pass unchanged against main's baselines after the Inspector change, because the mock's models are all available and in plan, so the select shows no reason.
+
+## Pass 4 (after merging main with the RTL punctuation fix and the knowledge layer)
+
+Only the `rtl` shots changed. Main's RTL fix now keeps the full stop at the end of English sentences in RTL (`rtl-light-1280`), so the pre-existing note under check 15 no longer applies. The other 24 shots of the two screens match their baselines. The migration is renumbered to 0033, after the knowledge layer's 0029–0032.
