@@ -3,7 +3,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { type Column, TableSchemaResponse } from "@wakeel/contracts";
 import { Button, Dialog, EmptyState, Skeleton, Table, Td, THead, Th, Tr } from "@wakeel/ui";
 import { useState } from "react";
-import { Breadcrumb } from "../../agents/Breadcrumb";
+import { useAgentCrumbs } from "../../agents/Breadcrumb";
 import { api } from "../../api/client";
 import { tablePath, useTableSchemas } from "../../api/tables";
 import { AppShell } from "../../shell/AppShell";
@@ -24,14 +24,10 @@ export function TablesScreen({
   botId: string;
   tableId?: string;
 }) {
+  const crumbs = useAgentCrumbs(workspaceId, botId);
   return (
-    <AppShell
-      title={<Breadcrumb workspaceId={workspaceId} page="Tables" />}
-      workspaceId={workspaceId}
-      botId={botId}
-      active="Tables"
-    >
-      <Page>
+    <AppShell bar={false} workspaceId={workspaceId} botId={botId} active="Tables">
+      <Page crumbs={crumbs}>
         {tableId ? (
           <TableDetail key={tableId} workspaceId={workspaceId} botId={botId} id={tableId} />
         ) : (

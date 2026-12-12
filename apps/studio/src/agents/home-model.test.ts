@@ -1,6 +1,17 @@
 import type { AuditEntryResponse } from "@wakeel/contracts";
 import { describe, expect, test } from "vitest";
-import { changeLabel, confirmsName, describeActivity, purgeLabel, sparkPaths, weekStat } from "./home-model";
+import {
+  changeLabel,
+  confirmsName,
+  describeActivity,
+  firstName,
+  planSummary,
+  purgeLabel,
+  sparkPaths,
+  weekStat,
+  workspaceDays,
+  workspaceTotals,
+} from "./home-model";
 
 describe("weekStat", () => {
   test("totals this week and compares with the week before", () => {
@@ -87,5 +98,57 @@ describe("archive (ADR-090)", () => {
     expect(describeActivity(entry("bot.archived"), names)).toBe("archived مساعد المبيعات");
     expect(describeActivity(entry("bot.unarchived"), names)).toBe("restored مساعد المبيعات");
     expect(describeActivity(entry("bot.purged"), names)).toBe("deleted مساعد المبيعات after 30 days in the archive");
+  });
+});
+
+describe("ADR-092 home widgets", () => {
+  const activity = {
+    days: ["2026-12-05", "2026-12-06", "2026-12-07", "2026-12-08"],
+    data: [
+      { botId: "bot_a", messages: [1, 2, 3, 4], errors: [0, 1, 0, 0] },
+      { botId: "bot_b", messages: [10, 0, 5, 1], errors: [0, 0, 2, 0] },
+    ],
+  };
+
+  test("days add every agent up and keep the last n, labelled in the locale without a time-zone shift", () => {
+    const days = workspaceDays(activity, 3);
+    expect(days.map((d) => [d.label, d.value, d.status])).toEqual([
+      ["Sun", 2, 1],
+      ["Mon", 8, 2],
+      ["Tue", 5, 0],
+    ]);
+    expect(days[2]?.title).toBe("Tuesday, December 8");
+    expect(workspaceDays(undefined)).toEqual([]);
+    expect(workspaceDays(activity, 2, "ar-EG")[0]?.label).toBe("الاثنين");
+  });
+
+  test("totals feed weekStat for the whole workspace", () => {
+    expect(workspaceTotals(activity, "messages")).toEqual([11, 2, 8, 5]);
+    expect(workspaceTotals(activity, "errors")).toEqual([0, 1, 2, 0]);
+  });
+
+  test("the plan card reads the published catalogue, and invents nothing for a custom plan", () => {
+    const used = { agents: 3, members: 2, storageBytes: 0, turnsPerMonth: 10 };
+    const business = planSummary({ planKey: "business", enforced: true, period: "2026-12", limits: null, used });
+    expect(business).toEqual({
+      title: "Business plan",
+      detail: "25 agents · 25,000 AI turns a month",
+      chips: ["Advanced models", "Templates", "Evaluations"],
+    });
+    expect(planSummary({ planKey: "agency", enforced: true, period: "2026-12", limits: null, used })?.detail).toBe(
+      "Unlimited agents · 50,000 AI turns a month",
+    );
+    expect(planSummary({ planKey: "pilot", enforced: false, period: "2026-12", limits: null, used })).toEqual({
+      title: "Pilot plan",
+      detail: "A custom plan: no limits are enforced.",
+      chips: [],
+    });
+    expect(planSummary(undefined)).toBeNull();
+  });
+
+  test("first name for the greeting", () => {
+    expect(firstName("Nour Hassan")).toBe("Nour");
+    expect(firstName("  ")).toBe("");
+    expect(firstName(undefined)).toBe("");
   });
 });

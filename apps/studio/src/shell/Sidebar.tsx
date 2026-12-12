@@ -19,6 +19,7 @@ import {
 } from "@phosphor-icons/react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { BRAND } from "@wakeel/config/brand";
+import { FRAME_CARD, FRAME_ITEM, FrameGroup, FrameItemBody, FrameNav, Monogram, useTheme } from "@wakeel/ui";
 import { useSyncExternalStore } from "react";
 import { ApiError } from "../api/client";
 import { useSession, useSignOut, useWorkspace, useWorkspaces } from "../api/queries";
@@ -27,7 +28,8 @@ import { Menu, MenuItem } from "./Menu";
 import { markSignOut } from "./sign-out-intent";
 
 /**
- * ADR-089: the app sidebar of the 2026-12-12 reference. The workspace and its plan at the top, then
+ * ADR-092: the dark labelled column of the shared dashboard frame, with the active row cut into the
+ * content. Rows and routes are ADR-089's: the app sidebar of the 2026-12-12 reference. The workspace and its plan at the top, then
  * the pages that exist: Agents always; the open agent's Knowledge, Tables, Integrations and
  * Conversations while one is open; then Team, Workspaces (with agencies) and Settings; the person
  * and their role at the bottom. A row with no screen behind it (Overview, Analytics, Billing) is
@@ -98,17 +100,8 @@ export function useSidebarCollapsed(): [boolean, () => void] {
   return [collapsed, toggle];
 }
 
-/** Initials for an avatar: the first letters of the first two words, any script. */
-export function initials(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  return (
-    words
-      .slice(0, 2)
-      .map((w) => Array.from(w)[0] ?? "")
-      .join("")
-      .toUpperCase() || "?"
-  );
-}
+/** Initials moved to @wakeel/ui (ADR-092); re-exported for the screens that import it from here. */
+export { initials } from "@wakeel/ui";
 
 function NavItem({
   item,
@@ -135,17 +128,14 @@ function NavItem({
       activeOptions={{ exact }}
       {...(section ? { "data-status": "active", "aria-current": "page" as const } : {})}
       title={collapsed ? item.label : undefined}
-      className={`wk-nav-item ${collapsed ? "wk-nav-item--icon" : ""}`}
+      className={FRAME_ITEM}
     >
       {({ isActive }) => (
-        <>
-          <Glyph
-            className="size-icon-lg shrink-0"
-            weight={isActive || section ? "duotone" : "regular"}
-            aria-hidden="true"
-          />
-          {collapsed ? <span className="sr-only">{item.label}</span> : <span className="truncate">{item.label}</span>}
-        </>
+        <FrameItemBody
+          icon={<Glyph weight={isActive || section ? "duotone" : "regular"} />}
+          label={item.label}
+          collapsed={collapsed}
+        />
       )}
     </Link>
   );
@@ -156,27 +146,22 @@ function WorkspaceMenu({ workspaceId, collapsed }: { workspaceId: string; collap
   const workspace = useWorkspace(workspaceId);
   const workspaces = useWorkspaces();
   const name = workspace.data?.name ?? "";
-  const tile = (
-    <span className="wk-workspace-tile" aria-hidden="true">
-      {initials(name)}
-    </span>
-  );
   return (
     <Menu
       label="Switch workspace"
-      triggerClassName={`wk-side-card w-full ${collapsed ? "wk-side-card--icon" : ""}`}
+      triggerClassName={FRAME_CARD}
       trigger={
         <>
-          {tile}
+          <Monogram name={name} />
           {collapsed ? null : (
             <>
-              <span className="flex min-w-0 flex-1 flex-col text-start">
-                <span className="truncate text-body font-semibold text-primary">
+              <span className="wk-frame-card__text">
+                <span className="wk-frame-card__title">
                   <bdi dir="auto">{name || " "}</bdi>
                 </span>
-                <span className="truncate text-small text-tertiary">{planLabel(workspace.data?.plan)}</span>
+                <span className="wk-frame-card__meta">{planLabel(workspace.data?.plan)}</span>
               </span>
-              <CaretUpDown className="size-icon shrink-0 text-tertiary" aria-hidden="true" />
+              <CaretUpDown className="size-icon shrink-0" aria-hidden="true" />
             </>
           )}
         </>
@@ -224,29 +209,6 @@ export function roleLabel(role: string | null | undefined): string {
   return `${role.charAt(0).toUpperCase()}${role.slice(1)}`;
 }
 
-function useTheme(): [string, () => void] {
-  const theme = useSyncExternalStore(
-    (notify) => {
-      const observer = new MutationObserver(notify);
-      observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-      return () => observer.disconnect();
-    },
-    // Light is the Studio's standard theme; dark only when chosen (owner, 2026-12-11).
-    () => (document.documentElement.dataset["theme"] === "dark" ? "dark" : "light"),
-    () => "light",
-  );
-  const toggle = () => {
-    const next = theme === "dark" ? "light" : "dark";
-    document.documentElement.dataset["theme"] = next;
-    try {
-      localStorage.setItem("wakeel-studio-theme", next);
-    } catch {
-      // The theme still switches for this page.
-    }
-  };
-  return [theme, toggle];
-}
-
 function UserMenu({ workspaceId, collapsed }: { workspaceId: string; collapsed: boolean }) {
   const session = useSession();
   const workspace = useWorkspace(workspaceId);
@@ -258,18 +220,16 @@ function UserMenu({ workspaceId, collapsed }: { workspaceId: string; collapsed: 
     <Menu
       label="Account"
       side="top"
-      triggerClassName={`wk-side-user w-full ${collapsed ? "wk-side-card--icon" : ""}`}
+      triggerClassName={`${FRAME_CARD} wk-frame-card--quiet`}
       trigger={
         <>
-          <span className="wk-user-avatar" aria-hidden="true">
-            {initials(user?.name ?? user?.email ?? "")}
-          </span>
+          <Monogram name={user?.name ?? user?.email ?? ""} shape="round" />
           {collapsed ? null : (
-            <span className="flex min-w-0 flex-1 flex-col text-start">
-              <span className="truncate text-body font-medium text-primary">
+            <span className="wk-frame-card__text">
+              <span className="wk-frame-card__title">
                 <bdi dir="auto">{user?.name ?? ""}</bdi>
               </span>
-              <span className="truncate text-small text-tertiary" title={user?.email ?? ""}>
+              <span className="wk-frame-card__meta" title={user?.email ?? ""}>
                 {roleLabel(workspace.data?.role) || user?.email || ""}
               </span>
             </span>
@@ -325,46 +285,53 @@ export function Sidebar({ workspaceId, botId }: { workspaceId?: string; botId?: 
       {...extra}
     />
   );
+  const collapseLabel = collapsed ? "Expand the sidebar" : "Collapse the sidebar";
   return (
-    <aside
-      className={`wk-sidebar ${collapsed ? "wk-sidebar--collapsed w-sidebar-collapsed" : "w-sidebar"}`}
-      aria-label="Studio"
+    <FrameNav
+      label="Studio"
+      collapsed={collapsed}
+      brand={
+        <>
+          <img src={BRAND.logo.mark} alt="" className="size-tile-sm object-contain" />
+          {collapsed ? null : <span className="truncate">{BRAND.name}</span>}
+        </>
+      }
+      top={workspaceId ? <WorkspaceMenu workspaceId={workspaceId} collapsed={collapsed} /> : undefined}
+      footer={
+        <>
+          <button
+            type="button"
+            onClick={toggle}
+            aria-label={collapseLabel}
+            title={collapseLabel}
+            aria-expanded={!collapsed}
+            className={FRAME_ITEM}
+          >
+            <FrameItemBody
+              icon={
+                collapsed ? <CaretDoubleRight className="wk-flip-rtl" /> : <CaretDoubleLeft className="wk-flip-rtl" />
+              }
+              label="Collapse"
+              collapsed={collapsed}
+            />
+          </button>
+          {workspaceId ? <UserMenu workspaceId={workspaceId} collapsed={collapsed} /> : null}
+        </>
+      }
     >
-      <div className="wk-side__brand">
-        <img src={BRAND.logo.mark} alt="" className="size-tile-sm object-contain" />
-        {collapsed ? null : <span className="flex-1 text-title font-semibold text-primary">{BRAND.name}</span>}
-        <button
-          type="button"
-          onClick={toggle}
-          aria-label={collapsed ? "Expand the sidebar" : "Collapse the sidebar"}
-          title={collapsed ? "Expand the sidebar" : "Collapse the sidebar"}
-          className={`wk-side__collapse ${collapsed ? "wk-side__collapse--floating" : ""}`}
-        >
-          {collapsed ? (
-            <CaretDoubleRight className="wk-flip-rtl size-icon" aria-hidden="true" />
-          ) : (
-            <CaretDoubleLeft className="wk-flip-rtl size-icon" aria-hidden="true" />
-          )}
-        </button>
-      </div>
       {workspaceId ? (
         <>
-          <div className="wk-side__switcher">
-            <WorkspaceMenu workspaceId={workspaceId} collapsed={collapsed} />
-          </div>
-          <nav className="wk-side__nav" aria-label="Pages">
+          <FrameGroup>
             {row({ label: "Agents", icon: Robot, to: "/w/$workspaceId" }, { exact: true, section: inAgent })}
-            {botId ? AGENT_ITEMS.map((item) => row(item)) : null}
-            <span className="wk-side__rule" aria-hidden="true" />
+          </FrameGroup>
+          {botId ? <FrameGroup label="This agent">{AGENT_ITEMS.map((item) => row(item))}</FrameGroup> : null}
+          <FrameGroup label="Workspace">
             {WORKSPACE.filter((item) => item.label !== "Workspaces" || !agencyMissing).map((item) =>
               row(item, { section: item.label === "Settings" && inSettings }),
             )}
-          </nav>
-          <div className="wk-side__foot">
-            <UserMenu workspaceId={workspaceId} collapsed={collapsed} />
-          </div>
+          </FrameGroup>
         </>
       ) : null}
-    </aside>
+    </FrameNav>
   );
 }

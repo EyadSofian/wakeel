@@ -9,6 +9,7 @@ import type {
   WorkspaceRole,
   WorkspaceSummary,
 } from "@wakeel/contracts";
+import { QuotaStatus } from "@wakeel/contracts";
 import { ApiError, api, setCsrfToken } from "./client";
 
 /** Query keys and hooks for the Phase 1 Studio API (tasks 1.2–1.6). */
@@ -24,6 +25,7 @@ export const keys = {
   members: (id: string) => ["workspace", id, "members"] as const,
   invitations: (id: string) => ["workspace", id, "invitations"] as const,
   apiKeys: (id: string) => ["workspace", id, "api-keys"] as const,
+  quota: (id: string) => ["quota", id] as const,
 };
 
 /** The signed-in session, or `null` when signed out. */
@@ -171,6 +173,15 @@ export function useWorkspace(id: string) {
   return useQuery({
     queryKey: keys.workspace(id),
     queryFn: () => api<WorkspaceResponse>("GET", `/v1/workspaces/${id}`),
+  });
+}
+
+/** Where the workspace stands against its plan (ADR-085): the home's usage card and the agency page. */
+export function useQuota(id: string, enabled = true) {
+  return useQuery({
+    queryKey: keys.quota(id),
+    queryFn: async () => QuotaStatus.parse(await api("GET", `/v1/workspaces/${id}/quota`)),
+    enabled,
   });
 }
 

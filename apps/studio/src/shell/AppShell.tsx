@@ -1,10 +1,13 @@
+import { DashboardFrame } from "@wakeel/ui";
 import type { ReactNode } from "react";
 import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
 
 /**
- * ADR-080: the labelled sidebar, then the context bar and the screen with its docked panels.
- * No route key or animation wrapper remounts the editor's state.
+ * ADR-092: the shared dashboard frame — the dark labelled column, then the content. Screens that
+ * are workspaces (Build, Test, an agent loading) keep ADR-089's top bar; the other screens draw
+ * their own `DashboardHeader` inside the content and pass `bar={false}`. No route key or animation
+ * wrapper remounts the editor's state.
  */
 export function AppShell({
   title,
@@ -14,11 +17,14 @@ export function AppShell({
   panel,
   inspector,
   sidebar = true,
+  bar = true,
   children,
 }: {
   /** Off while Build's canvas is full screen (ADR-089). */
   sidebar?: boolean;
-  title: ReactNode;
+  /** ADR-089's context bar; off on screens with a `DashboardHeader`. */
+  bar?: boolean;
+  title?: ReactNode;
   actions?: ReactNode;
   /** Kept for callers; the sidebar works out the active page from the route (ADR-080). */
   active?: string;
@@ -33,18 +39,22 @@ export function AppShell({
   children: ReactNode;
 }) {
   return (
-    <div className="flex h-dvh bg-canvas text-primary">
-      {sidebar ? (
-        <Sidebar {...(workspaceId === undefined ? {} : { workspaceId })} {...(botId === undefined ? {} : { botId })} />
-      ) : null}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <TopBar title={title} actions={actions} />
-        <div className="flex min-h-0 flex-1">
-          {panel}
-          <main className="wk-screen-enter min-h-0 min-w-0 flex-1 overflow-auto">{children}</main>
-          {inspector}
-        </div>
+    <DashboardFrame
+      nav={
+        sidebar ? (
+          <Sidebar
+            {...(workspaceId === undefined ? {} : { workspaceId })}
+            {...(botId === undefined ? {} : { botId })}
+          />
+        ) : undefined
+      }
+    >
+      {bar ? <TopBar title={title} actions={actions} /> : null}
+      <div className="flex min-h-0 flex-1">
+        {panel}
+        <main className="wk-screen-enter wk-scroll min-h-0 min-w-0 flex-1 overflow-auto">{children}</main>
+        {inspector}
       </div>
-    </div>
+    </DashboardFrame>
   );
 }

@@ -22,14 +22,24 @@ interface Shot {
 }
 
 const SHOTS: Shot[] = [
-  { screen: "agents-home", route: `/w/${WS}`, states: ["default", "empty", "loading", "error"] },
+  {
+    // ADR-092: the workspace dashboard; the rtl state mirrors the frame, the notch and the chart.
+    screen: "agents-home",
+    route: `/w/${WS}`,
+    states: ["default", "empty", "loading", "error", "rtl"],
+    prepare: async (page, state) => {
+      // A 500 is retried twice before it is shown; shoot the problem, not the skeleton.
+      if (state === "error")
+        await expect(page.getByText("Something went wrong on our side")).toBeVisible({ timeout: 10_000 });
+    },
+  },
   {
     // ADR-090: archived agents with Restore and Delete permanently, and the empty shelf.
     screen: "agents-archived",
     route: `/w/${WS}`,
     states: ["default", "empty", "error"],
     prepare: async (page, state) => {
-      await page.getByRole("button", { name: /^Archived/ }).click();
+      await page.getByRole("radio", { name: /^Archived/ }).click();
       await page.waitForLoadState("networkidle");
       // A 500 is retried twice before it is shown; shoot the problem, not the skeleton.
       if (state === "error")
@@ -53,7 +63,7 @@ const SHOTS: Shot[] = [
     route: `/w/${WS}`,
     states: ["default"],
     prepare: async (page) => {
-      await page.getByRole("button", { name: /^Archived/ }).click();
+      await page.getByRole("radio", { name: /^Archived/ }).click();
       await page
         .getByRole("button", { name: /^Delete .* permanently$/ })
         .first()

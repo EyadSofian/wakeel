@@ -1,4 +1,4 @@
-import { Buildings, Plus, UserPlus } from "@phosphor-icons/react";
+import { Buildings, Plus, Pulse, UserPlus, UsersThree } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
@@ -7,27 +7,30 @@ import {
   type AgencyRole,
   AgencySummary,
   type ClientAccessRole,
-  QuotaStatus,
 } from "@wakeel/contracts";
 import {
   Badge,
   Button,
+  Card,
   Dialog,
   EmptyState,
   Field,
   Input,
   Select,
   Skeleton,
+  StatCard,
   Table,
   Td,
   THead,
   Th,
   Tr,
   tabClasses,
+  WidgetGrid,
 } from "@wakeel/ui";
 import { useState } from "react";
 import { z } from "zod";
 import { api } from "../../api/client";
+import { useQuota } from "../../api/queries";
 import { AppShell } from "../../shell/AppShell";
 import { Page, PageHeader } from "../../shell/PageHeader";
 import { ProblemBanner } from "../../shell/ProblemBanner";
@@ -42,20 +45,12 @@ const keys = {
   agencies: ["agencies"] as const,
   clients: (id: string) => ["agencies", id, "clients"] as const,
   members: (id: string) => ["agencies", id, "members"] as const,
-  quota: (ws: string) => ["quota", ws] as const,
 };
 
 export function useAgencies() {
   return useQuery({
     queryKey: keys.agencies,
     queryFn: async () => z.object({ data: z.array(AgencySummary) }).parse(await api("GET", "/v1/agencies")).data,
-  });
-}
-
-function useQuota(ws: string) {
-  return useQuery({
-    queryKey: keys.quota(ws),
-    queryFn: async () => QuotaStatus.parse(await api("GET", `/v1/workspaces/${ws}/quota`)),
   });
 }
 
@@ -73,7 +68,7 @@ export function AgencyScreen({ workspaceId }: { workspaceId: string }) {
   // The agency this workspace is home to, or else the first agency the person belongs to.
   const agency = agencies.data?.find((a) => a.homeWorkspaceId === workspaceId) ?? agencies.data?.at(0) ?? undefined;
   return (
-    <AppShell title={<span className="text-primary">Agency</span>} active="Agency" workspaceId={workspaceId}>
+    <AppShell bar={false} active="Agency" workspaceId={workspaceId}>
       <Page>
         {agencies.isError ? (
           <ProblemBanner error={agencies.error} />
@@ -123,10 +118,12 @@ function OpenAgency({ workspaceId, onAgencyPlan }: { workspaceId: string; onAgen
           </div>
         </form>
       ) : (
-        <EmptyState
-          title="The Agency plan includes an agency"
-          detail="Move this workspace to the Agency plan to create client workspaces and manage them from here."
-        />
+        <Card>
+          <EmptyState
+            title="The Agency plan includes an agency"
+            detail="Move this workspace to the Agency plan to create client workspaces and manage them from here."
+          />
+        </Card>
       )}
     </div>
   );
@@ -155,19 +152,39 @@ function Dashboard({ agency }: { agency: AgencySummary }) {
   return (
     <div className="flex flex-col gap-8">
       <PageHeader
-        title={
-          <span className="flex items-center gap-4">
-            <Buildings className="size-icon-lg text-accent-text" weight="duotone" aria-hidden="true" />
-            <span dir="auto">{agency.name}</span>
-          </span>
-        }
+        crumbs={["Agency"]}
+        title={<span dir="auto">{agency.name}</span>}
         description={`You are ${ROLE_LABEL[agency.role].toLowerCase()} of this agency.`}
       />
-      <dl className="grid grid-cols-3 gap-6">
-        <Stat label="Client workspaces" value={cap === undefined ? `${rows.length}` : `${rows.length} of ${cap}`} />
-        <Stat label="Active clients" value={`${rows.filter((c) => c.status === "active").length}`} />
-        <Stat label="Team members" value={team ? `${members.data?.length ?? "…"}` : "—"} />
-      </dl>
+      <WidgetGrid>
+        <StatCard
+          icon={<Buildings weight="duotone" />}
+          tone="ink"
+          value={rows.length}
+          caption="Client workspaces"
+          trend={{
+            label: cap === undefined ? "No cap on this plan" : `${cap - rows.length} of ${cap} left`,
+            good: null,
+          }}
+          loading={clients.isPending}
+        />
+        <StatCard
+          icon={<Pulse weight="duotone" />}
+          value={rows.filter((c) => c.status === "active").length}
+          caption="Active clients"
+          trend={{ label: `${rows.filter((c) => c.status !== "active").length} suspended`, good: null }}
+          loading={clients.isPending}
+        />
+        {team ? (
+          <StatCard
+            icon={<UsersThree weight="duotone" />}
+            tone="neutral"
+            value={members.data?.length ?? 0}
+            caption="Team members"
+            loading={members.isPending}
+          />
+        ) : null}
+      </WidgetGrid>
       <nav className="flex gap-7 border-b border-hairline" aria-label="Agency">
         <button type="button" className={tabClasses(tab === "clients")} onClick={() => setTab("clients")}>
           Clients
@@ -183,15 +200,6 @@ function Dashboard({ agency }: { agency: AgencySummary }) {
       ) : (
         <Team agency={agency} members={members.data ?? []} clients={rows} error={members.error} />
       )}
-    </div>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex flex-col gap-2 rounded-xl border border-hairline bg-surface p-7">
-      <dt className="text-small text-secondary">{label}</dt>
-      <dd className="text-heading font-semibold tabular-nums text-primary">{value}</dd>
     </div>
   );
 }

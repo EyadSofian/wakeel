@@ -13,6 +13,7 @@ import {
 import {
   Badge,
   Button,
+  Card,
   Dialog,
   EmptyState,
   Field,
@@ -28,7 +29,7 @@ import {
   tabClasses,
 } from "@wakeel/ui";
 import { type FormEvent, useState } from "react";
-import { Breadcrumb } from "../../agents/Breadcrumb";
+import { useAgentCrumbs } from "../../agents/Breadcrumb";
 import { api } from "../../api/client";
 import { knowledgePath, useKnowledgeBase, useKnowledgeBases, useKnowledgePage } from "../../api/knowledge";
 import { useModels } from "../../api/models";
@@ -77,14 +78,10 @@ export function KnowledgeScreen({ workspaceId, botId, kbId }: { workspaceId: str
   const bases = useKnowledgeBases(workspaceId, botId);
   const rows = bases.data?.pages.flatMap((p) => p.data) ?? [];
   const [adding, setAdding] = useState(false);
+  const crumbs = useAgentCrumbs(workspaceId, botId);
   return (
-    <AppShell
-      title={<Breadcrumb workspaceId={workspaceId} page="Knowledge" />}
-      active="Knowledge"
-      workspaceId={workspaceId}
-      botId={botId}
-    >
-      <Page>
+    <AppShell bar={false} active="Knowledge" workspaceId={workspaceId} botId={botId}>
+      <Page crumbs={crumbs}>
         {!kbId ? (
           <>
             <PageHeader
@@ -100,10 +97,12 @@ export function KnowledgeScreen({ workspaceId, botId, kbId }: { workspaceId: str
             ) : bases.isPending ? (
               <Pending />
             ) : !rows.length ? (
-              <EmptyState
-                title="No knowledge bases yet"
-                detail="Add a knowledge base to search your sources from this bot."
-              />
+              <Card>
+                <EmptyState
+                  title="No knowledge bases yet"
+                  detail="Add a knowledge base to search your sources from this bot."
+                />
+              </Card>
             ) : (
               <Table label="Knowledge bases">
                 <THead>
