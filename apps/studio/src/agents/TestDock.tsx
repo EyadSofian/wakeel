@@ -1,0 +1,190 @@
+import { ArrowCounterClockwise, CaretDown, CheckCircle, CircleNotch, Flask, XCircle } from "@phosphor-icons/react";
+import { Button, Chip, Composer, TranscriptList, TypingIndicator } from "@wakeel/ui";
+import { forwardRef, useMemo, useState } from "react";
+import { fmtMs, liveStatus, timeline } from "./run-timeline";
+import { Timeline } from "./Timeline";
+import { BotLine, type useTestChat } from "./test-chat";
+
+/**
+ * Build's test dock (ADR-089): the test chat with its Chat and Execution trace tabs and Reset, and
+ * beside it, under the inspector, the shown run as a list of steps. Both read the same run events
+ * the Test page does, so the dock never shows a step that did not happen. Never billed.
+ */
+
+type Chat = ReturnType<typeof useTestChat>;
+
+export const TestDock = forwardRef<HTMLElement, { chat: Chat; open: boolean; onToggle: () => void }>(function TestDock(
+  { chat, open, onToggle },
+  ref,
+) {
+  const [view, setView] = useState<"chat" | "trace">("chat");
+  const { spec, transcript, items, send, reset, pending, shownEvents, currentEvents, look, answeredLast } = chat;
+  return (
+    <section ref={ref} aria-label="Test agent" className={`wk-dock ${open ? "" : "wk-dock--folded"}`}>
+      <div className="wk-dock-chat">
+        <header className="wk-dock-head">
+          <Flask className="size-icon-lg text-secondary" aria-hidden="true" />
+          <h2 className="text-body font-semibold text-primary">Test agent</h2>
+          {open ? (
+            <div role="tablist" aria-label="Test view" className="wk-dock-tabs">
+              {(
+                [
+                  ["chat", "Chat"],
+                  ["trace", "Execution trace"],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={view === id}
+                  className="wk-dock-tab"
+                  onClick={() => setView(id)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          <span className="flex-1" />
+          {open ? (
+            <Button
+              variant="ghost"
+              size="compact"
+              icon={<ArrowCounterClockwise className="size-icon" aria-hidden="true" />}
+              onClick={reset}
+              aria-label="Reset the test chat"
+            >
+              <span className="wk-dock-reset-label">Reset</span>
+            </Button>
+          ) : null}
+          <button
+            type="button"
+            className="wk-icon-button"
+            aria-expanded={open}
+            aria-label={open ? "Hide the test chat" : "Show the test chat"}
+            onClick={onToggle}
+          >
+            <CaretDown className={`size-icon transition-transform ${open ? "" : "rotate-180"}`} aria-hidden="true" />
+          </button>
+        </header>
+        {open ? (
+          view === "chat" ? (
+            <div className="flex min-h-0 flex-1 flex-col">
+              <TranscriptList
+                label="Test conversation"
+                items={items}
+                footer={
+                  transcript.running && !answeredLast ? (
+                    <BotLine look={look} answering>
+                      <TypingIndicator words={`${liveStatus(currentEvents)}…`} />
+                    </BotLine>
+                  ) : null
+                }
+                empty={
+                  // Centred in the dock, the starters right under it (review, 2026-12-12).
+                  <div className="wk-dock-empty">
+                    <p className="text-body font-semibold text-primary">Talk to your agent</p>
+                    <p className="wk-dock-empty-detail text-small text-secondary">
+                      Ask what your customers would ask. Test chats are never billed.
+                    </p>
+                    {spec.starters.length > 0 ? (
+                      <div className="flex flex-wrap justify-center gap-2 pt-2">
+                        {spec.starters.map((s) => (
+                          <Chip key={s} pressed={false} onClick={() => void send(s)}>
+                            <span dir="auto">{s}</span>
+                          </Chip>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+                }
+              />
+              <div className="px-6 pb-5">
+                <Composer
+                  onSend={(text) => void send(text)}
+                  disabled={transcript.running || Boolean(pending)}
+                  placeholder="Ask anything…"
+                  label="Message the agent"
+                />
+              </div>
+            </div>
+          ) : (
+            <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+              <Timeline
+                events={shownEvents}
+                empty="Send a message: each step the agent takes appears here as it happens."
+              />
+            </div>
+          )
+        ) : null}
+      </div>
+      {open ? <TraceColumn chat={chat} /> : null}
+    </section>
+  );
+});
+
+/** The shown run as the reference's trace list: step, detail, status and duration. */
+function TraceColumn({ chat }: { chat: Chat }) {
+  const { order, shown, setShown, shownEvents } = chat;
+  const { rows, summary } = useMemo(() => timeline(shownEvents), [shownEvents]);
+  return (
+    <aside aria-label="Execution trace" className="wk-dock-trace">
+      <header className="wk-dock-head">
+        <h2 className="text-body font-semibold text-primary">Execution trace</h2>
+        <span className="flex-1" />
+        {order.length > 1 ? (
+          <div className="flex gap-2">
+            {order.map((id, i) => (
+              <Chip key={id} pressed={id === shown} onClick={() => setShown(id)} aria-label={`Run ${i + 1}`}>
+                {i + 1}
+              </Chip>
+            ))}
+          </div>
+        ) : null}
+        {shown && summary.ms !== undefined ? (
+          <span dir="ltr" className="text-small text-tertiary tabular-nums">
+            {fmtMs(summary.ms)}
+          </span>
+        ) : null}
+      </header>
+      {rows.length === 0 ? (
+        <p className="px-6 py-5 text-small text-tertiary">
+          Each step of the next reply appears here: what ran, what it found, and how long it took.
+        </p>
+      ) : (
+        <ol className="wk-trace-list">
+          {rows.map((r) => (
+            <li key={r.key} className="wk-trace-row" data-status={r.status}>
+              <span className="wk-trace-dot" aria-hidden="true">
+                {r.status === "ok" ? (
+                  <CheckCircle className="size-icon-lg text-success" weight="fill" />
+                ) : r.status === "error" ? (
+                  <XCircle className="size-icon-lg text-error" weight="fill" />
+                ) : (
+                  <CircleNotch className="wk-spin size-icon-lg text-accent" weight="bold" />
+                )}
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span dir="auto" className="truncate text-body font-medium text-primary">
+                  {r.label}
+                </span>
+                {r.error || r.detail ? (
+                  <span dir="auto" className={`truncate text-small ${r.error ? "text-error" : "text-tertiary"}`}>
+                    {r.error ? r.error.title : r.detail}
+                  </span>
+                ) : null}
+              </span>
+              <span className="shrink-0 text-small text-secondary tabular-nums">
+                <bdi dir="ltr">{r.status === "running" ? "…" : fmtMs(r.ms)}</bdi>
+                <span className="sr-only">
+                  {r.status === "ok" ? ", done" : r.status === "error" ? ", failed" : ", running"}
+                </span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </aside>
+  );
+}

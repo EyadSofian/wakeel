@@ -1,10 +1,21 @@
+import {
+  ArrowsOut,
+  ChatsCircle,
+  CloudCheck,
+  DotsThreeVertical,
+  PaperPlaneTilt,
+  Play,
+  PlugsConnected,
+} from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Outlet } from "@tanstack/react-router";
-import { Badge, Banner, Button, Dialog, Field, Input, Skeleton, Textarea, WakeelkIcon } from "@wakeel/ui";
+import { Outlet, useNavigate } from "@tanstack/react-router";
+import { Banner, Button, Dialog, Field, Input, Skeleton, Textarea, WakeelkIcon } from "@wakeel/ui";
 import { type FormEvent, useEffect, useState } from "react";
 import { AppShell } from "../shell/AppShell";
+import { Menu, MenuItem } from "../shell/Menu";
 import { ProblemBanner } from "../shell/ProblemBanner";
 import { agentKeys, loadAgentDraft, saveAgentDraft, usePublishAgent } from "./api";
+import { savedAgo } from "./build-model";
 import { type AgentStore, AgentStoreContext, createAgentStore, type SaveState, useAgent } from "./store";
 
 /**
@@ -70,34 +81,114 @@ export function AgentLayout({ workspaceId, botId }: { workspaceId: string; botId
   );
 }
 
-function saveLabel(save: SaveState): { text: string; tone: "quiet" | "warning" | "error" } {
-  if (save === "saved") return { text: "Saved", tone: "quiet" };
+function saveLabel(
+  save: SaveState,
+  savedAt: number | undefined,
+  now: number,
+): { text: string; tone: "quiet" | "warning" | "error" } {
+  if (save === "saved") return { text: savedAgo(savedAt, now), tone: "quiet" };
   if (save === "pending" || save === "saving") return { text: "Saving…", tone: "quiet" };
   if (save === "invalid") return { text: "Not saved: fix the highlighted fields", tone: "warning" };
   return { text: `Not saved: ${save.error}`, tone: "error" };
 }
 
-/** Save state and Publish, for the top bar of every agent screen. */
-export function AgentActions({ workspaceId, botId }: { workspaceId: string; botId: string }) {
+/** Re-renders every 30 s, so "Saved n min ago" stays true. */
+function useMinuteClock(): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
+  return now;
+}
+
+/**
+ * The top bar's end side on every agent screen (ADR-089): the save line, an outlined Test button,
+ * Publish, and a more menu with the agent's other pages.
+ */
+export function AgentActions({
+  workspaceId,
+  botId,
+  onTest,
+}: {
+  workspaceId: string;
+  botId: string;
+  /** Opens Build's test dock; without it Test goes to the full-screen test page. */
+  onTest?: () => void;
+}) {
   const save = useAgent((s) => s.save);
-  const published = useAgent((s) => s.publishedVersionId);
+  const savedAt = useAgent((s) => s.savedAt);
+  const navigate = useNavigate();
+  const now = useMinuteClock();
   const [publishing, setPublishing] = useState(false);
-  const label = saveLabel(save);
+  const label = saveLabel(save, savedAt, now);
+  const go = (
+    to: "/w/$workspaceId/b/$botId/test" | "/w/$workspaceId/b/$botId/runs" | "/w/$workspaceId/b/$botId/connections",
+  ) => void navigate({ to, params: { workspaceId, botId } });
   return (
     <>
       <span
         role="status"
         className={[
-          "text-small",
+          "flex items-center gap-3 text-small",
           label.tone === "error" ? "text-error" : label.tone === "warning" ? "text-warning" : "text-tertiary",
         ].join(" ")}
       >
+        {label.tone === "quiet" ? <CloudCheck className="size-icon-lg" aria-hidden="true" /> : null}
         {label.text}
       </span>
-      {published ? <Badge tone="success">Live</Badge> : <Badge>Draft</Badge>}
-      <Button variant="primary" onClick={() => setPublishing(true)} disabled={save === "invalid"}>
+      <Button
+        icon={<Play className="size-icon" weight="fill" />}
+        onClick={() => (onTest ? onTest() : go("/w/$workspaceId/b/$botId/test"))}
+      >
+        Test
+      </Button>
+      <Button
+        variant="primary"
+        icon={<PaperPlaneTilt className="wk-flip-rtl size-icon" weight="fill" />}
+        onClick={() => setPublishing(true)}
+        disabled={save === "invalid"}
+      >
         Publish
       </Button>
+      <Menu
+        label="More actions"
+        align="end"
+        triggerClassName="flex size-control items-center justify-center rounded-md text-secondary transition-colors hover:bg-subtle hover:text-primary"
+        trigger={<DotsThreeVertical className="size-icon-lg" weight="bold" aria-hidden="true" />}
+      >
+        {(close) => (
+          <>
+            <MenuItem
+              icon={<ArrowsOut />}
+              onSelect={() => {
+                close();
+                go("/w/$workspaceId/b/$botId/test");
+              }}
+            >
+              Full-screen test
+            </MenuItem>
+            <MenuItem
+              icon={<ChatsCircle />}
+              onSelect={() => {
+                close();
+                go("/w/$workspaceId/b/$botId/runs");
+              }}
+            >
+              Conversations
+            </MenuItem>
+            <MenuItem
+              icon={<PlugsConnected />}
+              onSelect={() => {
+                close();
+                go("/w/$workspaceId/b/$botId/connections");
+              }}
+            >
+              Integrations
+            </MenuItem>
+          </>
+        )}
+      </Menu>
       <PublishDialog workspaceId={workspaceId} botId={botId} open={publishing} onOpenChange={setPublishing} />
     </>
   );

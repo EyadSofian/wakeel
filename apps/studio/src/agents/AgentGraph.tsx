@@ -1,28 +1,30 @@
-import { type Icon, Plus, ShieldCheck } from "@phosphor-icons/react";
+import { DotsThree, type Icon, PencilSimple, Play, ShieldCheck, Trash } from "@phosphor-icons/react";
 import type { AgentSpec } from "@wakeel/contracts";
 import { CATEGORY_CLASSES, stagger } from "@wakeel/ui";
 import {
   Background,
   BackgroundVariant,
-  Controls,
   type Edge,
   Handle,
+  MiniMap,
   type NodeProps,
   Position,
   ReactFlow,
   type Node as RFNode,
 } from "@xyflow/react";
-import { type CSSProperties, memo, useMemo, useRef } from "react";
+import { type CSSProperties, memo, type ReactNode, useMemo, useRef } from "react";
+import { Menu, MenuItem } from "../shell/Menu";
 import { partIcon } from "./agent-icons";
 import { TONES } from "./appearance";
+import { rowLayout } from "./build-model";
 import { type GraphNode, type Selection, selectionId, specToGraph } from "./model";
 
 /**
- * The agent as a graph (ADR-079 §3): drawn from the spec, never edited as a picture. The main agent
- * sits on top and its parts in a row under it, joined by elbow lines (owner's mockup, 2026-12-11).
- * A card shows its kind in its category colour, its name, two lines about it and chips: the model,
- * approval, what a specialist uses. Clicking one selects it for the inspector; in the test chat,
- * cards that are working light up.
+ * The agent as a graph (ADR-079 §3, ADR-089): drawn from the spec, never edited as a picture. The
+ * main agent sits on top and its parts in a row under it, joined by orthogonal lines from one
+ * trunk. A card is the reference's compact card: a tinted tile, the name, what kind of part it is,
+ * and a ⋯ menu; the main agent also has a run button that opens the test chat. Clicking a card
+ * selects it for the inspector; in the test chat, cards that are working light up.
  */
 
 interface NodeData extends Record<string, unknown> {
@@ -30,8 +32,6 @@ interface NodeData extends Record<string, unknown> {
   icon: Icon;
   /** Tile classes: the category's, or the agent's chosen colour on the main node. */
   tile: string;
-  /** The model id, on the main agent's card. */
-  model?: string;
   selected: boolean;
   /** Working right now (the test chat). */
   active: boolean;
@@ -39,19 +39,26 @@ interface NodeData extends Record<string, unknown> {
   used: boolean;
   /** Place in the build sequence (ADR-086), or undefined when the card arrives without one. */
   order?: number;
+  onSelect?: (s: Selection) => void;
+  onRemove?: (s: Selection) => void;
+  onRun?: () => void;
 }
 
 type AgentRFNode = RFNode<NodeData, "agent">;
 
+/** Cards after this many arrive with the last one (ADR-086 `build.maxItems`). */
+const BUILD_MAX_ITEMS = stagger.build.maxItems;
+
 const AgentNode = memo(function AgentNode({ data }: NodeProps<AgentRFNode>) {
-  const { node, icon: Glyph, tile, model, selected, active, used, order } = data;
+  const { node, icon: Glyph, tile, selected, active, used, order, onSelect, onRemove, onRun } = data;
   const c = CATEGORY_CLASSES[node.category];
   const main = node.selection.kind === "agent";
+  const actions = Boolean(onSelect || onRemove || onRun);
   return (
     <div
       className={[
-        "wk-node",
-        main ? "wk-node-main w-picker" : "w-node",
+        "wk-node wk-node--compact w-node-compact",
+        main ? "wk-node--lead" : "",
         selected ? "wk-node-selected" : used || active ? c.border : "",
         // ADR-082: the light travels around what is working right now.
         active ? "wk-processing wk-glow" : "",
@@ -62,38 +69,73 @@ const AgentNode = memo(function AgentNode({ data }: NodeProps<AgentRFNode>) {
         order === undefined ? undefined : ({ "--wk-order": Math.min(order, BUILD_MAX_ITEMS - 1) } as CSSProperties)
       }
     >
+      <Handle id="in-top" type="target" position={Position.Top} className="wk-agent-handle" isConnectable={false} />
       <Handle id="in-left" type="target" position={Position.Left} className="wk-agent-handle" isConnectable={false} />
-      <div className="flex items-center gap-4">
-        <span className={`wk-node-tile ${tile}`} aria-hidden="true">
-          <Glyph className={main ? "size-icon-lg" : "size-icon"} weight="duotone" />
+      <Handle id="in-right" type="target" position={Position.Right} className="wk-agent-handle" isConnectable={false} />
+      <span className={`wk-node-tile ${tile}`} aria-hidden="true">
+        <Glyph className="size-icon-lg" weight="duotone" />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span dir="auto" className="truncate text-title font-semibold text-primary">
+          {node.title}
         </span>
-        <div className="flex min-w-0 flex-1 flex-col">
-          <span className={`text-micro font-medium ${main ? "text-accent-text" : c.icon}`}>{node.kindLabel}</span>
-          <span dir="auto" className={`truncate ${main ? "text-title" : "text-body"} font-semibold text-primary`}>
-            {node.title}
-          </span>
-        </div>
-      </div>
-      {node.detail ? (
-        <p dir="auto" className="line-clamp-2 text-small text-secondary">
-          {node.detail}
-        </p>
-      ) : null}
-      {main || node.approval || node.uses.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-2">
-          {main && model ? <span className="wk-node-chip">{model}</span> : null}
+        <span className="flex items-center gap-2 truncate text-small text-secondary">
           {node.approval ? (
-            <span className="wk-node-approval" title="Asks a person before it runs">
-              <ShieldCheck className="size-icon-sm" weight="fill" aria-hidden="true" />
-              Approval
-            </span>
+            <ShieldCheck
+              className="size-icon-sm shrink-0 text-cat-human"
+              weight="fill"
+              aria-label="Asks a person before it runs"
+            />
           ) : null}
-          {node.uses.map((u) => (
-            <span key={u} className="wk-node-chip" title="Used by this specialist">
-              {u}
-            </span>
-          ))}
-        </div>
+          <span className="truncate">{node.kindLabel}</span>
+        </span>
+      </span>
+      {actions ? (
+        // Clicks here are the menu's, not the card's, and never pan the canvas.
+        // biome-ignore lint/a11y/noStaticElementInteractions: stops the card's own click; the buttons inside are the controls.
+        // biome-ignore lint/a11y/useKeyWithClickEvents: as above.
+        <span
+          className={`nodrag nopan wk-node-actions ${main ? "" : "wk-node-actions--hover"}`}
+          onClick={(e) => e.stopPropagation()}
+        >
+          {main && onRun ? (
+            <button type="button" className="wk-node-action" onClick={onRun} aria-label="Test the agent">
+              <Play className="size-icon-sm" weight="fill" aria-hidden="true" />
+            </button>
+          ) : null}
+          <Menu
+            label={`Actions for ${node.title}`}
+            align="end"
+            triggerClassName="wk-node-action"
+            trigger={<DotsThree className="size-icon" weight="bold" aria-hidden="true" />}
+          >
+            {(close) => (
+              <>
+                <MenuItem
+                  icon={<PencilSimple />}
+                  onSelect={() => {
+                    close();
+                    onSelect?.(node.selection);
+                  }}
+                >
+                  Edit settings
+                </MenuItem>
+                {!main && onRemove ? (
+                  <MenuItem
+                    icon={<Trash />}
+                    tone="danger"
+                    onSelect={() => {
+                      close();
+                      onRemove(node.selection);
+                    }}
+                  >
+                    Remove
+                  </MenuItem>
+                ) : null}
+              </>
+            )}
+          </Menu>
+        </span>
       ) : null}
       <Handle
         id="out-bottom"
@@ -106,57 +148,48 @@ const AgentNode = memo(function AgentNode({ data }: NodeProps<AgentRFNode>) {
   );
 });
 
-/** Cards after this many arrive with the last one (ADR-086 `build.maxItems`). */
-const BUILD_MAX_ITEMS = stagger.build.maxItems;
-
-interface AddData extends Record<string, unknown> {
-  onAdd: () => void;
-  /** Arrives after the cards (ADR-086). */
-  order: number;
-}
-
-/** The dashed card at the end of the row: opens Add component. */
-const AddNode = memo(function AddNode({ data }: NodeProps<RFNode<AddData, "add">>) {
-  return (
-    <button
-      type="button"
-      className="wk-node-add wk-build-in w-node"
-      style={{ "--wk-order": data.order } as CSSProperties}
-      onClick={data.onAdd}
-    >
-      <Plus className="size-icon-lg" weight="bold" aria-hidden="true" />
-      Add component
-    </button>
-  );
-});
-
-const nodeTypes = { agent: AgentNode, add: AddNode };
+const nodeTypes = { agent: AgentNode };
 
 export function AgentGraph({
   spec,
   selection,
   onSelect,
+  onRemove,
+  onRun,
   active = new Set<string>(),
   used = new Set<string>(),
   label = "Agent graph",
-  onAdd,
   minFitZoom = 0.3,
   cascade = false,
+  minimap = false,
+  pan = true,
+  perRow = 3,
+  children,
 }: {
-  /** The smallest zoom fitting may choose; Build keeps cards readable and lets people pan. */
-  minFitZoom?: number;
-  /** Cards present when the graph mounts arrive one after another (ADR-086). */
-  cascade?: boolean;
+  /** Cards in a row under the agent (ADR-089); Build passes what its width holds at full size. */
+  perRow?: number;
   spec: AgentSpec;
   selection?: Selection;
   onSelect?: (s: Selection) => void;
-  /** Shows the dashed Add card at the end of the row. */
-  onAdd?: () => void;
+  /** Shows Remove in a part's ⋯ menu. */
+  onRemove?: (s: Selection) => void;
+  /** Shows the run button on the main agent's card. */
+  onRun?: () => void;
   /** Node ids working right now. */
   active?: ReadonlySet<string>;
   /** Node ids that worked in the last run. */
   used?: ReadonlySet<string>;
   label?: string;
+  /** The smallest zoom fitting may choose; Build keeps cards readable and lets people pan. */
+  minFitZoom?: number;
+  /** Cards present when the graph mounts arrive one after another (ADR-086). */
+  cascade?: boolean;
+  /** The overview in the bottom end corner (ADR-089). */
+  minimap?: boolean;
+  /** Dragging the background pans; off, only the middle button pans (the select tool, ADR-089). */
+  pan?: boolean;
+  /** Overlays drawn inside the canvas, such as Build's tool strip. */
+  children?: ReactNode;
 }) {
   const graph = useMemo(() => specToGraph(spec), [spec]);
   const selectedId = selection ? selectionId(selection) : undefined;
@@ -172,47 +205,47 @@ export function AgentGraph({
   // The cards present at mount play the sequence; one added later arrives on its own, first in line.
   const firstIds = useRef<ReadonlySet<string> | null>(null);
   if (firstIds.current === null) firstIds.current = new Set(graph.nodes.map((n) => n.id));
-  const nodes = useMemo<RFNode[]>(
-    () => [
-      ...graph.nodes.map(
-        (n, i): AgentRFNode => ({
-          id: n.id,
-          type: "agent",
-          position: { x: n.x, y: n.y },
-          data: {
-            node: n,
-            icon: partIcon(n.selection, spec),
-            tile:
-              n.selection.kind === "agent" && spec.appearance
-                ? TONES[spec.appearance.color].tile
-                : CATEGORY_CLASSES[n.category].tile,
-            ...(n.selection.kind === "agent" ? { model: spec.model.id } : {}),
-            selected: n.id === selectedId,
-            active: lit.active.has(n.id),
-            used: lit.used.has(n.id),
-            ...(cascade ? { order: firstIds.current?.has(n.id) ? i : 0 } : {}),
-          },
-          draggable: false,
-          connectable: false,
-          selectable: Boolean(onSelect),
-        }),
-      ),
-      ...(onAdd
-        ? [
-            {
-              id: "add",
-              type: "add",
-              position: graph.add,
-              data: { onAdd, order: Math.min(graph.nodes.length, BUILD_MAX_ITEMS - 1) },
-              draggable: false,
-              connectable: false,
-              selectable: false,
-            } satisfies RFNode<AddData, "add">,
-          ]
-        : []),
-    ],
-    [graph, spec, selectedId, lit, onSelect, onAdd, cascade],
-  );
+  const nodes = useMemo<AgentRFNode[]>(() => {
+    const layout = rowLayout(graph.nodes.length - 1, perRow);
+    return graph.nodes.map((n, i) => ({
+      id: n.id,
+      type: "agent",
+      position: i === 0 ? layout.main : (layout.parts[i - 1] ?? layout.main),
+      data: {
+        node: n,
+        icon: partIcon(n.selection, spec),
+        tile:
+          n.selection.kind === "agent" && spec.appearance
+            ? TONES[spec.appearance.color].tile
+            : CATEGORY_CLASSES[n.category].tile,
+        selected: n.id === selectedId,
+        active: lit.active.has(n.id),
+        used: lit.used.has(n.id),
+        ...(cascade ? { order: firstIds.current?.has(n.id) ? i : 0 } : {}),
+        ...(onSelect ? { onSelect } : {}),
+        ...(onRemove ? { onRemove } : {}),
+        ...(onRun ? { onRun } : {}),
+      },
+      // The graph is controlled, so measured sizes never reach these objects; the minimap needs a
+      // size to draw a card, and this is the compact card's (--size-node-compact by one tile row).
+      initialWidth: 236,
+      initialHeight: 70,
+      draggable: false,
+      connectable: false,
+      selectable: Boolean(onSelect),
+    }));
+  }, [graph, spec, selectedId, lit, onSelect, onRemove, onRun, cascade, perRow]);
+  // Cards in the first row take their line from the top; lower rows from the side that faces the
+  // trunk, so the line runs down the trunk and never through a card above (review, 2026-12-12).
+  const targetHandle = useMemo(() => {
+    const at = new Map(nodes.map((n) => [n.id, n.position]));
+    const firstRow = Math.min(...nodes.slice(1).map((n) => n.position.y));
+    return (id: string) => {
+      const p = at.get(id);
+      if (!p || p.y === firstRow || p.x === 0) return "in-top";
+      return p.x < 0 ? "in-right" : "in-left";
+    };
+  }, [nodes]);
   const edges = useMemo<Edge[]>(
     () =>
       graph.edges.map((e) => ({
@@ -220,14 +253,14 @@ export function AgentGraph({
         source: e.from,
         target: e.to,
         sourceHandle: "out-bottom",
-        targetHandle: "in-left",
-        // Elbow lines from the agent down a trunk beside each column (owner's mockup).
+        targetHandle: targetHandle(e.to),
+        // Orthogonal lines from one trunk under the agent (ADR-089 reference).
         type: "smoothstep",
-        pathOptions: { borderRadius: 12 },
+        pathOptions: { borderRadius: 8 },
         className: lit.active.has(e.to) || lit.used.has(e.to) ? "wk-agent-edge-used" : "wk-agent-edge",
         animated: lit.active.has(e.to),
       })),
-    [graph, lit],
+    [graph, lit, targetHandle],
   );
   return (
     <figure className="wk-canvas wk-grid m-0 h-full w-full" aria-label={label}>
@@ -237,18 +270,36 @@ export function AgentGraph({
         nodeTypes={nodeTypes}
         nodeOrigin={[0.5, 0]}
         fitView
-        fitViewOptions={{ padding: 0.08, minZoom: minFitZoom, maxZoom: 1 }}
+        // With the minimap, leave its height free under the cards so it never covers one.
+        fitViewOptions={{
+          padding: minimap ? { top: "32px", bottom: "120px", x: "72px" } : 0.12,
+          minZoom: minFitZoom,
+          maxZoom: 1,
+        }}
         minZoom={0.3}
         maxZoom={1.5}
         nodesDraggable={false}
         nodesConnectable={false}
+        panOnDrag={pan ? true : [1]}
         proOptions={{ hideAttribution: true }}
-        onNodeClick={(_, node) =>
-          node.type === "agent" ? onSelect?.((node.data as NodeData).node.selection) : undefined
-        }
+        onNodeClick={(_, node) => onSelect?.((node.data as NodeData).node.selection)}
       >
-        <Background variant={BackgroundVariant.Dots} gap={20} size={1.2} />
-        <Controls showInteractive={false} position="top-left" className="wk-flow-controls" />
+        <Background variant={BackgroundVariant.Dots} gap={16} size={1.2} />
+        {minimap ? (
+          <MiniMap
+            className="wk-minimap"
+            position="top-right"
+            pannable
+            zoomable
+            ariaLabel="Overview of the agent"
+            nodeBorderRadius={6}
+            nodeColor="var(--accent-subtle)"
+            nodeStrokeColor="var(--accent-border)"
+            nodeStrokeWidth={2}
+            maskColor="color-mix(in srgb, var(--bg-muted) 55%, transparent)"
+          />
+        ) : null}
+        {children}
       </ReactFlow>
     </figure>
   );

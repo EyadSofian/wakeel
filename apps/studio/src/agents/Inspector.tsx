@@ -1,4 +1,4 @@
-import { Trash, X } from "@phosphor-icons/react";
+import { ArrowsOutSimple, CaretDown, CaretRight, Check, DotsThree, Robot, Trash } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import {
   AgentAppearance,
@@ -7,15 +7,28 @@ import {
   type ModelSummary,
   type ToolSpec,
 } from "@wakeel/contracts";
-import { Badge, Button, CATEGORY_CLASSES, type Category, Field, Input, Select, Textarea } from "@wakeel/ui";
-import type { ReactNode } from "react";
+import {
+  Badge,
+  Button,
+  CATEGORY_CLASSES,
+  type Category,
+  Dialog,
+  Field,
+  Input,
+  Select,
+  Textarea,
+  tabClasses,
+} from "@wakeel/ui";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { z } from "zod";
 import { useModels } from "../api/models";
 import { useTableSchemas } from "../api/tables";
-import { unavailableReason } from "../routes/settings/models/ModelPicker";
+import { PROVIDER_LABELS, unavailableReason } from "../routes/settings/models/ModelPicker";
+import { Menu, MenuItem } from "../shell/Menu";
 import { partIcon } from "./agent-icons";
 import { AppearancePicker, TONES } from "./appearance";
-import { removeSelection, renameReference, type Selection, TOOL_LABEL } from "./model";
+import { capabilities, planModels, setSearchFirst } from "./build-model";
+import { removeSelection, renameReference, type Selection, selectionId, TOOL_LABEL } from "./model";
 import { useAgent } from "./store";
 
 /**
@@ -29,10 +42,10 @@ function useIssue(path: string): string | undefined {
   return useAgent((s) => s.issues.find((i) => i.path === path || i.path.startsWith(`${path}.`))?.message);
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, children }: { title?: string; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-6 border-b border-hairline px-7 py-7 last:border-b-0">
-      <h3 className="text-small font-semibold text-tertiary">{title}</h3>
+    <section className="flex flex-col gap-6 border-b border-hairline px-7 py-7">
+      {title ? <h3 className="text-body font-semibold text-primary">{title}</h3> : null}
       {children}
     </section>
   );
@@ -65,29 +78,61 @@ function Toggle({
   );
 }
 
+export type InspectorTab = "configuration" | "conversation" | "inputs";
+
+/** The tabs a part has (ADR-089): the agent has Conversation, a tool with an input schema has Inputs. */
+function tabsFor(selection: Selection, tool: ToolSpec | undefined): { id: InspectorTab; label: string }[] {
+  const tabs: { id: InspectorTab; label: string }[] = [{ id: "configuration", label: "Configuration" }];
+  if (selection.kind === "agent") tabs.push({ id: "conversation", label: "Conversation" });
+  if (tool && (tool.kind === "http" || tool.kind === "code")) tabs.push({ id: "inputs", label: "Inputs" });
+  return tabs;
+}
+
+/**
+ * The docked inspector (ADR-089): the selected part's header with its ⋯ menu, its tabs, and its
+ * fields. With nothing else selected it shows the main agent.
+ */
 export function Inspector({
   workspaceId,
   botId,
-  onClose,
+  onAddTool,
 }: {
   workspaceId: string;
   botId: string;
-  /** Build's drawer (ADR-086): shows a close button in the header. */
-  onClose?: () => void;
+  /** The Capabilities "Add" button: opens the components panel on Tools. */
+  onAddTool?: () => void;
 }) {
   const selection = useAgent((s) => s.selection);
   const candidate = useAgent((s) => s.candidate);
   const edit = useAgent((s) => s.edit);
   const select = useAgent((s) => s.select);
+  const spec = useAgent((s) => s.spec);
+  const [tabState, setTab] = useState<{ for: string; tab: InspectorTab }>({ for: "", tab: "configuration" });
+  const id = selectionId(selection);
+  // A newly selected part opens on Configuration.
+  const tab = tabState.for === id ? tabState.tab : "configuration";
 
   const remove = (s: Selection) => {
     edit((c) => removeSelection(c as never, s));
     select({ kind: "agent" });
   };
 
+  const tool = selection.kind === "tool" ? spec.tools.find((t) => t.name === selection.name) : undefined;
+  const tabs = tabsFor(selection, tool);
+
   let body: ReactNode;
   if (selection.kind === "agent")
-    body = <AgentFields workspaceId={workspaceId} botId={botId} candidate={candidate} edit={edit} />;
+    body =
+      tab === "conversation" ? (
+        <ConversationFields candidate={candidate} edit={edit} />
+      ) : (
+        <AgentFields
+          workspaceId={workspaceId}
+          candidate={candidate}
+          edit={edit}
+          {...(onAddTool ? { onAddTool } : {})}
+        />
+      );
   else if (selection.kind === "subagent") {
     const at = (candidate.subagents ?? []).findIndex((s) => s.name === selection.name);
     body =
@@ -109,6 +154,7 @@ export function Inspector({
           index={at}
           candidate={candidate}
           edit={edit}
+          tab={tab}
           onRename={(name) => select({ kind: "tool", name })}
         />
       );
@@ -127,9 +173,7 @@ export function Inspector({
       );
   }
 
-  const spec = useAgent((s) => s.spec);
   const Glyph = partIcon(selection, spec);
-  const tool = selection.kind === "tool" ? spec.tools.find((t) => t.name === selection.name) : undefined;
   const category: Category =
     selection.kind === "agent"
       ? "ai"
@@ -153,17 +197,10 @@ export function Inspector({
   const title = selection.kind === "agent" ? spec.name : selection.name;
 
   return (
-    <aside
-      aria-label="Inspector"
-      className={
-        onClose
-          ? "flex h-full w-full flex-col overflow-y-auto bg-surface"
-          : "flex w-inspector min-w-inspector-min shrink-0 flex-col overflow-y-auto border-s border-hairline bg-surface"
-      }
-    >
-      <header className="sticky top-0 z-10 flex items-center gap-5 border-b border-hairline bg-surface px-7 py-6">
+    <aside aria-label="Inspector" className="wk-inspector">
+      <header className="flex items-center gap-5 px-7 pt-6 pb-5">
         <span
-          className={`wk-node-tile ${
+          className={`wk-node-tile wk-node-tile--lg ${
             selection.kind === "agent" && spec.appearance
               ? TONES[spec.appearance.color].tile
               : CATEGORY_CLASSES[category].tile
@@ -173,56 +210,90 @@ export function Inspector({
           <Glyph className="size-icon-lg" weight="duotone" />
         </span>
         <div className="flex min-w-0 flex-1 flex-col">
-          <span className="text-small text-tertiary">{kind}</span>
-          <h2 dir="auto" className="truncate text-title font-semibold text-primary">
-            {title}
+          <h2 className="truncate text-title font-semibold text-primary">
+            <bdi dir="auto">{title}</bdi>
           </h2>
+          <span className="text-small text-tertiary">{kind}</span>
         </div>
-        {onClose ? (
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close the settings"
-            title="Close (Esc)"
-            className="flex size-control shrink-0 items-center justify-center rounded-md text-tertiary transition-colors hover:bg-subtle hover:text-primary"
+        {selection.kind !== "agent" ? (
+          <Menu
+            label={`Actions for ${title}`}
+            align="end"
+            triggerClassName="wk-icon-button"
+            trigger={<DotsThree className="size-icon-lg" weight="bold" aria-hidden="true" />}
           >
-            <X className="size-icon-lg" aria-hidden="true" />
-          </button>
+            {(close) => (
+              <>
+                <MenuItem
+                  icon={<Robot />}
+                  onSelect={() => {
+                    close();
+                    select({ kind: "agent" });
+                  }}
+                >
+                  Back to the main agent
+                </MenuItem>
+                <MenuItem
+                  icon={<Trash />}
+                  tone="danger"
+                  onSelect={() => {
+                    close();
+                    remove(selection);
+                  }}
+                >
+                  Remove
+                </MenuItem>
+              </>
+            )}
+          </Menu>
         ) : null}
       </header>
-      {body ?? (
-        <p className="p-6 text-body text-secondary">This part was removed or renamed. Select it again in the graph.</p>
-      )}
-      {selection.kind !== "agent" && body ? (
-        <div className="px-7 pb-7">
-          <Button variant="danger" icon={<Trash className="size-icon" />} onClick={() => remove(selection)}>
-            Remove
-          </Button>
-        </div>
-      ) : null}
+      <div role="tablist" aria-label="Settings sections" className="wk-inspector-tabs">
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.id}
+            className={tabClasses(tab === t.id)}
+            onClick={() => setTab({ for: id, tab: t.id })}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        {body ?? (
+          <p className="p-7 text-body text-secondary">
+            This part was removed or renamed. Select it again on the canvas.
+          </p>
+        )}
+      </div>
     </aside>
   );
 }
 
 function AgentFields({
   workspaceId,
-  botId,
   candidate,
   edit,
+  onAddTool,
 }: {
   workspaceId: string;
-  botId: string;
   candidate: AgentSpecInput;
   edit: Edit;
+  onAddTool?: () => void;
 }) {
   const models = useModels(workspaceId);
   const chat = (models.data ?? []).filter((m) => m.kind === "chat");
   const set = (patch: Partial<AgentSpecInput>) => edit((c) => ({ ...c, ...patch }));
   const model = candidate.model;
-  const limits = { modelCalls: 12, toolCalls: 24, turnSeconds: 120, ...candidate.limits };
+  const caps = capabilities(candidate);
+  const [expanded, setExpanded] = useState(false);
+  const instructionsIssue = useIssue("instructions");
   return (
     <>
-      <Section title="Agent">
+      <Section>
         <Field label="Name" error={useIssue("name")}>
           {(c) => (
             <Input
@@ -234,117 +305,252 @@ function AgentFields({
             />
           )}
         </Field>
-        <Field
-          label="Summary"
-          help="One line people see in the agents list. The agent does not read it."
-          error={useIssue("summary")}
-        >
+        <Field label="Model" help={modelHelp(chat.find((m) => m.id === model.id))} error={useIssue("model")}>
           {(c) => (
-            <Input
-              {...c}
-              value={candidate.summary ?? ""}
-              onChange={(e) => set({ summary: e.target.value })}
-              maxLength={300}
-              dir="auto"
+            <ModelMenu
+              id={c.id}
+              models={models.data ?? []}
+              loading={models.isLoading}
+              value={model.id}
+              onChange={(id) => set({ model: { ...model, id } })}
             />
           )}
         </Field>
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-4">
+            <label htmlFor="agent-instructions" className="text-body font-medium text-primary">
+              Instructions
+            </label>
+            <button
+              type="button"
+              className="wk-icon-button"
+              aria-label="Open the instructions in a large editor"
+              title="Expand"
+              onClick={() => setExpanded(true)}
+            >
+              <ArrowsOutSimple className="size-icon" aria-hidden="true" />
+            </button>
+          </div>
+          <Textarea
+            id="agent-instructions"
+            value={candidate.instructions}
+            onChange={(e) => set({ instructions: e.target.value })}
+            rows={6}
+            dir="auto"
+            aria-invalid={instructionsIssue ? true : undefined}
+          />
+          {instructionsIssue ? (
+            <span className="text-small text-error">{instructionsIssue}</span>
+          ) : (
+            <span className="text-small text-tertiary">
+              How the agent works: who it talks to, its tone, what it must never do.
+            </span>
+          )}
+        </div>
+        <Dialog
+          open={expanded}
+          onOpenChange={setExpanded}
+          size="wide"
+          title="Instructions"
+          description="How the agent works: who it talks to, what it does, its tone, what it must never do."
+          footer={
+            <Button variant="primary" onClick={() => setExpanded(false)}>
+              Done
+            </Button>
+          }
+        >
+          <Textarea
+            aria-label="Instructions"
+            value={candidate.instructions}
+            onChange={(e) => set({ instructions: e.target.value })}
+            rows={22}
+            dir="auto"
+          />
+        </Dialog>
+      </Section>
+      <Section title="Capabilities">
+        <ul className="flex flex-col gap-4">
+          <CapabilityRow
+            label="Search knowledge before answering"
+            help={
+              caps.searchFirst === "unavailable"
+                ? "Add knowledge to the agent first."
+                : "Searches with the user's message before the first reply step. Saves a step on knowledge questions."
+            }
+          >
+            <Switch
+              label="Search knowledge before answering"
+              checked={caps.searchFirst === "on"}
+              disabled={caps.searchFirst === "unavailable"}
+              onChange={(on) => edit((c) => setSearchFirst(c, on))}
+            />
+          </CapabilityRow>
+          <CapabilityRow
+            label="Tools and integrations"
+            help={
+              caps.toolCount === 0
+                ? "No tools yet."
+                : `${caps.toolCount} ${caps.toolCount === 1 ? "tool" : "tools"} on this agent.`
+            }
+          >
+            {onAddTool ? (
+              <Button size="compact" onClick={onAddTool}>
+                Add
+              </Button>
+            ) : null}
+          </CapabilityRow>
+          <CapabilityRow label="Conversation memory" help="Always on: the agent remembers the conversation.">
+            <Switch label="Conversation memory" checked disabled onChange={() => undefined} />
+          </CapabilityRow>
+        </ul>
+      </Section>
+      <details className="wk-advanced">
+        <summary className="wk-advanced-summary">
+          <CaretRight className="wk-advanced-caret wk-flip-rtl size-icon" aria-hidden="true" />
+          Advanced
+        </summary>
+        <div className="flex flex-col gap-6 px-7 pb-7">
+          <Field
+            label="Summary"
+            help="One line people see in the agents list. The agent does not read it."
+            error={useIssue("summary")}
+          >
+            {(c) => (
+              <Input
+                {...c}
+                value={candidate.summary ?? ""}
+                onChange={(e) => set({ summary: e.target.value })}
+                maxLength={300}
+                dir="auto"
+              />
+            )}
+          </Field>
+          <Field label="Thinking" help="More thinking helps multi-step questions and costs time on every reply.">
+            {(c) => (
+              <Select
+                {...c}
+                value={model.reasoning ?? "auto"}
+                onChange={(e) => set({ model: { ...model, reasoning: e.target.value as "auto" } })}
+              >
+                <option value="auto">Model default</option>
+                <option value="none">None (fastest)</option>
+                <option value="low">Low</option>
+                <option value="medium">Medium</option>
+                <option value="high">High</option>
+              </Select>
+            )}
+          </Field>
+          <Field label="Fallback model" help="Answers when the model fails after its retries.">
+            {(c) => (
+              <Select
+                {...c}
+                value={model.fallbacks?.[0] ?? ""}
+                onChange={(e) => set({ model: { ...model, fallbacks: e.target.value ? [e.target.value] : [] } })}
+              >
+                <option value="">None</option>
+                {planModels(chat, model.fallbacks?.[0] ?? "")
+                  .filter((o) => o.model.id !== model.id)
+                  .map((o) => (
+                    <option key={o.model.id} value={o.model.id} disabled={o.disabled !== undefined}>
+                      {o.model.id}
+                      {o.disabled ? ` (${o.disabled})` : ""}
+                    </option>
+                  ))}
+              </Select>
+            )}
+          </Field>
+        </div>
+      </details>
+    </>
+  );
+}
+
+/** The agent's Conversation tab: what users see first and the language it answers in. */
+function ConversationFields({ candidate, edit }: { candidate: AgentSpecInput; edit: Edit }) {
+  const set = (patch: Partial<AgentSpecInput>) => edit((c) => ({ ...c, ...patch }));
+  return (
+    <Section>
+      <Field label="Greeting" help="Sent first, when a channel asks for a greeting." error={useIssue("greeting")}>
+        {(c) => (
+          <Textarea
+            {...c}
+            value={candidate.greeting ?? ""}
+            onChange={(e) => set({ greeting: e.target.value })}
+            rows={3}
+            dir="auto"
+          />
+        )}
+      </Field>
+      <Field label="Language">
+        {(c) => (
+          <Select
+            {...c}
+            value={candidate.language ?? "auto"}
+            onChange={(e) => set({ language: e.target.value as "auto" })}
+          >
+            <option value="auto">The user's language</option>
+            <option value="ar">Always Arabic</option>
+            <option value="en">Always English</option>
+          </Select>
+        )}
+      </Field>
+      <Field
+        label="Suggested first questions"
+        help="One per line, up to six. Shown to users before they type."
+        error={useIssue("starters")}
+      >
+        {(c) => (
+          <Textarea
+            {...c}
+            value={(candidate.starters ?? []).join("\n")}
+            onChange={(e) =>
+              set({
+                starters: e.target.value
+                  .split("\n")
+                  .map((s) => s.trimStart())
+                  .filter((s, i, all) => s !== "" || i === all.length - 1)
+                  .slice(0, 6),
+              })
+            }
+            rows={5}
+            dir="auto"
+          />
+        )}
+      </Field>
+    </Section>
+  );
+}
+
+/**
+ * The canvas's Settings tab (ADR-089): how the agent looks in the Studio and its per-turn limits.
+ * Everything else about the agent is in the inspector.
+ */
+export function AgentSettingsForm({ botId }: { botId: string }) {
+  const candidate = useAgent((s) => s.candidate);
+  const edit = useAgent((s) => s.edit);
+  const set = (patch: Partial<AgentSpecInput>) => edit((c) => ({ ...c, ...patch }));
+  const limits = { modelCalls: 12, toolCalls: 24, turnSeconds: 120, ...candidate.limits };
+  const callsIssue = useIssue("limits.modelCalls");
+  const toolsIssue = useIssue("limits.toolCalls");
+  const secondsIssue = useIssue("limits.turnSeconds");
+  return (
+    <div className="mx-auto flex w-full max-w-chat-column flex-col gap-6 px-7 py-8">
+      <section className="wk-settings-card">
+        <h2 className="text-title font-semibold text-primary">Appearance</h2>
+        <p className="text-small text-secondary">How the agent shows in the Studio and in the test chat.</p>
         <AppearancePicker
           value={candidate.appearance ? AgentAppearance.parse(candidate.appearance) : undefined}
           botId={botId}
           onChange={(appearance) => set({ appearance })}
         />
-        <Field
-          label="Instructions"
-          help="How the agent works: who it talks to, what it does, its tone, what it must never do."
-          error={useIssue("instructions")}
-        >
-          {(c) => (
-            <Textarea
-              {...c}
-              value={candidate.instructions}
-              onChange={(e) => set({ instructions: e.target.value })}
-              rows={14}
-              dir="auto"
-            />
-          )}
-        </Field>
-        <Field label="Greeting" help="Sent first, when a channel asks for a greeting." error={useIssue("greeting")}>
-          {(c) => (
-            <Textarea
-              {...c}
-              value={candidate.greeting ?? ""}
-              onChange={(e) => set({ greeting: e.target.value })}
-              rows={2}
-              dir="auto"
-            />
-          )}
-        </Field>
-        <Field label="Language">
-          {(c) => (
-            <Select
-              {...c}
-              value={candidate.language ?? "auto"}
-              onChange={(e) => set({ language: e.target.value as "auto" })}
-            >
-              <option value="auto">The user's language</option>
-              <option value="ar">Always Arabic</option>
-              <option value="en">Always English</option>
-            </Select>
-          )}
-        </Field>
-      </Section>
-      <Section title="Model">
-        <Field label="Model" help={modelHelp(chat.find((m) => m.id === model.id))} error={useIssue("model")}>
-          {(c) => (
-            <Select {...c} value={model.id} onChange={(e) => set({ model: { ...model, id: e.target.value } })}>
-              {chat.some((m) => m.id === model.id) ? null : <option value={model.id}>{model.id}</option>}
-              {chat.map((m) => (
-                <option key={m.id} value={m.id} disabled={unavailableReason(m) !== undefined && m.id !== model.id}>
-                  {m.id}
-                  {unavailableReason(m) ? ` (${unavailableReason(m)})` : ""}
-                </option>
-              ))}
-            </Select>
-          )}
-        </Field>
-        <Field label="Thinking" help="More thinking helps multi-step questions and costs time on every reply.">
-          {(c) => (
-            <Select
-              {...c}
-              value={model.reasoning ?? "auto"}
-              onChange={(e) => set({ model: { ...model, reasoning: e.target.value as "auto" } })}
-            >
-              <option value="auto">Model default</option>
-              <option value="none">None (fastest)</option>
-              <option value="low">Low</option>
-              <option value="medium">Medium</option>
-              <option value="high">High</option>
-            </Select>
-          )}
-        </Field>
-        <Field label="Fallback model" help="Answers when the model fails after its retries.">
-          {(c) => (
-            <Select
-              {...c}
-              value={model.fallbacks?.[0] ?? ""}
-              onChange={(e) => set({ model: { ...model, fallbacks: e.target.value ? [e.target.value] : [] } })}
-            >
-              <option value="">None</option>
-              {chat
-                .filter((m) => m.id !== model.id)
-                .map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.id}
-                  </option>
-                ))}
-            </Select>
-          )}
-        </Field>
-      </Section>
-      <Section title="Limits">
+      </section>
+      <section className="wk-settings-card">
+        <h2 className="text-title font-semibold text-primary">Limits for each reply</h2>
+        <p className="text-small text-secondary">
+          A reply stops when it reaches one of these, and the trace says which. Raise them for long multi-step work.
+        </p>
         <div className="grid grid-cols-3 gap-4">
-          <Field label="Model calls" error={useIssue("limits.modelCalls")}>
+          <Field label="Model calls" error={callsIssue}>
             {(c) => (
               <Input
                 {...c}
@@ -356,7 +562,7 @@ function AgentFields({
               />
             )}
           </Field>
-          <Field label="Tool calls" error={useIssue("limits.toolCalls")}>
+          <Field label="Tool calls" error={toolsIssue}>
             {(c) => (
               <Input
                 {...c}
@@ -368,7 +574,7 @@ function AgentFields({
               />
             )}
           </Field>
-          <Field label="Seconds" error={useIssue("limits.turnSeconds")}>
+          <Field label="Seconds" error={secondsIssue}>
             {(c) => (
               <Input
                 {...c}
@@ -381,29 +587,154 @@ function AgentFields({
             )}
           </Field>
         </div>
-      </Section>
-      <Section title="Suggested first questions">
-        <Field label="One per line" help="Shown to users before they type. Up to six." error={useIssue("starters")}>
-          {(c) => (
-            <Textarea
-              {...c}
-              value={(candidate.starters ?? []).join("\n")}
-              onChange={(e) =>
-                set({
-                  starters: e.target.value
-                    .split("\n")
-                    .map((s) => s.trimStart())
-                    .filter((s, i, all) => s !== "" || i === all.length - 1)
-                    .slice(0, 6),
-                })
-              }
-              rows={4}
-              dir="auto"
-            />
-          )}
-        </Field>
-      </Section>
-    </>
+      </section>
+    </div>
+  );
+}
+
+function CapabilityRow({ label, help, children }: { label: string; help: string; children?: ReactNode }) {
+  return (
+    <li className="flex items-start gap-4">
+      <Check className="mt-1 size-icon shrink-0 text-tertiary" weight="bold" aria-hidden="true" />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="wk-text text-body text-primary">{label}</span>
+        <span className="wk-text text-small text-tertiary">{help}</span>
+      </span>
+      {children ? <span className="shrink-0">{children}</span> : null}
+    </li>
+  );
+}
+
+/** An on/off switch: a button with the switch role, so it is announced as one. */
+function Switch({
+  label,
+  checked,
+  disabled = false,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (on: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+      className="wk-switch"
+    >
+      <span className="wk-switch-thumb" aria-hidden="true" />
+    </button>
+  );
+}
+
+/** A provider's initial on a quiet tile. Wakeelk ships no third-party logos (ADR-089). */
+function ProviderMark({ provider }: { provider: ModelSummary["provider"] }) {
+  return (
+    <span className="wk-provider-mark" aria-hidden="true" title={PROVIDER_LABELS[provider]}>
+      {PROVIDER_LABELS[provider].charAt(0)}
+    </span>
+  );
+}
+
+/**
+ * The Model field (ADR-088, ADR-089): the chosen model with its provider's mark, and a list of only
+ * the chat models the plan includes. One the platform cannot serve right now is listed but disabled
+ * with the reason. There is never a key to enter.
+ */
+function ModelMenu({
+  id,
+  models,
+  loading,
+  value,
+  onChange,
+}: {
+  id: string;
+  models: readonly ModelSummary[];
+  loading: boolean;
+  value: string;
+  onChange: (id: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const options = planModels(models, value);
+  const current = models.find((m) => m.id === value);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+  // The list opens in the flow of the form, under the field: the inspector scrolls, and a floating
+  // list inside it would be cut off at its edge.
+  return (
+    <div ref={box} className="flex flex-col gap-2">
+      <button
+        id={id}
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={`Model: ${value}`}
+        onClick={() => setOpen((o) => !o)}
+        className="wk-model-trigger"
+      >
+        {current ? <ProviderMark provider={current.provider} /> : null}
+        <span className="min-w-0 flex-1 truncate text-start text-body text-primary">{value}</span>
+        <CaretDown
+          className={`size-icon shrink-0 text-tertiary transition-transform ${open ? "rotate-180" : ""}`}
+          aria-hidden="true"
+        />
+      </button>
+      {open ? (
+        <div className="wk-model-list wk-menu-enter" role="listbox" aria-label="Models in your plan">
+          {loading ? <p className="px-4 py-3 text-small text-tertiary">Loading the models…</p> : null}
+          {!loading && options.length === 0 ? (
+            <p className="px-4 py-3 text-small text-tertiary">No models are available right now. Try again later.</p>
+          ) : null}
+          {options.map(({ model: m, disabled }) => (
+            <button
+              key={m.id}
+              type="button"
+              role="option"
+              aria-selected={m.id === value}
+              disabled={disabled !== undefined && m.id !== value}
+              onClick={() => {
+                setOpen(false);
+                onChange(m.id);
+              }}
+              className="wk-model-option"
+            >
+              <ProviderMark provider={m.provider} />
+              <span className="flex min-w-0 flex-1 flex-col text-start">
+                <span className="truncate text-body text-primary">{m.id}</span>
+                <span className="truncate text-small text-tertiary">
+                  {disabled ? `${PROVIDER_LABELS[m.provider]} · ${disabled}` : PROVIDER_LABELS[m.provider]}
+                </span>
+              </span>
+              {m.id === value ? (
+                <Check className="size-icon shrink-0 text-accent-text" weight="bold" aria-hidden="true" />
+              ) : null}
+            </button>
+          ))}
+          <p className="border-t border-hairline px-4 pt-3 pb-2 text-small text-tertiary">
+            Wakeelk provides every model. Your plan decides which ones you can choose.
+          </p>
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -514,6 +845,7 @@ function ToolFields({
   candidate,
   edit,
   onRename,
+  tab,
 }: {
   workspaceId: string;
   botId: string;
@@ -521,6 +853,7 @@ function ToolFields({
   candidate: AgentSpecInput;
   edit: Edit;
   onRename: (name: string) => void;
+  tab: InspectorTab;
 }) {
   const tool = (candidate.tools ?? [])[index];
   const nameIssue = useIssue(`tools.${index}.name`);
@@ -529,9 +862,22 @@ function ToolFields({
   if (!tool) return null;
   const set = (patch: Partial<ToolSpec>) =>
     edit((c) => ({ ...c, tools: (c.tools ?? []).map((t, i) => (i === index ? ({ ...t, ...patch } as ToolSpec) : t)) }));
+  if (tab === "inputs" && (tool.kind === "http" || tool.kind === "code"))
+    return (
+      <Section>
+        <p className="text-small text-secondary">
+          What the agent passes when it calls the tool. The model fills these in from the conversation.
+        </p>
+        <InputFields
+          index={index}
+          schema={tool.input as Schema | undefined}
+          onChange={(input) => set({ input } as Partial<ToolSpec>)}
+        />
+      </Section>
+    );
   return (
     <>
-      <Section title={TOOL_LABEL[tool.kind]}>
+      <Section>
         <Field
           label="Name"
           help="Lower case, digits and underscores. The model calls the tool by this name."
@@ -608,7 +954,6 @@ function ToolFields({
               />
             )}
           </Field>
-          <InputFields index={index} schema={tool.input as Schema | undefined} onChange={(input) => set({ input })} />
         </Section>
       ) : null}
     </>
@@ -798,11 +1143,6 @@ function HttpFields({
           A secret is read from the agent's secrets when the tool runs; its value never reaches the model or the logs.
         </p>
       </div>
-      <InputFields
-        index={index}
-        schema={tool.input as Schema | undefined}
-        onChange={(input) => set({ input } as Partial<ToolSpec>)}
-      />
     </Section>
   );
 }

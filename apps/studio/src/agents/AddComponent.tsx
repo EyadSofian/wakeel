@@ -1,8 +1,18 @@
-import { ArrowUpRight, BookOpenText, type Icon, MagnifyingGlass, Plus, UsersThree } from "@phosphor-icons/react";
+import {
+  ArrowUpRight,
+  BookOpenText,
+  CaretDown,
+  DotsSixVertical,
+  type Icon,
+  MagnifyingGlass,
+  Plus,
+  UsersThree,
+  Wrench,
+} from "@phosphor-icons/react";
 import { useNavigate } from "@tanstack/react-router";
 import type { AgentSpec } from "@wakeel/contracts";
-import { Button, CATEGORY_CLASSES, type Category, Dialog, SegmentedControl } from "@wakeel/ui";
-import { type CSSProperties, useMemo, useState } from "react";
+import { CATEGORY_CLASSES, type Category, Chip, Kbd } from "@wakeel/ui";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useKnowledgeBases } from "../api/knowledge";
 import { useTableSchemas } from "../api/tables";
 import { TOOL_ICONS } from "./agent-icons";
@@ -11,7 +21,7 @@ import { useAgent } from "./store";
 
 export type AddTab = "all" | "agents" | "tools" | "knowledge";
 
-interface Choice {
+export interface Choice {
   id: string;
   group: Exclude<AddTab, "all">;
   icon: Icon;
@@ -32,37 +42,29 @@ const GROUP_TITLE: Record<Choice["group"], string> = {
   knowledge: "Knowledge",
 };
 
+/** The drag payload's type when a row is dragged onto the canvas (ADR-089). */
+export const PART_DRAG_TYPE = "application/x-wakeelk-part";
+
 /**
- * Add component (ADR-086; owner's mockup, 2026-12-11): a catalogue of every part the agent can
- * have. Search, a tab per kind, and cards that say what each part does and what it needs before it
- * works. Adding selects the new part so its settings open in the drawer.
+ * Every part the agent can have (ADR-086 catalogue, ADR-089 panel): a specialist, the tools, each
+ * knowledge base in the workspace not yet attached, and the pages to create what is missing. Running
+ * a choice adds the part through the store and returns what to select.
  */
-export function AddComponentDialog({
+export function useComponentChoices({
   workspaceId,
   botId,
   spec,
-  open,
-  tab,
-  onTab,
-  onClose,
-  onSelect,
 }: {
   workspaceId: string;
   botId: string;
   spec: AgentSpec;
-  open: boolean;
-  tab: AddTab;
-  onTab: (tab: AddTab) => void;
-  onClose: () => void;
-  onSelect: (s: Selection) => void;
-}) {
+}): Choice[] {
   const navigate = useNavigate();
   const edit = useAgent((s) => s.edit);
   const kbs = useKnowledgeBases(workspaceId, botId);
   const tables = useTableSchemas(workspaceId, botId);
-  const [query, setQuery] = useState("");
 
-  const choices = useMemo<Choice[]>(() => {
+  return useMemo<Choice[]>(() => {
     const usedKbs = new Set(spec.knowledge.map((k) => k.kbId));
     const freeKbs = (kbs.data?.pages.flatMap((p) => p.data) ?? []).filter((kb) => !usedKbs.has(kb.id));
     const addTool = (kind: "http" | "code" | "handoff") => () => {
@@ -181,6 +183,39 @@ export function AddComponentDialog({
       },
     ];
   }, [spec, kbs.data, tables.data, edit, navigate, workspaceId, botId]);
+}
+
+/**
+ * The Components panel (ADR-089): search with a ⌘K hint, a chip per kind, sections that fold, and
+ * one row per part with its tile, one line about it and a drag handle. Click adds the part; a row
+ * dragged onto the canvas adds it too. The ADR-086 "Needs" line is the row's tooltip.
+ */
+export function ComponentsList({
+  choices,
+  tab,
+  onTab: setTab,
+  onSelect,
+}: {
+  choices: Choice[];
+  /** The chip that is on; Build sets it when the inspector asks for a tool. */
+  tab: AddTab;
+  onTab: (tab: AddTab) => void;
+  onSelect: (s: Selection) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
+  const search = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        search.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const q = query.trim().toLowerCase();
   const shown = choices.filter(
@@ -188,102 +223,129 @@ export function AddComponentDialog({
       (tab === "all" || c.group === tab) &&
       (q === "" || c.label.toLowerCase().includes(q) || c.detail.toLowerCase().includes(q)),
   );
-  const groups = (["agents", "tools", "knowledge"] as const).filter((g) => shown.some((c) => c.group === g));
+  const groups = (["agents", "knowledge", "tools"] as const).filter((g) => shown.some((c) => c.group === g));
+  const toggle = (g: string) =>
+    setFolded((f) => {
+      const next = new Set(f);
+      if (next.has(g)) next.delete(g);
+      else next.add(g);
+      return next;
+    });
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(o) => {
-        if (!o) {
-          setQuery("");
-          onClose();
-        }
-      }}
-      size="wide"
-      title="Add component"
-      description="Give the agent a specialist, a tool or knowledge. Each card says what it needs to work."
-      footer={
-        <Button variant="secondary" onClick={onClose}>
-          Close
-        </Button>
-      }
-    >
-      <div className="flex flex-col gap-5">
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex flex-col gap-5 px-6 pb-5">
         <label className="wk-add-search">
           <MagnifyingGlass className="size-icon shrink-0 text-tertiary" aria-hidden="true" />
           <input
+            ref={search}
             aria-label="Search components"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             dir="auto"
-            placeholder="Search"
+            placeholder="Search components…"
             className="min-w-0 flex-1 bg-transparent text-body text-primary outline-none placeholder:text-tertiary"
           />
+          <Kbd>⌘K</Kbd>
         </label>
-        <SegmentedControl<AddTab>
-          label="Kind"
-          value={tab}
-          onChange={onTab}
-          options={[
-            { value: "all", label: "All" },
-            { value: "agents", label: "Agents" },
-            { value: "tools", label: "Tools" },
-            { value: "knowledge", label: "Knowledge" },
-          ]}
-        />
-        <div className="wk-add-list">
-          {groups.length === 0 ? (
-            <p className="px-2 py-6 text-small text-tertiary">Nothing matches “{query}”. Try another word.</p>
-          ) : null}
-          {groups.map((g) => (
-            <section key={g} className="flex flex-col gap-3">
-              <h3 className="px-1 pt-3 text-small font-medium text-tertiary">{GROUP_TITLE[g]}</h3>
-              <div className="wk-add-grid">
-                {shown
-                  .filter((c) => c.group === g)
-                  .map((c, i) => {
-                    const Glyph = c.icon;
-                    return (
-                      <button
-                        key={c.id}
-                        type="button"
-                        className="wk-add-card wk-build-in"
-                        style={{ "--wk-order": Math.min(i, 5) } as CSSProperties}
-                        onClick={() => {
-                          const s = c.run();
-                          setQuery("");
-                          onClose();
-                          if (s) onSelect(s);
-                        }}
-                      >
-                        <span className="flex items-center gap-4">
-                          <span className={`wk-node-tile ${CATEGORY_CLASSES[c.category].tile}`} aria-hidden="true">
-                            <Glyph className="size-icon" weight="duotone" />
-                          </span>
-                          <span dir="auto" className="min-w-0 flex-1 truncate text-body font-semibold text-primary">
-                            {c.label}
-                          </span>
-                          {c.leaves ? (
-                            <ArrowUpRight
-                              className="size-icon shrink-0 text-tertiary"
-                              aria-label="Opens another page"
-                            />
-                          ) : (
-                            <Plus className="wk-add-card-plus size-icon shrink-0" weight="bold" aria-hidden="true" />
-                          )}
-                        </span>
-                        <span className="text-small text-secondary">{c.detail}</span>
-                        <span className="wk-add-needs">
-                          <span className="font-medium text-secondary">Needs</span> {c.needs}
-                        </span>
-                      </button>
-                    );
-                  })}
-              </div>
-            </section>
+        <fieldset className="wk-kind-chips">
+          <legend className="sr-only">Kind</legend>
+          {(
+            [
+              ["all", "All"],
+              ["agents", "Agents"],
+              ["tools", "Tools"],
+              ["knowledge", "Knowledge"],
+            ] as const
+          ).map(([value, label]) => (
+            <Chip key={value} pressed={tab === value} onClick={() => setTab(value)}>
+              {label}
+            </Chip>
           ))}
-        </div>
+        </fieldset>
       </div>
-    </Dialog>
+      <div className="wk-parts-list">
+        {groups.length === 0 ? (
+          <p className="px-6 py-6 text-small text-tertiary">
+            Nothing matches “<bdi dir="auto">{query}</bdi>”. Try another word.
+          </p>
+        ) : null}
+        {groups.map((g) => {
+          const open = !folded.has(g);
+          const GroupIcon = GROUP_ICON[g];
+          return (
+            <section key={g} className="flex flex-col">
+              <h3>
+                <button type="button" className="wk-parts-group" aria-expanded={open} onClick={() => toggle(g)}>
+                  <GroupIcon className="size-icon-lg text-secondary" aria-hidden="true" />
+                  <span className="flex-1 text-start">{GROUP_TITLE[g]}</span>
+                  <CaretDown
+                    className={`size-icon text-tertiary transition-transform ${open ? "rotate-180" : ""}`}
+                    aria-hidden="true"
+                  />
+                </button>
+              </h3>
+              {open ? (
+                <ul className="flex flex-col gap-2 pb-4">
+                  {shown
+                    .filter((c) => c.group === g)
+                    .map((c) => {
+                      const Glyph = c.icon;
+                      return (
+                        <li key={c.id}>
+                          <button
+                            type="button"
+                            className="wk-part-row"
+                            title={`Needs: ${c.needs}`}
+                            draggable={!c.leaves}
+                            onDragStart={(e) => {
+                              e.dataTransfer.setData(PART_DRAG_TYPE, c.id);
+                              e.dataTransfer.effectAllowed = "copy";
+                            }}
+                            onClick={() => {
+                              const s = c.run();
+                              if (s) onSelect(s);
+                            }}
+                          >
+                            <span className={`wk-node-tile ${CATEGORY_CLASSES[c.category].tile}`} aria-hidden="true">
+                              <Glyph className="size-icon-lg" weight="duotone" />
+                            </span>
+                            <span className="flex min-w-0 flex-1 flex-col">
+                              <span dir="auto" className="truncate text-body font-semibold text-primary">
+                                {c.label}
+                              </span>
+                              <span dir="auto" className="line-clamp-2 text-small text-tertiary">
+                                {c.detail}
+                              </span>
+                            </span>
+                            {c.leaves ? (
+                              <ArrowUpRight
+                                className="wk-flip-rtl size-icon shrink-0 text-tertiary"
+                                aria-label="Opens another page"
+                              />
+                            ) : (
+                              <DotsSixVertical
+                                className="wk-part-handle size-icon-lg shrink-0"
+                                weight="bold"
+                                aria-hidden="true"
+                              />
+                            )}
+                          </button>
+                        </li>
+                      );
+                    })}
+                </ul>
+              ) : null}
+            </section>
+          );
+        })}
+      </div>
+    </div>
   );
 }
+
+const GROUP_ICON: Record<Choice["group"], Icon> = {
+  agents: UsersThree,
+  tools: Wrench,
+  knowledge: BookOpenText,
+};
