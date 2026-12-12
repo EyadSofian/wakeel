@@ -13,8 +13,11 @@ export function AppShell({
   botId,
   panel,
   inspector,
+  sidebar = true,
   children,
 }: {
+  /** Off while Build's canvas is full screen (ADR-089). */
+  sidebar?: boolean;
   title: ReactNode;
   actions?: ReactNode;
   /** Kept for callers; the sidebar works out the active page from the route (ADR-080). */
@@ -31,7 +34,9 @@ export function AppShell({
 }) {
   return (
     <div className="flex h-dvh bg-canvas text-primary">
-      <Sidebar {...(workspaceId === undefined ? {} : { workspaceId })} {...(botId === undefined ? {} : { botId })} />
+      {sidebar ? (
+        <Sidebar {...(workspaceId === undefined ? {} : { workspaceId })} {...(botId === undefined ? {} : { botId })} />
+      ) : null}
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar title={title} actions={actions} />
         <div className="flex min-h-0 flex-1">

@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
-import { BOT, json, mockAgents, SHOT_TIME, SHOTS_DIR, SIZES, WS } from "./agents-fixtures";
+import { BOT, json, mockAgents, SHOT_TIME, SHOTS_DIR, SIZES, SPEC, WS } from "./agents-fixtures";
 import type { MockState } from "./mock-api";
 import { THEMES } from "./screens";
 
@@ -89,15 +89,24 @@ const SHOTS: Shot[] = [
       await expect(page.getByText("17 pages read of 42 found")).toBeVisible();
     },
   },
-  { screen: "agent-build", route: `/w/${WS}/b/${BOT}`, states: ["default", "loading", "error", "rtl"] },
+  {
+    screen: "agent-build",
+    route: `/w/${WS}/b/${BOT}`,
+    states: ["default", "loading", "error", "rtl"],
+    // Shoot the loading state once its skeleton is drawn, not the blank page before it.
+    prepare: async (page, state) => {
+      if (state === "loading") await expect(page.getByRole("status", { name: "Loading the agent" })).toBeVisible();
+    },
+  },
   {
     screen: "agent-build-add",
     route: `/w/${WS}/b/${BOT}`,
     states: ["default"],
+    // ADR-089: the canvas strip's + opens the components panel (closed at 1280), on Tools here.
     prepare: async (page) => {
-      await page.getByRole("button", { name: "Add component" }).last().click();
-      await expect(page.getByRole("dialog", { name: "Add component" })).toBeVisible();
+      await page.getByRole("button", { name: "Add component", exact: true }).click();
       await expect(page.getByText("Human handoff")).toBeVisible();
+      await page.getByRole("group", { name: "Kind" }).getByRole("button", { name: "Tools" }).click();
     },
   },
   {
@@ -105,8 +114,12 @@ const SHOTS: Shot[] = [
     route: `/w/${WS}/b/${BOT}`,
     states: ["default"],
     prepare: async (page) => {
+      if ((await page.getByRole("tab", { name: "Architect" }).count()) === 0)
+        await page.getByRole("button", { name: "Add component", exact: true }).click();
+      await page.getByRole("tab", { name: "Architect" }).click();
       await page.getByRole("textbox", { name: "Ask AI for a change" }).fill("أضف متخصصًا للاسترداد واجعل الردود أقصر");
-      await page.getByRole("button", { name: "Send" }).click();
+      // The Architect's Send comes before the test dock's.
+      await page.getByRole("button", { name: "Send" }).first().click();
       await expect(page.getByText("Proposed changes to your agent")).toBeVisible();
       await page.getByRole("button", { name: "Leave out payment_status" }).click();
     },
@@ -117,6 +130,67 @@ const SHOTS: Shot[] = [
     states: ["default", "rtl"],
     prepare: async (page) => {
       await page.getByText("open_ticket", { exact: true }).first().click();
+    },
+  },
+  {
+    // ADR-089: the test dock after one message, with the run's steps in the trace column and the
+    // graph lighting the parts that worked.
+    screen: "agent-build-run",
+    route: `/w/${WS}/b/${BOT}`,
+    states: ["default", "rtl"],
+    prepare: async (page) => {
+      await page.getByRole("textbox", { name: "Message the agent" }).fill("متى يصل طلبي رقم 10482؟");
+      await page.keyboard.press("Enter");
+      await expect(page.getByText("ويصل خلال يومين").first()).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      await expect(
+        page.getByRole("complementary", { name: "Execution trace" }).getByRole("listitem").first(),
+      ).toBeVisible();
+    },
+  },
+  {
+    // ADR-089 empty state: a new agent with no parts yet, on the canvas and in the Tools tab.
+    screen: "agent-build-new",
+    route: `/w/${WS}/b/${BOT}`,
+    states: ["default"],
+    prepare: async (page) => {
+      const bare = { ...SPEC, tools: [], knowledge: [], subagents: [] };
+      await page.route(`**/v1/workspaces/${WS}/bots/${BOT}/agent`, (route) =>
+        route.request().method() === "GET"
+          ? json(route, 200, {
+              botId: BOT,
+              rev: 1,
+              spec: bare,
+              updatedAt: SHOT_TIME.toISOString(),
+              publishedVersionId: null,
+              issues: [],
+            })
+          : route.fallback(),
+      );
+      await page.reload();
+      await page.waitForLoadState("networkidle");
+      await page.getByRole("tab", { name: "Tools" }).click();
+      await expect(page.getByText("No tools yet", { exact: true })).toBeVisible();
+    },
+  },
+  {
+    // ADR-089: the canvas's Tools tab lists the same parts as the graph.
+    screen: "agent-build-tools",
+    route: `/w/${WS}/b/${BOT}`,
+    states: ["default"],
+    prepare: async (page) => {
+      await page.getByRole("tab", { name: "Tools" }).click();
+      await expect(page.getByText("Every tool the agent can call.")).toBeVisible();
+    },
+  },
+  {
+    // ADR-089 / ADR-088: the Model list shows only the plan's models, with their provider's mark.
+    screen: "agent-build-model",
+    route: `/w/${WS}/b/${BOT}`,
+    states: ["default"],
+    prepare: async (page) => {
+      await page.getByRole("button", { name: /^Model:/ }).click();
+      await expect(page.getByRole("listbox", { name: "Models in your plan" })).toBeVisible();
     },
   },
   {

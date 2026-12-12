@@ -5,8 +5,8 @@ import { build, duration, stagger } from "@wakeel/ui/motion";
 import { BOT, mockAgents, WS } from "./agents-fixtures";
 
 /**
- * ADR-086 Build motion (`pnpm studio:motion --screen agent-build`): the agent's cards arriving one
- * after another, and the inspector drawer sliding in from the end edge. Each is checked for its
+ * ADR-086 / ADR-089 Build motion (`pnpm studio:motion --screen agent-build`): the agent's cards
+ * arriving one after another, and the components panel sliding in from the start edge. Each is checked for its
  * timing against motion.ts and recorded as frames at 0, 25, 50, 75 and 100%, at normal and reduced
  * motion. Writes apps/studio/.motion/agent-build/.
  */
@@ -58,15 +58,17 @@ for (const reduced of [false, true]) {
     }
   });
 
-  test(`inspector drawer ${mode}`, async ({ page }) => {
+  // ADR-089: the components panel slides in from the start edge with the drawer timing.
+  test(`components panel ${mode}`, async ({ page }) => {
     test.skip(!run(), "Build review only");
     await page.emulateMedia({ reducedMotion: reduced ? "reduce" : "no-preference" });
     await mockAgents(page, "default");
     await page.goto(`/w/${WS}/b/${BOT}`);
-    await page.getByText("open_ticket", { exact: true }).first().click();
-    const drawer = page.locator(".wk-drawer");
-    await expect(drawer).toBeVisible();
-    const timing = await drawer.evaluate((element) => {
+    await page.getByRole("button", { name: "Close the panel" }).click();
+    await page.getByRole("button", { name: "Add component", exact: true }).click();
+    const panel = page.locator(".wk-start-panel");
+    await expect(panel).toBeVisible();
+    const timing = await panel.evaluate((element) => {
       const animation = element.getAnimations().find((item) => item instanceof CSSAnimation);
       animation?.pause();
       return { duration: Number(animation?.effect?.getTiming().duration ?? 0) };
@@ -74,15 +76,15 @@ for (const reduced of [false, true]) {
     expect(timing.duration).toBe(reduced ? duration.instant * 1000 : build.drawer.visualDuration * 1000);
     mkdirSync(directory, { recursive: true });
     for (const percent of reduced ? [100] : [0, 25, 50, 75, 100]) {
-      await drawer.evaluate(
+      await panel.evaluate(
         (element, time) => {
           for (const animation of element.getAnimations()) animation.currentTime = time;
         },
         (timing.duration * percent) / 100,
       );
-      await page.screenshot({ path: `${directory}/drawer-${mode}-${percent}.png`, animations: "allow" });
+      await page.screenshot({ path: `${directory}/panel-${mode}-${percent}.png`, animations: "allow" });
     }
-    await page.keyboard.press("Escape");
-    await expect(drawer).toHaveCount(0);
+    await page.getByRole("button", { name: "Close the panel" }).click();
+    await expect(panel).toHaveCount(0);
   });
 }

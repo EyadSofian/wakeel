@@ -113,3 +113,21 @@ describe("partsOf", () => {
     expect(partsOf(base, "knowledge").map((p) => p.title)).toEqual(["courses", "faq"]);
   });
 });
+
+describe("rowLayout", () => {
+  test("puts the agent on top and up to three parts in a centred row under it", async () => {
+    const { rowLayout, NODE_STEP } = await import("./build-model");
+    const at = rowLayout(3);
+    expect(at.main).toEqual({ x: 0, y: 0 });
+    expect(at.parts.map((p) => p.x)).toEqual([-NODE_STEP, 0, NODE_STEP]);
+    expect(new Set(at.parts.map((p) => p.y)).size).toBe(1);
+    expect(at.parts[0]?.y).toBeGreaterThan(0);
+  });
+
+  test("starts a second row after three parts", async () => {
+    const { rowLayout } = await import("./build-model");
+    const at = rowLayout(5);
+    expect(new Set(at.parts.map((p) => p.y)).size).toBe(2);
+    expect(at.parts.slice(3).map((p) => p.x)).toEqual(rowLayout(2).parts.map((p) => p.x));
+  });
+});

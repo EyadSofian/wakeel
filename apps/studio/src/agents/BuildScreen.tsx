@@ -1,107 +1,512 @@
-import { Plus } from "@phosphor-icons/react";
-import { Banner, Button } from "@wakeel/ui";
-import { useCallback, useEffect, useState } from "react";
+import {
+  ArrowArcLeft,
+  ArrowArcRight,
+  ArrowsIn,
+  ArrowsOut,
+  BookOpenText,
+  CaretDown,
+  CornersOut,
+  Cursor,
+  GearSix,
+  Graph,
+  HandGrabbing,
+  Plus,
+  Trash,
+  Wrench,
+  X,
+} from "@phosphor-icons/react";
+import { Banner, Button, CATEGORY_CLASSES, EmptyState } from "@wakeel/ui";
+import { ReactFlowProvider, useReactFlow, useViewport } from "@xyflow/react";
+import { type DragEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { AppShell } from "../shell/AppShell";
-import { AddComponentDialog, type AddTab } from "./AddComponent";
+import { Menu, MenuItem } from "../shell/Menu";
+import { type AddTab, ComponentsList, PART_DRAG_TYPE, useComponentChoices } from "./AddComponent";
+import { AgentBreadcrumb } from "./AgentBreadcrumb";
 import { AgentGraph } from "./AgentGraph";
 import { AgentActions, ConflictBanner } from "./AgentLayout";
 import { ArchitectPanel } from "./Architect";
-import { Breadcrumb } from "./Breadcrumb";
-import { Inspector } from "./Inspector";
-import type { Selection } from "./model";
+import { partIcon } from "./agent-icons";
+import { partsOf } from "./build-model";
+import { AgentSettingsForm, Inspector } from "./Inspector";
+import { removeSelection, type Selection, selectionId } from "./model";
 import { useAgent } from "./store";
+import { TestDock } from "./TestDock";
+import { useTestChat } from "./test-chat";
 
 /**
- * Build (ADR-086): two zones. Wakeelk Architect on the start side, where a builder describes a
- * change in plain words, and the agent as a graph in the rest. A part's settings open in a drawer
- * over the graph only once the part is clicked, and close with the drawer's button or Escape.
+ * Build (ADR-089, Eyad's 2026-12-12 reference): the components panel and the Architect on the start
+ * side, the canvas with its tabs, tool strip and minimap, the docked inspector, and the test dock
+ * under them. Every zone reads the one agent store, so an edit anywhere shows everywhere, and the
+ * dock's trace comes from the same run events as the Test page.
  */
+
+type CanvasTab = "builder" | "knowledge" | "tools" | "settings";
+type PanelTab = "components" | "architect";
+
+const ZOOMS = [0.5, 0.75, 1, 1.25] as const;
+/** The graph's own fit: room above the cards, and under them for the minimap. */
+const FIT_PADDING = { top: "32px", bottom: "120px", x: "72px" } as const;
+
+/** A text field has the keyboard: undo there is the field's own. */
+const typing = (t: EventTarget | null) =>
+  t instanceof HTMLElement && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName));
+
 export function BuildScreen({ workspaceId, botId }: { workspaceId: string; botId: string }) {
+  return (
+    <ReactFlowProvider>
+      <Build workspaceId={workspaceId} botId={botId} />
+    </ReactFlowProvider>
+  );
+}
+
+function Build({ workspaceId, botId }: { workspaceId: string; botId: string }) {
   const spec = useAgent((s) => s.spec);
   const selection = useAgent((s) => s.selection);
   const select = useAgent((s) => s.select);
-  const [adding, setAdding] = useState<AddTab | null>(null);
-  const [inspecting, setInspecting] = useState(false);
+  const edit = useAgent((s) => s.edit);
+  const undo = useAgent((s) => s.undo);
+  const redo = useAgent((s) => s.redo);
+  const chat = useTestChat(workspaceId, botId);
+  const choices = useComponentChoices({ workspaceId, botId, spec });
+
+  // ADR-089: at 1280 the canvas needs the room, so the panel starts closed there.
+  const [panel, setPanel] = useState<PanelTab | null>(() =>
+    typeof window !== "undefined" && window.innerWidth < 1440 ? null : "components",
+  );
+  const [addTab, setAddTab] = useState<AddTab>("all");
+  const [tab, setTab] = useState<CanvasTab>("builder");
+  const [pan, setPan] = useState(true);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [dockOpen, setDockOpen] = useState(true);
+  const [dropping, setDropping] = useState(false);
   // Bumped when the Architect applies a change, so the graph plays its build sequence again.
   const [build, setBuild] = useState(0);
+  const dock = useRef<HTMLElement>(null);
+  const flow = useReactFlow();
 
-  const open = useCallback(
+  // Opening or closing a zone resizes the canvas: fit the agent to the new room so no card is left
+  // under the inspector. A pan the person made is kept until then.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refits when a zone opens or closes, not on every render.
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => void flow.fitView({ padding: FIT_PADDING, minZoom: 0.5, maxZoom: 1 }));
+    return () => cancelAnimationFrame(frame);
+  }, [panel === null, dockOpen, fullscreen]);
+
+  const openTest = useCallback(() => {
+    setFullscreen(false);
+    setDockOpen(true);
+    // The dock may have just opened: focus its box once it is drawn.
+    requestAnimationFrame(() => dock.current?.querySelector<HTMLTextAreaElement>("textarea")?.focus());
+  }, []);
+  const remove = useCallback(
     (s: Selection) => {
-      select(s);
-      setInspecting(true);
+      edit((c) => removeSelection(c as never, s));
+      select({ kind: "agent" });
     },
-    [select],
+    [edit, select],
   );
-  const close = useCallback(() => setInspecting(false), []);
+  const openAdd = useCallback((filter: AddTab) => {
+    setAddTab(filter);
+    setPanel("components");
+    setFullscreen(false);
+  }, []);
 
   useEffect(() => {
-    if (!inspecting) return;
     const onKey = (e: KeyboardEvent) => {
-      // A dialog above the drawer handles its own Escape.
-      if (e.key === "Escape" && adding === null) close();
+      if (e.key === "Escape" && fullscreen) setFullscreen(false);
+      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z" || typing(e.target)) return;
+      e.preventDefault();
+      if (e.shiftKey) redo();
+      else undo();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [inspecting, adding, close]);
+  }, [fullscreen, undo, redo]);
+
+  const onDrop = (e: DragEvent) => {
+    setDropping(false);
+    const id = e.dataTransfer.getData(PART_DRAG_TYPE);
+    const choice = choices.find((c) => c.id === id && !c.leaves);
+    if (!choice) return;
+    e.preventDefault();
+    const s = choice.run();
+    if (s) select(s);
+  };
+
+  const startPanel =
+    panel === null || fullscreen ? null : (
+      <aside
+        aria-label={panel === "components" ? "Add component" : "Wakeelk Architect"}
+        className={`wk-start-panel ${panel === "architect" ? "wk-start-panel--wide" : ""}`}
+      >
+        <header className="flex items-center gap-3 ps-6 pe-4 pt-5 pb-4">
+          <div role="tablist" aria-label="Panel" className="wk-panel-switch">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={panel === "components"}
+              onClick={() => setPanel("components")}
+              className="wk-panel-switch-tab"
+            >
+              Add component
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={panel === "architect"}
+              onClick={() => setPanel("architect")}
+              className="wk-panel-switch-tab"
+            >
+              Architect
+            </button>
+          </div>
+          <span className="flex-1" />
+          <button
+            type="button"
+            className="wk-icon-button"
+            aria-label="Close the panel"
+            title="Close"
+            onClick={() => setPanel(null)}
+          >
+            <X className="size-icon-lg" aria-hidden="true" />
+          </button>
+        </header>
+        {panel === "components" ? (
+          <ComponentsList choices={choices} tab={addTab} onTab={setAddTab} onSelect={select} />
+        ) : (
+          <ArchitectPanel workspaceId={workspaceId} botId={botId} onApplied={() => setBuild((n) => n + 1)} />
+        )}
+      </aside>
+    );
 
   return (
     <AppShell
-      title={<Breadcrumb workspaceId={workspaceId} page="Build" />}
+      title={<AgentBreadcrumb workspaceId={workspaceId} />}
       workspaceId={workspaceId}
       botId={botId}
       active="Build"
-      actions={<AgentActions workspaceId={workspaceId} botId={botId} />}
-      panel={<ArchitectPanel workspaceId={workspaceId} botId={botId} onApplied={() => setBuild((n) => n + 1)} />}
+      actions={<AgentActions workspaceId={workspaceId} botId={botId} onTest={openTest} />}
+      panel={startPanel}
+      sidebar={!fullscreen}
     >
-      <div className="flex h-full flex-col">
-        <ConflictBanner />
-        <IssuesBanner onOpen={() => setInspecting(true)} open={inspecting} />
-        <div className="relative min-h-0 flex-1 overflow-hidden">
-          <AgentGraph
-            key={build}
-            spec={spec}
-            {...(inspecting ? { selection } : {})}
-            onSelect={open}
-            minFitZoom={0.6}
-            cascade
-          />
-          <div className="wk-graph-toolbar">
-            <Button
-              variant="secondary"
-              size="compact"
-              icon={<Plus className="size-icon" weight="bold" />}
-              onClick={() => setAdding("all")}
-            >
-              Add component
-            </Button>
-          </div>
-          {inspecting ? (
-            <div className="wk-drawer">
-              <Inspector workspaceId={workspaceId} botId={botId} onClose={close} />
+      <div className="wk-build">
+        <div className="wk-build-top">
+          <div className="wk-build-canvas">
+            <CanvasBar tab={tab} onTab={setTab} fullscreen={fullscreen} onFullscreen={() => setFullscreen((f) => !f)} />
+            <ConflictBanner />
+            <IssuesBanner />
+            <div className="relative min-h-0 flex-1">
+              {tab === "builder" ? (
+                // biome-ignore lint/a11y/noStaticElementInteractions: a drop target for rows dragged from the panel; clicking a row adds it too.
+                <div
+                  className={`h-full ${dropping ? "wk-canvas-drop" : ""}`}
+                  onDragOver={(e) => {
+                    if (!e.dataTransfer.types.includes(PART_DRAG_TYPE)) return;
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = "copy";
+                    setDropping(true);
+                  }}
+                  onDragLeave={() => setDropping(false)}
+                  onDrop={onDrop}
+                >
+                  <AgentGraph
+                    key={build}
+                    spec={spec}
+                    selection={selection}
+                    onSelect={select}
+                    onRemove={remove}
+                    onRun={openTest}
+                    active={chat.active}
+                    used={chat.used}
+                    minFitZoom={0.5}
+                    cascade
+                    minimap
+                    pan={pan}
+                  >
+                    <ToolStrip
+                      pan={pan}
+                      onPan={setPan}
+                      onAdd={() => openAdd("all")}
+                      onRemove={selection.kind === "agent" ? undefined : () => remove(selection)}
+                    />
+                  </AgentGraph>
+                </div>
+              ) : tab === "settings" ? (
+                <div className="h-full overflow-y-auto">
+                  <AgentSettingsForm botId={botId} />
+                </div>
+              ) : (
+                <PartsList kind={tab} onAdd={() => openAdd(tab)} />
+              )}
             </div>
-          ) : null}
+          </div>
+          {fullscreen ? null : <Inspector workspaceId={workspaceId} botId={botId} onAddTool={() => openAdd("tools")} />}
         </div>
+        {fullscreen ? null : (
+          <TestDock ref={dock} chat={chat} open={dockOpen} onToggle={() => setDockOpen((o) => !o)} />
+        )}
       </div>
-      <AddComponentDialog
-        workspaceId={workspaceId}
-        botId={botId}
-        spec={spec}
-        open={adding !== null}
-        tab={adding ?? "all"}
-        onTab={setAdding}
-        onClose={() => setAdding(null)}
-        onSelect={open}
-      />
     </AppShell>
   );
 }
 
-/** With the drawer closed the highlighted field is out of sight, so the banner opens it. */
-function IssuesBanner({ open, onOpen }: { open: boolean; onOpen: () => void }) {
+/** The canvas's own bar (ADR-089): its tabs, then undo, redo, fit, zoom and fullscreen. */
+function CanvasBar({
+  tab,
+  onTab,
+  fullscreen,
+  onFullscreen,
+}: {
+  tab: CanvasTab;
+  onTab: (t: CanvasTab) => void;
+  fullscreen: boolean;
+  onFullscreen: () => void;
+}) {
+  const canUndo = useAgent((s) => s.canUndo);
+  const canRedo = useAgent((s) => s.canRedo);
+  const undo = useAgent((s) => s.undo);
+  const redo = useAgent((s) => s.redo);
+  const flow = useReactFlow();
+  const { zoom } = useViewport();
+  const onCanvas = tab === "builder";
+  const tabs: { id: CanvasTab; label: string; icon: ReactNode }[] = [
+    { id: "builder", label: "Builder", icon: <Graph className="size-icon" aria-hidden="true" /> },
+    { id: "knowledge", label: "Knowledge", icon: <BookOpenText className="size-icon" aria-hidden="true" /> },
+    { id: "tools", label: "Tools", icon: <Wrench className="size-icon" aria-hidden="true" /> },
+    { id: "settings", label: "Settings", icon: <GearSix className="size-icon" aria-hidden="true" /> },
+  ];
+  return (
+    <div className="wk-canvas-bar">
+      <div role="tablist" aria-label="Canvas view" className="wk-canvas-tabs">
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.id}
+            aria-label={t.label}
+            onClick={() => onTab(t.id)}
+            className="wk-canvas-tab"
+          >
+            {t.icon}
+            <span className="wk-canvas-tab-label">{t.label}</span>
+          </button>
+        ))}
+      </div>
+      <fieldset className="wk-canvas-group">
+        <legend className="sr-only">History</legend>
+        <button
+          type="button"
+          className="wk-icon-button"
+          aria-label="Undo"
+          title="Undo (⌘Z)"
+          disabled={!canUndo}
+          onClick={undo}
+        >
+          <ArrowArcLeft className="wk-flip-rtl size-icon" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          className="wk-icon-button"
+          aria-label="Redo"
+          title="Redo (⌘⇧Z)"
+          disabled={!canRedo}
+          onClick={redo}
+        >
+          <ArrowArcRight className="wk-flip-rtl size-icon" aria-hidden="true" />
+        </button>
+      </fieldset>
+      <button
+        type="button"
+        className="wk-icon-button wk-canvas-boxed"
+        aria-label={fullscreen ? "Leave full screen" : "Full screen"}
+        title={fullscreen ? "Leave full screen (Esc)" : "Full screen"}
+        aria-pressed={fullscreen}
+        onClick={onFullscreen}
+      >
+        {fullscreen ? (
+          <ArrowsIn className="size-icon" aria-hidden="true" />
+        ) : (
+          <ArrowsOut className="size-icon" aria-hidden="true" />
+        )}
+      </button>
+      <Menu
+        label="Zoom"
+        align="end"
+        triggerClassName="wk-zoom-trigger"
+        trigger={
+          <>
+            <span className="tabular-nums">{onCanvas ? `${Math.round(zoom * 100)}%` : "—"}</span>
+            <CaretDown className="size-icon text-tertiary" aria-hidden="true" />
+          </>
+        }
+      >
+        {(close) => (
+          <>
+            {ZOOMS.map((z) => (
+              <MenuItem
+                key={z}
+                onSelect={() => {
+                  close();
+                  if (onCanvas) void flow.zoomTo(z);
+                }}
+              >
+                {Math.round(z * 100)}%
+              </MenuItem>
+            ))}
+            <MenuItem
+              icon={<CornersOut />}
+              onSelect={() => {
+                close();
+                if (onCanvas) void flow.fitView({ padding: FIT_PADDING });
+              }}
+            >
+              Fit to screen
+            </MenuItem>
+          </>
+        )}
+      </Menu>
+    </div>
+  );
+}
+
+/** The vertical tools on the canvas's start side (ADR-089): select, pan, fit, add and remove. */
+function ToolStrip({
+  pan,
+  onPan,
+  onAdd,
+  onRemove,
+}: {
+  pan: boolean;
+  onPan: (pan: boolean) => void;
+  onAdd: () => void;
+  onRemove: (() => void) | undefined;
+}) {
+  const flow = useReactFlow();
+  return (
+    <div className="wk-tool-strip" role="toolbar" aria-label="Canvas tools" aria-orientation="vertical">
+      <button
+        type="button"
+        className="wk-strip-button"
+        aria-pressed={!pan}
+        aria-label="Select"
+        title="Select"
+        onClick={() => onPan(false)}
+      >
+        <Cursor className="size-icon-lg" aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        className="wk-strip-button"
+        aria-pressed={pan}
+        aria-label="Pan"
+        title="Pan: drag the canvas"
+        onClick={() => onPan(true)}
+      >
+        <HandGrabbing className="size-icon-lg" aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        className="wk-strip-button"
+        aria-label="Fit to screen"
+        title="Fit to screen"
+        onClick={() => void flow.fitView({ padding: FIT_PADDING })}
+      >
+        <CornersOut className="size-icon-lg" aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        className="wk-strip-button"
+        aria-label="Add component"
+        title="Add component"
+        onClick={onAdd}
+      >
+        <Plus className="size-icon-lg" aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        className="wk-strip-button"
+        aria-label="Remove the selected part"
+        title={onRemove ? "Remove the selected part" : "Select a part to remove it"}
+        disabled={!onRemove}
+        onClick={onRemove}
+      >
+        <Trash className="size-icon-lg" aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
+/** The canvas's Knowledge and Tools tabs: the same parts as a list, each opening the inspector. */
+function PartsList({ kind, onAdd }: { kind: "knowledge" | "tools"; onAdd: () => void }) {
+  const spec = useAgent((s) => s.spec);
+  const selection = useAgent((s) => s.selection);
+  const select = useAgent((s) => s.select);
+  const parts = partsOf(spec, kind);
+  const noun = kind === "tools" ? "tool" : "knowledge base";
+  return (
+    <div className="h-full overflow-y-auto">
+      <div className="mx-auto flex w-full max-w-chat-column flex-col gap-5 px-7 py-7">
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-col">
+            <h2 className="text-title font-semibold text-primary">{kind === "tools" ? "Tools" : "Knowledge"}</h2>
+            <p className="text-small text-secondary">
+              {kind === "tools"
+                ? "Every tool the agent can call. Nothing else is available to it."
+                : "The documents the agent searches before it answers."}
+            </p>
+          </div>
+          <Button icon={<Plus className="size-icon" weight="bold" />} onClick={onAdd}>
+            {kind === "tools" ? "Add tool" : "Add knowledge"}
+          </Button>
+        </div>
+        {parts.length === 0 ? (
+          <EmptyState
+            title={kind === "tools" ? "No tools yet" : "No knowledge yet"}
+            detail={`Add a ${noun} from the components panel, or ask the Architect.`}
+          />
+        ) : (
+          <ul className="wk-parts-table">
+            {parts.map((p) => {
+              const Glyph = partIcon(p.selection, spec);
+              const on = selectionId(selection) === p.id;
+              return (
+                <li key={p.id}>
+                  <button
+                    type="button"
+                    className="wk-parts-table-row"
+                    aria-current={on ? "true" : undefined}
+                    onClick={() => select(p.selection)}
+                  >
+                    <span className={`wk-node-tile ${CATEGORY_CLASSES[p.category].tile}`} aria-hidden="true">
+                      <Glyph className="size-icon-lg" weight="duotone" />
+                    </span>
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span dir="auto" className="truncate text-body font-semibold text-primary">
+                        {p.title}
+                      </span>
+                      <span dir="auto" className="truncate text-small text-tertiary">
+                        {p.detail}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-small text-secondary">{p.kindLabel}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Problems that keep the draft from saving; the field itself is highlighted in the inspector. */
+function IssuesBanner() {
   const issues = useAgent((s) => s.issues);
   if (issues.length === 0) return null;
   return (
-    <div className="px-6 pt-6">
+    <div className="px-6 pt-5">
       <Banner
         tone="warning"
         title={
@@ -110,14 +515,7 @@ function IssuesBanner({ open, onOpen }: { open: boolean; onOpen: () => void }) {
             : `${issues.length} fields need attention before the draft saves`
         }
       >
-        <span className="flex items-center justify-between gap-6">
-          <span dir="auto">{issues[0]?.message}</span>
-          {open ? null : (
-            <Button size="compact" onClick={onOpen}>
-              Show the field
-            </Button>
-          )}
-        </span>
+        <span dir="auto">{issues[0]?.message}</span>
       </Banner>
     </div>
   );

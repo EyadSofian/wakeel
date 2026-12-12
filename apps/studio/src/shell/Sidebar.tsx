@@ -1,26 +1,25 @@
 import {
   BookOpenText,
-  Buildings,
+  CaretDoubleLeft,
+  CaretDoubleRight,
   CaretUpDown,
+  ChatsCircle,
   Check,
   GearSix,
-  Graph,
   type Icon,
   Moon,
-  Play,
   PlugsConnected,
   Plus,
-  Pulse,
   Robot,
   SignOut as SignOutIcon,
+  SquaresFour,
   Sun,
   Table,
+  UsersThree,
 } from "@phosphor-icons/react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { BRAND } from "@wakeel/config/brand";
 import { useSyncExternalStore } from "react";
-import { useAgents } from "../agents/api";
-import { AgentAvatar } from "../agents/appearance";
 import { ApiError } from "../api/client";
 import { useSession, useSignOut, useWorkspace, useWorkspaces } from "../api/queries";
 import { useAgencies } from "../routes/agency/AgencyScreen";
@@ -28,20 +27,21 @@ import { Menu, MenuItem } from "./Menu";
 import { markSignOut } from "./sign-out-intent";
 
 /**
- * ADR-086: one labelled sidebar on every screen, expanded unless the person collapses it. The
- * workspace at the top, then Agents, the open agent's pages in two groups (set it up, then take it
- * live), the workspace's own pages, and the signed-in person at the bottom.
+ * ADR-089: the app sidebar of the 2026-12-12 reference. The workspace and its plan at the top, then
+ * the pages that exist: Agents always; the open agent's Knowledge, Tables, Integrations and
+ * Conversations while one is open; then Team, Workspaces (with agencies) and Settings; the person
+ * and their role at the bottom. A row with no screen behind it (Overview, Analytics, Billing) is
+ * left out rather than linked to nothing.
  */
 
 type To =
   | "/w/$workspaceId"
-  | "/w/$workspaceId/b/$botId"
-  | "/w/$workspaceId/b/$botId/test"
   | "/w/$workspaceId/b/$botId/runs"
   | "/w/$workspaceId/b/$botId/knowledge"
   | "/w/$workspaceId/b/$botId/tables"
   | "/w/$workspaceId/b/$botId/connections"
   | "/w/$workspaceId/agency"
+  | "/w/$workspaceId/settings/members"
   | "/w/$workspaceId/settings/general";
 
 interface Item {
@@ -50,29 +50,18 @@ interface Item {
   to: To;
 }
 
-/** The open agent's pages, in the order someone builds it (ADR-086). */
-const AGENT_GROUPS: { label: string; items: Item[] }[] = [
-  {
-    label: "Set up",
-    items: [
-      { label: "Build", icon: Graph, to: "/w/$workspaceId/b/$botId" },
-      { label: "Knowledge", icon: BookOpenText, to: "/w/$workspaceId/b/$botId/knowledge" },
-      { label: "Tables", icon: Table, to: "/w/$workspaceId/b/$botId/tables" },
-    ],
-  },
-  {
-    label: "Go live",
-    items: [
-      { label: "Test", icon: Play, to: "/w/$workspaceId/b/$botId/test" },
-      { label: "Connections", icon: PlugsConnected, to: "/w/$workspaceId/b/$botId/connections" },
-      { label: "Runs", icon: Pulse, to: "/w/$workspaceId/b/$botId/runs" },
-    ],
-  },
+/** The open agent's pages, under Agents (ADR-089). */
+const AGENT_ITEMS: Item[] = [
+  { label: "Knowledge", icon: BookOpenText, to: "/w/$workspaceId/b/$botId/knowledge" },
+  { label: "Tables", icon: Table, to: "/w/$workspaceId/b/$botId/tables" },
+  { label: "Integrations", icon: PlugsConnected, to: "/w/$workspaceId/b/$botId/connections" },
+  { label: "Conversations", icon: ChatsCircle, to: "/w/$workspaceId/b/$botId/runs" },
 ];
 
-/** Members, Models and API keys are tabs of Settings (ADR-086), so the sidebar stays short. */
+/** After the divider: who works here, the agency's workspaces, and the rest of the settings. */
 const WORKSPACE: Item[] = [
-  { label: "Agency", icon: Buildings, to: "/w/$workspaceId/agency" },
+  { label: "Team", icon: UsersThree, to: "/w/$workspaceId/settings/members" },
+  { label: "Workspaces", icon: SquaresFour, to: "/w/$workspaceId/agency" },
   { label: "Settings", icon: GearSix, to: "/w/$workspaceId/settings/general" },
 ];
 
@@ -185,9 +174,7 @@ function WorkspaceMenu({ workspaceId, collapsed }: { workspaceId: string; collap
                 <span className="truncate text-body font-semibold text-primary">
                   <bdi dir="auto">{name || " "}</bdi>
                 </span>
-                <span className="truncate text-small capitalize text-tertiary">
-                  {workspace.data?.role ?? workspace.data?.plan ?? ""}
-                </span>
+                <span className="truncate text-small text-tertiary">{planLabel(workspace.data?.plan)}</span>
               </span>
               <CaretUpDown className="size-icon shrink-0 text-tertiary" aria-hidden="true" />
             </>
@@ -225,6 +212,18 @@ function WorkspaceMenu({ workspaceId, collapsed }: { workspaceId: string; collap
   );
 }
 
+/** "Business plan", from the workspace's plan id (ADR-085). */
+export function planLabel(plan: string | null | undefined): string {
+  if (!plan) return "";
+  return `${plan.charAt(0).toUpperCase()}${plan.slice(1)} plan`;
+}
+
+/** "Owner", from the person's role in the workspace. */
+export function roleLabel(role: string | null | undefined): string {
+  if (!role) return "";
+  return `${role.charAt(0).toUpperCase()}${role.slice(1)}`;
+}
+
 function useTheme(): [string, () => void] {
   const theme = useSyncExternalStore(
     (notify) => {
@@ -248,8 +247,9 @@ function useTheme(): [string, () => void] {
   return [theme, toggle];
 }
 
-function UserMenu({ collapsed }: { collapsed: boolean }) {
+function UserMenu({ workspaceId, collapsed }: { workspaceId: string; collapsed: boolean }) {
   const session = useSession();
+  const workspace = useWorkspace(workspaceId);
   const signOut = useSignOut();
   const navigate = useNavigate();
   const [theme, toggleTheme] = useTheme();
@@ -269,7 +269,9 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
               <span className="truncate text-body font-medium text-primary">
                 <bdi dir="auto">{user?.name ?? ""}</bdi>
               </span>
-              <span className="truncate text-small text-tertiary">{user?.email ?? ""}</span>
+              <span className="truncate text-small text-tertiary" title={user?.email ?? ""}>
+                {roleLabel(workspace.data?.role) || user?.email || ""}
+              </span>
             </span>
           )}
         </>
@@ -305,15 +307,24 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
 }
 
 export function Sidebar({ workspaceId, botId }: { workspaceId?: string; botId?: string }) {
-  const [collapsed] = useSidebarCollapsed();
+  const [collapsed, toggle] = useSidebarCollapsed();
   const path = useLocation({ select: (l) => l.pathname });
-  const inSettings = path.includes("/settings/");
-  const agents = useAgents(workspaceId ?? "", workspaceId !== undefined && botId !== undefined);
-  const agent = agents.data?.find((a) => a.botId === botId);
-  const agentName = agent?.name;
-  // An api without agencies (before migration 0028) answers 404: the Agency page is left out.
+  const inSettings = path.includes("/settings/") && !path.includes("/settings/members");
+  // Build and Test belong to Agents: the open agent's other pages have rows of their own.
+  const inAgent = botId !== undefined && /\/b\/[^/]+(\/test)?\/?$/.test(path);
+  // An api without agencies (before migration 0028) answers 404: Workspaces is left out.
   const agencies = useAgencies();
   const agencyMissing = agencies.error instanceof ApiError && agencies.error.problem.status === 404;
+  const row = (item: Item, extra: { exact?: boolean; section?: boolean } = {}) => (
+    <NavItem
+      key={item.label}
+      item={item}
+      workspaceId={workspaceId ?? ""}
+      botId={botId}
+      collapsed={collapsed}
+      {...extra}
+    />
+  );
   return (
     <aside
       className={`wk-sidebar ${collapsed ? "wk-sidebar--collapsed w-sidebar-collapsed" : "w-sidebar"}`}
@@ -321,7 +332,20 @@ export function Sidebar({ workspaceId, botId }: { workspaceId?: string; botId?: 
     >
       <div className="wk-side__brand">
         <img src={BRAND.logo.mark} alt="" className="size-tile-sm object-contain" />
-        {collapsed ? null : <span className="text-title font-semibold text-primary">{BRAND.name}</span>}
+        {collapsed ? null : <span className="flex-1 text-title font-semibold text-primary">{BRAND.name}</span>}
+        <button
+          type="button"
+          onClick={toggle}
+          aria-label={collapsed ? "Expand the sidebar" : "Collapse the sidebar"}
+          title={collapsed ? "Expand the sidebar" : "Collapse the sidebar"}
+          className={`wk-side__collapse ${collapsed ? "wk-side__collapse--floating" : ""}`}
+        >
+          {collapsed ? (
+            <CaretDoubleRight className="wk-flip-rtl size-icon" aria-hidden="true" />
+          ) : (
+            <CaretDoubleLeft className="wk-flip-rtl size-icon" aria-hidden="true" />
+          )}
+        </button>
       </div>
       {workspaceId ? (
         <>
@@ -329,77 +353,15 @@ export function Sidebar({ workspaceId, botId }: { workspaceId?: string; botId?: 
             <WorkspaceMenu workspaceId={workspaceId} collapsed={collapsed} />
           </div>
           <nav className="wk-side__nav" aria-label="Pages">
-            <NavItem
-              item={{ label: "Agents", icon: Robot, to: "/w/$workspaceId" }}
-              workspaceId={workspaceId}
-              botId={botId}
-              collapsed={collapsed}
-              exact
-            />
-            {botId ? (
-              <div className="wk-side__group">
-                <div
-                  className={`wk-side-card wk-side-card--static ${collapsed ? "wk-side-card--icon" : ""}`}
-                  title={agentName}
-                >
-                  <AgentAvatar
-                    appearance={agent?.appearance}
-                    botId={botId}
-                    className="wk-sidebar-agent-tile"
-                    iconClassName="size-icon"
-                  />
-                  {collapsed ? (
-                    <span className="sr-only">{agentName || "Agent"}</span>
-                  ) : (
-                    <span className="flex min-w-0 flex-col">
-                      <span className="truncate text-body font-semibold text-primary">
-                        <bdi dir="auto">{agentName || "Agent"}</bdi>
-                      </span>
-                      <span className="text-small text-tertiary">{agent?.publishedVersionId ? "Live" : "Draft"}</span>
-                    </span>
-                  )}
-                </div>
-                {AGENT_GROUPS.map((group) => (
-                  <div key={group.label} className="wk-side__subgroup">
-                    {collapsed ? (
-                      <span className="wk-side__rule" aria-hidden="true" />
-                    ) : (
-                      <p className="wk-side__label">{group.label}</p>
-                    )}
-                    {group.items.map((item) => (
-                      <NavItem
-                        key={item.label}
-                        item={item}
-                        workspaceId={workspaceId}
-                        botId={botId}
-                        collapsed={collapsed}
-                        exact={item.label === "Build"}
-                      />
-                    ))}
-                  </div>
-                ))}
-              </div>
-            ) : null}
-            <div className="wk-side__group">
-              {collapsed ? (
-                <span className="wk-side__rule" aria-hidden="true" />
-              ) : (
-                <p className="wk-side__label">Workspace</p>
-              )}
-              {WORKSPACE.filter((item) => item.label !== "Agency" || !agencyMissing).map((item) => (
-                <NavItem
-                  key={item.label}
-                  item={item}
-                  workspaceId={workspaceId}
-                  botId={botId}
-                  collapsed={collapsed}
-                  section={item.label === "Settings" && inSettings}
-                />
-              ))}
-            </div>
+            {row({ label: "Agents", icon: Robot, to: "/w/$workspaceId" }, { exact: true, section: inAgent })}
+            {botId ? AGENT_ITEMS.map((item) => row(item)) : null}
+            <span className="wk-side__rule" aria-hidden="true" />
+            {WORKSPACE.filter((item) => item.label !== "Workspaces" || !agencyMissing).map((item) =>
+              row(item, { section: item.label === "Settings" && inSettings }),
+            )}
           </nav>
           <div className="wk-side__foot">
-            <UserMenu collapsed={collapsed} />
+            <UserMenu workspaceId={workspaceId} collapsed={collapsed} />
           </div>
         </>
       ) : null}

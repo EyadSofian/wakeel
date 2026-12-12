@@ -59,3 +59,24 @@ export function partsOf(spec: AgentSpec, kind: "tools" | "knowledge"): GraphNode
   const prefix = kind === "tools" ? "tool:" : "knowledge:";
   return specToGraph(spec).nodes.filter((n) => n.id.startsWith(prefix));
 }
+
+/** The compact card's width plus the gap between cards, and the drop from one row to the next (ADR-089). */
+export const NODE_STEP = 248;
+const ROW_DROP = 124;
+const PER_ROW = 3;
+
+/**
+ * Where the cards go on Build's canvas (ADR-089): the main agent on top, its parts in centred rows
+ * of up to three under it, so the trunk lines stay short and orthogonal. Positions are card centres
+ * on x and tops on y.
+ */
+export function rowLayout(parts: number): { main: { x: number; y: number }; parts: { x: number; y: number }[] } {
+  const out: { x: number; y: number }[] = [];
+  for (let i = 0; i < parts; i++) {
+    const row = Math.floor(i / PER_ROW);
+    const inRow = Math.min(PER_ROW, parts - row * PER_ROW);
+    const col = i % PER_ROW;
+    out.push({ x: (col - (inRow - 1) / 2) * NODE_STEP, y: ROW_DROP * (row + 1) });
+  }
+  return { main: { x: 0, y: 0 }, parts: out };
+}

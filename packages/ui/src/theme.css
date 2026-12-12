@@ -135,6 +135,8 @@
   --spacing-activity: var(--size-activity);
   --spacing-resource-panel: var(--size-resource-panel);
   --spacing-node: var(--size-node);
+  --spacing-node-compact: var(--size-node-compact);
+  --spacing-dock: var(--size-dock);
   --spacing-inspector: var(--size-inspector);
   --spacing-inspector-min: var(--size-inspector-min);
   --spacing-inspector-max: var(--size-inspector-max);

@@ -1445,3 +1445,707 @@ button.wk-side-card:hover {
   ) {
   text-align: right;
 }
+
+/*
+ * ADR-089 — Build after Eyad's 2026-12-12 reference. Solid surfaces and hairlines; the accent marks
+ * the selected thing and the one primary action. Only things that float (menus, the minimap, the
+ * tool strip) carry a shadow.
+ */
+[dir="rtl"] .wk-flip-rtl {
+  scale: -1 1;
+}
+.wk-side__collapse {
+  display: grid;
+  width: var(--size-control-sm);
+  height: var(--size-control-sm);
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  color: var(--text-tertiary);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+.wk-side__collapse:hover {
+  background: var(--bg-muted);
+  color: var(--text-primary);
+}
+.wk-sidebar--collapsed .wk-side__brand img {
+  display: none;
+}
+.wk-side__nav > .wk-side__rule {
+  margin: var(--space-5) var(--space-4);
+}
+.wk-icon-button {
+  display: grid;
+  width: var(--size-control-sm);
+  height: var(--size-control-sm);
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+.wk-icon-button:hover:not(:disabled) {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+.wk-icon-button:disabled {
+  color: var(--text-tertiary);
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* The screen: canvas and inspector on top, the test dock under both. */
+.wk-build {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  flex-direction: column;
+  background: var(--bg-canvas);
+}
+.wk-build-top {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+}
+.wk-build-canvas {
+  container-type: inline-size;
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+/* The start panel: Add component or the Architect. */
+.wk-start-panel {
+  display: flex;
+  width: var(--size-resource-panel);
+  flex-shrink: 0;
+  flex-direction: column;
+  border-inline-end: var(--size-hairline) solid var(--border-hairline);
+  background: var(--bg-surface);
+  animation: wk-panel-in var(--motion-drawer) var(--ease-out) both;
+}
+/* It slides in from the start edge; with reduced motion the distance is 0 and only opacity changes. */
+.wk-start-panel {
+  --wk-panel-from: calc(var(--motion-rise-card) * -1);
+}
+[dir="rtl"] .wk-start-panel {
+  --wk-panel-from: var(--motion-rise-card);
+}
+@keyframes wk-panel-in {
+  from {
+    opacity: 0;
+    translate: var(--wk-panel-from) 0;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+/* The Architect's proposals need the inspector's width to read. */
+.wk-start-panel--wide {
+  width: var(--size-inspector);
+}
+.wk-start-panel .wk-architect-panel {
+  width: auto;
+  min-height: 0;
+  flex: 1;
+  border: none;
+}
+.wk-start-panel .wk-architect-head {
+  display: none;
+}
+.wk-panel-switch {
+  display: flex;
+  min-width: 0;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+}
+.wk-panel-switch-tab {
+  display: inline-flex;
+  height: var(--size-control-sm);
+  align-items: center;
+  gap: var(--space-3);
+  padding-inline: var(--space-4);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-size: var(--font-size-small);
+  font-weight: var(--type-weight-medium);
+  white-space: nowrap;
+}
+.wk-panel-switch-tab {
+  border: var(--size-hairline) solid transparent;
+}
+.wk-panel-switch-tab[aria-selected="true"] {
+  border-color: var(--border-hairline);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+.wk-start-panel .wk-add-search {
+  height: var(--size-control-lg);
+}
+.wk-parts-list {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: 0 var(--space-5) var(--space-6);
+}
+.wk-parts-group {
+  display: flex;
+  width: 100%;
+  height: var(--size-control-lg);
+  align-items: center;
+  gap: var(--space-4);
+  padding-inline: var(--space-3);
+  color: var(--text-primary);
+  font-size: var(--font-size-title);
+  font-weight: var(--type-weight-semibold);
+}
+.wk-part-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  text-align: start;
+  cursor: pointer;
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
+}
+.wk-part-row:hover,
+.wk-part-row:focus-visible {
+  border-color: var(--border-strong);
+  background: var(--bg-subtle);
+}
+.wk-part-row[draggable="true"]:active {
+  cursor: grabbing;
+}
+.wk-part-handle {
+  color: var(--text-tertiary);
+  cursor: grab;
+}
+
+/* The canvas bar: tabs, then history, full screen and zoom. */
+.wk-canvas-bar {
+  display: flex;
+  height: calc(var(--size-control-lg) + var(--space-6));
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-3);
+  padding-inline: var(--space-5);
+  border-bottom: var(--size-hairline) solid var(--border-hairline);
+  background: var(--bg-surface);
+}
+.wk-canvas-tabs {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-1);
+  overflow: hidden;
+}
+.wk-canvas-tab {
+  display: inline-flex;
+  height: var(--size-control);
+  align-items: center;
+  gap: var(--space-2);
+  padding-inline: var(--space-4);
+  white-space: nowrap;
+  border: var(--size-hairline) solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-size: var(--font-size-body);
+  font-weight: var(--type-weight-medium);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+.wk-canvas-tab:hover {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+.wk-canvas-tab[aria-selected="true"] {
+  border-color: var(--accent-border);
+  background: var(--accent-subtle);
+  color: var(--accent-text);
+}
+.wk-canvas-group,
+.wk-canvas-boxed {
+  display: flex;
+  margin: 0;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+}
+.wk-canvas-boxed {
+  width: var(--size-control);
+  height: var(--size-control);
+  justify-content: center;
+}
+.wk-zoom-trigger {
+  display: inline-flex;
+  height: var(--size-control);
+  align-items: center;
+  gap: var(--space-3);
+  padding-inline: var(--space-4);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-size: var(--font-size-small);
+  font-weight: var(--type-weight-medium);
+}
+.wk-zoom-trigger:hover {
+  border-color: var(--border-strong);
+}
+
+/* The vertical tool strip on the canvas: it floats, so it has the pop shadow. */
+.wk-tool-strip {
+  position: absolute;
+  z-index: 5;
+  inset-block-start: var(--space-6);
+  inset-inline-start: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-pop);
+}
+.wk-strip-button {
+  display: grid;
+  width: var(--size-control);
+  height: var(--size-control);
+  place-items: center;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+.wk-strip-button:hover:not(:disabled) {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+.wk-strip-button[aria-pressed="true"] {
+  background: var(--accent-subtle);
+  color: var(--accent-text);
+}
+.wk-strip-button:disabled {
+  color: var(--text-tertiary);
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.wk-canvas-drop {
+  outline: var(--size-focus-ring) dashed var(--accent-border);
+  outline-offset: calc(var(--size-focus-ring) * -4);
+}
+
+/* Compact cards (ADR-089): tile, title and kind, then the card's own actions. */
+.wk-node--compact {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-5) var(--space-4) var(--space-5) var(--space-5);
+  border-radius: var(--radius-lg);
+}
+.wk-node--lead {
+  /* The agent's own name gets more room than a part's; the accent ring is selection's only. */
+  width: calc(var(--size-node-compact) + var(--space-11));
+  border-color: var(--border-strong);
+}
+.wk-node-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+}
+/* A part's ⋯ shows on hover, focus or selection, over the end of its card, so its name has the room. */
+.wk-node-actions--hover {
+  position: absolute;
+  inset-inline-end: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+.wk-node:hover .wk-node-actions--hover,
+.wk-node:focus-within .wk-node-actions--hover,
+.wk-node-selected .wk-node-actions--hover {
+  opacity: 1;
+}
+.wk-node-tile--lg,
+.wk-node--compact .wk-node-tile {
+  width: var(--size-tile-lg);
+  height: var(--size-tile-lg);
+  border-radius: var(--radius-md);
+}
+.wk-node-action {
+  display: grid;
+  width: var(--size-control-sm);
+  height: var(--size-control-sm);
+  place-items: center;
+  border-radius: var(--radius-sm);
+  color: var(--text-tertiary);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+.wk-node-action:hover {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+/* Lines stay neutral; the accent marks only the parts a run used (selection and status, §2.1). */
+.wk-canvas .react-flow__edge.wk-agent-edge .react-flow__edge-path {
+  stroke: var(--border-strong);
+  stroke-width: 1.5;
+}
+.wk-canvas .react-flow__handle.wk-agent-handle {
+  width: var(--size-status-dot);
+  min-width: 0;
+  height: var(--size-status-dot);
+  min-height: 0;
+  border: none;
+  background: var(--text-tertiary);
+  opacity: 1;
+}
+.wk-minimap.react-flow__minimap {
+  --xy-minimap-background-color: var(--bg-surface);
+  overflow: hidden;
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-pop);
+}
+.wk-minimap.react-flow__minimap svg {
+  width: var(--size-minimap-w);
+  height: var(--size-minimap-h);
+}
+[dir="rtl"] .wk-minimap.react-flow__minimap {
+  right: auto;
+  left: 0;
+}
+
+/* The docked inspector. */
+.wk-inspector {
+  display: flex;
+  /* Docked beside the canvas, the inspector takes its narrow width (ADR-089). */
+  width: var(--size-inspector-min);
+  flex-shrink: 0;
+  flex-direction: column;
+  border-inline-start: var(--size-hairline) solid var(--border-hairline);
+  background: var(--bg-surface);
+}
+.wk-inspector-tabs {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--space-6);
+  padding-inline: var(--space-7);
+  border-bottom: var(--size-hairline) solid var(--border-hairline);
+}
+.wk-switch {
+  position: relative;
+  display: inline-flex;
+  width: calc(var(--size-control-sm) + var(--space-4));
+  height: var(--space-7);
+  flex-shrink: 0;
+  align-items: center;
+  padding: var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--border-strong);
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+.wk-switch[aria-checked="true"] {
+  background: var(--accent);
+}
+.wk-switch:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.wk-switch-thumb {
+  width: calc(var(--space-7) - var(--space-1) * 2);
+  height: calc(var(--space-7) - var(--space-1) * 2);
+  border-radius: var(--radius-full);
+  background: var(--bg-surface);
+  transition: translate var(--duration-fast) var(--ease-out);
+}
+.wk-switch[aria-checked="true"] .wk-switch-thumb {
+  translate: calc(var(--size-control-sm) + var(--space-4) - var(--space-7)) 0;
+}
+[dir="rtl"] .wk-switch[aria-checked="true"] .wk-switch-thumb {
+  translate: calc((var(--size-control-sm) + var(--space-4) - var(--space-7)) * -1) 0;
+}
+.wk-provider-mark {
+  display: grid;
+  width: var(--size-tile-sm);
+  height: var(--size-tile-sm);
+  flex-shrink: 0;
+  place-items: center;
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-xs);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: var(--font-size-micro);
+  font-weight: var(--type-weight-semibold);
+}
+.wk-model-trigger {
+  display: flex;
+  width: 100%;
+  height: var(--size-control-lg);
+  align-items: center;
+  padding-inline: var(--space-4);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  transition: border-color var(--duration-fast) var(--ease-out);
+}
+.wk-model-trigger:hover {
+  border-color: var(--border-strong);
+}
+.wk-model-trigger {
+  gap: var(--space-4);
+}
+.wk-model-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+}
+.wk-model-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-sm);
+  text-align: start;
+}
+.wk-model-option:hover:not(:disabled) {
+  background: var(--bg-subtle);
+}
+.wk-model-option:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.wk-advanced {
+  border-bottom: var(--size-hairline) solid var(--border-hairline);
+}
+.wk-advanced-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-6) var(--space-7);
+  color: var(--text-primary);
+  font-size: var(--font-size-body);
+  font-weight: var(--type-weight-medium);
+  cursor: pointer;
+  list-style: none;
+}
+.wk-advanced-summary::-webkit-details-marker {
+  display: none;
+}
+.wk-advanced-caret {
+  transition: rotate var(--duration-fast) var(--ease-out);
+}
+.wk-advanced[open] .wk-advanced-caret {
+  rotate: 90deg;
+}
+[dir="rtl"] .wk-advanced[open] .wk-advanced-caret {
+  rotate: -90deg;
+}
+.wk-settings-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-7);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+.wk-parts-table {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+.wk-parts-table > li + li {
+  border-top: var(--size-hairline) solid var(--border-hairline);
+}
+.wk-parts-table-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-5) var(--space-6);
+  text-align: start;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+.wk-parts-table-row:hover {
+  background: var(--bg-subtle);
+}
+.wk-parts-table-row[aria-current="true"] {
+  background: var(--accent-subtle);
+}
+
+/* The test dock: the chat, and the trace under the inspector. */
+.wk-dock {
+  display: flex;
+  height: var(--size-dock);
+  flex-shrink: 0;
+  border-top: var(--size-hairline) solid var(--border-hairline);
+  background: var(--bg-surface);
+}
+.wk-dock--folded {
+  height: auto;
+}
+.wk-dock-chat {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+.wk-dock-trace {
+  display: flex;
+  width: var(--size-inspector-min);
+  flex-shrink: 0;
+  flex-direction: column;
+  border-inline-start: var(--size-hairline) solid var(--border-hairline);
+}
+.wk-dock-head {
+  display: flex;
+  height: calc(var(--size-control-lg) + var(--space-4));
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-4);
+  padding-inline: var(--space-6);
+  border-bottom: var(--size-hairline) solid var(--border-hairline);
+}
+.wk-dock--folded .wk-dock-head {
+  border-bottom: none;
+}
+.wk-dock-tabs {
+  display: flex;
+  gap: var(--space-1);
+  margin-inline-start: var(--space-5);
+  padding: var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+}
+.wk-dock-tab {
+  height: var(--size-control-sm);
+  padding-inline: var(--space-5);
+  border-radius: var(--radius-xs);
+  color: var(--text-secondary);
+  font-size: var(--font-size-small);
+  font-weight: var(--type-weight-medium);
+}
+.wk-dock-tab {
+  border: var(--size-hairline) solid transparent;
+}
+.wk-dock-tab[aria-selected="true"] {
+  border-color: var(--border-hairline);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+.wk-trace-list {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: var(--space-4) var(--space-6);
+}
+.wk-trace-row {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-5);
+  padding-block: var(--space-3);
+}
+/* The line joining one step to the next. */
+.wk-trace-row + .wk-trace-row::before {
+  position: absolute;
+  inset-block-start: calc(var(--space-3) * -1 + var(--space-2));
+  inset-inline-start: calc(var(--size-icon-lg) / 2 - var(--size-hairline));
+  height: var(--space-5);
+  border-inline-start: var(--size-hairline) dashed var(--border-strong);
+  content: "";
+}
+.wk-trace-dot {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+}
+/* A narrow canvas (1280 with the panel open) keeps the tab names and drops their icons. */
+@container (max-width: 640px) {
+  .wk-canvas-tab svg {
+    display: none;
+  }
+}
+/* The panel's kind chips fit on one line, as in the reference. */
+.wk-kind-chips > button[aria-pressed] {
+  height: var(--size-tile-sm);
+  padding-inline: var(--space-4);
+  font-size: var(--font-size-micro);
+}
+.wk-kind-chips {
+  display: flex;
+  min-width: 0;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+#agent-instructions {
+  max-height: calc(var(--size-control-lg) * 4);
+}
+/* Very narrow (1280 with the panel open): the tabs keep their icons and drop their names. */
+@container (max-width: 470px) {
+  .wk-canvas-tab svg {
+    display: block;
+  }
+  .wk-canvas-tab-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+.wk-dock-chat {
+  container-type: inline-size;
+}
+.wk-dock-head h2,
+.wk-dock-tab {
+  white-space: nowrap;
+}
+@container (max-width: 520px) {
+  .wk-dock-reset-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .wk-dock-tabs {
+    margin-inline-start: var(--space-2);
+  }
+}
