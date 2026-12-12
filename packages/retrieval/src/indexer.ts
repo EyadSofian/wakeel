@@ -17,15 +17,15 @@ export interface IndexRow {
   meta: { kind: Chunk["kind"] };
 }
 
-/** The heading path is searchable too: a question naming the section should find its chunks. */
-export function toIndexRows(chunks: Chunk[], embeddings: number[][]): IndexRow[] {
+/** The title and heading path are searchable too: a question naming the course or section should find its chunks. */
+export function toIndexRows(chunks: Chunk[], embeddings: number[][], document: { title?: string } = {}): IndexRow[] {
   if (chunks.length !== embeddings.length) throw new Error("one embedding per chunk");
   return chunks.map((c, i) => ({
     ordinal: c.ordinal,
     headingPath: c.headingPath,
     text: c.text,
     textNorm: normalizeArabic(c.text),
-    lexTokens: indexTokens(embeddingInput(c)).join(" "),
+    lexTokens: indexTokens(embeddingInput(c, document.title)).join(" "),
     embedding: embeddings[i] as number[],
     tokenCount: c.tokenCount,
     meta: { kind: c.kind },

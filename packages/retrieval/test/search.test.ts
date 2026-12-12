@@ -257,3 +257,114 @@ describe("a reranker that fails or is too slow", () => {
     await expect(s.search({ query: "كورس كهرباء", kbIds: [kbId] })).rejects.toThrow("bug");
   });
 });
+
+describe("ADR-087 §1 neighbour expansion", () => {
+  const documentId = newId("doc");
+  const sourceId = newId("src");
+  const chunk = (ordinal: number, text: string, headingPath = ["ريفيت إنشائي"]): SearchCandidate => ({
+    chunkId: newId("chk"),
+    documentId,
+    kbId,
+    sourceId,
+    language: "ar",
+    title: "ريفيت إنشائي (Revit Structure)",
+    uri: "https://example.test/revit",
+    headingPath,
+    text,
+    score: 0,
+    meta: {},
+    ordinal,
+  });
+  // The chunker carries the previous chunk's last words into the next one (15 % overlap).
+  const c0 = chunk(0, "كورس ريفيت إنشائي للمهندسين المدنيين مدته ستة أسابيع");
+  const c1 = chunk(1, "مدته ستة أسابيع\n\nالسعر ٥٠٠٠ جنيه. التقسيط على ثلاثة شهور");
+  const c2 = chunk(2, "التقسيط على ثلاثة شهور\n\nالدفعة الأولى ٢٠٠٠ جنيه");
+  const other = chunk(3, "كورس أوتوكاد مدني", ["أوتوكاد"]);
+  const all = [c0, c1, c2, other];
+
+  function expanding(selected: SearchCandidate[]) {
+    const asked: unknown[] = [];
+    const search = createSearch({
+      resolve: async (ids) => ids.map((id) => ({ id, embeddingModel: "embedding", indexVersion: 1 })),
+      embed: async () => Array(1024).fill(0.01),
+      candidates: async () => ({ dense: selected, lexical: [] }),
+      rerank: async (_q, passages) => passages.map((_, index) => ({ index, score: 1 - index / 10 })),
+      neighbours: async (refs) => {
+        asked.push(refs);
+        return all.filter((c) =>
+          refs.some((r) => r.documentId === c.documentId && Math.abs((c.ordinal ?? -9) - r.ordinal) === 1),
+        );
+      },
+    });
+    return { search, asked };
+  }
+
+  test("is off unless asked, so the card engine's passages do not change", async () => {
+    const s = expanding([c1]);
+    const { passages } = await s.search({ query: "بكام", kbIds: [kbId] });
+    expect(passages[0]?.text).toBe(c1.text);
+    expect(s.asked).toEqual([]);
+  });
+
+  test("joins the chunks before and after in the same section, once, without the repeated overlap", async () => {
+    const s = expanding([c1]);
+    const { passages, citations } = await s.search({ query: "بكام", kbIds: [kbId], expand: "neighbours" });
+    expect(s.asked).toHaveLength(1);
+    expect(passages).toHaveLength(1);
+    const text = passages[0]?.text ?? "";
+    expect(text.startsWith("كورس ريفيت إنشائي")).toBe(true);
+    expect(text).toContain("الدفعة الأولى ٢٠٠٠ جنيه");
+    expect(text.split("مدته ستة أسابيع")).toHaveLength(2);
+    expect(text.split("التقسيط على ثلاثة شهور")).toHaveLength(2);
+    // The citation stays on the matched chunk; the trace can see what was added.
+    expect(passages[0]?.chunkId).toBe(c1.chunkId);
+    expect(citations.sources["c1"]?.chunkId).toBe(c1.chunkId);
+    expect(passages[0]?.meta["expandedFrom"]).toEqual([c0.chunkId, c2.chunkId]);
+  });
+
+  test("never crosses into another section", async () => {
+    const s = expanding([c2]);
+    const { passages } = await s.search({ query: "الدفعة", kbIds: [kbId], expand: "neighbours" });
+    expect(passages[0]?.text).not.toContain("أوتوكاد");
+    expect(passages[0]?.meta["expandedFrom"]).toEqual([c1.chunkId]);
+  });
+
+  test("a chunk already inside an earlier passage does not take a second slot", async () => {
+    const s = expanding([c1, c2, other]);
+    const { passages } = await s.search({ query: "ريفيت", kbIds: [kbId], topK: 2, expand: "neighbours" });
+    expect(passages.map((p) => p.chunkId)).toEqual([c1.chunkId, other.chunkId]);
+  });
+
+  test("keeps the matched chunk whole and trims neighbours to the passage budget", async () => {
+    const long = (n: number) => Array.from({ length: n }, (_, i) => `كلمة${i}`).join(" ");
+    const big0 = { ...c0, text: long(2000) };
+    const s = createSearch({
+      resolve: async (ids) => ids.map((id) => ({ id, embeddingModel: "embedding", indexVersion: 1 })),
+      embed: async () => Array(1024).fill(0.01),
+      candidates: async () => ({ dense: [c1], lexical: [] }),
+      rerank: async (_q, passages) => passages.map((_, index) => ({ index, score: 1 })),
+      neighbours: async () => [big0, c2],
+    });
+    const { passages } = await s({ query: "بكام", kbIds: [kbId], expand: "neighbours" });
+    const text = passages[0]?.text ?? "";
+    expect(text).toContain(c1.text.split("\n\n")[1] as string);
+    expect(text).toContain("الدفعة الأولى");
+    expect(text).not.toContain("كلمة0 ");
+    expect(text).toContain("كلمة1999");
+    expect(text.length).toBeLessThan(big0.text.length);
+  });
+
+  test("works with mixed-direction text from the RTL fixtures", async () => {
+    const fixture = RTL_FIXTURES.find((f) => /[a-z]/i.test(f.text) && /\p{Script=Arabic}/u.test(f.text));
+    const mixed = { ...c2, text: `التقسيط على ثلاثة شهور\n\n${fixture?.text ?? "Revit 2024 ريفيت"}` };
+    const s = createSearch({
+      resolve: async (ids) => ids.map((id) => ({ id, embeddingModel: "embedding", indexVersion: 1 })),
+      embed: async () => Array(1024).fill(0.01),
+      candidates: async () => ({ dense: [c1], lexical: [] }),
+      rerank: async (_q, passages) => passages.map((_, index) => ({ index, score: 1 })),
+      neighbours: async () => [mixed],
+    });
+    const { passages } = await s({ query: "بكام", kbIds: [kbId], expand: "neighbours" });
+    expect(passages[0]?.text).toContain(fixture?.text ?? "Revit 2024 ريفيت");
+  });
+});

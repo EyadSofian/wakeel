@@ -15,14 +15,17 @@ import {
   type KbDocument,
   type KbSettings,
   type ObjectStore,
+  recordDocumentVersion,
   replaceChunks,
   setFileSha256,
   startStage,
   updateDocument,
 } from "@wakeel/db";
 import {
+  assertEmbeddable,
   type Chunk,
   chunkMarkdown,
+  chunkOptionsFor,
   type EmbedBatch,
   embedAll,
   embeddingInput,
@@ -33,6 +36,7 @@ import {
   parseText,
   parseWithParser,
   toIndexRows,
+  tokenCounter,
 } from "@wakeel/retrieval";
 import type { Logger } from "@wakeel/telemetry";
 
@@ -201,7 +205,7 @@ export async function runStage(deps: IngestDeps, job: IngestJob): Promise<"done"
       case "chunk": {
         const h = hash as string;
         const markdown = dec.decode(await deps.objectStore.get(artifactKey(ws, doc, h, "md")));
-        const chunks = chunkMarkdown(markdown);
+        const chunks = chunkMarkdown(markdown, chunkOptionsFor(kb.embeddingModel));
         await putJson(deps.objectStore, artifactKey(ws, doc, h, "chunks.json"), chunks);
         await deps.db.withWorkspace(ws, (tx) => finishStage(tx, documentId, "chunk", h));
         return "done";
@@ -210,7 +214,9 @@ export async function runStage(deps: IngestDeps, job: IngestJob): Promise<"done"
         const h = hash as string;
         const chunks = await getJson<Chunk[]>(deps.objectStore, artifactKey(ws, doc, h, "chunks.json"));
         const embed = deps.embed({ workspaceId: ws, botId: kb.botId, model: kb.embeddingModel });
-        const vectors = await embedAll(embed, chunks.map(embeddingInput));
+        const inputs = chunks.map((c) => embeddingInput(c, doc.title));
+        assertEmbeddable(inputs, tokenCounter(kb.embeddingModel));
+        const vectors = await embedAll(embed, inputs);
         await putJson(deps.objectStore, artifactKey(ws, doc, h, `v${kb.indexVersion}.vectors.json`), vectors);
         await deps.db.withWorkspace(ws, (tx) => finishStage(tx, documentId, "embed", h));
         return "done";
@@ -222,13 +228,20 @@ export async function runStage(deps: IngestDeps, job: IngestJob): Promise<"done"
           deps.objectStore,
           artifactKey(ws, doc, h, `v${kb.indexVersion}.vectors.json`),
         );
-        const rows = toIndexRows(chunks, vectors);
+        const rows = toIndexRows(chunks, vectors, { title: doc.title });
         // One transaction: the chunks, the stage record and the ready status change together.
         await deps.db.withWorkspace(ws, async (tx) => {
           await replaceChunks(tx, { kbId: doc.kbId, documentId, indexVersion: kb.indexVersion, rows });
-          await updateDocument(tx, documentId, {
-            status: "ready",
-            tokenCount: chunks.reduce((n, c) => n + c.tokenCount, 0),
+          const tokenCount = chunks.reduce((n, c) => n + c.tokenCount, 0);
+          await updateDocument(tx, documentId, { status: "ready", tokenCount });
+          // ADR-087 §5: the version is recorded with the chunk swap, so search and history agree.
+          await recordDocumentVersion(tx, {
+            documentId,
+            contentHash: h,
+            parsedKey: doc.parsedKey,
+            indexVersion: kb.indexVersion,
+            chunkCount: rows.length,
+            tokenCount,
           });
           await finishStage(tx, documentId, "index", h);
         });

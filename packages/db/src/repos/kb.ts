@@ -1,7 +1,7 @@
 import { AppError, KbSettings, newId } from "@wakeel/contracts";
-import { and, asc, count, eq, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, sql } from "drizzle-orm";
 import type { Tx } from "../client";
-import { kbChunks, kbDocuments, kbIngestionJobs, kbSources, knowledgeBases } from "../schema/kb";
+import { kbChunks, kbDocuments, kbDocumentVersions, kbIngestionJobs, kbSources, knowledgeBases } from "../schema/kb";
 import { currentWorkspace } from "./scope";
 
 /**
@@ -182,7 +182,19 @@ export async function updateDocument(
   tx: Tx,
   documentId: string,
   patch: Partial<
-    Pick<KbDocument, "title" | "mime" | "lang" | "contentHash" | "parsedKey" | "status" | "tokenCount" | "meta">
+    Pick<
+      KbDocument,
+      | "title"
+      | "mime"
+      | "lang"
+      | "contentHash"
+      | "parsedKey"
+      | "status"
+      | "tokenCount"
+      | "meta"
+      | "tags"
+      | "accessGroups"
+    >
   >,
 ): Promise<KbDocument> {
   return one(
@@ -312,4 +324,56 @@ export async function countChunks(tx: Tx, documentId: string, indexVersion: numb
     .from(kbChunks)
     .where(and(eq(kbChunks.documentId, documentId), eq(kbChunks.indexVersion, indexVersion)));
   return row?.n ?? 0;
+}
+
+export type KbDocumentVersion = typeof kbDocumentVersions.$inferSelect;
+
+/** Versions kept per document (ADR-087 §5); older rows are removed when a new one is recorded. */
+export const DOCUMENT_VERSIONS_KEPT = 20;
+
+/**
+ * Records the version the index stage just made searchable and points the document at it. Call it
+ * in the transaction that swaps the chunks. Running the stage again for the same content and index
+ * version returns the existing version instead of adding one, so a retried stage is harmless.
+ */
+export async function recordDocumentVersion(
+  tx: Tx,
+  input: {
+    documentId: string;
+    contentHash: string;
+    parsedKey: string | null;
+    indexVersion: number;
+    chunkCount: number;
+    tokenCount: number;
+  },
+): Promise<KbDocumentVersion> {
+  const [latest] = await tx
+    .select()
+    .from(kbDocumentVersions)
+    .where(eq(kbDocumentVersions.documentId, input.documentId))
+    .orderBy(desc(kbDocumentVersions.version))
+    .limit(1);
+  let row = latest;
+  if (!latest || latest.contentHash !== input.contentHash || latest.indexVersion !== input.indexVersion) {
+    row = one(
+      await tx
+        .insert(kbDocumentVersions)
+        .values({ workspaceId: currentWorkspace, ...input, version: (latest?.version ?? 0) + 1 })
+        .returning(),
+    );
+    await tx.execute(sql`delete from kb_document_versions
+      where document_id = ${input.documentId} and version <= ${row.version - DOCUMENT_VERSIONS_KEPT}`);
+  }
+  if (!row) throw new AppError("internal_error");
+  await tx.update(kbDocuments).set({ currentVersion: row.version }).where(eq(kbDocuments.id, input.documentId));
+  return row;
+}
+
+/** A document's versions, newest first. */
+export async function listDocumentVersions(tx: Tx, documentId: string): Promise<KbDocumentVersion[]> {
+  return tx
+    .select()
+    .from(kbDocumentVersions)
+    .where(eq(kbDocumentVersions.documentId, documentId))
+    .orderBy(desc(kbDocumentVersions.version));
 }

@@ -56,7 +56,7 @@ function fixtureDocuments(set: "synthetic" | "realistic"): FixtureDocument[] {
     uri: page.uri,
     items: chunks
       .filter((c) => c.page === page)
-      .map((c) => ({ key: c.key, headingPath: c.headingPath, text: c.text, input: embeddingInput(c) })),
+      .map((c) => ({ key: c.key, headingPath: c.headingPath, text: c.text, input: embeddingInput(c, page.title) })),
   }));
 }
 

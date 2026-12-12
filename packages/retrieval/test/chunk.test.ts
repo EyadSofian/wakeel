@@ -107,6 +107,29 @@ describe("embeddingInput", () => {
     expect(embeddingInput({ headingPath: ["الدليل", "الشحن"], text: "يومان" })).toBe("الدليل › الشحن\nيومان");
     expect(embeddingInput({ headingPath: [], text: "x" })).toBe("x");
   });
+
+  test("ADR-087 §1: starts with the document title, so a price chunk says which course it prices", () => {
+    expect(embeddingInput({ headingPath: ["الأسعار"], text: "٥٠٠٠ جنيه" }, "ريفيت إنشائي (Revit Structure)")).toBe(
+      "ريفيت إنشائي (Revit Structure) › الأسعار\n٥٠٠٠ جنيه",
+    );
+    expect(embeddingInput({ headingPath: [], text: "x" }, "Guide")).toBe("Guide\nx");
+  });
+
+  test("does not repeat a title that is already the first heading, and ignores a blank title", () => {
+    expect(embeddingInput({ headingPath: ["دليل الشحن", "المدة"], text: "يومان" }, " دليل الشحن ")).toBe(
+      "دليل الشحن › المدة\nيومان",
+    );
+    expect(embeddingInput({ headingPath: ["الشحن"], text: "يومان" }, "  ")).toBe("الشحن\nيومان");
+  });
+
+  test("toIndexRows puts the title into the lexical tokens", () => {
+    const [row] = toIndexRows(
+      [{ ordinal: 0, headingPath: ["الأسعار"], text: "٥٠٠٠ جنيه", tokenCount: 3, kind: "text" }],
+      [Array(1024).fill(0)],
+      { title: "Primavera P6" },
+    );
+    expect(row?.lexTokens.split(" ")).toContain("primavera");
+  });
 });
 
 describe("embedAll and toIndexRows", () => {
