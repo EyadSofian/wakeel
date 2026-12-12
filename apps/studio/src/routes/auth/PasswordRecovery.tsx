@@ -7,6 +7,7 @@ import { useForgotPassword, useResetPassword } from "../../api/queries";
 import { useT } from "../../i18n";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 import { AuthLayout } from "./AuthLayout";
+import { BackToSignIn } from "./BackToSignIn";
 import { useConfirmedRedirect, useRedirectIfSignedIn } from "./redirect";
 import { MIN_PASSWORD_LENGTH } from "./validation";
 
@@ -17,30 +18,6 @@ const linkClass = "text-body font-medium text-accent-text hover:underline";
  * address has an account: a different screen here would turn the form into a way to find out which
  * addresses are registered.
  */
-/**
- * The way back, on the controls line, exactly as Take a Demo carries it.
- *
- * Both recovery screens had it as a line under the form instead. That is in view while the form is
- * short, which these are, but it meant three auth screens with the back link in three places.
- */
-function BackToSignIn({ label }: { label: string }) {
-  return (
-    <Link to="/sign-in" className="wk-auth-back">
-      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
-        <path
-          d="M10 3.5 5.5 8l4.5 4.5"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-      {label}
-    </Link>
-  );
-}
-
 export function ForgotPassword() {
   const t = useT();
   const ask = useForgotPassword();
@@ -62,7 +39,7 @@ export function ForgotPassword() {
       <AuthLayout
         heading={t("auth.forgot.sentHeading")}
         subtitle={t("auth.forgot.subtitle")}
-        backAction={<BackToSignIn label={t("auth.forgot.back")} />}
+        backAction={<BackToSignIn />}
       >
         <p className="text-content text-secondary">{t("auth.forgot.sentBody", { email: email.trim() })}</p>
       </AuthLayout>
@@ -75,11 +52,7 @@ export function ForgotPassword() {
   };
 
   return (
-    <AuthLayout
-      heading={t("auth.forgot.heading")}
-      subtitle={t("auth.forgot.subtitle")}
-      backAction={<BackToSignIn label={t("auth.forgot.back")} />}
-    >
+    <AuthLayout heading={t("auth.forgot.heading")} subtitle={t("auth.forgot.subtitle")} backAction={<BackToSignIn />}>
       <form className="wk-auth-enter flex flex-col gap-6" onSubmit={submit} noValidate>
         {ask.isError && Object.keys(errors).length === 0 ? <ProblemBanner error={ask.error} /> : null}
         <Field label={t("auth.forgot.email")} error={errors["email"]}>

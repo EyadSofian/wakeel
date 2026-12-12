@@ -98,13 +98,28 @@ const redirectSearch = z.object({
   notice: z.enum(AUTH_NOTICES).optional(),
 });
 
+/*
+ * `error` is not ours. A social sign-in that fails never answers the Studio: better-auth redirects
+ * the browser to this screen with its own code in the query string. Accepting it here is what lets
+ * the screen say what went wrong instead of dropping it — see `provider-error.ts`. Bounded in
+ * length and kept as free text, because the set of codes belongs to better-auth, not to us; it is
+ * never rendered raw, only used to look a message up.
+ */
+const signInSearch = redirectSearch.extend({ error: z.string().max(200).optional() });
+
 const signInRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/sign-in",
-  validateSearch: redirectSearch,
+  validateSearch: signInSearch,
   component: function SignInRoute() {
-    const { redirect: to, notice } = signInRoute.useSearch();
-    return <SignIn {...(to === undefined ? {} : { redirect: to })} {...(notice === undefined ? {} : { notice })} />;
+    const { redirect: to, notice, error } = signInRoute.useSearch();
+    return (
+      <SignIn
+        {...(to === undefined ? {} : { redirect: to })}
+        {...(notice === undefined ? {} : { notice })}
+        {...(error === undefined ? {} : { providerError: error })}
+      />
+    );
   },
 });
 

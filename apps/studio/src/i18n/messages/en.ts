@@ -54,8 +54,27 @@ export const en = {
   "auth.signIn.createQuestion": "New to Wakeelk?",
   "auth.signIn.createAction": "Take a demo",
 
+  // The way out of every auth screen that is not sign-in itself. One sentence, used by all of them.
+  "auth.backToSignIn": "Back to sign in",
+
+  /*
+   * Social sign-in failures. The provider redirects the browser back with a code of its own, so
+   * these are what the person reads when that code is not success. Each says what happened and
+   * what to do; none of them repeats the provider's wording.
+   */
+  "auth.provider.notLinked": "This email already has a Wakeelk password",
+  "auth.provider.notLinkedFix":
+    "Confirm the address from the link we emailed, then Google will sign you in. You can also sign in with your password.",
+  "auth.provider.signUpClosed": "New accounts are closed right now",
+  "auth.provider.signUpClosedFix": "Sign in with an existing account, or try again later.",
+  "auth.provider.expired": "That sign-in took too long",
+  "auth.provider.expiredFix": "Start again from the Google button below.",
+  "auth.provider.declined": "Google sign-in was not completed",
+  "auth.provider.declinedFix": "Choose an account and allow access, or sign in with your password.",
+  "auth.provider.failed": "We could not finish signing you in with Google",
+  "auth.provider.failedFix": "Try again, or sign in with your email and password.",
+
   // Sign up.
-  "auth.demo.back": "Back to sign in",
   "auth.demo.heading": "Take a demo",
   "auth.demo.subtitle": "48 hours of Wakeelk, free",
   "auth.demo.body":
@@ -95,8 +114,10 @@ export const en = {
   "auth.verifyRequired.resend": "Send the link again",
   "auth.verifyRequired.sent": "Sent. It can take a minute to arrive.",
   "auth.verifyRequired.pending": "Sending…",
+  // Shown while this tab watches for the address being confirmed somewhere else, such as a phone.
+  "auth.verifyRequired.watching": "Waiting for you to open the link. This page updates by itself.",
+  "auth.verifyRequired.confirmed": "Address confirmed. Carrying on.",
   "auth.forgot.sentBody": "If an account exists for {email}, a reset link is on its way. The link expires in one hour.",
-  "auth.forgot.back": "Back to sign in",
 
   // Reset password.
   "auth.reset.heading": "Choose a new password",

@@ -9,6 +9,8 @@ import { useT } from "../../i18n";
 import type { AuthNotice } from "../../router";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 import { AuthLayout } from "./AuthLayout";
+import { BackToSignIn } from "./BackToSignIn";
+import { providerProblem } from "./provider-error";
 import { useAfterAuth, useRedirectIfSignedIn } from "./redirect";
 import { SocialProviders } from "./SocialProviders";
 import { TwoFactorChallenge } from "./TwoFactorChallenge";
@@ -48,7 +50,16 @@ const NOTICE_TITLE: Record<AuthNotice, MessageKey> = {
   "session-expired": "auth.notice.sessionExpired",
 };
 
-export function SignIn({ redirect, notice }: { redirect?: string; notice?: AuthNotice }) {
+export function SignIn({
+  redirect,
+  notice,
+  providerError,
+}: {
+  redirect?: string;
+  notice?: AuthNotice;
+  /** better-auth's code from a failed social sign-in, straight off the query string. */
+  providerError?: string;
+}) {
   const t = useT();
   const signIn = useSignIn();
   const after = useAfterAuth();
@@ -59,6 +70,7 @@ export function SignIn({ redirect, notice }: { redirect?: string; notice?: AuthN
   const [rememberMe, setRememberMe] = useState(false);
   const [challenge, setChallenge] = useState(false);
   const { errorFor, setLocal, clear } = useFieldErrors(signIn.error);
+  const providerFailure = providerError === undefined ? undefined : providerProblem(providerError);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -85,6 +97,17 @@ export function SignIn({ redirect, notice }: { redirect?: string; notice?: AuthN
     <AuthLayout heading={t("auth.signIn.heading")} subtitle={t("auth.signIn.subtitle")}>
       {notice === undefined ? null : (
         <Banner tone={notice === "session-expired" ? "warning" : "success"} title={t(NOTICE_TITLE[notice])} />
+      )}
+      {/*
+        A social sign-in that failed. It arrives as a redirect rather than an answer to a request,
+        so it cannot go through ProblemBanner with the form's other failures; it is read from the
+        query string and translated here. Shown above the form, because the person's next move may
+        be the password below it.
+      */}
+      {providerFailure === undefined ? null : (
+        <Banner tone={providerFailure.tone} title={t(providerFailure.title)}>
+          {t(providerFailure.fix)}
+        </Banner>
       )}
       {/* The fields stagger, not just the two blocks the column holds. */}
       <form className="wk-auth-enter flex flex-col gap-6" onSubmit={submit} noValidate>
@@ -202,21 +225,7 @@ export function SignUp({ redirect }: { redirect?: string }) {
     <AuthLayout
       heading={t("auth.demo.heading")}
       subtitle={t("auth.demo.subtitle")}
-      backAction={
-        <Link to="/sign-in" search={redirect === undefined ? {} : { redirect }} className="wk-auth-back">
-          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
-            <path
-              d="M10 3.5 5.5 8l4.5 4.5"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-          {t("auth.demo.back")}
-        </Link>
-      }
+      backAction={<BackToSignIn {...(redirect === undefined ? {} : { redirect })} />}
     >
       <div className="wk-auth-enter flex flex-col gap-6">
         {/*

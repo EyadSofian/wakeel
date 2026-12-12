@@ -51,7 +51,20 @@ export const ar: Record<MessageKey, string> = {
   "auth.signIn.createQuestion": "جديد على وكيلك؟",
   "auth.signIn.createAction": "جرّب المنصة",
 
-  "auth.demo.back": "العودة إلى تسجيل الدخول",
+  "auth.backToSignIn": "العودة إلى تسجيل الدخول",
+
+  "auth.provider.notLinked": "هذا البريد له كلمة مرور على وكيلك بالفعل",
+  "auth.provider.notLinkedFix":
+    "أكّد العنوان من الرابط الذي أرسلناه، ثم سيسجّلك Google للدخول. ويمكنك أيضًا تسجيل الدخول بكلمة المرور.",
+  "auth.provider.signUpClosed": "إنشاء الحسابات الجديدة مغلق حاليًا",
+  "auth.provider.signUpClosedFix": "سجّل الدخول بحساب قائم، أو حاول في وقت لاحق.",
+  "auth.provider.expired": "استغرق تسجيل الدخول وقتًا طويلًا",
+  "auth.provider.expiredFix": "ابدأ من جديد من زر Google بالأسفل.",
+  "auth.provider.declined": "لم يكتمل تسجيل الدخول بحساب Google",
+  "auth.provider.declinedFix": "اختر حسابًا واسمح بالوصول، أو سجّل الدخول بكلمة المرور.",
+  "auth.provider.failed": "لم نتمكن من إكمال تسجيل الدخول بحساب Google",
+  "auth.provider.failedFix": "حاول مرة أخرى، أو سجّل الدخول ببريدك وكلمة المرور.",
+
   "auth.demo.heading": "تجربة المنصة",
   "auth.demo.subtitle": "‏٤٨ ساعة من وكيلك، بدون مقابل",
   "auth.demo.body": "سجّل الدخول بحساب Google وتفتح مساحة العمل على الفور. لا يوجد أي خصم، ولا نطلب بطاقة.",
@@ -88,9 +101,10 @@ export const ar: Record<MessageKey, string> = {
   "auth.verifyRequired.resend": "إرسال الرابط مرة أخرى",
   "auth.verifyRequired.sent": "تم الإرسال. قد يستغرق الوصول دقيقة.",
   "auth.verifyRequired.pending": "جارٍ الإرسال…",
+  "auth.verifyRequired.watching": "في انتظار فتحك للرابط. تتحدّث هذه الصفحة من تلقاء نفسها.",
+  "auth.verifyRequired.confirmed": "تم تأكيد العنوان. نتابع الآن.",
   "auth.forgot.sentBody":
     "إذا كان هناك حساب مرتبط بـ {email}، فسيصلك رابط إعادة التعيين. تنتهي صلاحية الرابط خلال ساعة.",
-  "auth.forgot.back": "العودة إلى تسجيل الدخول",
 
   "auth.reset.heading": "اختر كلمة مرور جديدة",
   "auth.reset.subtitle": "ستحل كلمة المرور الجديدة محل القديمة على كل الأجهزة",

@@ -26,8 +26,22 @@ export const keys = {
   apiKeys: (id: string) => ["workspace", id, "api-keys"] as const,
 };
 
-/** The signed-in session, or `null` when signed out. */
-export function useSession() {
+/**
+ * How often a watching screen re-reads the session. Short enough that coming back to the tab feels
+ * immediate, long enough that a forgotten tab is not a request every second.
+ */
+const SESSION_WATCH_MS = 4_000;
+
+/**
+ * The signed-in session, or `null` when signed out.
+ *
+ * `watch` is for the one screen that is waiting for the account to change underneath it: confirming
+ * an address happens on whichever device opened the emailed link, which is often a phone, and
+ * nothing tells this tab about it. While watching, the session is re-read on a short interval and
+ * whenever the tab regains focus — so switching back from the phone updates it at once. Both are
+ * off everywhere else, which is why `refetchOnWindowFocus` is false by default.
+ */
+export function useSession({ watch = false }: { watch?: boolean } = {}) {
   return useQuery({
     queryKey: keys.session,
     queryFn: async () => {
@@ -44,6 +58,19 @@ export function useSession() {
       }
     },
     staleTime: 60_000,
+    /*
+     * Last, so these win over the defaults above. `staleTime: 0` matters as much as the interval:
+     * a focus refetch is skipped while the answer is still considered fresh, so a minute of
+     * staleness would swallow exactly the refetch this screen is waiting for.
+     */
+    ...(watch
+      ? {
+          refetchInterval: SESSION_WATCH_MS,
+          refetchIntervalInBackground: false,
+          refetchOnWindowFocus: true,
+          staleTime: 0,
+        }
+      : {}),
   });
 }
 

@@ -1,13 +1,12 @@
-import { Link, useNavigate } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { Button } from "@wakeel/ui";
 import { useEffect, useRef } from "react";
 import { useSession, useVerifyEmail } from "../../api/queries";
 import { useT } from "../../i18n";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 import { AuthLayout } from "./AuthLayout";
+import { BackToSignIn } from "./BackToSignIn";
 import { useConfirmedRedirect } from "./redirect";
-
-const linkClass = "text-body font-medium text-accent-text hover:underline";
 
 /**
  * `/verify-email?token=…`: where the emailed link lands (ADR-066 §2.3).
@@ -45,13 +44,12 @@ export function VerifyEmail({ token }: { token: string | undefined }) {
 
   if (token === undefined || token === "") {
     return (
-      <AuthLayout heading={t("auth.verify.invalidHeading")} subtitle={t("auth.verify.heading")}>
+      <AuthLayout
+        heading={t("auth.verify.invalidHeading")}
+        subtitle={t("auth.verify.heading")}
+        backAction={<BackToSignIn />}
+      >
         <p className="text-content text-secondary">{t("auth.verify.invalidBody")}</p>
-        <p className="text-body text-secondary">
-          <Link to="/sign-in" className={linkClass}>
-            {t("auth.forgot.back")}
-          </Link>
-        </p>
       </AuthLayout>
     );
   }
@@ -74,13 +72,12 @@ export function VerifyEmail({ token }: { token: string | undefined }) {
 
   if (verify.isError) {
     return (
-      <AuthLayout heading={t("auth.verify.invalidHeading")} subtitle={t("auth.verify.heading")}>
+      <AuthLayout
+        heading={t("auth.verify.invalidHeading")}
+        subtitle={t("auth.verify.heading")}
+        backAction={<BackToSignIn />}
+      >
         <ProblemBanner error={verify.error} />
-        <p className="text-body text-secondary">
-          <Link to="/sign-in" className={linkClass}>
-            {t("auth.forgot.back")}
-          </Link>
-        </p>
       </AuthLayout>
     );
   }
