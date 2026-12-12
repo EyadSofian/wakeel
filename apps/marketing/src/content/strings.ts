@@ -236,8 +236,7 @@ const en = {
     showingMonthly: "Showing monthly prices.",
     perMonth: "/month",
     billedMonthly: "Billed monthly in US dollars.",
-    chargedYearly: (charged: string, saving: string, pct: number) =>
-      `${charged} charged once a year. You save ${saving} (${pct}%).`,
+    chargedYearly: (charged: string, saving: string) => `${charged} a year, you save ${saving}.`,
     contactSales: "Contact sales",
     customQuote: "Custom quote",
     customAnnual: "Custom annual quote",
@@ -525,8 +524,7 @@ const ar: Strings = {
     showingMonthly: "تُعرض الأسعار الشهرية.",
     perMonth: "/شهريًا",
     billedMonthly: "تُدفع شهريًا بالدولار الأمريكي.",
-    chargedYearly: (charged: string, saving: string, pct: number) =>
-      `${charged} تُدفع مرة واحدة سنويًا. توفّر ${saving} (${pct}%).`,
+    chargedYearly: (charged: string, saving: string) => `${charged} سنويًا، وتوفّر ${saving}.`,
     contactSales: "تواصل مع المبيعات",
     customQuote: "عرض سعر مخصص",
     customAnnual: "عرض سنوي مخصص",

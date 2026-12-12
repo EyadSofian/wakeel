@@ -89,7 +89,7 @@ export const catalog: readonly CatalogPlan[] = [
       { claim: "studio", text: { en: "Visual agent builder", ar: "منشئ وكلاء مرئي" }, status: "available" },
       {
         claim: "autonomous-node",
-        text: { en: "Standard and autonomous nodes", ar: "عُقد قياسية وعُقد ذاتية" },
+        text: { en: "A main agent with specialist agents", ar: "وكيل رئيسي مع وكلاء متخصصين" },
         status: "available",
       },
       {

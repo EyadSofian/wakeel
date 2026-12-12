@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 const SHOTS = "tests/.shots";
 
@@ -133,99 +133,55 @@ test.describe("hero", () => {
 });
 
 test.describe("pricing", () => {
-  const next = (page: Page) => page.getByRole("button", { name: "Next page" });
-  const leafAngle = (page: Page, i: number) =>
-    page
-      .locator(".mk-leaf")
-      .nth(i)
-      .evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m11);
+  const sheet = (page: Page) => page.locator(".mk-sheet");
+  const plan = (page: Page, id: string) => page.locator(`.mk-sheet__plan[data-plan='${id}']`);
 
-  test("the book opens on its cover and turns to each plan; annual shows 5% off; hidden pages are inert", async ({
-    page,
-  }) => {
+  test("all three plans show at once; annual shows 5% off; Enterprise and the matrix follow", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 1100 });
     await page.goto("/pricing/");
-    const book = page.locator(".mk-flipbook");
-    await expect(book.locator(".mk-page--cover")).toContainText("$600");
-    await expect(book).toContainText("Page 1 of 7");
-    await page.screenshot({ path: `${SHOTS}/pricing-cover-1440.png` });
-    await next(page).click();
-    await page.waitForTimeout(400);
-    await page.screenshot({ path: `${SHOTS}/pricing-turning-1440.png` });
-    await page.waitForTimeout(1200);
-    await expect(book).toContainText("Page 2–3 of 7");
-    await expect(book.locator(".mk-page--starter")).toContainText("$200");
-    await expect(book.locator(".mk-page--agency")).toHaveAttribute("inert", "");
+    await expect(plan(page, "starter")).toContainText("$200");
+    await expect(plan(page, "business")).toContainText("$400");
+    await expect(plan(page, "agency")).toContainText("$600");
+    await expect(plan(page, "agency")).toHaveAttribute("data-featured", "");
+    await page.screenshot({ path: `${SHOTS}/pricing-sheet-1440.png` });
     await page.getByRole("button", { name: /Annual/ }).click();
-    await expect(book.locator(".mk-page--starter")).toContainText("$190");
-    await expect(book.locator(".mk-page--starter")).toContainText("$2,280 charged once a year. You save $120 (5%).");
-    await next(page).click();
-    await page.waitForTimeout(1600);
-    await expect(book.locator(".mk-page--agency")).toContainText("Your brand. Your clients. Your agents.");
-    await expect(book.locator(".mk-page--agency")).toContainText("$6,840 charged once a year. You save $360 (5%).");
-    await expect(
-      book.locator(".mk-page--agency li[data-status='planned']", { hasText: "Custom domain" }),
-    ).toContainText("Planned");
-    await page.screenshot({ path: `${SHOTS}/pricing-agency-1440.png` });
+    await expect(plan(page, "starter")).toContainText("$190");
+    await expect(plan(page, "starter")).toContainText("$2,280 a year, you save $120.");
+    await expect(plan(page, "agency")).toContainText("$6,840 a year, you save $360.");
+    await expect(plan(page, "agency").locator("li[data-status='planned']", { hasText: "Custom domain" })).toBeVisible();
+    await expect(page.locator(".mk-enterprise")).toContainText("Contact sales");
+    await expect(page.locator(".mk-matrix thead")).toContainText("Agency");
+    await expect(page.getByText("Your own model keys")).toHaveCount(0);
   });
 
-  test("the arrow keys turn the pages, and fast turns end on the last page", async ({ page }) => {
+  test("the plan columns line up: prices and buttons sit on the same rows", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 1100 });
     await page.goto("/pricing/");
-    await page.locator(".mk-flipbook").focus();
-    for (let i = 0; i < 6; i++) await page.keyboard.press("ArrowRight");
-    await page.waitForTimeout(2200);
-    await expect(page.locator(".mk-flipbook")).toContainText("Page 7 of 7");
-    expect(await leafAngle(page, 2)).toBeLessThan(-0.99);
-    await expect(next(page)).toBeDisabled();
-    await page.keyboard.press("ArrowLeft");
-    await page.waitForTimeout(1600);
-    await expect(page.locator(".mk-flipbook")).toContainText("Page 6–7 of 7");
+    const tops = await sheet(page)
+      .locator(".mk-sheet__cta")
+      .evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+    expect(new Set(tops).size).toBe(1);
   });
 
-  test("a turn is animated, not a jump", async ({ page }) => {
+  test("a billing switch turns the figures, it does not jump", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 1100 });
     await page.goto("/pricing/");
-    await next(page).click();
-    await page.waitForTimeout(250);
-    const mid = await leafAngle(page, 0);
-    expect(mid).toBeGreaterThan(-0.98);
-    expect(mid).toBeLessThan(0.98);
+    await page.getByRole("button", { name: /Annual/ }).click();
+    await page.waitForTimeout(90);
+    const mid = await plan(page, "starter")
+      .locator("[data-price]")
+      .evaluate((el) => Number(getComputedStyle(el).opacity));
+    expect(mid).toBeLessThan(1);
+    await expect(plan(page, "agency")).toContainText("$570");
   });
 
-  test("on a laptop screen the whole book and its controls fit, and the header steps aside", async ({ page }) => {
-    await page.setViewportSize({ width: 1366, height: 768 });
-    await page.goto("/pricing/");
-    const header = page.locator(".mk-header");
-    await page.mouse.wheel(0, 900);
-    await expect(header).toHaveAttribute("data-hidden", "true");
-    await page.locator(".mk-flipbook").evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 24));
-    await page.waitForTimeout(400);
-    const book = await page.locator(".mk-flipbook__book").boundingBox();
-    const controls = await page.locator(".mk-flipbook__controls").boundingBox();
-    expect(book && controls).toBeTruthy();
-    if (!book || !controls) return;
-    expect(book.height).toBeLessThan(768 - 100);
-    expect(book.y).toBeGreaterThanOrEqual(0);
-    expect(controls.y + controls.height).toBeLessThanOrEqual(768);
-    // Turning back to the cover keeps the book inside the window too.
-    await next(page).click();
-    await page.waitForTimeout(1400);
-    await page.getByRole("button", { name: "Previous page" }).click();
-    await page.waitForTimeout(1400);
-    const closed = await page.locator(".mk-flipbook .mk-page--cover").boundingBox();
-    expect(closed && closed.x >= 0 && closed.y >= 0 && closed.y + closed.height <= 768).toBe(true);
-    await page.mouse.wheel(0, -300);
-    await expect(header).not.toHaveAttribute("data-hidden");
-  });
-
-  test("on a phone the pages are a strip; the book is hidden", async ({ page }) => {
+  test("on a phone the plans stack without overflow", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 900 });
     await page.goto("/pricing/");
-    await expect(page.locator(".mk-flipbook")).toBeHidden();
-    await expect(page.locator(".mk-pagestrip")).toBeVisible();
     await page.getByRole("button", { name: /Annual/ }).click();
-    await expect(page.locator(".mk-pagestrip .mk-page--agency")).toContainText("$570");
+    await expect(plan(page, "agency")).toContainText("$570");
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+    expect(overflow).toBe(false);
     await page.screenshot({ path: `${SHOTS}/pricing-annual-390.png`, fullPage: true });
   });
 });
@@ -337,19 +293,12 @@ test.describe("Arabic", () => {
     expect(arabic).toEqual([]);
   });
 
-  test("the price book opens from the right and its pages turn towards the right", async ({ page }) => {
+  test("the plan sheet reads right to left: Starter on the right, Agency on the left", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 1100 });
     await page.goto("/ar/pricing/");
-    await page.getByRole("button", { name: "الصفحة التالية" }).click();
-    await page.waitForTimeout(1600);
-    // Turned by 180° about the right-hand spine: m11 is -1 and the turned page now sits on the right.
-    const m11 = await page
-      .locator(".mk-leaf")
-      .first()
-      .evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m11);
-    expect(m11).toBeLessThan(-0.99);
-    const spread = await page.locator(".mk-page--starter").first().boundingBox();
-    const how = await page.locator(".mk-page--how").first().boundingBox();
-    expect(how && spread && how.x > spread.x).toBe(true);
+    const starter = await page.locator(".mk-sheet__plan[data-plan='starter']").boundingBox();
+    const agency = await page.locator(".mk-sheet__plan[data-plan='agency']").boundingBox();
+    expect(starter && agency && starter.x > agency.x).toBe(true);
+    await expect(page.locator(".mk-enterprise")).toContainText("تواصل مع المبيعات");
   });
 });

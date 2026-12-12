@@ -33,7 +33,7 @@ function Price({ plan, billing }: { plan: CatalogPlan; billing: Billing }) {
       </p>
       <p className="mk-price__label">
         {v.chargedYearly !== null && v.savingYearly !== null
-          ? t.chargedYearly(formatUsd(v.chargedYearly), formatUsd(v.savingYearly), v.discountPercent)
+          ? t.chargedYearly(formatUsd(v.chargedYearly), formatUsd(v.savingYearly))
           : t.billedMonthly}
       </p>
     </div>
