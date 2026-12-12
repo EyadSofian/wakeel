@@ -250,13 +250,22 @@
 .wk-frame-nav[data-collapsed] .wk-frame-group__label {
   display: none;
 }
+/*
+ * Collapsed, the rule between groups is drawn, not a border with a margin: a margin on the group
+ * would stop its rows short of the column's edge, and the active row's notch must reach the
+ * content from every group (Eyad, 2026-12-13: Settings' notch broke apart).
+ */
 .wk-frame-nav[data-collapsed] .wk-frame-group + .wk-frame-group {
-  margin-inline-end: var(--space-5);
+  position: relative;
   padding-block-start: var(--space-6);
-  border-block-start: var(--size-hairline) solid var(--frame-rail-border);
 }
-.wk-frame-nav[data-collapsed] .wk-frame-group + .wk-frame-group > * {
-  margin-inline-end: 0;
+.wk-frame-nav[data-collapsed] .wk-frame-group + .wk-frame-group::before {
+  position: absolute;
+  height: var(--size-hairline);
+  inset-block-start: 0;
+  inset-inline: 0 var(--space-5);
+  background: var(--frame-rail-border);
+  content: "";
 }
 
 .wk-frame-item {
