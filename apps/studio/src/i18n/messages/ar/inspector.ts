@@ -183,8 +183,8 @@ export const inspectorAr: Record<keyof typeof inspectorEn, string> = {
   "inspector.drop.remove": "إزالة {name}",
   "inspector.file.text": "نص",
   "inspector.file.file": "ملف",
-  "inspector.file.kb": "{size} ك.ب",
-  "inspector.file.mb": "{size} م.ب",
+  "inspector.file.kb": "{size} كيلوبايت",
+  "inspector.file.mb": "{size} ميغابايت",
 
   "inspector.appearance.help": "يظهر في الصفحة الرئيسية، وفي الشريط الجانبي، وعلى المخطط، وفي المحادثات.",
   "inspector.appearance.icon": "الأيقونة",

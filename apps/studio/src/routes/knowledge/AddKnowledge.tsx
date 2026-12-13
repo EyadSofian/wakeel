@@ -106,11 +106,11 @@ export function AddKnowledge({
 
   return (
     <MotionScope>
-      <section aria-label={t("knowledge.add.label")} className="wk-add-knowledge wk-glass-panel">
+      <section aria-label={t("knowledge.add.label")} className="wk-add-knowledge">
         <KnowledgeDrop files={[]} onAdd={add} onRemove={() => undefined} compact={compact} />
 
         <form onSubmit={readSite} className="flex flex-wrap items-center gap-4">
-          <label className="wk-search wk-glow-focus flex min-w-0 flex-1 items-center gap-3">
+          <label className="wk-search flex min-w-0 flex-1 items-center gap-3">
             <Globe className="size-icon shrink-0 text-tertiary" aria-hidden="true" />
             <span className="sr-only">{t("knowledge.add.website")}</span>
             <input

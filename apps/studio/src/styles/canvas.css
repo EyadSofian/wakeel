@@ -10,7 +10,7 @@
   --xy-background-color: transparent;
   --xy-edge-stroke-default: var(--border-strong);
   --xy-connectionline-stroke-default: var(--accent-border);
-  --xy-minimap-background-color-default: var(--glass-surface);
+  --xy-minimap-background-color-default: var(--bg-surface);
   --xy-minimap-mask-background-color-default: var(--bg-muted);
   --xy-minimap-node-background-color-default: var(--text-tertiary);
   --xy-selection-background-color-default: var(--accent-subtle);
@@ -99,15 +99,12 @@
   border-radius: var(--radius-lg);
 }
 
+/* The minimap floats over the canvas on its own opaque tile: a shadow, no blur (ADR-104). */
 .wk-minimap {
-  border: 1px solid var(--glass-border);
+  border: var(--size-hairline) solid var(--border-hairline);
   border-radius: var(--radius-lg);
   overflow: hidden;
-  box-shadow:
-    inset 0 1px 0 var(--glass-highlight),
-    var(--shadow-pop);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  box-shadow: var(--shadow-pop);
 }
 
 .wk-minimap .wk-mm-trigger {

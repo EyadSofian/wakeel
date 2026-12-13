@@ -84,19 +84,21 @@ export function Members({ workspaceId }: { workspaceId: string }) {
                   ))
                 : (members.data ?? []).map((m) => (
                     <Tr key={m.id}>
-                      <Td className="max-w-node">
+                      <Td className="max-w-node-compact">
                         <span dir="auto" className="block truncate font-medium text-primary">
                           {m.name}
                         </span>
                       </Td>
-                      <Td className="text-secondary">
-                        <span dir="ltr">{m.email}</span>
+                      <Td className="max-w-node-compact text-secondary">
+                        <span dir="ltr" className="block truncate" title={m.email}>
+                          {m.email}
+                        </span>
                       </Td>
                       <Td>
                         {can("member.update_role") ? (
                           <Select
                             aria-label={t("workspace.members.roleOf", { name: m.name })}
-                            className="w-resource-panel"
+                            className="w-widget-min"
                             value={m.role}
                             disabled={changeRole.isPending}
                             onChange={(e) =>
