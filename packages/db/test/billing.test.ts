@@ -24,12 +24,21 @@ const DAY = 86_400_000;
 const NOW = new Date();
 const at = (days: number) => new Date(NOW.getTime() + days * DAY);
 
+/*
+ * Plans are made once and shared: the catalogue holds at most 50 keys, and every db suite shares one
+ * database, so a plan per test would crowd out the other suites' plans. Workspaces are per test.
+ */
+let SELL: string;
+let MANUAL: string;
+
 beforeAll(async () => {
   db = createDatabase({ url: urls.rw });
   admin = newId("usr");
   await db.platform.execute(
     sql`insert into users (id, email, name, email_verified) values (${admin}, ${`${admin}@example.test`}, 'Admin', true)`,
   );
+  SELL = await plan();
+  MANUAL = await plan();
 });
 
 afterAll(async () => {
@@ -116,7 +125,7 @@ const receive = (e: ReturnType<typeof event>, now = NOW) => receivePolarEvent(db
 
 describe("priceForSale", () => {
   test("sells the published version's price for the interval", async () => {
-    const key = await plan();
+    const key = SELL;
     const price = await priceForSale(db.platform, key, "annual");
     expect(price).toMatchObject({
       planKey: key,
@@ -146,7 +155,7 @@ describe("priceForSale", () => {
 
 describe("receivePolarEvent", () => {
   test("an active subscription puts the workspace on the plan, once", async () => {
-    const key = await plan();
+    const key = SELL;
     const ws = await workspace();
     const { planPriceId } = await priceForSale(db.platform, key, "monthly");
     const e = event(ws, planPriceId, { id: `sub-${ws}` });
@@ -171,7 +180,7 @@ describe("receivePolarEvent", () => {
   });
 
   test("an older event arriving late changes nothing", async () => {
-    const key = await plan();
+    const key = SELL;
     const ws = await workspace();
     const { planPriceId } = await priceForSale(db.platform, key, "monthly");
     const id = `sub-${ws}`;
@@ -184,7 +193,7 @@ describe("receivePolarEvent", () => {
   });
 
   test("cancelled at the period end keeps the plan; revoked ends it and returns the workspace to free", async () => {
-    const key = await plan();
+    const key = SELL;
     const ws = await workspace();
     const { planPriceId } = await priceForSale(db.platform, key, "monthly");
     const id = `sub-${ws}`;
@@ -213,8 +222,8 @@ describe("receivePolarEvent", () => {
   });
 
   test("a payment replaces an administrator's subscription, with a reason", async () => {
-    const key = await plan();
-    const manualKey = await plan();
+    const key = SELL;
+    const manualKey = MANUAL;
     const ws = await workspace();
     await createSubscription(db.platform, {
       workspaceId: ws,
@@ -238,7 +247,7 @@ describe("receivePolarEvent", () => {
   });
 
   test("a second paid subscription for the same workspace is stored, not applied", async () => {
-    const key = await plan();
+    const key = SELL;
     const ws = await workspace();
     const { planPriceId } = await priceForSale(db.platform, key, "monthly");
     await receive(event(ws, planPriceId, { id: `sub-a-${ws}` }));
@@ -263,7 +272,7 @@ describe("receivePolarEvent", () => {
       (ws: string, ppr: string) => event(ws, ppr, { id: `x5-${ws}`, status: "weird" }),
     ],
   ])("%s is stored and left for a person, and a redelivery retries it", async (_name, make) => {
-    const key = await plan();
+    const key = SELL;
     const ws = await workspace();
     const { planPriceId } = await priceForSale(db.platform, key, "monthly");
     const e = make(ws, planPriceId);
@@ -274,7 +283,7 @@ describe("receivePolarEvent", () => {
   });
 
   test("an incomplete first payment grants nothing; other event types are only recorded", async () => {
-    const key = await plan();
+    const key = SELL;
     const ws = await workspace();
     const { planPriceId } = await priceForSale(db.platform, key, "monthly");
     expect(
