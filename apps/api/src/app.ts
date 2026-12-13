@@ -20,6 +20,7 @@ import { invitationRoutes } from "./routes/invitations";
 import { type KnowledgeDeps, knowledgeRoutes } from "./routes/knowledge";
 import { memberRoutes } from "./routes/members";
 import { type ModelDeps as ModelRouteDeps, modelRoutes } from "./routes/models";
+import { planRoutes } from "./routes/plans";
 import { portableRoutes } from "./routes/portable";
 import { tableRowRoutes } from "./routes/table-rows";
 import { tableRoutes } from "./routes/tables";
@@ -155,6 +156,7 @@ export function buildApp(options: AppOptions) {
     const deps: StudioDeps = { ...options.studio, now: options.studio.now ?? (() => new Date()) };
     void app.register(authRoutes, deps);
     void app.register(adminRoutes, deps);
+    void app.register(planRoutes, deps);
     void app.register(workspaceRoutes, deps);
     void app.register(memberRoutes, deps);
     void app.register(agencyRoutes, deps);

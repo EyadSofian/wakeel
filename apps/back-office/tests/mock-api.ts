@@ -26,6 +26,8 @@ const ALL = [
   "subscriptions.read",
   "subscriptions.grant",
   "plans.read",
+  "plans.write",
+  "plans.publish",
   "integrations.read",
   "admins.read",
   "admins.write",
@@ -38,6 +40,124 @@ const ALL = [
 
 /** The Studio serves /brand on the shared origin in production; the preview has to be told where it is. */
 const BRAND_DIR = fileURLToPath(new URL("../../studio/public/brand/", import.meta.url));
+
+const GB = 1024 ** 3;
+let planIds = 0;
+type Status = "draft" | "published" | "retired";
+
+/** One catalogue version in the AdminPlan shape (ADR-098). Synthetic, like everything here. */
+function plan(
+  key: string,
+  version: number,
+  status: Status,
+  name: [string, string | null],
+  monthly: number | null,
+  annual: number | null,
+  limits: Record<string, number | null>,
+  extra: { isPublic?: boolean; sortOrder?: number; tier?: string; retiredReason?: string; caps?: string[] } = {},
+) {
+  const price = (cents: number | null) => ({ amountCents: cents, contactSales: cents === null });
+  return {
+    // A valid ADR-012 id: the screens parse responses with the contracts' schemas.
+    id: `pln_01m9jhrgda85jdpatsg9p9x${String(++planIds).padStart(3, "0")}`,
+    key,
+    version,
+    status,
+    revision: 1,
+    name: name[0],
+    nameAr: name[1],
+    description: `${name[0]} plan for the shots.`,
+    descriptionAr: name[1] === null ? null : `خطة ${name[1]} للقطات الشاشة.`,
+    limits,
+    capabilities: {
+      agency: extra.caps?.includes("agency") ?? false,
+      templates: extra.caps?.includes("templates") ?? false,
+      evaluations: extra.caps?.includes("evaluations") ?? false,
+      whiteLabel: extra.caps?.includes("whiteLabel") ?? false,
+      modelTier: extra.tier ?? "standard",
+    },
+    isPublic: extra.isPublic ?? true,
+    sortOrder: extra.sortOrder ?? 10,
+    prices: {
+      currency: "USD",
+      monthly: price(monthly),
+      annual: annual === null && monthly !== null ? null : price(annual),
+    },
+    publishedAt: status === "draft" ? null : at(40 + version),
+    publishedBy: status === "draft" ? null : "usr_ops",
+    retiredAt: status === "retired" ? at(5) : null,
+    retiredBy: status === "retired" ? "usr_ops" : null,
+    retiredReason: extra.retiredReason ?? null,
+    createdBy: "usr_ops",
+    createdAt: at(60),
+    updatedAt: at(2),
+  };
+}
+
+const LIMITS = {
+  starter: { agents: 5, workspaces: 1, members: 5, turnsPerMonth: 10_000, storageBytes: 2 * GB },
+  business: { agents: 25, workspaces: 5, members: 15, turnsPerMonth: 25_000, storageBytes: 10 * GB },
+  agency: {
+    agents: null,
+    workspaces: 10,
+    members: 25,
+    turnsPerMonth: 50_000,
+    storageBytes: 25 * GB,
+    clientWorkspaces: 10,
+    membersPerClientWorkspace: 5,
+    customDomains: 1,
+    concurrentRuns: 25,
+  },
+};
+const BUSINESS_V1 = plan("business", 1, "published", ["Business", "الأعمال"], 40_000, 456_000, LIMITS.business, {
+  sortOrder: 20,
+  tier: "advanced",
+  caps: ["templates", "evaluations"],
+});
+const BUSINESS_V2 = plan(
+  "business",
+  2,
+  "draft",
+  ["Business", "الأعمال"],
+  45_000,
+  513_000,
+  { ...LIMITS.business, members: 20 },
+  {
+    sortOrder: 20,
+    tier: "advanced",
+    caps: ["templates", "evaluations"],
+  },
+);
+const STARTER = plan("starter", 1, "published", ["Starter", "البداية"], 20_000, 228_000, LIMITS.starter);
+const AGENCY = plan("agency", 1, "published", ["Agency", "الوكالات"], 60_000, 684_000, LIMITS.agency, {
+  sortOrder: 30,
+  tier: "premium",
+  caps: ["agency", "templates", "evaluations", "whiteLabel"],
+});
+const ENTERPRISE = plan("enterprise", 1, "published", ["Enterprise", null], null, null, LIMITS.agency, {
+  isPublic: false,
+  sortOrder: 40,
+  tier: "premium",
+});
+const PILOT = plan("pilot_2025", 1, "retired", ["Pilot 2025", "تجربة 2025"], 0, null, LIMITS.starter, {
+  isPublic: false,
+  sortOrder: 90,
+  retiredReason: "The pilot programme ended.",
+});
+const family = (published: object | null, draft: object | null, latest: object, versionCount: number) => ({
+  key: (latest as { key: string }).key,
+  published,
+  draft,
+  latest,
+  versionCount,
+});
+const PLAN_FAMILIES = [
+  family(STARTER, null, STARTER, 1),
+  family(BUSINESS_V1, BUSINESS_V2, BUSINESS_V2, 2),
+  family(AGENCY, null, AGENCY, 1),
+  family(ENTERPRISE, null, ENTERPRISE, 1),
+  family(null, null, PILOT, 1),
+];
 
 export async function mockApi(page: Page, state: MockState): Promise<void> {
   await page.route("**/brand/**", (route) =>
@@ -53,7 +173,7 @@ export async function mockApi(page: Page, state: MockState): Promise<void> {
         userId: "usr_ops",
         roleKey: "support",
         roleName: "Support",
-        // Plans and settings are left out so the column shows an unavailable module.
+        // Settings is left out so the column shows an unavailable module.
         permissions: ALL.filter((p) => p !== "settings.read"),
         allPermissions: ALL,
       });
@@ -140,6 +260,9 @@ export async function mockApi(page: Page, state: MockState): Promise<void> {
         },
         grants: [],
       });
+    if (path === "/v1/admin/plans") return json(route, 200, { plans: empty ? [] : PLAN_FAMILIES });
+    if (path === "/v1/admin/plans/business")
+      return json(route, 200, { key: "business", versions: [BUSINESS_V2, BUSINESS_V1] });
     if (path === "/v1/admin/admins")
       return json(route, 200, {
         roles: [

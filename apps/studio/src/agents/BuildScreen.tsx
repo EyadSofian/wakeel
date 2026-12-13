@@ -15,11 +15,12 @@ import {
   Wrench,
   X,
 } from "@phosphor-icons/react";
-import { Banner, Button, CATEGORY_CLASSES, EmptyState } from "@wakeel/ui";
+import { Banner, Button, CATEGORY_CLASSES, EmptyState, PANES, paneStyle, ResizeHandle } from "@wakeel/ui";
 import { ReactFlowProvider, useReactFlow, useViewport } from "@xyflow/react";
 import { type DragEvent, type ReactNode, type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { AppShell } from "../shell/AppShell";
 import { Menu, MenuItem } from "../shell/Menu";
+import { usePane } from "../shell/use-pane";
 import { type AddTab, ComponentsList, PART_DRAG_TYPE, useComponentChoices } from "./AddComponent";
 import { AgentBreadcrumb } from "./AgentBreadcrumb";
 import { AgentGraph } from "./AgentGraph";
@@ -61,7 +62,9 @@ const FIT_ROOM = { top: 32, side: 24, bottom: 32 } as const;
  */
 function useAgentFit(canvas: RefObject<HTMLDivElement | null>) {
   const flow = useReactFlow();
-  return useCallback(() => {
+  // Where the last fit left the view, so a resize can tell whether the person has moved it since.
+  const last = useRef<{ x: number; y: number; zoom: number } | null>(null);
+  const fit = useCallback(() => {
     const box = canvas.current?.getBoundingClientRect();
     const nodes = flow.getNodes();
     if (!box || box.width === 0 || nodes.length === 0) return;
@@ -72,8 +75,22 @@ function useAgentFit(canvas: RefObject<HTMLDivElement | null>) {
     const x = box.width / 2 - (bounds.x + bounds.width / 2) * zoom;
     const spare = roomH - bounds.height * zoom;
     const y = FIT_ROOM.top + Math.max(0, spare / 2) - bounds.y * zoom;
+    last.current = { x, y, zoom };
     void flow.setViewport({ x, y, zoom });
   }, [canvas, flow]);
+  /**
+   * ADR-101: the canvas changed width (the column folding, a pane dragged). Fit again so the agent
+   * stays centred, unless the person has panned or zoomed since the last fit: their view is kept.
+   */
+  const refit = useCallback(() => {
+    const view = flow.getViewport();
+    const prev = last.current;
+    const untouched =
+      prev === null ||
+      (Math.abs(view.x - prev.x) < 1 && Math.abs(view.y - prev.y) < 1 && Math.abs(view.zoom - prev.zoom) < 0.001);
+    if (untouched) fit();
+  }, [flow, fit]);
+  return { fit, refit };
 }
 
 /** A text field has the keyboard: undo there is the field's own. */
@@ -108,22 +125,34 @@ function Build({ workspaceId, botId }: { workspaceId: string; botId: string }) {
   const [fullscreen, setFullscreen] = useState(false);
   const [dockOpen, setDockOpen] = useState(true);
   const [dropping, setDropping] = useState(false);
+  // ADR-101: each zone keeps the size the person dragged it to. The two start panels keep their own.
+  const componentsPane = usePane("build.components", PANES.components);
+  const architectPane = usePane("build.architect", PANES.architect);
+  const startPane = panel === "architect" ? architectPane : componentsPane;
+  const dockPane = usePane("build.dock", PANES.dock);
   // Bumped when the Architect applies a change, so the graph plays its build sequence again.
   const [build, setBuild] = useState(0);
   const dock = useRef<HTMLElement>(null);
   const canvas = useRef<HTMLDivElement>(null);
-  const fit = useAgentFit(canvas);
+  const { fit, refit } = useAgentFit(canvas);
   // How many cards a row holds at full size, from the canvas's width.
   const [perRow, setPerRow] = useState(3);
   // biome-ignore lint/correctness/useExhaustiveDependencies: the canvas element is drawn again when the Builder tab comes back.
   useEffect(() => {
     const el = canvas.current;
     if (!el) return;
+    let frame = 0;
     const observer = new ResizeObserver(([entry]) => {
-      if (entry) setPerRow(cardsPerRow(entry.contentRect.width, MIN_FIT_ZOOM));
+      if (!entry) return;
+      setPerRow(cardsPerRow(entry.contentRect.width, MIN_FIT_ZOOM));
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(refit);
     });
     observer.observe(el);
-    return () => observer.disconnect();
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
   }, [tab]);
 
   // Opening or closing a zone, a new row size or a part added or removed: fit the agent to the
@@ -179,9 +208,21 @@ function Build({ workspaceId, botId }: { workspaceId: string; botId: string }) {
   const startPanel =
     panel === null || fullscreen ? null : (
       <aside
+        id="build-start-panel"
         aria-label={panel === "components" ? "Add component" : "Wakeelk Architect"}
         className={`wk-start-panel ${panel === "architect" ? "wk-start-panel--wide" : ""}`}
+        style={paneStyle(startPane.size, startPane.spec)}
       >
+        <ResizeHandle
+          edge="inline-end"
+          size={startPane.size}
+          spec={startPane.spec}
+          label={panel === "components" ? "Resize the components panel" : "Resize the Architect"}
+          controls="build-start-panel"
+          onResize={startPane.resize}
+          onCommit={startPane.commit}
+          onCollapse={() => setPanel(null)}
+        />
         <header className="flex items-center gap-3 ps-6 pe-4 pt-5 pb-4">
           <div role="tablist" aria-label="Panel" className="wk-panel-switch">
             <button
@@ -244,7 +285,7 @@ function Build({ workspaceId, botId }: { workspaceId: string; botId: string }) {
             />
             <ConflictBanner />
             <IssuesBanner />
-            <div className="relative min-h-0 flex-1">
+            <div className="wk-build-stage relative min-h-0 flex-1">
               {tab === "builder" ? (
                 // biome-ignore lint/a11y/noStaticElementInteractions: a drop target for rows dragged from the panel; clicking a row adds it too.
                 <div
@@ -293,7 +334,13 @@ function Build({ workspaceId, botId }: { workspaceId: string; botId: string }) {
             </div>
             {/* The dock sits under the canvas only; the inspector keeps the full height (review, 2026-12-12). */}
             {fullscreen ? null : (
-              <TestDock ref={dock} chat={chat} open={dockOpen} onToggle={() => setDockOpen((o) => !o)} />
+              <TestDock
+                ref={dock}
+                chat={chat}
+                open={dockOpen}
+                onToggle={() => setDockOpen((o) => !o)}
+                pane={dockPane}
+              />
             )}
           </div>
           {fullscreen ? null : <Inspector workspaceId={workspaceId} botId={botId} onAddTool={() => openAdd("tools")} />}
