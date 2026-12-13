@@ -6,16 +6,16 @@ No visible change was intended except the Switch (see the screenshot section). T
 
 | File | Lines before | After (entry file; largest part) |
 |---|---:|---|
-| `agents/Inspector.tsx` | 1364 | AFTER_INSPECTOR |
-| `agents/AgentsHome.tsx` | 925 | AFTER_HOME |
-| `routes/knowledge/KnowledgeScreen.tsx` | 806 | AFTER_KNOWLEDGE |
-| `routes/connections/ConnectionDetail.tsx` | 796 | AFTER_CONNECTION |
-| `routes/agency/AgencyScreen.tsx` | 687 | AFTER_AGENCY |
-| `agents/BuildScreen.tsx` | 626 | AFTER_BUILD |
-| `router.tsx` | 520 | AFTER_ROUTER |
-| `routes/tables/TableGrid.tsx` | 424 | AFTER_TABLEGRID |
-| `styles.css` | 2007 | 33 (imports); 12 parts, largest 373 (`vibe.css`) |
-| Studio code files over 400 lines (excluding data catalogues and the dev-only gallery) | 8 | AFTER_COUNT |
+| `agents/Inspector.tsx` | 1364 | 237; 11 parts in `agents/inspector/`, largest 239 (`AgentFields`) |
+| `agents/AgentsHome.tsx` | 925 | 152; 9 parts in `agents/home/`, largest 223 (`AgentCard`) |
+| `routes/knowledge/KnowledgeScreen.tsx` | 806 | 84; 9 parts in `knowledge/screen/`, largest 122 (`Search`) |
+| `routes/connections/ConnectionDetail.tsx` | 796 | 114; 9 parts in `connections/detail/`, largest 151 (`DeliveriesTab`) |
+| `routes/agency/AgencyScreen.tsx` | 687 | 166; 4 siblings, largest 264 (`AgencyDialogs`) |
+| `agents/BuildScreen.tsx` | 626 | 303; 4 parts in `agents/build/`, largest 146 (`CanvasBar`) |
+| `router.tsx` | 520 | 128; 5 route-tree modules in `routes/route-tree/`, largest 154 (`agent.tsx`) |
+| `routes/tables/TableGrid.tsx` | 424 | 304; 2 siblings (`CellField`, `ImportDialog`) |
+| `styles.css` | 2007 | 27 (imports); 12 parts, largest 373 (`vibe.css`) |
+| Studio code files over 400 lines (excluding data catalogues and the dev-only gallery) | 8 | 0 (largest: `api/queries.ts`, 374) |
 | On/off controls defined in the Studio | 2 (`Toggle`, a local `Switch`) | 0; one `Switch` in `packages/ui` |
 
 ## What changed
@@ -26,7 +26,25 @@ No visible change was intended except the Switch (see the screenshot section). T
 
 ## Screenshot review
 
-SHOTS_SECTION
+835 shots on this branch, not updated: 824 passed and 11 differed.
+- `agent-build-tool` changed in all 8 states, as intended. The tool's "Ask a person before it runs" option was a checkbox in front of its label; it is now the shared switch at the end of the row, like the capability switches in the same inspector. I compared the before and after crops; the label and help keep their position and type. Those 8 baselines are updated.
+- `agent-build-architect` (2) and `agent-build-model` (1) are the known canvas-fit flake (the nodes shift a pixel between runs). Their baselines are left as they are; p33-3-4 fixes the fit.
+- Every other screen matches its baseline, which shows the split changed nothing visible.
+
+### Checklist (design system §8), for the changed control
+
+| # | Question | Result | Evidence |
+|---|---|---|---|
+| 1 | Accent use | Pass | The switch's on state uses the accent, as the capability switches do. |
+| 2–11 | Decoration, status, dark, type, case, clipping, radii, shadows, spacing, grids | Pass | Unchanged apart from the control; the hint wraps inside the row at 1280. |
+| 12 | Icons | Pass | Unchanged. |
+| 13 | Clarity | Pass | One kind of on/off control across the inspector. |
+| 14 | Space | Pass | Same row height. |
+| 15 | RTL | Pass | `agent-build-tool rtl`: the switch sits on the end side and its thumb moves the Arabic way (`[dir=rtl]` rule). |
+| 16 | Copy | Pass | Unchanged. |
+| 17 | States | Pass | The disabled capability (memory) keeps its disabled look through `disabled`. |
+| 18 | Focus | Pass | `role="switch"` with `aria-checked`; the label is wired with `htmlFor`. |
+| 19 | Unconsidered | Pass | None. |
 
 ## Quality gates
 
@@ -37,7 +55,7 @@ SHOTS_SECTION
 - Shared code/components improved: `Switch` in `packages/ui` (`label`, `hint`, `labelHidden`, `disabled`), used by the Studio and available to the Back Office.
 - Functional fixes: the four Inspector options that were checkboxes are now switches, like the capability rows beside them: one control for on/off across the Inspector.
 - Security checks: not applicable (no behaviour change); the moved code keeps its guards.
-- Performance checks: lazy routes stay lazy (`pnpm bundle:budget`: BUDGET_RESULT).
+- Performance checks: lazy routes stay lazy (`pnpm bundle:budget`: Studio first-load JS 178.4 of 190 KB, the same as before the split).
 - Notes: message catalogues (`i18n/messages/*.ts`) are data and are not held to the 400-line guide. The dev-only gallery (`routes/Gallery.tsx`) is gated out of production in p33-3-3.
 
 | Metric | Score /10 | Evidence |
