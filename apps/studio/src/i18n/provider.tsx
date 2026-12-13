@@ -2,6 +2,7 @@ import { createContext, type ReactNode, useCallback, useContext, useMemo, useSta
 import { applyLocaleToDocument, detectLocale, type Locale, persistLocale } from "./locales";
 import { ar } from "./messages/ar";
 import { en, type MessageKey } from "./messages/en";
+import { formatPlurals } from "./plural";
 
 /**
  * The application-wide locale (ADR-066 WP3). One provider at the root, above the router, so the
@@ -20,7 +21,10 @@ export type MessageParams = Readonly<Record<string, string | number>>;
 export interface LocaleContextValue {
   locale: Locale;
   setLocale: (next: Locale) => void;
-  /** Looks a message up in the active catalogue and fills its `{placeholders}`. */
+  /**
+   * Looks a message up in the active catalogue, picks its plural forms (`{n, plural, …}`, see
+   * plural.ts) and fills its `{placeholders}`.
+   */
   t: (key: MessageKey, params?: MessageParams) => string;
   /** `Intl` formatters bound to the active locale. */
   formatNumber: (value: number, options?: Intl.NumberFormatOptions) => string;
@@ -57,7 +61,7 @@ export function LocaleProvider({ children, initial }: { children: ReactNode; ini
     return {
       locale,
       setLocale,
-      t: (key, params) => interpolate(catalogue[key], params),
+      t: (key, params) => interpolate(formatPlurals(catalogue[key], params, locale), params),
       formatNumber: (n, options) => new Intl.NumberFormat(locale, options).format(n),
       formatDate: (d, options) => new Intl.DateTimeFormat(locale, options).format(d),
     };

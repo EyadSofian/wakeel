@@ -6,10 +6,18 @@
  * copy only: the brand lockup stays bilingual by design.
  */
 
+import { agencyAr } from "./agency";
 import { agentSettingsAr } from "./agent-settings";
+import { agentsHomeAr } from "./agents-home";
+import { buildAr } from "./build";
+import { connectionsAr } from "./connections";
 import { conversationsAr } from "./conversations";
 import type { MessageKey } from "./en";
+import { inspectorAr } from "./inspector";
+import { knowledgeAr } from "./knowledge";
+import { tablesAr } from "./tables";
 import { versionsAr } from "./versions";
+import { workspaceAr } from "./workspace";
 import { workspaceExtrasAr } from "./workspace-extras";
 
 export const ar: Record<MessageKey, string> = {
@@ -218,4 +226,12 @@ export const ar: Record<MessageKey, string> = {
   ...conversationsAr,
   ...agentSettingsAr,
   ...workspaceExtrasAr,
+  ...workspaceAr,
+  ...agencyAr,
+  ...connectionsAr,
+  ...tablesAr,
+  ...knowledgeAr,
+  ...buildAr,
+  ...agentsHomeAr,
+  ...inspectorAr,
 };
