@@ -1,6 +1,6 @@
 # ADR-097: Tighter dashboard measurements
 
-**Status:** proposed (2026-12-13). Waits for Eyad's written OK.
+**Status:** accepted (2026-12-13). Eyad wrote "Yes, approve and deploy".
 **Owner input:** Eyad, 2026-12-13: re-check sizes and spacing across the pages (cards, headers, column widths, tables) for consistency on the 4 px grid. "The measurements all need tightening again."
 **Changes:** one token value (`--size-widget-min`), and which spacing tokens the ADR-092 frame and widgets use. The spacing scale itself is unchanged.
 
