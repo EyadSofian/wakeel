@@ -38,7 +38,28 @@ describe("the bands", () => {
   });
 
   test("a bare minimum of one class is weak", () => {
-    expect(assessPassword("abcdefgh", MIN).band).toBe("weak");
+    expect(assessPassword("kitchens", MIN).band).toBe("weak");
+  });
+
+  test.each(["password", "Password1", "12345678", "qwertyuiop", "P@ssw0rd", "iloveyou"])(
+    "%s is a common password, so weak however it looks",
+    (value) => {
+      expect(assessPassword(value, MIN).band).toBe("weak");
+    },
+  );
+
+  test.each(["aaaaaaaaaaaa", "abcdefghij", "98765432", "asdfghjkl", "abcabcabcabc", "Zz9!Zz9!Zz9!"])(
+    "%s is a pattern, so weak",
+    (value) => {
+      expect(assessPassword(value, MIN).band).toBe("weak");
+    },
+  );
+
+  test("the four bands rise with length and variety, and the bar fills in quarters", () => {
+    expect(assessPassword("kitchens", MIN)).toMatchObject({ band: "weak", fill: 0.25 });
+    expect(assessPassword("kitchen tables", MIN)).toMatchObject({ band: "fair", fill: 0.5 });
+    expect(assessPassword("Kitchen tables 9", MIN)).toMatchObject({ band: "good", fill: 0.75 });
+    expect(assessPassword("Kitchen tables, 9 chairs", MIN)).toMatchObject({ band: "strong", fill: 1 });
   });
 
   /*
@@ -52,8 +73,8 @@ describe("the bands", () => {
   });
 
   test("more length raises the band", () => {
-    expect(assessPassword("abcdefgh", MIN).band).toBe("weak");
-    expect(assessPassword("abcdefghabcdefghabcdefgh", MIN).band).toBe("strong");
+    expect(assessPassword("kitchens", MIN).band).toBe("weak");
+    expect(assessPassword("kitchen table and four chairs", MIN).band).not.toBe("weak");
   });
 
   test("fill is always between 0 and 1", () => {
@@ -77,7 +98,7 @@ describe("it is a pure function of its input", () => {
   });
 
   test("a different minimum changes the verdict, not the function", () => {
-    expect(assessPassword("abcdefgh", 12).band).toBe("tooShort");
-    expect(assessPassword("abcdefgh", 8).band).toBe("weak");
+    expect(assessPassword("kitchens", 12).band).toBe("tooShort");
+    expect(assessPassword("kitchens", 8).band).toBe("weak");
   });
 });

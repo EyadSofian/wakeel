@@ -1,15 +1,15 @@
 import { BRAND } from "@wakeel/config/brand";
 import { ThemeToggle } from "@wakeel/ui";
 import type { ReactNode } from "react";
-import { type MessageKey, useT } from "../../i18n";
-import { AuthScene } from "./AuthScene";
+import { useT } from "../../i18n";
+import { AuthShowcase } from "./AuthShowcase";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 
 /**
  * The shell every authentication screen shares (ADR-094, which replaces ADR-066's look): the form
  * as one white card on the canvas on the start side, and a solid turquoise brand panel on the end
- * side with the heading, a working agent drawn from the Studio's own parts (`AuthScene`) and, on
- * sign-up, the steps the person is about to take. No artwork behind the page, no gradient, no blur.
+ * side with the heading and the Studio as it looks once you are in (`AuthShowcase`, ADR-095). No
+ * artwork behind the page, no gradient, no blur.
  * Under 900 px the brand panel is not rendered and the form takes the screen (ADR-066 V8).
  */
 export function AuthLayout({ heading, subtitle, backAction, panel = "sign-in", children }: AuthLayoutProps) {
@@ -70,31 +70,21 @@ export interface AuthLayoutProps {
   children: ReactNode;
 }
 
-const STEPS: MessageKey[] = ["auth.steps.one", "auth.steps.two", "auth.steps.three"];
-
 function BrandPanel({ panel }: { panel: "sign-in" | "sign-up" }) {
   const t = useT();
+  const signUp = panel === "sign-up";
   return (
     <aside className="wk-signin__brand" aria-label={t("brand.name")}>
-      <div className="wk-signin__pitch">
+      {/* Keyed by the screen, so moving between sign-in and sign-up plays the panel in again. */}
+      <div key={panel} className="wk-signin__pitch">
         <h2 className="wk-signin__pitch-heading" dir="auto">
-          {t("auth.hero.heading")}
+          {signUp ? t("auth.show.signUpHeading") : t("auth.hero.heading")}
         </h2>
         <p className="wk-signin__pitch-line" dir="auto">
-          {t("auth.hero.description")}
+          {signUp ? t("auth.show.signUpLine") : t("auth.hero.description")}
         </p>
       </div>
-      <AuthScene />
-      {panel === "sign-up" ? (
-        <ol className="wk-signin__steps" aria-label={t("auth.steps.label")}>
-          {STEPS.map((key, i) => (
-            <li key={key} aria-current={i === 0 ? "step" : undefined}>
-              <span className="wk-signin__step-number">{i + 1}</span>
-              <span dir="auto">{t(key)}</span>
-            </li>
-          ))}
-        </ol>
-      ) : null}
+      <AuthShowcase key={`show-${panel}`} panel={panel} />
     </aside>
   );
 }

@@ -204,80 +204,37 @@
   gap: var(--space-3);
 }
 
-/*
- * The meter. Its own box takes the track; the value comes from the vendor pseudo-elements, which
- * is the only way to colour a native meter and the reason each engine needs its own rule.
- */
-
 .wk-pw-meter {
+  display: block;
+  height: var(--size-meter);
+  min-width: 0;
   flex: 1;
-  appearance: none;
-  -webkit-appearance: none;
-  block-size: var(--size-meter);
-  border: none;
-  border-radius: var(--radius-full);
-  background: var(--bg-subtle);
   overflow: hidden;
-}
-
-.wk-pw-meter::-webkit-meter-bar {
-  border: none;
   border-radius: var(--radius-full);
-  background: var(--bg-subtle);
-  block-size: var(--size-meter);
+  background: var(--bg-muted);
 }
-
-.wk-pw-meter::-webkit-meter-optimum-value,
-.wk-pw-meter::-webkit-meter-suboptimum-value,
-.wk-pw-meter::-webkit-meter-even-less-good-value,
-.wk-pw-meter::-moz-meter-bar {
+/* The fill grows and changes colour from weak to strong on status tokens (Eyad, 2026-12-13). */
+.wk-pw-fill {
+  display: block;
+  width: calc(var(--wk-fill) * 100%);
+  height: 100%;
   border-radius: var(--radius-full);
+  background: var(--error);
   transition:
-    inline-size var(--duration-fast) var(--ease-out),
-    background-color var(--duration-fast) var(--ease-out);
+    width var(--duration-slower) var(--ease-out),
+    background-color var(--duration-slower) var(--ease-out);
 }
-
-/* Too short is the only band the server would refuse; the rest are advice. */
-
-.wk-pw-meter[data-band="tooShort"]::-webkit-meter-optimum-value,
-.wk-pw-meter[data-band="tooShort"]::-webkit-meter-suboptimum-value,
-.wk-pw-meter[data-band="tooShort"]::-webkit-meter-even-less-good-value,
-.wk-pw-meter[data-band="weak"]::-webkit-meter-optimum-value,
-.wk-pw-meter[data-band="weak"]::-webkit-meter-suboptimum-value,
-.wk-pw-meter[data-band="weak"]::-webkit-meter-even-less-good-value {
-  background: var(--warning);
+.wk-pw-meter[data-band="fair"] .wk-pw-fill {
+  background: var(--meter-warning);
 }
-
-.wk-pw-meter[data-band="tooShort"]::-moz-meter-bar,
-.wk-pw-meter[data-band="weak"]::-moz-meter-bar {
-  background: var(--warning);
-}
-
-.wk-pw-meter[data-band="fair"]::-webkit-meter-optimum-value,
-.wk-pw-meter[data-band="fair"]::-webkit-meter-suboptimum-value,
-.wk-pw-meter[data-band="fair"]::-webkit-meter-even-less-good-value {
+.wk-pw-meter[data-band="good"] .wk-pw-fill {
   background: var(--accent);
 }
-
-.wk-pw-meter[data-band="fair"]::-moz-meter-bar {
-  background: var(--accent);
-}
-
-.wk-pw-meter[data-band="strong"]::-webkit-meter-optimum-value,
-.wk-pw-meter[data-band="strong"]::-webkit-meter-suboptimum-value,
-.wk-pw-meter[data-band="strong"]::-webkit-meter-even-less-good-value {
+.wk-pw-meter[data-band="strong"] .wk-pw-fill {
   background: var(--success);
 }
-
-.wk-pw-meter[data-band="strong"]::-moz-meter-bar {
-  background: var(--success);
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .wk-pw-meter::-webkit-meter-optimum-value,
-  .wk-pw-meter::-webkit-meter-suboptimum-value,
-  .wk-pw-meter::-webkit-meter-even-less-good-value,
-  .wk-pw-meter::-moz-meter-bar {
+  .wk-pw-fill {
     transition: none;
   }
 }
@@ -296,6 +253,9 @@
   text-align: end;
 }
 
+.wk-pw-band[data-band="good"] {
+  color: var(--accent-text);
+}
 .wk-pw-band[data-band="strong"] {
   color: var(--success);
 }
@@ -366,7 +326,7 @@
   display: grid;
   min-height: 100dvh;
   grid-template-columns: minmax(0, 1fr);
-  background: var(--bg-canvas);
+  background: var(--bg-surface);
   color: var(--text-primary);
 }
 
@@ -401,6 +361,22 @@
   height: auto;
 }
 
+/* On a phone the way back, the language and the theme leave no room for the brand's name beside
+   them: the mark stays and the name is kept for screen readers, so the way back stays on one line. */
+.wk-signin__top > :not(.wk-signin__home, .wk-signin__controls) {
+  white-space: nowrap;
+}
+@media (max-width: 479px) {
+  .wk-signin__top:has(> :not(.wk-signin__home, .wk-signin__controls)) .wk-signin__name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
 .wk-signin__controls {
   display: flex;
   align-items: center;
@@ -414,16 +390,24 @@
   padding-block: var(--space-9);
 }
 
+/* ADR-095: the form sits on the page itself, one column, no card (the 2026-12-13 reference). */
 .wk-signin__card {
   display: flex;
   width: 100%;
   max-width: var(--size-auth-form);
   flex-direction: column;
   gap: var(--space-7);
-  padding: var(--space-9);
-  border: var(--size-hairline) solid var(--border-hairline);
-  border-radius: var(--radius-xl);
-  background: var(--bg-surface);
+}
+/* Fields answer focus with the halo growing in, and buttons press (ADR-033 tokens). */
+.wk-signin :is(input:not([type="checkbox"]), textarea) {
+  transition:
+    border-color var(--duration-base) var(--ease-out),
+    box-shadow var(--duration-base) var(--ease-out);
+}
+.wk-signin :is(input:not([type="checkbox"]), textarea):focus-visible {
+  border-color: var(--accent);
+  box-shadow: var(--shadow-halo);
+  outline: none;
 }
 
 .wk-signin__titles {
@@ -484,150 +468,103 @@
   line-height: var(--line-height-display);
 }
 
-.wk-signin__steps {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-4);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.wk-signin__steps > li {
-  display: flex;
-  min-height: var(--size-card-media);
-  flex-direction: column;
-  justify-content: space-between;
-  gap: var(--space-5);
-  padding: var(--space-6);
-  border: var(--size-hairline) solid var(--feature-line);
-  border-radius: var(--radius-lg);
-  font-size: var(--font-size-body);
-  font-weight: var(--type-weight-medium);
-  line-height: var(--line-height-body);
-}
-
-.wk-signin__steps > li[aria-current="step"] {
-  border-color: transparent;
-  background: var(--feature-chip);
-  color: var(--feature-chip-ink);
-}
-
-.wk-signin__step-number {
-  display: grid;
-  width: var(--size-tile-sm);
-  height: var(--size-tile-sm);
-  place-items: center;
-  border: var(--size-hairline) solid currentColor;
-  border-radius: var(--radius-full);
-  font-size: var(--font-size-micro);
-  font-weight: var(--type-weight-semibold);
-  line-height: var(--line-height-micro);
-}
-
-.wk-signin__steps > li[aria-current="step"] .wk-signin__step-number {
-  border-color: transparent;
-  background: var(--neutral-950);
-  color: var(--neutral-white);
-}
-
 .wk-signin__pitch-line {
   max-width: var(--size-chat-column);
   font-size: var(--font-size-content);
   line-height: var(--line-height-content);
 }
 
-/*
- * ADR-094 agent scene: a working agent drawn from the Studio's parts, on one timeline. A question
- * arrives, the agent types, the wire to Knowledge draws and the card lights, the answer streams in,
- * its source appears, and the loop starts again. Percentages are points on the one loop
- * (`--auth-scene-loop`); with reduced motion everything rests on the last frame.
- */
-
-.wk-scene {
+/* ================================================================================================
+ * ADR-095 showcase: the Studio as it looks once you are in, on the turquoise panel. The cards are
+ * light in both themes, because the panel is the same turquoise in both. They float in one after
+ * another (`--wk-order` × the stagger step), the floating card then bobs on the float loop, and the
+ * pages-read counter climbs once. Reduced motion: everything rests in place, the counter at its end.
+ * ============================================================================================== */
+@property --wk-count {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+.wk-show {
   position: relative;
-  height: var(--size-vibe-stage);
-  flex-shrink: 0;
-}
-
-.wk-scene__wires {
-  position: absolute;
-  width: 100%;
-  height: 100%;
-  inset: 0;
-  overflow: visible;
-}
-
-:where([dir="rtl"]) .wk-scene__wires {
-  scale: -1 1;
-}
-
-.wk-scene__wire {
-  fill: none;
-  stroke: var(--feature-line);
-  stroke-linejoin: round;
-  stroke-width: var(--size-focus-ring);
-  vector-effect: non-scaling-stroke;
-}
-
-.wk-scene__wire--kb {
-  stroke: var(--neutral-950);
-  stroke-dasharray: 1;
-  animation: wk-scene-wire var(--auth-scene-loop) var(--ease-out) infinite;
-}
-
-.wk-scene__node {
-  position: absolute;
   display: flex;
-  width: 34%;
+  flex-direction: column;
+  gap: var(--space-9);
+}
+.wk-show__dash,
+.wk-show__float,
+.wk-show__stat,
+.wk-show__agents > li,
+.wk-show__logos {
+  animation: wk-show-in var(--motion-drawer) var(--ease-out) both;
+  animation-delay: calc(var(--wk-order, 0) * var(--motion-stagger-step));
+}
+.wk-show__dash {
+  display: flex;
+  width: 86%;
+  flex-direction: column;
+  gap: var(--space-6);
+  padding: var(--space-7);
+  border-radius: var(--radius-xl);
+  background: var(--neutral-white);
+  box-shadow: var(--shadow-modal);
+  color: var(--neutral-950);
+}
+.wk-show__dash-head {
+  display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: var(--space-4);
-  padding: var(--space-4);
-  inset-block-start: calc(20% + var(--wk-row) * 30%);
-  inset-inline-end: 0;
-  translate: 0 -50%;
-  border-radius: var(--radius-lg);
-  background: var(--feature-chip);
-  box-shadow: var(--shadow-pop);
-  color: var(--feature-chip-ink);
 }
-
-.wk-scene__node--kb {
-  animation: wk-scene-lit var(--auth-scene-loop) var(--ease-out) infinite;
+.wk-show__dash-title {
+  font-size: var(--font-size-title);
+  font-weight: var(--type-weight-semibold);
+  line-height: var(--line-height-title);
 }
-
-.wk-scene__node-tile {
+.wk-show__chip {
+  display: inline-flex;
+  height: var(--size-tile-sm);
+  align-items: center;
+  padding-inline: var(--space-4);
+  border: var(--size-hairline) solid var(--neutral-150);
+  border-radius: var(--radius-full);
+  color: var(--neutral-600);
+  font-size: var(--font-size-micro);
+  line-height: var(--line-height-micro);
+}
+.wk-show__stats {
   display: grid;
-  width: var(--size-tile);
-  height: var(--size-tile);
-  flex-shrink: 0;
-  place-items: center;
-  border-radius: var(--radius-md);
-  background: var(--neutral-950);
-  color: var(--brand-turquoise);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
 }
-
-.wk-scene__node-tile > svg {
-  width: var(--size-icon);
-  height: var(--size-icon);
-}
-
-.wk-scene__node-text {
+.wk-show__stat {
   display: flex;
   min-width: 0;
   flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-5);
+  border: var(--size-hairline) solid var(--neutral-150);
+  border-radius: var(--radius-lg);
 }
-
-.wk-scene__node-title {
-  overflow: hidden;
-  font-size: var(--font-size-small);
+.wk-show__stat .wk-type-tile--neutral {
+  background: var(--neutral-100);
+  color: var(--neutral-600);
+}
+.wk-show__stat .wk-type-tile--ink {
+  background: var(--neutral-950);
+  color: var(--neutral-white);
+}
+.wk-show__stat .wk-type-tile--accent {
+  background: color-mix(in srgb, var(--brand-turquoise) 12%, var(--neutral-white));
+  color: color-mix(in srgb, var(--brand-turquoise) 50%, var(--neutral-950));
+}
+.wk-show__stat-value {
+  font-size: var(--font-size-heading);
+  font-variant-numeric: tabular-nums;
   font-weight: var(--type-weight-semibold);
-  line-height: var(--line-height-small);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: var(--line-height-heading);
 }
-
-.wk-scene__node-kind {
+.wk-show__stat-caption {
   overflow: hidden;
   color: var(--neutral-600);
   font-size: var(--font-size-micro);
@@ -635,323 +572,238 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
-/* The agent: a dark card in both themes, the way the Studio's dark column is. It floats. */
-
-.wk-scene__agent {
-  position: absolute;
-  display: flex;
-  width: 60%;
-  flex-direction: column;
-  gap: var(--space-6);
-  padding: var(--space-6);
-  inset-block-start: 50%;
-  inset-inline-start: 0;
-  translate: 0 -50%;
-  border-radius: var(--radius-xl);
-  background: var(--neutral-950);
-  box-shadow: var(--shadow-modal);
-  color: var(--neutral-white);
+.wk-show__chart {
+  width: 100%;
+  height: calc(2 * var(--size-control-lg));
+  overflow: visible;
 }
-
-.wk-scene__agent-head {
+:where([dir="rtl"]) .wk-show__chart {
+  scale: -1 1;
+}
+.wk-show__chart-area {
+  fill: var(--chart-fill);
+}
+.wk-show__chart-line {
+  fill: none;
+  stroke: var(--brand-turquoise);
+  stroke-linecap: round;
+  stroke-width: var(--size-focus-ring);
+}
+.wk-show__agents {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wk-show__agents > li {
   display: flex;
   align-items: center;
   gap: var(--space-4);
+  padding-block: var(--space-4);
+  border-block-start: var(--size-hairline) solid var(--neutral-150);
+  font-size: var(--font-size-small);
+  font-weight: var(--type-weight-medium);
+  line-height: var(--line-height-small);
 }
-
-.wk-scene__agent-tile {
+.wk-show__agent-tile {
   display: grid;
   width: var(--size-tile);
   height: var(--size-tile);
   flex-shrink: 0;
   place-items: center;
   border-radius: var(--radius-md);
-  background: var(--brand-turquoise);
-  color: var(--neutral-950);
+  background: var(--neutral-950);
+  color: var(--brand-turquoise);
 }
-
-.wk-scene__agent-tile > svg {
-  width: var(--size-icon-lg);
-  height: var(--size-icon-lg);
+.wk-show__agent-tile--quiet {
+  background: var(--neutral-100);
+  color: var(--neutral-600);
 }
-
-.wk-scene__agent-name {
+.wk-show__agent-tile > svg {
+  width: var(--size-icon);
+  height: var(--size-icon);
+}
+.wk-show__agent-name {
   min-width: 0;
   flex: 1;
   overflow: hidden;
-  font-size: var(--font-size-body);
-  font-weight: var(--type-weight-semibold);
-  line-height: var(--line-height-body);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
-.wk-scene__live {
+.wk-show__badge {
   display: inline-flex;
   height: var(--size-tile-sm);
   align-items: center;
-  gap: var(--space-2);
   padding-inline: var(--space-4);
   border-radius: var(--radius-full);
-  background: var(--neutral-800);
-  color: var(--brand-turquoise);
+  background: var(--neutral-100);
+  color: var(--neutral-600);
   font-size: var(--font-size-micro);
-  font-weight: var(--type-weight-medium);
   line-height: var(--line-height-micro);
 }
-
-.wk-scene__live::before {
-  width: var(--size-status-dot);
-  height: var(--size-status-dot);
-  border-radius: var(--radius-full);
-  background: var(--brand-turquoise);
-  content: "";
+.wk-show__badge--live {
+  background: color-mix(in srgb, var(--brand-turquoise) 12%, var(--neutral-white));
+  color: color-mix(in srgb, var(--brand-turquoise) 50%, var(--neutral-950));
 }
 
-/* The conversation keeps its height through the loop: the typing dots and the answer share a cell. */
-
-.wk-scene__chat {
-  display: grid;
+/* The floating card over the dashboard's end side: it floats in, then bobs. It floats, so it has
+   the modal shadow. */
+.wk-show__float {
+  position: absolute;
+  display: flex;
+  width: 48%;
+  flex-direction: column;
   gap: var(--space-4);
+  padding: var(--space-6);
+  inset-block-start: calc(2 * var(--space-12) + var(--space-9));
+  inset-inline-end: 0;
+  border-radius: var(--radius-lg);
+  background: var(--neutral-white);
+  box-shadow: var(--shadow-modal);
+  color: var(--neutral-950);
+  animation:
+    wk-show-in var(--motion-drawer) var(--ease-out) both,
+    wk-show-bob var(--float-loop) ease-in-out infinite;
+  animation-delay:
+    calc(var(--wk-order, 0) * var(--motion-stagger-step)),
+    calc(var(--wk-order, 0) * var(--motion-stagger-step) + var(--motion-drawer));
 }
-
-.wk-scene__bubble {
-  max-width: 86%;
+.wk-show__float-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  font-size: var(--font-size-small);
+  font-weight: var(--type-weight-semibold);
+  line-height: var(--line-height-small);
+}
+.wk-show__bubble {
+  max-width: 90%;
   margin: 0;
   padding: var(--space-4) var(--space-5);
   border-radius: var(--radius-lg);
   font-size: var(--font-size-small);
   line-height: var(--line-height-small);
 }
-
-.wk-scene__bubble--user {
-  justify-self: end;
+.wk-show__bubble--user {
+  align-self: flex-end;
   border-end-end-radius: var(--radius-xs);
-  background: var(--neutral-800);
-  animation: wk-scene-user var(--auth-scene-loop) var(--ease-out) infinite;
+  background: var(--neutral-100);
 }
-
-.wk-scene__typing,
-.wk-scene__bubble--agent {
-  grid-row: 2;
-  grid-column: 1;
-  justify-self: start;
-}
-
-.wk-scene__bubble--agent {
+.wk-show__bubble--agent {
   border-end-start-radius: var(--radius-xs);
   background: var(--brand-turquoise);
   color: var(--neutral-950);
-  animation: wk-scene-answer var(--auth-scene-loop) var(--ease-out) infinite;
 }
-
-.wk-scene__reveal {
-  display: block;
-  animation: wk-scene-reveal var(--auth-scene-loop) linear infinite;
-}
-
-:where([dir="rtl"]) .wk-scene__reveal {
-  animation-name: wk-scene-reveal-rtl;
-}
-
-.wk-scene__typing {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  align-self: start;
-  padding: var(--space-4) var(--space-5);
-  border-radius: var(--radius-lg);
-  background: var(--neutral-800);
-  animation: wk-scene-typing var(--auth-scene-loop) var(--ease-out) infinite;
-}
-
-.wk-scene__typing > i {
-  width: var(--size-status-dot);
-  height: var(--size-status-dot);
-  border-radius: var(--radius-full);
-  background: var(--neutral-300);
-  animation: wk-scene-dot var(--run-loop) var(--ease-out) infinite;
-}
-
-.wk-scene__typing > i:nth-child(2) {
-  animation-delay: calc(var(--run-loop) / 6);
-}
-
-.wk-scene__typing > i:nth-child(3) {
-  animation-delay: calc(var(--run-loop) / 3);
-}
-
-.wk-scene__source {
-  display: inline-flex;
-  align-items: center;
+.wk-show__count {
+  display: flex;
+  align-items: baseline;
   gap: var(--space-3);
-  color: var(--neutral-300);
-  font-size: var(--font-size-micro);
-  line-height: var(--line-height-micro);
-  animation: wk-scene-source var(--auth-scene-loop) var(--ease-out) infinite;
+  color: var(--neutral-600);
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+}
+.wk-show__count-value {
+  --wk-count: 42;
+  color: var(--neutral-950);
+  font-size: var(--font-size-display);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--type-weight-semibold);
+  line-height: var(--line-height-display);
+  counter-reset: wk-count var(--wk-count);
+  animation: wk-show-count var(--auth-count) var(--ease-out) both;
+  animation-delay: calc(4 * var(--motion-stagger-step));
+}
+.wk-show__count-value::after {
+  content: counter(wk-count);
+}
+.wk-show__progress {
+  display: block;
+  height: var(--size-progress);
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: var(--neutral-100);
+}
+.wk-show__progress-fill {
+  display: block;
+  width: 72%;
+  height: 100%;
+  border-radius: var(--radius-full);
+  background: var(--brand-turquoise);
+  animation: wk-show-progress var(--auth-count) var(--ease-out) both;
+  animation-delay: calc(4 * var(--motion-stagger-step));
 }
 
-.wk-scene__source > svg {
-  width: var(--size-icon-sm);
-  height: var(--size-icon-sm);
-  color: var(--brand-turquoise);
+.wk-show__logos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.wk-show__logos-label {
+  font-size: var(--font-size-small);
+  font-weight: var(--type-weight-medium);
+  line-height: var(--line-height-small);
+}
+.wk-show__logos > ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wk-show__logos li {
+  font-size: var(--font-size-title);
+  font-weight: var(--type-weight-semibold);
+  line-height: var(--line-height-title);
 }
 
-@keyframes wk-scene-user {
-  0%,
-  5% {
+@keyframes wk-show-in {
+  from {
     opacity: 0;
-    translate: 0 var(--travel);
+    translate: 0 var(--motion-rise-card);
   }
-  10%,
-  88% {
+  to {
     opacity: 1;
     translate: 0 0;
   }
-  95%,
+}
+@keyframes wk-show-bob {
+  0%,
   100% {
-    opacity: 0;
     translate: 0 0;
   }
-}
-
-@keyframes wk-scene-typing {
-  0%,
-  12% {
-    opacity: 0;
-  }
-  15%,
-  28% {
-    opacity: 1;
-  }
-  31%,
-  100% {
-    opacity: 0;
+  50% {
+    translate: 0 calc(var(--travel) / -2);
   }
 }
-
-@keyframes wk-scene-dot {
-  0%,
-  60%,
-  100% {
-    opacity: 0.35;
+@keyframes wk-show-count {
+  from {
+    --wk-count: 0;
   }
-  30% {
-    opacity: 1;
+  to {
+    --wk-count: 42;
   }
 }
-
-@keyframes wk-scene-wire {
-  0%,
-  16% {
-    opacity: 1;
-    stroke-dashoffset: 1;
+@keyframes wk-show-progress {
+  from {
+    width: 0%;
   }
-  26%,
-  88% {
-    opacity: 1;
-    stroke-dashoffset: 0;
-  }
-  95%,
-  100% {
-    opacity: 0;
-    stroke-dashoffset: 0;
+  to {
+    width: 72%;
   }
 }
-
-@keyframes wk-scene-lit {
-  0%,
-  20% {
-    box-shadow: var(--shadow-pop);
-    translate: 0 -50%;
-  }
-  25%,
-  42% {
-    box-shadow:
-      0 0 0 var(--size-focus-ring) var(--neutral-950),
-      var(--shadow-lift);
-    translate: 0 calc(-50% + var(--lift));
-  }
-  48%,
-  100% {
-    box-shadow: var(--shadow-pop);
-    translate: 0 -50%;
-  }
-}
-
-@keyframes wk-scene-answer {
-  0%,
-  30% {
-    opacity: 0;
-  }
-  32%,
-  88% {
-    opacity: 1;
-  }
-  95%,
-  100% {
-    opacity: 0;
-  }
-}
-
-@keyframes wk-scene-reveal {
-  0%,
-  32% {
-    clip-path: inset(0 100% 0 0);
-  }
-  56%,
-  100% {
-    clip-path: inset(0 0 0 0);
-  }
-}
-
-@keyframes wk-scene-reveal-rtl {
-  0%,
-  32% {
-    clip-path: inset(0 0 0 100%);
-  }
-  56%,
-  100% {
-    clip-path: inset(0 0 0 0);
-  }
-}
-
-@keyframes wk-scene-source {
-  0%,
-  58% {
-    opacity: 0;
-    translate: 0 var(--travel);
-  }
-  62%,
-  88% {
-    opacity: 1;
-    translate: 0 0;
-  }
-  95%,
-  100% {
-    opacity: 0;
-    translate: 0 0;
-  }
-}
-
-/* Reduced motion: the scene rests on its last frame, the answer shown and its source under it. */
-
 @media (prefers-reduced-motion: reduce) {
-  .wk-scene__wire--kb,
-  .wk-scene__node--kb,
-  .wk-scene__bubble--user,
-  .wk-scene__bubble--agent,
-  .wk-scene__reveal,
-  .wk-scene__typing > i,
-  .wk-scene__source {
+  .wk-show__dash,
+  .wk-show__float,
+  .wk-show__stat,
+  .wk-show__agents > li,
+  .wk-show__logos,
+  .wk-show__count-value,
+  .wk-show__progress-fill {
     animation: none;
   }
-  .wk-scene__wire--kb {
-    stroke-dashoffset: 0;
-  }
-  .wk-scene__typing {
-    animation: none;
-    opacity: 0;
+  .wk-signin :is(input:not([type="checkbox"]), textarea) {
+    transition: none;
   }
 }
