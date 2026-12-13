@@ -59,6 +59,7 @@ export function SignIn({ redirect, notice }: { redirect?: string; notice?: AuthN
   const [rememberMe, setRememberMe] = useState(false);
   const [challenge, setChallenge] = useState(false);
   const { errorFor, setLocal, clear } = useFieldErrors(signIn.error);
+  const hasProvider = (useProviders().data ?? []).length > 0;
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -86,6 +87,16 @@ export function SignIn({ redirect, notice }: { redirect?: string; notice?: AuthN
       {notice === undefined ? null : (
         <Banner tone={notice === "session-expired" ? "warning" : "success"} title={t(NOTICE_TITLE[notice])} />
       )}
+      {/*
+        ADR-094: the providers the api reports come first (Google in production), then the email
+        form for accounts that have a password. Nothing is drawn for a provider that is not set up.
+      */}
+      <SocialProviders />
+      {hasProvider ? (
+        <p className="wk-auth-divider">
+          <span>{t("auth.signIn.withEmail")}</span>
+        </p>
+      ) : null}
       {/* The fields stagger, not just the two blocks the column holds. */}
       <form className="wk-auth-enter flex flex-col gap-6" onSubmit={submit} noValidate>
         {signIn.isError && Object.keys(fieldErrors(signIn.error)).length === 0 ? (
@@ -139,11 +150,10 @@ export function SignIn({ redirect, notice }: { redirect?: string; notice?: AuthN
             {t("auth.signIn.forgot")}
           </Link>
         </div>
-        <Button type="submit" variant="primary" size="large" className="wk-auth-cta" disabled={signIn.isPending}>
+        <Button type="submit" variant="primary" size="large" disabled={signIn.isPending}>
           {signIn.isPending ? t("auth.signIn.pending") : t("auth.signIn.submit")}
         </Button>
       </form>
-      <SocialProviders />
       <p className="text-body text-secondary">
         {t("auth.signIn.createQuestion")}{" "}
         <Link to="/sign-up" search={redirect === undefined ? {} : { redirect }} className={linkClass}>
@@ -200,6 +210,7 @@ export function SignUp({ redirect }: { redirect?: string }) {
 
   return (
     <AuthLayout
+      panel="sign-up"
       heading={t("auth.demo.heading")}
       subtitle={t("auth.demo.subtitle")}
       backAction={
@@ -336,7 +347,7 @@ export function SignUp({ redirect }: { redirect?: string }) {
               />
             )}
           </Field>
-          <Button type="submit" variant="primary" size="large" className="wk-auth-cta" disabled={signUp.isPending}>
+          <Button type="submit" variant="primary" size="large" disabled={signUp.isPending}>
             {signUp.isPending ? t("auth.signUp.pending") : t("auth.demo.submit")}
           </Button>
         </form>

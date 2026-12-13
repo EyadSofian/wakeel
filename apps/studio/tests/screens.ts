@@ -189,6 +189,24 @@ SCREENS.push(
     interactions: [],
   },
 
+  /* ADR-094: the rest of the screens on the auth layout. */
+  {
+    id: "verify-email",
+    route: "/verify-email?token=shot",
+    states: ["default", "rtl"],
+    sizes: AUTH_SIZES,
+    mock: true,
+    interactions: [],
+  },
+  {
+    id: "new-workspace",
+    route: "/new",
+    states: ["default", "rtl"],
+    sizes: AUTH_SIZES,
+    mock: true,
+    interactions: [],
+  },
+
   {
     id: "reset-password",
     route: "/reset-password?token=shot",

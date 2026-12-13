@@ -53,7 +53,8 @@ const mockStateFor = (screen: Screen, state: ScreenState): MockState => {
    * to the product and the shot captures the wrong screen entirely -- which is what happened to
    * sign-up the moment it was added here, because only sign-in was named.
    */
-  if (["sign-in", "sign-up", "forgot-password", "reset-password"].includes(screen.id)) return "signed-out";
+  if (["sign-in", "sign-up", "forgot-password", "reset-password", "verify-email"].includes(screen.id))
+    return "signed-out";
   // The emulator's states are its own; the canvas behind it always loads.
   if (screen.id === "emulator") return "default";
   if (state === "empty" && screen.id === "canvas") return "default";
@@ -254,6 +255,23 @@ async function prepare(page: Page, screen: Screen, state: ScreenState): Promise<
     await page.getByLabel("Email address", { exact: true }).fill("nour@oasis.example");
     await page.getByLabel("Password", { exact: true }).fill("not the password");
     await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page.getByRole("alert")).toBeVisible();
+    return;
+  }
+  if (screen.id === "sign-up" && state === "error") {
+    // Take a Demo with an address that already has an account: the banner says so and how to fix it.
+    await page.getByLabel("Full name", { exact: true }).fill("Nour Hassan");
+    await page.getByLabel("Email address", { exact: true }).fill("nour@oasis.example");
+    await page.getByLabel("Password", { exact: true }).fill("a long enough password");
+    await page.getByLabel("Confirm password", { exact: true }).fill("a long enough password");
+    await page.getByRole("button", { name: "Start my free trial" }).click();
+    await expect(page.getByRole("alert")).toBeVisible();
+    return;
+  }
+  if (screen.id === "forgot-password" && state === "error") {
+    // Too many reset requests: what happened and when to try again.
+    await page.getByLabel("Email address", { exact: true }).fill("nour@oasis.example");
+    await page.getByRole("button", { name: "Send reset link" }).click();
     await expect(page.getByRole("alert")).toBeVisible();
     return;
   }

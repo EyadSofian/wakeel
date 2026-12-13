@@ -52,7 +52,7 @@ export function TwoFactorChallenge({ onDone }: { onDone: () => void }) {
             />
           )}
         </Field>
-        <Button type="submit" variant="primary" size="large" className="wk-auth-cta" disabled={active.isPending}>
+        <Button type="submit" variant="primary" size="large" disabled={active.isPending}>
           {active.isPending ? t("auth.mfa.pending") : t("auth.mfa.verify")}
         </Button>
       </form>

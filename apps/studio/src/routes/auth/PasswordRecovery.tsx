@@ -95,7 +95,7 @@ export function ForgotPassword() {
             />
           )}
         </Field>
-        <Button type="submit" variant="primary" size="large" className="wk-auth-cta" disabled={ask.isPending}>
+        <Button type="submit" variant="primary" size="large" disabled={ask.isPending}>
           {ask.isPending ? t("auth.forgot.pending") : t("auth.forgot.submit")}
         </Button>
       </form>
@@ -131,12 +131,7 @@ export function ResetPassword({ token }: { token: string | undefined }) {
     return (
       <AuthLayout heading={t("auth.reset.doneHeading")} subtitle={t("auth.reset.subtitle")}>
         <p className="text-content text-secondary">{t("auth.reset.doneBody")}</p>
-        <Button
-          variant="primary"
-          size="large"
-          className="wk-auth-cta"
-          onClick={() => void navigate({ to: "/sign-in" })}
-        >
+        <Button variant="primary" size="large" onClick={() => void navigate({ to: "/sign-in" })}>
           {t("auth.signIn.submit")}
         </Button>
       </AuthLayout>
@@ -212,7 +207,7 @@ export function ResetPassword({ token }: { token: string | undefined }) {
             />
           )}
         </Field>
-        <Button type="submit" variant="primary" size="large" className="wk-auth-cta" disabled={reset.isPending}>
+        <Button type="submit" variant="primary" size="large" disabled={reset.isPending}>
           {reset.isPending ? t("auth.reset.pending") : t("auth.reset.submit")}
         </Button>
       </form>
