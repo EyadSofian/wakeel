@@ -165,7 +165,7 @@ export function CreateAgent({ workspaceId, initialDescription }: { workspaceId: 
             </Banner>
           ) : null}
 
-          <div className="wk-vibe-card wk-glass-panel wk-glow-focus">
+          <div className="wk-vibe-card">
             <label className="wk-vibe-field">
               <span className="wk-vibe-field__head">
                 <TypeTile icon={<Globe />} tone="accent" size="sm" />
@@ -174,7 +174,7 @@ export function CreateAgent({ workspaceId, initialDescription }: { workspaceId: 
                   <span className="font-normal text-tertiary">{t("agentsHome.create.optional")}</span>
                 </span>
               </span>
-              <span className={`wk-search wk-glow-focus ${siteInvalid ? "border-error" : ""}`}>
+              <span className={`wk-search ${siteInvalid ? "border-error" : ""}`}>
                 <Globe className="size-icon-lg shrink-0 text-tertiary" aria-hidden="true" />
                 <input
                   value={website}
@@ -279,13 +279,7 @@ export function CreateAgent({ workspaceId, initialDescription }: { workspaceId: 
                 </>
               )}
             </span>
-            <Button
-              variant="primary"
-              size="large"
-              type="submit"
-              disabled={!valid || blocked}
-              className={valid && !blocked ? "wk-glow" : ""}
-            >
+            <Button variant="primary" size="large" type="submit" disabled={!valid || blocked}>
               {t("agentsHome.create.submit")}
               <ArrowRight className="size-icon-lg" />
             </Button>

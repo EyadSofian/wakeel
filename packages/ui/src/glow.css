@@ -43,18 +43,6 @@
   box-shadow: var(--glow-shadow);
   transition: box-shadow var(--duration-slow) var(--ease-out);
 }
-.wk-glow-strong {
-  box-shadow: var(--glow-shadow-strong);
-}
-.wk-glow-focus {
-  transition:
-    box-shadow var(--duration-slow) var(--ease-out),
-    border-color var(--duration-slow) var(--ease-out);
-}
-.wk-glow-focus:focus-within {
-  border-color: var(--accent-border);
-  box-shadow: var(--glow-shadow);
-}
 
 /* Work in progress: a light that keeps travelling around the border until the work is done. */
 .wk-processing {

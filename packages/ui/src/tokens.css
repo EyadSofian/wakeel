@@ -186,7 +186,6 @@
   --glow-faint: color-mix(in srgb, var(--brand-turquoise) 9%, transparent);
   --glow-success: color-mix(in srgb, var(--success) 45%, transparent);
   --glow-shadow: 0 0 0 1px var(--glow-soft), 0 18px 48px -18px var(--glow-accent);
-  --glow-shadow-strong: 0 0 0 1px var(--glow-accent), 0 24px 64px -16px var(--glow-accent);
   --glass-panel: color-mix(in srgb, var(--bg-surface) 78%, transparent);
   --glass-edge: color-mix(in srgb, var(--text-primary) 10%, transparent);
   --glass-blur-panel: 18px;

@@ -50,29 +50,39 @@ import { ErrorState, NotFoundState } from "./shell/States";
 export { AUTH_NOTICES, type AuthNotice } from "./routes/route-tree/auth";
 export { preloadScreens } from "./routes/route-tree/screens";
 
-const Gallery = lazyRouteComponent(() => import("./routes/Gallery"), "Gallery");
+/**
+ * The review routes (`/__gallery`, `/__gallery/error`) exist for development and the screenshot
+ * review only (design system §8). The condition is written inline so the build folds it: a
+ * production build (the Dockerfile sets no flag) carries neither the routes nor the gallery chunk.
+ * The screenshot server builds with `VITE_STUDIO_REVIEW=true` (playwright.config.ts).
+ */
+const REVIEW = import.meta.env.DEV || import.meta.env.VITE_STUDIO_REVIEW === "true";
 
 /** The component gallery is a development tool, never shown to customers, so its title is not translated. */
 const GALLERY_TITLE = "Gallery";
 
-const galleryRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/__gallery",
-  component: () => (
-    <AppShell title={GALLERY_TITLE}>
-      <Gallery />
-    </AppShell>
-  ),
-});
-
-/** Dev-only: renders the error state so the review loop can shoot it. */
-const errorPreviewRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/__gallery/error",
-  loader: () => {
-    throw new Error("Error state preview");
-  },
-});
+function reviewRoutes() {
+  const Gallery = lazyRouteComponent(() => import("./routes/Gallery"), "Gallery");
+  return [
+    createRoute({
+      getParentRoute: () => rootRoute,
+      path: "/__gallery",
+      component: () => (
+        <AppShell title={GALLERY_TITLE}>
+          <Gallery />
+        </AppShell>
+      ),
+    }),
+    // Renders the error state so the review loop can shoot it.
+    createRoute({
+      getParentRoute: () => rootRoute,
+      path: "/__gallery/error",
+      loader: () => {
+        throw new Error("Error state preview");
+      },
+    }),
+  ];
+}
 
 export const router = createRouter({
   routeTree: rootRoute.addChildren([
@@ -112,8 +122,7 @@ export const router = createRouter({
       auditRoute,
       usageRoute,
     ]),
-    galleryRoute,
-    errorPreviewRoute,
+    ...(REVIEW ? reviewRoutes() : []),
   ]),
   // A screen's code starts loading when the pointer rests on its link, so the swap is immediate.
   defaultPreload: "intent",

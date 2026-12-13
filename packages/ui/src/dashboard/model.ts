@@ -123,7 +123,9 @@ export function formatBytes(bytes: number, locale = "en"): string {
   return new Intl.NumberFormat(locale, {
     style: "unit",
     unit: units[unit],
-    unitDisplay: "short",
+    // Arabic's short units are abbreviations few readers use (م.ب، غ.ب); its long names are the
+    // common ones (ميغابايت، غيغابايت). Other languages keep the short form (MB, GB).
+    unitDisplay: locale.startsWith("ar") ? "long" : "short",
     maximumFractionDigits: value < 10 && unit > 0 ? 1 : 0,
   }).format(value);
 }

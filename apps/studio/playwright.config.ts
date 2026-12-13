@@ -43,7 +43,8 @@ export default defineConfig({
     { name: "stream", testMatch: /stream-timing\.spec\.ts/, use: { deviceScaleFactor: 1 } },
   ],
   webServer: {
-    command: "pnpm exec vite build && pnpm exec vite preview",
+    // The review build keeps the component gallery, which production leaves out (router.tsx).
+    command: "VITE_STUDIO_REVIEW=true pnpm exec vite build && pnpm exec vite preview",
     url: "http://127.0.0.1:4173/__gallery",
     reuseExistingServer: !process.env["CI"],
     timeout: 120_000,

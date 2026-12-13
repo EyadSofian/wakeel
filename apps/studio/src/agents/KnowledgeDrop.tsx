@@ -128,7 +128,7 @@ export function KnowledgeDrop({
           onDrop={onDrop}
           onMouseEnter={() => setHover(true)}
           onMouseLeave={() => setHover(false)}
-          className={`wk-drop ${compact ? "wk-drop-compact" : ""} ${dragging ? "wk-drop-active wk-glow" : ""}`}
+          className={`wk-drop ${compact ? "wk-drop-compact" : ""} ${dragging ? "wk-drop-active" : ""}`}
         >
           {compact ? (
             <span className="wk-file-row-tile bg-accent-subtle text-accent-text" aria-hidden="true">

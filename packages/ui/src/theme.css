@@ -144,6 +144,7 @@
   --spacing-activity: var(--size-activity);
   --spacing-resource-panel: var(--size-resource-panel);
   --spacing-node: var(--size-node);
+  --spacing-widget-min: var(--size-widget-min);
   --spacing-node-compact: var(--size-node-compact);
   --spacing-dock: var(--size-dock);
   --spacing-inspector: var(--size-inspector);
