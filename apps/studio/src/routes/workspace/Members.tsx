@@ -84,12 +84,12 @@ export function Members({ workspaceId }: { workspaceId: string }) {
                   ))
                 : (members.data ?? []).map((m) => (
                     <Tr key={m.id}>
-                      <Td className="max-w-node">
+                      <Td className="max-w-node-compact">
                         <span dir="auto" className="block truncate font-medium text-primary">
                           {m.name}
                         </span>
                       </Td>
-                      <Td className="max-w-node text-secondary">
+                      <Td className="max-w-node-compact text-secondary">
                         <span dir="ltr" className="block truncate" title={m.email}>
                           {m.email}
                         </span>
