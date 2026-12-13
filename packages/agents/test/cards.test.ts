@@ -67,7 +67,7 @@ describe("the card ledger", () => {
     const id = newId("doc");
     expect(pageCard(id, coursePage as never)).toEqual({
       title: "دبلومة إدارة المرافق المعتمدة",
-      subtitle: "12500 EGP · 2027-01-15",
+      subtitle: "12,500 EGP · 2027-01-15",
       imageUrl: "https://academy.example.com/img/fm.webp",
       actions: [{ type: "url", label: "academy.example.com", value: coursePage.url }],
       source: { kind: "kb_page", documentId: id },

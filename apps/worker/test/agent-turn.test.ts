@@ -222,7 +222,7 @@ describe("agent turns", () => {
     expect(rows[1]?.payload).toEqual({
       type: "card",
       title: page.title,
-      subtitle: "12500 EGP",
+      subtitle: "12,500 EGP",
       imageUrl: page.image,
       actions: [{ type: "url", label: "academy.example.test", value: page.url }],
       source: { kind: "kb_page", documentId },
