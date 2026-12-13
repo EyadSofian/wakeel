@@ -5,6 +5,8 @@
  * Modern Standard Arabic, which both Egyptian and Gulf readers read without friction. Interface
  * copy only: the brand lockup stays bilingual by design.
  */
+
+import { conversationsAr } from "./conversations";
 import type { MessageKey } from "./en";
 import { versionsAr } from "./versions";
 
@@ -201,4 +203,5 @@ export const ar: Record<MessageKey, string> = {
   "rail.expand": "توسيع الشريط الجانبي",
   "rail.collapse": "طي الشريط الجانبي",
   ...versionsAr,
+  ...conversationsAr,
 };
