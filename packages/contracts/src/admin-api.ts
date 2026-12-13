@@ -191,6 +191,9 @@ export const AdminListQuery = z.object({ includeRevoked: z.enum(["true", "false"
 export const AdminAuditEntry = z.object({
   id: AdminAuditEntryId,
   actorUserId: UserId,
+  /** Who acted, so the log reads as people and not ids. Both come from the account, not the entry. */
+  actorName: z.string(),
+  actorEmail: z.string(),
   permission: z.string(),
   action: z.string(),
   targetType: z.string(),
@@ -207,3 +210,29 @@ export type AdminAuditEntry = z.infer<typeof AdminAuditEntry>;
 
 export const AdminAuditPage = z.object({ entries: z.array(AdminAuditEntry), hasMore: z.boolean() });
 export type AdminAuditPage = z.infer<typeof AdminAuditPage>;
+
+/**
+ * What the audit list accepts (ADR-103 §7). `cursor` is the id of the last entry on the previous
+ * page: the list is ordered by time and then id, and the cursor resumes after that exact entry, so a
+ * page boundary inside a tie loses and repeats nothing. `from` is inclusive and `to` exclusive.
+ */
+export const AdminAuditQuery = z.object({
+  actorUserId: UserId.optional(),
+  targetWorkspaceId: WorkspaceId.optional(),
+  action: z
+    .string()
+    .regex(/^[a-z][a-z0-9_.]{0,99}$/, "An action is lower-case letters, digits, dots and underscores")
+    .optional(),
+  from: z.coerce.date().optional(),
+  to: z.coerce.date().optional(),
+  cursor: AdminAuditEntryId.optional(),
+  limit: z.coerce.number().int().min(1).max(200).optional(),
+});
+export type AdminAuditQuery = z.infer<typeof AdminAuditQuery>;
+
+/** The values the audit filters can take, from what the log actually holds. */
+export const AdminAuditFacets = z.object({
+  actions: z.array(z.string()),
+  actors: z.array(z.object({ id: UserId, name: z.string(), email: z.string() })),
+});
+export type AdminAuditFacets = z.infer<typeof AdminAuditFacets>;
