@@ -48,4 +48,4 @@ All of it uses tokens, and reduced motion turns it off (everything rests in plac
 - **What production shows:** production offers Google only, so on the live site sign-in and sign-up show Continue with Google first. The email fields (and on sign-up the meter) are still there below "or with email", because email sign-in is enabled on the API.
 - **Removed:** `AuthScene` and its CSS and strings, `--auth-scene-loop` and the steps strip.
 - **Changed:** every auth baseline.
-- **Phones:** below 480 px, a screen with a way back ("Back to sign in") keeps only the mark. The brand's name stays for screen readers, so the way back fits on one line. On main it wrapped onto two lines in Arabic.
+- **The way back** ("Back to sign in", on Take a demo and Forgot password) sits just above the heading, not in the top bar (Eyad, 2026-12-13). The top bar keeps only the brand, the language and the theme, so it never wraps on a phone.

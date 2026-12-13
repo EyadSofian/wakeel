@@ -31,7 +31,6 @@ export function AuthLayout({ heading, subtitle, backAction, panel = "sign-in", c
             />
             <span className="wk-signin__name">{t("brand.name")}</span>
           </a>
-          {backAction}
           <div className="wk-signin__controls">
             <LanguageSwitcher label={t("auth.language.label")} />
             <ThemeToggle
@@ -44,6 +43,7 @@ export function AuthLayout({ heading, subtitle, backAction, panel = "sign-in", c
         <div className="wk-signin__center">
           <div className="wk-signin__card wk-auth-enter">
             <div className="wk-signin__titles">
+              {backAction}
               <h1 className="wk-signin__heading" dir="auto">
                 {heading}
               </h1>
@@ -63,7 +63,7 @@ export function AuthLayout({ heading, subtitle, backAction, panel = "sign-in", c
 export interface AuthLayoutProps {
   heading: string;
   subtitle: string;
-  /** The way back, on the same line as the language and theme controls. */
+  /** The way back ("Back to sign in"), just above the heading (Eyad, 2026-12-13). */
   backAction?: ReactNode;
   /** Which brand panel: sign-in's, or sign-up's with the steps strip (ADR-094). */
   panel?: "sign-in" | "sign-up";
