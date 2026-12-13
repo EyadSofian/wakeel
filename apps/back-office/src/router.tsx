@@ -35,8 +35,6 @@ const SubscriptionsList = lazyRouteComponent(
 );
 const PlansList = lazyRouteComponent(() => import("./screens/plans/PlansList"), "PlansList");
 const PlanDetail = lazyRouteComponent(() => import("./screens/plans/PlanDetail"), "PlanDetail");
-const Integrations = lazyRouteComponent(() => import("./screens/Pending"), "Integrations");
-const Settings = lazyRouteComponent(() => import("./screens/Pending"), "Settings");
 const Admins = lazyRouteComponent(() => import("./screens/Admins"), "Admins");
 const Audit = lazyRouteComponent(() => import("./screens/Audit"), "Audit");
 
@@ -51,8 +49,6 @@ function preloadScreens(): void {
     SubscriptionsList,
     PlansList,
     PlanDetail,
-    Integrations,
-    Settings,
     Admins,
     Audit,
   ])
@@ -94,14 +90,8 @@ const planRoute = createRoute({
     return <PlanDetail key={key} planKey={key} />;
   },
 });
-const integrationsRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/integrations",
-  component: Integrations,
-});
 const adminsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/admins", component: Admins });
 const auditRoute = createRoute({ getParentRoute: () => rootRoute, path: "/audit", component: Audit });
-const settingsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/settings", component: Settings });
 
 const routeTree = rootRoute.addChildren([
   overviewRoute,
@@ -112,10 +102,8 @@ const routeTree = rootRoute.addChildren([
   subscriptionsRoute,
   plansRoute,
   planRoute,
-  integrationsRoute,
   adminsRoute,
   auditRoute,
-  settingsRoute,
 ]);
 
 export const router = createRouter({

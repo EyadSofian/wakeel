@@ -41,6 +41,7 @@ export const keys = {
   audit: {
     all: root.audit,
     list: (filters: Record<string, string | undefined>) => [...root.audit, "list", filters] as const,
+    facets: () => [...root.audit, "facets"] as const,
   },
   plans: {
     all: root.plans,
