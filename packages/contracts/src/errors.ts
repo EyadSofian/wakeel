@@ -467,6 +467,12 @@ export const ERRORS = {
     title: "Two-factor authentication is required for administration",
     fix: "Turn on two-factor authentication in your account, then try again.",
   },
+  // ADR-103: admins.write reaches only roles within the granter's own authority.
+  admin_role_ceiling: {
+    status: 403,
+    title: "This role is above your own",
+    fix: "Ask a super administrator to grant, change or revoke it.",
+  },
   trial_already_active: {
     status: 409,
     title: "This workspace already has an active trial",

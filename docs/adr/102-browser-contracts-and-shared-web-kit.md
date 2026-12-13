@@ -1,6 +1,6 @@
 # ADR-102: A browser entry for the contracts, route-level splitting with a size budget, and one web kit for Studio and Back Office
 
-**Status:** proposed (2026-12-13).
+**Status:** accepted (2026-12-13). Eyad wrote "Approve both".
 **Owner input:** Eyad's quality gates (`docs/quality-gates.md`, 2026-12-13): every page and module reaches 9/10 on Performance and DRY with evidence. An audit of `main` at 457f8860 scored both web apps 6.7.
 
 **Changes:**

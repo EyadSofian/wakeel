@@ -1,8 +1,9 @@
 import { randomBytes } from "node:crypto";
 import { AdminUserDetail } from "@wakeel/contracts";
-import { grantAdmin, sql } from "@wakeel/db";
+import { sql } from "@wakeel/db";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { type Browser, PASSWORD, STUDIO, type Stack, signUp, startStack } from "./stack";
+import { adminWith } from "./admin-helpers";
+import { PASSWORD, STUDIO, type Stack, signUp, startStack } from "./stack";
 
 /**
  * People in the Back Office over HTTP (ADR-098 §5): who may read and change them, that suspending
@@ -19,15 +20,6 @@ beforeAll(async () => {
 afterAll(async () => {
   await stack?.stop();
 });
-
-async function adminWith(roleKey: string): Promise<Browser> {
-  const browser = await signUp(stack.app);
-  await stack.db.platform.execute(
-    sql`update users set email_verified = true, two_factor_enabled = true where id = ${browser.userId}`,
-  );
-  await grantAdmin(stack.db.platform, { userId: browser.userId, roleKey, grantedBy: browser.userId });
-  return browser;
-}
 
 async function customer() {
   const person = await signUp(stack.app);
@@ -57,7 +49,7 @@ describe("who may act on people", () => {
     expect((await person.get(`/v1/admin/users/${target.userId}`)).statusCode).toBe(403);
 
     for (const role of ["support", "readonly"]) {
-      const admin = await adminWith(role);
+      const admin = await adminWith(stack, role);
       expect((await admin.get(`/v1/admin/users/${target.userId}`)).statusCode, role).toBe(200);
       const refused = await admin.send("POST", `/v1/admin/users/${target.userId}/suspend`, reason);
       expect(refused.statusCode, role).toBe(403);
@@ -66,10 +58,10 @@ describe("who may act on people", () => {
   });
 
   test("nobody suspends themselves, and a live administrator must lose the grant first", async () => {
-    const admin = await adminWith("superadmin");
+    const admin = await adminWith(stack, "superadmin");
     const self = await admin.send("POST", `/v1/admin/users/${admin.userId}/suspend`, reason);
     expect(self.json().code).toBe("admin_forbidden");
-    const other = await adminWith("support");
+    const other = await adminWith(stack, "support");
     const res = await admin.send("POST", `/v1/admin/users/${other.userId}/suspend`, reason);
     expect(res.statusCode).toBe(409);
     expect(res.json().code).toBe("user_is_admin");
@@ -78,7 +70,7 @@ describe("who may act on people", () => {
 
 describe("the detail", () => {
   test("shows workspaces with roles, sign-in methods, sessions and last sign-in, and no secrets", async () => {
-    const admin = await adminWith("readonly");
+    const admin = await adminWith(stack, "readonly");
     const target = await customer();
     const res = await admin.get(`/v1/admin/users/${target.userId}`);
     const detail = AdminUserDetail.parse(res.json());
@@ -111,7 +103,7 @@ describe("the detail", () => {
 
 describe("suspending", () => {
   test("ends every session, refuses sign-in with a code, and unsuspending lets them back in", async () => {
-    const admin = await adminWith("superadmin");
+    const admin = await adminWith(stack, "superadmin");
     const target = await customer();
     expect((await target.get("/v1/workspaces")).statusCode).toBe(200);
 
@@ -141,7 +133,7 @@ describe("suspending", () => {
   });
 
   test("a reason is required", async () => {
-    const admin = await adminWith("superadmin");
+    const admin = await adminWith(stack, "superadmin");
     const target = await customer();
     expect((await admin.send("POST", `/v1/admin/users/${target.userId}/suspend`, { reason: "no" })).statusCode).toBe(
       400,
@@ -151,7 +143,7 @@ describe("suspending", () => {
 
 describe("force sign-out", () => {
   test("ends sessions but does not block signing in again", async () => {
-    const admin = await adminWith("superadmin");
+    const admin = await adminWith(stack, "superadmin");
     const target = await customer();
     const res = await admin.send("POST", `/v1/admin/users/${target.userId}/sign-out`, {
       reason: "Lost laptop reported.",
@@ -164,7 +156,7 @@ describe("force sign-out", () => {
 
 describe("the audit trail", () => {
   test("each change is recorded with the permission used", async () => {
-    const admin = await adminWith("superadmin");
+    const admin = await adminWith(stack, "superadmin");
     const target = await customer();
     await admin.send("POST", `/v1/admin/users/${target.userId}/sign-out`, reason);
     await admin.send("POST", `/v1/admin/users/${target.userId}/suspend`, reason);

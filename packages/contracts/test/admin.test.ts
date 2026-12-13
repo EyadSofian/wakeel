@@ -7,6 +7,7 @@ import {
   adminDecision,
   BUILTIN_SUPERADMIN_KEY,
   permissionsOf,
+  roleWithin,
 } from "../src/admin";
 
 const role = (key: string, permissions: readonly string[], isBuiltin = false) =>
@@ -152,5 +153,33 @@ describe("self-escalation", () => {
   test("granting admin access is itself a permission, and support does not have it", () => {
     expect(ADMIN_PERMISSIONS).toContain("admins.write");
     expect(adminDecision(ctx(), "admins.write").allowed).toBe(false);
+  });
+});
+
+describe("the role ceiling", () => {
+  const billing = role("billing", ["users.read", "plans.read", "plans.write", "admins.write"], true);
+  const reader = role("readonly", ["users.read", "plans.read"], true);
+  const copycat = role(BUILTIN_SUPERADMIN_KEY, [...ADMIN_PERMISSIONS], false);
+
+  test("a superadmin may grant every role, including superadmin", () => {
+    for (const target of [superadmin, support, billing, reader]) expect(roleWithin(superadmin, target)).toBe(true);
+  });
+
+  test("a role may grant a role whose permissions it holds, and no other", () => {
+    expect(roleWithin(billing, reader)).toBe(true);
+    expect(roleWithin(billing, billing)).toBe(true);
+    // support can extend trials, which billing cannot: granting it would hand out more than billing has.
+    expect(roleWithin(billing, support)).toBe(false);
+  });
+
+  test("only the built-in superadmin may grant superadmin, whatever else a role holds", () => {
+    const everything = role("everything", [...ADMIN_PERMISSIONS]);
+    expect(roleWithin(everything, superadmin)).toBe(false);
+    expect(roleWithin(everything, copycat)).toBe(true);
+    expect(roleWithin(copycat, superadmin)).toBe(false);
+  });
+
+  test("nobody without a role is within anything", () => {
+    expect(roleWithin(undefined, reader)).toBe(false);
   });
 });

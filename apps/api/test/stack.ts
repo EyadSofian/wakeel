@@ -47,6 +47,8 @@ export interface Stack {
   keyring: Keyring;
   /** The in-memory object store uploads are presigned against. */
   objectStore: ReturnType<typeof memoryObjectStore>;
+  /** The key admin audit address hashes are made with (ADR-103). */
+  auditIpKey: Uint8Array;
   /** Every message the account lifecycle tried to send. Nothing leaves the process. */
   email: EmailService & { readonly sent?: readonly EmailMessage[] };
   /** Mail the api could not hand to the transport. A reset still answers 202, so this is the only sign. */
@@ -130,6 +132,7 @@ export async function startStack(
   });
   const keyring: Keyring = { current: { version: 1, key: new Uint8Array(randomBytes(32)) } };
   const objectStore = memoryObjectStore();
+  const auditIpKey = new Uint8Array(randomBytes(32));
   const deps: StudioDeps = {
     /*
      * The verification gate is off unless a suite asks for it.
@@ -146,6 +149,7 @@ export async function startStack(
     now: options.now ?? (() => new Date()),
     keyring,
     objectStore,
+    auditIpKey,
   };
   const jobs: string[] = [];
   const autoWork = { on: false };
@@ -197,6 +201,7 @@ export async function startStack(
     webhook,
     keyring,
     objectStore,
+    auditIpKey,
     email,
     emailFailures,
     async seedPasswordUser(email, password) {

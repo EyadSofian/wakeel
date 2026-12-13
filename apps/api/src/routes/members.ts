@@ -1,5 +1,5 @@
 import { checkRemoval, checkRoleChange, type RoleChangeDenial } from "@wakeel/auth";
-import { AppError, type MemberResponse, UpdateMemberRequest } from "@wakeel/contracts";
+import { AppError, type MemberResponse, MembershipId, UpdateMemberRequest } from "@wakeel/contracts";
 import {
   changeRole,
   countOwners,
@@ -12,6 +12,8 @@ import {
 } from "@wakeel/db";
 import { audit } from "@wakeel/telemetry";
 import type { FastifyInstance } from "fastify";
+import { z } from "zod";
+import { pathParams } from "../params";
 import { auditActor, requireMember, type StudioDeps } from "../studio";
 
 export const toMemberResponse = (m: Member | (Omit<Member, "email" | "name"> & { email: string; name: string })) =>
@@ -49,7 +51,7 @@ export async function memberRoutes(app: FastifyInstance, deps: StudioDeps): Prom
 
   app.patch("/v1/workspaces/:workspaceId/members/:memberId", async (request, reply) => {
     const ctx = await requireMember(deps, request, reply, "member.update_role");
-    const { memberId } = request.params as { memberId: string };
+    const { memberId } = pathParams(z.object({ memberId: MembershipId }), request);
     const { role } = UpdateMemberRequest.parse(request.body);
     const updated = await deps.db.withWorkspace(ctx.workspaceId, async (tx) => {
       const ownerCount = await countOwners(tx);
@@ -71,7 +73,7 @@ export async function memberRoutes(app: FastifyInstance, deps: StudioDeps): Prom
 
   app.delete("/v1/workspaces/:workspaceId/members/:memberId", async (request, reply) => {
     const ctx = await requireMember(deps, request, reply, "member.remove");
-    const { memberId } = request.params as { memberId: string };
+    const { memberId } = pathParams(z.object({ memberId: MembershipId }), request);
     await deps.db.withWorkspace(ctx.workspaceId, async (tx) => {
       const ownerCount = await countOwners(tx);
       const actorRole = await currentActorRole(tx, ctx.session.user.id);

@@ -1,7 +1,7 @@
 import { type AdminUserDetail, AppError, type SignInMethod } from "@wakeel/contracts";
 import { and, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import type { Database } from "../client";
+import type { Database, PlatformDb } from "../client";
 import { platformAdmins } from "../schema/back-office";
 import { accounts, memberships, sessions, users, workspaces } from "../schema/platform";
 
@@ -75,7 +75,7 @@ export async function platformUserDetail(db: Database, userId: string, now: Date
  * Refuses a live administrator: their grant is revoked first, deliberately, in its own step.
  */
 export async function suspendUser(
-  db: NodePgDatabase,
+  db: PlatformDb,
   input: { userId: string; by: string; reason: string; now: Date },
 ): Promise<{ sessionsEnded: number }> {
   return db.transaction(async (tx) => {
@@ -103,7 +103,7 @@ export async function suspendUser(
 }
 
 /** Lifts a suspension. Creates nothing: the person signs in again. */
-export async function unsuspendUser(db: NodePgDatabase, input: { userId: string; now: Date }): Promise<void> {
+export async function unsuspendUser(db: PlatformDb, input: { userId: string; now: Date }): Promise<void> {
   const updated = await db
     .update(users)
     .set({ suspendedAt: null, suspendedBy: null, suspendedReason: null, updatedAt: input.now })

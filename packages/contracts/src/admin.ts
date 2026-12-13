@@ -114,3 +114,20 @@ export function adminDecision(ctx: AdminContext, permission: AdminPermission): A
   if (ctx.role.permissions.includes(permission)) return { allowed: true };
   return { allowed: false, code: "admin_forbidden" };
 }
+
+/**
+ * Whether an administrator holding `actor` may give someone `target`, change it, or take it away.
+ *
+ * The ceiling is the actor's own authority: a role is within reach only when every permission it
+ * holds is one the actor holds too, so `admins.write` cannot be used to hand out (or to strip from
+ * somebody else) more than the actor could do themselves. The built-in superadmin is above every
+ * ceiling but its own: only a superadmin may grant or revoke superadmin, because its authority is
+ * "everything, including what is added to the catalogue later", which no permission list can match.
+ */
+export function roleWithin(actor: AdminRoleRecord | undefined, target: AdminRoleRecord): boolean {
+  if (actor === undefined) return false;
+  if (isSuperadmin(actor)) return true;
+  if (isSuperadmin(target)) return false;
+  const held = new Set(actor.permissions);
+  return target.permissions.every((p) => held.has(p));
+}

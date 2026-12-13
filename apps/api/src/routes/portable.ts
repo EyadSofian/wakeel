@@ -21,6 +21,7 @@ import {
 import { audit } from "@wakeel/telemetry";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { BotParams, pathParams } from "../params";
 import { type ActorContext, auditActor, requirePermission, type StudioDeps } from "../studio";
 import { assertSpecInPlan } from "./agents";
 
@@ -47,7 +48,7 @@ export async function portableRoutes(app: FastifyInstance, deps: StudioDeps): Pr
 
   app.get(`${base}/:botId/export`, async (request, reply) => {
     const ctx = await requirePermission(deps, request, reply, "bot.read");
-    const { botId } = request.params as { botId: string };
+    const { botId } = pathParams(BotParams, request);
     const { bot, file } = await deps.db.withWorkspace(ctx.workspaceId, async (tx) => {
       const bot = await getBot(tx, botId);
       const agent = await findAgentDraft(tx, botId);

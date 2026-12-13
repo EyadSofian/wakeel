@@ -1,7 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { Subscription, SubscriptionList } from "@wakeel/contracts";
-import { grantAdmin, sql } from "@wakeel/db";
+import { sql } from "@wakeel/db";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { adminWith } from "./admin-helpers";
 import { type Browser, STUDIO, type Stack, signUp, startStack } from "./stack";
 
 /**
@@ -21,15 +22,6 @@ afterAll(async () => {
 });
 
 const slug = () => `s-${randomBytes(4).toString("hex")}`;
-
-async function adminWith(roleKey: string): Promise<Browser> {
-  const browser = await signUp(stack.app);
-  await stack.db.platform.execute(
-    sql`update users set email_verified = true, two_factor_enabled = true where id = ${browser.userId}`,
-  );
-  await grantAdmin(stack.db.platform, { userId: browser.userId, roleKey, grantedBy: browser.userId });
-  return browser;
-}
 
 async function customerWorkspace() {
   const owner = await signUp(stack.app);
@@ -56,10 +48,10 @@ describe("who may manage subscriptions", () => {
     expect((await owner.send("POST", `/v1/admin/workspaces/${ws}/subscription`, body)).statusCode).toBe(403);
     expect((await owner.get("/v1/admin/subscriptions")).statusCode).toBe(403);
 
-    const support = await adminWith("support");
+    const support = await adminWith(stack, "support");
     expect((await support.send("POST", `/v1/admin/workspaces/${ws}/subscription`, body)).statusCode).toBe(403);
 
-    const reader = await adminWith("readonly");
+    const reader = await adminWith(stack, "readonly");
     expect((await reader.get("/v1/admin/subscriptions")).statusCode).toBe(200);
     expect((await reader.send("POST", `/v1/admin/workspaces/${ws}/subscription`, body)).statusCode).toBe(403);
   });
@@ -67,7 +59,7 @@ describe("who may manage subscriptions", () => {
 
 describe("the lifecycle", () => {
   test("billing creates, changes, extends, suspends, resumes and cancels, each audited on the workspace", async () => {
-    const billing = await adminWith("billing");
+    const billing = await adminWith(stack, "billing");
     const { ws } = await customerWorkspace();
 
     const created = await billing.send("POST", `/v1/admin/workspaces/${ws}/subscription`, {
@@ -113,7 +105,7 @@ describe("the lifecycle", () => {
   });
 
   test("a stale revision, a missing reason and a plan not on sale are refused", async () => {
-    const billing = await adminWith("billing");
+    const billing = await adminWith(stack, "billing");
     const { ws } = await customerWorkspace();
     const notOnSale = await billing.send("POST", `/v1/admin/workspaces/${ws}/subscription`, {
       planKey: "standard",
@@ -144,7 +136,7 @@ describe("the lifecycle", () => {
   });
 
   test("the list filters by state and plan", async () => {
-    const billing = await adminWith("billing");
+    const billing = await adminWith(stack, "billing");
     const { ws } = await customerWorkspace();
     const sub = Subscription.parse(
       (
@@ -169,7 +161,7 @@ describe("the lifecycle", () => {
 
 describe("the plan picker's rules on the server", () => {
   test("a trial and a grant need a real plan", async () => {
-    const superadmin = await adminWith("superadmin");
+    const superadmin = await adminWith(stack, "superadmin");
     const { ws } = await customerWorkspace();
     const trial = await superadmin.send("POST", `/v1/admin/workspaces/${ws}/trial`, { planKey: "standard" });
     expect(trial.json().code).toBe("plan_not_on_sale");
@@ -184,7 +176,7 @@ describe("the plan picker's rules on the server", () => {
 
 describe("suspension is enforced (ADR-098 §4)", () => {
   test("a suspended workspace's messages are refused with the code and a fix, and nothing is queued", async () => {
-    const billing = await adminWith("billing");
+    const billing = await adminWith(stack, "billing");
     const { owner, ws } = await customerWorkspace();
     const bot = await owner.send("POST", `/v1/workspaces/${ws}/bots`, { name: "Desk", slug: slug() });
     expect(bot.statusCode, bot.body).toBe(201);
@@ -217,7 +209,7 @@ describe("suspension is enforced (ADR-098 §4)", () => {
 
 describe("the Back Office lists see through RLS (ADR-098 §6)", () => {
   test("a workspace's member count and a user's workspace count are real", async () => {
-    const reader = await adminWith("readonly");
+    const reader = await adminWith(stack, "readonly");
     const { owner } = await customerWorkspace();
     const users = (await reader.get(`/v1/admin/users?search=${encodeURIComponent(owner.email)}`)).json();
     expect(users.users[0]).toMatchObject({ id: owner.userId, workspaceCount: 1 });
