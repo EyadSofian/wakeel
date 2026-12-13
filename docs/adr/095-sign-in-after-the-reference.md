@@ -1,6 +1,6 @@
 # ADR-095: Sign-in and sign-up after the 2026-12-13 reference
 
-**Status:** proposed (2026-12-13). Waits for Eyad's written OK.
+**Status:** accepted (Eyad, 2026-12-13: "Approve ADR-095").
 **Owner input:** Eyad did not like the ADR-094 design. He sent a reference: a clean form on the page, and a large brand-colour panel with a headline, a real product screenshot with a floating card on it, and a strip of customer logos. He also asked for it to be smoother and more animated, and for a live password-strength meter.
 **Supersedes:** ADR-094 §"Layout" (the form card) and §"Brand panel content" (the agent scene and the steps strip).
 **Keeps:** ADR-094 §"The way in" (providers from the API first, then email) and its token removals; ADR-066's behaviour; ADR-078 §9.
