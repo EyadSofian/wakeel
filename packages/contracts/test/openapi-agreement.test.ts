@@ -106,6 +106,25 @@ describe("OpenAPI and zod agree", () => {
   });
 });
 
+/** ADR-098 §2: the public plans endpoint has its own published contract. */
+const plansSpecPath = fileURLToPath(new URL("../../../docs/04-contracts/plans-api.openapi.yaml", import.meta.url));
+const plansSpec = parse(readFileSync(plansSpecPath, "utf8")) as Record<string, unknown> & {
+  components: { schemas: Record<string, unknown> };
+};
+
+describe("the public plans OpenAPI and zod agree", () => {
+  test.each([
+    ["PublicPlansResponse", c.PublicPlansResponse],
+    ["PublicPlan", c.PublicPlan],
+    ["PlanLimits", c.PlanLimits],
+    ["PlanPrices", c.PlanPrices],
+    ["PlanPrice", c.PlanPrice],
+  ] as [string, z.ZodType][])("%s", (name, schema) => {
+    const api = toShape({ $ref: `#/components/schemas/${name}` }, plansSpec);
+    expect(compareShapes(zodShape(schema), api)).toEqual([]);
+  });
+});
+
 describe("the comparison catches drift", () => {
   test("a renamed field, a changed required list, an enum value and a union member", () => {
     const drifted = z.object({

@@ -23,7 +23,6 @@ export function FrameNav({
   collapsed = false,
   brand,
   top,
-  footer,
   children,
 }: {
   /** The accessible name of the navigation (for example "Studio" or "Back Office"). */
@@ -33,8 +32,6 @@ export function FrameNav({
   brand: ReactNode;
   /** Under the brand: the workspace switcher or the operator's environment. */
   top?: ReactNode;
-  /** The person, their role and their menu. */
-  footer?: ReactNode;
   children: ReactNode;
 }) {
   const rows = useRef<HTMLElement>(null);
@@ -48,7 +45,6 @@ export function FrameNav({
         <span ref={notch} className="wk-frame-notch" data-hidden="true" aria-hidden="true" />
         {children}
       </nav>
-      {footer ? <div className="wk-frame-nav__foot">{footer}</div> : null}
     </aside>
   );
 }

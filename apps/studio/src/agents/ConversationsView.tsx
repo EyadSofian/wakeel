@@ -202,6 +202,8 @@ export function ConversationPanel({
 
   return (
     <SidePanel
+      pane="conversations-conversation"
+      resizeLabel={t("conversations.resize")}
       label={t("conversations.panel")}
       title={
         conversation ? <bdi>{conversation.user.name || conversation.user.externalId}</bdi> : t("conversations.panel")

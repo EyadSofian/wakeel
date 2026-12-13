@@ -140,10 +140,26 @@ export const tilt = { max: 8 } as const;
 export const run = { loop: 1.2, sweep: 1.2 } as const;
 
 /**
+ * ADR-100: the channel marks along the foot of the sign-in brand panel pass in a seamless loop.
+ * `loop` is the seconds one copy of the row takes to slide its own width: slow enough to read each
+ * name as it passes (about 30 px a second on a 1440 px screen), never fast enough to pull the eye
+ * off the form. A loop, so §2.6's exception is in ADR-100; reduced motion stops it. Mirrored in
+ * tokens.css as `--auth-marquee-loop` (a test checks).
+ */
+export const marquee = { loop: 32 } as const;
+
+/**
  * Trace playback (§5.3 motion table): a finished turn replays in `total` seconds at 1×, its steps
  * spaced by their real durations; `speeds` are the choices the controls cycle through.
  */
 export const playback = { total: 4, speeds: [0.5, 1, 2] } as const;
+
+/**
+ * ADR-101: the theme button's two icons trade places. The outgoing one turns `turn` degrees away
+ * and shrinks to `scale` as it fades; the incoming one turns in from the other side. Mirrored in
+ * tokens.css (a test checks); with reduced motion only the opacity changes.
+ */
+export const swap = { turn: 90, scale: 0.5 } as const;
 
 /** The bounce ceiling: nothing overshoots visibly. */
 export const MAX_BOUNCE = 0.1;

@@ -12,6 +12,10 @@ import {
   FrameGroup,
   FrameItemBody,
   FrameNav,
+  FrameUtilities,
+  FrameUtilitiesProvider,
+  LanguageSwitch,
+  ThemeSwitch,
   useTheme,
 } from "@wakeel/ui";
 import {
@@ -35,7 +39,7 @@ import {
 import { useSyncExternalStore } from "react";
 import { api, isCode } from "../api/client";
 import { useMe } from "../api/queries";
-import { ENDONYM, LOCALES, type Locale, type MessageKey, useLocale, useT } from "../i18n";
+import { ENDONYM, LOCALES, type Locale, type MessageKey, SHORT_NAME, useLocale, useT } from "../i18n";
 import { ErrorState, Loading } from "./States";
 
 /**
@@ -144,65 +148,48 @@ function useRailCollapsed(): [boolean, () => void] {
 }
 
 /**
- * The operator's menu (Eyad, 2026-12-13), the same menu as the Studio's: who is signed in, account
- * security (two-step verification lives in the Studio), the way back to the Studio, the theme and
- * the language, and sign out last.
+ * The operator's controls at the top end of every page (ADR-101), the same as the Studio's: the
+ * theme as one icon button, the language as a two-way switch, and the avatar opening their menu:
+ * account security (two-step verification lives in the Studio), the way back to the Studio, and
+ * sign out last. They used to be a box at the foot of the column.
  */
-function AccountMenu({
-  name,
-  email,
-  role,
-  collapsed,
-}: {
-  name: string;
-  email: string;
-  role: string | null;
-  collapsed: boolean;
-}) {
+function Utilities({ name, email }: { name: string; email: string }) {
   const t = useT();
   const { locale, setLocale } = useLocale();
   const [theme, toggleTheme] = useTheme();
   return (
-    <FrameAccountMenu
-      label={t("app.menu")}
-      name={name}
-      email={email}
-      meta={role ?? undefined}
-      collapsed={collapsed}
-      entries={[
-        { key: "security", label: t("app.security"), icon: <LockKeyhole />, href: STUDIO_ACCOUNT },
-        { key: "studio", label: t("app.openStudio"), icon: <ArrowUpRight className="wk-flip-rtl" />, href: "/" },
-      ]}
-      choices={[
-        {
-          key: "theme",
-          label: t("app.theme"),
-          value: theme,
-          onChange: (next) => {
-            if (next !== theme) toggleTheme();
+    <FrameUtilities label={t("app.controls")}>
+      <ThemeSwitch
+        theme={theme}
+        onToggle={toggleTheme}
+        labels={{ toLight: t("app.themeLight"), toDark: t("app.themeDark") }}
+        sun={<Sun />}
+        moon={<Moon />}
+      />
+      <LanguageSwitch
+        label={t("app.language")}
+        value={locale}
+        options={LOCALES.map((l) => ({ value: l, short: SHORT_NAME[l], name: ENDONYM[l], lang: l }))}
+        onChange={(next) => setLocale(next as Locale)}
+      />
+      <FrameAccountMenu
+        label={t("app.menu")}
+        name={name}
+        email={email}
+        entries={[
+          { key: "security", label: t("app.security"), icon: <LockKeyhole />, href: STUDIO_ACCOUNT },
+          { key: "studio", label: t("app.openStudio"), icon: <ArrowUpRight className="wk-flip-rtl" />, href: "/" },
+        ]}
+        signOut={{
+          label: t("app.signOut"),
+          icon: <LogOut className="wk-flip-rtl" />,
+          onSelect: () => {
+            // Signed out or not, the Studio's sign-in is where to go next.
+            void api.post("/v1/auth/sign-out").finally(() => window.location.assign(STUDIO_SIGN_IN));
           },
-          options: [
-            { value: "light", label: <Sun aria-hidden="true" />, title: t("app.light") },
-            { value: "dark", label: <Moon aria-hidden="true" />, title: t("app.dark") },
-          ],
-        },
-        {
-          key: "language",
-          label: t("app.language"),
-          value: locale,
-          onChange: (next) => setLocale(next as Locale),
-          options: LOCALES.map((l) => ({ value: l, label: ENDONYM[l], lang: l })),
-        },
-      ]}
-      signOut={{
-        label: t("app.signOut"),
-        icon: <LogOut className="wk-flip-rtl" />,
-        onSelect: () => {
-          // Signed out or not, the Studio's sign-in is where to go next.
-          void api.post("/v1/auth/sign-out").finally(() => window.location.assign(STUDIO_SIGN_IN));
-        },
-      }}
-    />
+        }}
+      />
+    </FrameUtilities>
   );
 }
 
@@ -273,14 +260,6 @@ export function Shell() {
               collapseIcon={<PanelLeft />}
             />
           }
-          footer={
-            <AccountMenu
-              name={me.data.user?.name ?? ""}
-              email={me.data.user?.email ?? ""}
-              role={me.data.roleName}
-              collapsed={collapsed}
-            />
-          }
         >
           {/* `aria-current="page"` is what tells a screen reader where it is; the notch is the
               visual half of the same fact. A module the role lacks stays listed, unavailable. */}
@@ -315,9 +294,11 @@ export function Shell() {
       }
     >
       <main className="wk-scroll min-h-0 flex-1 overflow-auto" lang={locale}>
-        <DashboardPage>
-          <Outlet />
-        </DashboardPage>
+        <FrameUtilitiesProvider value={<Utilities name={me.data.user?.name ?? ""} email={me.data.user?.email ?? ""} />}>
+          <DashboardPage>
+            <Outlet />
+          </DashboardPage>
+        </FrameUtilitiesProvider>
       </main>
     </DashboardFrame>
   );

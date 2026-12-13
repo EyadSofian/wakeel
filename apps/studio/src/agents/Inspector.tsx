@@ -36,6 +36,9 @@ import {
   Dialog,
   Field,
   Input,
+  PANES,
+  paneStyle,
+  ResizeHandle,
   SEGMENT_ITEM,
   Select,
   Textarea,
@@ -47,6 +50,7 @@ import { useModels } from "../api/models";
 import { useTableSchemas } from "../api/tables";
 import { PROVIDER_LABELS, unavailableReason } from "../routes/settings/models/ModelPicker";
 import { Menu, MenuItem } from "../shell/Menu";
+import { usePane } from "../shell/use-pane";
 import { partIcon } from "./agent-icons";
 import { AppearancePicker, TONES } from "./appearance";
 import { capabilities, planModels, setSearchFirst } from "./build-model";
@@ -144,6 +148,7 @@ export function Inspector({
   /** The Capabilities "Add" button: opens the components panel on Tools. */
   onAddTool?: () => void;
 }) {
+  const pane = usePane("build.inspector", PANES.inspector);
   const selection = useAgent((s) => s.selection);
   const candidate = useAgent((s) => s.candidate);
   const edit = useAgent((s) => s.edit);
@@ -239,7 +244,16 @@ export function Inspector({
   const title = selection.kind === "agent" ? spec.name : selection.name;
 
   return (
-    <aside aria-label="Inspector" className="wk-inspector">
+    <aside id="agent-inspector" aria-label="Inspector" className="wk-inspector" style={paneStyle(pane.size, pane.spec)}>
+      <ResizeHandle
+        edge="inline-start"
+        size={pane.size}
+        spec={pane.spec}
+        label="Resize the inspector"
+        controls="agent-inspector"
+        onResize={pane.resize}
+        onCommit={pane.commit}
+      />
       <header className="wk-insp-hero">
         <svg className="wk-stat__shape" viewBox="0 0 96 96" aria-hidden="true" focusable="false">
           <path d="M96 0V78C78 82 66 70 60 54C53 36 40 30 24 26C12 23 6 12 6 0Z" />

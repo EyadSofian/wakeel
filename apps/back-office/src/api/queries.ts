@@ -1,5 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { AdminPermission } from "@wakeel/contracts";
+import {
+  type AdminPermission,
+  AdminPlan,
+  AdminPlanHistory,
+  AdminPlanList,
+  type CreatePlanRequest,
+  type PlanDraftBody,
+} from "@wakeel/contracts";
 import { api, rememberCsrf } from "./client";
 
 /**
@@ -261,3 +268,64 @@ export const useGrantAdmin = () =>
 
 export const useRevokeAdmin = () =>
   useAdminMutation<{ userId: string }>(({ userId }) => api.del(`/v1/admin/admins/${userId}`));
+
+// Plans and pricing (ADR-098 §1) ------------------------------------------------------------------
+//
+// Parsed with the contracts' schemas on the way in, so dates are dates and a response that drifted
+// from the contract fails here, loudly, rather than as a blank cell.
+
+export const usePlans = () =>
+  useQuery({
+    queryKey: ["plans"],
+    queryFn: async () => AdminPlanList.parse(await api.get("/v1/admin/plans")).plans,
+  });
+
+export const usePlanHistory = (key: string) =>
+  useQuery({
+    queryKey: ["plans", key],
+    queryFn: async () => AdminPlanHistory.parse(await api.get(`/v1/admin/plans/${key}`)).versions,
+  });
+
+function usePlanMutation<TVars>(fn: (vars: TVars) => Promise<unknown>) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (vars: TVars) => AdminPlan.parse(await fn(vars)),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ["plans"] });
+      void client.invalidateQueries({ queryKey: ["audit"] });
+    },
+  });
+}
+
+export const useCreatePlan = () => usePlanMutation<CreatePlanRequest>((body) => api.post("/v1/admin/plans", body));
+
+export const useStartPlanVersion = () =>
+  usePlanMutation<{ key: string }>(({ key }) => api.post(`/v1/admin/plans/${key}/draft`));
+
+export const useSavePlanDraft = () =>
+  usePlanMutation<{ id: string; revision: number; body: PlanDraftBody }>(({ id, revision, body }) =>
+    api.put(`/v1/admin/plans/versions/${id}`, body, { ifMatch: revision }),
+  );
+
+export const usePublishPlan = () =>
+  usePlanMutation<{ id: string; revision: number }>(({ id, revision }) =>
+    api.post(`/v1/admin/plans/versions/${id}/publish`, undefined, { ifMatch: revision }),
+  );
+
+export const useRetirePlan = () =>
+  usePlanMutation<{ id: string; reason: string }>(({ id, reason }) =>
+    api.post(`/v1/admin/plans/versions/${id}/retire`, { reason }),
+  );
+
+/** Deleting answers 204, so it skips the parse the other plan mutations do. */
+export function useDeletePlanDraft() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, revision }: { id: string; revision: number }) =>
+      api.del(`/v1/admin/plans/versions/${id}`, { ifMatch: revision }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ["plans"] });
+      void client.invalidateQueries({ queryKey: ["audit"] });
+    },
+  });
+}
