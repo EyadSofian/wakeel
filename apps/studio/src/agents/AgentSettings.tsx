@@ -1,4 +1,3 @@
-import { DownloadSimple, Key, UploadSimple } from "@phosphor-icons/react";
 import { useNavigate } from "@tanstack/react-router";
 import { agentSecrets, type ConfigEnv, type ConfigVariableResponse } from "@wakeel/contracts/browser";
 import {
@@ -19,6 +18,7 @@ import {
   Tr,
   WidgetGrid,
 } from "@wakeel/ui";
+import { Download, Key, Upload } from "lucide-react";
 import { type ChangeEvent, type FormEvent, useMemo, useRef, useState } from "react";
 import { useWorkspace } from "../api/queries";
 import { useLocale, useT } from "../i18n";
@@ -268,10 +268,10 @@ function Export({ workspaceId, botId }: { workspaceId: string; botId: string }) 
     }
   };
   return (
-    <Card title={t("agentSettings.export")} icon={<DownloadSimple />}>
+    <Card title={t("agentSettings.export")} icon={<Download />}>
       <div className="flex flex-col items-start gap-5">
         <p className="text-small text-secondary">{t("agentSettings.exportHelp")}</p>
-        <Button icon={<DownloadSimple className="size-icon" />} onClick={() => void download()} disabled={busy}>
+        <Button icon={<Download className="size-icon" />} onClick={() => void download()} disabled={busy}>
           {busy ? t("agentSettings.downloading") : t("agentSettings.download")}
         </Button>
         {error ? <ProblemBanner error={error} /> : null}
@@ -312,11 +312,11 @@ function Import({ workspaceId }: { workspaceId: string }) {
   };
   if (!canCreate) return null;
   return (
-    <Card title={t("agentSettings.import")} icon={<UploadSimple />}>
+    <Card title={t("agentSettings.import")} icon={<Upload />}>
       <form onSubmit={submit} className="flex flex-col items-start gap-5">
         <p className="text-small text-secondary">{t("agentSettings.importHelp")}</p>
         <span className="flex flex-wrap items-center gap-4">
-          <Button icon={<UploadSimple className="size-icon" />} onClick={() => picker.current?.click()}>
+          <Button icon={<Upload className="size-icon" />} onClick={() => picker.current?.click()}>
             {t("agentSettings.chooseFile")}
           </Button>
           {chosen ? (

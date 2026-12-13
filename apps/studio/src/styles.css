@@ -12,6 +12,17 @@
 /* Tailwind scans these for class names; the shared UI package lives outside this folder. */
 @source "../../../packages/ui/src";
 
+/*
+ * ADR-104: an icon with no size class of its own follows the text around it, as the Studio's icons
+ * did before the move to Lucide. In the base layer, so every utility class and component rule wins.
+ */
+@layer base {
+  svg.lucide {
+    width: 1em;
+    height: 1em;
+  }
+}
+
 /* The canvas colour is on the page before the app mounts, so nothing paints browser white first. */
 html,
 body {

@@ -339,7 +339,7 @@ export function BotLine({
         <span className={`wk-chat-avatar ${look.tile} invisible`} aria-hidden="true" />
       ) : (
         <span className={`wk-chat-avatar ${look.tile} ${answering ? "wk-processing wk-glow" : ""}`} aria-hidden="true">
-          <Glyph className="size-icon" weight="duotone" />
+          <Glyph className="size-icon" />
         </span>
       )}
       <div className="min-w-0 flex-1">{children}</div>

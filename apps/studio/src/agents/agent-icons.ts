@@ -1,20 +1,10 @@
-import {
-  BookOpenText,
-  Code,
-  Globe,
-  Headset,
-  type Icon,
-  Plug,
-  Robot,
-  Table,
-  TreeStructure,
-} from "@phosphor-icons/react";
 import type { AgentSpec, ToolKind } from "@wakeel/contracts/browser";
+import { BookOpenText, Bot, Code, Globe, Headset, type LucideIcon, Plug, Table, Workflow } from "lucide-react";
 import { ICONS } from "./appearance";
 import type { Selection } from "./model";
 
 /** One icon per kind of agent part (ADR-080), shared by the outline, the graph and the inspector. */
-export const TOOL_ICONS: Record<ToolKind, Icon> = {
+export const TOOL_ICONS: Record<ToolKind, LucideIcon> = {
   http: Globe,
   table: Table,
   code: Code,
@@ -22,12 +12,12 @@ export const TOOL_ICONS: Record<ToolKind, Icon> = {
   handoff: Headset,
 };
 
-export function partIcon(selection: Selection, spec: AgentSpec): Icon {
+export function partIcon(selection: Selection, spec: AgentSpec): LucideIcon {
   switch (selection.kind) {
     case "agent":
-      return spec.appearance ? ICONS[spec.appearance.icon].icon : Robot;
+      return spec.appearance ? ICONS[spec.appearance.icon].icon : Bot;
     case "subagent":
-      return TreeStructure;
+      return Workflow;
     case "knowledge":
       return BookOpenText;
     case "tool": {

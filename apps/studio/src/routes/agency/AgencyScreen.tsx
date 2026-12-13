@@ -1,4 +1,3 @@
-import { Buildings, Plus, Pulse, UserPlus, UsersThree, X } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
@@ -28,6 +27,7 @@ import {
   WidgetGrid,
 } from "@wakeel/ui";
 import { api } from "@wakeel/web/api";
+import { Activity, Building2, Plus, UserPlus, Users, X } from "lucide-react";
 import { useState } from "react";
 import { z } from "zod";
 import { keys, useAgencies, useQuota } from "../../api/queries";
@@ -150,7 +150,7 @@ function Dashboard({ agency }: { agency: AgencySummary }) {
       />
       <WidgetGrid>
         <StatCard
-          icon={<Buildings weight="duotone" />}
+          icon={<Building2 />}
           tone="ink"
           value={rows.length}
           caption="Client workspaces"
@@ -161,7 +161,7 @@ function Dashboard({ agency }: { agency: AgencySummary }) {
           loading={clients.isPending}
         />
         <StatCard
-          icon={<Pulse weight="duotone" />}
+          icon={<Activity />}
           value={rows.filter((c) => c.status === "active").length}
           caption="Active clients"
           trend={{ label: `${rows.filter((c) => c.status !== "active").length} suspended`, good: null }}
@@ -169,7 +169,7 @@ function Dashboard({ agency }: { agency: AgencySummary }) {
         />
         {team ? (
           <StatCard
-            icon={<UsersThree weight="duotone" />}
+            icon={<Users />}
             tone="neutral"
             value={members.data?.length ?? 0}
             caption="Team members"

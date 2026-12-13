@@ -1,4 +1,3 @@
-import { MagnifyingGlass, WarningCircle } from "@phosphor-icons/react";
 import type { ConversationHistoryItem, ConversationStatus } from "@wakeel/contracts/browser";
 import {
   Badge,
@@ -15,6 +14,7 @@ import {
   Tr,
   useDebounced,
 } from "@wakeel/ui";
+import { CircleAlert, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { type MessageKey, useLocale, useT } from "../i18n";
 
@@ -71,7 +71,7 @@ export function ConversationList({
           placeholder={t("conversations.searchPlaceholder")}
           value={typed}
           onChange={setTyped}
-          icon={<MagnifyingGlass />}
+          icon={<Search />}
         />
         <fieldset className="wk-segments m-0" aria-label={t("conversations.filter")}>
           {FILTERS.map((f) => (
@@ -130,7 +130,7 @@ export function ConversationList({
                           className="flex w-full min-w-0 items-center gap-3 text-start"
                         >
                           {c.hasError ? (
-                            <WarningCircle
+                            <CircleAlert
                               className="size-icon shrink-0 text-error"
                               aria-label={t("conversations.problem")}
                             />

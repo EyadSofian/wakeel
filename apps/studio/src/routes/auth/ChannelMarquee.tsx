@@ -1,4 +1,4 @@
-import { ChatCircleDots, Pause, Play } from "@phosphor-icons/react";
+import { MessageCircleMore, Pause, Play } from "lucide-react";
 import { type CSSProperties, useId, useState } from "react";
 import { useT } from "../../i18n";
 import { CHANNEL_ROW, type ChannelItem } from "./channels";
@@ -31,7 +31,7 @@ export function ChannelMarquee({ order }: { order: number }) {
           title={t("auth.show.pauseLogos")}
           onClick={() => setPaused((p) => !p)}
         >
-          {paused ? <Play weight="fill" aria-hidden="true" /> : <Pause weight="fill" aria-hidden="true" />}
+          {paused ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}
         </button>
       </div>
       <div className="wk-marquee__viewport">
@@ -59,7 +59,7 @@ function Row({ items, webChat, copy = false }: { items: readonly ChannelItem[]; 
           </li>
         ) : (
           <li key="web-chat" className="wk-marquee__item">
-            <ChatCircleDots className="wk-marquee__mark" weight="fill" aria-hidden="true" />
+            <MessageCircleMore className="wk-marquee__mark" aria-hidden="true" />
             <span dir="auto">{webChat}</span>
           </li>
         ),

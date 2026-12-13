@@ -1,23 +1,23 @@
+import { AGENT_COLORS, AGENT_ICONS, type AgentAppearance } from "@wakeel/contracts/browser";
 import {
-  Airplane,
-  Bank,
+  Bot,
   Briefcase,
-  Buildings,
+  Building2,
   Car,
-  ChatCircle,
   GraduationCap,
   Headset,
   Heart,
-  HouseLine,
-  type Icon,
-  Lightning,
-  Robot,
+  House,
+  Landmark,
+  type LucideIcon,
+  MessageCircle,
+  Plane,
   ShoppingBag,
   Stethoscope,
-  Storefront,
+  Store,
   Wrench,
-} from "@phosphor-icons/react";
-import { AGENT_COLORS, AGENT_ICONS, type AgentAppearance } from "@wakeel/contracts/browser";
+  Zap,
+} from "lucide-react";
 
 /**
  * An agent's face (ADR-083): the icon and colour its owner chose, the same everywhere it appears
@@ -25,21 +25,21 @@ import { AGENT_COLORS, AGENT_ICONS, type AgentAppearance } from "@wakeel/contrac
  * before, so existing agents keep their look.
  */
 
-export const ICONS: Record<(typeof AGENT_ICONS)[number], { icon: Icon; label: string }> = {
-  robot: { icon: Robot, label: "Robot" },
+export const ICONS: Record<(typeof AGENT_ICONS)[number], { icon: LucideIcon; label: string }> = {
+  robot: { icon: Bot, label: "Robot" },
   headset: { icon: Headset, label: "Support" },
-  storefront: { icon: Storefront, label: "Shop" },
+  storefront: { icon: Store, label: "Shop" },
   "graduation-cap": { icon: GraduationCap, label: "Education" },
   briefcase: { icon: Briefcase, label: "Business" },
   stethoscope: { icon: Stethoscope, label: "Health" },
-  "house-line": { icon: HouseLine, label: "Real estate" },
+  "house-line": { icon: House, label: "Real estate" },
   car: { icon: Car, label: "Cars" },
-  airplane: { icon: Airplane, label: "Travel" },
+  airplane: { icon: Plane, label: "Travel" },
   "shopping-bag": { icon: ShoppingBag, label: "Retail" },
-  "chat-circle": { icon: ChatCircle, label: "Chat" },
-  lightning: { icon: Lightning, label: "Fast" },
-  buildings: { icon: Buildings, label: "Company" },
-  bank: { icon: Bank, label: "Finance" },
+  "chat-circle": { icon: MessageCircle, label: "Chat" },
+  lightning: { icon: Zap, label: "Fast" },
+  buildings: { icon: Building2, label: "Company" },
+  bank: { icon: Landmark, label: "Finance" },
   wrench: { icon: Wrench, label: "Service" },
   heart: { icon: Heart, label: "Care" },
 };
@@ -57,10 +57,13 @@ export const TONES: Record<Color, { tile: string; swatch: string; label: string 
 const FALLBACK: Color[] = ["ai", "logic", "tool", "trigger", "human"];
 
 /** The icon and tile classes an agent shows. */
-export function agentLook(appearance: AgentAppearance | null | undefined, botId: string): { icon: Icon; tile: string } {
+export function agentLook(
+  appearance: AgentAppearance | null | undefined,
+  botId: string,
+): { icon: LucideIcon; tile: string } {
   if (appearance) return { icon: ICONS[appearance.icon].icon, tile: TONES[appearance.color].tile };
   const color = FALLBACK[[...botId].reduce((a, c) => a + c.charCodeAt(0), 0) % FALLBACK.length] as Color;
-  return { icon: Robot, tile: TONES[color].tile };
+  return { icon: Bot, tile: TONES[color].tile };
 }
 
 export function AgentAvatar({
@@ -78,7 +81,7 @@ export function AgentAvatar({
   const Glyph = look.icon;
   return (
     <span className={`${className} ${look.tile}`} aria-hidden="true">
-      <Glyph className={iconClassName} weight="duotone" />
+      <Glyph className={iconClassName} />
     </span>
   );
 }
@@ -102,7 +105,7 @@ export function AppearancePicker({
         <p className="text-small text-secondary">Shown on the home page, in the sidebar, on the graph and in chats.</p>
       </div>
       <fieldset className="flex flex-col gap-3">
-        <legend className="mb-3 text-small font-medium text-primary">Icon</legend>
+        <legend className="mb-3 text-small font-medium text-primary">LucideIcon</legend>
         <div className="wk-icon-grid">
           {AGENT_ICONS.map((name) => {
             const { icon: Glyph, label } = ICONS[name];
@@ -121,7 +124,7 @@ export function AppearancePicker({
                   onChange={() => onChange({ ...current, icon: name })}
                   className="sr-only"
                 />
-                <Glyph className="size-icon-lg" weight={on ? "duotone" : "regular"} aria-hidden="true" />
+                <Glyph className="size-icon-lg" aria-hidden="true" />
                 <span className="sr-only">{label}</span>
               </label>
             );

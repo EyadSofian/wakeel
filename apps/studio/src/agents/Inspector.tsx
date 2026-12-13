@@ -1,25 +1,3 @@
-import {
-  ArrowsOutSimple,
-  BookOpenText,
-  Brain,
-  CaretDown,
-  CaretRight,
-  Check,
-  Code,
-  DotsThree,
-  Globe,
-  type Icon,
-  IdentificationCard,
-  Lightning,
-  MagnifyingGlass,
-  NotePencil,
-  Robot,
-  Table,
-  Toolbox,
-  Trash,
-  UsersThree,
-  Wrench,
-} from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import {
   AgentAppearance,
@@ -44,6 +22,28 @@ import {
   Textarea,
   TypeTile,
 } from "@wakeel/ui";
+import {
+  BookOpenText,
+  Bot,
+  Brain,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Code,
+  Ellipsis,
+  Expand,
+  Globe,
+  IdCard,
+  type LucideIcon,
+  NotebookPen,
+  Search,
+  Table,
+  Toolbox,
+  Trash2,
+  Users,
+  Wrench,
+  Zap,
+} from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { z } from "zod";
 import { useModels } from "../api/models";
@@ -74,12 +74,12 @@ function useIssue(path: string): string | undefined {
  */
 function Section({
   title,
-  icon: Glyph = NotePencil,
+  icon: Glyph = NotebookPen,
   actions,
   children,
 }: {
   title?: string;
-  icon?: Icon;
+  icon?: LucideIcon;
   actions?: ReactNode;
   children: ReactNode;
 }) {
@@ -87,7 +87,7 @@ function Section({
     <section className="wk-insp-card">
       {title ? (
         <header className="wk-insp-card__head">
-          <TypeTile icon={<Glyph weight="duotone" />} tone="ink" size="sm" />
+          <TypeTile icon={<Glyph />} tone="ink" size="sm" />
           <h3 className="flex-1 text-body font-semibold text-primary">{title}</h3>
           {actions}
         </header>
@@ -266,7 +266,7 @@ export function Inspector({
           }`}
           aria-hidden="true"
         >
-          <Glyph className="size-icon-lg" weight="duotone" />
+          <Glyph className="size-icon-lg" />
         </span>
         <div className="flex min-w-0 flex-1 flex-col">
           <h2 className="truncate text-title font-semibold text-primary">
@@ -279,12 +279,12 @@ export function Inspector({
             label={`Actions for ${title}`}
             align="end"
             triggerClassName="wk-icon-button"
-            trigger={<DotsThree className="size-icon-lg" weight="bold" aria-hidden="true" />}
+            trigger={<Ellipsis className="size-icon-lg" aria-hidden="true" />}
           >
             {(close) => (
               <>
                 <MenuItem
-                  icon={<Robot />}
+                  icon={<Bot />}
                   onSelect={() => {
                     close();
                     select({ kind: "agent" });
@@ -293,7 +293,7 @@ export function Inspector({
                   Back to the main agent
                 </MenuItem>
                 <MenuItem
-                  icon={<Trash />}
+                  icon={<Trash2 />}
                   tone="danger"
                   onSelect={() => {
                     close();
@@ -352,7 +352,7 @@ function AgentFields({
   const instructionsIssue = useIssue("instructions");
   return (
     <>
-      <Section title="Agent" icon={IdentificationCard}>
+      <Section title="Agent" icon={IdCard}>
         <Field label="Name" error={useIssue("name")}>
           {(c) => (
             <Input
@@ -378,7 +378,7 @@ function AgentFields({
       </Section>
       <Section
         title="Instructions"
-        icon={NotePencil}
+        icon={NotebookPen}
         actions={
           <button
             type="button"
@@ -387,7 +387,7 @@ function AgentFields({
             title="Expand"
             onClick={() => setExpanded(true)}
           >
-            <ArrowsOutSimple className="size-icon" aria-hidden="true" />
+            <Expand className="size-icon" aria-hidden="true" />
           </button>
         }
       >
@@ -430,10 +430,10 @@ function AgentFields({
           />
         </Dialog>
       </Section>
-      <Section title="Capabilities" icon={Lightning}>
+      <Section title="Capabilities" icon={Zap}>
         <ul className="flex flex-col gap-5">
           <CapabilityRow
-            icon={MagnifyingGlass}
+            icon={Search}
             label="Search knowledge before answering"
             help={
               caps.searchFirst === "unavailable"
@@ -474,7 +474,7 @@ function AgentFields({
       </Section>
       <details className="wk-advanced">
         <summary className="wk-advanced-summary">
-          <CaretRight className="wk-advanced-caret wk-flip-rtl size-icon" aria-hidden="true" />
+          <ChevronRight className="wk-advanced-caret wk-flip-rtl size-icon" aria-hidden="true" />
           Advanced
         </summary>
         <div className="flex flex-col gap-6 px-7 pb-7">
@@ -666,14 +666,14 @@ function CapabilityRow({
   help,
   children,
 }: {
-  icon: Icon;
+  icon: LucideIcon;
   label: string;
   help: string;
   children?: ReactNode;
 }) {
   return (
     <li className="flex items-start gap-4">
-      <TypeTile icon={<Glyph weight="duotone" />} tone="accent" size="sm" />
+      <TypeTile icon={<Glyph />} tone="accent" size="sm" />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="wk-text text-body text-primary">{label}</span>
         <span className="wk-text text-small text-tertiary">{help}</span>
@@ -771,7 +771,7 @@ function ModelMenu({
       >
         {current ? <ProviderMark provider={current.provider} /> : null}
         <span className="min-w-0 flex-1 truncate text-start text-body text-primary">{value}</span>
-        <CaretDown
+        <ChevronDown
           className={`size-icon shrink-0 text-tertiary transition-transform ${open ? "rotate-180" : ""}`}
           aria-hidden="true"
         />
@@ -802,9 +802,7 @@ function ModelMenu({
                   {disabled ? `${PROVIDER_LABELS[m.provider]} · ${disabled}` : PROVIDER_LABELS[m.provider]}
                 </span>
               </span>
-              {m.id === value ? (
-                <Check className="size-icon shrink-0 text-accent-text" weight="bold" aria-hidden="true" />
-              ) : null}
+              {m.id === value ? <Check className="size-icon shrink-0 text-accent-text" aria-hidden="true" /> : null}
             </button>
           ))}
           <p className="border-t border-hairline px-4 pt-3 pb-2 text-small text-tertiary">
@@ -839,7 +837,7 @@ function SubagentFields({
     set({ [field]: on ? [...(sub[field] ?? []), name] : (sub[field] ?? []).filter((n) => n !== name) });
   return (
     <>
-      <Section title="Specialist" icon={UsersThree}>
+      <Section title="Specialist" icon={Users}>
         <Field
           label="Name"
           help="Lower case, digits and underscores. The main agent calls it by this name."

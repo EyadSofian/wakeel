@@ -2,6 +2,7 @@ import "./styles.css";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
 import { BRAND } from "@wakeel/config/brand";
+import { IconDefaults } from "@wakeel/ui";
 import { createQueryClient } from "@wakeel/web/query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -23,7 +24,9 @@ createRoot(root).render(
   <StrictMode>
     <LocaleProvider catalogues={CATALOGUES} initial={initialLocale}>
       <QueryClientProvider client={queryClient}>
-        <RouterProvider router={router} />
+        <IconDefaults>
+          <RouterProvider router={router} />
+        </IconDefaults>
       </QueryClientProvider>
     </LocaleProvider>
   </StrictMode>,

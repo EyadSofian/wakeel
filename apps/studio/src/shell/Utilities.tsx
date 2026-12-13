@@ -1,6 +1,6 @@
-import { Moon, ShieldCheck, SignOut as SignOutIcon, Sun, UserGear } from "@phosphor-icons/react";
 import { useNavigate } from "@tanstack/react-router";
 import { AppUtilities } from "@wakeel/web/app-utilities";
+import { Moon, ShieldCheck, LogOut as SignOutIcon, Sun, UserCog } from "lucide-react";
 import { useAdminAccess, useSession, useSignOut } from "../api/queries";
 import { useLocale, useT } from "../i18n";
 import { markSignOut } from "./sign-out-intent";
@@ -34,7 +34,7 @@ export function StudioUtilities() {
         language: t("account.language"),
         menu: t("account.menu"),
       }}
-      icons={{ sun: <Sun weight="regular" />, moon: <Moon weight="regular" /> }}
+      icons={{ sun: <Sun />, moon: <Moon /> }}
       locale={locale}
       onLocaleChange={setLocale}
       {...(user
@@ -50,7 +50,7 @@ export function StudioUtilities() {
                   onSelect: () => void navigate({ to: "/account/security" }),
                 },
                 ...(admin.data === true
-                  ? [{ key: "admin", label: t("account.backOffice"), icon: <UserGear />, href: BACK_OFFICE }]
+                  ? [{ key: "admin", label: t("account.backOffice"), icon: <UserCog />, href: BACK_OFFICE }]
                   : []),
               ],
               signOut: {

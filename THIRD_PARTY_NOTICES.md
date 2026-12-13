@@ -81,7 +81,6 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - @noble/hashes 2.4.0 — https://paulmillr.com/noble/
 - @oxc-project/types 0.156.0 — https://oxc.rs
 - @parcel/watcher 2.6.0
-- @phosphor-icons/react 2.1.10 — https://phosphoricons.com
 - @pinojs/redact 0.4.0 — https://github.com/pinojs/redact#readme
 - @pkgjs/parseargs 0.11.0 — https://github.com/pkgjs/parseargs#readme
 - @radix-ui/number 1.1.3 — https://radix-ui.com/primitives

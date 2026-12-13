@@ -1,5 +1,5 @@
-import { Check, CircleNotch, Globe, Robot, Sparkle, WarningCircle } from "@phosphor-icons/react";
 import { Banner, Button, MotionScope, useMotionTokens } from "@wakeel/ui";
+import { Bot, Check, CircleAlert, Globe, LoaderCircle, Sparkle } from "lucide-react";
 import { m } from "motion/react";
 import type { CreateProgress, CreateStep, KnowledgeProgress } from "./create";
 import { stepState } from "./create";
@@ -119,7 +119,7 @@ function StepArt({ step }: { step: CreateStep }) {
     return (
       <div className="wk-stage-art" aria-hidden="true">
         <span className="wk-stage-art-core wk-float">
-          <Globe className="size-tile" weight="duotone" />
+          <Globe className="size-tile" />
         </span>
         {[0, 1, 2, 3, 4, 5].map((i) => (
           <span key={i} className="wk-stage-dot wk-breathe" data-i={i} />
@@ -141,11 +141,7 @@ function StepArt({ step }: { step: CreateStep }) {
   return (
     <div className="wk-stage-art" aria-hidden="true">
       <span className="wk-stage-art-core wk-stage-art-core-accent wk-float">
-        {step === "draft" ? (
-          <Sparkle className="size-tile" weight="fill" />
-        ) : (
-          <Robot className="size-tile" weight="duotone" />
-        )}
+        {step === "draft" ? <Sparkle className="size-tile" /> : <Bot className="size-tile" />}
       </span>
     </div>
   );
@@ -181,7 +177,7 @@ export function VibeBuild({
       <section aria-label="Building your agent" className="wk-halo-backdrop flex flex-col gap-8">
         <div className="flex flex-col gap-3">
           <span className="wk-vibe-eyebrow">
-            <Sparkle className="size-icon" weight="fill" aria-hidden="true" />
+            <Sparkle className="size-icon" aria-hidden="true" />
             Building · {percent}%
           </span>
           <h1 className="text-display font-semibold text-primary">Your agent is taking shape</h1>
@@ -211,7 +207,7 @@ export function VibeBuild({
                 animate={{ opacity: 1, scale: 1 }}
                 transition={tokens.liquid.expressive}
               >
-                <Check className="size-icon text-success" weight="bold" aria-hidden="true" />
+                <Check className="size-icon text-success" aria-hidden="true" />
                 {s.title}
               </m.li>
             ))}
@@ -219,7 +215,7 @@ export function VibeBuild({
               .filter((s) => s !== lead)
               .map((s) => (
                 <li key={s.step} className="wk-step-pill wk-step-pill-working">
-                  <CircleNotch className="wk-spin size-icon text-accent-text" weight="bold" aria-hidden="true" />
+                  <LoaderCircle className="wk-spin size-icon text-accent-text" aria-hidden="true" />
                   <span>{s.title}</span>
                   <span dir="auto" className="tabular-nums text-tertiary">
                     {s.detail}
@@ -277,7 +273,7 @@ export function VibeBuild({
         {knowledge && knowledge.failed.length > 0 ? (
           <Banner tone="warning" title="Some sources could not be read">
             <span className="flex items-start gap-3" dir="auto">
-              <WarningCircle className="size-icon shrink-0" aria-hidden="true" />
+              <CircleAlert className="size-icon shrink-0" aria-hidden="true" />
               {knowledge.failed.join(", ")}. The agent is built from the rest; you can retry them in Knowledge.
             </span>
           </Banner>
