@@ -255,12 +255,15 @@ const testRoute = createRoute({
   },
 });
 
+/** Conversations (ADR-099 §5): live threads by default, or every answer with `?view=runs`. */
 const runsRoute = createRoute({
   getParentRoute: () => botRoute,
   path: "/runs",
+  validateSearch: z.object({ view: z.enum(["conversations", "runs"]).optional() }),
   component: function RunsRoute() {
     const { workspaceId, botId } = botRoute.useParams();
-    return <RunsScreen workspaceId={workspaceId} botId={botId} />;
+    const { view } = runsRoute.useSearch();
+    return <RunsScreen workspaceId={workspaceId} botId={botId} view={view ?? "conversations"} />;
   },
 });
 
