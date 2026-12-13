@@ -1,5 +1,5 @@
 // How Build fits the agent into its canvas, and refits when the room changes.
-import { useReactFlow } from "@xyflow/react";
+import { useReactFlow, useStore } from "@xyflow/react";
 import { type RefObject, useCallback, useRef } from "react";
 
 /**
@@ -14,18 +14,31 @@ export const MIN_FIT_ZOOM = 0.9;
 export const FIT_ROOM = { top: 32, side: 24, bottom: 32 } as const;
 
 /**
+ * True once every card on the canvas has been measured. Build's nodes are controlled, so
+ * `useNodesInitialized` (worked out when the nodes prop changes, before measuring) stays false;
+ * this reads the measured sizes ReactFlow keeps itself.
+ */
+export function useCardsMeasured(): boolean {
+  return useStore((s) => {
+    if (s.nodeLookup.size === 0) return false;
+    for (const node of s.nodeLookup.values()) if (!node.measured.width || !node.measured.height) return false;
+    return true;
+  });
+}
+
+/**
  * Fits the agent into the canvas at 90–100 %. If it is taller or wider than that, it is centred
  * across and pinned to the top, so the main agent is the first thing seen.
  */
-export function useAgentFit(canvas: RefObject<HTMLDivElement | null>) {
+export function useAgentFit(canvas: RefObject<HTMLDivElement | null>, ready: boolean) {
   const flow = useReactFlow();
   // Where the last fit left the view, so a resize can tell whether the person has moved it since.
   const last = useRef<{ x: number; y: number; zoom: number } | null>(null);
   const fit = useCallback(() => {
     const box = canvas.current?.getBoundingClientRect();
     const nodes = flow.getNodes();
-    // Bounds of cards not measured yet are guesses; the fit runs again once they are (BuildScreen).
-    if (!box || box.width === 0 || nodes.length === 0 || nodes.some((n) => !n.measured?.width)) return;
+    // Bounds of cards not measured yet are guesses; BuildScreen fits again once they are.
+    if (!ready || !box || box.width === 0 || nodes.length === 0) return;
     const bounds = flow.getNodesBounds(nodes);
     const roomW = box.width - FIT_ROOM.side * 2;
     const roomH = box.height - FIT_ROOM.top - FIT_ROOM.bottom;
@@ -37,7 +50,7 @@ export function useAgentFit(canvas: RefObject<HTMLDivElement | null>) {
     const y = Math.round(FIT_ROOM.top + Math.max(0, spare / 2) - bounds.y * zoom);
     last.current = { x, y, zoom };
     void flow.setViewport({ x, y, zoom });
-  }, [canvas, flow]);
+  }, [canvas, flow, ready]);
   /**
    * ADR-101: the canvas changed width (the column folding, a pane dragged). Fit again so the agent
    * stays centred, unless the person has panned or zoomed since the last fit: their view is kept.

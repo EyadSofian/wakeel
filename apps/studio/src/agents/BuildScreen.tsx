@@ -1,5 +1,5 @@
 import { Banner, PANES, paneStyle, ResizeHandle } from "@wakeel/ui";
-import { ReactFlowProvider, useNodesInitialized } from "@xyflow/react";
+import { ReactFlowProvider } from "@xyflow/react";
 import { X } from "lucide-react";
 import { type DragEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "../i18n";
@@ -13,7 +13,7 @@ import { ArchitectPanel } from "./Architect";
 import { CanvasBar, type CanvasTab } from "./build/CanvasBar";
 import { PartsList } from "./build/PartsList";
 import { ToolStrip } from "./build/ToolStrip";
-import { MIN_FIT_ZOOM, useAgentFit } from "./build/use-agent-fit";
+import { MIN_FIT_ZOOM, useAgentFit, useCardsMeasured } from "./build/use-agent-fit";
 import { cardsPerRow } from "./build-model";
 import { AgentSettingsForm, Inspector } from "./Inspector";
 import { removeSelection, type Selection } from "./model";
@@ -72,7 +72,9 @@ function Build({ workspaceId, botId }: { workspaceId: string; botId: string }) {
   const [build, setBuild] = useState(0);
   const dock = useRef<HTMLElement>(null);
   const canvas = useRef<HTMLDivElement>(null);
-  const { fit, refit } = useAgentFit(canvas);
+  // The cards' sizes are known only after they render; the fit waits for them, then runs.
+  const measured = useCardsMeasured();
+  const { fit, refit } = useAgentFit(canvas, measured);
   // How many cards a row holds at full size, from the canvas's width.
   const [perRow, setPerRow] = useState(3);
   // biome-ignore lint/correctness/useExhaustiveDependencies: the canvas element is drawn again when the Builder tab comes back.
@@ -96,8 +98,6 @@ function Build({ workspaceId, botId }: { workspaceId: string; botId: string }) {
   // Opening or closing a zone, a new row size or a part added or removed: fit the agent to the
   // room again so no card is left under the inspector. A pan the person made is kept until then.
   const parts = spec.subagents.length + spec.tools.length + spec.knowledge.length;
-  // The cards' sizes are known only after they render; fit again the moment they are measured.
-  const measured = useNodesInitialized();
   // biome-ignore lint/correctness/useExhaustiveDependencies: refits when the room or the parts change, not on every render.
   useEffect(() => {
     const frame = requestAnimationFrame(fit);
