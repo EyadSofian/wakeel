@@ -250,7 +250,7 @@ async function prepare(page: Page, screen: Screen, state: ScreenState): Promise<
   }
   if (state === "form-end") {
     /*
-     * ADR-098: from 900 px only the form column scrolls. Scroll it to its end, so the shot shows the
+     * ADR-100: from 900 px only the form column scrolls. Scroll it to its end, so the shot shows the
      * part of the form under the fold, and check the page itself did not move or grow.
      */
     const form = page.locator(".wk-signin__form");

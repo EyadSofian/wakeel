@@ -4,7 +4,7 @@ import { useT } from "../../i18n";
 import { CHANNEL_ROW, type ChannelItem } from "./channels";
 
 /**
- * ADR-098: the channels a Wakeelk agent answers on, as their marks, passing along the foot of the
+ * ADR-100: the channels a Wakeelk agent answers on, as their marks, passing along the foot of the
  * brand panel in a seamless loop. The row is drawn twice side by side and the track slides by one
  * row's width, so the second copy lands exactly where the first began. The copy is hidden from
  * assistive technology; the first row is a list with a name per mark.

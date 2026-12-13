@@ -1,5 +1,5 @@
 /**
- * Channel marks for the sign-in brand panel (ADR-098). Path data from simple-icons 16.39.0
+ * Channel marks for the sign-in brand panel (ADR-100). Path data from simple-icons 16.39.0
  * (CC0-1.0 icon data; each mark is a trademark of its owner, and showing it implies no
  * partnership). The same files the public site ships (apps/marketing/public/logos, logos.json);
  * recorded in THIRD_PARTY_NOTICES.md. Drawn in one colour, the panel ink, so the strip reads as one

@@ -79,7 +79,7 @@ describe("CSS motion tokens", () => {
     expect(root).toContain(`--sweep-duration: ${run.sweep}s;`);
   });
 
-  test("ADR-098 marquee lap equals motion.ts", async () => {
+  test("ADR-100 marquee lap equals motion.ts", async () => {
     const { readFileSync } = await import("node:fs");
     const { marquee } = await import("../src/motion");
     const css = readFileSync(new URL("../src/tokens.css", import.meta.url), "utf8");

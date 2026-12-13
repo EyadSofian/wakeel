@@ -416,7 +416,7 @@
   display: none;
 }
 
-/* ADR-098: from 900 px the page itself never scrolls. The brand panel holds still at the window's
+/* ADR-100: from 900 px the page itself never scrolls. The brand panel holds still at the window's
    full height, and the form column is the one scroller: the scrollbar sits on the form's own edge,
    so it says what moves. Below 900 px there is no panel and the page scrolls as any page does. */
 @media (min-width: 900px) {
@@ -801,7 +801,7 @@
 }
 
 /* ================================================================================================
- * ADR-098 channel marquee, along the foot of the brand panel. The marks are drawn in the panel ink:
+ * ADR-100 channel marquee, along the foot of the brand panel. The marks are drawn in the panel ink:
  * one colour on the brand colour, like a customer-logo strip, rather than six brand colours fighting
  * the orange. The row is drawn twice and the track slides one row's width per lap
  * (`--auth-marquee-loop`), so the copy lands where the first row began and the loop has no seam.

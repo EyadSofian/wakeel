@@ -10,7 +10,7 @@ import { type MessageKey, useT } from "../../i18n";
  * sign-in a live reply, on sign-up the website being read. Sample data of the review workspace,
  * never a claim about the visitor. Cards float in one after another, the floating card bobs; with
  * reduced motion everything rests in place. Hidden from assistive technology: the page says in
- * words everything it shows. The channels strip under it is `ChannelMarquee` (ADR-098).
+ * words everything it shows. The channels strip under it is `ChannelMarquee` (ADR-100).
  */
 const WEEK = [28, 34, 25, 47, 52, 39, 31];
 

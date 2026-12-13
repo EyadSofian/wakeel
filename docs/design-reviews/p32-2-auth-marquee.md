@@ -1,4 +1,4 @@
-# Design review: p32-2, fixed auth panel and channel marquee (ADR-098)
+# Design review: p32-2, fixed auth panel and channel marquee (ADR-100)
 
 **Request:** Eyad, 2026-12-13, through the session running p32.
 1. Only the form side scrolls.
@@ -37,7 +37,7 @@
 | # | Check | Result | Evidence |
 |---|---|---|---|
 | 1 | Accent use | pass | The turquoise accent is still only the primary button, the links and the focus rings. The strip uses the panel ink, not a colour (`desktop.png`). |
-| 2 | Gradient, glow, blur | pass | The strip's edge fade is `mask-image`, which paints no colour. ADR-098 records this. No gradient fill or overlay was added. |
+| 2 | Gradient, glow, blur | pass | The strip's edge fade is `mask-image`, which paints no colour. ADR-100 records this. No gradient fill or overlay was added. |
 | 3 | Status colours | pass | None was added. The showcase's "Live" badge is unchanged. |
 | 4 | Dark hierarchy | pass | The panel is the same orange in both themes (ADR-095). The form column keeps its dark surface and text tokens, and the strip reads the same in light and dark (`desktop.png`, top). |
 | 5 | Weights and sizes | pass | The label is 13 px medium. The names are 16 px semibold, the same as the old strip. No all-caps and no letter-spacing. |
@@ -58,7 +58,7 @@
 
 ## Decisions recorded
 
-- **Mobile.** No strip and no panel under 900 px: the phone layout is unchanged and the page scrolls as before. ADR-098 gives the reason: anything above the form pushes Continue with Google below the fold.
+- **Mobile.** No strip and no panel under 900 px: the phone layout is unchanged and the page scrolls as before. ADR-100 gives the reason: anything above the form pushes Continue with Google below the fold.
 - **One colour, not brand colours.** Six brand colours on the orange panel would act as extra accents, and Instagram's pink and WhatsApp's green clash with it. Ink marks read as one calm row and keep the form's button the only colour that asks for action.
 - **Channels shown.** WhatsApp, Instagram, Messenger, Telegram, Website chat, Viber and Chatwoot: only channels the public integrations directory lists as connectable.
   - Slack and Teams are left out because their permissive marks use gradients.
@@ -92,7 +92,7 @@
   - The marks are about 7.6 kB of path data before compression, in the auth chunk.
   - There is no new dependency, image or request.
 - **Notes:**
-  - ADR-098 is proposed.
+  - ADR-100 is proposed.
   - Two-factor and accept-invite share the layout and get the change, but still have no shot entries.
 
 | Metric | Score /10 | Evidence |

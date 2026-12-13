@@ -13,7 +13,7 @@ None. Concepts studied in other projects (research report §5) were reimplemente
 | IBM Plex Sans, IBM Plex Sans Arabic, IBM Plex Mono (weights 400, 500, 600) | SIL Open Font License 1.1 | https://github.com/IBM/plex, packaged by @fontsource | Studio type (design system §2.2) |
 | Almarai (weights 400, 700, 800), Plus Jakarta Sans (weights 400, 500, 600) | SIL Open Font License 1.1 | https://fonts.google.com/specimen/Almarai, https://github.com/tokotype/PlusJakartaSans, packaged by @fontsource | Engosoft's brand type on the demo chat page |
 | Lucide icons | ISC | https://lucide.dev | Studio icons (design system §2.3) |
-| Channel marks: WhatsApp, Instagram, Messenger, Telegram, Viber, Chatwoot (path data only, in `apps/studio/src/routes/auth/channel-marks.ts`) | CC0-1.0 (icon data); each mark is a trademark of its owner | https://github.com/simple-icons/simple-icons, tag 16.39.0, commit `bc45c48635e9d453cae891be6f68c1cd665a383b`, `icons/<name>.svg` | The channel strip on the sign-in brand panel (ADR-098) |
+| Channel marks: WhatsApp, Instagram, Messenger, Telegram, Viber, Chatwoot (path data only, in `apps/studio/src/routes/auth/channel-marks.ts`) | CC0-1.0 (icon data); each mark is a trademark of its owner | https://github.com/simple-icons/simple-icons, tag 16.39.0, commit `bc45c48635e9d453cae891be6f68c1cd665a383b`, `icons/<name>.svg` | The channel strip on the sign-in brand panel (ADR-100) |
 
 ## Development infrastructure (not distributed)
 
@@ -619,7 +619,7 @@ trademark rights.
 The GitHub Mark was removed on 2026-12-11 together with GitHub sign-in (ADR-078 §9). The file is
 no longer in the repository and is no longer distributed.
 
-The channel marks on the sign-in brand panel (ADR-098) are simple-icons' paths, unchanged, drawn
+The channel marks on the sign-in brand panel (ADR-100) are simple-icons' paths, unchanged, drawn
 in one colour (the panel ink) at a small size beside each brand's own name. They show where a
 Wakeelk agent can answer, through an inbox or provider, and imply no partnership or endorsement.
 Nothing here is a grant of trademark rights.

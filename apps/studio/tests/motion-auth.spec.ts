@@ -85,7 +85,7 @@ test("with reduced motion the panel is in place at once", async ({ page }) => {
 });
 
 /*
- * ADR-098 channel marquee. Frames across one lap, with every animation paused at the same moment
+ * ADR-100 channel marquee. Frames across one lap, with every animation paused at the same moment
  * and the shot clipped to the strip. The copy lands where the first row began, so the last frame of
  * a lap leads straight into the first (the seam check below).
  */

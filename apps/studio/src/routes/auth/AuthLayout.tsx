@@ -13,7 +13,7 @@ import { LanguageSwitcher } from "./LanguageSwitcher";
  * artwork behind the page, no gradient, no blur.
  * Under 900 px the brand panel is not rendered and the form takes the screen (ADR-066 V8).
  *
- * ADR-098: from 900 px the page itself never scrolls. The brand panel holds still at the full
+ * ADR-100: from 900 px the page itself never scrolls. The brand panel holds still at the full
  * height of the window and only the form column scrolls, inside itself. Below 900 px the page
  * scrolls as any page does.
  */

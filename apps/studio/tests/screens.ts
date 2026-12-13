@@ -82,7 +82,7 @@ export type ScreenState =
   | "secrets"
   | "secrets-rtl"
   | "secrets-empty"
-  // ADR-098: an auth screen with its form column scrolled to the end (the page itself never scrolls).
+  // ADR-100: an auth screen with its form column scrolled to the end (the page itself never scrolls).
   | "form-end"
   // Task 7.6: the Import bot dialog on the workspace home.
   | "import";

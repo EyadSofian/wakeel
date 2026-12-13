@@ -140,10 +140,10 @@ export const tilt = { max: 8 } as const;
 export const run = { loop: 1.2, sweep: 1.2 } as const;
 
 /**
- * ADR-098: the channel marks along the foot of the sign-in brand panel pass in a seamless loop.
+ * ADR-100: the channel marks along the foot of the sign-in brand panel pass in a seamless loop.
  * `loop` is the seconds one copy of the row takes to slide its own width: slow enough to read each
  * name as it passes (about 30 px a second on a 1440 px screen), never fast enough to pull the eye
- * off the form. A loop, so §2.6's exception is in ADR-098; reduced motion stops it. Mirrored in
+ * off the form. A loop, so §2.6's exception is in ADR-100; reduced motion stops it. Mirrored in
  * tokens.css as `--auth-marquee-loop` (a test checks).
  */
 export const marquee = { loop: 32 } as const;
