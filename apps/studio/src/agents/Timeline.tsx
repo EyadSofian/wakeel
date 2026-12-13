@@ -1,4 +1,4 @@
-import type { AgentRunEvent } from "@wakeel/contracts";
+import type { AgentRunEvent } from "@wakeel/contracts/browser";
 import { CATEGORY_CLASSES, type Category } from "@wakeel/ui";
 import { ChevronRight } from "lucide-react";
 import { useMemo, useState } from "react";

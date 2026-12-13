@@ -4,7 +4,7 @@ import {
   type BridgeEvent,
   type EmulatorStateResponse,
   type Span,
-} from "@wakeel/contracts";
+} from "@wakeel/contracts/browser";
 import { SCREENSHOT_FIXTURES } from "@wakeel/testing/fixtures/rtl";
 
 /**

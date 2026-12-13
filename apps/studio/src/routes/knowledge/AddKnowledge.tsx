@@ -1,6 +1,6 @@
 import { ArrowClockwise, CircleNotch, Globe, Plus, WarningCircle, X } from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
-import { FIRST_WEBSITE_CRAWL } from "@wakeel/contracts";
+import { FIRST_WEBSITE_CRAWL } from "@wakeel/contracts/browser";
 import { Button, useMotionTokens } from "@wakeel/ui";
 import { AnimatePresence, motion } from "motion/react";
 import { type FormEvent, useRef, useState } from "react";

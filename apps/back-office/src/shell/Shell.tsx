@@ -1,6 +1,6 @@
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { BRAND } from "@wakeel/config/brand";
-import type { AdminPermission } from "@wakeel/contracts";
+import type { AdminPermission } from "@wakeel/contracts/browser";
 import {
   Button,
   Card,

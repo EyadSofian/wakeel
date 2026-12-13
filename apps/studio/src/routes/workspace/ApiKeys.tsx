@@ -1,4 +1,4 @@
-import type { ApiKeyResponse } from "@wakeel/contracts";
+import type { ApiKeyResponse } from "@wakeel/contracts/browser";
 import {
   Badge,
   Button,

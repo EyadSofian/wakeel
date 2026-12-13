@@ -1,4 +1,4 @@
-import { type MemberResponse, WORKSPACE_ROLES, type WorkspaceRole } from "@wakeel/contracts";
+import { type MemberResponse, WORKSPACE_ROLES, type WorkspaceRole } from "@wakeel/contracts/browser";
 import { Button, Dialog, Field, Input, Select, Skeleton, Table, Td, THead, Th, Tr } from "@wakeel/ui";
 import { UserPlus } from "lucide-react";
 import { type FormEvent, useState } from "react";

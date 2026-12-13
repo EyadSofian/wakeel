@@ -1,4 +1,4 @@
-import type { AdminPlan } from "@wakeel/contracts";
+import type { AdminPlan } from "@wakeel/contracts/browser";
 import { describe, expect, test } from "vitest";
 import { annualSaving, centsOf, changesBetween, fieldErrors, formOf, majorOf, toDraftBody } from "./model";
 

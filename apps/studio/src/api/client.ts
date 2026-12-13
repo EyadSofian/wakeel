@@ -1,4 +1,4 @@
-import { ERRORS, type ErrorCode, Problem } from "@wakeel/contracts";
+import { ERRORS, type ErrorCode, Problem } from "@wakeel/contracts/browser";
 
 /**
  * The Studio's only way to call the api (ADR-012). Same-origin requests carry the session cookie;

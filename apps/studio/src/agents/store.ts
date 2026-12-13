@@ -1,4 +1,4 @@
-import { AgentSpec, type AgentSpecInput } from "@wakeel/contracts";
+import { AgentSpec, type AgentSpecInput } from "@wakeel/contracts/browser";
 import { createContext, useContext } from "react";
 import { createStore, type StoreApi, useStore } from "zustand";
 import { ApiError } from "../api/client";

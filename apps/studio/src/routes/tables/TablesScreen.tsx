@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { type Column, TableSchemaResponse } from "@wakeel/contracts";
+import { type Column, TableSchemaResponse } from "@wakeel/contracts/browser";
 import { Button, Dialog, EmptyState, Skeleton, Table, Td, THead, Th, Tr } from "@wakeel/ui";
 import { useState } from "react";
 import { useAgentCrumbs } from "../../agents/Breadcrumb";

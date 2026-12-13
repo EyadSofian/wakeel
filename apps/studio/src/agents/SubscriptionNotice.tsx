@@ -1,5 +1,5 @@
 import { BRAND } from "@wakeel/config/brand";
-import type { QuotaStatus } from "@wakeel/contracts";
+import type { QuotaStatus } from "@wakeel/contracts/browser";
 import { Banner } from "@wakeel/ui";
 import { useLocale, useT } from "../i18n";
 import { standingNotice } from "./home-model";

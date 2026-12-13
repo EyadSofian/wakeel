@@ -1,4 +1,4 @@
-import type { BotMessagePayload, Citation, Option, UserMessagePayload } from "@wakeel/contracts";
+import type { BotMessagePayload, Citation, Option, UserMessagePayload } from "@wakeel/contracts/browser";
 import {
   Award,
   CalendarDays,

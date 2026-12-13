@@ -1,4 +1,4 @@
-import type { KnowledgeSourceSummary, ModelSummary } from "@wakeel/contracts";
+import type { KnowledgeSourceSummary, ModelSummary } from "@wakeel/contracts/browser";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
 /**

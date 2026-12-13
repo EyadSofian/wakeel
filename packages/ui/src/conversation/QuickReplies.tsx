@@ -1,4 +1,4 @@
-import type { Option } from "@wakeel/contracts";
+import type { Option } from "@wakeel/contracts/browser";
 import { Check } from "lucide-react";
 import { motion } from "motion/react";
 import { useMotionTokens } from "../use-motion-tokens";

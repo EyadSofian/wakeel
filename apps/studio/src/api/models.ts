@@ -5,7 +5,7 @@ import type {
   ModelProvider,
   ModelSummary,
   PutModelKeyRequest,
-} from "@wakeel/contracts";
+} from "@wakeel/contracts/browser";
 import { api } from "./client";
 import { keys } from "./queries";
 

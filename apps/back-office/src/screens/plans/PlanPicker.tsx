@@ -1,4 +1,4 @@
-import type { AdminPlan } from "@wakeel/contracts";
+import type { AdminPlan } from "@wakeel/contracts/browser";
 import { Field, Select } from "@wakeel/ui";
 import { usePlans } from "../../api/queries";
 import { useT } from "../../i18n";

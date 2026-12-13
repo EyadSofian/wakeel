@@ -1,4 +1,4 @@
-import type { AgentSpec, AgentSpecInput } from "@wakeel/contracts";
+import type { AgentSpec, AgentSpecInput } from "@wakeel/contracts/browser";
 
 /**
  * The Architect's proposal as a list a person can accept part by part (owner, 2026-12-11: "Proposed

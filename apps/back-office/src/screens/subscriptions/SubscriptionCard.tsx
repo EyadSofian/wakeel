@@ -1,4 +1,4 @@
-import { type AdminPlan, type PlanInterval, type Subscription, subscriptionPhase } from "@wakeel/contracts";
+import { type AdminPlan, type PlanInterval, type Subscription, subscriptionPhase } from "@wakeel/contracts/browser";
 import { Button, Card, Dialog, Field, Input, Select, Textarea } from "@wakeel/ui";
 import { CreditCard } from "lucide-react";
 import { type ReactNode, useState } from "react";
