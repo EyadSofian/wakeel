@@ -80,7 +80,15 @@ export function describeActivity(entry: AuditEntryResponse, names: { agent(id: s
     case "bot.deleted":
       return `deleted ${String(meta["name"] ?? "an agent")}`;
     case "bot.rolled_back":
-      return `rolled back ${target}`;
+      return `rolled back ${target}${typeof meta["number"] === "number" ? ` to version ${meta["number"]}` : ""}`;
+    case "bot.restored":
+      return `restored ${typeof meta["number"] === "number" ? `version ${meta["number"]}` : "a version"} of ${target} into its draft`;
+    case "bot.imported":
+      return `imported ${String(meta["name"] ?? target ?? "an agent")}`;
+    case "config_var.set":
+      return `set ${String(meta["key"] ?? "a secret")} for ${meta["env"] === "production" ? "live" : "test"}${target ? ` on ${target}` : ""}`;
+    case "config_var.deleted":
+      return `removed ${String(meta["key"] ?? "a secret")} from ${meta["env"] === "production" ? "live" : "test"}${target ? ` on ${target}` : ""}`;
     case "bot.archived":
       return `archived ${String(meta["name"] ?? "an agent")}`;
     case "bot.unarchived":

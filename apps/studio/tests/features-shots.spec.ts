@@ -1,7 +1,16 @@
 import { mkdirSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { BOT, mockAgents, SHOT_TIME, SHOTS_DIR, SIZES, WS } from "./agents-fixtures";
-import { AGENT_FILE, type FeatureState, mockAgentSettings, mockConversations, mockVersions } from "./features-fixtures";
+import {
+  AGENT_FILE,
+  type FeatureState,
+  mockAgentSettings,
+  mockAudit,
+  mockConversations,
+  mockSecurityOn,
+  mockUsage,
+  mockVersions,
+} from "./features-fixtures";
 import { THEMES } from "./screens";
 
 /**
@@ -161,6 +170,47 @@ const SHOTS: Shot[] = [
       await expect(page.getByRole("button", { name: /Import as a new agent|استيراد كوكيل جديد/ })).toBeVisible();
     },
   },
+  {
+    // Settings → Audit log: who did what, in words, with the action's name under it.
+    screen: "settings-audit",
+    route: `/w/${WS}/settings/audit`,
+    states: ["default", "empty", "loading", "error", "rtl"],
+    mock: mockAudit,
+    prepare: async (page, state) => {
+      if (state === "error")
+        await expect(page.getByText("Something went wrong on our side")).toBeVisible({ timeout: 10_000 });
+    },
+  },
+  {
+    // Filtered to one person and one kind of change that has no entries: how to see more.
+    screen: "settings-audit-filtered",
+    route: `/w/${WS}/settings/audit`,
+    states: ["default", "rtl"],
+    mock: mockAudit,
+    prepare: async (page) => {
+      await page.getByLabel(/Kind of change|نوع التغيير/).selectOption("keys");
+      await page.getByLabel(/^(Person|الشخص)/).selectOption({ index: 2 });
+      await page.waitForLoadState("networkidle");
+    },
+  },
+  {
+    // Usage over 30 days: live conversations, live and test tokens, the daily line and each agent.
+    screen: "usage",
+    route: `/w/${WS}/usage`,
+    states: ["default", "empty", "loading", "error", "rtl"],
+    mock: mockUsage,
+    prepare: async (page, state) => {
+      if (state === "error")
+        await expect(page.getByText("Something went wrong on our side")).toBeVisible({ timeout: 10_000 });
+    },
+  },
+  {
+    // Account security with two-step on: turn it off, and sign out other devices.
+    screen: "account-security-on",
+    route: "/account/security",
+    states: ["default", "rtl"],
+    mock: mockSecurityOn,
+  },
 ];
 
 const only = process.env["REVIEW_SCREEN"];
@@ -181,7 +231,7 @@ for (const shot of SHOTS.filter((s) => !only || s.screen.startsWith(only))) {
           await page.goto(shot.route);
           if (state !== "loading") await page.waitForLoadState("networkidle");
           // Loading never settles the network; wait for the frame and the agent's name instead.
-          else await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Oasis Store");
+          else await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
           await page.evaluate(() => document.fonts.ready);
           await shot.prepare?.(page, state);
           mkdirSync(`${SHOTS_DIR}/${shot.screen}`, { recursive: true });

@@ -58,7 +58,17 @@ test("describeActivity names the agent, in words", () => {
   const names = { agent: (id: string) => (id === "bot_1" ? "مساعد الكورسات" : undefined) };
   expect(describeActivity(entry("bot.published", { number: 3 }), names)).toBe("published مساعد الكورسات (version 3)");
   expect(describeActivity(entry("bot.created"), names)).toBe("created مساعد الكورسات");
-  expect(describeActivity(entry("config_var.set"), names)).toBe("config var set");
+  expect(describeActivity(entry("bot.rolled_back", { number: 2 }), names)).toBe(
+    "rolled back مساعد الكورسات to version 2",
+  );
+  expect(describeActivity(entry("bot.restored", { number: 1 }), names)).toBe(
+    "restored version 1 of مساعد الكورسات into its draft",
+  );
+  // ADR-099 §2: the key and the environment, never the value.
+  expect(describeActivity(entry("config_var.set", { key: "CRM_TOKEN", env: "production" }), names)).toBe(
+    "set CRM_TOKEN for live on مساعد الكورسات",
+  );
+  expect(describeActivity(entry("member.left"), names)).toBe("member left");
 });
 
 describe("archive (ADR-090)", () => {

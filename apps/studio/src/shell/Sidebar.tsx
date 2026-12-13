@@ -1,6 +1,7 @@
 import {
   BookOpenText,
   CaretUpDown,
+  ChartLineUp,
   ChatsCircle,
   Check,
   ClockCounterClockwise,
@@ -47,6 +48,7 @@ type To =
   | "/w/$workspaceId/b/$botId/tables"
   | "/w/$workspaceId/b/$botId/connections"
   | "/w/$workspaceId/agency"
+  | "/w/$workspaceId/usage"
   | "/w/$workspaceId/settings/members"
   | "/w/$workspaceId/settings/general";
 
@@ -68,6 +70,7 @@ const AGENT_ITEMS: Item[] = [
 
 /** After the divider: who works here, the agency's workspaces, and the rest of the settings. */
 const WORKSPACE: Item[] = [
+  { label: "Usage", icon: ChartLineUp, to: "/w/$workspaceId/usage" },
   { label: "Team", icon: UsersThree, to: "/w/$workspaceId/settings/members" },
   { label: "Workspaces", icon: SquaresFour, to: "/w/$workspaceId/agency" },
   { label: "Settings", icon: GearSix, to: "/w/$workspaceId/settings/general" },

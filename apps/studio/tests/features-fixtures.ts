@@ -215,3 +215,83 @@ export async function mockAgentSettings(page: Page, state: FeatureState) {
   });
   await page.route(`**${bot}/export`, (route) => json(route, 200, AGENT_FILE));
 }
+
+const auditEntry = (n: number, minutes: number, action: string, actor: string, meta: Record<string, unknown> = {}) => ({
+  id: `aud_01m9es2j2qzp9vvvrfg07ep${String(n).padStart(3, "0")}`,
+  at: ago(minutes),
+  actor: { type: "user", id: actor },
+  action,
+  target: action.startsWith("bot.") || action.startsWith("config_var.") ? { type: "bot", id: BOT } : null,
+  meta,
+  ip: null,
+});
+const AHMED = "usr_01m7a256m0a13warwhczsjhx02";
+const SARA = "usr_01m7a256m0a13warwhczsjhx03";
+
+export const AUDIT = [
+  auditEntry(1, 12, "bot.rolled_back", AHMED, { number: 2 }),
+  auditEntry(2, 40, "config_var.set", SARA, { key: "HELPDESK_TOKEN", env: "production", secret: true }),
+  auditEntry(3, 95, "bot.published", AHMED, { number: 3, label: "عروض رمضان" }),
+  auditEntry(4, 60 * 5, "member.role_changed", SARA),
+  auditEntry(5, 60 * 26, "api_key.created", SARA),
+  auditEntry(6, 60 * 50, "bot.restored", AHMED, { number: 1 }),
+  auditEntry(7, 60 * 72, "invitation.created", SARA),
+];
+
+/** `GET …/audit-log` with the screen's filters applied the way the API does. */
+export async function mockAudit(page: Page, state: FeatureState) {
+  await page.route(`**/v1/workspaces/${WS}/audit-log**`, (route) => {
+    if (state === "loading") return;
+    if (state === "error") return json(route, 500, problem);
+    const q = new URL(route.request().url()).searchParams;
+    const prefixes = q.get("action")?.split(",") ?? [];
+    const actor = q.get("actor");
+    const data = (state === "empty" ? [] : AUDIT).filter(
+      (e) =>
+        (prefixes.length === 0 || prefixes.some((p) => e.action.startsWith(p))) && (!actor || e.actor.id === actor),
+    );
+    return json(route, 200, { data, nextCursor: null });
+  });
+}
+
+const counts = (conversations: number, llmTokens: number) => ({
+  conversations,
+  llmTokens,
+  embeddingTokens: 0,
+  codeMs: 0,
+  webhookDeliveries: 0,
+});
+
+/** `GET …/usage?days=`: a week that grows, with test traffic beside it; `empty` has none. */
+export async function mockUsage(page: Page, state: FeatureState) {
+  await page.route(`**/v1/workspaces/${WS}/usage**`, (route) => {
+    if (state === "loading") return;
+    if (state === "error") return json(route, 500, problem);
+    const days = Number(new URL(route.request().url()).searchParams.get("days") ?? 30);
+    const list = Array.from({ length: days }, (_, i) => {
+      const day = new Date(SHOT_TIME.getTime() - (days - 1 - i) * 86_400_000).toISOString().slice(0, 10);
+      // A steady climb with a weekly rhythm (quieter at the weekend).
+      const c = state === "empty" ? 0 : 18 + Math.round(i * 0.9) + (i % 7 === 5 || i % 7 === 6 ? -6 : 0);
+      return { day, live: counts(c, c * 2400), test: counts(state === "empty" ? 0 : 3, state === "empty" ? 0 : 5200) };
+    });
+    return json(route, 200, {
+      from: list[0]?.day,
+      until: list.at(-1)?.day,
+      days: list,
+      agents:
+        state === "empty"
+          ? []
+          : [
+              { botId: BOT, conversations: 640, llmTokens: 1_536_000 },
+              { botId: "bot_01m9es2j2qzp9vvvrfg07epa99", conversations: 41, llmTokens: 98_400 },
+            ],
+    });
+  });
+}
+
+/** Two-step verification on, so the shot shows turning it off and signing out other devices. */
+export async function mockSecurityOn(page: Page, state: FeatureState) {
+  await page.route("**/v1/auth/mfa", (route) =>
+    state === "loading" ? undefined : json(route, 200, { enabled: state !== "empty" }),
+  );
+}

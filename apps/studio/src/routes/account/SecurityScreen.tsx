@@ -8,6 +8,7 @@ import { useConfirmTwoFactor, useSignOut, useStartTwoFactor, useTwoFactorStatus 
 import { useT } from "../../i18n";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 import { AuthLayout } from "../auth/AuthLayout";
+import { SignOutOtherDevices, TurnOffTwoStep } from "./SecurityActions";
 
 /** Where the Back Office lives (ADR-078 §10): the same origin, so the session carries over. */
 const BACK_OFFICE = "/admin/";
@@ -47,7 +48,8 @@ export function manualKey(totpUri: string): string {
 /**
  * Account security (ADR-078 §3): set up two-step verification, which the Back Office requires of
  * every administrator. Works for accounts made with Google, which have no password: the server
- * then asks for a sign-in from the last ten minutes, and "Sign in again" gets one.
+ * then asks for a sign-in from the last ten minutes, and "Sign in again" gets one. Turning it off and
+ * signing out other devices sit below (ADR-099 §5).
  */
 export function SecurityScreen() {
   const t = useT();
@@ -61,6 +63,7 @@ export function SecurityScreen() {
   const [code, setCode] = useState("");
   const [copied, setCopied] = useState(false);
   const [done, setDone] = useState(false);
+  const [turnedOff, setTurnedOff] = useState(false);
 
   const enrolment = start.data;
   const stale = codeOf(start.error) === "recent_sign_in_required";
@@ -119,9 +122,18 @@ export function SecurityScreen() {
             <ShieldCheck className="size-icon-lg" weight="fill" aria-hidden="true" />
             {t("security.openBackOffice")}
           </a>
+          <TurnOffTwoStep
+            onSignInAgain={signInAgain}
+            onDone={() => {
+              setDone(false);
+              start.reset();
+              setTurnedOff(true);
+            }}
+          />
         </div>
       ) : !enrolment ? (
         <form className="flex flex-col gap-6" onSubmit={begin} noValidate>
+          {turnedOff ? <Banner tone="success" title={t("securityExtras.offDone")} /> : null}
           <p className="text-body text-secondary">{t("security.offBody")}</p>
           {stale ? (
             <Banner tone="warning" title={start.error instanceof ApiError ? start.error.problem.title : ""}>
@@ -211,6 +223,7 @@ export function SecurityScreen() {
           </section>
         </form>
       )}
+      {status.isSuccess ? <SignOutOtherDevices /> : null}
     </AuthLayout>
   );
 }

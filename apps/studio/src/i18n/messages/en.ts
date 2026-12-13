@@ -1,6 +1,7 @@
 import { agentSettingsEn } from "./agent-settings";
 import { conversationsEn } from "./conversations";
 import { versionsEn } from "./versions";
+import { workspaceExtrasEn } from "./workspace-extras";
 
 /**
  * English is the source catalogue (ADR-066 WP3): its keys define `MessageKey`, and every other
@@ -222,6 +223,7 @@ export const en = {
   ...versionsEn,
   ...conversationsEn,
   ...agentSettingsEn,
+  ...workspaceExtrasEn,
 } as const;
 
 /** Every key the application may ask for. */

@@ -49,6 +49,8 @@ const Gallery = lazyRouteComponent(() => import("./routes/Gallery"), "Gallery");
 const KnowledgeScreen = lazyRouteComponent(() => import("./routes/knowledge/KnowledgeScreen"), "KnowledgeScreen");
 const ModelsSettings = lazyRouteComponent(() => import("./routes/settings/models/ModelsSettings"), "ModelsSettings");
 const TablesScreen = lazyRouteComponent(() => import("./routes/tables/TablesScreen"), "TablesScreen");
+const AuditLog = lazyRouteComponent(() => import("./routes/workspace/AuditLog"), "AuditLog");
+const UsageScreen = lazyRouteComponent(() => import("./routes/workspace/UsageScreen"), "UsageScreen");
 const ApiKeys = lazyRouteComponent(() => import("./routes/workspace/ApiKeys"), "ApiKeys");
 const General = lazyRouteComponent(() => import("./routes/workspace/General"), "General");
 const Members = lazyRouteComponent(() => import("./routes/workspace/Members"), "Members");
@@ -74,6 +76,8 @@ export function preloadScreens(): void {
     ModelsSettings,
     TablesScreen,
     ApiKeys,
+    AuditLog,
+    UsageScreen,
     General,
     Members,
   ])
@@ -409,6 +413,26 @@ const apiKeysRoute = createRoute({
   },
 });
 
+/** Settings → Audit log (ADR-099 §5). */
+const auditRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: "/settings/audit",
+  component: function AuditRoute() {
+    const { workspaceId } = workspaceRoute.useParams();
+    return <RequireSession>{() => <AuditLog workspaceId={workspaceId} />}</RequireSession>;
+  },
+});
+
+/** Usage across the workspace's agents (ADR-099 §6). */
+const usageRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: "/usage",
+  component: function UsageRoute() {
+    const { workspaceId } = workspaceRoute.useParams();
+    return <RequireSession>{() => <UsageScreen workspaceId={workspaceId} />}</RequireSession>;
+  },
+});
+
 /** Settings → Models (task 6.2): provider keys and the default models. */
 const modelsRoute = createRoute({
   getParentRoute: () => workspaceRoute,
@@ -473,6 +497,8 @@ export const router = createRouter({
       membersRoute,
       apiKeysRoute,
       modelsRoute,
+      auditRoute,
+      usageRoute,
     ]),
     galleryRoute,
     errorPreviewRoute,
