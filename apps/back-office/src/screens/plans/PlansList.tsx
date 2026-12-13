@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { type PlanFamily, PlanKey } from "@wakeel/contracts";
+import { type PlanFamily, PlanKey } from "@wakeel/contracts/browser";
 import { Badge, Button, Dialog, Field, Input, Table, Td, THead, Th, Tr } from "@wakeel/ui";
 import { Plus } from "lucide-react";
 import { useState } from "react";

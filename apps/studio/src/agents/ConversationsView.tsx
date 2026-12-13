@@ -1,5 +1,5 @@
 import { MagnifyingGlass, WarningCircle } from "@phosphor-icons/react";
-import type { ConversationHistoryItem, ConversationStatus } from "@wakeel/contracts";
+import type { ConversationHistoryItem, ConversationStatus } from "@wakeel/contracts/browser";
 import {
   Badge,
   Button,

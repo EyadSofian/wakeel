@@ -11,12 +11,6 @@ import {
 import { Suspense } from "react";
 import { z } from "zod";
 import { useSession, useWorkspaces } from "./api/queries";
-import { SecurityScreen } from "./routes/account/SecurityScreen";
-import { AcceptInvite } from "./routes/auth/AcceptInvite";
-import { NewWorkspace } from "./routes/auth/NewWorkspace";
-import { ForgotPassword, ResetPassword } from "./routes/auth/PasswordRecovery";
-import { SignIn, SignUp } from "./routes/auth/SignIn";
-import { VerifyEmail } from "./routes/auth/VerifyEmail";
 import type { ConnectionTab } from "./routes/connections/ConnectionDetail";
 import { AppShell } from "./shell/AppShell";
 import { RequireSession } from "./shell/RequireSession";
@@ -24,13 +18,18 @@ import { ErrorState, NotFoundState } from "./shell/States";
 import { WorkspaceFrame } from "./shell/WorkspaceFrame";
 
 /*
- * Everything behind sign-in loads on demand (ADR-066). The authentication routes are the only
- * screens an anonymous visitor can reach, and they were paying to download the canvas, the
- * editors, the trace viewer and every workspace screen before showing a password box.
- *
- * The auth screens themselves stay eagerly imported: they are the entry point, and a lazy chunk
- * there would only add a round trip to the thing the visitor is waiting for.
+ * Every screen loads with its route. ADR-066 split off everything behind sign-in; ADR-102 §2 splits
+ * the authentication screens too. They used to stay in the entry, which saved an anonymous visitor
+ * one round trip and charged every signed-in reload for six screens and a select menu it never
+ * shows. The first screen of every visit now costs the entry plus one route chunk.
  */
+const SignIn = lazyRouteComponent(() => import("./routes/auth/SignIn"), "SignIn");
+const SignUp = lazyRouteComponent(() => import("./routes/auth/SignIn"), "SignUp");
+const ForgotPassword = lazyRouteComponent(() => import("./routes/auth/PasswordRecovery"), "ForgotPassword");
+const ResetPassword = lazyRouteComponent(() => import("./routes/auth/PasswordRecovery"), "ResetPassword");
+const VerifyEmail = lazyRouteComponent(() => import("./routes/auth/VerifyEmail"), "VerifyEmail");
+const NewWorkspace = lazyRouteComponent(() => import("./routes/auth/NewWorkspace"), "NewWorkspace");
+const AcceptInvite = lazyRouteComponent(() => import("./routes/auth/AcceptInvite"), "AcceptInvite");
 const AgentLayout = lazyRouteComponent(() => import("./agents/AgentLayout"), "AgentLayout");
 const AgentsHome = lazyRouteComponent(() => import("./agents/AgentsHome"), "AgentsHome");
 const BuildScreen = lazyRouteComponent(() => import("./agents/BuildScreen"), "BuildScreen");
@@ -54,6 +53,8 @@ const UsageScreen = lazyRouteComponent(() => import("./routes/workspace/UsageScr
 const ApiKeys = lazyRouteComponent(() => import("./routes/workspace/ApiKeys"), "ApiKeys");
 const General = lazyRouteComponent(() => import("./routes/workspace/General"), "General");
 const Members = lazyRouteComponent(() => import("./routes/workspace/Members"), "Members");
+// Its QR encoder is needed only while enrolling two-step verification (ADR-102 §2).
+const SecurityScreen = lazyRouteComponent(() => import("./routes/account/SecurityScreen"), "SecurityScreen");
 
 /**
  * Every workspace screen's code, fetched in the browser's idle time once the frame is up (ADR-092),

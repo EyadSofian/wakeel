@@ -1,4 +1,4 @@
-import { AgentSpec } from "@wakeel/contracts";
+import { AgentSpec } from "@wakeel/contracts/browser";
 import { describe, expect, test } from "vitest";
 import { ApiError } from "../api/client";
 import { createAgentStore } from "./store";

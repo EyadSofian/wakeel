@@ -1,4 +1,4 @@
-import { newId } from "@wakeel/contracts";
+import { newId } from "@wakeel/contracts/browser";
 import { describe, expect, test } from "vitest";
 import { exportFileName, readAgentFile } from "./settings-model";
 

@@ -1,5 +1,5 @@
-import type { BotManifest, Card, Edge, Node, Workflow } from "@wakeel/contracts";
-import { DEFAULT_MODELS, SCHEMA_VERSION } from "@wakeel/contracts";
+import type { BotManifest, Card, Edge, Node, Workflow } from "@wakeel/contracts/browser";
+import { DEFAULT_MODELS, SCHEMA_VERSION } from "@wakeel/contracts/browser";
 
 /**
  * Canvas drafts for the screenshot review and the performance test (task 2.4, design system §5.1

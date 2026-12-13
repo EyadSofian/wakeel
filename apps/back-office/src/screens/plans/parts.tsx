@@ -1,4 +1,4 @@
-import type { AdminPlan, PlanPrices } from "@wakeel/contracts";
+import type { AdminPlan, PlanPrices } from "@wakeel/contracts/browser";
 import { Badge, Card } from "@wakeel/ui";
 import { Eye } from "lucide-react";
 import type { ReactNode } from "react";

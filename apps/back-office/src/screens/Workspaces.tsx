@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import type { PlatformWorkspace } from "@wakeel/contracts";
+import type { PlatformWorkspace } from "@wakeel/contracts/browser";
 import { Button, HeaderSearch, Table, Td, THead, Th, Tr } from "@wakeel/ui";
 import { Search } from "lucide-react";
 import { useState } from "react";

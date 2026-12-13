@@ -1,4 +1,4 @@
-import type { BridgeEvent, TypingActivity } from "@wakeel/contracts";
+import type { BridgeEvent, TypingActivity } from "@wakeel/contracts/browser";
 import {
   applyEvent,
   emptyTranscript,

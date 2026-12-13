@@ -1,6 +1,6 @@
 # ADR-103: Back Office integrity: atomic audit, keyed address hashes, a role ceiling and step-up
 
-**Status:** proposed (2026-12-13).
+**Status:** accepted (2026-12-13). Eyad wrote "Approve both".
 **Owner input needed:** Eyad. Decisions 2 (key fallback) and 5 (step-up window and what counts as proof) are policy.
 **Builds on:** ADR-078 (Back Office, `admin_audit_log`, admin MFA), ADR-098 (plans, subscriptions, users), ADR-066 §D (two-factor).
 

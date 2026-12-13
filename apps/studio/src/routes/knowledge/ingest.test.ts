@@ -1,4 +1,4 @@
-import type { KnowledgeSourceSummary } from "@wakeel/contracts";
+import type { KnowledgeSourceSummary } from "@wakeel/contracts/browser";
 import { describe, expect, test } from "vitest";
 import { activity, createLimiter, pollEvery, sourcePhase, stageViews } from "./ingest";
 

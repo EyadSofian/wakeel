@@ -1,4 +1,4 @@
-import { BridgeEvent, Problem } from "@wakeel/contracts";
+import { BridgeEvent, Problem } from "@wakeel/contracts/browser";
 import { SseParser } from "@wakeel/ui";
 import { ApiError, csrfHeaders, networkProblem } from "../api/client";
 

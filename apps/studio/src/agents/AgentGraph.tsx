@@ -1,5 +1,5 @@
 import { DotsThree, type Icon, PencilSimple, Play, ShieldCheck, Trash } from "@phosphor-icons/react";
-import type { AgentSpec } from "@wakeel/contracts";
+import type { AgentSpec } from "@wakeel/contracts/browser";
 import { CATEGORY_CLASSES, stagger } from "@wakeel/ui";
 import {
   Background,

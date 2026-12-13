@@ -1,6 +1,6 @@
 import { Outlet, useParams } from "@tanstack/react-router";
-import { DashboardFrame, DashboardPage, FrameUtilitiesProvider, Skeleton } from "@wakeel/ui";
-import { createContext, Suspense, useContext, useEffect, useSyncExternalStore } from "react";
+import { DashboardFrame, DashboardPage, FrameUtilitiesProvider, Skeleton, useIdleCallback } from "@wakeel/ui";
+import { createContext, Suspense, useContext, useSyncExternalStore } from "react";
 import { RequireSession } from "./RequireSession";
 import { Sidebar } from "./Sidebar";
 import { StudioUtilities } from "./Utilities";
@@ -58,13 +58,7 @@ function PageSkeleton() {
 export function WorkspaceFrame({ workspaceId, preload }: { workspaceId: string; preload?: () => void }) {
   const params = useParams({ strict: false }) as { botId?: string };
   const hidden = useNavHidden();
-  useEffect(() => {
-    if (!preload) return;
-    const idle = window.requestIdleCallback ?? ((fn: () => void) => window.setTimeout(fn, 1));
-    const cancel = window.cancelIdleCallback ?? window.clearTimeout;
-    const id = idle(() => preload());
-    return () => cancel(id);
-  }, [preload]);
+  useIdleCallback(preload);
   return (
     <RequireSession>
       {() => (
