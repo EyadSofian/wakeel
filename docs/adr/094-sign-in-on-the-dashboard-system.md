@@ -1,6 +1,6 @@
 # ADR-094: Sign-in and sign-up on the dashboard system
 
-**Status:** proposed (2026-12-13). Waits for Eyad's written OK.
+**Status:** accepted (Eyad, 2026-12-13: "Approve ADR-094").
 **Owner input:**
 - On 2026-12-13 Eyad asked for sign-in and sign-up to be redesigned in Wakeelk's design system, and sent three inspirations: a split layout with a brand panel, a photo with floating proof badges, value bullets, an onboarding steps strip, and one clean form card.
 - On the first version (with photos), he said: "the photos are bad, remove them and put an effect or animation there".
