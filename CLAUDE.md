@@ -22,6 +22,7 @@ Before each task: read the task row, the architecture sections it cites and the 
 1. **One task, one branch, one PR.** Branch `p<phase>-<task>-<slug>` (for example `p4-2-engine-core`). Do tasks in plan order.
 2. **Tests first for logic.** For engine, autonomy, retrieval, auth and bridge code, write the failing test, then the code.
 3. **Run `pnpm check` before you say you are done.** Paste the result summary in the PR.
+   Every page, module and flow must also pass the seven quality gates in `docs/quality-gates.md`, each honestly at 9/10 or more with evidence; below that it is not done.
 4. **Verify what you built.** For API work, call it. For Studio work, run it and do the screenshot review. "It compiles" is not verification.
 5. **Report faithfully.** If something is not done, not tested or not working, say so in the PR description. Never mark a task done with a skipped test.
 6. **Stop at 🔒.** Tasks marked HUMAN REVIEW REQUIRED end at an open PR. Do not merge, and do not start work that depends on it until Eyad approves in writing.
