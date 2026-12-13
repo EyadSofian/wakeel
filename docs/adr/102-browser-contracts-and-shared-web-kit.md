@@ -7,7 +7,8 @@
 - `packages/contracts` gains a second public entry, `@wakeel/contracts/browser`, and declares itself free of import side effects.
 - A new package, `packages/web` (`@wakeel/web`), joins the repository layout in `CLAUDE.md` §4: the browser runtime both web apps share (API client, query defaults, locale core).
 - `packages/ui` gains presentational pieces both apps rebuilt on their own (screen states, the top bar's controls, the rail's folded state).
-- `pnpm check` gains a bundle-size budget.
+- `pnpm check` gains a bundle-size budget (`pnpm bundle:budget`), listed in `CLAUDE.md` §5.
+- ADR-066's choice to keep the authentication screens in the Studio's entry is reversed (§2).
 
 **Keeps:**
 - `@wakeel/contracts` (the root entry) is unchanged for the api, worker, engine and tests. No schema, error code or field changes.
@@ -64,19 +65,27 @@ Three causes:
   - the static import graph from `browser.ts` reaches neither `acorn` nor any `node:` module.
 - Biome `noRestrictedImports` refuses the root `@wakeel/contracts` in `apps/studio/src`, `apps/back-office/src`, `apps/demo/src/client` and `packages/ui/src` outside test files, with the message naming `@wakeel/contracts/browser`.
 
-### 2. Route-level splitting and a budget
+### 2. Route-level splitting, animation on demand, and a budget
 
-- The Back Office lazy-loads every screen (TanStack Router `lazyRouteComponent`), so `motion` and each screen's code load with the screen that uses them.
-- The Studio lazy-loads its QR encoder on the security screen and its agency screen from the sidebar; no module is both statically and dynamically imported (the build warning becomes an error in the budget check).
-- `tools/bundle-budget.ts` builds both apps and fails `pnpm check` when a budget is exceeded:
+- **Back Office routes.** Every screen is a `lazyRouteComponent`; once the administrator is known, the shell fetches the rest in idle time (`useIdleCallback`, shared with the Studio's frame), so moving between modules never waits. `useMe` moves to `api/session.ts`: the shell needs only it, and importing it from `queries.ts` brought every screen's response schemas, and zod, onto the first screen.
+- **Studio routes.** The authentication screens and the security screen become lazy routes too. ADR-066 kept the authentication screens in the entry to save an anonymous visitor one round trip; that charged every signed-in reload for six screens, the channel marks and a Radix select it never shows. The first screen of every visit now costs the entry plus one route chunk, which signed-in visitors already paid. The QR encoder loads with the security screen. `useAgencies` moves to `api/queries.ts`, so the sidebar no longer imports the agency screen (the `INEFFECTIVE_DYNAMIC_IMPORT` warning is gone, and the budget check fails if one comes back).
+- **Animation on demand.** Animated elements are `m` components inside a `MotionScope` (`@wakeel/ui`), a strict `LazyMotion` whose features (`domMax`, 33 KB gzip) are fetched once, the first time something that animates mounts. A scope at each app's root was measured and rejected: `LazyMotion` alone costs 11 KB on the first screen, so the scope sits in the components that animate (Dialog, Sheet, the transcript, the knowledge lists). Biome refuses importing `motion` itself from `motion/react` in app code.
+- **The budget.** `tools/bundle-budget.ts` (`pnpm bundle:budget`, run by `pnpm check`) builds both apps, reads Vite's manifest and fails when a budget is exceeded or a module is both statically and dynamically imported. It prints a per-chunk table for before/after notes.
 
-| Budget (gzip) | Studio | Back Office |
-|---|---|---|
-| First-load JS: the entry chunk plus every chunk it imports statically | ≤ 150 KB | ≤ 150 KB |
-| Largest lazy chunk | ≤ 80 KB | ≤ 80 KB |
-| CSS | ≤ 50 KB | ≤ 40 KB |
+| Budget (gzip) | Studio | Back Office | Measured when set |
+|---|---|---|---|
+| First-load JS: the entry chunk plus every chunk it imports statically | ≤ 190 KB | ≤ 135 KB | 181.7 KB, 124.5 KB |
+| Largest lazy chunk | ≤ 80 KB | ≤ 80 KB | 67.0 KB (`test-chat`: the canvas), 33.3 KB |
+| CSS | ≤ 50 KB | ≤ 40 KB | 42.5 KB, 31.7 KB |
 
-  It prints a per-chunk table, so a review can paste before and after numbers. Raising a budget is a design change and needs this ADR amended.
+The budgets sit a few percent above the measurement so growth is noticed while it is small. Raising one is a design change and amends this ADR.
+
+**The Studio is above the 150 KB goal, and why.** Its first screen (the agents home, or sign-in) needs React DOM (62 KB), zod (25 KB: the router's search validation and the session queries parse with the contracts), TanStack Router (24 KB) and Query (10 KB): 124 KB before any Wakeelk code. On top: phosphor icons 16 KB (each icon ships all six weights), the two message catalogues 12 KB, the contracts error catalogue 5 KB, the shell and sidebar about 15 KB. What brings it down, in order:
+1. one icon library: lucide icons cost about 0.5 KB each; the parallel Studio-polish task is unifying the icons (about −14 KB);
+2. the shared screen states use the message catalogue instead of the contracts error catalogue (p33-1-3, about −5 KB);
+3. lowering the budget to the new measurement each time.
+
+Getting under 150 KB beyond that means taking zod or the router off the first screen, which is an architecture change this ADR does not propose.
 
 ### 3. One web kit
 
@@ -104,5 +113,7 @@ Each app keeps its message catalogue, its routes and its queries. The two apps k
 - A screen added to either app loads with its route; the budget check fails the build when someone imports something heavy on the first screen.
 - Fixing the API client, the retry rule or the locale rules happens once.
 - `pnpm check` builds both apps (about two seconds each on an M-series laptop), which it did not before.
+- An `m` element shows its initial state for the few milliseconds before motion's features first arrive on a page; after that, animation is as before.
+- Anonymous visitors to the sign-in page wait one more round trip for the auth chunk; signed-in reloads download 47 KB gzip less.
 - A new contracts module must be added to both entries; the export-parity test says so when it is not.
-- Not addressed here: the Studio's phosphor icons (each icon ships all six weights, 97 KB raw on the first screen). A parallel task is unifying the icon libraries; the budget will hold whatever it chooses to account.
+- Not addressed here: the Studio's phosphor icons (each icon ships all six weights, 16 KB gzip on the first screen). A parallel task is unifying the icon libraries; the budget then comes down to the new measurement.

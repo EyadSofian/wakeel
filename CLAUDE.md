@@ -66,6 +66,7 @@ pnpm ui:contrast        # token contrast check
 pnpm evals:autonomy     # protocol adherence suite (needs model keys)
 pnpm evals:retrieval    # retrieval golden sets (needs model keys)
 pnpm licences           # third-party licence check
+pnpm bundle:budget      # build Studio and Back Office, fail if a bundle budget is exceeded (ADR-102)
 ```
 
 If a command in this list does not exist yet, creating it is part of Phase 0.

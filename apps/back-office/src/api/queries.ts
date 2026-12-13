@@ -12,7 +12,9 @@ import {
   SubscriptionList,
   type SubscriptionListQuery,
 } from "@wakeel/contracts/browser";
-import { api, rememberCsrf } from "./client";
+import { api } from "./client";
+
+export { type AdminMe, type AdminViewer, useMe } from "./session";
 
 /**
  * Every call the Back Office makes, typed, in one place.
@@ -21,17 +23,6 @@ import { api, rememberCsrf } from "./client";
  * the api's responses are built from repository rows and this is the contract the screens read; a
  * mismatch should be a type error here, not a blank cell.
  */
-
-export interface AdminMe {
-  userId: string;
-  roleKey: string | null;
-  roleName: string | null;
-  permissions: AdminPermission[];
-  allPermissions: readonly AdminPermission[];
-}
-
-/** The administrator, with the name and address from their session for the greeting and the column. */
-export type AdminViewer = AdminMe & { user: { name: string; email: string } | null };
 
 export interface Overview {
   users: number;
@@ -150,26 +141,6 @@ const qs = (params: Record<string, string | number | boolean | undefined>): stri
   const s = search.toString();
   return s === "" ? "" : `?${s}`;
 };
-
-/**
- * The signed-in administrator, and what their role allows.
- *
- * `retry: false` because the interesting answers here are 401 and 403, and retrying either only
- * delays the screen that explains it. The session's CSRF token is captured on the way past so
- * mutations can send it.
- */
-export function useMe() {
-  return useQuery({
-    queryKey: ["me"],
-    queryFn: async () => {
-      const session = await api.get<{ csrfToken?: string; user?: { name: string; email: string } }>("/v1/auth/session");
-      rememberCsrf(session.csrfToken);
-      const me = await api.get<AdminMe>("/v1/admin/me");
-      return { ...me, user: session.user ?? null } satisfies AdminViewer;
-    },
-    retry: false,
-  });
-}
 
 /** Per-day sign-ups and workspaces, and workspaces per plan (ADR-092 operator dashboard). */
 export interface OverviewActivity {

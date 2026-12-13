@@ -9,7 +9,8 @@ import type {
   WorkspaceRole,
   WorkspaceSummary,
 } from "@wakeel/contracts/browser";
-import { PublicPlansResponse, QuotaStatus } from "@wakeel/contracts/browser";
+import { AgencySummary, PublicPlansResponse, QuotaStatus } from "@wakeel/contracts/browser";
+import { z } from "zod";
 import { ApiError, api, setCsrfToken } from "./client";
 
 /** Query keys and hooks for the Phase 1 Studio API (tasks 1.2–1.6). */
@@ -26,6 +27,7 @@ export const keys = {
   invitations: (id: string) => ["workspace", id, "invitations"] as const,
   apiKeys: (id: string) => ["workspace", id, "api-keys"] as const,
   quota: (id: string) => ["quota", id] as const,
+  agencies: ["agencies"] as const,
 };
 
 /** The signed-in session, or `null` when signed out. */
@@ -356,5 +358,17 @@ export function useCreateBot(workspaceId: string) {
     mutationFn: (body: { name: string; slug: string }) =>
       api<BotResponse>("POST", `/v1/workspaces/${workspaceId}/bots`, body),
     onSuccess: () => qc.invalidateQueries({ queryKey: botKeys.list(workspaceId) }),
+  });
+}
+
+/**
+ * The agencies the person belongs to (ADR-085 phase 4). Here rather than beside the agency screen
+ * because the sidebar asks for it on every page, and importing it from the screen pulled the whole
+ * screen into the first load (ADR-102 §2).
+ */
+export function useAgencies() {
+  return useQuery({
+    queryKey: keys.agencies,
+    queryFn: async () => z.object({ data: z.array(AgencySummary) }).parse(await api("GET", "/v1/agencies")).data,
   });
 }
