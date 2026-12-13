@@ -49,8 +49,8 @@ import {
   Tr,
   WidgetGrid,
 } from "@wakeel/ui";
+import { ApiError } from "@wakeel/web/api";
 import { type CSSProperties, useMemo, useState, useSyncExternalStore } from "react";
-import { ApiError } from "../api/client";
 import { useMembers, usePublicPlans, useQuota, useSession, useWorkspace } from "../api/queries";
 import { AppShell } from "../shell/AppShell";
 import { Menu, MenuItem } from "../shell/Menu";

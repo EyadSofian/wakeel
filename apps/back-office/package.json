@@ -17,6 +17,7 @@
     "@wakeel/config": "workspace:*",
     "@wakeel/contracts": "workspace:*",
     "@wakeel/ui": "workspace:*",
+    "@wakeel/web": "workspace:*",
     "lucide-react": "1.72.0",
     "motion": "14.13.0",
     "react": "19.3.1",

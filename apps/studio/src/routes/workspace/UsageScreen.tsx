@@ -16,8 +16,8 @@ import {
   Tr,
   WidgetGrid,
 } from "@wakeel/ui";
+import { api } from "@wakeel/web/api";
 import { useMemo, useState } from "react";
-import { api } from "../../api/client";
 import { useBots, useWorkspace } from "../../api/queries";
 import { type MessageKey, useLocale, useT } from "../../i18n";
 import { AppShell } from "../../shell/AppShell";

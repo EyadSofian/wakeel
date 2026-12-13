@@ -1,9 +1,9 @@
 import { CheckCircle, Copy, ShieldCheck } from "@phosphor-icons/react";
 import { useNavigate } from "@tanstack/react-router";
 import { Banner, Button, Field, Input, Skeleton } from "@wakeel/ui";
+import { ApiError } from "@wakeel/web/api";
 import { type FormEvent, useMemo, useState } from "react";
 import { encode } from "uqr";
-import { ApiError } from "../../api/client";
 import { useConfirmTwoFactor, useSignOut, useStartTwoFactor, useTwoFactorStatus } from "../../api/queries";
 import { useT } from "../../i18n";
 import { ProblemBanner } from "../../shell/ProblemBanner";

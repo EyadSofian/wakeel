@@ -89,23 +89,32 @@ Getting under 150 KB beyond that means taking zod or the router off the first sc
 
 ### 3. One web kit
 
-`packages/web` (`@wakeel/web`), browser-only, depends on `@wakeel/contracts/browser`; React and TanStack Query are peers:
+`packages/web` (`@wakeel/web`), browser-only, `sideEffects: false`; depends on `@wakeel/contracts/browser` and `@wakeel/ui`; React and TanStack Query are peers:
 
-| Module | What moves into it | Replaces |
+| Entry | What moves into it | Replaces |
 |---|---|---|
-| `@wakeel/web/api` | `ApiError` over the contracts `Problem`, `api(method, path, body?, options?)` with the CSRF header and `If-Match`, `networkProblem`, `fieldErrors`, `isCode` | `apps/studio/src/api/client.ts`, `apps/back-office/src/api/client.ts` and the Back Office's own `Problem` |
-| `@wakeel/web/query` | `createQueryClient()`: a problem from the api below 500 is an answer and is not retried | the two `QueryClient` blocks in `main.tsx` |
-| `@wakeel/web/i18n` | locale identity and persistence (`LOCALES`, `detectLocale`, `persistLocale`, `applyLocaleToDocument`, …) and `createI18n(catalogues)` returning the provider and hooks typed by each app's message keys | both `i18n/locales.ts` and `i18n/provider.tsx` |
+| `@wakeel/web/api` | `ApiError` over the contracts `Problem` type, `api(method, path, body?, headers?)` with the CSRF header, `ifMatch(rev)`, `problemFrom(status, body)`, `networkProblem`, `isUnreachable`, `isCode`, `fieldErrors`, `csrfHeaders` | `apps/studio/src/api/client.ts`, `apps/back-office/src/api/client.ts` and the Back Office's own `Problem` interface |
+| `@wakeel/web/query` | `createQueryClient()` and `shouldRetry`: a problem from the api below 500 is an answer and is not retried | the two `QueryClient` blocks in `main.tsx` |
+| `@wakeel/web/i18n` | locale identity and persistence (`LOCALES`, `detectLocale`, `persistLocale`, `applyLocaleToDocument`, …), `interpolate`, and `createI18n(catalogues, { format? })` returning the provider and hooks typed by each app's message keys | both `i18n/locales.ts` and `i18n/provider.tsx` |
+| `@wakeel/web/i18n-check` | `catalogueIssues(en, ar)`: missing or extra keys, empty messages, placeholders that differ, copy left in English, exclamation marks | the two apps' hand-written catalogue tests |
+| `@wakeel/web/app-utilities` | `AppUtilities`: theme, language and the person's menu, taking each app's words, icons and menu entries | the Back Office's `Utilities` and the body of the Studio's `StudioUtilities` |
+
+`AppUtilities` is here rather than in `packages/ui` because it binds the locale list to the ui controls; `packages/ui` stays free of app state.
+
+**Problem documents are read field by field, not with the zod schema.** Both shells call the client on their first screen; parsing failures with `Problem.safeParse` put zod (25 KB gzip) back on the Back Office's first screen, which §2 had just taken it off. The api writes problem documents from that schema; what the client guards against is something else answering (a proxy's HTML, a gateway's JSON), and for that it keeps the HTTP status and shows a generic sentence. The Studio's streamed test chat uses the same `problemFrom`.
+
+`createI18n`'s `format` option runs on a message before its placeholders are filled: the slot for the Studio's plural blocks, which the parallel Studio-polish task adds.
 
 Presentational pieces go to `packages/ui` and take their words as props:
 
 | Piece | Replaces |
 |---|---|
-| `LoadingCard`, `ProblemCard`, `EmptyCard` | the Back Office's `shell/States.tsx` card states, for the Studio's screens too |
-| `AppUtilities` (theme, language, person's menu) | the Back Office's `Utilities` and the Studio's `StudioUtilities` composition |
-| `useRail(storageKey, { autoFold })` | the Back Office's `useRailCollapsed`; the Studio keeps only its workbench rule |
+| `LoadingCard`, `ProblemCard`, `EmptyCard` | the card markup in the Back Office's `shell/States.tsx`, which keeps only the binding to its catalogue; available to the Studio's screens |
+| `createRail(storageKey)` returning `useRail(autoFold?)`, with `railCollapsed`, `toggleRail`, `crossAutoFold` | the Studio's `rail-state.ts` store and the Back Office's `useRailCollapsed`; the Studio keeps only `isWorkbench` |
 
 Each app keeps its message catalogue, its routes and its queries. The two apps keep separate storage keys for the rail, as today; the locale key stays shared (`wakeel-studio-locale`) so a choice carries between them.
+
+The Studio's router-level `NotFoundState` and `ErrorState` (whole-page states with a way out) stay in the Studio: they are a different pattern from the in-page cards, and the Back Office has no equivalent.
 
 ## Consequences
 

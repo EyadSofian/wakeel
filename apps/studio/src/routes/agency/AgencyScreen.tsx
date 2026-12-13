@@ -27,9 +27,9 @@ import {
   tabClasses,
   WidgetGrid,
 } from "@wakeel/ui";
+import { api } from "@wakeel/web/api";
 import { useState } from "react";
 import { z } from "zod";
-import { api } from "../../api/client";
 import { keys, useAgencies, useQuota } from "../../api/queries";
 import { AppShell } from "../../shell/AppShell";
 import { Page, PageHeader } from "../../shell/PageHeader";

@@ -1,76 +1,37 @@
-import { Card, DashboardHeader, EmptyState, Skeleton } from "@wakeel/ui";
+import { DashboardHeader, EmptyCard, LoadingCard, ProblemCard } from "@wakeel/ui";
+import { ApiError } from "@wakeel/web/api";
 import type { ReactNode } from "react";
-import { ApiError } from "../api/client";
 import { useT } from "../i18n";
 
 /**
- * The four states every screen has (design system: no screen ships without them), on the shared
- * dashboard cards (ADR-092).
- *
- * They live together because the alternative is each screen inventing its own, which is how a
- * product ends up with four spellings of "that did not load".
+ * The four states every screen has (design system: no screen ships without them), bound to the
+ * Back Office's words. The cards themselves are shared with the Studio (`@wakeel/ui`, ADR-102 §3).
  */
 
 export function Loading() {
   const t = useT();
-  // `aria-busy` with polite live text, so a screen reader is told once rather than on every row.
-  return (
-    <div role="status" aria-busy="true">
-      <span className="sr-only">{t("state.loading")}</span>
-      <Card>
-        <div className="flex flex-col gap-5" aria-hidden="true">
-          <Skeleton className="h-6 w-11" />
-          <Skeleton className="h-4 w-full" />
-          <Skeleton className="h-4 w-full" />
-          <Skeleton className="h-4 w-full" />
-        </div>
-      </Card>
-    </div>
-  );
+  return <LoadingCard label={t("state.loading")} />;
 }
 
 /**
- * An error, as the api described it.
- *
- * The api's own `title` and `fix` are shown rather than a local paraphrase: they are written to be
- * read (CLAUDE.md §6), and inventing a second wording here would mean two places to keep true.
+ * An error, as the api described it: its own title and fix, rather than a local paraphrase. A
+ * failure that never reached the api, or brought no problem document, gets the catalogue's title.
  */
 export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   const t = useT();
-  const problem = error instanceof ApiError ? error.problem : undefined;
+  const problem = error instanceof ApiError && error.problem.status > 0 ? error.problem : undefined;
   return (
-    <div role="alert">
-      <Card>
-        <p className="text-title font-semibold" dir="auto">
-          {problem?.title ?? t("state.errorTitle")}
-        </p>
-        {problem?.fix === undefined ? null : (
-          <p className="text-body text-secondary" dir="auto">
-            {problem.fix}
-          </p>
-        )}
-        {problem?.requestId === undefined ? null : (
-          <p className="text-micro text-tertiary tabular-nums">{problem.requestId}</p>
-        )}
-        {onRetry === undefined ? null : (
-          <div>
-            <button type="button" className="wk-tool-button" onClick={onRetry}>
-              {t("state.retry")}
-            </button>
-          </div>
-        )}
-      </Card>
-    </div>
+    <ProblemCard
+      title={problem?.title ?? t("state.errorTitle")}
+      {...(problem === undefined ? {} : { fix: problem.fix, requestId: problem.requestId })}
+      {...(onRetry === undefined ? {} : { retry: { label: t("state.retry"), onRetry } })}
+    />
   );
 }
 
 export function Empty({ children }: { children?: string }) {
   const t = useT();
-  return (
-    <Card>
-      <EmptyState title={children ?? t("state.empty")} />
-    </Card>
-  );
+  return <EmptyCard title={children ?? t("state.empty")} />;
 }
 
 /** The page header: a title and a one-line explanation, with the screen's own actions. */

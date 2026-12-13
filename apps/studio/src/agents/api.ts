@@ -9,8 +9,8 @@ import {
   type FieldError,
   TurnId,
 } from "@wakeel/contracts/browser";
+import { api } from "@wakeel/web/api";
 import { z } from "zod";
-import { api } from "../api/client";
 
 /**
  * The agent routes of the API (ADR-079), as typed calls and query hooks. Specs are parsed with
