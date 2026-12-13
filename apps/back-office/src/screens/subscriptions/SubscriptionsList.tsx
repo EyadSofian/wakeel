@@ -1,10 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import type { SubscriptionRow, SubscriptionState } from "@wakeel/contracts";
-import { Button, Field, HeaderSearch, Select, Table, Td, THead, Th, Tr } from "@wakeel/ui";
+import { Field, HeaderSearch, Select, Table, Td, THead, Th, Tr, useDebounced } from "@wakeel/ui";
 import { Search } from "lucide-react";
 import { useState } from "react";
 import { usePlans, useSubscriptions } from "../../api/queries";
 import { useLocale, useT } from "../../i18n";
+import { useCursorPaging } from "../../lib/use-cursor-paging";
+import { Pager } from "../../shell/Pager";
 import { Empty, ErrorState, Loading, ScreenHeader } from "../../shell/States";
 import { usePlanName } from "../plans/parts";
 import { ALL_STATES, STATE, StateBadge, usePlanLabel } from "./parts";
@@ -20,19 +22,20 @@ export function SubscriptionsList() {
   const plans = usePlans();
   const nameOf = usePlanName();
   const planLabel = usePlanLabel();
-  const [search, setSearch] = useState("");
+  const [typed, setTyped] = useState("");
+  const search = useDebounced(typed.trim());
   const [state, setState] = useState<SubscriptionState | "">("");
   const [plan, setPlan] = useState("");
-  const [cursors, setCursors] = useState<string[]>([]);
+  // A new search or filter starts on the first page.
+  const paging = useCursorPaging(JSON.stringify([search, state, plan]));
 
   const list = useSubscriptions({
     ...(search === "" ? {} : { search }),
     ...(state === "" ? {} : { state }),
     ...(plan === "" ? {} : { plan }),
-    ...(cursors.length === 0 ? {} : { after: cursors.at(-1) }),
+    ...(paging.after === undefined ? {} : { after: paging.after }),
   });
   const rows = list.data?.rows ?? [];
-  const reset = () => setCursors([]);
   const date = (d: Date) => formatDate(d, { dateStyle: "medium" });
 
   const planCell = (r: SubscriptionRow) =>
@@ -56,11 +59,8 @@ export function SubscriptionsList() {
         action={
           <HeaderSearch
             label={t("state.search")}
-            value={search}
-            onChange={(v) => {
-              setSearch(v);
-              reset();
-            }}
+            value={typed}
+            onChange={setTyped}
             placeholder={t("state.searchWorkspaces")}
             icon={<Search />}
           />
@@ -78,7 +78,6 @@ export function SubscriptionsList() {
               value={state}
               onChange={(e) => {
                 setState(e.target.value as SubscriptionState | "");
-                reset();
               }}
             >
               <option value="">{t("subs.allStates")}</option>
@@ -97,7 +96,6 @@ export function SubscriptionsList() {
               value={plan}
               onChange={(e) => {
                 setPlan(e.target.value);
-                reset();
               }}
             >
               <option value="">{t("subs.allPlans")}</option>
@@ -160,28 +158,16 @@ export function SubscriptionsList() {
               ))}
             </tbody>
           </Table>
-          <div className="flex items-center gap-3">
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={cursors.length === 0}
-              onClick={() => setCursors((c) => c.slice(0, -1))}
-            >
-              {t("state.previous")}
-            </Button>
-            <span className="text-micro text-secondary">{t("state.page", { page: cursors.length + 1 })}</span>
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={list.data.hasMore !== true}
-              onClick={() => {
-                const last = rows.at(-1);
-                if (last !== undefined) setCursors((c) => [...c, last.workspaceId]);
-              }}
-            >
-              {t("state.next")}
-            </Button>
-          </div>
+          <Pager
+            page={paging.page}
+            hasPrevious={paging.hasPrevious}
+            hasNext={list.data.hasMore}
+            onPrevious={paging.previous}
+            onNext={() => {
+              const last = rows.at(-1);
+              if (last !== undefined) paging.next(last.workspaceId);
+            }}
+          />
         </>
       ) : null}
     </>

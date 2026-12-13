@@ -18,5 +18,6 @@ export * from "./dashboard";
 export * from "./editors";
 export * from "./motion";
 export * from "./password-strength";
+export * from "./use-debounced";
 export * from "./use-motion-tokens";
 export * from "./use-tilt";
