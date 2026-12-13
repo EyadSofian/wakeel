@@ -27,9 +27,9 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 
 <!-- BEGIN GENERATED: pnpm licences --write -->
 
-516 packages installed by `pnpm install` (runtime and development), not counting platform builds.
+515 packages installed by `pnpm install` (runtime and development), not counting platform builds.
 
-### MIT (363)
+### MIT (362)
 
 - @acemir/cssom 0.9.33
 - @babel/helper-string-parser 7.29.14 — https://babel.dev/docs/en/next/babel-helper-string-parser
