@@ -104,8 +104,7 @@ function StepUpDialog({ onDone }: { onDone: (ok: boolean) => void }) {
               inputMode="numeric"
               autoComplete="one-time-code"
               maxLength={6}
-              // The dialog exists to take this one value; Radix also moves focus into it.
-              // biome-ignore lint/a11y/noAutofocus: the dialog's only field, opened by the person's own action.
+              // The dialog exists to take this one value, and it opens on the person's own action.
               autoFocus
               className="tabular-nums"
               value={code}

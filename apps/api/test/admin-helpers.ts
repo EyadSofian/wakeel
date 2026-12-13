@@ -19,7 +19,7 @@ async function refreshed(stack: Stack, base: Browser, setCookie: unknown): Promi
   return asBrowser(stack.app, { ...base, cookie, csrf: session.json().csrfToken as string });
 }
 
-function withAuthenticator(stack: Stack, browser: Browser, secret: string): Admin {
+function withAuthenticator(browser: Browser, secret: string): Admin {
   return {
     ...browser,
     secret,
@@ -51,7 +51,7 @@ export async function adminWith(stack: Stack, roleKey: string, { stepUp = true }
   const browser = await refreshed(stack, person, confirmed.headers["set-cookie"]);
 
   await grantAdmin(stack.db.platform, { userId: browser.userId, roleKey, grantedBy: browser.userId });
-  const admin = withAuthenticator(stack, browser, secret);
+  const admin = withAuthenticator(browser, secret);
   if (stepUp) await admin.stepUp();
   return admin;
 }
@@ -73,7 +73,7 @@ export async function signInAgain(stack: Stack, admin: Admin): Promise<Admin> {
   });
   expect(verified.statusCode, verified.body).toBeLessThan(300);
   const browser = await refreshed(stack, { ...admin, cookie: "" }, verified.headers["set-cookie"]);
-  return withAuthenticator(stack, browser, admin.secret);
+  return withAuthenticator(browser, admin.secret);
 }
 
 /** A signed-up customer with a verified address and a workspace of their own. */
