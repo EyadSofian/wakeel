@@ -1,0 +1,21 @@
+import { catalogueIssues } from "@wakeel/web/i18n-check";
+import { describe, expect, test } from "vitest";
+import { ar } from "./ar";
+import { en } from "./en";
+
+/**
+ * The Studio's two catalogues stay in step (ADR-066 WP3). The locale rules themselves (detection,
+ * storage, interpolation) are tested with their code in @wakeel/web.
+ */
+describe("the Studio's catalogues", () => {
+  test("Arabic translates every English key, keeps its placeholders, adds nothing, and nothing shouts", () => {
+    // The brand lockup is the one deliberate bilingual exception (ADR-066); the capitals are names
+    // of protocols and file formats, not shouted labels.
+    expect(
+      catalogueIssues(en, ar, {
+        notArabic: ["brand.name", "brand.nameAr"],
+        capitals: ["API", "HTTP", "MCP", "URL", "CSV", "JSON", "OCR", "PDF", "HTML"],
+      }),
+    ).toEqual([]);
+  });
+});

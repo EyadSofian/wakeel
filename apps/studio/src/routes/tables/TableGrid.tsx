@@ -15,8 +15,8 @@ import {
   Th,
   Tr,
 } from "@wakeel/ui";
+import { ApiError, api, networkProblem } from "@wakeel/web/api";
 import { type FormEvent, type KeyboardEvent, useRef, useState } from "react";
-import { ApiError, api, networkProblem } from "../../api/client";
 import { type MessageKey, useLocale, useT } from "../../i18n";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 import { TableFilter } from "./TableFilter";

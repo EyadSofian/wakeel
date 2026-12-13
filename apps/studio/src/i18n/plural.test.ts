@@ -1,6 +1,6 @@
+import { interpolate } from "@wakeel/web/i18n";
 import { describe, expect, test } from "vitest";
 import { formatPlurals } from "./plural";
-import { interpolate } from "./provider";
 
 const EN = "{count, plural, one {# run} other {# runs}}";
 const AR =

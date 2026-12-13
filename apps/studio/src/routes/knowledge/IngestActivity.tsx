@@ -1,5 +1,5 @@
-import { CheckCircle, CircleNotch, WarningCircle } from "@phosphor-icons/react";
 import { MotionScope, useMotionTokens } from "@wakeel/ui";
+import { CircleAlert, CircleCheck, LoaderCircle } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { useLocale } from "../../i18n";
@@ -51,7 +51,7 @@ export function IngestActivity({ activity: a }: { activity: Activity | undefined
             >
               {!a.settled ? (
                 <>
-                  <CircleNotch className="wk-spin size-icon text-accent-text" weight="bold" aria-hidden="true" />
+                  <LoaderCircle className="wk-spin size-icon text-accent-text" aria-hidden="true" />
                   <span className="font-medium text-primary">
                     {t("knowledge.activity.reading", { count: a.working })}
                   </span>
@@ -63,7 +63,7 @@ export function IngestActivity({ activity: a }: { activity: Activity | undefined
                 </>
               ) : a.failed > 0 ? (
                 <>
-                  <WarningCircle className="size-icon text-warning" weight="fill" aria-hidden="true" />
+                  <CircleAlert className="size-icon text-warning" aria-hidden="true" />
                   <span className="font-medium text-primary">{t("knowledge.activity.ready")}</span>
                   <span className="tabular-nums text-secondary">
                     {t("knowledge.activity.partial", { ready: n(a.ready), failed: n(a.failed) })}
@@ -71,7 +71,7 @@ export function IngestActivity({ activity: a }: { activity: Activity | undefined
                 </>
               ) : (
                 <>
-                  <CheckCircle className="size-icon text-success" weight="fill" aria-hidden="true" />
+                  <CircleCheck className="size-icon text-success" aria-hidden="true" />
                   <span className="font-medium text-primary">{t("knowledge.activity.ready")}</span>
                   <span className="tabular-nums text-secondary">
                     {t("knowledge.activity.documents", { count: a.ready })}

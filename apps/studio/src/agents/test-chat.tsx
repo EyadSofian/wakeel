@@ -16,9 +16,9 @@ import {
   TurnFooter,
   userMessage,
 } from "@wakeel/ui";
+import { ApiError } from "@wakeel/web/api";
 import { ShieldCheck } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ApiError } from "../api/client";
 import { useLocale, useProblemText, useT } from "../i18n";
 import { agentPaths, fetchRun, openAgentEvents } from "./api";
 import { agentLook } from "./appearance";
@@ -345,7 +345,7 @@ export function BotLine({
         <span className={`wk-chat-avatar ${look.tile} invisible`} aria-hidden="true" />
       ) : (
         <span className={`wk-chat-avatar ${look.tile} ${answering ? "wk-processing wk-glow" : ""}`} aria-hidden="true">
-          <Glyph className="size-icon" weight="duotone" />
+          <Glyph className="size-icon" />
         </span>
       )}
       <div className="min-w-0 flex-1">{children}</div>

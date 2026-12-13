@@ -27,10 +27,8 @@ export const en = {
   "nav.trials": "Trials",
   "nav.plans": "Plans and pricing",
   "nav.subscriptions": "Subscriptions",
-  "nav.integrations": "Integrations",
   "nav.admins": "Admins and roles",
   "nav.audit": "Audit log",
-  "nav.settings": "Settings",
   "nav.groupPlatform": "Platform",
   "nav.groupBusiness": "Business",
   "nav.groupSystem": "System",
@@ -294,6 +292,18 @@ export const en = {
   "audit.permission": "By permission",
   "audit.target": "Target",
   "audit.workspace": "Workspace",
+  "audit.filters": "Filters",
+  "audit.filterActor": "Person",
+  "audit.filterAction": "Action",
+  "audit.filterWorkspace": "Workspace id",
+  "audit.workspaceInvalid": "A workspace id looks like ws_ followed by 26 characters",
+  "audit.filterFrom": "From",
+  "audit.filterTo": "To",
+  "audit.dateHelp": "Whole days, universal time",
+  "audit.allActors": "Everyone",
+  "audit.allActions": "Every action",
+  "audit.clear": "Clear filters",
+  "audit.noMatch": "No entries match these filters",
   "audit.appendOnly": "Append only. Nothing here can be edited or removed.",
 
   // Plans
@@ -411,15 +421,8 @@ export const en = {
   "plans.changeAfter": "After publishing",
 
   // Integrations
-  "integrations.title": "Integrations",
-  "integrations.notBuilt": "The integrations registry is not built yet",
-  "integrations.notBuiltBody": "The public site lists the supported integrations today. A platform registry follows.",
 
   // Settings
-  "settings.title": "Settings",
-  "settings.notBuilt": "Platform settings are not editable yet",
-  "settings.notBuiltBody":
-    "The platform_settings table exists and the trial duration already reads from configuration. The screen follows.",
 } as const;
 
 export type MessageKey = keyof typeof en;

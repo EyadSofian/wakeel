@@ -1,16 +1,7 @@
-import {
-  ArrowsOut,
-  ChatsCircle,
-  CloudCheck,
-  DotsThreeVertical,
-  PaperPlaneTilt,
-  Play,
-  PlugsConnected,
-  Trash,
-} from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Outlet, useNavigate } from "@tanstack/react-router";
 import { Banner, Button, Dialog, Field, Input, Skeleton, Textarea, WakeelkIcon } from "@wakeel/ui";
+import { CloudCheck, EllipsisVertical, Maximize2, MessagesSquare, Play, PlugZap, Send, Trash2 } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 import { useWorkspace } from "../api/queries";
 import { type LocaleContextValue, localiseProblem, useLocale, useT } from "../i18n";
@@ -159,14 +150,14 @@ export function AgentActions({
         {label.text}
       </span>
       <Button
-        icon={<Play className="size-icon" weight="fill" />}
+        icon={<Play className="size-icon" />}
         onClick={() => (onTest ? onTest() : go("/w/$workspaceId/b/$botId/test"))}
       >
         {t("build.actions.test")}
       </Button>
       <Button
         variant="primary"
-        icon={<PaperPlaneTilt className="wk-flip-rtl size-icon" weight="fill" />}
+        icon={<Send className="wk-flip-rtl size-icon" />}
         onClick={() => setPublishing(true)}
         disabled={save === "invalid"}
       >
@@ -176,12 +167,12 @@ export function AgentActions({
         label={t("build.actions.more")}
         align="end"
         triggerClassName="flex size-control items-center justify-center rounded-md text-secondary transition-colors hover:bg-subtle hover:text-primary"
-        trigger={<DotsThreeVertical className="size-icon-lg" weight="bold" aria-hidden="true" />}
+        trigger={<EllipsisVertical className="size-icon-lg" aria-hidden="true" />}
       >
         {(close) => (
           <>
             <MenuItem
-              icon={<ArrowsOut />}
+              icon={<Maximize2 />}
               onSelect={() => {
                 close();
                 go("/w/$workspaceId/b/$botId/test");
@@ -190,7 +181,7 @@ export function AgentActions({
               {t("build.actions.fullScreenTest")}
             </MenuItem>
             <MenuItem
-              icon={<ChatsCircle />}
+              icon={<MessagesSquare />}
               onSelect={() => {
                 close();
                 go("/w/$workspaceId/b/$botId/runs");
@@ -199,7 +190,7 @@ export function AgentActions({
               {t("build.actions.conversations")}
             </MenuItem>
             <MenuItem
-              icon={<PlugsConnected />}
+              icon={<PlugZap />}
               onSelect={() => {
                 close();
                 go("/w/$workspaceId/b/$botId/connections");
@@ -211,7 +202,7 @@ export function AgentActions({
               <>
                 <hr className="my-2 border-hairline" />
                 <MenuItem
-                  icon={<Trash />}
+                  icon={<Trash2 />}
                   tone="danger"
                   onSelect={() => {
                     close();

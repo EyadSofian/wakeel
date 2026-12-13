@@ -1,4 +1,3 @@
-import { DotsThree, type Icon, PencilSimple, Play, ShieldCheck, Trash } from "@phosphor-icons/react";
 import type { AgentSpec } from "@wakeel/contracts/browser";
 import { CATEGORY_CLASSES, stagger } from "@wakeel/ui";
 import {
@@ -12,6 +11,7 @@ import {
   ReactFlow,
   type Node as RFNode,
 } from "@xyflow/react";
+import { Ellipsis, type LucideIcon, Pencil, Play, ShieldCheck, Trash2 } from "lucide-react";
 import { type CSSProperties, memo, type ReactNode, useMemo, useRef } from "react";
 import { useT } from "../i18n";
 import { Menu, MenuItem } from "../shell/Menu";
@@ -30,7 +30,7 @@ import { type GraphNode, type Selection, selectionId, specToGraph } from "./mode
 
 interface NodeData extends Record<string, unknown> {
   node: GraphNode;
-  icon: Icon;
+  icon: LucideIcon;
   /** Tile classes: the category's, or the agent's chosen colour on the main node. */
   tile: string;
   selected: boolean;
@@ -75,7 +75,7 @@ const AgentNode = memo(function AgentNode({ data }: NodeProps<AgentRFNode>) {
       <Handle id="in-left" type="target" position={Position.Left} className="wk-agent-handle" isConnectable={false} />
       <Handle id="in-right" type="target" position={Position.Right} className="wk-agent-handle" isConnectable={false} />
       <span className={`wk-node-tile ${tile}`} aria-hidden="true">
-        <Glyph className="size-icon-lg" weight="duotone" />
+        <Glyph className="size-icon-lg" />
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
         <span dir="auto" className="truncate text-title font-semibold text-primary">
@@ -83,11 +83,7 @@ const AgentNode = memo(function AgentNode({ data }: NodeProps<AgentRFNode>) {
         </span>
         <span className="flex items-center gap-2 truncate text-small text-secondary">
           {node.approval ? (
-            <ShieldCheck
-              className="size-icon-sm shrink-0 text-cat-human"
-              weight="fill"
-              aria-label={t("inspector.graph.approval")}
-            />
+            <ShieldCheck className="size-icon-sm shrink-0 text-cat-human" aria-label={t("inspector.graph.approval")} />
           ) : null}
           <span className="truncate">{t(node.kindLabelKey)}</span>
         </span>
@@ -102,19 +98,19 @@ const AgentNode = memo(function AgentNode({ data }: NodeProps<AgentRFNode>) {
         >
           {main && onRun ? (
             <button type="button" className="wk-node-action" onClick={onRun} aria-label={t("inspector.graph.test")}>
-              <Play className="size-icon-sm" weight="fill" aria-hidden="true" />
+              <Play className="size-icon-sm" aria-hidden="true" />
             </button>
           ) : null}
           <Menu
             label={t("inspector.actionsFor", { name: node.title })}
             align="end"
             triggerClassName="wk-node-action"
-            trigger={<DotsThree className="size-icon" weight="bold" aria-hidden="true" />}
+            trigger={<Ellipsis className="size-icon" aria-hidden="true" />}
           >
             {(close) => (
               <>
                 <MenuItem
-                  icon={<PencilSimple />}
+                  icon={<Pencil />}
                   onSelect={() => {
                     close();
                     onSelect?.(node.selection);
@@ -124,7 +120,7 @@ const AgentNode = memo(function AgentNode({ data }: NodeProps<AgentRFNode>) {
                 </MenuItem>
                 {!main && onRemove ? (
                   <MenuItem
-                    icon={<Trash />}
+                    icon={<Trash2 />}
                     tone="danger"
                     onSelect={() => {
                       close();

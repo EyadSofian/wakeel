@@ -1,8 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { KnowledgeDocumentSummary } from "@wakeel/contracts/browser";
 import { Badge, Button, Field, Input } from "@wakeel/ui";
+import { api } from "@wakeel/web/api";
 import { type FormEvent, useState } from "react";
-import { api } from "../../api/client";
 import { useT } from "../../i18n";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 

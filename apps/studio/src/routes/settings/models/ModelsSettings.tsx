@@ -1,7 +1,7 @@
 import type { ModelSummary } from "@wakeel/contracts/browser";
 import { Badge, Button, EmptyState, Field, Skeleton, Table, Td, THead, Th, Tr } from "@wakeel/ui";
+import { fieldErrors } from "@wakeel/web/api";
 import { useEffect, useState } from "react";
-import { fieldErrors } from "../../../api/client";
 import { useModelDefaults, useModels } from "../../../api/models";
 import { useWorkspace } from "../../../api/queries";
 import { useLocale, useT } from "../../../i18n";

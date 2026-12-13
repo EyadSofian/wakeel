@@ -16,10 +16,10 @@ import {
   Th,
   Tr,
 } from "@wakeel/ui";
+import { fieldErrors } from "@wakeel/web/api";
 import { Plus } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { useAgentCrumbs } from "../../agents/Breadcrumb";
-import { fieldErrors } from "../../api/client";
 import { useConnections, useCreateConnection } from "../../api/connections";
 import { useLocale, useT } from "../../i18n";
 import { AppShell } from "../../shell/AppShell";

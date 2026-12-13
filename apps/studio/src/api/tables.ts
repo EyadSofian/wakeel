@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { ListTableSchemasResponse } from "@wakeel/contracts/browser";
-import { api } from "./client";
+import { api } from "@wakeel/web/api";
 
 export const tablePath = (workspaceId: string, botId: string) => `/v1/workspaces/${workspaceId}/bots/${botId}/tables`;
 

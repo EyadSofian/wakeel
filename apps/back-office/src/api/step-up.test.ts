@@ -1,8 +1,10 @@
+import type { ErrorCode } from "@wakeel/contracts/browser";
+import { ApiError } from "@wakeel/web/api";
 import { describe, expect, test, vi } from "vitest";
-import { ApiError } from "./client";
 import { withStepUp } from "./step-up";
 
-const problem = (code: string) => new ApiError({ type: "urn:x", title: "t", status: 403, code, fix: "f" });
+const problem = (code: string) =>
+  new ApiError({ type: "urn:x", title: "t", status: 403, code: code as ErrorCode, fix: "f", requestId: "" });
 
 describe("withStepUp (ADR-103 §5)", () => {
   test("a call that succeeds is not touched, and nobody is asked for a code", async () => {

@@ -1,7 +1,7 @@
-import { ArrowCounterClockwise, ClockCounterClockwise } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import type { VersionSummary } from "@wakeel/contracts/browser";
 import { Badge, Banner, Button, Dialog, EmptyState, Skeleton, Table, Td, THead, Th, Tr } from "@wakeel/ui";
+import { History, RotateCcw } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useWorkspace } from "../api/queries";
 import { type MessageKey, useLocale, useT } from "../i18n";
@@ -202,13 +202,13 @@ function VersionPanel({
       {version.live ? <p className="text-small text-secondary">{t("versions.isLive")}</p> : null}
       <div className="flex flex-wrap gap-3">
         {!version.live && permissions.includes("bot.publish") ? (
-          <Button icon={<ClockCounterClockwise className="size-icon" />} onClick={() => setConfirm("rollback")}>
+          <Button icon={<History className="size-icon" />} onClick={() => setConfirm("rollback")}>
             {t("versions.rollback")}
           </Button>
         ) : null}
         {permissions.includes("bot.update") ? (
           <Button
-            icon={<ArrowCounterClockwise className="size-icon" />}
+            icon={<RotateCcw className="size-icon" />}
             onClick={() => setConfirm("restore")}
             disabled={!detail.data}
           >

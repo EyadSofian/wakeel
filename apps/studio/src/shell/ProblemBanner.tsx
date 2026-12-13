@@ -1,5 +1,5 @@
 import { Banner } from "@wakeel/ui";
-import { ApiError } from "../api/client";
+import { ApiError } from "@wakeel/web/api";
 import { useProblemText, useT } from "../i18n";
 
 /**

@@ -1,7 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { Button, Dialog, Field, Input } from "@wakeel/ui";
+import { api } from "@wakeel/web/api";
 import { useState } from "react";
-import { api } from "../api/client";
 import { useT } from "../i18n";
 import { ErrorState } from "./States";
 
@@ -16,7 +16,7 @@ export function StepUpDialog({ onDone }: { onDone: (ok: boolean) => void }) {
   const t = useT();
   const [code, setCode] = useState("");
   const confirm = useMutation({
-    mutationFn: (value: string) => api.post("/v1/admin/step-up", { code: value }),
+    mutationFn: (value: string) => api("POST", "/v1/admin/step-up", { code: value }),
     onSuccess: () => onDone(true),
   });
   const ready = CODE.test(code) && !confirm.isPending;

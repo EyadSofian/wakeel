@@ -1,6 +1,6 @@
 import { AgentSpec } from "@wakeel/contracts/browser";
+import { ApiError } from "@wakeel/web/api";
 import { describe, expect, test } from "vitest";
-import { ApiError } from "../api/client";
 import { createAgentStore } from "./store";
 
 const spec = AgentSpec.parse({

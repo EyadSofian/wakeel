@@ -1,4 +1,3 @@
-import { ChartLineUp, ChatsCircle, Flask, Lightning } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { UsageOverview } from "@wakeel/contracts/browser";
 import {
@@ -16,8 +15,9 @@ import {
   Tr,
   WidgetGrid,
 } from "@wakeel/ui";
+import { api } from "@wakeel/web/api";
+import { FlaskConical, MessagesSquare, TrendingUp, Zap } from "lucide-react";
 import { useMemo, useState } from "react";
-import { api } from "../../api/client";
 import { useBots, useWorkspace } from "../../api/queries";
 import { type MessageKey, useLocale, useT } from "../../i18n";
 import { AppShell } from "../../shell/AppShell";
@@ -121,14 +121,14 @@ export function UsageScreen({ workspaceId }: { workspaceId: string }) {
           <div className="flex flex-col gap-7">
             <WidgetGrid>
               <StatCard
-                icon={<ChatsCircle />}
+                icon={<MessagesSquare />}
                 value={totals.conversations}
                 caption={t("usage.liveConversations")}
                 loading={loading}
                 locale={locale}
               />
               <StatCard
-                icon={<Lightning />}
+                icon={<Zap />}
                 value={totals.liveTokens}
                 caption={t("usage.liveTokens")}
                 tone="ink"
@@ -136,7 +136,7 @@ export function UsageScreen({ workspaceId }: { workspaceId: string }) {
                 locale={locale}
               />
               <StatCard
-                icon={<Flask />}
+                icon={<FlaskConical />}
                 value={totals.testTokens}
                 caption={t("usage.testTokens")}
                 tone="neutral"
@@ -144,7 +144,7 @@ export function UsageScreen({ workspaceId }: { workspaceId: string }) {
                 locale={locale}
               />
             </WidgetGrid>
-            <Card title={t("usage.chartTitle")} icon={<ChartLineUp />} busy={loading}>
+            <Card title={t("usage.chartTitle")} icon={<TrendingUp />} busy={loading}>
               {loading ? (
                 <Skeleton className="h-chart w-full" />
               ) : totals.conversations === 0 && totals.liveTokens === 0 ? (

@@ -1,5 +1,5 @@
-import { ChatsCircle, Globe, Robot, WarningCircle } from "@phosphor-icons/react";
 import { chartGeometry } from "@wakeel/ui";
+import { Bot, CircleAlert, Globe, MessagesSquare } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import { type MessageKey, useT } from "../../i18n";
 
@@ -22,9 +22,9 @@ export function AuthShowcase({ panel }: { panel: "sign-in" | "sign-up" }) {
   const t = useT();
   const { line, area } = chartGeometry(WEEK, { inset: 2, headroom: 10, floor: 6 });
   const stats: { icon: ReactNode; value: string; key: MessageKey; tone: "ink" | "accent" | "neutral" }[] = [
-    { icon: <ChatsCircle weight="duotone" />, value: "256", key: "auth.show.messages", tone: "ink" },
-    { icon: <Robot weight="duotone" />, value: "2", key: "auth.show.live", tone: "accent" },
-    { icon: <WarningCircle weight="duotone" />, value: "1", key: "auth.show.errors", tone: "neutral" },
+    { icon: <MessagesSquare />, value: "256", key: "auth.show.messages", tone: "ink" },
+    { icon: <Bot />, value: "2", key: "auth.show.live", tone: "accent" },
+    { icon: <CircleAlert />, value: "1", key: "auth.show.errors", tone: "neutral" },
   ];
   return (
     <div className="wk-show" aria-hidden="true">
@@ -51,7 +51,7 @@ export function AuthShowcase({ panel }: { panel: "sign-in" | "sign-up" }) {
         <ul className="wk-show__agents">
           <li style={order(4)}>
             <span className="wk-show__agent-tile">
-              <Robot weight="duotone" />
+              <Bot />
             </span>
             <span className="wk-show__agent-name" dir="auto">
               {t("auth.scene.agent")}
@@ -60,7 +60,7 @@ export function AuthShowcase({ panel }: { panel: "sign-in" | "sign-up" }) {
           </li>
           <li style={order(5)}>
             <span className="wk-show__agent-tile wk-show__agent-tile--quiet">
-              <Robot weight="duotone" />
+              <Bot />
             </span>
             <span className="wk-show__agent-name" dir="auto">
               {t("auth.show.hrAgent")}
@@ -74,7 +74,7 @@ export function AuthShowcase({ panel }: { panel: "sign-in" | "sign-up" }) {
         <div className="wk-show__float" style={order(3)}>
           <div className="wk-show__float-head">
             <span className="wk-show__agent-tile">
-              <Robot weight="duotone" />
+              <Bot />
             </span>
             <span dir="auto">{t("auth.scene.agent")}</span>
           </div>
@@ -89,7 +89,7 @@ export function AuthShowcase({ panel }: { panel: "sign-in" | "sign-up" }) {
         <div className="wk-show__float" style={order(3)}>
           <div className="wk-show__float-head">
             <span className="wk-show__agent-tile">
-              <Globe weight="duotone" />
+              <Globe />
             </span>
             <span dir="auto">{t("auth.show.reading")}</span>
           </div>

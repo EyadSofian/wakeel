@@ -10,7 +10,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 const calls: string[] = [];
 let sourcesAnswers: KnowledgeSourceSummary[][] = [];
 
-vi.mock("../api/client", () => ({
+vi.mock("@wakeel/web/api", () => ({
   ApiError: class extends Error {},
   networkProblem: () => ({}),
   api: async (method: string, path: string) => {

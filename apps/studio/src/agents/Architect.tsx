@@ -1,19 +1,19 @@
+import type { AgentSpec } from "@wakeel/contracts/browser";
+import { Button, CATEGORY_CLASSES, type Category } from "@wakeel/ui";
+import { ApiError } from "@wakeel/web/api";
 import {
   BookOpenText,
   Check,
-  CircleNotch,
-  GearSix,
-  type Icon,
+  LoaderCircle,
+  type LucideIcon,
   Plus,
+  Settings,
   Sparkle,
-  TextAlignLeft,
-  UsersThree,
+  TextAlignStart,
+  Users,
   Wrench,
-} from "@phosphor-icons/react";
-import type { AgentSpec } from "@wakeel/contracts/browser";
-import { Button, CATEGORY_CLASSES, type Category } from "@wakeel/ui";
+} from "lucide-react";
 import { type FormEvent, useState } from "react";
-import { ApiError } from "../api/client";
 import { type MessageKey, useProblemText, useT } from "../i18n";
 import { askArchitect } from "./api";
 import { type ChangePart, mergeProposal, type ProposedChange, proposedChanges, type SettingKey } from "./proposal";
@@ -33,12 +33,12 @@ type ArchitectState =
       kept: ReadonlySet<string>;
     };
 
-const PART: Record<ChangePart, { icon: Icon; category: Category }> = {
-  subagent: { icon: UsersThree, category: "logic" },
+const PART: Record<ChangePart, { icon: LucideIcon; category: Category }> = {
+  subagent: { icon: Users, category: "logic" },
   tool: { icon: Wrench, category: "tool" },
   knowledge: { icon: BookOpenText, category: "trigger" },
-  instructions: { icon: TextAlignLeft, category: "ai" },
-  settings: { icon: GearSix, category: "ai" },
+  instructions: { icon: TextAlignStart, category: "ai" },
+  settings: { icon: Settings, category: "ai" },
 };
 
 const CHANGE_LABEL = {
@@ -176,7 +176,7 @@ export function ArchitectPanel({
     <aside aria-label={t("agentsHome.architect.name")} className="wk-architect-panel">
       <header className="wk-architect-head">
         <span className="wk-architect-mark" aria-hidden="true">
-          <Sparkle className="size-icon-lg" weight="fill" />
+          <Sparkle className="size-icon-lg" />
         </span>
         <div className="flex min-w-0 flex-1 flex-col">
           <h2 className="text-body font-semibold text-primary">{t("agentsHome.architect.name")}</h2>
@@ -206,7 +206,7 @@ export function ArchitectPanel({
             </p>
             {state.status === "working" ? (
               <p role="status" className="wk-processing flex items-center gap-3 text-small text-secondary">
-                <CircleNotch className="wk-spin size-icon shrink-0 text-accent" weight="bold" aria-hidden="true" />
+                <LoaderCircle className="wk-spin size-icon shrink-0 text-accent" aria-hidden="true" />
                 {t("agentsHome.architect.working")}
               </p>
             ) : null}
@@ -237,7 +237,7 @@ export function ArchitectPanel({
                     return (
                       <li key={c.id} className="wk-architect-row">
                         <span className={`wk-node-tile ${CATEGORY_CLASSES[category].tile}`} aria-hidden="true">
-                          <Glyph className="size-icon" weight="duotone" />
+                          <Glyph className="size-icon" />
                         </span>
                         <span className="flex min-w-0 flex-1 flex-col">
                           <span className="flex items-center gap-2">
@@ -260,9 +260,9 @@ export function ArchitectPanel({
                           onClick={() => toggle(c.id)}
                         >
                           {kept ? (
-                            <Check className="size-icon-sm" weight="bold" aria-hidden="true" />
+                            <Check className="size-icon-sm" aria-hidden="true" />
                           ) : (
-                            <Plus className="size-icon-sm" weight="bold" aria-hidden="true" />
+                            <Plus className="size-icon-sm" aria-hidden="true" />
                           )}
                           {t(kept ? "agentsHome.architect.kept" : "agentsHome.architect.add")}
                         </button>

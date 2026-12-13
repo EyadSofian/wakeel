@@ -1,8 +1,8 @@
 import { type MemberResponse, WORKSPACE_ROLES, type WorkspaceRole } from "@wakeel/contracts/browser";
 import { Button, Dialog, Field, Input, Select, Skeleton, Table, Td, THead, Th, Tr } from "@wakeel/ui";
+import { fieldErrors } from "@wakeel/web/api";
 import { UserPlus } from "lucide-react";
 import { type FormEvent, useState } from "react";
-import { fieldErrors } from "../../api/client";
 import {
   useChangeRole,
   useInvitations,

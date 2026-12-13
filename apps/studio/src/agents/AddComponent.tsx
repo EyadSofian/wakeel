@@ -1,17 +1,17 @@
-import {
-  ArrowUpRight,
-  BookOpenText,
-  CaretDown,
-  DotsSixVertical,
-  type Icon,
-  MagnifyingGlass,
-  Plus,
-  UsersThree,
-  Wrench,
-} from "@phosphor-icons/react";
 import { useNavigate } from "@tanstack/react-router";
 import type { AgentSpec } from "@wakeel/contracts/browser";
 import { CATEGORY_CLASSES, type Category, Count, Kbd, TypeTile } from "@wakeel/ui";
+import {
+  ArrowUpRight,
+  BookOpenText,
+  ChevronDown,
+  GripVertical,
+  type LucideIcon,
+  Plus,
+  Search,
+  Users,
+  Wrench,
+} from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useKnowledgeBases } from "../api/knowledge";
 import { useTableSchemas } from "../api/tables";
@@ -25,7 +25,7 @@ export type AddTab = "all" | "agents" | "tools" | "knowledge";
 export interface Choice {
   id: string;
   group: Exclude<AddTab, "all">;
-  icon: Icon;
+  icon: LucideIcon;
   category: Category;
   label: string;
   detail: string;
@@ -81,7 +81,7 @@ export function useComponentChoices({
       {
         id: "specialist",
         group: "agents",
-        icon: UsersThree,
+        icon: Users,
         category: "logic",
         label: t("inspector.add.specialist.label"),
         detail: t("inspector.add.specialist.detail"),
@@ -244,7 +244,7 @@ export function ComponentsList({
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex flex-col gap-5 px-6 pb-5">
         <label className="wk-add-search">
-          <MagnifyingGlass className="size-icon shrink-0 text-tertiary" aria-hidden="true" />
+          <Search className="size-icon shrink-0 text-tertiary" aria-hidden="true" />
           <input
             ref={search}
             aria-label={t("inspector.add.search")}
@@ -293,10 +293,10 @@ export function ComponentsList({
             <section key={g} className="flex flex-col">
               <h3>
                 <button type="button" className="wk-parts-group" aria-expanded={open} onClick={() => toggle(g)}>
-                  <TypeTile icon={<GroupIcon weight="duotone" />} tone="ink" size="sm" />
+                  <TypeTile icon={<GroupIcon />} tone="ink" size="sm" />
                   <span className="flex-1 text-start">{t(GROUP_TITLE[g])}</span>
                   <Count>{shown.filter((c) => c.group === g).length}</Count>
-                  <CaretDown
+                  <ChevronDown
                     className={`size-icon text-tertiary transition-transform ${open ? "rotate-180" : ""}`}
                     aria-hidden="true"
                   />
@@ -334,7 +334,7 @@ export function ComponentsList({
                               <path d="M96 0V78C78 82 66 70 60 54C53 36 40 30 24 26C12 23 6 12 6 0Z" />
                             </svg>
                             <span className={`wk-node-tile ${CATEGORY_CLASSES[c.category].tile}`} aria-hidden="true">
-                              <Glyph className="size-icon-lg" weight="duotone" />
+                              <Glyph className="size-icon-lg" />
                             </span>
                             <span className="flex min-w-0 flex-1 flex-col">
                               <span dir="auto" className="truncate text-body font-semibold text-primary">
@@ -350,11 +350,7 @@ export function ComponentsList({
                                 aria-label={t("inspector.add.leaves")}
                               />
                             ) : (
-                              <DotsSixVertical
-                                className="wk-part-handle size-icon-lg shrink-0"
-                                weight="bold"
-                                aria-hidden="true"
-                              />
+                              <GripVertical className="wk-part-handle size-icon-lg shrink-0" aria-hidden="true" />
                             )}
                           </button>
                         </li>
@@ -370,8 +366,8 @@ export function ComponentsList({
   );
 }
 
-const GROUP_ICON: Record<Choice["group"], Icon> = {
-  agents: UsersThree,
+const GROUP_ICON: Record<Choice["group"], LucideIcon> = {
+  agents: Users,
   tools: Wrench,
   knowledge: BookOpenText,
 };

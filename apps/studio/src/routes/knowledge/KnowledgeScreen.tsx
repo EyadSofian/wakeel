@@ -28,9 +28,9 @@ import {
   Tr,
   tabClasses,
 } from "@wakeel/ui";
+import { api } from "@wakeel/web/api";
 import { type FormEvent, useState } from "react";
 import { useAgentCrumbs } from "../../agents/Breadcrumb";
-import { api } from "../../api/client";
 import {
   downloadFile,
   knowledgePath,

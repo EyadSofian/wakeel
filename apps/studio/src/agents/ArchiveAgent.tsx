@@ -1,5 +1,5 @@
-import { ArrowCounterClockwise, Trash } from "@phosphor-icons/react";
 import { Button, Dialog, EmptyState, Field, Input, Skeleton } from "@wakeel/ui";
+import { RotateCcw, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useLocale, useT } from "../i18n";
 import { ProblemBanner } from "../shell/ProblemBanner";
@@ -180,7 +180,7 @@ export function ArchivedAgents({ workspaceId, canManage }: { workspaceId: string
               <div className="flex shrink-0 items-center gap-4">
                 <Button
                   size="compact"
-                  icon={<ArrowCounterClockwise className="size-icon" />}
+                  icon={<RotateCcw className="size-icon" />}
                   disabled={restore.isPending && restore.variables === a.botId}
                   onClick={() => restore.mutate(a.botId)}
                 >
@@ -189,7 +189,7 @@ export function ArchivedAgents({ workspaceId, canManage }: { workspaceId: string
                 <Button
                   size="compact"
                   variant="danger"
-                  icon={<Trash className="size-icon" />}
+                  icon={<Trash2 className="size-icon" />}
                   aria-label={t("agentsHome.archived.deleteAgent", { name: a.name })}
                   onClick={() => setDeleting(a)}
                 >

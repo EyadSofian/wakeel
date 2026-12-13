@@ -1,9 +1,9 @@
-import { CheckCircle, Copy, ShieldCheck } from "@phosphor-icons/react";
 import { useNavigate } from "@tanstack/react-router";
 import { Banner, Button, Field, Input, Skeleton } from "@wakeel/ui";
+import { ApiError } from "@wakeel/web/api";
+import { CircleCheck, Copy, ShieldCheck } from "lucide-react";
 import { type FormEvent, useMemo, useState } from "react";
 import { encode } from "uqr";
-import { ApiError } from "../../api/client";
 import { useConfirmTwoFactor, useSignOut, useStartTwoFactor, useTwoFactorStatus } from "../../api/queries";
 import { useProblemText, useT } from "../../i18n";
 import { ProblemBanner } from "../../shell/ProblemBanner";
@@ -115,12 +115,12 @@ export function SecurityScreen() {
         <div className="flex flex-col gap-6">
           <Banner tone="success" title={t("security.onTitle")}>
             <span className="flex items-start gap-3">
-              <CheckCircle className="size-icon shrink-0" weight="fill" aria-hidden="true" />
+              <CircleCheck className="size-icon shrink-0" aria-hidden="true" />
               {t("security.onBody")}
             </span>
           </Banner>
           <a href={BACK_OFFICE} className="wk-security-primary">
-            <ShieldCheck className="size-icon-lg" weight="fill" aria-hidden="true" />
+            <ShieldCheck className="size-icon-lg" aria-hidden="true" />
             {t("security.openBackOffice")}
           </a>
           <TurnOffTwoStep

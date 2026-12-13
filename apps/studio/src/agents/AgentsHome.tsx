@@ -1,23 +1,3 @@
-import {
-  ArrowsDownUp,
-  BookOpenText,
-  ChatsCircle,
-  ClockCounterClockwise,
-  DotsThree,
-  Gauge,
-  ListBullets,
-  MagnifyingGlass,
-  PencilSimple,
-  Play,
-  PlugsConnected,
-  Plus,
-  Pulse,
-  Robot,
-  SquaresFour,
-  Trash,
-  UserPlus,
-  WarningCircle,
-} from "@phosphor-icons/react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { BRAND } from "@wakeel/config/brand";
 import type { AgentActivity, AuditEntryResponse } from "@wakeel/contracts/browser";
@@ -51,8 +31,28 @@ import {
   Tr,
   WidgetGrid,
 } from "@wakeel/ui";
+import { ApiError } from "@wakeel/web/api";
+import {
+  Activity,
+  ArrowDownUp,
+  BookOpenText,
+  Bot,
+  CircleAlert,
+  Ellipsis,
+  Gauge,
+  History,
+  LayoutGrid,
+  List,
+  MessagesSquare,
+  Pencil,
+  Play,
+  PlugZap,
+  Plus,
+  Search,
+  Trash2,
+  UserPlus,
+} from "lucide-react";
 import { type CSSProperties, useMemo, useState, useSyncExternalStore } from "react";
-import { ApiError } from "../api/client";
 import { useMembers, usePublicPlans, useQuota, useSession, useWorkspace } from "../api/queries";
 import { type MessageKey, useLocale, useT } from "../i18n";
 import { AppShell } from "../shell/AppShell";
@@ -233,18 +233,18 @@ function AgentCard({
             aria-label={t("agentsHome.editAgent", { name: agent.name })}
             title={t("agentsHome.edit")}
           >
-            <PencilSimple className="size-icon-lg" />
+            <Pencil className="size-icon-lg" />
           </Link>
           <Menu
             label={t("agentsHome.moreFor", { name: agent.name })}
             align="end"
             triggerClassName={iconButton}
-            trigger={<DotsThree className="size-icon-lg" weight="bold" />}
+            trigger={<Ellipsis className="size-icon-lg" />}
           >
             {(close) => (
               <>
                 <MenuItem
-                  icon={<Pulse />}
+                  icon={<Activity />}
                   onSelect={() => {
                     close();
                     void navigate({ to: "/w/$workspaceId/b/$botId/runs", params });
@@ -262,7 +262,7 @@ function AgentCard({
                   {t("agentsHome.menu.knowledge")}
                 </MenuItem>
                 <MenuItem
-                  icon={<PlugsConnected />}
+                  icon={<PlugZap />}
                   onSelect={() => {
                     close();
                     void navigate({ to: "/w/$workspaceId/b/$botId/connections", params });
@@ -274,7 +274,7 @@ function AgentCard({
                   <>
                     <hr className="my-2 border-hairline" />
                     <MenuItem
-                      icon={<Trash />}
+                      icon={<Trash2 />}
                       tone="danger"
                       onSelect={() => {
                         close();
@@ -353,7 +353,7 @@ function ActivityCard({ workspaceId, agents }: { workspaceId: string; agents: Ag
         : t("agentsHome.activity.someone"));
   const names = { agent: (id: string) => agents.find((a) => a.botId === id)?.name };
   return (
-    <Card title={t("agentsHome.activity.title")} icon={<ClockCounterClockwise />} busy={activity.isPending}>
+    <Card title={t("agentsHome.activity.title")} icon={<History />} busy={activity.isPending}>
       {refused ? (
         <p className="text-body text-tertiary">{t("agentsHome.activity.refused")}</p>
       ) : activity.isPending ? (
@@ -491,12 +491,12 @@ function AgentRowActions({
         label={t("agentsHome.moreFor", { name: agent.name })}
         align="end"
         triggerClassName={iconButton}
-        trigger={<DotsThree className="size-icon-lg" weight="bold" />}
+        trigger={<Ellipsis className="size-icon-lg" />}
       >
         {(close) => (
           <>
             <MenuItem
-              icon={<PencilSimple />}
+              icon={<Pencil />}
               onSelect={() => {
                 close();
                 void navigate({ to: "/w/$workspaceId/b/$botId", params });
@@ -505,7 +505,7 @@ function AgentRowActions({
               {t("agentsHome.edit")}
             </MenuItem>
             <MenuItem
-              icon={<Pulse />}
+              icon={<Activity />}
               onSelect={() => {
                 close();
                 void navigate({ to: "/w/$workspaceId/b/$botId/runs", params });
@@ -517,7 +517,7 @@ function AgentRowActions({
               <>
                 <hr className="my-2 border-hairline" />
                 <MenuItem
-                  icon={<Trash />}
+                  icon={<Trash2 />}
                   tone="danger"
                   onSelect={() => {
                     close();
@@ -676,11 +676,7 @@ export function AgentsHome({ workspaceId }: { workspaceId: string }) {
   const statsLoading = loading || activity.isPending;
   const newAgent = (
     <Link to="/w/$workspaceId/new-agent" params={{ workspaceId }} className={ADD_CARD}>
-      <AddCardBody
-        icon={<Plus weight="bold" />}
-        title={t("agentsHome.newAgent")}
-        detail={t("agentsHome.newAgent.detail")}
-      />
+      <AddCardBody icon={<Plus />} title={t("agentsHome.newAgent")} detail={t("agentsHome.newAgent.detail")} />
     </Link>
   );
 
@@ -692,7 +688,7 @@ export function AgentsHome({ workspaceId }: { workspaceId: string }) {
         className="wk-tool-button"
         title={t(sort === "updated" ? "agentsHome.sort.byEdited" : "agentsHome.sort.byName")}
       >
-        <ArrowsDownUp className="size-icon" />
+        <ArrowDownUp className="size-icon" />
         <span>{t(sort === "updated" ? "agentsHome.sort.edited" : "agentsHome.sort.name")}</span>
       </button>
     </>
@@ -740,12 +736,7 @@ export function AgentsHome({ workspaceId }: { workspaceId: string }) {
           actions={
             <>
               {shelf !== "archived" ? (
-                <HeaderSearch
-                  label={t("agentsHome.search")}
-                  value={query}
-                  onChange={setQuery}
-                  icon={<MagnifyingGlass />}
-                />
+                <HeaderSearch label={t("agentsHome.search")} value={query} onChange={setQuery} icon={<Search />} />
               ) : null}
               {canCreate || canInvite ? (
                 <SegmentedActions label={t("agentsHome.workspaceActions")}>
@@ -762,7 +753,7 @@ export function AgentsHome({ workspaceId }: { workspaceId: string }) {
                       className={SEGMENT_ITEM}
                       data-primary=""
                     >
-                      <Plus weight="bold" />
+                      <Plus />
                       {t("agentsHome.newAgent")}
                     </Link>
                   ) : null}
@@ -791,7 +782,7 @@ export function AgentsHome({ workspaceId }: { workspaceId: string }) {
                   title={t("agentsHome.view.cards")}
                   onClick={() => setView("grid")}
                 >
-                  <SquaresFour className="size-icon-lg" weight={view === "grid" ? "fill" : "regular"} />
+                  <LayoutGrid className="size-icon-lg" />
                 </button>
                 <button
                   type="button"
@@ -800,7 +791,7 @@ export function AgentsHome({ workspaceId }: { workspaceId: string }) {
                   title={t("agentsHome.view.list")}
                   onClick={() => setView("list")}
                 >
-                  <ListBullets className="size-icon-lg" weight={view === "list" ? "bold" : "regular"} />
+                  <List className="size-icon-lg" />
                 </button>
               </fieldset>
             </div>
@@ -838,7 +829,7 @@ export function AgentsHome({ workspaceId }: { workspaceId: string }) {
           <>
             <WidgetGrid>
               <StatCard
-                icon={<ChatsCircle weight="duotone" />}
+                icon={<MessagesSquare />}
                 tone="ink"
                 value={messages.total}
                 locale={locale}
@@ -850,7 +841,7 @@ export function AgentsHome({ workspaceId }: { workspaceId: string }) {
                 loading={statsLoading}
               />
               <StatCard
-                icon={<WarningCircle weight="duotone" />}
+                icon={<CircleAlert />}
                 tone="neutral"
                 value={errors.total}
                 locale={locale}
@@ -865,7 +856,7 @@ export function AgentsHome({ workspaceId }: { workspaceId: string }) {
                 loading={statsLoading}
               />
               <StatCard
-                icon={<Robot weight="duotone" />}
+                icon={<Bot />}
                 tone="highlight"
                 value={live}
                 locale={locale}
@@ -877,7 +868,7 @@ export function AgentsHome({ workspaceId }: { workspaceId: string }) {
             </WidgetGrid>
 
             <WidgetGrid variant="split">
-              <Card title={t("agentsHome.chart.title")} icon={<ChatsCircle />} busy={activity.isPending}>
+              <Card title={t("agentsHome.chart.title")} icon={<MessagesSquare />} busy={activity.isPending}>
                 {activity.isPending ? (
                   <Skeleton className="h-chart w-full" />
                 ) : activity.isError ? (
@@ -906,7 +897,7 @@ export function AgentsHome({ workspaceId }: { workspaceId: string }) {
                     <span className="font-normal text-tertiary">{t("agentsHome.agents.lastWeek")}</span>
                   </>
                 }
-                icon={<Robot />}
+                icon={<Bot />}
                 actions={searchAndSort}
               >
                 {loading ? (

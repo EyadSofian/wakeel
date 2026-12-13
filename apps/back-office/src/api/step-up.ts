@@ -1,4 +1,4 @@
-import { isCode } from "./client";
+import { isCode } from "@wakeel/web/api";
 
 /**
  * Asks the administrator for a code from their authenticator. Resolves true once the api has

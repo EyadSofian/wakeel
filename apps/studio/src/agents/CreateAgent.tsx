@@ -1,10 +1,10 @@
-import { ArrowRight, ChatCircleText, Files, Globe, Sparkle, WarningCircle } from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { DEFAULT_AGENT_MODEL } from "@wakeel/contracts/browser";
 import { Banner, Button, DashboardHeader, DashboardPage, TypeTile } from "@wakeel/ui";
+import { ApiError } from "@wakeel/web/api";
+import { ArrowRight, CircleAlert, Files, Globe, MessageSquareText, Sparkle } from "lucide-react";
 import { type FormEvent, useRef, useState } from "react";
-import { ApiError } from "../api/client";
 import { useModels } from "../api/models";
 import { useWorkspace } from "../api/queries";
 import { type MessageKey, useLocale } from "../i18n";
@@ -140,7 +140,7 @@ export function CreateAgent({ workspaceId, initialDescription }: { workspaceId: 
                 {t("agentsHome.create.crumbAgents")}
               </Link>,
               <span key="new" className="inline-flex items-center gap-2">
-                <Sparkle className="size-icon text-accent-text" weight="fill" aria-hidden="true" />
+                <Sparkle className="size-icon text-accent-text" aria-hidden="true" />
                 {t("agentsHome.create.crumbVibe")}
               </span>,
             ]}
@@ -168,7 +168,7 @@ export function CreateAgent({ workspaceId, initialDescription }: { workspaceId: 
           <div className="wk-vibe-card wk-glass-panel wk-glow-focus">
             <label className="wk-vibe-field">
               <span className="wk-vibe-field__head">
-                <TypeTile icon={<Globe weight="duotone" />} tone="accent" size="sm" />
+                <TypeTile icon={<Globe />} tone="accent" size="sm" />
                 <span className="text-body font-semibold text-primary">
                   {t("agentsHome.create.website")}{" "}
                   <span className="font-normal text-tertiary">{t("agentsHome.create.optional")}</span>
@@ -192,7 +192,7 @@ export function CreateAgent({ workspaceId, initialDescription }: { workspaceId: 
 
             <div className="wk-vibe-field">
               <span className="wk-vibe-field__head">
-                <TypeTile icon={<Files weight="duotone" />} tone="ink" size="sm" />
+                <TypeTile icon={<Files />} tone="ink" size="sm" />
                 <span className="text-body font-semibold text-primary">
                   {t("agentsHome.create.documents")}{" "}
                   <span className="font-normal text-tertiary">{t("agentsHome.create.optional")}</span>
@@ -207,7 +207,7 @@ export function CreateAgent({ workspaceId, initialDescription }: { workspaceId: 
 
             <label className="wk-vibe-field">
               <span className="wk-vibe-field__head">
-                <TypeTile icon={<ChatCircleText weight="duotone" />} tone="neutral" size="sm" />
+                <TypeTile icon={<MessageSquareText />} tone="neutral" size="sm" />
                 <span className="text-body font-semibold text-primary">
                   {t("agentsHome.create.purpose")}{" "}
                   <span className="font-normal text-tertiary">{t("agentsHome.create.optional")}</span>
@@ -274,7 +274,7 @@ export function CreateAgent({ workspaceId, initialDescription }: { workspaceId: 
             <span className="flex items-center gap-3 text-small text-tertiary">
               {hasSources || description.trim().length >= 20 ? null : (
                 <>
-                  <WarningCircle className="size-icon" aria-hidden="true" />
+                  <CircleAlert className="size-icon" aria-hidden="true" />
                   {t("agentsHome.create.needOne")}
                 </>
               )}
@@ -287,7 +287,7 @@ export function CreateAgent({ workspaceId, initialDescription }: { workspaceId: 
               className={valid && !blocked ? "wk-glow" : ""}
             >
               {t("agentsHome.create.submit")}
-              <ArrowRight className="size-icon-lg" weight="bold" />
+              <ArrowRight className="size-icon-lg" />
             </Button>
           </div>
         </form>

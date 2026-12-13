@@ -1,12 +1,12 @@
-import { ArrowClockwise, CircleNotch, Globe, Plus, WarningCircle, X } from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { FIRST_WEBSITE_CRAWL } from "@wakeel/contracts/browser";
 import { Button, MotionScope, useMotionTokens } from "@wakeel/ui";
+import { ApiError, api } from "@wakeel/web/api";
+import { CircleAlert, Globe, LoaderCircle, Plus, RotateCw, X } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
 import { type FormEvent, useRef, useState } from "react";
 import { normaliseWebsite, uploadKnowledgeFile } from "../../agents/create";
 import { fileKind, formatSize, KnowledgeDrop, MAX_FILES } from "../../agents/KnowledgeDrop";
-import { ApiError, api } from "../../api/client";
 import { localiseProblem, type MessageKey, useLocale } from "../../i18n";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 import { createLimiter, UPLOAD_CONCURRENCY } from "./ingest";
@@ -152,7 +152,7 @@ export function AddKnowledge({
                     className={`wk-file-row ${u.status === "uploading" || u.status === "adding" ? "wk-processing" : ""}`}
                   >
                     <span className={`wk-file-row-tile ${kind.tone}`} aria-hidden="true">
-                      <Glyph className="size-icon-lg" weight="duotone" />
+                      <Glyph className="size-icon-lg" />
                     </span>
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="truncate text-body font-medium text-primary">
@@ -166,12 +166,8 @@ export function AddKnowledge({
                     </span>
                     {failed ? (
                       <>
-                        <WarningCircle className="size-icon text-error" weight="fill" aria-hidden="true" />
-                        <Button
-                          size="compact"
-                          icon={<ArrowClockwise className="size-icon" />}
-                          onClick={() => void send(u)}
-                        >
+                        <CircleAlert className="size-icon text-error" aria-hidden="true" />
+                        <Button size="compact" icon={<RotateCw className="size-icon" />} onClick={() => void send(u)}>
                           {t("knowledge.add.retry")}
                         </Button>
                         <button
@@ -184,9 +180,8 @@ export function AddKnowledge({
                         </button>
                       </>
                     ) : u.status === "queued" ? null : (
-                      <CircleNotch
+                      <LoaderCircle
                         className="wk-spin size-icon text-accent-text"
-                        weight="bold"
                         aria-label={t(STATUS_LABEL[u.status])}
                       />
                     )}

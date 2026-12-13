@@ -1,5 +1,5 @@
 import type { ErrorCode } from "@wakeel/contracts/browser";
-import type { Locale } from "./locales";
+import type { Locale } from "@wakeel/web/i18n";
 import { en, type MessageKey } from "./messages/en";
 
 /**

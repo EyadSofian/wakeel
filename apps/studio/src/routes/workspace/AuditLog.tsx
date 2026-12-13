@@ -1,10 +1,10 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { AuditEntryResponse } from "@wakeel/contracts/browser";
 import { Button, EmptyState, Field, Select, Skeleton, Table, Td, THead, Th, Tr } from "@wakeel/ui";
+import { api } from "@wakeel/web/api";
 import { useMemo, useState } from "react";
 import { z } from "zod";
 import { describeActivity } from "../../agents/home-model";
-import { api } from "../../api/client";
 import { useBots, useMembers, useWorkspace } from "../../api/queries";
 import { useLocale, useT } from "../../i18n";
 import { ProblemBanner } from "../../shell/ProblemBanner";
