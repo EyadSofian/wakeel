@@ -1108,12 +1108,12 @@ body {
   flex: 1;
   flex-direction: column;
 }
-/* ADR-098: however far the panes beside and under it are dragged, the canvas keeps this much room. */
+/* ADR-101: however far the panes beside and under it are dragged, the canvas keeps this much room. */
 .wk-build-stage {
   min-height: var(--size-canvas-min);
 }
 
-/* The start panel: Add component or the Architect. ADR-098: the person sets its width. */
+/* The start panel: Add component or the Architect. ADR-101: the person sets its width. */
 .wk-start-panel {
   position: relative;
   display: flex;
@@ -1491,7 +1491,7 @@ body {
 }
 
 /*
- * ADR-098: a pane on the end side (Test's live run, a conversation's run) and one on top of its
+ * ADR-101: a pane on the end side (Test's live run, a conversation's run) and one on top of its
  * column (Test's graph), each at the size the person dragged it to.
  */
 .wk-pane-end {
@@ -1513,7 +1513,7 @@ body {
 .wk-inspector {
   position: relative;
   display: flex;
-  /* Docked beside the canvas, the inspector starts at its narrow width (ADR-089); ADR-098: the
+  /* Docked beside the canvas, the inspector starts at its narrow width (ADR-089); ADR-101: the
      person sets it, and a narrow window gives it back towards its minimum before the canvas. */
   width: var(--wk-pane-size, var(--size-inspector-min));
   min-width: var(--wk-pane-min, 0);
@@ -1746,7 +1746,7 @@ body {
 }
 .wk-dock-chat {
   display: flex;
-  /* ADR-098: however wide the trace is dragged, the chat keeps room for its header and box. */
+  /* ADR-101: however wide the trace is dragged, the chat keeps room for its header and box. */
   min-width: var(--size-picker);
   flex: 1;
   flex-direction: column;

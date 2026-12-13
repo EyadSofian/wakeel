@@ -4,7 +4,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { BOT, mockAgents, SPEC, WS } from "./agents-fixtures";
 
 /**
- * ADR-098 motion review. Frames at 0, 25, 50, 75 and 100 % of:
+ * ADR-101 motion review. Frames at 0, 25, 50, 75 and 100 % of:
  * - the column folding as Build opens (its width over `--duration-slow`; the canvas follows it with
  *   no jump and no blank frame);
  * - the theme button's icons trading places (`--duration-base`, `--motion-swap-*`).

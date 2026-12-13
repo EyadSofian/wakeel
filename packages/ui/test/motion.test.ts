@@ -115,7 +115,7 @@ describe("ADR-086 Build motion", () => {
     expect(block).toContain("--motion-drawer: 80ms;");
   });
 
-  test("ADR-098: the theme icon swap is mirrored, and reduced motion keeps only the fade", async () => {
+  test("ADR-101: the theme icon swap is mirrored, and reduced motion keeps only the fade", async () => {
     const { readFileSync } = await import("node:fs");
     const { swap } = await import("../src/motion");
     const css = readFileSync(new URL("../src/tokens.css", import.meta.url), "utf8");

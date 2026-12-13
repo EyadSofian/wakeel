@@ -148,7 +148,7 @@ function useRailCollapsed(): [boolean, () => void] {
 }
 
 /**
- * The operator's controls at the top end of every page (ADR-098), the same as the Studio's: the
+ * The operator's controls at the top end of every page (ADR-101), the same as the Studio's: the
  * theme as one icon button, the language as a two-way switch, and the avatar opening their menu:
  * account security (two-step verification lives in the Studio), the way back to the Studio, and
  * sign out last. They used to be a box at the foot of the column.

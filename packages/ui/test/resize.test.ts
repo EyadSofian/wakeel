@@ -17,7 +17,7 @@ import {
   readSize,
 } from "../src/components/resize-model";
 
-/** ADR-098: the resizable panes of the agent page. */
+/** ADR-101: the resizable panes of the agent page. */
 
 const spec: PaneSpec = { initial: 300, min: 200, max: 500, collapsible: true };
 

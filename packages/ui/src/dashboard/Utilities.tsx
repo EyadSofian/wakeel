@@ -1,7 +1,7 @@
 import { createContext, type ReactNode, useContext } from "react";
 
 /**
- * The app's own controls at the top end of the content (ADR-098): the theme, the language and the
+ * The app's own controls at the top end of the content (ADR-101): the theme, the language and the
  * person's menu. They used to sit in a box at the foot of the column; now every page's header (the
  * dashboard header, or the context bar on Build and Test) draws them in the same corner, top right
  * in English and top left in Arabic.

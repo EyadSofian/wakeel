@@ -65,7 +65,7 @@ for (const screen of SCREENS.filter((s) => !ONLY || s.id === ONLY))
       }
 
 /**
- * ADR-098: the operator's theme, language and menu sit at the top end of the page, as in the Studio,
+ * ADR-101: the operator's theme, language and menu sit at the top end of the page, as in the Studio,
  * and the column has no box at its foot. The menu drops below the avatar: top right in English, top
  * left in Arabic.
  */

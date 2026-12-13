@@ -1,7 +1,7 @@
 import type { PaneSpec } from "./resize-model";
 
 /**
- * The resizable panes of the agent page (ADR-098), in CSS pixels. Each starts at the size its token
+ * The resizable panes of the agent page (ADR-101), in CSS pixels. Each starts at the size its token
  * gives (a test checks they agree with tokens.css), can be narrowed to a size that still reads and
  * widened to one that still leaves the canvas room. A pane that can fold is `collapsible`: dragging
  * it well below its minimum closes it, and the control that opened it opens it again.

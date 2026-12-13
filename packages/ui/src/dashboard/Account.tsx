@@ -90,7 +90,7 @@ export interface AccountMenuEntry {
 }
 
 /**
- * The person's menu at the top end of the bar (ADR-098; it was at the foot of the column, Eyad,
+ * The person's menu at the top end of the bar (ADR-101; it was at the foot of the column, Eyad,
  * 2026-12-13: "the profile menu is weak", and then: wrong place, weak look). The trigger is the
  * person's round avatar. The panel drops below it to the bar's end: a header with the avatar, name
  * and email; the app's links (account security, and the Back Office for administrators); and sign

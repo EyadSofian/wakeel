@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 /**
  * The context bar (ADR-089): where you are as a breadcrumb, and the screen's own actions on the end
- * side. The sidebar's collapse control lives in the sidebar, as in the reference. ADR-098: the
+ * side. The sidebar's collapse control lives in the sidebar, as in the reference. ADR-101: the
  * frame's own controls (theme, language, the person's menu) close the bar, after a hairline, in the
  * same corner as on every other page.
  */

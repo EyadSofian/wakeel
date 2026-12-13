@@ -9,7 +9,7 @@ import { markSignOut } from "./sign-out-intent";
 const BACK_OFFICE = "/admin/";
 
 /**
- * The Studio's controls at the top end of every page (ADR-098; Eyad, 2026-12-13: the box at the
+ * The Studio's controls at the top end of every page (ADR-101; Eyad, 2026-12-13: the box at the
  * foot of the column was in the wrong place and looked weak). The theme is one icon button, the
  * language a two-way switch, and the person's avatar opens their menu: account security, the Back
  * Office for administrators, and sign out.

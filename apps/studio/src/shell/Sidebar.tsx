@@ -31,7 +31,7 @@ import { isWorkbench, useRail } from "./rail-state";
  * Conversations while one is open; then Team, Workspaces (with agencies) and Settings. A row with
  * no screen behind it (Overview, Analytics, Billing) is left out rather than linked to nothing.
  *
- * ADR-098: the person, the theme and the language moved to the top bar (`StudioUtilities`), and the
+ * ADR-101: the person, the theme and the language moved to the top bar (`StudioUtilities`), and the
  * column folds on its own on the agent's workbench (`useRail`).
  */
 

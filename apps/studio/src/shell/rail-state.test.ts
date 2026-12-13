@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { crossWorkbench, isWorkbench, type RailState, railCollapsed, toggleRail } from "./rail-state";
 
-/** ADR-098: the column folds on the agent's workbench and gives the person's own choice back after. */
+/** ADR-101: the column folds on the agent's workbench and gives the person's own choice back after. */
 
 describe("the workbench", () => {
   test.each([

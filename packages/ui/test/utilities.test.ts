@@ -11,7 +11,7 @@ import {
   ThemeSwitch,
 } from "../src/dashboard";
 
-/** ADR-098: the theme, the language and the person's menu at the top end of every page. */
+/** ADR-101: the theme, the language and the person's menu at the top end of every page. */
 
 const html = (node: ReturnType<typeof h>) => renderToStaticMarkup(node);
 

@@ -4,7 +4,7 @@ import { mockAgents, SHOT_TIME, SHOTS_DIR, WS } from "./agents-fixtures";
 import { THEMES } from "./screens";
 
 /**
- * The column's brand row (Eyad, 2026-12-13) and the person's menu, which ADR-098 moved from the foot
+ * The column's brand row (Eyad, 2026-12-13) and the person's menu, which ADR-101 moved from the foot
  * of the column to the top bar. No Collapse row at the bottom: expanded, a fold button at the brand
  * row's end; collapsed, the mark turns into the expand icon on hover and unfolds the column. In the
  * bar, the theme is one icon button, the language a two-way switch, and the avatar opens the menu:

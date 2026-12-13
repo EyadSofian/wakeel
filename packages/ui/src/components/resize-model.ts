@@ -1,5 +1,5 @@
 /**
- * The arithmetic behind a resizable pane (ADR-098): pure, so it is tested without a browser.
+ * The arithmetic behind a resizable pane (ADR-101): pure, so it is tested without a browser.
  *
  * A pane has one handle on one of its edges. Sizes are CSS pixels. Directions are logical: a handle
  * on the pane's inline-end edge grows the pane when it moves towards the inline end, which is right

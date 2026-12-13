@@ -79,7 +79,7 @@ function useAgentFit(canvas: RefObject<HTMLDivElement | null>) {
     void flow.setViewport({ x, y, zoom });
   }, [canvas, flow]);
   /**
-   * ADR-098: the canvas changed width (the column folding, a pane dragged). Fit again so the agent
+   * ADR-101: the canvas changed width (the column folding, a pane dragged). Fit again so the agent
    * stays centred, unless the person has panned or zoomed since the last fit: their view is kept.
    */
   const refit = useCallback(() => {
@@ -125,7 +125,7 @@ function Build({ workspaceId, botId }: { workspaceId: string; botId: string }) {
   const [fullscreen, setFullscreen] = useState(false);
   const [dockOpen, setDockOpen] = useState(true);
   const [dropping, setDropping] = useState(false);
-  // ADR-098: each zone keeps the size the person dragged it to. The two start panels keep their own.
+  // ADR-101: each zone keeps the size the person dragged it to. The two start panels keep their own.
   const componentsPane = usePane("build.components", PANES.components);
   const architectPane = usePane("build.architect", PANES.architect);
   const startPane = panel === "architect" ? architectPane : componentsPane;

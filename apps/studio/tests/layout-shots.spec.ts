@@ -4,7 +4,7 @@ import { BOT, mockAgents, SHOT_TIME, SHOTS_DIR, SPEC, WS } from "./agents-fixtur
 import { THEMES } from "./screens";
 
 /**
- * ADR-098, the agent page's room (Eyad, 2026-12-13: "two sidebars open at once"): the column folds
+ * ADR-101, the agent page's room (Eyad, 2026-12-13: "two sidebars open at once"): the column folds
  * on Build and Test and gives the person's own choice back on leaving; every pane there has a drag
  * handle that mirrors in Arabic, answers the keyboard, folds when dragged away, and keeps its size
  * for the person; and the shots of a folded, unfolded and resized page.

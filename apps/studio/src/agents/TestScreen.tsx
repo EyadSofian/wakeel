@@ -42,7 +42,7 @@ export function TestScreen({ workspaceId, botId }: { workspaceId: string; botId:
     look,
     answeredLast,
   } = useTestChat(workspaceId, botId);
-  // ADR-098: the run beside the chat, and the graph above its timeline, keep the sizes dragged to.
+  // ADR-101: the run beside the chat, and the graph above its timeline, keep the sizes dragged to.
   const runPane = usePane("test.run", PANES.run);
   const graphPane = usePane("test.graph", PANES.runGraph);
 

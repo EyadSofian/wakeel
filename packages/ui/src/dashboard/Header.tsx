@@ -6,7 +6,7 @@ import { useFrameUtilities } from "./Utilities";
  * one line of context, and the page's own actions on the end side. It is not a bar: it sits on the
  * canvas with the page, so a dashboard reads as one surface.
  *
- * ADR-098: its first line is the page's top bar. The breadcrumb sits on the start side and the
+ * ADR-101: its first line is the page's top bar. The breadcrumb sits on the start side and the
  * frame's own controls (theme, language, the person's menu) on the end side, so they are in the
  * same corner on every page; the title and the page's actions follow on the next line.
  */

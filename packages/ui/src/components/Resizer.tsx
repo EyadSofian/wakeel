@@ -13,7 +13,7 @@ export type { PaneEdge, PaneSpec } from "./resize-model";
 export { clampSize, dragTo, growth, KEY_STEP, KEY_STEP_LARGE, keyTo, paneKey, readSize } from "./resize-model";
 
 /**
- * A pane's size, kept under `storageKey` (ADR-098). The size changes live while a handle moves and
+ * A pane's size, kept under `storageKey` (ADR-101). The size changes live while a handle moves and
  * is written to storage only when the movement ends (`commit`), so a drag is not hundreds of writes.
  * Without storage the size lasts for this page only.
  */
@@ -56,7 +56,7 @@ export function paneStyle(size: number, spec: Pick<PaneSpec, "min">): CSSPropert
 }
 
 /**
- * A drag handle on one edge of a pane (ADR-098): a thin line that turns to the accent on hover,
+ * A drag handle on one edge of a pane (ADR-101): a thin line that turns to the accent on hover,
  * focus and drag. It is a WAI-ARIA window splitter: focusable, the arrow keys move it (Shift for a
  * bigger step), Home and End go to the smallest and largest size, Enter and a double-click return
  * to the starting size. In a right-to-left page it mirrors, for the pointer and the arrows alike.

@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 
 /**
- * Whether the app column shows icons only (ADR-098).
+ * Whether the app column shows icons only (ADR-101).
  *
  * The person's own choice is remembered for every page (`wakeel-studio-sidebar`, ADR-086). The
  * agent's workbench (Build and Test, which have panels of their own beside the canvas) folds the

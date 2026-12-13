@@ -1,4 +1,4 @@
-# ADR-098: Room on the agent page, resizable panes, and the controls in the top bar
+# ADR-101: Room on the agent page, resizable panes, and the controls in the top bar
 
 **Status:** proposed (2026-12-13). Waiting for Eyad's review of PR p32-1.
 **Owner input:** Eyad, 2026-12-13:
