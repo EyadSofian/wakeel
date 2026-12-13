@@ -1,16 +1,5 @@
-import {
-  File,
-  FileCsv,
-  FileDoc,
-  FilePdf,
-  FilePpt,
-  FileText,
-  FileXls,
-  type Icon,
-  UploadSimple,
-  X,
-} from "@phosphor-icons/react";
 import { Button, MotionScope, useMotionTokens } from "@wakeel/ui";
+import { File, FileSpreadsheet, FileText, FileType, type LucideIcon, Presentation, Upload, X } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
 import { type DragEvent, useRef, useState } from "react";
 
@@ -24,19 +13,19 @@ export const ACCEPT = ".pdf,.docx,.doc,.pptx,.xlsx,.csv,.txt,.md,.html";
 export const MAX_FILES = 20;
 
 interface FileKind {
-  icon: Icon;
+  icon: LucideIcon;
   label: string;
   /** Category tile classes from the design system, so each type keeps one colour. */
   tone: string;
 }
 
 const KINDS: Record<string, FileKind> = {
-  pdf: { icon: FilePdf, label: "PDF", tone: "bg-cat-human-subtle text-cat-human" },
-  doc: { icon: FileDoc, label: "Word", tone: "bg-cat-logic-subtle text-cat-logic" },
-  docx: { icon: FileDoc, label: "Word", tone: "bg-cat-logic-subtle text-cat-logic" },
-  xlsx: { icon: FileXls, label: "Excel", tone: "bg-cat-trigger-subtle text-cat-trigger" },
-  csv: { icon: FileCsv, label: "CSV", tone: "bg-cat-trigger-subtle text-cat-trigger" },
-  pptx: { icon: FilePpt, label: "PowerPoint", tone: "bg-cat-tool-subtle text-cat-tool" },
+  pdf: { icon: FileType, label: "PDF", tone: "bg-cat-human-subtle text-cat-human" },
+  doc: { icon: FileText, label: "Word", tone: "bg-cat-logic-subtle text-cat-logic" },
+  docx: { icon: FileText, label: "Word", tone: "bg-cat-logic-subtle text-cat-logic" },
+  xlsx: { icon: FileSpreadsheet, label: "Excel", tone: "bg-cat-trigger-subtle text-cat-trigger" },
+  csv: { icon: FileSpreadsheet, label: "CSV", tone: "bg-cat-trigger-subtle text-cat-trigger" },
+  pptx: { icon: Presentation, label: "PowerPoint", tone: "bg-cat-tool-subtle text-cat-tool" },
   md: { icon: FileText, label: "Markdown", tone: "bg-cat-ai-subtle text-cat-ai" },
   txt: { icon: FileText, label: "Text", tone: "bg-cat-ai-subtle text-cat-ai" },
   html: { icon: FileText, label: "HTML", tone: "bg-cat-ai-subtle text-cat-ai" },
@@ -76,7 +65,7 @@ function FileStack({ open }: { open: boolean }) {
               transition={tokens.liquid.expressive}
             >
               <span className={`wk-file-card-tile ${kind.tone}`}>
-                <Glyph className="size-icon-lg" weight="duotone" />
+                <Glyph className="size-icon-lg" />
               </span>
               {i === STACK.length - 1 ? (
                 <span className="text-micro font-semibold text-secondary">{kind.label}</span>
@@ -134,7 +123,7 @@ export function KnowledgeDrop({
         >
           {compact ? (
             <span className="wk-file-row-tile bg-accent-subtle text-accent-text" aria-hidden="true">
-              <UploadSimple className="size-icon-lg" weight="bold" />
+              <Upload className="size-icon-lg" />
             </span>
           ) : (
             <FileStack open={dragging || hover} />
@@ -150,7 +139,7 @@ export function KnowledgeDrop({
           <Button
             type="button"
             variant="primary"
-            icon={<UploadSimple className="size-icon-lg" weight="bold" />}
+            icon={<Upload className="size-icon-lg" />}
             onClick={() => picker.current?.click()}
             disabled={disabled}
           >
@@ -192,7 +181,7 @@ export function KnowledgeDrop({
                     className="wk-file-row"
                   >
                     <span className={`wk-file-row-tile ${kind.tone}`} aria-hidden="true">
-                      <Glyph className="size-icon-lg" weight="duotone" />
+                      <Glyph className="size-icon-lg" />
                     </span>
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="truncate text-body font-medium text-primary">

@@ -1,26 +1,26 @@
-import {
-  BookOpenText,
-  CaretUpDown,
-  ChartLineUp,
-  ChatsCircle,
-  Check,
-  ClockCounterClockwise,
-  GearSix,
-  type Icon,
-  PencilRuler,
-  PlugsConnected,
-  Plus,
-  Robot,
-  SidebarSimple,
-  SlidersHorizontal,
-  SquaresFour,
-  Table,
-  UsersThree,
-} from "@phosphor-icons/react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { BRAND } from "@wakeel/config/brand";
 import { FRAME_CARD, FRAME_ITEM, FrameBrand, FrameGroup, FrameItemBody, FrameNav, Monogram } from "@wakeel/ui";
 import { ApiError } from "@wakeel/web/api";
+import {
+  BookOpenText,
+  Bot,
+  Check,
+  ChevronsUpDown,
+  History,
+  LayoutGrid,
+  type LucideIcon,
+  MessagesSquare,
+  PanelLeft,
+  PencilRuler,
+  PlugZap,
+  Plus,
+  Settings,
+  SlidersHorizontal,
+  Table,
+  TrendingUp,
+  Users,
+} from "lucide-react";
 import { useAgencies, useBots, useQuota, useWorkspace, useWorkspaces } from "../api/queries";
 import { useT } from "../i18n";
 
@@ -54,7 +54,7 @@ type To =
 
 interface Item {
   label: string;
-  icon: Icon;
+  icon: LucideIcon;
   to: To;
 }
 
@@ -62,18 +62,18 @@ interface Item {
 const AGENT_ITEMS: Item[] = [
   { label: "Knowledge", icon: BookOpenText, to: "/w/$workspaceId/b/$botId/knowledge" },
   { label: "Tables", icon: Table, to: "/w/$workspaceId/b/$botId/tables" },
-  { label: "Integrations", icon: PlugsConnected, to: "/w/$workspaceId/b/$botId/connections" },
-  { label: "Conversations", icon: ChatsCircle, to: "/w/$workspaceId/b/$botId/runs" },
-  { label: "Versions", icon: ClockCounterClockwise, to: "/w/$workspaceId/b/$botId/versions" },
+  { label: "Integrations", icon: PlugZap, to: "/w/$workspaceId/b/$botId/connections" },
+  { label: "Conversations", icon: MessagesSquare, to: "/w/$workspaceId/b/$botId/runs" },
+  { label: "Versions", icon: History, to: "/w/$workspaceId/b/$botId/versions" },
   { label: "Agent settings", icon: SlidersHorizontal, to: "/w/$workspaceId/b/$botId/settings" },
 ];
 
 /** After the divider: who works here, the agency's workspaces, and the rest of the settings. */
 const WORKSPACE: Item[] = [
-  { label: "Usage", icon: ChartLineUp, to: "/w/$workspaceId/usage" },
-  { label: "Team", icon: UsersThree, to: "/w/$workspaceId/settings/members" },
-  { label: "Workspaces", icon: SquaresFour, to: "/w/$workspaceId/agency" },
-  { label: "Settings", icon: GearSix, to: "/w/$workspaceId/settings/general" },
+  { label: "Usage", icon: TrendingUp, to: "/w/$workspaceId/usage" },
+  { label: "Team", icon: Users, to: "/w/$workspaceId/settings/members" },
+  { label: "Workspaces", icon: LayoutGrid, to: "/w/$workspaceId/agency" },
+  { label: "Settings", icon: Settings, to: "/w/$workspaceId/settings/general" },
 ];
 
 /** Initials moved to @wakeel/ui (ADR-092); re-exported for the screens that import it from here. */
@@ -106,13 +106,7 @@ function NavItem({
       title={collapsed ? item.label : undefined}
       className={FRAME_ITEM}
     >
-      {({ isActive }) => (
-        <FrameItemBody
-          icon={<Glyph weight={isActive || section ? "duotone" : "regular"} />}
-          label={item.label}
-          collapsed={collapsed}
-        />
-      )}
+      {({ isActive }) => <FrameItemBody icon={<Glyph />} label={item.label} collapsed={collapsed} />}
     </Link>
   );
 }
@@ -141,7 +135,7 @@ function WorkspaceMenu({ workspaceId, collapsed }: { workspaceId: string; collap
                 </span>
                 <span className="wk-frame-card__meta">{planLabel(plan)}</span>
               </span>
-              <CaretUpDown className="size-icon shrink-0" aria-hidden="true" />
+              <ChevronsUpDown className="size-icon shrink-0" aria-hidden="true" />
             </>
           )}
         </>
@@ -152,7 +146,7 @@ function WorkspaceMenu({ workspaceId, collapsed }: { workspaceId: string; collap
           {(workspaces.data ?? []).map((w) => (
             <MenuItem
               key={w.id}
-              icon={w.id === workspaceId ? <Check weight="bold" /> : <span />}
+              icon={w.id === workspaceId ? <Check /> : <span />}
               onSelect={() => {
                 close();
                 void navigate({ to: "/w/$workspaceId", params: { workspaceId: w.id } });
@@ -219,8 +213,8 @@ export function Sidebar({ workspaceId, botId }: { workspaceId?: string; botId?: 
           collapsed={collapsed}
           onToggle={toggle}
           labels={{ expand: t("rail.expand"), collapse: t("rail.collapse") }}
-          expandIcon={<SidebarSimple />}
-          collapseIcon={<SidebarSimple />}
+          expandIcon={<PanelLeft />}
+          collapseIcon={<PanelLeft />}
         />
       }
       top={workspaceId ? <WorkspaceMenu workspaceId={workspaceId} collapsed={collapsed} /> : undefined}
@@ -228,7 +222,7 @@ export function Sidebar({ workspaceId, botId }: { workspaceId?: string; botId?: 
       {workspaceId ? (
         <>
           <FrameGroup>
-            {row({ label: "Agents", icon: Robot, to: "/w/$workspaceId" }, { exact: true, section: !botId && inAgent })}
+            {row({ label: "Agents", icon: Bot, to: "/w/$workspaceId" }, { exact: true, section: !botId && inAgent })}
           </FrameGroup>
           {botId ? (
             <FrameGroup label="This agent">

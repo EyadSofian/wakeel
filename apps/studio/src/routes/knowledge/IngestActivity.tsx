@@ -1,5 +1,5 @@
-import { CheckCircle, CircleNotch, WarningCircle } from "@phosphor-icons/react";
 import { MotionScope, useMotionTokens } from "@wakeel/ui";
+import { CircleAlert, CircleCheck, LoaderCircle } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { type Activity, READY_NOTICE_MS } from "./ingest";
@@ -50,7 +50,7 @@ export function IngestActivity({ activity: a }: { activity: Activity | undefined
             >
               {!a.settled ? (
                 <>
-                  <CircleNotch className="wk-spin size-icon text-accent-text" weight="bold" aria-hidden="true" />
+                  <LoaderCircle className="wk-spin size-icon text-accent-text" aria-hidden="true" />
                   <span className="font-medium text-primary">
                     Reading {n(a.working)} {a.working === 1 ? "source" : "sources"}
                   </span>
@@ -62,7 +62,7 @@ export function IngestActivity({ activity: a }: { activity: Activity | undefined
                 </>
               ) : a.failed > 0 ? (
                 <>
-                  <WarningCircle className="size-icon text-warning" weight="fill" aria-hidden="true" />
+                  <CircleAlert className="size-icon text-warning" aria-hidden="true" />
                   <span className="font-medium text-primary">Knowledge ready</span>
                   <span className="tabular-nums text-secondary">
                     {n(a.ready)} ready · {n(a.failed)} could not be read
@@ -70,7 +70,7 @@ export function IngestActivity({ activity: a }: { activity: Activity | undefined
                 </>
               ) : (
                 <>
-                  <CheckCircle className="size-icon text-success" weight="fill" aria-hidden="true" />
+                  <CircleCheck className="size-icon text-success" aria-hidden="true" />
                   <span className="font-medium text-primary">Knowledge ready</span>
                   <span className="tabular-nums text-secondary">
                     {n(a.ready)} {a.ready === 1 ? "document" : "documents"}

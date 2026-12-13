@@ -4,6 +4,7 @@ export * from "./components/Dialog";
 export * from "./components/Dropdown";
 export * from "./components/Feedback";
 export * from "./components/Field";
+export * from "./components/IconDefaults";
 export * from "./components/PasswordStrength";
 export * from "./components/panes";
 export * from "./components/Resizer";

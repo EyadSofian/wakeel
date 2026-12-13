@@ -1,18 +1,18 @@
-import {
-  ArrowsClockwise,
-  Check,
-  CheckCircle,
-  CircleNotch,
-  DownloadSimple,
-  Globe,
-  type Icon,
-  TextAa,
-  Trash,
-  TreeStructure,
-  WarningCircle,
-} from "@phosphor-icons/react";
 import { ERRORS, type ErrorCode, type KnowledgeSourceSummary } from "@wakeel/contracts/browser";
 import { Button } from "@wakeel/ui";
+import {
+  CaseSensitive,
+  Check,
+  CircleAlert,
+  CircleCheck,
+  Download,
+  Globe,
+  LoaderCircle,
+  type LucideIcon,
+  RefreshCw,
+  Trash2,
+  Workflow,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { fileKind } from "../../agents/KnowledgeDrop";
 import { isSettled, type Phase, sourcePhase, stageViews } from "./ingest";
@@ -25,10 +25,10 @@ import { isSettled, type Phase, sourcePhase, stageViews } from "./ingest";
 
 const n = (value: number) => value.toLocaleString("en");
 
-function kindOf(s: KnowledgeSourceSummary): { icon: Icon; label: string; tone: string } {
+function kindOf(s: KnowledgeSourceSummary): { icon: LucideIcon; label: string; tone: string } {
   if (s.kind === "file") return fileKind(s.label);
-  if (s.kind === "text") return { icon: TextAa, label: "Text", tone: "bg-cat-ai-subtle text-cat-ai" };
-  if (s.kind === "sitemap") return { icon: TreeStructure, label: "Sitemap", tone: "bg-cat-flow-subtle text-cat-flow" };
+  if (s.kind === "text") return { icon: CaseSensitive, label: "Text", tone: "bg-cat-ai-subtle text-cat-ai" };
+  if (s.kind === "sitemap") return { icon: Workflow, label: "Sitemap", tone: "bg-cat-flow-subtle text-cat-flow" };
   if (s.kind === "url") return { icon: Globe, label: "Web page", tone: "bg-cat-flow-subtle text-cat-flow" };
   return { icon: Globe, label: "Website", tone: "bg-cat-flow-subtle text-cat-flow" };
 }
@@ -74,7 +74,7 @@ export function SourceCard({
     >
       <header className="flex items-center gap-5">
         <span className={`wk-file-row-tile ${kind.tone}`} aria-hidden="true">
-          <Glyph className="size-icon-lg" weight="duotone" />
+          <Glyph className="size-icon-lg" />
         </span>
         <div className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-body font-medium text-primary">
@@ -87,25 +87,25 @@ export function SourceCard({
         </div>
         <span className={`wk-phase wk-phase-${phase}`}>
           {working ? (
-            <CircleNotch className="wk-spin size-icon" weight="bold" aria-hidden="true" />
+            <LoaderCircle className="wk-spin size-icon" aria-hidden="true" />
           ) : phase === "ready" ? (
-            <CheckCircle className="size-icon" weight="fill" aria-hidden="true" />
+            <CircleCheck className="size-icon" aria-hidden="true" />
           ) : (
-            <WarningCircle className="size-icon" weight="fill" aria-hidden="true" />
+            <CircleAlert className="size-icon" aria-hidden="true" />
           )}
           {PHASE_LABEL[phase]}
         </span>
         <div className="flex gap-1">
           {onDownload ? (
             <IconAction label={`Download ${s.label}`} onClick={onDownload}>
-              <DownloadSimple className="size-icon" />
+              <Download className="size-icon" />
             </IconAction>
           ) : null}
           <IconAction label={`Sync ${s.label}`} disabled={syncing || working} onClick={onSync}>
-            <ArrowsClockwise className="size-icon" />
+            <RefreshCw className="size-icon" />
           </IconAction>
           <IconAction label={`Remove ${s.label}`} onClick={onRemove}>
-            <Trash className="size-icon" />
+            <Trash2 className="size-icon" />
           </IconAction>
         </div>
       </header>
@@ -148,7 +148,7 @@ export function SourceCard({
 
       {failure && (phase === "failed" || phase === "partial") ? (
         <div className="wk-source-failure" role={phase === "failed" ? "alert" : "status"}>
-          <WarningCircle className="size-icon shrink-0 text-warning" weight="fill" aria-hidden="true" />
+          <CircleAlert className="size-icon shrink-0 text-warning" aria-hidden="true" />
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <p dir="auto" className="text-body font-medium text-primary">
               {failure.title}
@@ -196,7 +196,7 @@ function Stages({ source }: { source: KnowledgeSourceSummary }) {
       {views.map((v) =>
         v.state === "active" ? (
           <li key={v.stage} className="wk-stage-chip wk-stage-chip-active" aria-current="step">
-            <CircleNotch className="wk-spin size-icon text-accent-text" weight="bold" aria-hidden="true" />
+            <LoaderCircle className="wk-spin size-icon text-accent-text" aria-hidden="true" />
             <span className="font-medium text-primary">{v.label}</span>
             <span className="tabular-nums text-secondary">
               {n(v.done)} done{v.running > 0 ? ` · ${n(v.running)} running` : ""}
@@ -204,7 +204,7 @@ function Stages({ source }: { source: KnowledgeSourceSummary }) {
           </li>
         ) : v.state === "done" ? (
           <li key={v.stage} className="wk-stage-chip wk-stage-chip-done">
-            <Check className="size-icon text-success" weight="bold" aria-hidden="true" />
+            <Check className="size-icon text-success" aria-hidden="true" />
             {v.label}
           </li>
         ) : (

@@ -1,5 +1,5 @@
-import { ArrowCounterClockwise, CaretDown, CheckCircle, CircleNotch, Flask, XCircle } from "@phosphor-icons/react";
 import { Button, Chip, Composer, PANES, paneStyle, ResizeHandle, TranscriptList, TypingIndicator } from "@wakeel/ui";
+import { ChevronDown, CircleCheck, CircleX, FlaskConical, LoaderCircle, RotateCcw } from "lucide-react";
 import { forwardRef, useMemo, useState } from "react";
 import { usePane } from "../shell/use-pane";
 import { fmtMs, liveStatus, timeline } from "./run-timeline";
@@ -42,7 +42,7 @@ export const TestDock = forwardRef<HTMLElement, { chat: Chat; open: boolean; onT
         ) : null}
         <div className="wk-dock-chat">
           <header className="wk-dock-head">
-            <Flask className="size-icon-lg text-secondary" aria-hidden="true" />
+            <FlaskConical className="size-icon-lg text-secondary" aria-hidden="true" />
             <h2 className="text-body font-semibold text-primary">Test agent</h2>
             {open ? (
               <div role="tablist" aria-label="Test view" className="wk-dock-tabs">
@@ -70,7 +70,7 @@ export const TestDock = forwardRef<HTMLElement, { chat: Chat; open: boolean; onT
               <Button
                 variant="ghost"
                 size="compact"
-                icon={<ArrowCounterClockwise className="size-icon" aria-hidden="true" />}
+                icon={<RotateCcw className="size-icon" aria-hidden="true" />}
                 onClick={reset}
                 aria-label="Reset the test chat"
               >
@@ -84,7 +84,10 @@ export const TestDock = forwardRef<HTMLElement, { chat: Chat; open: boolean; onT
               aria-label={open ? "Hide the test chat" : "Show the test chat"}
               onClick={onToggle}
             >
-              <CaretDown className={`size-icon transition-transform ${open ? "" : "rotate-180"}`} aria-hidden="true" />
+              <ChevronDown
+                className={`size-icon transition-transform ${open ? "" : "rotate-180"}`}
+                aria-hidden="true"
+              />
             </button>
           </header>
           {open ? (
@@ -193,11 +196,11 @@ function TraceColumn({ chat }: { chat: Chat }) {
             <li key={r.key} className="wk-trace-row" data-status={r.status}>
               <span className="wk-trace-dot" aria-hidden="true">
                 {r.status === "ok" ? (
-                  <CheckCircle className="size-icon-lg text-success" weight="fill" />
+                  <CircleCheck className="size-icon-lg text-success" />
                 ) : r.status === "error" ? (
-                  <XCircle className="size-icon-lg text-error" weight="fill" />
+                  <CircleX className="size-icon-lg text-error" />
                 ) : (
-                  <CircleNotch className="wk-spin size-icon-lg text-accent" weight="bold" />
+                  <LoaderCircle className="wk-spin size-icon-lg text-accent" />
                 )}
               </span>
               <span className="flex min-w-0 flex-1 flex-col">

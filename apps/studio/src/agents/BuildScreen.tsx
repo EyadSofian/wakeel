@@ -1,22 +1,22 @@
-import {
-  ArrowArcLeft,
-  ArrowArcRight,
-  ArrowsIn,
-  ArrowsOut,
-  BookOpenText,
-  CaretDown,
-  CornersOut,
-  Cursor,
-  GearSix,
-  Graph,
-  HandGrabbing,
-  Plus,
-  Trash,
-  Wrench,
-  X,
-} from "@phosphor-icons/react";
 import { Banner, Button, CATEGORY_CLASSES, EmptyState, PANES, paneStyle, ResizeHandle } from "@wakeel/ui";
 import { ReactFlowProvider, useReactFlow, useViewport } from "@xyflow/react";
+import {
+  BookOpenText,
+  ChevronDown,
+  Grab,
+  Maximize,
+  Maximize2,
+  Minimize2,
+  MousePointer2,
+  Plus,
+  Redo2,
+  Settings,
+  Trash2,
+  Undo2,
+  Waypoints,
+  Wrench,
+  X,
+} from "lucide-react";
 import { type DragEvent, type ReactNode, type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { AppShell } from "../shell/AppShell";
 import { Menu, MenuItem } from "../shell/Menu";
@@ -372,10 +372,10 @@ function CanvasBar({
   const { zoom } = useViewport();
   const onCanvas = tab === "builder";
   const tabs: { id: CanvasTab; label: string; icon: ReactNode }[] = [
-    { id: "builder", label: "Builder", icon: <Graph className="size-icon" aria-hidden="true" /> },
+    { id: "builder", label: "Builder", icon: <Waypoints className="size-icon" aria-hidden="true" /> },
     { id: "knowledge", label: "Knowledge", icon: <BookOpenText className="size-icon" aria-hidden="true" /> },
     { id: "tools", label: "Tools", icon: <Wrench className="size-icon" aria-hidden="true" /> },
-    { id: "settings", label: "Settings", icon: <GearSix className="size-icon" aria-hidden="true" /> },
+    { id: "settings", label: "Settings", icon: <Settings className="size-icon" aria-hidden="true" /> },
   ];
   return (
     <div className="wk-canvas-bar">
@@ -405,7 +405,7 @@ function CanvasBar({
           disabled={!canUndo}
           onClick={undo}
         >
-          <ArrowArcLeft className="wk-flip-rtl size-icon" aria-hidden="true" />
+          <Undo2 className="wk-flip-rtl size-icon" aria-hidden="true" />
         </button>
         <button
           type="button"
@@ -415,7 +415,7 @@ function CanvasBar({
           disabled={!canRedo}
           onClick={redo}
         >
-          <ArrowArcRight className="wk-flip-rtl size-icon" aria-hidden="true" />
+          <Redo2 className="wk-flip-rtl size-icon" aria-hidden="true" />
         </button>
       </fieldset>
       <button
@@ -427,9 +427,9 @@ function CanvasBar({
         onClick={onFullscreen}
       >
         {fullscreen ? (
-          <ArrowsIn className="size-icon" aria-hidden="true" />
+          <Minimize2 className="size-icon" aria-hidden="true" />
         ) : (
-          <ArrowsOut className="size-icon" aria-hidden="true" />
+          <Maximize2 className="size-icon" aria-hidden="true" />
         )}
       </button>
       <Menu
@@ -439,7 +439,7 @@ function CanvasBar({
         trigger={
           <>
             <span className="tabular-nums">{onCanvas ? `${Math.round(zoom * 100)}%` : "—"}</span>
-            <CaretDown className="size-icon text-tertiary" aria-hidden="true" />
+            <ChevronDown className="size-icon text-tertiary" aria-hidden="true" />
           </>
         }
       >
@@ -457,7 +457,7 @@ function CanvasBar({
               </MenuItem>
             ))}
             <MenuItem
-              icon={<CornersOut />}
+              icon={<Maximize />}
               onSelect={() => {
                 close();
                 if (onCanvas) onFit();
@@ -496,7 +496,7 @@ function ToolStrip({
         title="Select"
         onClick={() => onPan(false)}
       >
-        <Cursor className="size-icon-lg" aria-hidden="true" />
+        <MousePointer2 className="size-icon-lg" aria-hidden="true" />
       </button>
       <button
         type="button"
@@ -506,7 +506,7 @@ function ToolStrip({
         title="Pan: drag the canvas"
         onClick={() => onPan(true)}
       >
-        <HandGrabbing className="size-icon-lg" aria-hidden="true" />
+        <Grab className="size-icon-lg" aria-hidden="true" />
       </button>
       <button
         type="button"
@@ -515,7 +515,7 @@ function ToolStrip({
         title="Fit to screen"
         onClick={onFit}
       >
-        <CornersOut className="size-icon-lg" aria-hidden="true" />
+        <Maximize className="size-icon-lg" aria-hidden="true" />
       </button>
       <button
         type="button"
@@ -534,7 +534,7 @@ function ToolStrip({
         disabled={!onRemove}
         onClick={onRemove}
       >
-        <Trash className="size-icon-lg" aria-hidden="true" />
+        <Trash2 className="size-icon-lg" aria-hidden="true" />
       </button>
     </div>
   );
@@ -559,7 +559,7 @@ function PartsList({ kind, onAdd }: { kind: "knowledge" | "tools"; onAdd: () => 
                 : "The documents the agent searches before it answers."}
             </p>
           </div>
-          <Button icon={<Plus className="size-icon" weight="bold" />} onClick={onAdd}>
+          <Button icon={<Plus className="size-icon" />} onClick={onAdd}>
             {kind === "tools" ? "Add tool" : "Add knowledge"}
           </Button>
         </div>
@@ -582,7 +582,7 @@ function PartsList({ kind, onAdd }: { kind: "knowledge" | "tools"; onAdd: () => 
                     onClick={() => select(p.selection)}
                   >
                     <span className={`wk-node-tile ${CATEGORY_CLASSES[p.category].tile}`} aria-hidden="true">
-                      <Glyph className="size-icon-lg" weight="duotone" />
+                      <Glyph className="size-icon-lg" />
                     </span>
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span dir="auto" className="truncate text-body font-semibold text-primary">
