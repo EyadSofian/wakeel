@@ -1,6 +1,6 @@
 # ADR-096: Orange as the secondary brand colour, and neutral greys
 
-**Status:** proposed (2026-12-13). Waits for Eyad's written OK.
+**Status:** accepted (Eyad, 2026-12-13: "Approve ADR-096").
 **Owner input:** Eyad, 2026-12-13:
 - "We don't use our whole palette."
 - The logo's orange (`--brand-orange`, #ec4d25) is almost unused.
