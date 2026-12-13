@@ -20,6 +20,7 @@ export * from "./search";
 export * from "./secret-values";
 export * from "./secrets";
 export * from "./sessions";
+export * from "./subscriptions";
 export * from "./traces";
 export * from "./trials";
 export * from "./usage";

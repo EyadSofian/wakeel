@@ -56,6 +56,8 @@ export const EntitlementGrantId = entityId("egr");
 /** ADR-085: agencies and their members. */
 export const AgencyId = entityId("agy");
 export const AgencyMemberId = entityId("agm");
+/** ADR-098: a workspace's subscription. */
+export const SubscriptionId = entityId("sub");
 
 export const WorkflowId = elementId("wf");
 export const NodeId = elementId("node");

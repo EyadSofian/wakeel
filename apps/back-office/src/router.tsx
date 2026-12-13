@@ -2,9 +2,10 @@ import { createBrowserHistory, createRootRoute, createRoute, createRouter } from
 import { Admins } from "./screens/Admins";
 import { Audit } from "./screens/Audit";
 import { Overview } from "./screens/Overview";
-import { Integrations, Settings, Subscriptions } from "./screens/Pending";
+import { Integrations, Settings } from "./screens/Pending";
 import { PlanDetail } from "./screens/plans/PlanDetail";
 import { PlansList } from "./screens/plans/PlansList";
+import { SubscriptionsList } from "./screens/subscriptions/SubscriptionsList";
 import { Users } from "./screens/Users";
 import { WorkspaceDetail } from "./screens/WorkspaceDetail";
 import { Workspaces } from "./screens/Workspaces";
@@ -38,7 +39,7 @@ const workspaceRoute = createRoute({
 const subscriptionsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/subscriptions",
-  component: Subscriptions,
+  component: SubscriptionsList,
 });
 const plansRoute = createRoute({ getParentRoute: () => rootRoute, path: "/plans", component: PlansList });
 const planRoute = createRoute({

@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { PLAN_CATALOG_V1 } from "@wakeel/contracts";
+import type { AdminPlan } from "@wakeel/contracts";
 import { Button, Dialog, Field, Input, StatCard, Table, Td, THead, Th, Tr, WidgetGrid } from "@wakeel/ui";
 import { FlaskConical, Tags } from "lucide-react";
 import { useState } from "react";
@@ -14,6 +14,9 @@ import {
 } from "../api/queries";
 import { type MessageKey, useLocale, useT } from "../i18n";
 import { Empty, ErrorState, Loading, ScreenHeader } from "../shell/States";
+import { PlanPicker } from "./plans/PlanPicker";
+import { usePlanLabel } from "./subscriptions/parts";
+import { SubscriptionCard } from "./subscriptions/SubscriptionCard";
 import { TRIAL_STATUS_KEY } from "./Workspaces";
 
 /**
@@ -30,6 +33,7 @@ import { TRIAL_STATUS_KEY } from "./Workspaces";
 
 const SOURCE_KEY: Record<string, MessageKey> = {
   grant: "workspace.source.grant",
+  subscription: "workspace.source.subscription",
   trial: "workspace.source.trial",
   plan: "workspace.source.plan",
   none: "workspace.source.none",
@@ -49,7 +53,10 @@ export function WorkspaceDetail({ workspaceId }: { workspaceId: string }) {
 
   const [dialog, setDialog] = useState<"activate" | "extend" | "terminate" | "grant" | null>(null);
   const [revoking, setRevoking] = useState<string | null>(null);
-  const [planKey, setPlanKey] = useState("standard");
+  // ADR-098: chosen from the plans on sale, never typed. The old free-text default was "standard",
+  // which is not a plan and entitled nothing.
+  const [plan, setPlan] = useState<AdminPlan | undefined>();
+  const planLabel = usePlanLabel();
   const [hours, setHours] = useState("24");
   const [reason, setReason] = useState("");
   const [expiresAt, setExpiresAt] = useState("");
@@ -64,7 +71,7 @@ export function WorkspaceDetail({ workspaceId }: { workspaceId: string }) {
   if (state.isPending || me.isPending) return <Loading />;
   if (state.isError) return <ErrorState error={state.error} onRetry={() => void state.refetch()} />;
 
-  const { entitlement, trial, grants } = state.data;
+  const { entitlement, trial, grants, subscription } = state.data;
   const liveGrants = grants.filter((g) => g.revokedAt === null);
   const busy = activate.isPending || extend.isPending || terminate.isPending || grant.isPending || revoke.isPending;
   // The most recent failure from any action, shown once above the actions rather than per button.
@@ -86,7 +93,7 @@ export function WorkspaceDetail({ workspaceId }: { workspaceId: string }) {
         <StatCard
           icon={<Tags />}
           tone="ink"
-          value={PLAN_CATALOG_V1.find((p) => p.key === entitlement.planKey)?.name ?? entitlement.planKey}
+          value={entitlement.planKey === "free" ? t("workspace.noPlan") : planLabel(entitlement.planKey)}
           caption={t("workspace.entitlement")}
           trend={{
             label: `${t("workspace.entitlementSource")}: ${t(SOURCE_KEY[entitlement.source] ?? "workspace.source.none")}`,
@@ -117,6 +124,8 @@ export function WorkspaceDetail({ workspaceId }: { workspaceId: string }) {
           />
         )}
       </WidgetGrid>
+
+      <SubscriptionCard workspaceId={workspaceId} subscription={subscription} canWrite={can("subscriptions.write")} />
 
       {failure === null || failure === undefined ? null : <ErrorState error={failure} />}
 
@@ -174,9 +183,7 @@ export function WorkspaceDetail({ workspaceId }: { workspaceId: string }) {
             <tbody>
               {grants.map((g) => (
                 <Tr key={g.id}>
-                  <Td dir="auto">
-                    {g.planKey} v{g.planVersion}
-                  </Td>
+                  <Td dir="auto">{planLabel(g.planKey, g.planVersion)}</Td>
                   <Td dir="auto">{g.reason}</Td>
                   <Td className="tabular-nums">{formatDate(new Date(g.grantedAt), { dateStyle: "medium" })}</Td>
                   <Td className="tabular-nums">
@@ -215,17 +222,15 @@ export function WorkspaceDetail({ workspaceId }: { workspaceId: string }) {
             <Button
               type="button"
               variant="primary"
-              disabled={busy}
-              onClick={() => activate.mutate({ workspaceId, planKey }, { onSuccess: close })}
+              disabled={busy || plan === undefined}
+              onClick={() => plan && activate.mutate({ workspaceId, planKey: plan.key }, { onSuccess: close })}
             >
               {t("trial.activate")}
             </Button>
           </>
         }
       >
-        <Field label={t("trial.plan")}>
-          {(p) => <Input {...p} value={planKey} onChange={(e) => setPlanKey(e.target.value)} />}
-        </Field>
+        <PlanPicker value={plan?.key ?? ""} onChange={setPlan} label={t("trial.plan")} />
       </Dialog>
 
       <Dialog
@@ -302,13 +307,14 @@ export function WorkspaceDetail({ workspaceId }: { workspaceId: string }) {
             <Button
               type="button"
               variant="primary"
-              disabled={busy || reason.trim().length < 8}
+              disabled={busy || reason.trim().length < 8 || plan === undefined}
               onClick={() =>
+                plan &&
                 grant.mutate(
                   {
                     workspaceId,
-                    planKey,
-                    planVersion: 1,
+                    planKey: plan.key,
+                    planVersion: plan.version,
                     reason: reason.trim(),
                     ...(expiresAt === "" ? {} : { expiresAt: new Date(expiresAt).toISOString() }),
                   },
@@ -321,9 +327,7 @@ export function WorkspaceDetail({ workspaceId }: { workspaceId: string }) {
           </>
         }
       >
-        <Field label={t("trial.plan")}>
-          {(p) => <Input {...p} value={planKey} onChange={(e) => setPlanKey(e.target.value)} />}
-        </Field>
+        <PlanPicker value={plan?.key ?? ""} onChange={setPlan} label={t("trial.plan")} />
         <Field label={t("subs.grantReason")} help={t("subs.grantReasonHelp")}>
           {(p) => <Input {...p} dir="auto" value={reason} onChange={(e) => setReason(e.target.value)} />}
         </Field>

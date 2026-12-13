@@ -18,6 +18,7 @@ import { entitlementGrants, trialGrants, trials } from "../schema/back-office";
 import { workspaces } from "../schema/platform";
 import { publishedVersion } from "./plans";
 import { currentWorkspace } from "./scope";
+import { currentSubscriptionFacts } from "./subscriptions";
 
 /**
  * Trials and entitlement (ADR-078 §§5–7).
@@ -287,6 +288,7 @@ export async function loadEntitlement(tx: Tx, now: Date): Promise<Entitlement> {
 
   const input: EntitlementInput = {
     workspacePlan: workspace.plan,
+    subscription: await currentSubscriptionFacts(tx),
     trial,
     grants: grants.map((g) => ({
       planKey: g.planKey,

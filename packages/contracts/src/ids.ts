@@ -58,6 +58,8 @@ export const ENTITY_PREFIXES = [
   // ADR-085: agencies and their members.
   "agy",
   "agm",
+  // ADR-098: subscriptions without a payment provider.
+  "sub",
 ] as const;
 export type EntityPrefix = (typeof ENTITY_PREFIXES)[number];
 

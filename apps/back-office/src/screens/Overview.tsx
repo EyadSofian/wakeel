@@ -1,5 +1,4 @@
 import { Link } from "@tanstack/react-router";
-import { PLAN_CATALOG_V1 } from "@wakeel/contracts";
 import {
   Card,
   type ChartDay,
@@ -22,6 +21,7 @@ import type { ReactNode } from "react";
 import { type OverviewActivity, useAudit, useMe, useOverview, useOverviewActivity } from "../api/queries";
 import { useLocale, useT } from "../i18n";
 import { ErrorState, ScreenHeader } from "../shell/States";
+import { usePlanLabel } from "./subscriptions/parts";
 
 /**
  * Overview: the operator dashboard (ADR-092). A greeting, one stat card per platform count, sign-ups
@@ -49,8 +49,6 @@ export function signupDays(activity: OverviewActivity | undefined, locale: strin
   });
 }
 
-const planName = (key: string) =>
-  PLAN_CATALOG_V1.find((p) => p.key === key)?.name ?? `${key.charAt(0).toUpperCase()}${key.slice(1)}`;
 const sum = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0);
 
 export function Overview() {
@@ -59,6 +57,7 @@ export function Overview() {
   const overview = useOverview();
   const activity = useOverviewActivity();
   const me = useMe();
+  const planName = usePlanLabel();
   const canAudit = me.data?.permissions.includes("audit.read") ?? false;
   const audit = useAudit(undefined, undefined, canAudit);
   const now = new Date();

@@ -33,6 +33,7 @@ export const ADMIN_PERMISSIONS = [
   "subscriptions.read",
   "subscriptions.grant",
   "subscriptions.revoke",
+  "subscriptions.write",
   "integrations.read",
   "integrations.write",
   "admins.read",

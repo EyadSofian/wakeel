@@ -22,6 +22,7 @@ import { memberRoutes } from "./routes/members";
 import { type ModelDeps as ModelRouteDeps, modelRoutes } from "./routes/models";
 import { planRoutes } from "./routes/plans";
 import { portableRoutes } from "./routes/portable";
+import { subscriptionRoutes } from "./routes/subscriptions";
 import { tableRowRoutes } from "./routes/table-rows";
 import { tableRoutes } from "./routes/tables";
 import { traceRoutes } from "./routes/traces";
@@ -157,6 +158,7 @@ export function buildApp(options: AppOptions) {
     void app.register(authRoutes, deps);
     void app.register(adminRoutes, deps);
     void app.register(planRoutes, deps);
+    void app.register(subscriptionRoutes, deps);
     void app.register(workspaceRoutes, deps);
     void app.register(memberRoutes, deps);
     void app.register(agencyRoutes, deps);

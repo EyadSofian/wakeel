@@ -287,6 +287,39 @@ describe("agent turns", () => {
   });
 });
 
+describe("a suspended workspace (ADR-098 §4)", () => {
+  test("refuses a queued turn with the suspension code, without calling the model", async () => {
+    const c = await seed();
+    await su(
+      `insert into subscriptions (id, owner_id, plan_key, plan_version, interval, status,
+         current_period_start, current_period_end, suspended_at, suspended_reason)
+       values ($1, $2, 'business', 1, 'monthly', 'suspended', now(), now() + interval '30 days', now(), 'Abuse report 7.')`,
+      [newId("sub"), c.ws],
+    );
+    let modelCalls = 0;
+    const counting = fakeModel().alwaysThrow(new Error("must not be called"));
+    const original = counting.invoke.bind(counting);
+    counting.invoke = (async (...args: Parameters<typeof original>) => {
+      modelCalls++;
+      return original(...args);
+    }) as typeof counting.invoke;
+    const { d } = deps(counting);
+    await send(c, "hello");
+    await drainConversation(d, c.conversationId);
+
+    const outbox = (await su("select type, payload from outbox_events where conversation_id = $1 order by seq", [
+      c.conversationId,
+    ])) as { type: string; payload: { data: { code?: string; message?: string } } }[];
+    expect(outbox.map((o) => o.type)).toEqual(["error", "turn.completed"]);
+    expect(outbox[0]?.payload.data).toMatchObject({
+      code: "workspace_suspended",
+      message: "This workspace is suspended",
+    });
+    expect(modelCalls).toBe(0);
+    expect(await botTexts(c)).toEqual([]);
+  });
+});
+
 describe("turnInput", () => {
   const event = (kind: string, payload: Record<string, unknown>, seq = 1) =>
     ({ id: newId("evt"), seq, kind, payload, receivedAt: new Date(), processedAt: null }) as never;

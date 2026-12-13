@@ -513,6 +513,32 @@ export const ERRORS = {
     title: "Only the published version can be retired",
     fix: "Open the published version of this plan.",
   },
+  // ADR-098 §4: subscriptions, and what a suspended or lapsed workspace is told.
+  workspace_suspended: {
+    status: 403,
+    title: "This workspace is suspended",
+    fix: "Its agents do not answer until it is restored. Contact {contactEmail}; your agents, knowledge and conversations are kept.",
+  },
+  subscription_lapsed: {
+    status: 403,
+    title: "This workspace's subscription has ended",
+    fix: "Its agents do not answer until it is renewed. Contact {contactEmail}; nothing was deleted.",
+  },
+  subscription_exists: {
+    status: 409,
+    title: "This workspace already has a subscription",
+    fix: "Change its plan or extend its period instead.",
+  },
+  subscription_state: {
+    status: 409,
+    title: "That cannot be done to a {status} subscription",
+    fix: "Reload to see its current state, then choose another action.",
+  },
+  plan_not_on_sale: {
+    status: 409,
+    title: "{key} is not on sale",
+    fix: "Choose a published plan from the catalogue.",
+  },
   plan_catalog_full: {
     status: 409,
     title: "The catalogue holds {limit} plans",

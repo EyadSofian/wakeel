@@ -9,7 +9,7 @@ import { NotBuilt, ScreenHeader } from "../shell/States";
  * administrator who reads a plausible fake figure as real is worse off than one who reads
  * "not built yet".
  *
- * Plans and pricing moved to `plans/` (ADR-098); Subscriptions is next.
+ * Plans and Subscriptions moved to their own folders (ADR-098).
  */
 
 export function Integrations() {
@@ -28,24 +28,6 @@ export function Settings() {
     <>
       <ScreenHeader title={t("settings.title")} />
       <NotBuilt title={t("settings.notBuilt")} body={t("settings.notBuiltBody")} />
-    </>
-  );
-}
-
-/**
- * Subscriptions, which is the workspace list read for its commercial state.
- *
- * It is deliberately a signpost rather than a second list: the entitlement, the trial and the
- * grants all belong to one workspace, and the place to see and change them is that workspace.
- * Naming the module "Subscriptions" while Wakeelk cannot take a payment is a real risk of
- * misreading, so the screen says what it is.
- */
-export function Subscriptions() {
-  const t = useT();
-  return (
-    <>
-      <ScreenHeader title={t("subs.title")} subtitle={t("subs.subtitle")} />
-      <NotBuilt title={t("subs.notBilling")} body={t("workspaces.subtitle")} />
     </>
   );
 }
