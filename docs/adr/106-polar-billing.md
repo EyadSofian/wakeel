@@ -1,0 +1,123 @@
+# ADR-106: Polar as merchant of record, in place of Paddle
+
+**Status:** proposed (2026-12-14)
+**Owner input:** Eyad, 2026-12-14: set up Polar on the existing organization `wakeelk` (id `071ac709-d153-48fa-ab23-456ca52e1d53`), **production**, with products that mirror the Back Office catalogue. Asked whether Polar replaces Paddle or runs beside it, he chose "Polar in place of Paddle". Offered sandbox first, he chose production directly.
+**Changes:** C6 in `docs/marketing/commercial-decisions.md` (Paddle) is reopened and answered Polar. ADR-077's provider sections (§1 "Paddle Billing only", the Paddle facts table, §3's signature scheme, §8's `PADDLE_*` variables) are replaced by §§1–4 below. ADR-077's **design** stays: server-issued checkout intents and claims, a webhook handler that persists then enqueues, a reducer instead of state transitions, entitlements derived and never trusted from the browser, the portal for self-service, and emulator and eval traffic never billable.
+**Builds on:** ADR-077 (billing design), ADR-098 (plan versions, prices and the `subscriptions` table), ADR-088 (platform-managed model keys).
+
+**Nothing in this ADR is implemented.** No billing code exists on `main` at `7be09fb5`.
+
+## Context
+
+ADR-077 chose Paddle because Stripe does not onboard Egyptian sellers and Paddle is a merchant of record. It was never approved and nothing of it was built.
+
+Polar is also a merchant of record: it is the seller, it collects, it charges tax and it issues receipts. It pays out through Stripe Connect Express, and Polar's supported-countries page lists **Egypt** for payouts. Stripe Payments does not have to be available in the seller's country, because Polar takes the payment. The bank account must be in Egypt, in Egyptian pounds; Polar notes that most multi-currency accounts fail Stripe's Connect verification.
+
+What `main` has since ADR-077 was written:
+
+- `plans` and `plan_prices` (0025, 0027, 0033, 0034): versioned, immutable once published. Seeded v1 prices in USD cents: Starter 20000 / 228000, Business 40000 / 456000, Agency 60000 / 684000 (monthly / annual).
+- `subscriptions` (0035, ADR-098 §4): a **platform** table, one live row per workspace, set by an administrator, with stored states `active`, `suspended`, `cancelled`. "It records no payment."
+- The legal pages in `apps/marketing/src/content/legal.ts` name Paddle as merchant of record in eight places, and `commercial.ts` types `billingProvider` as `"paddle" | "creem" | "other" | null`.
+
+### Facts this design is built on
+
+Read from Polar's documentation and Polar's own agent toolkit on 2026-12-14, not from memory. The agent-toolkit skills are Polar's guidance for agents, not its API reference; anything marked (toolkit) is checked again against the installed `@polar-sh/sdk` types before code is written.
+
+| Fact | Value | Source |
+|---|---|---|
+| Signature scheme | Standard Webhooks for secrets created on or after 2026-09-08: headers `webhook-id`, `webhook-timestamp`, `webhook-signature`; HMAC-SHA256 over `{id}.{timestamp}.{rawBody}`; `v1,<base64>`; key is the base64-decoded part after `whsec_` | polar.sh/docs/integrate/webhooks/delivery; Standard Webhooks spec |
+| Verify in TypeScript | `webhooks.validateEvent(body, headers, secret)` from `@polar-sh/sdk/2026-10`; verification failure → 403, unknown type → 202, other → 400 | delivery |
+| Raw body | Required; re-serialising breaks the signature | delivery |
+| Timestamp tolerance | SDK rejects more than five minutes from the server clock | delivery |
+| Delivery | Redelivery reuses the same id; handle each event more than once safely | delivery |
+| Ordering | "Order isn't guaranteed"; read timestamps and statuses from the payload | delivery, events |
+| Dedupe key | `webhook-id` header, not `data.id` (shared across `order.created` and `order.paid`) | delivery; toolkit |
+| Deadline and retries | 2xx within 10 seconds; 10 attempts with backoff up to 20 minutes apart | delivery |
+| Endpoint disabled | After 10 consecutive failed events; pending events skipped, members emailed, redelivery possible for 90 days | delivery, endpoints |
+| Secret rotation | "Reset secret" invalidates the old secret at once; no overlap window | endpoints |
+| Access | `subscription.canceled` does not end access; `subscription.revoked` does. `customer.state_changed` is recommended for access, `order.paid` for fulfilment | events |
+| Checkout | `POST /v1/checkouts/` server-side; `products` (ids, buyer picks one), `external_customer_id`, `metadata` (copied to the order and the subscription), `success_url` with `{CHECKOUT_ID}`; sessions expire after 24 hours; the redirect is not proof of payment | features/checkout/session |
+| Portal | `POST /v1/customer-sessions/` with `external_customer_id` → `customer_portal_url`, temporary | features/customer-portal; toolkit |
+| Products | One billing interval per product; monthly and annual are two products; amounts in cents; archiving stops new checkouts and keeps existing subscriptions renewing | features/products |
+| Fastify | `@polar-sh/fastify` is deprecated; use `@polar-sh/sdk` directly. SDK ≥ 1.0 needs Node 22 | toolkit |
+| Token scopes | `checkouts:write`, `customer_sessions:write` for the API; webhooks need only the secret | toolkit |
+
+Three of those change ADR-077's details. **The dedupe key is a header**, not a body field. **The deadline is 10 seconds**, not five, and the tolerance is five minutes, so ADR-077's departure from the provider's default is no longer needed. **Secret rotation has no overlap**, so a rotation is a short, planned outage of the webhook route, covered by Polar's redelivery.
+
+## Options
+
+1. **Keep Paddle.** ADR-077 as written. The owner has chosen otherwise.
+2. **Polar beside Paddle.** Two providers and a `BillingAdapter` between them. ADR-077 §1 rejected an abstraction over one implementation; two providers with no customers on either is the same guess twice. Rejected.
+3. **Polar in place of Paddle** *(chosen by the owner)*. ADR-077's design on Polar's mechanics.
+
+## Decision
+
+### 1. Polar only
+
+One provider, called through `@polar-sh/sdk` from `packages/billing` and the api. No `BillingAdapter`. No framework adapter: `@polar-sh/fastify` is deprecated.
+
+### 2. Products mirror plan versions
+
+A Polar product is one plan version at one interval. Starter, Business and Agency v1 at monthly and annual are **six products**, in USD, at the cents stored in `plan_prices`.
+
+- `plan_prices` gains `polar_product_id text unique null`. It is filled by an audited administrator action that creates the product in Polar and stores the id in one step, or links a product that already exists after checking its price, currency and interval against the row. It is never in source.
+- The six v1 products are created during setup (2026-12-14), each only after the owner confirms it, and carry `metadata: { planKey, planVersion, interval, planPriceId }` so the link action can match them without anyone typing an id.
+- A published price is immutable (ADR-098), so a price change is a new plan version and a **new** product. The old product is archived: no new checkouts, existing subscriptions keep renewing on it, and its `plan_prices` row still resolves their plan version.
+- The checkout offers only products whose plan version is published and public.
+
+### 3. The webhook route
+
+`POST /v1/billing/polar/webhook`, as ADR-077 §3 with these changes:
+
+- Verify with `validateEvent` over the raw buffer. The route gets its own content-type parser that keeps the bytes; no `fastify-raw-body` dependency.
+- `billing_events` is keyed by `webhook-id` (was `paddle_event_id`). Insert on conflict do nothing, enqueue, `200`. Unknown event types answer `202` and are stored, so Polar does not retry them.
+- Answer within 10 seconds; the insert and the enqueue are the whole handler.
+- An alert fires on any non-2xx answer, because ten consecutive failures disable the endpoint and skip pending events.
+
+### 4. The reducer and the subscription
+
+ADR-077 §4 and §5 stand: the worker reduces, keeps a high-water mark per subscription, and writes whole state only from a strictly newer event. The ordering field is the payload's event timestamp; which field Polar treats as authoritative is checked against the installed SDK types in build step 2 and written into this ADR before step 4 starts.
+
+ADR-098's `subscriptions` table is the one table. It gains `provider text null check (provider in ('polar'))`, `polar_subscription_id text unique null` and `polar_customer_external_id text null`. A row with `provider = 'polar'` is written only by the reducer; a row with `provider is null` is an administrator's subscription as today. Polar's statuses map onto the stored ones: `active` and `trialing` → `active`; `past_due` → `active` with a grace flag; `canceled` with access left → `active` with `cancelled_at` set; `revoked` → `cancelled`. Entitlement stays derived from these rows (ADR-077 §5, ADR-098).
+
+### 5. Checkout, claims and the portal
+
+ADR-077 §6 stands, on Polar:
+
+- The api mints a checkout intent, then creates the checkout session server-side with `metadata: { intentId }` and `success_url` carrying `{CHECKOUT_ID}`. The access token never reaches the browser.
+- For a signed-in owner buying for an existing workspace, `external_customer_id` is the workspace id. For a guest, it is omitted and the claim binds the workspace after sign-up, as ADR-077 designed. The email is never the credential.
+- Self-service changes, invoices and receipts go to Polar's portal through `customer-sessions`, created per request, never cached or framed.
+
+### 6. Production, and what stays locked
+
+The owner chose production for the `wakeelk` organization. Polar blocks production checkouts until it has reviewed the organization, so creating products takes no money. What is still 🔒 **HUMAN REVIEW REQUIRED**:
+
+- Creating the six products: each is shown with its price and interval and created only after the owner says yes.
+- Creating the production access token and webhook endpoint: the owner creates them, and stores them as Railway variables. Neither is ever written in chat, in a log, or in the repository.
+- Turning on the paid CTAs: still blocked on C1, C7, C8 and C11 (ADR-077 "Blocked on").
+
+Configuration, in `packages/config/src/env.ts`, backend-only, secret-marked, and the code refuses to start with a placeholder: `POLAR_ACCESS_TOKEN`, `POLAR_WEBHOOK_SECRET`, `POLAR_ENVIRONMENT` (`sandbox` | `production`). Tests use a fake Polar and fixtures signed with a test `whsec_` secret.
+
+### 7. Legal pages
+
+The terms, refunds and privacy pages name Paddle eight times. They change to Polar in the same PR that turns on checkout, not before, and that change goes through the legal review notes like every other policy edit. `commercial.ts`'s `billingProvider` gains `"polar"`.
+
+## Consequences
+
+**Good.** One merchant of record that pays out to Egypt, with tax, receipts and card data outside Wakeelk. ADR-077's security design carries over unchanged. A longer webhook deadline and tolerance than Paddle's. Products tied to plan versions keep ADR-098's promise that a customer keeps the version they bought.
+
+**Costs.** No secret-rotation overlap. An endpoint that fails ten times in a row is disabled and needs a person. Every price change creates a Polar product. Two of the facts above come from Polar's agent toolkit rather than its API reference and must be re-checked against the SDK types. A sole trader's Egyptian bank account in EGP is a payout requirement the owner has to meet.
+
+**Blocked on.** This ADR's approval. Then, as ADR-077: C1, C7, C8, C11, and Polar's review of the organization.
+
+## Build order, when approved
+
+ADR-077's order, on Polar. Tests first throughout.
+
+1. Migration: `plan_prices.polar_product_id`, `subscriptions.provider`, `polar_subscription_id`, `polar_customer_external_id`, `billing_events`, `checkout_intents`; zod contracts.
+2. `packages/billing`: verification wrapper and event schemas, with Standard Webhooks test vectors. No network.
+3. Webhook route: raw body, verify, persist, enqueue. Fake Polar; duplicate, reordered, forged and expired cases.
+4. Reducer and entitlement, table-driven, fake clock.
+5. Checkout intents and claims, with the takeover attempts as tests.
+6. Back Office action "Create in Polar" and "Link Polar product" for a published price; the six v1 products linked through it. 🔒
+7. Pricing-page checkout and the portal link, behind a flag that is off. Legal pages switched in the same PR. 🔒

@@ -29,7 +29,7 @@ Arithmetic (unit-tested in `apps/marketing/src/content/pricing.test.ts`): 600 ×
 | C3 | Limits: conversations, workspaces, seats, storage, rate limits. | No limits are shown. FAQ says limits are agreed before purchase. No "unlimited" wording. |
 | C4 | Hard caps and non-billable test usage as commercial promises. | Test traffic exclusion is described as product behaviour (implemented). Hard caps are not mentioned (not on `main`). |
 | C5 | Support scope and response times. | "Email support at contact@wakeelk.org." No response-time promise. |
-| ~~C6~~ | ~~Billing provider and merchant of record.~~ **Answered 2026-12-01: Paddle,** as merchant of record. Named in the terms and the refunds policy. | Still no checkout. The **paid** CTAs go to `/contact` until C1 is decided and ADR-077 is approved; the free-trial CTA (C9) does not, because it charges nothing. |
+| ~~C6~~ | ~~Billing provider and merchant of record.~~ **Answered 2026-12-01: Paddle. Reopened and answered 2026-12-14: Polar,** as merchant of record (ADR-106, proposed). The terms and the refunds policy still name Paddle until checkout is turned on (ADR-106 §7). | Still no checkout. The **paid** CTAs go to `/contact` until C1 is decided and ADR-077 is approved; the free-trial CTA (C9) does not, because it charges nothing. |
 | ~~C7~~ | ~~Refund windows, cancellation mechanics~~ — **answered 2026-12-01: 14 days from the charge; cancellation at the end of the paid period, no further renewal charged.** The policy also lists the only grounds for refusing a refund, and says no other ground will be used. Renewal reminders are still not promised (see C12). | Published in the refunds policy, as a draft until approval. |
 | **C8** | **Legal operator identity.** Entity and country answered 2026-12-01: **individual / sole trader, Egypt.** The **legal name is still missing** and is the blocker for Paddle's domain review, which requires the sole proprietor's name in the Terms. Set `legalIdentity.operatorLegalName`. | Policy pages carry the draft notice and stay `noindex`; `legalIsEffective()` is false. |
 | ~~C9~~ | ~~Trial or pilot offer.~~ **Answered 2026-12-10: a 48-hour free trial,** started by signing in with Google. No card is asked for and nothing renews. | The public call to action is **Take a demo**, which opens the Studio's trial screen and states the 48 hours before anything is asked for. Implemented in ADR-078 §§5, 9. |
@@ -48,7 +48,7 @@ Custom capacity and deployment requirements, onboarding and support scope, integ
 | Country | Egypt |
 | Official contact | contact@wakeelk.org |
 | Transactional email | accounts@notify.wakeelk.org, via Resend |
-| Billing provider and merchant of record | Paddle (answers C6) |
+| Billing provider and merchant of record | Polar (answers C6; was Paddle until 2026-12-14, ADR-106) |
 | Refund window | 14 days from the charge (answers C7, L5) |
 | Cancellation | End of the current paid period; no further renewal charged (answers C7, L5) |
 | Customers | Business and professional only, not consumers (answers L9) |
