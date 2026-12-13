@@ -1,6 +1,17 @@
-import { Button, Chip, Composer, EmptyState, TranscriptList, TypingIndicator } from "@wakeel/ui";
+import {
+  Button,
+  Chip,
+  Composer,
+  EmptyState,
+  PANES,
+  paneStyle,
+  ResizeHandle,
+  TranscriptList,
+  TypingIndicator,
+} from "@wakeel/ui";
 import { RotateCcw } from "lucide-react";
 import { AppShell } from "../shell/AppShell";
+import { usePane } from "../shell/use-pane";
 import { AgentBreadcrumb } from "./AgentBreadcrumb";
 import { AgentGraph } from "./AgentGraph";
 import { AgentActions, ConflictBanner } from "./AgentLayout";
@@ -31,6 +42,9 @@ export function TestScreen({ workspaceId, botId }: { workspaceId: string; botId:
     look,
     answeredLast,
   } = useTestChat(workspaceId, botId);
+  // ADR-098: the run beside the chat, and the graph above its timeline, keep the sizes dragged to.
+  const runPane = usePane("test.run", PANES.run);
+  const graphPane = usePane("test.graph", PANES.runGraph);
 
   return (
     <AppShell
@@ -41,11 +55,35 @@ export function TestScreen({ workspaceId, botId }: { workspaceId: string; botId:
       actions={<AgentActions workspaceId={workspaceId} botId={botId} />}
       inspector={
         <aside
+          id="test-run"
           aria-label="Live run"
-          className="flex w-inspector-max shrink-0 flex-col border-s border-hairline bg-surface"
+          className="wk-pane-end flex flex-col border-s border-hairline bg-surface"
+          style={paneStyle(runPane.size, runPane.spec)}
         >
-          <div className="h-picker-height shrink-0 border-b border-hairline">
+          <ResizeHandle
+            edge="inline-start"
+            size={runPane.size}
+            spec={runPane.spec}
+            label="Resize the live run"
+            controls="test-run"
+            onResize={runPane.resize}
+            onCommit={runPane.commit}
+          />
+          <div
+            id="test-graph"
+            className="wk-pane-top border-b border-hairline"
+            style={paneStyle(graphPane.size, graphPane.spec)}
+          >
             <AgentGraph spec={spec} active={active} used={used} label="What is working" />
+            <ResizeHandle
+              edge="block-end"
+              size={graphPane.size}
+              spec={graphPane.spec}
+              label="Resize the graph"
+              controls="test-graph"
+              onResize={graphPane.resize}
+              onCommit={graphPane.commit}
+            />
           </div>
           <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 py-5">
             <div className="flex items-center justify-between gap-4">

@@ -104,8 +104,10 @@ export interface AccountMenuChoice {
  * app's links (account security, and the Back Office for administrators); then the theme and the
  * language as two small choices; and sign out last, in the error colour.
  *
- * Expanded, it opens above the card at the column's width or wider. Collapsed, it opens beside
- * the column, so it is never clipped. It is a WAI-ARIA menu: the first entry takes focus on open;
+ * In the column (`placement="rail"`), expanded, it opens above the card at the column's width or
+ * wider; collapsed, beside the column, so it is never clipped. In the top bar (`placement="bar"`,
+ * ADR-098) the trigger is the person's round avatar and the panel drops below it, aligned to the
+ * bar's end. It is a WAI-ARIA menu: the first entry takes focus on open;
  * the arrow keys, Home and End move between entries; Escape closes and returns to the trigger;
  * Tab closes. Nothing here fetches data.
  */
@@ -113,24 +115,28 @@ export function FrameAccountMenu({
   name,
   email,
   meta,
-  collapsed,
+  collapsed = false,
+  placement = "rail",
   label,
   entries,
-  choices,
+  choices = [],
   signOut,
 }: {
   name: string;
   email: string;
   /** Under the name on the card: the role, or the email when there is none. */
   meta?: string;
-  collapsed: boolean;
+  collapsed?: boolean;
+  /** Where the trigger lives: the column's foot, or the top bar (ADR-098). */
+  placement?: "rail" | "bar";
   /** The accessible name of the trigger. */
   label: string;
   entries: readonly AccountMenuEntry[];
-  choices: readonly AccountMenuChoice[];
+  choices?: readonly AccountMenuChoice[];
   signOut: { label: string; icon: ReactNode; onSelect: () => void };
 }) {
   const [open, setOpen] = useState(false);
+  const bar = placement === "bar";
   const root = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -175,12 +181,12 @@ export function FrameAccountMenu({
       <button
         ref={trigger}
         type="button"
-        className="wk-frame-card wk-frame-card--quiet wk-account__trigger"
+        className={bar ? "wk-utility wk-account__avatar" : "wk-frame-card wk-frame-card--quiet wk-account__trigger"}
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
-        title={collapsed ? name : undefined}
+        title={bar ? label : collapsed ? name : undefined}
         onClick={() => setOpen((o) => !o)}
         onKeyDown={(e) => {
           if (e.key === "ArrowUp" || e.key === "ArrowDown") {
@@ -190,7 +196,7 @@ export function FrameAccountMenu({
         }}
       >
         <Monogram name={name || email} shape="round" />
-        {collapsed ? null : (
+        {collapsed || bar ? null : (
           <span className="wk-frame-card__text">
             <span className="wk-frame-card__title">
               <bdi dir="auto">{name || email}</bdi>
@@ -207,7 +213,7 @@ export function FrameAccountMenu({
           aria-label={label}
           tabIndex={-1}
           className="wk-account__panel wk-menu-enter"
-          data-side={collapsed ? "beside" : "above"}
+          data-side={bar ? "below" : collapsed ? "beside" : "above"}
           onKeyDown={onKey}
         >
           <div className="wk-account__head">

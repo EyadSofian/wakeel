@@ -18,6 +18,7 @@ export const ar: Record<MessageKey, string> = {
   "app.themeDark": "التبديل إلى المظهر الداكن",
   "app.theme": "المظهر",
   "app.language": "اللغة",
+  "app.controls": "المظهر واللغة والحساب",
   "app.menu": "الحساب",
   "app.security": "أمان الحساب",
   "app.light": "فاتح",

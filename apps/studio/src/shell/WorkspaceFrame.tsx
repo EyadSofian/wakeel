@@ -1,8 +1,9 @@
 import { Outlet, useParams } from "@tanstack/react-router";
-import { DashboardFrame, DashboardPage, Skeleton } from "@wakeel/ui";
+import { DashboardFrame, DashboardPage, FrameUtilitiesProvider, Skeleton } from "@wakeel/ui";
 import { createContext, Suspense, useContext, useEffect, useSyncExternalStore } from "react";
 import { RequireSession } from "./RequireSession";
 import { Sidebar } from "./Sidebar";
+import { StudioUtilities } from "./Utilities";
 
 /**
  * The workspace's frame, mounted once for every page under `/w/$workspaceId` (ADR-092; Eyad,
@@ -75,9 +76,11 @@ export function WorkspaceFrame({ workspaceId, preload }: { workspaceId: string; 
           }
         >
           <InFrame.Provider value={true}>
-            <Suspense fallback={<PageSkeleton />}>
-              <Outlet />
-            </Suspense>
+            <FrameUtilitiesProvider value={<StudioUtilities />}>
+              <Suspense fallback={<PageSkeleton />}>
+                <Outlet />
+              </Suspense>
+            </FrameUtilitiesProvider>
           </InFrame.Provider>
         </DashboardFrame>
       )}

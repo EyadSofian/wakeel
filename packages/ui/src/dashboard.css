@@ -1531,6 +1531,220 @@
   outline-offset: var(--size-hairline);
 }
 
+/*
+ * ADR-098: the page's top line. The breadcrumb on the start side, the frame's own controls (theme,
+ * language, the person's menu) on the end side, so they sit in the same corner on every page.
+ */
+.wk-dash-header__top {
+  display: flex;
+  min-height: var(--size-control-lg);
+  flex-basis: 100%;
+  align-items: center;
+  gap: var(--space-6);
+}
+.wk-dash-header__top > .wk-utilities {
+  margin-inline-start: auto;
+}
+
+.wk-utilities {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-3);
+}
+/* One quiet round control: no border or fill at rest, a soft fill on hover, the ring on focus. */
+.wk-utility {
+  position: relative;
+  display: grid;
+  width: var(--size-control-lg);
+  height: var(--size-control-lg);
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: var(--radius-full);
+  color: var(--text-secondary);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+.wk-utility:hover {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+.wk-utility:focus-visible,
+.wk-lang-switch__option:focus-visible {
+  outline: var(--size-focus-ring) solid var(--accent);
+  outline-offset: var(--size-hairline);
+}
+.wk-utility:active {
+  scale: var(--press-scale);
+}
+
+/* The theme icons share one cell and trade places: the outgoing turns away, the incoming turns in. */
+.wk-theme-switch__icon {
+  display: grid;
+  width: var(--size-icon-lg);
+  height: var(--size-icon-lg);
+  grid-area: 1 / 1;
+  place-items: center;
+  transition:
+    opacity var(--duration-base) var(--ease-out),
+    rotate var(--duration-base) var(--ease-out),
+    scale var(--duration-base) var(--ease-out);
+}
+.wk-theme-switch__icon > svg {
+  width: 100%;
+  height: 100%;
+}
+.wk-theme-switch[data-theme-now="light"] .wk-theme-switch__icon--sun,
+.wk-theme-switch[data-theme-now="dark"] .wk-theme-switch__icon--moon {
+  opacity: 0;
+  rotate: var(--motion-swap-turn);
+  scale: var(--motion-swap-scale);
+}
+.wk-theme-switch[data-theme-now="dark"] .wk-theme-switch__icon--sun {
+  rotate: 0deg;
+}
+.wk-theme-switch[data-theme-now="light"] .wk-theme-switch__icon--moon {
+  rotate: 0deg;
+}
+
+/* The language: two short segments in one pill, the chosen one raised on the surface. */
+.wk-lang-switch {
+  display: inline-flex;
+  height: var(--size-control-lg);
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-full);
+  background: var(--bg-surface);
+}
+.wk-lang-switch__option {
+  display: grid;
+  height: 100%;
+  min-width: var(--size-control);
+  place-items: center;
+  padding-inline: var(--space-4);
+  border-radius: var(--radius-full);
+  color: var(--text-secondary);
+  font-size: var(--font-size-small);
+  font-weight: var(--type-weight-medium);
+  line-height: var(--line-height-small);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+.wk-lang-switch__option:hover {
+  color: var(--text-primary);
+}
+.wk-lang-switch__option[aria-pressed="true"] {
+  background: var(--bg-muted);
+  color: var(--text-primary);
+}
+
+/* The person's avatar in the bar, and their menu dropping below it to the bar's end. */
+.wk-account__avatar .wk-monogram {
+  width: var(--size-control);
+  height: var(--size-control);
+}
+.wk-account__avatar:hover {
+  background: transparent;
+}
+.wk-account__avatar:hover .wk-monogram,
+.wk-account__avatar[aria-expanded="true"] .wk-monogram {
+  box-shadow: 0 0 0 var(--size-focus-ring) var(--border-strong);
+}
+.wk-account__panel[data-side="below"] {
+  inset-block-start: calc(100% + var(--space-3));
+  inset-inline-end: 0;
+}
+
+/* A finger needs a bigger target than a pointer. */
+@media (pointer: coarse) {
+  .wk-utility,
+  .wk-lang-switch {
+    height: var(--size-touch);
+  }
+  .wk-utility {
+    width: var(--size-touch);
+  }
+  .wk-lang-switch__option {
+    min-width: var(--size-touch);
+  }
+}
+
+/*
+ * ADR-098: a pane's resize handle. A grab area over the pane's edge with a hairline in it; the line
+ * turns to the accent and thickens on hover, focus and drag. Nothing floats, so nothing has a shadow.
+ */
+.wk-resize {
+  position: absolute;
+  z-index: 5;
+  touch-action: none;
+  outline: none;
+}
+.wk-resize[data-edge="inline-start"],
+.wk-resize[data-edge="inline-end"] {
+  inset-block: 0;
+  width: var(--size-resize-hit);
+  cursor: col-resize;
+}
+.wk-resize[data-edge="inline-start"] {
+  inset-inline-start: calc(var(--size-resize-hit) / -2);
+}
+.wk-resize[data-edge="inline-end"] {
+  inset-inline-end: calc(var(--size-resize-hit) / -2);
+}
+.wk-resize[data-edge="block-start"],
+.wk-resize[data-edge="block-end"] {
+  inset-inline: 0;
+  height: var(--size-resize-hit);
+  cursor: row-resize;
+}
+.wk-resize[data-edge="block-start"] {
+  inset-block-start: calc(var(--size-resize-hit) / -2);
+}
+.wk-resize[data-edge="block-end"] {
+  inset-block-end: calc(var(--size-resize-hit) / -2);
+}
+.wk-resize::before {
+  position: absolute;
+  background: transparent;
+  content: "";
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+.wk-resize[data-edge^="inline"]::before {
+  inset-block: 0;
+  inset-inline-start: calc(50% - var(--size-hairline));
+  width: var(--size-focus-ring);
+}
+.wk-resize[data-edge^="block"]::before {
+  inset-inline: 0;
+  inset-block-start: calc(50% - var(--size-hairline));
+  height: var(--size-focus-ring);
+}
+.wk-resize:is(:hover, :focus-visible, [data-dragging])::before {
+  background: var(--accent);
+}
+/* While a handle moves, the whole page keeps its cursor and no text is selected under it. */
+:root[data-resizing] {
+  user-select: none;
+}
+/* The handle has the pointer captured, so its own cursor shows wherever the pointer goes; the page
+   only needs to say the same thing where nothing else names a cursor. */
+:root[data-resizing="width"] {
+  cursor: col-resize;
+}
+:root[data-resizing="height"] {
+  cursor: row-resize;
+}
+/* A collapsible pane dragged past its minimum shows it will fold when let go. */
+[data-collapsing] > :not(.wk-resize) {
+  opacity: 0.4;
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+
 @media (prefers-reduced-transparency: reduce) {
   .wk-stat__shape,
   .wk-feature__shape {
@@ -1548,5 +1762,8 @@
   }
   .wk-chart__tip {
     animation: none;
+  }
+  .wk-utility:active {
+    scale: 1;
   }
 }

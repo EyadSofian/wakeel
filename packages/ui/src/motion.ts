@@ -145,6 +145,13 @@ export const run = { loop: 1.2, sweep: 1.2 } as const;
  */
 export const playback = { total: 4, speeds: [0.5, 1, 2] } as const;
 
+/**
+ * ADR-098: the theme button's two icons trade places. The outgoing one turns `turn` degrees away
+ * and shrinks to `scale` as it fades; the incoming one turns in from the other side. Mirrored in
+ * tokens.css (a test checks); with reduced motion only the opacity changes.
+ */
+export const swap = { turn: 90, scale: 0.5 } as const;
+
 /** The bounce ceiling: nothing overshoots visibly. */
 export const MAX_BOUNCE = 0.1;
 

@@ -14,6 +14,7 @@ export const en = {
   "app.themeDark": "Switch to the dark theme",
   "app.theme": "Theme",
   "app.language": "Language",
+  "app.controls": "Theme, language and account",
   "app.menu": "Account",
   "app.security": "Account security",
   "app.light": "Light",

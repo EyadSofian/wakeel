@@ -15,11 +15,12 @@ import {
   Wrench,
   X,
 } from "@phosphor-icons/react";
-import { Banner, Button, CATEGORY_CLASSES, EmptyState } from "@wakeel/ui";
+import { Banner, Button, CATEGORY_CLASSES, EmptyState, PANES, paneStyle, ResizeHandle } from "@wakeel/ui";
 import { ReactFlowProvider, useReactFlow, useViewport } from "@xyflow/react";
 import { type DragEvent, type ReactNode, type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { AppShell } from "../shell/AppShell";
 import { Menu, MenuItem } from "../shell/Menu";
+import { usePane } from "../shell/use-pane";
 import { type AddTab, ComponentsList, PART_DRAG_TYPE, useComponentChoices } from "./AddComponent";
 import { AgentBreadcrumb } from "./AgentBreadcrumb";
 import { AgentGraph } from "./AgentGraph";
@@ -108,6 +109,11 @@ function Build({ workspaceId, botId }: { workspaceId: string; botId: string }) {
   const [fullscreen, setFullscreen] = useState(false);
   const [dockOpen, setDockOpen] = useState(true);
   const [dropping, setDropping] = useState(false);
+  // ADR-098: each zone keeps the size the person dragged it to. The two start panels keep their own.
+  const componentsPane = usePane("build.components", PANES.components);
+  const architectPane = usePane("build.architect", PANES.architect);
+  const startPane = panel === "architect" ? architectPane : componentsPane;
+  const dockPane = usePane("build.dock", PANES.dock);
   // Bumped when the Architect applies a change, so the graph plays its build sequence again.
   const [build, setBuild] = useState(0);
   const dock = useRef<HTMLElement>(null);
@@ -179,9 +185,21 @@ function Build({ workspaceId, botId }: { workspaceId: string; botId: string }) {
   const startPanel =
     panel === null || fullscreen ? null : (
       <aside
+        id="build-start-panel"
         aria-label={panel === "components" ? "Add component" : "Wakeelk Architect"}
         className={`wk-start-panel ${panel === "architect" ? "wk-start-panel--wide" : ""}`}
+        style={paneStyle(startPane.size, startPane.spec)}
       >
+        <ResizeHandle
+          edge="inline-end"
+          size={startPane.size}
+          spec={startPane.spec}
+          label={panel === "components" ? "Resize the components panel" : "Resize the Architect"}
+          controls="build-start-panel"
+          onResize={startPane.resize}
+          onCommit={startPane.commit}
+          onCollapse={() => setPanel(null)}
+        />
         <header className="flex items-center gap-3 ps-6 pe-4 pt-5 pb-4">
           <div role="tablist" aria-label="Panel" className="wk-panel-switch">
             <button
@@ -244,7 +262,7 @@ function Build({ workspaceId, botId }: { workspaceId: string; botId: string }) {
             />
             <ConflictBanner />
             <IssuesBanner />
-            <div className="relative min-h-0 flex-1">
+            <div className="wk-build-stage relative min-h-0 flex-1">
               {tab === "builder" ? (
                 // biome-ignore lint/a11y/noStaticElementInteractions: a drop target for rows dragged from the panel; clicking a row adds it too.
                 <div
@@ -293,7 +311,13 @@ function Build({ workspaceId, botId }: { workspaceId: string; botId: string }) {
             </div>
             {/* The dock sits under the canvas only; the inspector keeps the full height (review, 2026-12-12). */}
             {fullscreen ? null : (
-              <TestDock ref={dock} chat={chat} open={dockOpen} onToggle={() => setDockOpen((o) => !o)} />
+              <TestDock
+                ref={dock}
+                chat={chat}
+                open={dockOpen}
+                onToggle={() => setDockOpen((o) => !o)}
+                pane={dockPane}
+              />
             )}
           </div>
           {fullscreen ? null : <Inspector workspaceId={workspaceId} botId={botId} onAddTool={() => openAdd("tools")} />}
