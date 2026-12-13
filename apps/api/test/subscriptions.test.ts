@@ -92,6 +92,8 @@ describe("the lifecycle", () => {
           where actor_user_id = ${billing.userId} order by created_at`,
     );
     expect(audit.rows.map((r) => r["action"])).toEqual([
+      // The administrator's step-up (ADR-103 §5) is itself on the record, before the changes.
+      "admin.step_up",
       "subscription.create",
       "subscription.change_plan",
       "subscription.extend",
@@ -99,7 +101,8 @@ describe("the lifecycle", () => {
       "subscription.resume",
       "subscription.cancel",
     ]);
-    expect(audit.rows.every((r) => r["permission"] === "subscriptions.write" && r["target_workspace_id"] === ws)).toBe(
+    const changes = audit.rows.filter((r) => r["action"] !== "admin.step_up");
+    expect(changes.every((r) => r["permission"] === "subscriptions.write" && r["target_workspace_id"] === ws)).toBe(
       true,
     );
   });

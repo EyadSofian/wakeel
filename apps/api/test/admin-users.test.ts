@@ -165,6 +165,8 @@ describe("the audit trail", () => {
       sql`select action, permission, target_id from admin_audit_log where actor_user_id = ${admin.userId} order by created_at`,
     );
     expect(rows.rows).toEqual([
+      // The step-up (ADR-103 §5) is on the record too, naming no target.
+      { action: "admin.step_up", permission: "overview.read", target_id: null },
       { action: "user.sign_out", permission: "users.write", target_id: target.userId },
       { action: "user.suspend", permission: "users.write", target_id: target.userId },
       { action: "user.unsuspend", permission: "users.write", target_id: target.userId },

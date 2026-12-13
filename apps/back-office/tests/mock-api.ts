@@ -270,6 +270,25 @@ export async function mockApi(page: Page, state: MockState): Promise<void> {
         permissions: ALL.filter((p) => p !== "settings.read"),
         allPermissions: ALL,
       });
+    // ADR-103 §5: suspending asks for a step-up first; "000000" stands for a wrong code.
+    if (path === `/v1/admin/users/${USR(1)}/suspend`)
+      return json(route, 403, {
+        ...problem,
+        title: "Confirm it is you",
+        status: 403,
+        code: "admin_step_up_required",
+        fix: "Enter the code from your authenticator app, then try again.",
+      });
+    if (path === "/v1/admin/step-up")
+      return (route.request().postDataJSON() as { code: string }).code === "000000"
+        ? json(route, 401, {
+            ...problem,
+            title: "That two-factor code is not correct",
+            status: 401,
+            code: "two_factor_failed",
+            fix: "Codes change every 30 seconds. Wait for the next one and try again.",
+          })
+        : route.fulfill({ status: 204 });
     if (state === "loading") return; // never answers
     if (state === "error") return json(route, 500, problem);
     const empty = state === "empty";

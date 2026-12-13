@@ -25,7 +25,7 @@ import {
 } from "@wakeel/db";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { adminChange, requireAdmin } from "../admin";
+import { adminChange, requireAdmin, requireStepUp } from "../admin";
 import { pathParams } from "../params";
 import { etag, expectedRevision } from "../revision";
 import type { StudioDeps } from "../studio";
@@ -209,6 +209,7 @@ export async function planRoutes(app: FastifyInstance, deps: StudioDeps): Promis
   /** Takes a key off sale. Customers on it keep their version (ADR-098 §1). */
   app.post("/v1/admin/plans/versions/:planId/retire", async (request, reply) => {
     const actor = await requireAdmin(deps, request, reply, "plans.publish");
+    await requireStepUp(deps, actor);
     const { reason } = RetirePlanRequest.parse(request.body);
     const id = planIdParam(request);
     const plan = await adminChange(

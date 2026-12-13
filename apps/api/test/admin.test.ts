@@ -1,5 +1,6 @@
 import { grantAdmin, sql } from "@wakeel/db";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { adminWith } from "./admin-helpers";
 import { type Browser, type Stack, signUp, startStack } from "./stack";
 
 /**
@@ -312,8 +313,8 @@ describe("the trial lifecycle over HTTP", () => {
 
 describe("grants are grants, not payments", () => {
   test("a grant entitles the plan and is reported as a grant", async () => {
-    const admin = await signUp(stack.app);
-    await makeAdmin(admin, "superadmin");
+    // Stepped up: revoking the grant at the end is a destructive action (ADR-103 §5).
+    const admin = await adminWith(stack, "superadmin");
     const customer = await signUp(stack.app);
     const ws = await workspaceFor(customer, `grt-${Date.now().toString(36)}`);
 
@@ -352,22 +353,23 @@ describe("grants are grants, not payments", () => {
 
 describe("administrators cannot escalate themselves", () => {
   test("an administrator may not change or revoke their own grant", async () => {
-    const admin = await signUp(stack.app);
-    await makeAdmin(admin, "superadmin");
+    // Stepped up, so the refusal is for acting on oneself and not for a missing code.
+    const admin = await adminWith(stack, "superadmin");
 
     const self = await admin.send("POST", "/v1/admin/admins", {
       userId: admin.userId,
       roleKey: "superadmin",
     });
     expect(self.statusCode).toBe(403);
+    expect(self.json().code).toBe("admin_forbidden");
 
     const selfRevoke = await admin.send("DELETE", `/v1/admin/admins/${admin.userId}`);
     expect(selfRevoke.statusCode).toBe(403);
+    expect(selfRevoke.json().code).toBe("admin_forbidden");
   });
 
   test("granting access needs a verified address", async () => {
-    const admin = await signUp(stack.app);
-    await makeAdmin(admin, "superadmin");
+    const admin = await adminWith(stack, "superadmin");
     const unverified = await signUp(stack.app);
 
     const res = await admin.send("POST", "/v1/admin/admins", {
@@ -379,8 +381,7 @@ describe("administrators cannot escalate themselves", () => {
   });
 
   test("a granted administrator appears in the list with their role", async () => {
-    const admin = await signUp(stack.app);
-    await makeAdmin(admin, "superadmin");
+    const admin = await adminWith(stack, "superadmin");
     const other = await signUp(stack.app);
     await stack.db.platform.execute(sql`update users set email_verified = true where id = ${other.userId}`);
 
