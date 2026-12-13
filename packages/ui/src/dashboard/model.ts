@@ -32,10 +32,21 @@ export interface ChartGeometry {
  */
 export function chartGeometry(
   values: readonly number[],
-  { inset = 6, headroom = 24, floor = 8 }: { inset?: number; headroom?: number; floor?: number } = {},
+  {
+    inset = 6,
+    headroom = 24,
+    floor = 8,
+    scale,
+  }: {
+    inset?: number;
+    headroom?: number;
+    floor?: number;
+    /** The value the top of the box stands for, so two series share one scale. */
+    scale?: number;
+  } = {},
 ): ChartGeometry {
   const n = values.length;
-  const max = Math.max(1, ...values);
+  const max = Math.max(1, scale ?? 0, ...values);
   const span = 100 - 2 * inset;
   const plot = 100 - headroom - floor;
   const points = values.map((value, index) => ({

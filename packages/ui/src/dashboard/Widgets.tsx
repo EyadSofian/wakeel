@@ -7,7 +7,8 @@ import { formatStat, type ProgressTone, progressOf } from "./model";
  * neutrals, and status colours only where there is a status.
  */
 
-export type WidgetTone = "accent" | "ink" | "neutral";
+/** ADR-096: `highlight` is the orange tile, for the one figure a page wants to set apart. */
+export type WidgetTone = "accent" | "ink" | "neutral" | "highlight";
 
 /** A small coloured square holding an icon: stat cards, card headers and a table's type column. */
 export function TypeTile({
@@ -242,6 +243,7 @@ export function ProgressRow({
           aria-valuenow={Math.min(used, limit ?? used)}
           aria-valuetext={text}
           data-tone={!status || p.tone === "normal" ? undefined : (p.tone satisfies ProgressTone)}
+          data-share={status ? undefined : "true"}
         >
           <span className="wk-progress__fill" style={{ "--wk-ratio": p.ratio } as CSSProperties} />
         </span>

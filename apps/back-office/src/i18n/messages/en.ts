@@ -79,6 +79,7 @@ export const en = {
   "overview.greetingPlain.afternoon": "Good afternoon",
   "overview.greetingPlain.evening": "Good evening",
   "overview.signups": "Sign-ups",
+  "overview.newWorkspaces": "New workspaces",
   "overview.signupsChart": "Sign-ups per day, last 7 days",
   "overview.weekTotals": "{signups} sign-ups · {workspaces} new workspaces this week",
   "overview.noSignups": "No sign-ups in the last 7 days",

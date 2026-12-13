@@ -82,6 +82,7 @@ export const ar: Record<MessageKey, string> = {
   "overview.greetingPlain.afternoon": "طاب يومك",
   "overview.greetingPlain.evening": "مساء الخير",
   "overview.signups": "التسجيلات",
+  "overview.newWorkspaces": "مساحات عمل جديدة",
   "overview.signupsChart": "التسجيلات يوميًا خلال آخر 7 أيام",
   "overview.weekTotals": "{signups} تسجيلًا · {workspaces} مساحة عمل جديدة هذا الأسبوع",
   "overview.noSignups": "لا تسجيلات خلال آخر 7 أيام",

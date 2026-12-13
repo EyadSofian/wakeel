@@ -18,6 +18,8 @@ export interface ChartDay {
   value: number;
   /** A status series (errors), shown in the card only. */
   status?: number;
+  /** A second series drawn as an orange line on the same scale (ADR-096), with no pills. */
+  second?: number;
 }
 
 export function LineChart({
@@ -25,6 +27,7 @@ export function LineChart({
   label,
   valueName,
   statusName,
+  secondName,
   locale = "en",
 }: {
   days: readonly ChartDay[];
@@ -33,9 +36,22 @@ export function LineChart({
   /** The series' name in the card: "Messages". */
   valueName: string;
   statusName?: string;
+  /** The second series' name ("New workspaces"); the line is drawn when the days carry `second`. */
+  secondName?: string;
   locale?: string;
 }) {
-  const geometry = chartGeometry(days.map((d) => d.value));
+  const hasSecond = secondName !== undefined && days.some((d) => d.second !== undefined);
+  const scale = hasSecond ? Math.max(...days.map((d) => Math.max(d.value, d.second ?? 0))) : undefined;
+  const geometry = chartGeometry(
+    days.map((d) => d.value),
+    scale === undefined ? {} : { scale },
+  );
+  const second = hasSecond
+    ? chartGeometry(
+        days.map((d) => d.second ?? 0),
+        { scale },
+      )
+    : null;
   const [active, setActive] = useState<number | null>(null);
   const [focus, setFocus] = useState(Math.max(0, days.length - 1));
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -63,14 +79,33 @@ export function LineChart({
   return (
     // biome-ignore lint/a11y/useSemanticElements: a labelled group of day buttons, not a form fieldset
     <div className="wk-chart" role="group" aria-label={label} onKeyDown={move} onMouseLeave={() => setActive(null)}>
+      {hasSecond ? (
+        <div className="wk-chart__legend" aria-hidden="true">
+          <span className="wk-chart__legend-item">
+            <span className="wk-chart__tip-key wk-chart__tip-key--value" />
+            <span dir="auto">{valueName}</span>
+          </span>
+          <span className="wk-chart__legend-item">
+            <span className="wk-chart__tip-key wk-chart__tip-key--second" />
+            <span dir="auto">{secondName}</span>
+          </span>
+        </div>
+      ) : null}
       <svg className="wk-chart__plot" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
         <line className="wk-chart__base" x1="0" x2="100" y1="100" y2="100" vectorEffect="non-scaling-stroke" />
         <path className="wk-chart__area" d={geometry.area} />
         <path className="wk-chart__line" d={geometry.line} vectorEffect="non-scaling-stroke" />
+        {second ? (
+          <path className="wk-chart__line wk-chart__line--second" d={second.line} vectorEffect="non-scaling-stroke" />
+        ) : null}
       </svg>
       {geometry.points.map((p, i) => {
         const day = days[i] as ChartDay;
         const name = `${day.title}: ${formatStat(day.value, locale)} ${valueName.toLowerCase()}${
+          hasSecond && day.second !== undefined
+            ? `, ${formatStat(day.second, locale)} ${secondName?.toLowerCase()}`
+            : ""
+        }${
           statusName && day.status !== undefined
             ? `, ${formatStat(day.status, locale)} ${statusName.toLowerCase()}`
             : ""
@@ -119,6 +154,13 @@ export function LineChart({
             <span dir="auto">{valueName}</span>
             <strong>{formatStat(shown.value, locale)}</strong>
           </span>
+          {hasSecond && shown.second !== undefined ? (
+            <span className="wk-chart__tip-row">
+              <span className="wk-chart__tip-key wk-chart__tip-key--second" aria-hidden="true" />
+              <span dir="auto">{secondName}</span>
+              <strong>{formatStat(shown.second, locale)}</strong>
+            </span>
+          ) : null}
           {statusName && shown.status !== undefined ? (
             <span className="wk-chart__tip-row">
               <span className="wk-chart__tip-key wk-chart__tip-key--status" aria-hidden="true" />

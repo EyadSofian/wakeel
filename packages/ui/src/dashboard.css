@@ -700,8 +700,9 @@
   flex-shrink: 0;
   place-items: center;
   border-radius: var(--radius-md);
-  background: var(--accent);
-  color: var(--text-on-accent);
+  /* ADR-096: a workspace's own tile is orange, in the column and on the page. */
+  background: var(--highlight);
+  color: var(--text-on-highlight);
   font-size: var(--font-size-small);
   font-weight: var(--type-weight-semibold);
   line-height: var(--line-height-small);
@@ -1005,6 +1006,10 @@
   background: var(--bg-muted);
   color: var(--text-secondary);
 }
+.wk-type-tile--highlight {
+  background: var(--highlight-subtle);
+  color: var(--highlight-text);
+}
 
 .wk-stat {
   position: relative;
@@ -1035,6 +1040,9 @@
 .wk-stat--ink .wk-stat__shape,
 .wk-stat--neutral .wk-stat__shape {
   fill: var(--widget-shape-ink);
+}
+.wk-stat--highlight .wk-stat__shape {
+  fill: var(--highlight-subtle);
 }
 .wk-stat__text {
   display: flex;
@@ -1124,8 +1132,9 @@
   margin-block-end: var(--space-4);
   place-items: center;
   border-radius: var(--radius-full);
-  background: var(--accent);
-  color: var(--text-on-accent);
+  /* ADR-096: a "new" moment is orange; the page's buttons stay turquoise. */
+  background: var(--highlight);
+  color: var(--text-on-highlight);
   transition: scale var(--duration-fast) var(--ease-out);
 }
 .wk-add-card:hover .wk-add-card__plus {
@@ -1273,6 +1282,11 @@
 }
 .wk-progress__track[data-tone="error"] .wk-progress__fill {
   background: var(--error);
+}
+/* ADR-096: a share of a whole (workspaces per plan, pages per source) is orange. A quota stays
+   turquoise, then amber and red, so orange never sits next to a status it could be read as. */
+.wk-progress__track[data-share] .wk-progress__fill {
+  background: var(--highlight);
 }
 
 /* The chart: an SVG line in a 100 × 100 box, HTML pills and labels placed by percent. */
@@ -1439,6 +1453,28 @@
 }
 .wk-chart__tip-key--status {
   background: var(--error);
+}
+/* ADR-096: a chart's second series is the orange highlight, never a status colour. */
+.wk-chart__line--second {
+  stroke: var(--chart-series-2);
+}
+.wk-chart__tip-key--second {
+  background: var(--chart-series-2);
+}
+.wk-chart__legend {
+  position: absolute;
+  display: flex;
+  gap: var(--space-6);
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  color: var(--text-secondary);
+  font-size: var(--font-size-micro);
+  line-height: var(--line-height-micro);
+}
+.wk-chart__legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
 }
 
 /*

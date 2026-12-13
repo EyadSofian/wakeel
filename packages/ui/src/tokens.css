@@ -14,19 +14,20 @@
   --brand-turquoise: #2bcfce;
   --brand-orange: #ec4d25;
   --neutral-white: #ffffff;
-  /* ADR-080: true neutrals (no tint), so the brand turquoise is the only colour that speaks. */
-  --neutral-950: #0b0b0c;
-  --neutral-900: #121214;
-  --neutral-850: #18181b;
-  --neutral-800: #202024;
-  --neutral-700: #2c2c31;
-  --neutral-600: #52525b;
-  --neutral-500: #71717a;
-  --neutral-400: #8e8e97;
-  --neutral-300: #a1a1aa;
-  --neutral-200: #d4d4d8;
-  --neutral-150: #e4e4e7;
-  --neutral-100: #f4f4f5;
+  /* ADR-096: true neutrals (equal red, green and blue). The ADR-080 scale was zinc, which reads lilac
+     next to the brand greys; each step keeps its old lightness, so every contrast pair holds. */
+  --neutral-950: #0b0b0b;
+  --neutral-900: #121212;
+  --neutral-850: #181818;
+  --neutral-800: #202020;
+  --neutral-700: #2c2c2c;
+  --neutral-600: #535353;
+  --neutral-500: #727272;
+  --neutral-400: #8f8f8f;
+  --neutral-300: #a2a2a2;
+  --neutral-200: #d4d4d4;
+  --neutral-150: #e4e4e4;
+  --neutral-100: #f4f4f4;
 
   /* §2.1 Colour, light */
   --bg-canvas: var(--brand-off-white);
@@ -50,7 +51,14 @@
   --warning-subtle: oklch(0.965 0.035 85);
   --success: oklch(0.52 0.13 152);
   --success-subtle: oklch(0.96 0.03 152);
-  --scrim: oklch(0.21 0.02 275 / 0.32);
+  /* ADR-096: the logo's orange as the one secondary brand colour. It marks a highlight (the plan
+     card, a chart's second series, a "new" moment); never a button, a link, focus or a status. */
+  --highlight: var(--brand-orange);
+  --highlight-subtle: color-mix(in srgb, var(--brand-orange) 12%, var(--neutral-white));
+  --highlight-border: color-mix(in srgb, var(--brand-orange) 38%, var(--brand-light-gray));
+  --highlight-text: color-mix(in srgb, var(--brand-orange) 70%, var(--neutral-950));
+  --text-on-highlight: var(--neutral-950);
+  --scrim: oklch(0.21 0 0 / 0.32);
 
   /* Shared semantic contract. Existing shorter aliases above remain for established components. */
   --semantic-background: var(--bg-canvas);
@@ -106,9 +114,9 @@
   --cat-human: oklch(0.57 0.18 15);
   --cat-human-subtle: oklch(0.96 0.025 15);
   --cat-human-border: oklch(0.81 0.08 15);
-  --cat-flow: oklch(0.52 0.02 270);
-  --cat-flow-subtle: oklch(0.955 0.006 270);
-  --cat-flow-border: oklch(0.85 0.01 270);
+  --cat-flow: oklch(0.52 0 0);
+  --cat-flow-subtle: oklch(0.955 0 0);
+  --cat-flow-border: oklch(0.85 0 0);
 
   /* §2.2 Type */
   --font-sans: "Plus Jakarta Sans", "IBM Plex Sans Arabic", system-ui, sans-serif;
@@ -204,6 +212,7 @@
   --frame-rail-text-muted: var(--neutral-400);
   --frame-rail-text-strong: var(--neutral-100);
   --chart-line: var(--accent);
+  --chart-series-2: var(--highlight);
   --chart-grid: var(--border-hairline);
   --chart-pill: var(--neutral-950);
   --chart-pill-ink: var(--neutral-white);
@@ -238,8 +247,9 @@
   --size-dashboard-count: 48px;
   --size-dashboard-title: 28px;
   --dashboard-wash: color-mix(in srgb, var(--brand-turquoise) 7%, var(--bg-surface));
-  --dashboard-feature-surface: var(--brand-turquoise);
-  --dashboard-feature-ink: var(--neutral-950);
+  /* ADR-096: the plan card is the page's one orange surface. */
+  --dashboard-feature-surface: var(--highlight);
+  --dashboard-feature-ink: var(--text-on-highlight);
   --dashboard-edge: color-mix(in srgb, var(--brand-turquoise) 24%, var(--border-hairline));
   --size-resource-panel: 272px;
   --size-node: 288px;
@@ -284,16 +294,16 @@
   --radius-full: 999px;
 
   /* §2.5 Elevation, light */
-  --shadow-node: 0 1px 2px oklch(0.21 0.02 275 / 0.05), 0 2px 8px -2px oklch(0.21 0.02 275 / 0.06);
-  --shadow-pop: 0 4px 12px -2px oklch(0.21 0.02 275 / 0.1), 0 1px 2px oklch(0.21 0.02 275 / 0.05);
-  --shadow-drag: 0 10px 24px -6px oklch(0.21 0.02 275 / 0.16);
-  --shadow-modal: 0 24px 56px -12px oklch(0.21 0.02 275 / 0.24);
+  --shadow-node: 0 1px 2px oklch(0.21 0 0 / 0.05), 0 2px 8px -2px oklch(0.21 0 0 / 0.06);
+  --shadow-pop: 0 4px 12px -2px oklch(0.21 0 0 / 0.1), 0 1px 2px oklch(0.21 0 0 / 0.05);
+  --shadow-drag: 0 10px 24px -6px oklch(0.21 0 0 / 0.16);
+  --shadow-modal: 0 24px 56px -12px oklch(0.21 0 0 / 0.24);
   --elevation-border: var(--border-hairline);
 
   /* ADR-033: glass on floating surfaces, depth on cards, the ambient backdrop. */
   --glass-surface: oklch(1 0 0 / 0.74);
   --glass-surface-strong: oklch(1 0 0 / 0.86);
-  --glass-border: oklch(0.21 0.02 275 / 0.09);
+  --glass-border: oklch(0.21 0 0 / 0.09);
   --glass-highlight: oklch(1 0 0 / 0.75);
   --glass-blur: 16px;
   --glass-saturate: 1.6;
@@ -301,9 +311,9 @@
   --ambient-a: none;
   --ambient-b: none;
   --ambient-c: none;
-  --shadow-lift: 0 10px 24px -10px oklch(0.21 0.02 275 / 0.22), 0 2px 6px -2px oklch(0.21 0.02 275 / 0.08);
+  --shadow-lift: 0 10px 24px -10px oklch(0.21 0 0 / 0.22), 0 2px 6px -2px oklch(0.21 0 0 / 0.08);
   --shadow-halo: 0 0 0 3px var(--accent-border);
-  --shadow-press: 0 1px 0 oklch(1 0 0 / 0.28) inset, 0 1px 2px oklch(0.21 0.02 275 / 0.2);
+  --shadow-press: 0 1px 0 oklch(1 0 0 / 0.28) inset, 0 1px 2px oklch(0.21 0 0 / 0.2);
   --run-sweep: var(--brand-turquoise);
 
   /* §2.6 Motion for CSS transitions; must equal packages/ui/src/motion.ts (a test checks). */
@@ -380,6 +390,9 @@
     --accent-subtle: color-mix(in srgb, var(--brand-turquoise) 15%, var(--neutral-900));
     --accent-border: color-mix(in srgb, var(--brand-turquoise) 55%, var(--neutral-700));
     --accent-text: var(--brand-turquoise);
+    --highlight-subtle: color-mix(in srgb, var(--brand-orange) 16%, var(--neutral-900));
+    --highlight-border: color-mix(in srgb, var(--brand-orange) 48%, var(--neutral-700));
+    --highlight-text: color-mix(in srgb, var(--brand-orange) 85%, var(--neutral-white));
     --error: oklch(0.7 0.17 27);
     --error-subtle: oklch(0.27 0.06 27);
     --warning: oklch(0.8 0.13 80);
@@ -402,16 +415,16 @@
     --cat-human: oklch(0.74 0.15 15);
     --cat-human-subtle: oklch(0.27 0.055 15);
     --cat-human-border: oklch(0.52 0.11 15);
-    --cat-flow: oklch(0.72 0.02 270);
-    --cat-flow-subtle: oklch(0.26 0.014 275);
-    --cat-flow-border: oklch(0.42 0.018 275);
+    --cat-flow: oklch(0.72 0 0);
+    --cat-flow-subtle: oklch(0.26 0 0);
+    --cat-flow-border: oklch(0.42 0 0);
     --shadow-node: none;
     --shadow-pop: 0 4px 16px -2px oklch(0 0 0 / 0.5), 0 1px 2px oklch(0 0 0 / 0.3);
     --shadow-drag: 0 12px 28px -6px oklch(0 0 0 / 0.6);
     --shadow-modal: 0 24px 56px -12px oklch(0 0 0 / 0.7);
     --elevation-border: var(--border-strong);
-    --glass-surface: oklch(0.2 0.016 275 / 0.7);
-    --glass-surface-strong: oklch(0.2 0.016 275 / 0.86);
+    --glass-surface: oklch(0.2 0 0 / 0.7);
+    --glass-surface-strong: oklch(0.2 0 0 / 0.86);
     --glass-border: oklch(1 0 0 / 0.09);
     --glass-highlight: oklch(1 0 0 / 0.07);
     --ambient-a: none;
@@ -452,6 +465,9 @@
   --accent-subtle: color-mix(in srgb, var(--brand-turquoise) 15%, var(--neutral-900));
   --accent-border: color-mix(in srgb, var(--brand-turquoise) 55%, var(--neutral-700));
   --accent-text: var(--brand-turquoise);
+  --highlight-subtle: color-mix(in srgb, var(--brand-orange) 16%, var(--neutral-900));
+  --highlight-border: color-mix(in srgb, var(--brand-orange) 48%, var(--neutral-700));
+  --highlight-text: color-mix(in srgb, var(--brand-orange) 85%, var(--neutral-white));
   --error: oklch(0.7 0.17 27);
   --error-subtle: oklch(0.27 0.06 27);
   --warning: oklch(0.8 0.13 80);
@@ -474,16 +490,16 @@
   --cat-human: oklch(0.74 0.15 15);
   --cat-human-subtle: oklch(0.27 0.055 15);
   --cat-human-border: oklch(0.52 0.11 15);
-  --cat-flow: oklch(0.72 0.02 270);
-  --cat-flow-subtle: oklch(0.26 0.014 275);
-  --cat-flow-border: oklch(0.42 0.018 275);
+  --cat-flow: oklch(0.72 0 0);
+  --cat-flow-subtle: oklch(0.26 0 0);
+  --cat-flow-border: oklch(0.42 0 0);
   --shadow-node: none;
   --shadow-pop: 0 4px 16px -2px oklch(0 0 0 / 0.5), 0 1px 2px oklch(0 0 0 / 0.3);
   --shadow-drag: 0 12px 28px -6px oklch(0 0 0 / 0.6);
   --shadow-modal: 0 24px 56px -12px oklch(0 0 0 / 0.7);
   --elevation-border: var(--border-strong);
-  --glass-surface: oklch(0.2 0.016 275 / 0.7);
-  --glass-surface-strong: oklch(0.2 0.016 275 / 0.86);
+  --glass-surface: oklch(0.2 0 0 / 0.7);
+  --glass-surface-strong: oklch(0.2 0 0 / 0.86);
   --glass-border: oklch(1 0 0 / 0.09);
   --glass-highlight: oklch(1 0 0 / 0.07);
   --ambient-a: none;

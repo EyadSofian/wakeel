@@ -40,7 +40,12 @@ export function signupDays(activity: OverviewActivity | undefined, locale: strin
   const from = Math.max(0, activity.days.length - n);
   return activity.days.slice(from).map((day, j) => {
     const date = new Date(`${day}T12:00:00Z`);
-    return { label: short.format(date), title: long.format(date), value: activity.signups[from + j] ?? 0 };
+    return {
+      label: short.format(date),
+      title: long.format(date),
+      value: activity.signups[from + j] ?? 0,
+      second: activity.workspaces[from + j] ?? 0,
+    };
   });
 }
 
@@ -120,12 +125,13 @@ export function Overview() {
           >
             {activity.isPending ? (
               <Skeleton className="h-chart w-full" />
-            ) : days.every((d) => d.value === 0) ? (
+            ) : days.every((d) => d.value === 0 && !d.second) ? (
               <EmptyState title={t("overview.noSignups")} />
             ) : (
               <LineChart
                 label={t("overview.signupsChart")}
                 valueName={t("overview.signups")}
+                secondName={t("overview.newWorkspaces")}
                 days={days}
                 locale={locale}
               />
