@@ -20,6 +20,7 @@ export * from "./MotionScope";
 export * from "./motion";
 export * from "./password-strength";
 export * from "./rail";
+export * from "./use-debounced";
 export * from "./use-idle-callback";
 export * from "./use-motion-tokens";
 export * from "./use-tilt";

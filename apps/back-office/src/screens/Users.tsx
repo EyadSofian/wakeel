@@ -1,9 +1,11 @@
 import { Link } from "@tanstack/react-router";
-import { Badge, Button, HeaderSearch, Table, Td, THead, Th, Tr } from "@wakeel/ui";
+import { Badge, HeaderSearch, Table, Td, THead, Th, Tr, useDebounced } from "@wakeel/ui";
 import { Search } from "lucide-react";
 import { useState } from "react";
 import { useUsers } from "../api/queries";
 import { useLocale, useT } from "../i18n";
+import { useCursorPaging } from "../lib/use-cursor-paging";
+import { Pager } from "../shell/Pager";
 import { Empty, ErrorState, Loading, ScreenHeader } from "../shell/States";
 
 /**
@@ -20,19 +22,12 @@ import { Empty, ErrorState, Loading, ScreenHeader } from "../shell/States";
 export function Users() {
   const t = useT();
   const { formatDate } = useLocale();
-  const [search, setSearch] = useState("");
-  const [cursors, setCursors] = useState<string[]>([]);
-
-  const after = cursors.at(-1);
-  const users = useUsers(search, after);
+  // The box shows what is typed; the list asks for it once typing pauses, not on every key.
+  const [typed, setTyped] = useState("");
+  const search = useDebounced(typed.trim());
+  const paging = useCursorPaging(search);
+  const users = useUsers(search, paging.after);
   const rows = users.data?.users ?? [];
-
-  const onSearch = (next: string) => {
-    setSearch(next);
-    // A new search starts a new sequence of pages; keeping the old cursor would page into results
-    // that no longer match.
-    setCursors([]);
-  };
 
   return (
     <>
@@ -42,8 +37,8 @@ export function Users() {
         action={
           <HeaderSearch
             label={t("state.search")}
-            value={search}
-            onChange={onSearch}
+            value={typed}
+            onChange={setTyped}
             placeholder={t("state.searchPlaceholder")}
             icon={<Search />}
           />
@@ -85,7 +80,7 @@ export function Users() {
                   <Td>{u.twoFactorEnabled ? t("users.yes") : t("users.no")}</Td>
                   <Td className="tabular-nums">{u.workspaceCount}</Td>
                   <Td className="tabular-nums">
-                    {u.lastSignInAt === null ? "—" : formatDate(new Date(u.lastSignInAt), { dateStyle: "medium" })}
+                    {u.lastSignInAt === null ? "—" : formatDate(u.lastSignInAt, { dateStyle: "medium" })}
                   </Td>
                   <Td>{u.suspended ? <Badge tone="error">{t("users.suspended")}</Badge> : t("users.active")}</Td>
                   <Td>
@@ -98,28 +93,16 @@ export function Users() {
             </tbody>
           </Table>
 
-          <div className="flex items-center gap-3">
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={cursors.length === 0}
-              onClick={() => setCursors((c) => c.slice(0, -1))}
-            >
-              {t("state.previous")}
-            </Button>
-            <span className="text-micro text-secondary">{t("state.page", { page: cursors.length + 1 })}</span>
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={users.data.hasMore !== true}
-              onClick={() => {
-                const last = rows.at(-1);
-                if (last !== undefined) setCursors((c) => [...c, last.id]);
-              }}
-            >
-              {t("state.next")}
-            </Button>
-          </div>
+          <Pager
+            page={paging.page}
+            hasPrevious={paging.hasPrevious}
+            hasNext={users.data.hasMore}
+            onPrevious={paging.previous}
+            onNext={() => {
+              const last = rows.at(-1);
+              if (last !== undefined) paging.next(last.id);
+            }}
+          />
         </>
       ) : null}
     </>
