@@ -136,7 +136,11 @@
               "level": "error",
               "options": {
                 "paths": {
-                  "@wakeel/contracts": "Browser code imports @wakeel/contracts/browser, which leaves out the api's acorn-based definition checks (ADR-102)."
+                  "@wakeel/contracts": "Browser code imports @wakeel/contracts/browser, which leaves out the api's acorn-based definition checks (ADR-102).",
+                  "motion/react": {
+                    "importNames": ["motion"],
+                    "message": "Use m inside a MotionScope from @wakeel/ui, so motion's features load with what animates (ADR-102)."
+                  }
                 }
               }
             }
