@@ -376,6 +376,24 @@ export async function mockApi(
           })
         : json(route, 200, d.session);
     }
+    // Account security (ADR-078 §3): two-step verification is off until it is set up.
+    if (path === "/v1/auth/mfa") return json(route, 200, { enabled: false });
+    if (path === "/v1/auth/mfa/enrol")
+      return json(route, 200, {
+        totpUri: "otpauth://totp/Wakeelk:nour%40oasis.example?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=Wakeelk",
+        backupCodes: [
+          "k7Qm2xLp9a",
+          "Hc4vR8nWe2",
+          "p3TzY6bKd1",
+          "Wn9sE2fQh8",
+          "b5LmX7cVr4",
+          "Jq2dT8yNg6",
+          "r6HwK3pZs9",
+          "Fv8gM4tBc2",
+          "y1NcQ9jLx5",
+          "Ds7kP2wRm3",
+        ],
+      });
     // Production offers Google only (PR #221): the sign-in screens draw exactly what this returns.
     if (path === "/v1/auth/providers") return json(route, 200, { providers: ["google"] });
     // The error shots of Take a Demo and Reset your password submit and meet a real problem.
