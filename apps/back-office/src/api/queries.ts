@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  AdminAuditFacets,
   AdminAuditPage,
   AdminList,
   AdminPlan,
@@ -84,11 +85,28 @@ export const useAdmins = (includeRevoked: boolean) =>
     queryFn: read(AdminList, `/v1/admin/admins${qs({ includeRevoked })}`),
   });
 
-export const useAudit = (actorUserId?: string, targetWorkspaceId?: string, enabled = true) =>
+/** What the audit list can be narrowed by: the api's own query, minus the cursor. */
+export interface AuditFilter {
+  actorUserId?: string;
+  targetWorkspaceId?: string;
+  action?: string;
+  from?: string;
+  to?: string;
+}
+
+export const useAudit = (filter: AuditFilter = {}, cursor?: string, enabled = true) =>
   useQuery({
     enabled,
-    queryKey: keys.audit.list({ actorUserId, targetWorkspaceId }),
-    queryFn: read(AdminAuditPage, `/v1/admin/audit${qs({ actorUserId, targetWorkspaceId })}`),
+    queryKey: keys.audit.list({ ...filter, cursor }),
+    queryFn: read(AdminAuditPage, `/v1/admin/audit${qs({ ...filter, cursor })}`),
+  });
+
+/** The actions in the log and the people who acted, for the filter boxes. */
+export const useAuditFacets = () =>
+  useQuery({
+    queryKey: keys.audit.facets(),
+    queryFn: read(AdminAuditFacets, "/v1/admin/audit/facets"),
+    staleTime: 60_000,
   });
 
 /** Invalidates everything a workspace mutation can change, including the overview's counts. */

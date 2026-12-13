@@ -60,7 +60,7 @@ export function Overview() {
   const me = useMe();
   const planName = usePlanLabel();
   const canAudit = me.data?.permissions.includes("audit.read") ?? false;
-  const audit = useAudit(undefined, undefined, canAudit);
+  const audit = useAudit({}, undefined, canAudit);
   const now = new Date();
   const name = me.data?.user?.name.trim().split(/\s+/)[0] ?? "";
   const part = dayPart(now.getHours());

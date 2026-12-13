@@ -31,10 +31,8 @@ export const ar: Record<MessageKey, string> = {
   "nav.trials": "التجارب",
   "nav.plans": "الخطط والأسعار",
   "nav.subscriptions": "الاشتراكات",
-  "nav.integrations": "التكاملات",
   "nav.admins": "المسؤولون والأدوار",
   "nav.audit": "سجل التغييرات",
-  "nav.settings": "الإعدادات",
   "nav.groupPlatform": "المنصة",
   "nav.groupBusiness": "الأعمال",
   "nav.groupSystem": "النظام",
@@ -292,6 +290,18 @@ export const ar: Record<MessageKey, string> = {
   "audit.permission": "بصلاحية",
   "audit.target": "الهدف",
   "audit.workspace": "مساحة العمل",
+  "audit.filters": "عوامل التصفية",
+  "audit.filterActor": "الشخص",
+  "audit.filterAction": "الإجراء",
+  "audit.filterWorkspace": "معرّف مساحة العمل",
+  "audit.workspaceInvalid": "يبدأ معرّف مساحة العمل بـ ws_ ثم 26 حرفًا",
+  "audit.filterFrom": "من",
+  "audit.filterTo": "إلى",
+  "audit.dateHelp": "أيام كاملة بالتوقيت العالمي",
+  "audit.allActors": "الجميع",
+  "audit.allActions": "كل الإجراءات",
+  "audit.clear": "مسح عوامل التصفية",
+  "audit.noMatch": "لا توجد سجلات تطابق عوامل التصفية هذه",
   "audit.appendOnly": "يُضاف إليه فقط. لا يمكن تعديل أو حذف أي سطر هنا.",
 
   // Plans
@@ -407,12 +417,6 @@ export const ar: Record<MessageKey, string> = {
   "plans.changeAfter": "بعد النشر",
 
   // Integrations
-  "integrations.title": "التكاملات",
-  "integrations.notBuilt": "سجل التكاملات غير مبني بعد",
-  "integrations.notBuiltBody": "الموقع العام يسرد التكاملات المدعومة حاليًا. ويأتي سجل المنصة بعد ذلك.",
 
   // Settings
-  "settings.title": "الإعدادات",
-  "settings.notBuilt": "إعدادات المنصة غير قابلة للتعديل بعد",
-  "settings.notBuiltBody": "جدول platform_settings موجود، ومدة التجربة تُقرأ من الإعدادات بالفعل. وتأتي الشاشة بعدها.",
 };

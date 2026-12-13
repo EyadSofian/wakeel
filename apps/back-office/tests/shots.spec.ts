@@ -62,14 +62,44 @@ const SCREENS: {
   { id: "workspaces", route: "/admin/workspaces", states: LISTS },
   { id: "workspace", route: "/admin/workspaces/ws_0", states: ["default", "loading", "error", "rtl"] },
   { id: "admins", route: "/admin/admins", states: ["default", "empty", "rtl"] },
-  { id: "audit", route: "/admin/audit", states: ["default", "empty", "rtl"] },
+  { id: "audit", route: "/admin/audit", states: LISTS },
+  {
+    id: "audit-filtered",
+    route: "/admin/audit",
+    states: ["default", "rtl"],
+    act: async (page) => {
+      await page.getByRole("combobox", { name: /^(Action|الإجراء)$/ }).selectOption("user.suspend");
+      await page.getByLabel(/^(From|من)$/).fill("2026-12-01");
+      await page.getByLabel(/^(To|إلى)$/).fill("2026-12-31");
+      await page.waitForLoadState("networkidle");
+    },
+  },
+  {
+    id: "audit-no-match",
+    route: "/admin/audit",
+    states: ["default", "rtl"],
+    act: async (page) => {
+      await page.getByRole("combobox", { name: /^(Action|الإجراء)$/ }).selectOption("plan.publish");
+      await expect(
+        page.getByText(/^(No entries match these filters|لا توجد سجلات تطابق عوامل التصفية هذه)$/),
+      ).toBeVisible();
+    },
+  },
+  {
+    id: "audit-bad-workspace",
+    route: "/admin/audit",
+    states: ["default", "rtl"],
+    act: async (page) => {
+      await page.getByLabel(/^(Workspace id|معرّف مساحة العمل)$/).fill("ws_01m9");
+      await expect(page.getByText(/ws_|26/).first()).toBeVisible();
+    },
+  },
   { id: "plans", route: "/admin/plans", states: LISTS },
   { id: "plan-new", route: "/admin/plans", states: ["default", "rtl"], open: /^(New plan|خطة جديدة)$/ },
   { id: "plan", route: "/admin/plans/business", states: ["default", "loading", "error", "rtl"] },
   { id: "plan-publish", route: "/admin/plans/business", states: ["default", "rtl"], open: /^(Publish|نشر)$/ },
   { id: "subscriptions", route: "/admin/subscriptions", states: LISTS },
   { id: "workspace-suspend", route: "/admin/workspaces/ws_0", states: ["default", "rtl"], open: /^(Suspend|تعليق)$/ },
-  { id: "integrations", route: "/admin/integrations", states: ["default"] },
 ];
 const ONLY = process.env["REVIEW_SCREEN"];
 
@@ -192,3 +222,32 @@ for (const [route, label] of [
     expect(searches).toEqual(["oasis"]);
   });
 }
+
+/**
+ * ADR-103 §7: the audit list pages by cursor, and any filter change starts again on the first page.
+ */
+test("the audit list sends the last entry as the cursor, and a filter change drops it", async ({ page }) => {
+  await mockApi(page, "default");
+  const asked: URLSearchParams[] = [];
+  page.on("request", (req) => {
+    const url = new URL(req.url());
+    if (url.pathname === "/v1/admin/audit") asked.push(url.searchParams);
+  });
+  await page.goto("/admin/audit");
+  await page.waitForLoadState("networkidle");
+  expect(asked.at(-1)?.has("cursor")).toBe(false);
+
+  await page.getByRole("button", { name: "Next" }).click();
+  await expect.poll(() => asked.at(-1)?.get("cursor")).toMatch(/^aal_/);
+  await expect(page.getByText("Page 2")).toBeVisible();
+
+  await page.getByRole("combobox", { name: "Action" }).selectOption("user.suspend");
+  await expect.poll(() => asked.at(-1)?.get("action")).toBe("user.suspend");
+  expect(asked.at(-1)?.has("cursor")).toBe(false);
+  await expect(page.getByText("Page 1")).toBeVisible();
+
+  await page.getByLabel("From").fill("2026-12-01");
+  await expect.poll(() => asked.at(-1)?.get("from")).toBe("2026-12-01T00:00:00.000Z");
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect.poll(() => asked.at(-1)?.has("action")).toBe(false);
+});

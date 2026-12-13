@@ -29,9 +29,7 @@ import {
   type LucideIcon,
   Moon,
   PanelLeft,
-  Plug,
   ScrollText,
-  Settings,
   ShieldCheck,
   Sun,
   Tags,
@@ -81,10 +79,8 @@ const GROUPS: readonly { label: MessageKey; modules: readonly Module[] }[] = [
   {
     label: "nav.groupSystem",
     modules: [
-      { to: "/integrations", label: "nav.integrations", icon: Plug, needs: "integrations.read" },
       { to: "/admins", label: "nav.admins", icon: ShieldCheck, needs: "admins.read" },
       { to: "/audit", label: "nav.audit", icon: ScrollText, needs: "audit.read" },
-      { to: "/settings", label: "nav.settings", icon: Settings, needs: "settings.read" },
     ],
   },
 ];

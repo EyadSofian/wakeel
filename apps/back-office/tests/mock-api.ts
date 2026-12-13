@@ -270,8 +270,7 @@ export async function mockApi(page: Page, state: MockState): Promise<void> {
         userId: OPS,
         roleKey: "support",
         roleName: "Support",
-        // Settings is left out so the column shows an unavailable module.
-        permissions: ALL.filter((p) => p !== "settings.read"),
+        permissions: ALL,
         allPermissions: ALL,
       });
     // ADR-103 §5: suspending asks for a step-up first; "000000" stands for a wrong code.
@@ -415,30 +414,40 @@ export async function mockApi(page: Page, state: MockState): Promise<void> {
               },
             ],
       });
-    if (path === "/v1/admin/audit")
+    if (path === "/v1/admin/audit/facets")
       return json(route, 200, {
-        hasMore: false,
-        entries: empty
-          ? []
-          : [
-              ["trials.extend", "trial.extend", "ws_0"],
-              ["subscriptions.grant", "grant.create", "ws_2"],
-              ["admins.write", "admin.grant", null],
-            ].map(([permission, action, ws], i) => ({
-              id: id("aal", i),
-              actorUserId: OPS,
-              permission,
-              action,
-              targetType: ws ? "workspace" : "user",
-              targetId: ws ?? "usr_4",
-              targetWorkspaceId: ws,
-              requestId: `req_${i}`,
-              before: null,
-              after: null,
-              ipHash: null,
-              createdAt: at(i),
-            })),
+        actions: empty ? [] : ["admin.grant", "plan.publish", "trial.extend", "user.suspend"],
+        actors: empty ? [] : [{ id: OPS, name: "Layla Mansour", email: "layla@ops.example" }],
       });
+    if (path === "/v1/admin/audit") {
+      const asked = url.searchParams;
+      const rows = [
+        ["trials.extend", "trial.extend", WS(1)],
+        ["subscriptions.grant", "grant.create", WS(2)],
+        ["admins.write", "admin.grant", null],
+        ["users.write", "user.suspend", null],
+      ]
+        .map(([permission, action, ws], i) => ({
+          id: id("aal", i),
+          actorUserId: OPS,
+          actorName: "Layla Mansour",
+          actorEmail: "layla@ops.example",
+          permission,
+          action,
+          targetType: ws ? "workspace" : "user",
+          targetId: ws ?? id("usr", 4),
+          targetWorkspaceId: ws,
+          requestId: `req_${i}`,
+          before: null,
+          after: null,
+          ipHash: null,
+          createdAt: at(i),
+        }))
+        .filter((e) => !asked.has("action") || e.action === asked.get("action"));
+      // "plan.publish" has no entries in the shots: the filtered-with-no-match state.
+      const entries = empty ? [] : rows.slice(asked.has("cursor") ? 2 : 0, asked.has("cursor") ? 4 : 2);
+      return json(route, 200, { hasMore: !empty && !asked.has("cursor") && rows.length > 2, entries });
+    }
     return json(route, 404, { ...problem, title: "Not found", status: 404, code: "not_found" });
   });
 }
