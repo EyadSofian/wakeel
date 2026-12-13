@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { type MockState, mockApi } from "./mock-api";
 
 /**
@@ -12,7 +12,23 @@ const SHOTS_DIR = fileURLToPath(new URL("../.shots", import.meta.url));
 const SHOT_TIME = new Date("2026-12-10T13:40:00.000Z");
 type State = MockState | "rtl";
 const LISTS: State[] = ["default", "empty", "loading", "error", "rtl"];
-const SCREENS: { id: string; route: string; states: State[]; ready?: string; open?: RegExp }[] = [
+/** Suspend a person, which the mock refuses for a missing step-up, so the code dialog opens over it. */
+async function askForStepUp(page: Page) {
+  const suspend = page.getByRole("dialog");
+  await suspend.getByRole("textbox").fill("Repeated chargebacks on this account.");
+  await suspend.getByRole("button", { name: /^(Suspend account|تعليق الحساب)$/ }).click();
+  await expect(page.getByRole("dialog", { name: /^(Confirm it is you|أكّد هويتك)$/ })).toBeVisible();
+}
+
+const SCREENS: {
+  id: string;
+  route: string;
+  states: State[];
+  ready?: string;
+  open?: RegExp;
+  /** Steps after `open`, for a state that takes more than one press to reach. */
+  act?: (page: Page) => Promise<void>;
+}[] = [
   { id: "overview", route: "/admin/", states: LISTS },
   { id: "users", route: "/admin/users", states: LISTS },
   { id: "user", route: "/admin/users/usr_01m9jhrgda85jdpatsg9p9x001", states: ["default", "loading", "error", "rtl"] },
@@ -22,6 +38,26 @@ const SCREENS: { id: string; route: string; states: State[]; ready?: string; ope
     route: "/admin/users/usr_01m9jhrgda85jdpatsg9p9x001",
     states: ["default", "rtl"],
     open: /^(Suspend account|تعليق الحساب)$/,
+  },
+  {
+    id: "step-up",
+    route: "/admin/users/usr_01m9jhrgda85jdpatsg9p9x001",
+    states: ["default", "rtl"],
+    open: /^(Suspend account|تعليق الحساب)$/,
+    act: askForStepUp,
+  },
+  {
+    id: "step-up-wrong",
+    route: "/admin/users/usr_01m9jhrgda85jdpatsg9p9x001",
+    states: ["default", "rtl"],
+    open: /^(Suspend account|تعليق الحساب)$/,
+    act: async (page) => {
+      await askForStepUp(page);
+      const dialog = page.getByRole("dialog", { name: /^(Confirm it is you|أكّد هويتك)$/ });
+      await dialog.getByRole("textbox").fill("000000");
+      await dialog.getByRole("button", { name: /^(Confirm|تأكيد)$/ }).click();
+      await expect(dialog.getByText("That two-factor code is not correct")).toBeVisible();
+    },
   },
   { id: "workspaces", route: "/admin/workspaces", states: LISTS },
   { id: "workspace", route: "/admin/workspaces/ws_0", states: ["default", "loading", "error", "rtl"] },
@@ -66,6 +102,7 @@ for (const screen of SCREENS.filter((s) => !ONLY || s.id === ONLY))
             await page.getByRole("button", { name: screen.open }).first().click();
             await expect(page.getByRole("dialog")).toBeVisible();
           }
+          if (screen.act !== undefined) await screen.act(page);
           await page.evaluate(() => document.fonts.ready);
           mkdirSync(`${SHOTS_DIR}/${screen.id}`, { recursive: true });
           await page.screenshot({ path: `${SHOTS_DIR}/${screen.id}/${name}.png` });

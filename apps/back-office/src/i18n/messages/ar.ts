@@ -54,6 +54,11 @@ export const ar: Record<MessageKey, string> = {
   "state.page": "صفحة {page}",
   "state.noResults": "لا نتائج تطابق «{term}»",
   "state.cancel": "إلغاء",
+  "stepUp.title": "أكّد هويتك",
+  "stepUp.body": "يتطلب هذا الإجراء رمزًا جديدًا من تطبيق المصادقة. لن يُطلب منك مرة أخرى قبل خمس دقائق في هذه الجلسة.",
+  "stepUp.code": "الرمز المكوّن من ستة أرقام",
+  "stepUp.codeHelp": "افتح تطبيق المصادقة وأدخل الرمز الظاهر لحساب Wakeelk.",
+  "stepUp.confirm": "تأكيد",
   "state.close": "إغلاق",
 
   // Access

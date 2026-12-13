@@ -50,6 +50,12 @@ export const en = {
   "state.page": "Page {page}",
   "state.noResults": "Nothing matches “{term}”",
   "state.cancel": "Cancel",
+  "stepUp.title": "Confirm it is you",
+  "stepUp.body":
+    "This action needs a fresh code from your authenticator app. You will not be asked again for five minutes in this session.",
+  "stepUp.code": "Six-digit code",
+  "stepUp.codeHelp": "Open your authenticator app and enter the code shown for Wakeelk.",
+  "stepUp.confirm": "Confirm",
   "state.close": "Close",
 
   // Access
