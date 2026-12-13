@@ -22,7 +22,7 @@ import {
   suspendSubscription,
 } from "@wakeel/db";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { type AdminActor, adminChange, requireAdmin } from "../admin";
+import { type AdminActor, adminChange, requireAdmin, requireStepUp } from "../admin";
 import { pathParams } from "../params";
 import { etag, expectedRevision } from "../revision";
 import type { StudioDeps } from "../studio";
@@ -126,6 +126,7 @@ export async function subscriptionRoutes(app: FastifyInstance, deps: StudioDeps)
 
   app.post("/v1/admin/subscriptions/:subscriptionId/suspend", async (request, reply) => {
     const actor = await requireAdmin(deps, request, reply, "subscriptions.write");
+    await requireStepUp(deps, actor);
     const { reason } = SubscriptionReasonRequest.parse(request.body);
     const id = subscriptionParam(request);
     const revision = expectedRevision(request);
@@ -146,6 +147,7 @@ export async function subscriptionRoutes(app: FastifyInstance, deps: StudioDeps)
 
   app.post("/v1/admin/subscriptions/:subscriptionId/cancel", async (request, reply) => {
     const actor = await requireAdmin(deps, request, reply, "subscriptions.write");
+    await requireStepUp(deps, actor);
     const { reason } = SubscriptionReasonRequest.parse(request.body);
     const id = subscriptionParam(request);
     const revision = expectedRevision(request);

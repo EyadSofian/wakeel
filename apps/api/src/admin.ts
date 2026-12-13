@@ -1,4 +1,5 @@
 import { createHmac, hkdfSync } from "node:crypto";
+import { STEP_UP_SECONDS } from "@wakeel/auth";
 import { type AdminContext, type AdminPermission, AppError, adminDecision, permissionsOf } from "@wakeel/contracts";
 import { appendAdminAudit, loadAdminContext, type PlatformDb, type Tx } from "@wakeel/db";
 import type { FastifyReply, FastifyRequest } from "fastify";
@@ -21,6 +22,8 @@ import { requireVerifiedEmail, type StudioDeps } from "./studio";
 
 export interface AdminActor {
   userId: string;
+  /** The session acting. A step-up belongs to it, not to the person (ADR-103 §5). */
+  sessionId: string;
   context: AdminContext;
   /** Expanded for the interface to decide what to render. Never the authority. */
   permissions: AdminPermission[];
@@ -50,7 +53,26 @@ export async function requireAdmin(
   const decision = adminDecision(context, permission);
   if (!decision.allowed) throw new AppError(decision.code);
 
-  return { userId: session.user.id, context, permissions: permissionsOf(context.role) };
+  return {
+    userId: session.user.id,
+    sessionId: session.sessionId,
+    context,
+    permissions: permissionsOf(context.role),
+  };
+}
+
+/**
+ * Asserts this session entered a two-step code in the last `STEP_UP_SECONDS` (ADR-103 §5). Called
+ * by the destructive actions right after `requireAdmin`, before anything is read or changed, so a
+ * refusal changes nothing and tells the Back Office to ask for the code.
+ *
+ * The time is compared with the api's clock, not only left to Redis's expiry, so the rule is the
+ * same function of time as everything else here and a test can move the clock.
+ */
+export async function requireStepUp(deps: StudioDeps, actor: AdminActor): Promise<void> {
+  const at = await deps.auth.steppedUpAt(actor.sessionId);
+  const age = at === undefined ? Number.POSITIVE_INFINITY : deps.now().getTime() - at.getTime();
+  if (!(age >= 0 && age <= STEP_UP_SECONDS * 1000)) throw new AppError("admin_step_up_required");
 }
 
 // The caller's address in the audit trail ------------------------------------------------------

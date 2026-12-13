@@ -42,6 +42,12 @@ export const AdminMe = z.object({
 });
 export type AdminMe = z.infer<typeof AdminMe>;
 
+/** ADR-103 §5: the code from the administrator's authenticator, to confirm a destructive action. */
+export const StepUpRequest = z.object({
+  code: z.string().regex(/^\d{6}$/, "Enter the six-digit code from your authenticator app"),
+});
+export type StepUpRequest = z.infer<typeof StepUpRequest>;
+
 // Overview --------------------------------------------------------------------------------------
 
 export const PlatformOverview = z.object({
