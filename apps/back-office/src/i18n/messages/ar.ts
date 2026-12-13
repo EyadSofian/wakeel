@@ -221,6 +221,7 @@ export const ar: Record<MessageKey, string> = {
   "subs.subscription": "الاشتراك",
   "subs.suspendedWhy": "سبب التعليق",
   "subs.trialEnds": "تنتهي التجربة {date}",
+  "workspace.idLabel": "المعرّف: {id}",
   "workspace.noPlan": "بلا خطة",
   "workspace.source.subscription": "اشتراك",
 

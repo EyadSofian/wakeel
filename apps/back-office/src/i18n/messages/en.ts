@@ -221,6 +221,7 @@ export const en = {
   "subs.subscription": "Subscription",
   "subs.suspendedWhy": "Why it is suspended",
   "subs.trialEnds": "Trial ends {date}",
+  "workspace.idLabel": "Id: {id}",
   "workspace.noPlan": "No plan",
   "workspace.source.subscription": "Subscription",
 

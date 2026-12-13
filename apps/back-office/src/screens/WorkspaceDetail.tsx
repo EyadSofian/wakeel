@@ -86,7 +86,7 @@ export function WorkspaceDetail({ workspaceId }: { workspaceId: string }) {
           </Link>,
         ]}
         title={t("workspace.title")}
-        subtitle={workspaceId}
+        subtitle={t("workspace.idLabel", { id: workspaceId })}
       />
 
       <WidgetGrid>
