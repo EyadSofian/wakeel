@@ -37,6 +37,7 @@ const BuildScreen = lazyRouteComponent(() => import("./agents/BuildScreen"), "Bu
 const CreateAgent = lazyRouteComponent(() => import("./agents/CreateAgent"), "CreateAgent");
 const RunsScreen = lazyRouteComponent(() => import("./agents/RunsScreen"), "RunsScreen");
 const TestScreen = lazyRouteComponent(() => import("./agents/TestScreen"), "TestScreen");
+const VersionsScreen = lazyRouteComponent(() => import("./agents/VersionsScreen"), "VersionsScreen");
 const ConnectionDetail = lazyRouteComponent(() => import("./routes/connections/ConnectionDetail"), "ConnectionDetail");
 const ConnectionsScreen = lazyRouteComponent(
   () => import("./routes/connections/ConnectionsScreen"),
@@ -63,6 +64,7 @@ export function preloadScreens(): void {
     CreateAgent,
     RunsScreen,
     TestScreen,
+    VersionsScreen,
     ConnectionDetail,
     ConnectionsScreen,
     AgencyScreen,
@@ -262,6 +264,16 @@ const runsRoute = createRoute({
   },
 });
 
+/** The agent's published versions: history, roll back, restore (ADR-098 §1). */
+const versionsRoute = createRoute({
+  getParentRoute: () => botRoute,
+  path: "/versions",
+  component: function VersionsRoute() {
+    const { workspaceId, botId } = botRoute.useParams();
+    return <VersionsScreen workspaceId={workspaceId} botId={botId} />;
+  },
+});
+
 const knowledgeRoute = createRoute({
   getParentRoute: () => botRoute,
   path: "/knowledge",
@@ -429,6 +441,7 @@ export const router = createRouter({
         buildRoute,
         testRoute,
         runsRoute,
+        versionsRoute,
         botConnectionsRoute,
         knowledgeRoute,
         tablesRoute,

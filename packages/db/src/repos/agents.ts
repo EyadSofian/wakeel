@@ -15,7 +15,7 @@ import type { Tx } from "../client";
 import { bots, botVersions } from "../schema/bots";
 import { rethrowUnique } from "./errors";
 import { currentWorkspace } from "./scope";
-import { canonicalJson, type VersionSummary } from "./versions";
+import { canonicalJson, getStoredVersion, type VersionSummary } from "./versions";
 
 /**
  * Studio v2 agents (ADR-079, migration 0026): the draft spec, publishing it as a version, the
@@ -193,6 +193,50 @@ export async function loadAgentVersion(tx: Tx, versionId: string): Promise<Agent
     .where(eq(botVersions.id, versionId));
   if (!row) throw new AppError("not_found");
   return AgentSpec.parse(row.definition);
+}
+
+/**
+ * Makes an earlier agent version live again (ADR-098 §1). Only the bot's pointer moves; agent
+ * conversations follow on their next turn. The version must still pass the same reference check
+ * as publish, so a rollback never makes live a spec whose knowledge or tables were deleted.
+ */
+export async function rollbackAgent(
+  tx: Tx,
+  botId: string,
+  versionId: string,
+): Promise<{ from: string | null; to: VersionSummary }> {
+  const [locked] = await tx
+    .select({ publishedVersionId: bots.publishedVersionId })
+    .from(bots)
+    .where(eq(bots.id, botId))
+    .for("update");
+  if (!locked) throw new AppError("not_found");
+  const { document, ...version } = await getStoredVersion(tx, botId, versionId);
+  const spec = AgentSpec.parse(document);
+  const issues = await agentReferenceIssues(tx, botId, spec);
+  if (issues.length > 0) throw new AppError("definition_invalid", { count: issues.length }, { errors: issues });
+  await tx.update(bots).set({ publishedVersionId: version.id, updatedAt: new Date() }).where(eq(bots.id, botId));
+  return { from: locked.publishedVersionId, to: version };
+}
+
+/**
+ * Copies an agent version's spec into the draft as its next revision (ADR-098 §1). The live
+ * version is unchanged; the builder reviews the draft and publishes it when ready.
+ */
+export async function restoreAgentVersion(
+  tx: Tx,
+  input: { botId: string; versionId: string; userId: string | null },
+): Promise<{ rev: number; number: number }> {
+  const { document, number } = await getStoredVersion(tx, input.botId, input.versionId);
+  const spec = AgentSpec.parse(document);
+  const result = await tx.execute(sql`update agent_drafts
+    set spec = ${JSON.stringify(spec)}::jsonb, rev = rev + 1, updated_by = ${input.userId}, updated_at = now()
+    where bot_id = ${input.botId}
+    returning rev`);
+  const row = result.rows[0];
+  if (!row) throw new AppError("not_found");
+  await tx.update(bots).set({ name: spec.name, updatedAt: new Date() }).where(eq(bots.id, input.botId));
+  return { rev: Number(row["rev"]), number };
 }
 
 /** The spec a conversation runs: its pinned version, or the draft when it has none (Studio test chat). */

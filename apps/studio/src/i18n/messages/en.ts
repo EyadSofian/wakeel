@@ -1,3 +1,5 @@
+import { versionsEn } from "./versions";
+
 /**
  * English is the source catalogue (ADR-066 WP3): its keys define `MessageKey`, and every other
  * locale is typed as `Record<MessageKey, string>`, so a missing or misspelt translation is a
@@ -213,6 +215,7 @@ export const en = {
   "account.signOut": "Sign out",
   "rail.expand": "Expand the sidebar",
   "rail.collapse": "Collapse the sidebar",
+  ...versionsEn,
 } as const;
 
 /** Every key the application may ask for. */
