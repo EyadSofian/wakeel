@@ -14,15 +14,20 @@ export const MIN_FIT_ZOOM = 0.9;
 export const FIT_ROOM = { top: 32, side: 24, bottom: 32 } as const;
 
 /**
- * True once every card on the canvas has been measured. Build's nodes are controlled, so
- * `useNodesInitialized` (worked out when the nodes prop changes, before measuring) stays false;
- * this reads the measured sizes ReactFlow keeps itself.
+ * The cards' measured sizes as one string, or null until every card has been measured. Build's
+ * nodes are controlled, so `useNodesInitialized` (worked out when the nodes prop changes, before
+ * measuring) stays false; this reads the sizes ReactFlow keeps. A card can be measured again (its
+ * font arriving changes its height), and the string changes with it, so Build fits again.
  */
-export function useCardsMeasured(): boolean {
+export function useCardSizes(): string | null {
   return useStore((s) => {
-    if (s.nodeLookup.size === 0) return false;
-    for (const node of s.nodeLookup.values()) if (!node.measured.width || !node.measured.height) return false;
-    return true;
+    if (s.nodeLookup.size === 0) return null;
+    const sizes: string[] = [];
+    for (const [id, node] of s.nodeLookup) {
+      if (!node.measured.width || !node.measured.height) return null;
+      sizes.push(`${id}:${node.measured.width}x${node.measured.height}`);
+    }
+    return sizes.sort().join(",");
   });
 }
 

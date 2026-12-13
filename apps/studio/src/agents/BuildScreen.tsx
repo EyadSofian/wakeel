@@ -13,7 +13,7 @@ import { ArchitectPanel } from "./Architect";
 import { CanvasBar, type CanvasTab } from "./build/CanvasBar";
 import { PartsList } from "./build/PartsList";
 import { ToolStrip } from "./build/ToolStrip";
-import { MIN_FIT_ZOOM, useAgentFit, useCardsMeasured } from "./build/use-agent-fit";
+import { MIN_FIT_ZOOM, useAgentFit, useCardSizes } from "./build/use-agent-fit";
 import { cardsPerRow } from "./build-model";
 import { AgentSettingsForm, Inspector } from "./Inspector";
 import { removeSelection, type Selection } from "./model";
@@ -73,7 +73,8 @@ function Build({ workspaceId, botId }: { workspaceId: string; botId: string }) {
   const dock = useRef<HTMLElement>(null);
   const canvas = useRef<HTMLDivElement>(null);
   // The cards' sizes are known only after they render; the fit waits for them, then runs.
-  const measured = useCardsMeasured();
+  const sizes = useCardSizes();
+  const measured = sizes !== null;
   const { fit, refit } = useAgentFit(canvas, measured);
   // How many cards a row holds at full size, from the canvas's width.
   const [perRow, setPerRow] = useState(3);
@@ -103,6 +104,14 @@ function Build({ workspaceId, botId }: { workspaceId: string; botId: string }) {
     const frame = requestAnimationFrame(fit);
     return () => cancelAnimationFrame(frame);
   }, [panel === null, dockOpen, fullscreen, perRow, parts, tab, build, fit, measured]);
+
+  // A card measured again (its font arrived, its text wrapped differently): fit again, keeping a
+  // view the person has moved.
+  useEffect(() => {
+    if (sizes === null) return;
+    const frame = requestAnimationFrame(refit);
+    return () => cancelAnimationFrame(frame);
+  }, [sizes, refit]);
 
   const openTest = useCallback(() => {
     setFullscreen(false);
