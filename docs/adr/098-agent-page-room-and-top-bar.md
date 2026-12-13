@@ -87,7 +87,9 @@ The person's card and its menu leave the column entirely. The top end of every p
 ## Consequences
 
 - Build at 1440 now gives the canvas about 770 px instead of about 615 px, with every zone still open.
-- Every dashboard page gains a 40 px top line. On a page with a breadcrumb, the breadcrumb was already there and only moves up beside the controls. On a page without one (the agents home), the greeting moves down by one line.
+- Every dashboard page gains a 40 px top line. At the top of a page it sits 16 px from the edge instead of the page's usual 32, so its controls line up with the column's brand row.
+  - On a page with a breadcrumb, the breadcrumb was already there and only moves up beside the controls.
+  - On a page without one (the agents home), the greeting moves down by 24 px.
 - The person's role is no longer shown in the column. The menu's header shows the name and email.
 - The theme and language rows leave the menu. Neither app used anything else from the menu's choice support, so it is removed (`AccountMenuChoice` and the `wk-account__choice` and `wk-account__segment` styles).
 - Every Studio and Back Office baseline is refreshed.

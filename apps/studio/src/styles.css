@@ -1750,7 +1750,6 @@ body {
   min-width: var(--size-picker);
   flex: 1;
   flex-direction: column;
-  overflow: hidden;
 }
 .wk-dock-trace {
   position: relative;
