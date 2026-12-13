@@ -7,18 +7,16 @@ import {
   DashboardFrame,
   DashboardPage,
   FRAME_ITEM,
-  FrameAccountMenu,
   FrameBrand,
   FrameGroup,
   FrameItemBody,
   FrameNav,
-  FrameUtilities,
   FrameUtilitiesProvider,
-  LanguageSwitch,
-  ThemeSwitch,
   useIdleCallback,
-  useTheme,
+  useRail,
 } from "@wakeel/ui";
+import { api, isCode } from "@wakeel/web/api";
+import { AppUtilities } from "@wakeel/web/app-utilities";
 import {
   ArrowUpRight,
   Building2,
@@ -37,10 +35,9 @@ import {
   Tags,
   Users,
 } from "lucide-react";
-import { Suspense, useSyncExternalStore } from "react";
-import { api, isCode } from "../api/client";
+import { Suspense } from "react";
 import { useMe } from "../api/session";
-import { ENDONYM, LOCALES, type Locale, type MessageKey, SHORT_NAME, useLocale, useT } from "../i18n";
+import { type MessageKey, useLocale, useT } from "../i18n";
 import { ErrorState, Loading } from "./States";
 
 /**
@@ -118,35 +115,8 @@ function Blocked({ title, body, action }: { title: string; body: string; action?
   );
 }
 
-/** The column's folded state, remembered for this browser (as the Studio's is). */
+/** Where the column's folded state is remembered for this browser (as the Studio's is, ADR-102 §3). */
 const RAIL_KEY = "wakeel-admin-sidebar";
-const railListeners = new Set<() => void>();
-
-function useRailCollapsed(): [boolean, () => void] {
-  const collapsed = useSyncExternalStore(
-    (notify) => {
-      railListeners.add(notify);
-      return () => railListeners.delete(notify);
-    },
-    () => {
-      try {
-        return localStorage.getItem(RAIL_KEY) === "collapsed";
-      } catch {
-        return false;
-      }
-    },
-    () => false,
-  );
-  const toggle = () => {
-    try {
-      localStorage.setItem(RAIL_KEY, collapsed ? "expanded" : "collapsed");
-    } catch {
-      // Without storage the choice lasts for this page only.
-    }
-    for (const notify of railListeners) notify();
-  };
-  return [collapsed, toggle];
-}
 
 /**
  * The operator's controls at the top end of every page (ADR-101), the same as the Studio's: the
@@ -157,40 +127,35 @@ function useRailCollapsed(): [boolean, () => void] {
 function Utilities({ name, email }: { name: string; email: string }) {
   const t = useT();
   const { locale, setLocale } = useLocale();
-  const [theme, toggleTheme] = useTheme();
   return (
-    <FrameUtilities label={t("app.controls")}>
-      <ThemeSwitch
-        theme={theme}
-        onToggle={toggleTheme}
-        labels={{ toLight: t("app.themeLight"), toDark: t("app.themeDark") }}
-        sun={<Sun />}
-        moon={<Moon />}
-      />
-      <LanguageSwitch
-        label={t("app.language")}
-        value={locale}
-        options={LOCALES.map((l) => ({ value: l, short: SHORT_NAME[l], name: ENDONYM[l], lang: l }))}
-        onChange={(next) => setLocale(next as Locale)}
-      />
-      <FrameAccountMenu
-        label={t("app.menu")}
-        name={name}
-        email={email}
-        entries={[
+    <AppUtilities
+      labels={{
+        controls: t("app.controls"),
+        toLight: t("app.themeLight"),
+        toDark: t("app.themeDark"),
+        language: t("app.language"),
+        menu: t("app.menu"),
+      }}
+      icons={{ sun: <Sun />, moon: <Moon /> }}
+      locale={locale}
+      onLocaleChange={setLocale}
+      account={{
+        name,
+        email,
+        entries: [
           { key: "security", label: t("app.security"), icon: <LockKeyhole />, href: STUDIO_ACCOUNT },
           { key: "studio", label: t("app.openStudio"), icon: <ArrowUpRight className="wk-flip-rtl" />, href: "/" },
-        ]}
-        signOut={{
+        ],
+        signOut: {
           label: t("app.signOut"),
           icon: <LogOut className="wk-flip-rtl" />,
           onSelect: () => {
             // Signed out or not, the Studio's sign-in is where to go next.
-            void api.post("/v1/auth/sign-out").finally(() => window.location.assign(STUDIO_SIGN_IN));
+            void api("POST", "/v1/auth/sign-out").finally(() => window.location.assign(STUDIO_SIGN_IN));
           },
-        }}
-      />
-    </FrameUtilities>
+        },
+      }}
+    />
   );
 }
 
@@ -200,7 +165,7 @@ export function Shell({ preload }: { preload?: () => void }) {
   const { locale } = useLocale();
   const me = useMe();
   useIdleCallback(preload, me.isSuccess);
-  const [collapsed, toggleRail] = useRailCollapsed();
+  const [collapsed, toggleRail] = useRail(RAIL_KEY);
   const path = useRouterState({ select: (s) => s.location.pathname });
 
   if (me.isPending) {

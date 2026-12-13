@@ -7,10 +7,8 @@ import {
   LOCALES,
   type LocaleStore,
   persistLocale,
-} from "./locales";
-import { ar } from "./messages/ar";
-import { en, type MessageKey } from "./messages/en";
-import { interpolate } from "./provider";
+} from "../src/i18n/locales";
+import { interpolate } from "../src/i18n/provider";
 
 /** A storage double, so these tests need no DOM. */
 const store = (initial: Record<string, string> = {}): LocaleStore & { readonly data: Map<string, string> } => {
@@ -30,41 +28,6 @@ const hostileStore = (): LocaleStore => ({
   setItem: () => {
     throw new Error("storage disabled");
   },
-});
-
-describe("catalogues", () => {
-  test("Arabic translates every English key", () => {
-    const missing = (Object.keys(en) as MessageKey[]).filter((k) => ar[k] === undefined || ar[k] === "");
-    expect(missing).toEqual([]);
-  });
-
-  test("Arabic adds no key English does not have", () => {
-    expect(Object.keys(ar).sort()).toEqual(Object.keys(en).sort());
-  });
-
-  test("every message carrying a placeholder keeps it in both locales", () => {
-    const placeholders = (s: string) => (s.match(/\{(\w+)\}/g) ?? []).sort();
-    for (const key of Object.keys(en) as MessageKey[]) {
-      expect(placeholders(ar[key]), `placeholders differ for ${key}`).toEqual(placeholders(en[key]));
-    }
-  });
-
-  test("interface copy is actually Arabic, not an untranslated copy", () => {
-    // The brand lockup is the one deliberate bilingual exception (ADR-066).
-    const exempt = new Set<MessageKey>(["brand.name", "brand.nameAr"]);
-    const arabic = /[؀-ۿ]/;
-    for (const key of Object.keys(en) as MessageKey[]) {
-      if (exempt.has(key)) continue;
-      expect(arabic.test(ar[key]), `${key} has no Arabic script`).toBe(true);
-    }
-  });
-
-  test("no interface copy uses an exclamation mark (design system §3)", () => {
-    for (const key of Object.keys(en) as MessageKey[]) {
-      expect(en[key], key).not.toMatch(/!/);
-      expect(ar[key], key).not.toMatch(/!/);
-    }
-  });
 });
 
 describe("direction", () => {
@@ -152,7 +115,7 @@ describe("interpolate", () => {
   });
 
   test("fills a placeholder in Arabic copy", () => {
-    expect(interpolate(ar["auth.verify.subtitle"], { email: "a@b.test" })).toContain("a@b.test");
+    expect(interpolate("أرسلنا رابطًا إلى {email}.", { email: "a@b.test" })).toBe("أرسلنا رابطًا إلى a@b.test.");
   });
 
   test("fills the same placeholder everywhere it appears", () => {

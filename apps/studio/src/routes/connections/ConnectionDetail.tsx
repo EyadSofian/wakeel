@@ -18,9 +18,9 @@ import {
   Tr,
   tabClasses,
 } from "@wakeel/ui";
+import { fieldErrors } from "@wakeel/web/api";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { useAgentCrumbs } from "../../agents/Breadcrumb";
-import { fieldErrors } from "../../api/client";
 import {
   type ConnectionKey,
   useConnection,

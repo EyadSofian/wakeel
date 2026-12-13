@@ -6,7 +6,7 @@ import type {
   ModelSummary,
   PutModelKeyRequest,
 } from "@wakeel/contracts/browser";
-import { api } from "./client";
+import { api } from "@wakeel/web/api";
 import { keys } from "./queries";
 
 /** Settings → Models (task 6.2). */

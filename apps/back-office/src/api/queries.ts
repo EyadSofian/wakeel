@@ -12,7 +12,7 @@ import {
   SubscriptionList,
   type SubscriptionListQuery,
 } from "@wakeel/contracts/browser";
-import { api } from "./client";
+import { api, ifMatch } from "@wakeel/web/api";
 
 export { type AdminMe, type AdminViewer, useMe } from "./session";
 
@@ -153,30 +153,31 @@ export interface OverviewActivity {
 export const useOverviewActivity = () =>
   useQuery({
     queryKey: ["overview", "activity"],
-    queryFn: () => api.get<OverviewActivity>("/v1/admin/overview/activity"),
+    queryFn: () => api<OverviewActivity>("GET", "/v1/admin/overview/activity"),
   });
 
 export const useOverview = () =>
-  useQuery({ queryKey: ["overview"], queryFn: () => api.get<Overview>("/v1/admin/overview") });
+  useQuery({ queryKey: ["overview"], queryFn: () => api<Overview>("GET", "/v1/admin/overview") });
 
 export const useUsers = (search: string, after?: string) =>
   useQuery({
     queryKey: ["users", search, after ?? ""],
-    queryFn: () => api.get<{ users: PlatformUser[]; hasMore: boolean }>(`/v1/admin/users${qs({ search, after })}`),
+    queryFn: () => api<{ users: PlatformUser[]; hasMore: boolean }>("GET", `/v1/admin/users${qs({ search, after })}`),
   });
 
 export const useWorkspaces = (search: string, after?: string) =>
   useQuery({
     queryKey: ["workspaces", search, after ?? ""],
     queryFn: () =>
-      api.get<{ workspaces: PlatformWorkspace[]; hasMore: boolean }>(`/v1/admin/workspaces${qs({ search, after })}`),
+      api<{ workspaces: PlatformWorkspace[]; hasMore: boolean }>("GET", `/v1/admin/workspaces${qs({ search, after })}`),
   });
 
 export const useWorkspace = (workspaceId: string) =>
   useQuery({
     queryKey: ["workspace", workspaceId],
     queryFn: async () => {
-      const raw = await api.get<Omit<WorkspaceState, "subscription"> & { subscription: unknown }>(
+      const raw = await api<Omit<WorkspaceState, "subscription"> & { subscription: unknown }>(
+        "GET",
         `/v1/admin/workspaces/${workspaceId}`,
       );
       return { ...raw, subscription: raw.subscription === null ? null : Subscription.parse(raw.subscription) };
@@ -187,7 +188,7 @@ export const useAdmins = (includeRevoked: boolean) =>
   useQuery({
     queryKey: ["admins", includeRevoked],
     queryFn: () =>
-      api.get<{ admins: AdminGrantRow[]; roles: AdminRole[] }>(`/v1/admin/admins${qs({ includeRevoked })}`),
+      api<{ admins: AdminGrantRow[]; roles: AdminRole[] }>("GET", `/v1/admin/admins${qs({ includeRevoked })}`),
   });
 
 export const useAudit = (actorUserId?: string, targetWorkspaceId?: string, enabled = true) =>
@@ -195,7 +196,10 @@ export const useAudit = (actorUserId?: string, targetWorkspaceId?: string, enabl
     enabled,
     queryKey: ["audit", actorUserId ?? "", targetWorkspaceId ?? ""],
     queryFn: () =>
-      api.get<{ entries: AuditEntry[]; hasMore: boolean }>(`/v1/admin/audit${qs({ actorUserId, targetWorkspaceId })}`),
+      api<{ entries: AuditEntry[]; hasMore: boolean }>(
+        "GET",
+        `/v1/admin/audit${qs({ actorUserId, targetWorkspaceId })}`,
+      ),
   });
 
 /** Invalidates everything a workspace mutation can change, including the overview's counts. */
@@ -215,27 +219,27 @@ function useWorkspaceMutation<TVars>(fn: (vars: TVars & { workspaceId: string })
 
 export const useActivateTrial = () =>
   useWorkspaceMutation<{ planKey: string; hours?: number }>(({ workspaceId, planKey, hours }) =>
-    api.post(`/v1/admin/workspaces/${workspaceId}/trial`, { planKey, ...(hours === undefined ? {} : { hours }) }),
+    api("POST", `/v1/admin/workspaces/${workspaceId}/trial`, { planKey, ...(hours === undefined ? {} : { hours }) }),
   );
 
 export const useExtendTrial = () =>
   useWorkspaceMutation<{ hours: number }>(({ workspaceId, hours }) =>
-    api.post(`/v1/admin/workspaces/${workspaceId}/trial/extend`, { hours }),
+    api("POST", `/v1/admin/workspaces/${workspaceId}/trial/extend`, { hours }),
   );
 
 export const useTerminateTrial = () =>
   useWorkspaceMutation<{ reason: string }>(({ workspaceId, reason }) =>
-    api.post(`/v1/admin/workspaces/${workspaceId}/trial/terminate`, { reason }),
+    api("POST", `/v1/admin/workspaces/${workspaceId}/trial/terminate`, { reason }),
   );
 
 export const useGrantEntitlement = () =>
   useWorkspaceMutation<{ planKey: string; planVersion: number; reason: string; expiresAt?: string }>(
-    ({ workspaceId, ...body }) => api.post(`/v1/admin/workspaces/${workspaceId}/grants`, body),
+    ({ workspaceId, ...body }) => api("POST", `/v1/admin/workspaces/${workspaceId}/grants`, body),
   );
 
 export const useRevokeEntitlement = () =>
   useWorkspaceMutation<{ grantId: string }>(({ workspaceId, grantId }) =>
-    api.del(`/v1/admin/workspaces/${workspaceId}/grants/${grantId}`),
+    api("DELETE", `/v1/admin/workspaces/${workspaceId}/grants/${grantId}`),
   );
 
 function useAdminMutation<TVars>(fn: (vars: TVars) => Promise<unknown>) {
@@ -251,10 +255,10 @@ function useAdminMutation<TVars>(fn: (vars: TVars) => Promise<unknown>) {
 }
 
 export const useGrantAdmin = () =>
-  useAdminMutation<{ userId: string; roleKey: string; note?: string }>((body) => api.post("/v1/admin/admins", body));
+  useAdminMutation<{ userId: string; roleKey: string; note?: string }>((body) => api("POST", "/v1/admin/admins", body));
 
 export const useRevokeAdmin = () =>
-  useAdminMutation<{ userId: string }>(({ userId }) => api.del(`/v1/admin/admins/${userId}`));
+  useAdminMutation<{ userId: string }>(({ userId }) => api("DELETE", `/v1/admin/admins/${userId}`));
 
 // Plans and pricing (ADR-098 §1) ------------------------------------------------------------------
 //
@@ -266,13 +270,13 @@ export const usePlans = (enabled = true) =>
   useQuery({
     enabled,
     queryKey: ["plans"],
-    queryFn: async () => AdminPlanList.parse(await api.get("/v1/admin/plans")).plans,
+    queryFn: async () => AdminPlanList.parse(await api("GET", "/v1/admin/plans")).plans,
   });
 
 export const usePlanHistory = (key: string) =>
   useQuery({
     queryKey: ["plans", key],
-    queryFn: async () => AdminPlanHistory.parse(await api.get(`/v1/admin/plans/${key}`)).versions,
+    queryFn: async () => AdminPlanHistory.parse(await api("GET", `/v1/admin/plans/${key}`)).versions,
   });
 
 function usePlanMutation<TVars>(fn: (vars: TVars) => Promise<unknown>) {
@@ -286,24 +290,24 @@ function usePlanMutation<TVars>(fn: (vars: TVars) => Promise<unknown>) {
   });
 }
 
-export const useCreatePlan = () => usePlanMutation<CreatePlanRequest>((body) => api.post("/v1/admin/plans", body));
+export const useCreatePlan = () => usePlanMutation<CreatePlanRequest>((body) => api("POST", "/v1/admin/plans", body));
 
 export const useStartPlanVersion = () =>
-  usePlanMutation<{ key: string }>(({ key }) => api.post(`/v1/admin/plans/${key}/draft`));
+  usePlanMutation<{ key: string }>(({ key }) => api("POST", `/v1/admin/plans/${key}/draft`));
 
 export const useSavePlanDraft = () =>
   usePlanMutation<{ id: string; revision: number; body: PlanDraftBody }>(({ id, revision, body }) =>
-    api.put(`/v1/admin/plans/versions/${id}`, body, { ifMatch: revision }),
+    api("PUT", `/v1/admin/plans/versions/${id}`, body, ifMatch(revision)),
   );
 
 export const usePublishPlan = () =>
   usePlanMutation<{ id: string; revision: number }>(({ id, revision }) =>
-    api.post(`/v1/admin/plans/versions/${id}/publish`, undefined, { ifMatch: revision }),
+    api("POST", `/v1/admin/plans/versions/${id}/publish`, undefined, ifMatch(revision)),
   );
 
 export const useRetirePlan = () =>
   usePlanMutation<{ id: string; reason: string }>(({ id, reason }) =>
-    api.post(`/v1/admin/plans/versions/${id}/retire`, { reason }),
+    api("POST", `/v1/admin/plans/versions/${id}/retire`, { reason }),
   );
 
 /** Deleting answers 204, so it skips the parse the other plan mutations do. */
@@ -311,7 +315,7 @@ export function useDeletePlanDraft() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ id, revision }: { id: string; revision: number }) =>
-      api.del(`/v1/admin/plans/versions/${id}`, { ifMatch: revision }),
+      api("DELETE", `/v1/admin/plans/versions/${id}`, undefined, ifMatch(revision)),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ["plans"] });
       void client.invalidateQueries({ queryKey: ["audit"] });
@@ -326,7 +330,8 @@ export const useSubscriptions = (query: Omit<SubscriptionListQuery, "limit">) =>
     queryKey: ["subscriptions", query],
     queryFn: async () =>
       SubscriptionList.parse(
-        await api.get(
+        await api(
+          "GET",
           `/v1/admin/subscriptions${qs({ search: query.search, state: query.state, plan: query.plan, after: query.after })}`,
         ),
       ),
@@ -334,7 +339,7 @@ export const useSubscriptions = (query: Omit<SubscriptionListQuery, "limit">) =>
 
 export const useCreateSubscription = () =>
   useWorkspaceMutation<CreateSubscriptionRequest>(({ workspaceId, ...body }) =>
-    api.post(`/v1/admin/workspaces/${workspaceId}/subscription`, body),
+    api("POST", `/v1/admin/workspaces/${workspaceId}/subscription`, body),
   );
 
 export type SubscriptionAction = "plan" | "extend" | "suspend" | "resume" | "cancel";
@@ -346,7 +351,7 @@ export const useSubscriptionAction = () =>
     subscription: Subscription;
     body: { reason: string; planKey?: string; days?: number };
   }>(({ action, subscription, body }) =>
-    api.post(`/v1/admin/subscriptions/${subscription.id}/${action}`, body, { ifMatch: subscription.revision }),
+    api("POST", `/v1/admin/subscriptions/${subscription.id}/${action}`, body, ifMatch(subscription.revision)),
   );
 
 // People (ADR-098 §5) -----------------------------------------------------------------------------
@@ -354,7 +359,7 @@ export const useSubscriptionAction = () =>
 export const useUser = (userId: string) =>
   useQuery({
     queryKey: ["user", userId],
-    queryFn: async () => AdminUserDetail.parse(await api.get(`/v1/admin/users/${userId}`)),
+    queryFn: async () => AdminUserDetail.parse(await api("GET", `/v1/admin/users/${userId}`)),
   });
 
 export type UserAction = "suspend" | "unsuspend" | "sign-out";
@@ -363,7 +368,7 @@ export function useUserAction() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ userId, action, reason }: { userId: string; action: UserAction; reason: string }) =>
-      api.post(`/v1/admin/users/${userId}/${action}`, { reason }),
+      api("POST", `/v1/admin/users/${userId}/${action}`, { reason }),
     onSuccess: (_data, vars) => {
       void client.invalidateQueries({ queryKey: ["user", vars.userId] });
       void client.invalidateQueries({ queryKey: ["users"] });

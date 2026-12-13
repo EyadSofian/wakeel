@@ -12,8 +12,8 @@ import {
 } from "@phosphor-icons/react";
 import type { AgentSpec } from "@wakeel/contracts/browser";
 import { Button, CATEGORY_CLASSES, type Category } from "@wakeel/ui";
+import { ApiError } from "@wakeel/web/api";
 import { type FormEvent, useState } from "react";
-import { ApiError } from "../api/client";
 import { askArchitect } from "./api";
 import { type ChangePart, mergeProposal, type ProposedChange, proposedChanges } from "./proposal";
 import { useAgent } from "./store";

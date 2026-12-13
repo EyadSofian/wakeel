@@ -4,7 +4,7 @@ import {
   type KnowledgeSourceSummary,
   type ModelSummary,
 } from "@wakeel/contracts/browser";
-import { ApiError, api, networkProblem } from "../api/client";
+import { ApiError, api, networkProblem } from "@wakeel/web/api";
 import { knowledgePath } from "../api/knowledge";
 import { isSettled, sourcePhase } from "../routes/knowledge/ingest";
 import { agentPaths, askArchitect } from "./api";
