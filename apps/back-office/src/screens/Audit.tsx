@@ -46,9 +46,7 @@ export function Audit() {
           <tbody>
             {entries.map((e) => (
               <Tr key={e.id}>
-                <Td className="tabular-nums">
-                  {formatDate(new Date(e.createdAt), { dateStyle: "medium", timeStyle: "short" })}
-                </Td>
+                <Td className="tabular-nums">{formatDate(e.createdAt, { dateStyle: "medium", timeStyle: "short" })}</Td>
                 <Td dir="auto">{e.action}</Td>
                 <Td dir="auto">{e.permission}</Td>
                 <Td dir="auto">

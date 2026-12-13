@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import type { PlatformActivity } from "@wakeel/contracts";
 import {
   Card,
   type ChartDay,
@@ -18,7 +19,7 @@ import {
 } from "@wakeel/ui";
 import { BadgeCheck, Building2, FlaskConical, Layers, ScrollText, ShieldCheck, UserPlus, Users } from "lucide-react";
 import type { ReactNode } from "react";
-import { type OverviewActivity, useAudit, useMe, useOverview, useOverviewActivity } from "../api/queries";
+import { useAudit, useMe, useOverview, useOverviewActivity } from "../api/queries";
 import { useLocale, useT } from "../i18n";
 import { ErrorState, ScreenHeader } from "../shell/States";
 import { usePlanLabel } from "./subscriptions/parts";
@@ -33,7 +34,7 @@ import { usePlanLabel } from "./subscriptions/parts";
  */
 
 /** The last `n` days of the activity series as chart days, labelled in the page's locale. */
-export function signupDays(activity: OverviewActivity | undefined, locale: string, n = 7): ChartDay[] {
+export function signupDays(activity: PlatformActivity | undefined, locale: string, n = 7): ChartDay[] {
   if (!activity) return [];
   const short = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
   const long = new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
@@ -205,7 +206,7 @@ export function Overview() {
                 {audit.data.entries.slice(0, 5).map((e) => (
                   <Tr key={e.id}>
                     <Td className="tabular-nums">
-                      {formatDate(new Date(e.createdAt), { dateStyle: "medium", timeStyle: "short" })}
+                      {formatDate(e.createdAt, { dateStyle: "medium", timeStyle: "short" })}
                     </Td>
                     <Td dir="auto">{e.action}</Td>
                     <Td dir="auto">{e.permission}</Td>

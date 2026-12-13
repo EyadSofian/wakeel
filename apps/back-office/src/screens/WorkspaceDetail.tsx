@@ -108,7 +108,7 @@ export function WorkspaceDetail({ workspaceId }: { workspaceId: string }) {
             trend={{
               label: [
                 t("workspace.trialEnds", {
-                  when: formatDate(new Date(trial.endsAt), { dateStyle: "medium", timeStyle: "short" }),
+                  when: formatDate(trial.endsAt, { dateStyle: "medium", timeStyle: "short" }),
                 }),
                 trial.extensionCount > 0
                   ? t("workspace.trialExtended", {
@@ -185,13 +185,13 @@ export function WorkspaceDetail({ workspaceId }: { workspaceId: string }) {
                 <Tr key={g.id}>
                   <Td dir="auto">{planLabel(g.planKey, g.planVersion)}</Td>
                   <Td dir="auto">{g.reason}</Td>
-                  <Td className="tabular-nums">{formatDate(new Date(g.grantedAt), { dateStyle: "medium" })}</Td>
+                  <Td className="tabular-nums">{formatDate(g.grantedAt, { dateStyle: "medium" })}</Td>
                   <Td className="tabular-nums">
                     {g.revokedAt !== null
-                      ? `${t("subs.revoked")} ${formatDate(new Date(g.revokedAt), { dateStyle: "medium" })}`
+                      ? `${t("subs.revoked")} ${formatDate(g.revokedAt, { dateStyle: "medium" })}`
                       : g.expiresAt === null
                         ? t("subs.never")
-                        : formatDate(new Date(g.expiresAt), { dateStyle: "medium" })}
+                        : formatDate(g.expiresAt, { dateStyle: "medium" })}
                   </Td>
                   <Td>
                     {g.revokedAt === null && can("subscriptions.revoke") ? (

@@ -85,7 +85,7 @@ export function Users() {
                   <Td>{u.twoFactorEnabled ? t("users.yes") : t("users.no")}</Td>
                   <Td className="tabular-nums">{u.workspaceCount}</Td>
                   <Td className="tabular-nums">
-                    {u.lastSignInAt === null ? "—" : formatDate(new Date(u.lastSignInAt), { dateStyle: "medium" })}
+                    {u.lastSignInAt === null ? "—" : formatDate(u.lastSignInAt, { dateStyle: "medium" })}
                   </Td>
                   <Td>{u.suspended ? <Badge tone="error">{t("users.suspended")}</Badge> : t("users.active")}</Td>
                   <Td>

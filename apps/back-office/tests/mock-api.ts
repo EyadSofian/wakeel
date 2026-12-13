@@ -17,6 +17,10 @@ const problem = {
   fix: "Try again in a minute. If it keeps happening, send us the request id.",
   requestId: "req_01m9shots0000000000000000",
 };
+/** A valid ADR-012 id for `prefix`: the screens parse every response with the contracts' schemas. */
+const id = (prefix: string, n: number) => `${prefix}_01m9jhrgda85jdpatsg9p9x${String(n).padStart(3, "0")}`;
+/** The signed-in operator. */
+const OPS = id("usr", 900);
 const at = (days: number) => new Date(Date.UTC(2026, 11, 10, 9) - days * 86_400_000).toISOString();
 
 const ALL = [
@@ -263,7 +267,7 @@ export async function mockApi(page: Page, state: MockState): Promise<void> {
       return json(route, 200, { csrfToken: "csrf", user: { name: "Layla Mansour", email: "layla@ops.example" } });
     if (path === "/v1/admin/me")
       return json(route, 200, {
-        userId: "usr_ops",
+        userId: OPS,
         roleKey: "support",
         roleName: "Support",
         // Settings is left out so the column shows an unavailable module.
@@ -329,7 +333,7 @@ export async function mockApi(page: Page, state: MockState): Promise<void> {
               ["Omar Fathy", "omar@nile.example", false, false, 0],
               ["Support lead with a very long display name", "support.lead@a.long.domain.example", true, true, 4],
             ].map(([name, email, v, tf, n], i) => ({
-              id: `usr_${i}`,
+              id: id("usr", 100 + i),
               name,
               email,
               emailVerified: v,
@@ -350,7 +354,7 @@ export async function mockApi(page: Page, state: MockState): Promise<void> {
               ["عيادة الرياض", "riyadh-clinic", "starter", 2, null, null],
               ["Nile Digital", "nile-digital", "agency", 9, "expired", at(3)],
             ].map(([name, slug, plan, members, trial, ends], i) => ({
-              id: `ws_${i}`,
+              id: id("ws", 100 + i),
               name,
               slug,
               plan,
@@ -364,8 +368,8 @@ export async function mockApi(page: Page, state: MockState): Promise<void> {
       return json(route, 200, {
         entitlement: { planKey: "business", source: "subscription", trialEndsAt: null },
         trial: {
-          id: "trl_1",
-          workspaceId: "ws_0",
+          id: id("trl", 1),
+          workspaceId: WS(1),
           planKey: "business",
           status: "active",
           startedAt: at(8),
@@ -386,7 +390,7 @@ export async function mockApi(page: Page, state: MockState): Promise<void> {
       return json(route, 200, {
         roles: [
           {
-            id: "rol_1",
+            id: id("arol", 1),
             key: "support",
             name: "Support",
             description: "Reads accounts and workspaces to answer questions.",
@@ -398,8 +402,8 @@ export async function mockApi(page: Page, state: MockState): Promise<void> {
           ? []
           : [
               {
-                id: "adm_1",
-                userId: "usr_ops",
+                id: id("padm", 1),
+                userId: OPS,
                 email: "layla@ops.example",
                 name: "Layla Mansour",
                 roleKey: "support",
@@ -421,14 +425,17 @@ export async function mockApi(page: Page, state: MockState): Promise<void> {
               ["subscriptions.grant", "grant.create", "ws_2"],
               ["admins.write", "admin.grant", null],
             ].map(([permission, action, ws], i) => ({
-              id: `aud_${i}`,
-              actorUserId: "usr_ops",
+              id: id("aal", i),
+              actorUserId: OPS,
               permission,
               action,
               targetType: ws ? "workspace" : "user",
               targetId: ws ?? "usr_4",
               targetWorkspaceId: ws,
               requestId: `req_${i}`,
+              before: null,
+              after: null,
+              ipHash: null,
               createdAt: at(i),
             })),
       });
