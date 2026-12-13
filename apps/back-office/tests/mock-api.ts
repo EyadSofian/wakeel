@@ -25,6 +25,7 @@ const ALL = [
   "workspaces.read",
   "subscriptions.read",
   "subscriptions.grant",
+  "subscriptions.write",
   "plans.read",
   "plans.write",
   "plans.publish",
@@ -159,6 +160,76 @@ const PLAN_FAMILIES = [
   family(null, null, PILOT, 1),
 ];
 
+/** A subscription in the contract's shape (ADR-098 §4). */
+const subscription = (n: number, workspaceId: string, planKey: string, status: string, endsInDays: number) => ({
+  id: `sub_01m9jhrgda85jdpatsg9p9x${String(n).padStart(3, "0")}`,
+  workspaceId,
+  planKey,
+  planVersion: 1,
+  interval: "monthly",
+  status,
+  currentPeriodStart: at(30),
+  currentPeriodEnd: at(-endsInDays),
+  suspendedAt: status === "suspended" ? at(2) : null,
+  suspendedReason: status === "suspended" ? "Unpaid invoice INV-2048." : null,
+  cancelledAt: status === "cancelled" ? at(1) : null,
+  cancelledReason: status === "cancelled" ? "The customer closed the account." : null,
+  revision: 2,
+  createdAt: at(30),
+  updatedAt: at(2),
+});
+const WS = (n: number) => `ws_01m9jhrgda85jdpatsg9p9x${String(n).padStart(3, "0")}`;
+const SUBSCRIPTION_ROWS = [
+  {
+    workspaceId: WS(1),
+    workspaceName: "Oasis Store",
+    workspaceSlug: "oasis",
+    state: "active",
+    subscription: subscription(1, WS(1), "business", "active", 60),
+    trial: null,
+  },
+  {
+    workspaceId: WS(2),
+    workspaceName: "عيادة الرياض",
+    workspaceSlug: "riyadh-clinic",
+    state: "expiring",
+    subscription: subscription(2, WS(2), "starter", "active", 6),
+    trial: null,
+  },
+  {
+    workspaceId: WS(3),
+    workspaceName: "Nile Digital",
+    workspaceSlug: "nile-digital",
+    state: "suspended",
+    subscription: subscription(3, WS(3), "agency", "suspended", 20),
+    trial: null,
+  },
+  {
+    workspaceId: WS(4),
+    workspaceName: "Delta Foods",
+    workspaceSlug: "delta-foods",
+    state: "trialing",
+    subscription: null,
+    trial: { planKey: "business", endsAt: at(-1) },
+  },
+  {
+    workspaceId: WS(5),
+    workspaceName: "Cairo Tutors",
+    workspaceSlug: "cairo-tutors",
+    state: "lapsed",
+    subscription: subscription(5, WS(5), "starter", "active", -20),
+    trial: null,
+  },
+  {
+    workspaceId: WS(6),
+    workspaceName: "Old pilot workspace with a long name for the shots",
+    workspaceSlug: "old-pilot",
+    state: "none",
+    subscription: null,
+    trial: null,
+  },
+];
+
 export async function mockApi(page: Page, state: MockState): Promise<void> {
   await page.route("**/brand/**", (route) =>
     route.fulfill({ path: `${BRAND_DIR}${new URL(route.request().url()).pathname.split("/brand/")[1]}` }),
@@ -246,7 +317,7 @@ export async function mockApi(page: Page, state: MockState): Promise<void> {
       });
     if (path.startsWith("/v1/admin/workspaces/"))
       return json(route, 200, {
-        entitlement: { planKey: "business", source: "trial", trialEndsAt: at(-6) },
+        entitlement: { planKey: "business", source: "subscription", trialEndsAt: null },
         trial: {
           id: "trl_1",
           workspaceId: "ws_0",
@@ -259,7 +330,10 @@ export async function mockApi(page: Page, state: MockState): Promise<void> {
           extensionCount: 0,
         },
         grants: [],
+        subscription: subscription(1, WS(1), "business", "active", 60),
       });
+    if (path === "/v1/admin/subscriptions")
+      return json(route, 200, { hasMore: false, rows: empty ? [] : SUBSCRIPTION_ROWS });
     if (path === "/v1/admin/plans") return json(route, 200, { plans: empty ? [] : PLAN_FAMILIES });
     if (path === "/v1/admin/plans/business")
       return json(route, 200, { key: "business", versions: [BUSINESS_V2, BUSINESS_V1] });

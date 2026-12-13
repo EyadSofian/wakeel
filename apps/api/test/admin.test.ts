@@ -91,11 +91,11 @@ describe("a customer cannot reach the Back Office", () => {
     const customer = await signUp(stack.app);
     const ws = await workspaceFor(customer, `self-${Date.now().toString(36)}`);
 
-    const trial = await customer.send("POST", `/v1/admin/workspaces/${ws}/trial`, { planKey: "standard" });
+    const trial = await customer.send("POST", `/v1/admin/workspaces/${ws}/trial`, { planKey: "business" });
     expect(trial.statusCode).toBe(403);
 
     const grant = await customer.send("POST", `/v1/admin/workspaces/${ws}/grants`, {
-      planKey: "enterprise",
+      planKey: "agency",
       planVersion: 1,
       reason: "I would like this please.",
     });
@@ -194,7 +194,7 @@ describe("permissions are per role", () => {
     expect(extend.statusCode).toBe(404);
 
     const grant = await support.send("POST", `/v1/admin/workspaces/${ws}/grants`, {
-      planKey: "enterprise",
+      planKey: "agency",
       planVersion: 1,
       reason: "Support should not be able to do this.",
     });
@@ -214,7 +214,7 @@ describe("permissions are per role", () => {
     const ws = await workspaceFor(customer, `ro-${Date.now().toString(36)}`);
 
     expect((await reader.get("/v1/admin/workspaces")).statusCode).toBe(200);
-    expect((await reader.send("POST", `/v1/admin/workspaces/${ws}/trial`, { planKey: "standard" })).statusCode).toBe(
+    expect((await reader.send("POST", `/v1/admin/workspaces/${ws}/trial`, { planKey: "business" })).statusCode).toBe(
       403,
     );
     expect((await reader.send("POST", `/v1/admin/workspaces/${ws}/trial/extend`, { hours: 1 })).statusCode).toBe(403);
@@ -242,7 +242,7 @@ describe("the trial lifecycle over HTTP", () => {
     const customer = await signUp(stack.app);
     const ws = await workspaceFor(customer, `trl-${Date.now().toString(36)}`);
 
-    const activated = await admin.send("POST", `/v1/admin/workspaces/${ws}/trial`, { planKey: "standard" });
+    const activated = await admin.send("POST", `/v1/admin/workspaces/${ws}/trial`, { planKey: "business" });
     expect(activated.statusCode, activated.body).toBe(201);
     const endsAt = new Date(activated.json().endsAt as string);
     const startedAt = new Date(activated.json().startedAt as string);
@@ -250,7 +250,7 @@ describe("the trial lifecycle over HTTP", () => {
 
     const state = await admin.get(`/v1/admin/workspaces/${ws}`);
     expect(state.statusCode, state.body).toBe(200);
-    expect(state.json().entitlement.planKey).toBe("standard");
+    expect(state.json().entitlement.planKey).toBe("business");
     expect(state.json().entitlement.source).toBe("trial");
 
     const extended = await admin.send("POST", `/v1/admin/workspaces/${ws}/trial/extend`, { hours: 24 });
@@ -283,10 +283,10 @@ describe("the trial lifecycle over HTTP", () => {
     const customer = await signUp(stack.app);
     const ws = await workspaceFor(customer, `dup-${Date.now().toString(36)}`);
 
-    expect((await admin.send("POST", `/v1/admin/workspaces/${ws}/trial`, { planKey: "standard" })).statusCode).toBe(
+    expect((await admin.send("POST", `/v1/admin/workspaces/${ws}/trial`, { planKey: "business" })).statusCode).toBe(
       201,
     );
-    const again = await admin.send("POST", `/v1/admin/workspaces/${ws}/trial`, { planKey: "standard" });
+    const again = await admin.send("POST", `/v1/admin/workspaces/${ws}/trial`, { planKey: "business" });
     expect(again.statusCode).toBe(409);
     expect(again.json().code).toBe("trial_already_active");
   });
@@ -296,7 +296,7 @@ describe("the trial lifecycle over HTTP", () => {
     await makeAdmin(admin, "superadmin");
     const customer = await signUp(stack.app);
     const ws = await workspaceFor(customer, `cap-${Date.now().toString(36)}`);
-    await admin.send("POST", `/v1/admin/workspaces/${ws}/trial`, { planKey: "standard" });
+    await admin.send("POST", `/v1/admin/workspaces/${ws}/trial`, { planKey: "business" });
 
     // The route caps a single request at the same 14 days the engine allows in total, so one
     // request can never exceed the cap — only a second one can. That is what is checked here.
@@ -318,14 +318,14 @@ describe("grants are grants, not payments", () => {
     const ws = await workspaceFor(customer, `grt-${Date.now().toString(36)}`);
 
     const granted = await admin.send("POST", `/v1/admin/workspaces/${ws}/grants`, {
-      planKey: "enterprise",
+      planKey: "agency",
       planVersion: 1,
       reason: "Enterprise agreement signed with the customer.",
     });
     expect(granted.statusCode, granted.body).toBe(201);
 
     const state = await admin.get(`/v1/admin/workspaces/${ws}`);
-    expect(state.json().entitlement.planKey).toBe("enterprise");
+    expect(state.json().entitlement.planKey).toBe("agency");
     expect(state.json().entitlement.source).toBe("grant");
     // Nothing anywhere claims this was paid for.
     expect(JSON.stringify(state.json())).not.toMatch(/paid|invoice|transaction|paddle/i);
@@ -342,7 +342,7 @@ describe("grants are grants, not payments", () => {
     const ws = await workspaceFor(customer, `noreason-${Date.now().toString(36)}`);
 
     const res = await admin.send("POST", `/v1/admin/workspaces/${ws}/grants`, {
-      planKey: "enterprise",
+      planKey: "agency",
       planVersion: 1,
       reason: "",
     });
@@ -406,7 +406,7 @@ describe("the audit trail carries no secrets", () => {
     await makeAdmin(admin, "superadmin");
     const customer = await signUp(stack.app);
     const ws = await workspaceFor(customer, `aud-${Date.now().toString(36)}`);
-    await admin.send("POST", `/v1/admin/workspaces/${ws}/trial`, { planKey: "standard" });
+    await admin.send("POST", `/v1/admin/workspaces/${ws}/trial`, { planKey: "business" });
 
     const audit = await admin.get("/v1/admin/audit");
     const body = JSON.stringify(audit.json());
@@ -420,7 +420,7 @@ describe("the audit trail carries no secrets", () => {
     await makeAdmin(admin, "superadmin");
     const customer = await signUp(stack.app);
     const ws = await workspaceFor(customer, `perm-${Date.now().toString(36)}`);
-    await admin.send("POST", `/v1/admin/workspaces/${ws}/trial`, { planKey: "standard" });
+    await admin.send("POST", `/v1/admin/workspaces/${ws}/trial`, { planKey: "business" });
 
     const audit = await admin.get("/v1/admin/audit");
     const entry = (audit.json().entries as { action: string; permission: string }[]).find(

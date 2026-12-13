@@ -31,6 +31,7 @@ export * from "./replay";
 export * from "./retrieval";
 export * from "./runtime";
 export * from "./seed";
+export * from "./subscriptions";
 export * from "./table";
 export * from "./trace";
 export * from "./typings";

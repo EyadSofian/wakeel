@@ -1,3 +1,5 @@
+import { type SubscriptionFacts, subscriptionEntitles } from "./subscriptions";
+
 /**
  * Trials and entitlement (ADR-078 §§5–7).
  *
@@ -50,8 +52,10 @@ export interface GrantRecord {
 }
 
 export interface EntitlementInput {
-  /** `workspaces.plan`: a cache, used only when no trial and no grant applies. */
+  /** `workspaces.plan`: a cache, used only when no subscription, trial or grant applies. */
   workspacePlan: string;
+  /** ADR-098 §4: the workspace's live (not cancelled) subscription, if it has one. */
+  subscription: SubscriptionFacts | undefined;
   trial: TrialRecord | undefined;
   grants: readonly GrantRecord[];
 }
@@ -64,7 +68,7 @@ export interface Entitlement {
    */
   planVersion?: number;
   /** Which input decided it, so the Back Office can say why without guessing. */
-  source: "grant" | "trial" | "plan" | "none";
+  source: "grant" | "subscription" | "trial" | "plan" | "none";
   /** Set only when a live trial is what is entitling, so the interface can show the deadline. */
   trialEndsAt: Date | undefined;
 }
@@ -109,7 +113,7 @@ const grantIsLive = (grant: GrantRecord, now: Date): boolean => {
 /**
  * What this workspace is entitled to.
  *
- * A grant outranks a trial: it is the deliberate, audited override, so an operator who has just
+ * Order: grant, then subscription, then trial, then the cached plan. A grant outranks a trial: it is the deliberate, audited override, so an operator who has just
  * given a customer a paid plan should not have to wait for a trial to lapse. Below both, the cached
  * `workspaces.plan`. Expiry of either restricts capability only — it deletes nothing and does not
  * touch membership.
@@ -120,6 +124,13 @@ export function entitlementOf(input: EntitlementInput, now: Date): Entitlement {
     // The most recently granted one wins, so a newer decision supersedes an older one.
     const newest = live.reduce((a, b) => (b.grantedAt.getTime() >= a.grantedAt.getTime() ? b : a));
     return { planKey: newest.planKey, planVersion: newest.planVersion, source: "grant", trialEndsAt: undefined };
+  }
+
+  // ADR-098 §4: an administrator-set subscription, within its period and grace. Suspension does not
+  // change the plan: it stops turns, which admission decides separately (`subscriptionBlock`).
+  if (input.subscription !== undefined && subscriptionEntitles(input.subscription, now)) {
+    const sub = input.subscription;
+    return { planKey: sub.planKey, planVersion: sub.planVersion, source: "subscription", trialEndsAt: undefined };
   }
 
   if (trialIsLive(input.trial, now)) {

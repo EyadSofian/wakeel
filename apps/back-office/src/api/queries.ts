@@ -5,7 +5,11 @@ import {
   AdminPlanHistory,
   AdminPlanList,
   type CreatePlanRequest,
+  type CreateSubscriptionRequest,
   type PlanDraftBody,
+  Subscription,
+  SubscriptionList,
+  type SubscriptionListQuery,
 } from "@wakeel/contracts";
 import { api, rememberCsrf } from "./client";
 
@@ -71,7 +75,7 @@ export interface Trial {
 
 export interface Entitlement {
   planKey: string;
-  source: "grant" | "trial" | "plan" | "none";
+  source: "grant" | "subscription" | "trial" | "plan" | "none";
   trialEndsAt: string | null;
 }
 
@@ -91,6 +95,8 @@ export interface WorkspaceState {
   entitlement: Entitlement;
   trial: Trial | null;
   grants: Grant[];
+  /** ADR-098 §4: the live subscription, parsed with its contract schema. */
+  subscription: Subscription | null;
 }
 
 export interface AdminGrantRow {
@@ -194,7 +200,12 @@ export const useWorkspaces = (search: string, after?: string) =>
 export const useWorkspace = (workspaceId: string) =>
   useQuery({
     queryKey: ["workspace", workspaceId],
-    queryFn: () => api.get<WorkspaceState>(`/v1/admin/workspaces/${workspaceId}`),
+    queryFn: async () => {
+      const raw = await api.get<Omit<WorkspaceState, "subscription"> & { subscription: unknown }>(
+        `/v1/admin/workspaces/${workspaceId}`,
+      );
+      return { ...raw, subscription: raw.subscription === null ? null : Subscription.parse(raw.subscription) };
+    },
   });
 
 export const useAdmins = (includeRevoked: boolean) =>
@@ -220,6 +231,7 @@ function useWorkspaceMutation<TVars>(fn: (vars: TVars & { workspaceId: string })
     onSuccess: (_data, vars) => {
       void client.invalidateQueries({ queryKey: ["workspace", (vars as { workspaceId: string }).workspaceId] });
       void client.invalidateQueries({ queryKey: ["workspaces"] });
+      void client.invalidateQueries({ queryKey: ["subscriptions"] });
       void client.invalidateQueries({ queryKey: ["overview"] });
       void client.invalidateQueries({ queryKey: ["audit"] });
     },
@@ -274,8 +286,10 @@ export const useRevokeAdmin = () =>
 // Parsed with the contracts' schemas on the way in, so dates are dates and a response that drifted
 // from the contract fails here, loudly, rather than as a blank cell.
 
-export const usePlans = () =>
+/** `enabled` lets a screen skip the catalogue for a role without `plans.read`, instead of a 403. */
+export const usePlans = (enabled = true) =>
   useQuery({
+    enabled,
     queryKey: ["plans"],
     queryFn: async () => AdminPlanList.parse(await api.get("/v1/admin/plans")).plans,
   });
@@ -329,3 +343,33 @@ export function useDeletePlanDraft() {
     },
   });
 }
+
+// Subscriptions (ADR-098 §4) ----------------------------------------------------------------------
+
+export const useSubscriptions = (query: Omit<SubscriptionListQuery, "limit">) =>
+  useQuery({
+    queryKey: ["subscriptions", query],
+    queryFn: async () =>
+      SubscriptionList.parse(
+        await api.get(
+          `/v1/admin/subscriptions${qs({ search: query.search, state: query.state, plan: query.plan, after: query.after })}`,
+        ),
+      ),
+  });
+
+export const useCreateSubscription = () =>
+  useWorkspaceMutation<CreateSubscriptionRequest>(({ workspaceId, ...body }) =>
+    api.post(`/v1/admin/workspaces/${workspaceId}/subscription`, body),
+  );
+
+export type SubscriptionAction = "plan" | "extend" | "suspend" | "resume" | "cancel";
+
+/** One of the five changes to a subscription, each sent with the revision on screen. */
+export const useSubscriptionAction = () =>
+  useWorkspaceMutation<{
+    action: SubscriptionAction;
+    subscription: Subscription;
+    body: { reason: string; planKey?: string; days?: number };
+  }>(({ action, subscription, body }) =>
+    api.post(`/v1/admin/subscriptions/${subscription.id}/${action}`, body, { ifMatch: subscription.revision }),
+  );

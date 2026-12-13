@@ -2,6 +2,7 @@ import { BRAND } from "@wakeel/config";
 import { ADMIN_PERMISSIONS, AppError, DEFAULT_TRIAL_SECONDS, WorkspaceId } from "@wakeel/contracts";
 import {
   activateTrial,
+  catalogPlan,
   checkTrialEligibility,
   extendTrial,
   getTrial,
@@ -16,10 +17,12 @@ import {
   loadEntitlement,
   platformActivity,
   platformOverview,
+  publishedVersion,
   revokeAdmin,
   revokeEntitlement,
   sql,
   terminateTrial,
+  workspaceSubscription,
 } from "@wakeel/db";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
@@ -147,7 +150,9 @@ export async function adminRoutes(app: FastifyInstance, deps: StudioDeps): Promi
       trial: await getTrial(tx),
       grants: await listEntitlementGrants(tx),
     }));
-    return reply.header("cache-control", "no-store").send(state);
+    // ADR-098 §4: the subscription is a platform row, read by the workspace's id.
+    const subscription = (await workspaceSubscription(deps.db.platform, workspaceId)) ?? null;
+    return reply.header("cache-control", "no-store").send({ ...state, subscription });
   });
 
   // Trials ----------------------------------------------------------------------------------------
@@ -156,6 +161,10 @@ export async function adminRoutes(app: FastifyInstance, deps: StudioDeps): Promi
     const actor = await requireAdmin(deps, request, reply, "trials.activate");
     const workspaceId = workspaceParam(request);
     const body = ActivateTrialRequest.parse(request.body ?? {});
+    // ADR-098: a trial is of a plan on sale. Before this, any key was accepted, including the
+    // Back Office's old "standard" default, which is not a plan and entitled nothing.
+    if ((await publishedVersion(deps.db.platform, body.planKey)) === undefined)
+      throw new AppError("plan_not_on_sale", { key: body.planKey });
 
     // An active trial is reported before eligibility is considered. Both would refuse, but this
     // one is the specific and actionable answer: "already used its free trial" is misleading for a
@@ -251,6 +260,9 @@ export async function adminRoutes(app: FastifyInstance, deps: StudioDeps): Promi
     const actor = await requireAdmin(deps, request, reply, "subscriptions.grant");
     const workspaceId = workspaceParam(request);
     const body = GrantRequest.parse(request.body);
+    // The exact version granted must exist and have been on sale; a draft entitles nobody.
+    if ((await catalogPlan(deps.db.platform, body.planKey, body.planVersion)) === undefined)
+      throw new AppError("plan_not_found");
 
     const grantId = await deps.db.withWorkspace(workspaceId, (tx) =>
       grantEntitlement(tx, {

@@ -13,7 +13,7 @@ import {
   toMessage,
   type WebhookSender,
 } from "@wakeel/bridge";
-import { API_LIMITS } from "@wakeel/config";
+import { API_LIMITS, BRAND } from "@wakeel/config";
 import {
   Accepted,
   AppError,
@@ -44,6 +44,7 @@ import {
   outboxOfTurn,
   type StoredInbound,
   upsertEndUser,
+  workspaceBlock,
 } from "@wakeel/db";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -263,6 +264,10 @@ export async function inbound(
           return first;
         }
       }
+      // ADR-098 §4: a suspended or lapsed workspace runs no turns, live or test. Checked after the
+      // idempotent replay above, so a retry of a message accepted earlier still gets its answer.
+      const blocked = await workspaceBlock(tx, deps.now());
+      if (blocked !== undefined) throw new AppError(blocked, { contactEmail: BRAND.contactEmail });
       // Draft connections run the draft and are not live traffic (§3.2, §13).
       const mode = input.mode ?? (ctx.connection.target === "draft" ? "emulator" : "live");
       // ADR-036: live traffic on a production connection runs only a published version.

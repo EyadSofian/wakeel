@@ -328,7 +328,7 @@ export async function platformOverview(db: NodePgDatabase): Promise<PlatformOver
       (select count(*)::int from users) as users,
       (select count(*)::int from users where email_verified) as verified_users,
       (select count(*)::int from workspaces) as workspaces,
-      (select count(*)::int from trials where status = 'active' and ends_at > now()) as active_trials,
+      (select count(*)::int from lookup.active_trials() where ends_at > now()) as active_trials,
       (select count(*)::int from platform_admins where revoked_at is null) as admins
   `);
   const row = (result.rows as Record<string, number | undefined>[])[0];
@@ -386,6 +386,18 @@ export async function platformActivity(db: NodePgDatabase, now: Date, days = 14)
   };
 }
 
+/** A Postgres text[] literal of the rows' ids, for the lookup functions. */
+const idArray = (rows: readonly { id: string }[]) => sql`${`{${rows.map((r) => r.id).join(",")}}`}::text[]`;
+
+/**
+ * Counts from a `lookup.*` function (ADR-098 §6). Memberships are tenant rows under forced RLS, so
+ * the platform connection sees none of them; the lookup runs as app_lookup and returns counts only.
+ */
+async function countsBy(db: NodePgDatabase, query: ReturnType<typeof sql>): Promise<Map<string, number>> {
+  const result = await db.execute<{ id: string; n: number }>(query);
+  return new Map((result.rows as { id: string; n: number }[]).map((r) => [r.id, Number(r.n)]));
+}
+
 export interface PlatformListQuery {
   /** Matches an email or a name, case-insensitively. */
   search?: string;
@@ -404,8 +416,7 @@ export async function listPlatformUsers(db: NodePgDatabase, query: PlatformListQ
   const limit = pageSize(query.limit);
   const search = query.search?.trim();
   const result = await db.execute<Record<string, unknown>>(sql`
-    select u.id, u.email::text as email, u.name, u.email_verified, u.two_factor_enabled, u.created_at,
-           (select count(*)::int from memberships m where m.user_id = u.id) as workspace_count
+    select u.id, u.email::text as email, u.name, u.email_verified, u.two_factor_enabled, u.created_at
     from users u
     where (${search ?? null}::text is null or u.email::text ilike ${`%${search ?? ""}%`} or u.name ilike ${`%${search ?? ""}%`})
       and (${query.after ?? null}::text is null or u.id > ${query.after ?? null})
@@ -419,17 +430,21 @@ export async function listPlatformUsers(db: NodePgDatabase, query: PlatformListQ
     email_verified: boolean;
     two_factor_enabled: boolean;
     created_at: Date;
-    workspace_count: number;
   }[];
+  const page = rows.slice(0, limit);
+  const counts = await countsBy(
+    db,
+    sql`select user_id as id, workspaces as n from lookup.user_workspace_counts(${idArray(page)})`,
+  );
   return {
-    users: rows.slice(0, limit).map((r) => ({
+    users: page.map((r) => ({
       id: r.id,
       email: r.email,
       name: r.name,
       emailVerified: r.email_verified,
       twoFactorEnabled: r.two_factor_enabled,
       createdAt: r.created_at,
-      workspaceCount: r.workspace_count,
+      workspaceCount: counts.get(r.id) ?? 0,
     })),
     hasMore: rows.length > limit,
   };
@@ -443,11 +458,9 @@ export async function listPlatformWorkspaces(db: NodePgDatabase, query: Platform
   const limit = pageSize(query.limit);
   const search = query.search?.trim();
   const result = await db.execute<Record<string, unknown>>(sql`
-    select w.id, w.name, w.slug, w.plan, w.created_at,
-           (select count(*)::int from memberships m where m.workspace_id = w.id) as member_count,
-           t.status as trial_status, t.ends_at as trial_ends_at
+    select w.id, w.name, w.slug, w.plan, w.created_at, t.ends_at as trial_ends_at
     from workspaces w
-    left join trials t on t.workspace_id = w.id and t.status = 'active'
+    left join lookup.active_trials() t on t.workspace_id = w.id
     where (${search ?? null}::text is null or w.name ilike ${`%${search ?? ""}%`} or w.slug ilike ${`%${search ?? ""}%`})
       and (${query.after ?? null}::text is null or w.id > ${query.after ?? null})
     order by w.id
@@ -459,20 +472,25 @@ export async function listPlatformWorkspaces(db: NodePgDatabase, query: Platform
     slug: string;
     plan: string;
     created_at: Date;
-    member_count: number;
-    trial_status: string | null;
-    trial_ends_at: Date | null;
+    trial_ends_at: Date | string | null;
   }[];
+  const page = rows.slice(0, limit);
+  const members = await countsBy(
+    db,
+    sql`select workspace_id as id, members as n from lookup.workspace_member_counts(${idArray(page)})`,
+  );
   return {
-    workspaces: rows.slice(0, limit).map((r) => ({
+    workspaces: page.map((r) => ({
       id: r.id,
       name: r.name,
       slug: r.slug,
       plan: r.plan,
       createdAt: r.created_at,
-      memberCount: r.member_count,
-      trialStatus: r.trial_status,
-      trialEndsAt: r.trial_ends_at,
+      memberCount: members.get(r.id) ?? 0,
+      // The status column is a cache; the clock decides whether the trial is still running.
+      trialStatus:
+        r.trial_ends_at === null ? null : new Date(r.trial_ends_at).getTime() > Date.now() ? "active" : "expired",
+      trialEndsAt: r.trial_ends_at === null ? null : new Date(r.trial_ends_at),
     })),
     hasMore: rows.length > limit,
   };

@@ -33,6 +33,7 @@ const trial = (over: Partial<TrialRecord> = {}): TrialRecord => ({
 
 const input = (over: Partial<EntitlementInput> = {}): EntitlementInput => ({
   workspacePlan: "free",
+  subscription: undefined,
   trial: undefined,
   grants: [],
   ...over,
@@ -160,7 +161,7 @@ describe("entitlement is derived and server-authoritative", () => {
    * browser could set — it is assembled from stored rows — and this pins that shape.
    */
   test("the entitlement input carries nothing a client could supply", () => {
-    expect(Object.keys(input()).sort()).toEqual(["grants", "trial", "workspacePlan"]);
+    expect(Object.keys(input()).sort()).toEqual(["grants", "subscription", "trial", "workspacePlan"]);
   });
 
   /** ADR-098 §1: the version a customer is on travels with the decision, so its limits apply. */

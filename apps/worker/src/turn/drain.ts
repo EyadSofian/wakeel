@@ -1,3 +1,4 @@
+import { BRAND } from "@wakeel/config";
 import type { Span } from "@wakeel/contracts";
 import {
   type AgentSpec,
@@ -45,6 +46,7 @@ import {
   updateEndUser,
   upsertSpans,
   versionToRun,
+  workspaceBlock,
   writeConversation,
 } from "@wakeel/db";
 import type { KnowledgePort } from "@wakeel/engine";
@@ -607,14 +609,25 @@ class ConversationRun {
       connectionId: conversation.connectionId,
     };
     let outcome: AgentTurnOutcome;
+    // Why this turn was refused before it ran, as the trace and the client see it.
+    let refused: { code: string; title: string; fix: string } | undefined;
+    const refuse = (e: AppError) => ({ code: e.code, title: e.title, fix: e.fix });
+    // ADR-098 §4: a suspended or lapsed workspace runs no turns in any mode. The Bridge refuses new
+    // messages; this catches the ones queued before the suspension.
+    const blocked = await this.#tx((tx) => workspaceBlock(tx, new Date(clock.now())));
     // ADR-085: a live turn counts against the month's allowance once per inbound event; emulator and
     // eval traffic never does. Over the allowance the turn fails with a code instead of running.
     const quota =
-      ctx.mode === "live"
+      blocked === undefined && ctx.mode === "live"
         ? await this.#tx((tx) => reserveTurn(tx, event.id, new Date(clock.now())))
         : { allowed: true, used: 0 };
-    if (!quota.allowed) {
+    if (blocked !== undefined) {
       outcome = { status: "failed", messageCount: 0, result: undefined };
+      refused = refuse(new AppError(blocked, { contactEmail: BRAND.contactEmail }));
+      log.warn({ code: blocked }, "agent turn refused: the workspace's subscription stops turns");
+    } else if (!quota.allowed) {
+      outcome = { status: "failed", messageCount: 0, result: undefined };
+      refused = refuse(new AppError("plan_limit_reached", { limit: String(quota.used), resource: "AI turns a month" }));
       log.warn({ code: "plan_limit_reached", used: quota.used }, "agent turn refused: monthly AI turns used up");
     } else if (!spec || !this.deps.agents) {
       outcome = { status: "failed", messageCount: 0, result: undefined };
@@ -642,7 +655,7 @@ class ConversationRun {
     }
     const durationMs = Math.max(0, Math.round(clock.now() - turn.startedAt.getTime()));
     const failed = outcome.status === "failed";
-    const error = outcome.result?.error;
+    const error = outcome.result?.error ?? refused;
     await this.#tx(async (tx) => {
       await writeConversation(tx, this.conversationId, this.epoch, {
         touchActivity: event.kind === "message",

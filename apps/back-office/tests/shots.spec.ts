@@ -16,14 +16,15 @@ const SCREENS: { id: string; route: string; states: State[]; ready?: string; ope
   { id: "overview", route: "/admin/", states: LISTS },
   { id: "users", route: "/admin/users", states: LISTS },
   { id: "workspaces", route: "/admin/workspaces", states: LISTS },
-  { id: "workspace", route: "/admin/workspaces/ws_0", states: ["default", "error", "rtl"] },
+  { id: "workspace", route: "/admin/workspaces/ws_0", states: ["default", "loading", "error", "rtl"] },
   { id: "admins", route: "/admin/admins", states: ["default", "empty", "rtl"] },
   { id: "audit", route: "/admin/audit", states: ["default", "empty", "rtl"] },
   { id: "plans", route: "/admin/plans", states: LISTS },
   { id: "plan-new", route: "/admin/plans", states: ["default", "rtl"], open: /^(New plan|خطة جديدة)$/ },
   { id: "plan", route: "/admin/plans/business", states: ["default", "loading", "error", "rtl"] },
   { id: "plan-publish", route: "/admin/plans/business", states: ["default", "rtl"], open: /^(Publish|نشر)$/ },
-  { id: "subscriptions", route: "/admin/subscriptions", states: ["default"] },
+  { id: "subscriptions", route: "/admin/subscriptions", states: LISTS },
+  { id: "workspace-suspend", route: "/admin/workspaces/ws_0", states: ["default", "rtl"], open: /^(Suspend|تعليق)$/ },
   { id: "integrations", route: "/admin/integrations", states: ["default"] },
 ];
 const ONLY = process.env["REVIEW_SCREEN"];

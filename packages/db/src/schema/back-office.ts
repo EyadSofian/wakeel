@@ -218,3 +218,36 @@ export const quotaTurns = pgTable(
   },
   (t) => [primaryKey({ columns: [t.workspaceId, t.eventId] })],
 );
+
+// Subscriptions (migration 0035, ADR-098 §4) -------------------------------------------------------
+
+/**
+ * Platform table: the owner is (owner_kind, owner_id), never a `workspace_id` under RLS. Read by the
+ * admin routes, by a member's own workspace after `requireMember`, and by admission for the turn's
+ * own workspace.
+ */
+export const subscriptions = pgTable(
+  "subscriptions",
+  {
+    id: text("id").primaryKey(),
+    ownerKind: text("owner_kind").notNull().default("workspace"),
+    ownerId: text("owner_id").notNull(),
+    planKey: text("plan_key").notNull(),
+    planVersion: integer("plan_version").notNull(),
+    interval: text("interval").notNull(),
+    status: text("status").notNull().default("active"),
+    currentPeriodStart: at("current_period_start").notNull(),
+    currentPeriodEnd: at("current_period_end").notNull(),
+    suspendedAt: at("suspended_at"),
+    suspendedBy: text("suspended_by"),
+    suspendedReason: text("suspended_reason"),
+    cancelledAt: at("cancelled_at"),
+    cancelledBy: text("cancelled_by"),
+    cancelledReason: text("cancelled_reason"),
+    revision: integer("revision").notNull().default(1),
+    createdBy: text("created_by"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("subscriptions_owner_idx").on(t.ownerKind, t.ownerId, t.createdAt)],
+);
