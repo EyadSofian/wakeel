@@ -1,4 +1,5 @@
 import { createHmac } from "node:crypto";
+import { superuserQuery } from "@wakeel/db/testing";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { STUDIO, type Stack, signUp, startStack, uniqueEmail } from "./stack";
 
@@ -104,6 +105,46 @@ async function enrol() {
 
   return { who, secret, backupCodes };
 }
+
+describe("an account without a password (Google only)", () => {
+  /** A signed-up account made passwordless, as one created with Continue with Google is. */
+  async function googleOnly() {
+    const user = await signUp(stack.app, uniqueEmail());
+    await superuserQuery(stack.pg.urls, "update accounts set password = null where user_id = $1", [user.userId]);
+    return { user, who: { cookie: user.cookie, csrf: user.csrf } satisfies Who };
+  }
+
+  test("turns two-factor on without a password right after signing in", async () => {
+    const { who } = await googleOnly();
+    const started = await post("/v1/auth/mfa/enrol", {}, who);
+    expect(started.statusCode, started.body).toBe(200);
+    const { totpUri } = started.json() as { totpUri: string };
+    const confirmed = await post("/v1/auth/mfa/confirm", { code: totp(secretFrom(totpUri)) }, who);
+    expect(confirmed.statusCode, confirmed.body).toBe(204);
+    who.cookie = rotated(confirmed.headers["set-cookie"], who.cookie);
+    expect((await status(who)).json()).toEqual({ enabled: true });
+  });
+
+  test("an old session cannot do it: sign in again first", async () => {
+    const { user, who } = await googleOnly();
+    await superuserQuery(
+      stack.pg.urls,
+      "update sessions set created_at = now() - interval '20 minutes' where user_id = $1",
+      [user.userId],
+    );
+    const res = await post("/v1/auth/mfa/enrol", {}, who);
+    expect(res.statusCode).toBe(403);
+    expect(res.json().code).toBe("recent_sign_in_required");
+    expect((await status(who)).json()).toEqual({ enabled: false });
+  });
+
+  test("an account that has a password must still give it", async () => {
+    const user = await signUp(stack.app, uniqueEmail());
+    const res = await post("/v1/auth/mfa/enrol", {}, { cookie: user.cookie, csrf: user.csrf });
+    expect(res.statusCode).toBe(401);
+    expect(res.json().code).toBe("invalid_credentials");
+  });
+});
 
 describe("enrolment", () => {
   test("is off until it is turned on", async () => {

@@ -11,6 +11,7 @@ import {
 import { Suspense } from "react";
 import { z } from "zod";
 import { useSession, useWorkspaces } from "./api/queries";
+import { SecurityScreen } from "./routes/account/SecurityScreen";
 import { AcceptInvite } from "./routes/auth/AcceptInvite";
 import { NewWorkspace } from "./routes/auth/NewWorkspace";
 import { ForgotPassword, ResetPassword } from "./routes/auth/PasswordRecovery";
@@ -170,6 +171,13 @@ const verifyEmailRoute = createRoute({
     const { token } = verifyEmailRoute.useSearch();
     return <VerifyEmail token={token} />;
   },
+});
+
+/** Account security (ADR-078 §3): two-step verification, which the Back Office requires. */
+const securityRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/account/security",
+  component: () => <RequireSession>{() => <SecurityScreen />}</RequireSession>,
 });
 
 const newWorkspaceRoute = createRoute({
@@ -412,6 +420,7 @@ export const router = createRouter({
     resetPasswordRoute,
     verifyEmailRoute,
     newWorkspaceRoute,
+    securityRoute,
     inviteRoute,
     workspaceRoute.addChildren([
       homeRoute,

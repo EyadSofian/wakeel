@@ -1896,3 +1896,61 @@ body {
     display: none;
   }
 }
+
+/* Account security (ADR-078 §3): the authenticator QR, the key to type, and the recovery codes. */
+.wk-qr-frame {
+  display: grid;
+  place-items: center;
+  align-self: flex-start;
+  padding: var(--space-5);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+.wk-qr {
+  /* Dark on white in both themes: scanners read contrast, not the theme. */
+  --qr-dark: var(--neutral-950);
+  --qr-light: var(--neutral-white);
+  width: var(--size-card-media);
+  height: var(--size-card-media);
+}
+.wk-security-key {
+  display: block;
+  margin-top: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-body);
+  letter-spacing: 0;
+  word-break: break-all;
+}
+.wk-recovery-codes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2) var(--space-6);
+  margin: 0;
+  padding: var(--space-5) var(--space-6);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-body);
+  color: var(--text-primary);
+  list-style: none;
+}
+.wk-security-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  height: var(--size-control-lg);
+  padding-inline: var(--space-7);
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: var(--text-on-accent);
+  font-weight: 500;
+}
+.wk-security-primary:hover {
+  background: var(--accent-hover);
+}

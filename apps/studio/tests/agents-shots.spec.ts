@@ -28,6 +28,21 @@ interface Shot {
 
 const SHOTS: Shot[] = [
   {
+    // ADR-078 §3: two-step verification for a Google account, off and then mid-setup with the QR.
+    screen: "account-security",
+    route: "/account/security",
+    states: ["default", "rtl"],
+  },
+  {
+    screen: "account-security-qr",
+    route: "/account/security",
+    states: ["default", "rtl"],
+    prepare: async (page) => {
+      await page.getByRole("button", { name: /Set up two-step verification|إعداد التحقق بخطوتين/ }).click();
+      await expect(page.getByRole("img", { name: /QR/ })).toBeVisible();
+    },
+  },
+  {
     // ADR-092: the workspace dashboard; the rtl state mirrors the frame, the notch and the chart.
     screen: "agents-home",
     route: `/w/${WS}`,
