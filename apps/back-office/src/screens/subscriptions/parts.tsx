@@ -1,4 +1,4 @@
-import { SubscriptionState as States, type SubscriptionState } from "@wakeel/contracts";
+import { SubscriptionState as States, type SubscriptionState } from "@wakeel/contracts/browser";
 import { Badge, type Tone } from "@wakeel/ui";
 import { useMe, usePlans } from "../../api/queries";
 import { type MessageKey, useT } from "../../i18n";

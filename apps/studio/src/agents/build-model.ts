@@ -1,4 +1,4 @@
-import type { AgentSpec, AgentSpecInput, ModelSummary } from "@wakeel/contracts";
+import type { AgentSpec, AgentSpecInput, ModelSummary } from "@wakeel/contracts/browser";
 import { unavailableReason } from "../routes/settings/models/ModelPicker";
 import { type GraphNode, specToGraph } from "./model";
 

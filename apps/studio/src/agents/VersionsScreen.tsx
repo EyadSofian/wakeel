@@ -1,6 +1,6 @@
 import { ArrowCounterClockwise, ClockCounterClockwise } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
-import type { VersionSummary } from "@wakeel/contracts";
+import type { VersionSummary } from "@wakeel/contracts/browser";
 import { Badge, Banner, Button, Dialog, EmptyState, Skeleton, Table, Td, THead, Th, Tr } from "@wakeel/ui";
 import { useMemo, useState } from "react";
 import { useWorkspace } from "../api/queries";

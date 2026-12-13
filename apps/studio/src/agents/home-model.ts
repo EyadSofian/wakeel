@@ -1,4 +1,4 @@
-import type { AgentActivity, AuditEntryResponse, PublicPlan, QuotaStatus } from "@wakeel/contracts";
+import type { AgentActivity, AuditEntryResponse, PublicPlan, QuotaStatus } from "@wakeel/contracts/browser";
 import type { ChartDay } from "@wakeel/ui";
 
 /**

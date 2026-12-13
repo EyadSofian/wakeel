@@ -1,6 +1,7 @@
 import { ArrowDown } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { MotionScope } from "../MotionScope";
 import { useMotionTokens } from "../use-motion-tokens";
 
 export interface TranscriptItem {
@@ -90,50 +91,52 @@ export function TranscriptList({
   };
 
   return (
-    <div className="relative min-h-0 flex-1">
-      <div
-        ref={scroller}
-        onScroll={onScroll}
-        role="log"
-        aria-label={label}
-        aria-live="polite"
-        className="flex h-full flex-col gap-5 overflow-y-auto px-5 py-6"
-      >
-        <AnimatePresence initial={false}>
-          {items.map((item) => (
-            <motion.div
-              key={item.key}
-              layout="position"
-              className="flex flex-col"
-              initial={{ opacity: 0, y: item.side === "user" ? tokens.travel : 0 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              transition={{
-                layout: tokens.spring.smooth,
-                y: tokens.spring.snappy,
-                opacity: {
-                  duration: tokens.reduced ? tokens.duration.instant : tokens.duration.fast,
-                  ease: tokens.ease.out,
-                },
-              }}
-            >
-              {item.node}
-            </motion.div>
-          ))}
-        </AnimatePresence>
-        {footer}
-        {count === 0 && !footer && empty ? <div className="my-auto">{empty}</div> : null}
-      </div>
-      {unseen ? (
-        <button
-          type="button"
-          onClick={toBottom}
-          className="absolute inset-x-0 bottom-4 mx-auto flex h-control-sm w-fit items-center gap-2 rounded-full border border-hairline bg-surface px-5 text-small font-medium text-primary wk-glass wk-press"
+    <MotionScope>
+      <div className="relative min-h-0 flex-1">
+        <div
+          ref={scroller}
+          onScroll={onScroll}
+          role="log"
+          aria-label={label}
+          aria-live="polite"
+          className="flex h-full flex-col gap-5 overflow-y-auto px-5 py-6"
         >
-          <ArrowDown className="size-icon-sm" strokeWidth={1.75} aria-hidden="true" />
-          {newMessagesLabel}
-        </button>
-      ) : null}
-    </div>
+          <AnimatePresence initial={false}>
+            {items.map((item) => (
+              <m.div
+                key={item.key}
+                layout="position"
+                className="flex flex-col"
+                initial={{ opacity: 0, y: item.side === "user" ? tokens.travel : 0 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{
+                  layout: tokens.spring.smooth,
+                  y: tokens.spring.snappy,
+                  opacity: {
+                    duration: tokens.reduced ? tokens.duration.instant : tokens.duration.fast,
+                    ease: tokens.ease.out,
+                  },
+                }}
+              >
+                {item.node}
+              </m.div>
+            ))}
+          </AnimatePresence>
+          {footer}
+          {count === 0 && !footer && empty ? <div className="my-auto">{empty}</div> : null}
+        </div>
+        {unseen ? (
+          <button
+            type="button"
+            onClick={toBottom}
+            className="absolute inset-x-0 bottom-4 mx-auto flex h-control-sm w-fit items-center gap-2 rounded-full border border-hairline bg-surface px-5 text-small font-medium text-primary wk-glass wk-press"
+          >
+            <ArrowDown className="size-icon-sm" strokeWidth={1.75} aria-hidden="true" />
+            {newMessagesLabel}
+          </button>
+        ) : null}
+      </div>
+    </MotionScope>
   );
 }

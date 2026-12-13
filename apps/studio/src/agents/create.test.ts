@@ -1,4 +1,4 @@
-import type { ModelSummary } from "@wakeel/contracts";
+import type { ModelSummary } from "@wakeel/contracts/browser";
 import { describe, expect, test } from "vitest";
 import { embeddingModelFor, hasUnavailableModels, unavailableModels } from "./create";
 

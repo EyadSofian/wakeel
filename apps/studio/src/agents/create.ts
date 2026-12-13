@@ -3,7 +3,7 @@ import {
   FIRST_WEBSITE_CRAWL,
   type KnowledgeSourceSummary,
   type ModelSummary,
-} from "@wakeel/contracts";
+} from "@wakeel/contracts/browser";
 import { ApiError, api, networkProblem } from "../api/client";
 import { knowledgePath } from "../api/knowledge";
 import { isSettled, sourcePhase } from "../routes/knowledge/ingest";

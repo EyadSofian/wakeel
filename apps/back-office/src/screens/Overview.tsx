@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import type { PlatformActivity } from "@wakeel/contracts";
+import type { PlatformActivity } from "@wakeel/contracts/browser";
 import {
   Card,
   type ChartDay,

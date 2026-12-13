@@ -12,8 +12,8 @@ import type {
   Workflow,
   WorkspaceResponse,
   WorkspaceSummary,
-} from "@wakeel/contracts";
-import { FALLBACK_PUBLIC_PLANS } from "@wakeel/contracts";
+} from "@wakeel/contracts/browser";
+import { FALLBACK_PUBLIC_PLANS } from "@wakeel/contracts/browser";
 import { SCREENSHOT_FIXTURES } from "@wakeel/testing/fixtures/rtl";
 import {
   aiDraft,

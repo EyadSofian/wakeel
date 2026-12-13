@@ -1,7 +1,7 @@
 import { ArrowRight, ChatCircleText, Files, Globe, Sparkle, WarningCircle } from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { DEFAULT_AGENT_MODEL } from "@wakeel/contracts";
+import { DEFAULT_AGENT_MODEL } from "@wakeel/contracts/browser";
 import { Banner, Button, DashboardHeader, DashboardPage, TypeTile } from "@wakeel/ui";
 import { type FormEvent, useRef, useState } from "react";
 import { useModels } from "../api/models";

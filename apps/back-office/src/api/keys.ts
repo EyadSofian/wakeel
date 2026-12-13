@@ -1,4 +1,4 @@
-import type { SubscriptionListQuery } from "@wakeel/contracts";
+import type { SubscriptionListQuery } from "@wakeel/contracts/browser";
 
 /**
  * Every React Query key the Back Office uses, in one place.

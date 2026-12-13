@@ -1,4 +1,10 @@
-import { AgentSpec, type AgentSpecInput, searchToolName, type ToolKind, type ToolSpec } from "@wakeel/contracts";
+import {
+  AgentSpec,
+  type AgentSpecInput,
+  searchToolName,
+  type ToolKind,
+  type ToolSpec,
+} from "@wakeel/contracts/browser";
 import type { Category } from "@wakeel/ui";
 
 /**

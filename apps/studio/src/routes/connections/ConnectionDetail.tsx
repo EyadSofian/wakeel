@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { curlExample, SIGNATURE_CHECKS } from "@wakeel/bridge/snippets";
-import type { BridgeDelivery, StudioConnection, TurnResult } from "@wakeel/contracts";
+import type { BridgeDelivery, StudioConnection, TurnResult } from "@wakeel/contracts/browser";
 import {
   Badge,
   Banner,

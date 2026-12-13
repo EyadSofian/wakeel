@@ -1,4 +1,4 @@
-import { BridgeEvent, Problem } from "@wakeel/contracts";
+import { BridgeEvent, Problem } from "@wakeel/contracts/browser";
 import { SseParser } from "@wakeel/ui";
 
 /** What the page sends: a typed message or a picked button (apps/demo/src/server/server.ts). */

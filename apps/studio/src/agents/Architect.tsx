@@ -10,7 +10,7 @@ import {
   UsersThree,
   Wrench,
 } from "@phosphor-icons/react";
-import type { AgentSpec } from "@wakeel/contracts";
+import type { AgentSpec } from "@wakeel/contracts/browser";
 import { Button, CATEGORY_CLASSES, type Category } from "@wakeel/ui";
 import { type FormEvent, useState } from "react";
 import { ApiError } from "../api/client";

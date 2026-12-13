@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import type { AdminPlan } from "@wakeel/contracts";
+import type { AdminPlan } from "@wakeel/contracts/browser";
 import { Button, Card, Dialog, Field, Table, Td, Textarea, THead, Th, Tr, WidgetGrid } from "@wakeel/ui";
 import { History } from "lucide-react";
 import { useState } from "react";

@@ -1,5 +1,5 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { AuditEntryResponse } from "@wakeel/contracts";
+import { AuditEntryResponse } from "@wakeel/contracts/browser";
 import { Button, EmptyState, Field, Select, Skeleton, Table, Td, THead, Th, Tr } from "@wakeel/ui";
 import { useMemo, useState } from "react";
 import { z } from "zod";
