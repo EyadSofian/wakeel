@@ -30,6 +30,8 @@ export interface TrialRecord {
   id: string;
   workspaceId: string;
   planKey: string;
+  /** ADR-098: the version the trial started on. Missing for trials older than migration 0034. */
+  planVersion?: number;
   status: TrialStatus;
   startedAt: Date;
   endsAt: Date;
@@ -41,6 +43,7 @@ export interface TrialRecord {
 /** A non-payment entitlement grant, reduced to what deciding entitlement needs. */
 export interface GrantRecord {
   planKey: string;
+  planVersion?: number;
   grantedAt: Date;
   expiresAt: Date | undefined;
   revokedAt: Date | undefined;
@@ -55,6 +58,11 @@ export interface EntitlementInput {
 
 export interface Entitlement {
   planKey: string;
+  /**
+   * The catalogue version whose limits apply (ADR-098 §1). Missing means "the published version of
+   * the key, else its newest non-draft version": the cached plan, and trials older than 0034.
+   */
+  planVersion?: number;
   /** Which input decided it, so the Back Office can say why without guessing. */
   source: "grant" | "trial" | "plan" | "none";
   /** Set only when a live trial is what is entitling, so the interface can show the deadline. */
@@ -111,12 +119,12 @@ export function entitlementOf(input: EntitlementInput, now: Date): Entitlement {
   if (live.length > 0) {
     // The most recently granted one wins, so a newer decision supersedes an older one.
     const newest = live.reduce((a, b) => (b.grantedAt.getTime() >= a.grantedAt.getTime() ? b : a));
-    return { planKey: newest.planKey, source: "grant", trialEndsAt: undefined };
+    return { planKey: newest.planKey, planVersion: newest.planVersion, source: "grant", trialEndsAt: undefined };
   }
 
   if (trialIsLive(input.trial, now)) {
     const trial = input.trial as TrialRecord;
-    return { planKey: trial.planKey, source: "trial", trialEndsAt: trial.endsAt };
+    return { planKey: trial.planKey, planVersion: trial.planVersion, source: "trial", trialEndsAt: trial.endsAt };
   }
 
   if (input.workspacePlan !== "free") {
