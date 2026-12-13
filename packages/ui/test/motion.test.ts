@@ -78,6 +78,16 @@ describe("CSS motion tokens", () => {
     expect(root).toContain(`--run-loop: ${run.loop}s;`);
     expect(root).toContain(`--sweep-duration: ${run.sweep}s;`);
   });
+
+  test("ADR-100 marquee lap equals motion.ts", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { marquee } = await import("../src/motion");
+    const css = readFileSync(new URL("../src/tokens.css", import.meta.url), "utf8");
+    const root = css.slice(0, css.indexOf("}"));
+    expect(root).toContain(`--auth-marquee-loop: ${marquee.loop}s;`);
+    // Slow enough to read: a lap is never under twenty seconds.
+    expect(marquee.loop).toBeGreaterThanOrEqual(20);
+  });
 });
 
 describe("ADR-086 Build motion", () => {
@@ -103,6 +113,19 @@ describe("ADR-086 Build motion", () => {
     expect(block).toContain("--motion-rise-screen: 0px;");
     expect(block).toContain("--motion-rise-card: 0px;");
     expect(block).toContain("--motion-drawer: 80ms;");
+  });
+
+  test("ADR-101: the theme icon swap is mirrored, and reduced motion keeps only the fade", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { swap } = await import("../src/motion");
+    const css = readFileSync(new URL("../src/tokens.css", import.meta.url), "utf8");
+    const root = css.slice(0, css.indexOf("}"));
+    expect(root).toContain(`--motion-swap-turn: ${swap.turn}deg;`);
+    expect(root).toContain(`--motion-swap-scale: ${swap.scale};`);
+    const reduced = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce)"));
+    const block = reduced.slice(0, reduced.indexOf("}"));
+    expect(block).toContain("--motion-swap-turn: 0deg;");
+    expect(block).toContain("--motion-swap-scale: 1;");
   });
 });
 

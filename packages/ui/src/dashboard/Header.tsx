@@ -1,9 +1,14 @@
 import type { ReactNode } from "react";
+import { useFrameUtilities } from "./Utilities";
 
 /**
  * The page header inside the content (ADR-092 §2): where you are, the page's title or a greeting,
  * one line of context, and the page's own actions on the end side. It is not a bar: it sits on the
  * canvas with the page, so a dashboard reads as one surface.
+ *
+ * ADR-101: its first line is the page's top bar. The breadcrumb sits on the start side and the
+ * frame's own controls (theme, language, the person's menu) on the end side, so they are in the
+ * same corner on every page; the title and the page's actions follow on the next line.
  */
 export function DashboardHeader({
   crumbs,
@@ -17,20 +22,27 @@ export function DashboardHeader({
   description?: ReactNode;
   actions?: ReactNode;
 }) {
+  const utilities = useFrameUtilities();
+  const hasCrumbs = crumbs !== undefined && crumbs.length > 0;
   return (
     <header className="wk-dash-header">
+      {hasCrumbs || utilities ? (
+        <div className="wk-dash-header__top">
+          {hasCrumbs ? (
+            <nav aria-label="Breadcrumb">
+              <ol className="wk-crumbs">
+                {crumbs.map((crumb, i) => (
+                  // Crumbs are a fixed path, never reordered: the position is the identity.
+                  // biome-ignore lint/suspicious/noArrayIndexKey: see above
+                  <li key={i}>{crumb}</li>
+                ))}
+              </ol>
+            </nav>
+          ) : null}
+          {utilities}
+        </div>
+      ) : null}
       <div className="wk-dash-header__lead">
-        {crumbs && crumbs.length > 0 ? (
-          <nav aria-label="Breadcrumb">
-            <ol className="wk-crumbs">
-              {crumbs.map((crumb, i) => (
-                // Crumbs are a fixed path, never reordered: the position is the identity.
-                // biome-ignore lint/suspicious/noArrayIndexKey: see above
-                <li key={i}>{crumb}</li>
-              ))}
-            </ol>
-          </nav>
-        ) : null}
         <h1 className="wk-dash-header__title" dir="auto">
           {title}
         </h1>

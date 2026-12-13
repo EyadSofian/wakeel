@@ -1,6 +1,7 @@
 import { ArrowCounterClockwise, CaretDown, CheckCircle, CircleNotch, Flask, XCircle } from "@phosphor-icons/react";
-import { Button, Chip, Composer, TranscriptList, TypingIndicator } from "@wakeel/ui";
+import { Button, Chip, Composer, PANES, paneStyle, ResizeHandle, TranscriptList, TypingIndicator } from "@wakeel/ui";
 import { forwardRef, useMemo, useState } from "react";
+import { usePane } from "../shell/use-pane";
 import { fmtMs, liveStatus, timeline } from "./run-timeline";
 import { Timeline } from "./Timeline";
 import { BotLine, type useTestChat } from "./test-chat";
@@ -12,124 +13,158 @@ import { BotLine, type useTestChat } from "./test-chat";
  */
 
 type Chat = ReturnType<typeof useTestChat>;
+type Pane = ReturnType<typeof usePane>;
 
-export const TestDock = forwardRef<HTMLElement, { chat: Chat; open: boolean; onToggle: () => void }>(function TestDock(
-  { chat, open, onToggle },
-  ref,
-) {
-  const [view, setView] = useState<"chat" | "trace">("chat");
-  const { spec, transcript, items, send, reset, pending, shownEvents, currentEvents, look, answeredLast } = chat;
-  return (
-    <section ref={ref} aria-label="Test agent" className={`wk-dock ${open ? "" : "wk-dock--folded"}`}>
-      <div className="wk-dock-chat">
-        <header className="wk-dock-head">
-          <Flask className="size-icon-lg text-secondary" aria-hidden="true" />
-          <h2 className="text-body font-semibold text-primary">Test agent</h2>
-          {open ? (
-            <div role="tablist" aria-label="Test view" className="wk-dock-tabs">
-              {(
-                [
-                  ["chat", "Chat"],
-                  ["trace", "Execution trace"],
-                ] as const
-              ).map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  aria-selected={view === id}
-                  className="wk-dock-tab"
-                  onClick={() => setView(id)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          ) : null}
-          <span className="flex-1" />
-          {open ? (
-            <Button
-              variant="ghost"
-              size="compact"
-              icon={<ArrowCounterClockwise className="size-icon" aria-hidden="true" />}
-              onClick={reset}
-              aria-label="Reset the test chat"
-            >
-              <span className="wk-dock-reset-label">Reset</span>
-            </Button>
-          ) : null}
-          <button
-            type="button"
-            className="wk-icon-button"
-            aria-expanded={open}
-            aria-label={open ? "Hide the test chat" : "Show the test chat"}
-            onClick={onToggle}
-          >
-            <CaretDown className={`size-icon transition-transform ${open ? "" : "rotate-180"}`} aria-hidden="true" />
-          </button>
-        </header>
+export const TestDock = forwardRef<HTMLElement, { chat: Chat; open: boolean; onToggle: () => void; pane: Pane }>(
+  function TestDock({ chat, open, onToggle, pane }, ref) {
+    const [view, setView] = useState<"chat" | "trace">("chat");
+    const { spec, transcript, items, send, reset, pending, shownEvents, currentEvents, look, answeredLast } = chat;
+    return (
+      <section
+        ref={ref}
+        id="build-dock"
+        aria-label="Test agent"
+        className={`wk-dock ${open ? "" : "wk-dock--folded"}`}
+        style={open ? paneStyle(pane.size, pane.spec) : undefined}
+      >
         {open ? (
-          view === "chat" ? (
-            <div className="flex min-h-0 flex-1 flex-col">
-              <TranscriptList
-                label="Test conversation"
-                items={items}
-                footer={
-                  transcript.running && !answeredLast ? (
-                    <BotLine look={look} answering>
-                      <TypingIndicator words={`${liveStatus(currentEvents)}…`} />
-                    </BotLine>
-                  ) : null
-                }
-                empty={
-                  // Centred in the dock, the starters right under it (review, 2026-12-12).
-                  <div className="wk-dock-empty">
-                    <p className="text-body font-semibold text-primary">Talk to your agent</p>
-                    <p className="wk-dock-empty-detail text-small text-secondary">
-                      Ask what your customers would ask. Test chats are never billed.
-                    </p>
-                    {spec.starters.length > 0 ? (
-                      <div className="flex flex-wrap justify-center gap-2 pt-2">
-                        {spec.starters.map((s) => (
-                          <Chip key={s} pressed={false} onClick={() => void send(s)}>
-                            <span dir="auto">{s}</span>
-                          </Chip>
-                        ))}
-                      </div>
-                    ) : null}
-                  </div>
-                }
-              />
-              <div className="px-6 pb-5">
-                <Composer
-                  onSend={(text) => void send(text)}
-                  disabled={transcript.running || Boolean(pending)}
-                  placeholder="Ask anything…"
-                  label="Message the agent"
+          // Dragged well below its smallest height, the dock folds to its bar, as its caret does.
+          <ResizeHandle
+            edge="block-start"
+            size={pane.size}
+            spec={pane.spec}
+            label="Resize the test panel"
+            controls="build-dock"
+            onResize={pane.resize}
+            onCommit={pane.commit}
+            onCollapse={onToggle}
+          />
+        ) : null}
+        <div className="wk-dock-chat">
+          <header className="wk-dock-head">
+            <Flask className="size-icon-lg text-secondary" aria-hidden="true" />
+            <h2 className="text-body font-semibold text-primary">Test agent</h2>
+            {open ? (
+              <div role="tablist" aria-label="Test view" className="wk-dock-tabs">
+                {(
+                  [
+                    ["chat", "Chat"],
+                    ["trace", "Execution trace"],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    role="tab"
+                    aria-selected={view === id}
+                    className="wk-dock-tab"
+                    onClick={() => setView(id)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            <span className="flex-1" />
+            {open ? (
+              <Button
+                variant="ghost"
+                size="compact"
+                icon={<ArrowCounterClockwise className="size-icon" aria-hidden="true" />}
+                onClick={reset}
+                aria-label="Reset the test chat"
+              >
+                <span className="wk-dock-reset-label">Reset</span>
+              </Button>
+            ) : null}
+            <button
+              type="button"
+              className="wk-icon-button"
+              aria-expanded={open}
+              aria-label={open ? "Hide the test chat" : "Show the test chat"}
+              onClick={onToggle}
+            >
+              <CaretDown className={`size-icon transition-transform ${open ? "" : "rotate-180"}`} aria-hidden="true" />
+            </button>
+          </header>
+          {open ? (
+            view === "chat" ? (
+              <div className="flex min-h-0 flex-1 flex-col">
+                <TranscriptList
+                  label="Test conversation"
+                  items={items}
+                  footer={
+                    transcript.running && !answeredLast ? (
+                      <BotLine look={look} answering>
+                        <TypingIndicator words={`${liveStatus(currentEvents)}…`} />
+                      </BotLine>
+                    ) : null
+                  }
+                  empty={
+                    // Centred in the dock, the starters right under it (review, 2026-12-12).
+                    <div className="wk-dock-empty">
+                      <p className="text-body font-semibold text-primary">Talk to your agent</p>
+                      <p className="wk-dock-empty-detail text-small text-secondary">
+                        Ask what your customers would ask. Test chats are never billed.
+                      </p>
+                      {spec.starters.length > 0 ? (
+                        <div className="flex flex-wrap justify-center gap-2 pt-2">
+                          {spec.starters.map((s) => (
+                            <Chip key={s} pressed={false} onClick={() => void send(s)}>
+                              <span dir="auto">{s}</span>
+                            </Chip>
+                          ))}
+                        </div>
+                      ) : null}
+                    </div>
+                  }
+                />
+                <div className="px-6 pb-5">
+                  <Composer
+                    onSend={(text) => void send(text)}
+                    disabled={transcript.running || Boolean(pending)}
+                    placeholder="Ask anything…"
+                    label="Message the agent"
+                  />
+                </div>
+              </div>
+            ) : (
+              <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+                <Timeline
+                  events={shownEvents}
+                  empty="Send a message: each step the agent takes appears here as it happens."
                 />
               </div>
-            </div>
-          ) : (
-            <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
-              <Timeline
-                events={shownEvents}
-                empty="Send a message: each step the agent takes appears here as it happens."
-              />
-            </div>
-          )
-        ) : null}
-      </div>
-      {open ? <TraceColumn chat={chat} /> : null}
-    </section>
-  );
-});
+            )
+          ) : null}
+        </div>
+        {open ? <TraceColumn chat={chat} /> : null}
+      </section>
+    );
+  },
+);
 
 /** The shown run as the reference's trace list: step, detail, status and duration. */
 function TraceColumn({ chat }: { chat: Chat }) {
   const { order, shown, setShown, shownEvents } = chat;
   const { rows, summary } = useMemo(() => timeline(shownEvents), [shownEvents]);
+  const pane = usePane("build.trace", PANES.trace);
   return (
-    <aside aria-label="Execution trace" className="wk-dock-trace">
+    <aside
+      id="build-trace"
+      aria-label="Execution trace"
+      className="wk-dock-trace"
+      style={paneStyle(pane.size, pane.spec)}
+    >
+      <ResizeHandle
+        edge="inline-start"
+        size={pane.size}
+        spec={pane.spec}
+        label="Resize the execution trace"
+        controls="build-trace"
+        onResize={pane.resize}
+        onCommit={pane.commit}
+      />
       <header className="wk-dock-head">
         <h2 className="text-body font-semibold text-primary">Execution trace</h2>
         <span className="flex-1" />
