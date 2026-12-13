@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ModelTier } from "./models";
+import { SEEDED_CATALOG } from "./plan-catalog";
 
 /**
  * What a plan allows (ADR-085 §2.1). Stored as `plans.limits` and `plans.capabilities` (migration
@@ -47,48 +48,11 @@ export const QuotaStatus = z.object({
 });
 export type QuotaStatus = z.infer<typeof QuotaStatus>;
 
-const GB = 1024 * 1024 * 1024;
-
 /**
- * The three published plans, version 1 (owner, 2026-12-11). Migration 0027 seeds exactly these
- * values; a test keeps the two equal. Prices are integer cents; annual is 5% off twelve months.
+ * The seeded catalogue lives in `plan-catalog.ts`, which imports nothing, so the public site can
+ * bundle it without zod (ADR-098 §3). The type check against the schemas stays here.
  */
-export const PLAN_CATALOG_V1 = [
-  {
-    key: "starter",
-    name: "Starter",
-    monthlyCents: 20_000,
-    annualCents: 228_000,
-    limits: { agents: 5, workspaces: 1, members: 5, turnsPerMonth: 10_000, storageBytes: 2 * GB },
-    capabilities: { agency: false, templates: false, evaluations: false, whiteLabel: false, modelTier: "standard" },
-  },
-  {
-    key: "business",
-    name: "Business",
-    monthlyCents: 40_000,
-    annualCents: 456_000,
-    limits: { agents: 25, workspaces: 5, members: 15, turnsPerMonth: 25_000, storageBytes: 10 * GB },
-    capabilities: { agency: false, templates: true, evaluations: true, whiteLabel: false, modelTier: "advanced" },
-  },
-  {
-    key: "agency",
-    name: "Agency",
-    monthlyCents: 60_000,
-    annualCents: 684_000,
-    limits: {
-      agents: null,
-      workspaces: 10,
-      members: 25,
-      turnsPerMonth: 50_000,
-      storageBytes: 25 * GB,
-      clientWorkspaces: 10,
-      membersPerClientWorkspace: 5,
-      customDomains: 1,
-      concurrentRuns: 25,
-    },
-    capabilities: { agency: true, templates: true, evaluations: true, whiteLabel: true, modelTier: "premium" },
-  },
-] as const satisfies readonly {
+export const PLAN_CATALOG_V1 = SEEDED_CATALOG satisfies readonly {
   key: string;
   name: string;
   monthlyCents: number;

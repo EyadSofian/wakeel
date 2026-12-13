@@ -1,4 +1,5 @@
 import type { AuditEntryResponse } from "@wakeel/contracts";
+import { FALLBACK_PUBLIC_PLANS } from "@wakeel/contracts";
 import { describe, expect, test } from "vitest";
 import {
   changeLabel,
@@ -137,23 +138,33 @@ describe("ADR-092 home widgets", () => {
     expect(workspaceTotals(activity, "errors")).toEqual([0, 1, 2, 0]);
   });
 
-  test("the plan card reads the published catalogue, and invents nothing for a custom plan", () => {
+  test("the plan card takes limits from the workspace and words from the plans on sale (ADR-098 §3)", () => {
     const used = { agents: 3, members: 2, storageBytes: 0, turnsPerMonth: 10 };
-    const business = planSummary({ planKey: "business", enforced: true, period: "2026-12", limits: null, used });
+    const plans = FALLBACK_PUBLIC_PLANS;
+    const limits = { agents: 25, workspaces: 5, members: 15, turnsPerMonth: 25_000, storageBytes: 1 };
+    const business = planSummary({ planKey: "business", enforced: true, period: "2026-12", limits, used }, plans);
     expect(business).toEqual({
       title: "Business plan",
       detail: "25 agents · 25,000 AI turns a month",
       chips: ["Advanced models", "Templates", "Evaluations"],
     });
-    expect(planSummary({ planKey: "agency", enforced: true, period: "2026-12", limits: null, used })?.detail).toBe(
-      "Unlimited agents · 50,000 AI turns a month",
-    );
-    expect(planSummary({ planKey: "pilot", enforced: false, period: "2026-12", limits: null, used })).toEqual({
+    // The workspace's own version wins: an older version with fewer turns shows its own numbers.
+    const older = { ...limits, agents: null, turnsPerMonth: 20_000 };
+    expect(
+      planSummary({ planKey: "business", enforced: true, period: "2026-12", limits: older, used }, plans)?.detail,
+    ).toBe("Unlimited agents · 20,000 AI turns a month");
+    // A plan not on sale keeps its numbers but borrows no name or chips.
+    expect(planSummary({ planKey: "enterprise", enforced: true, period: "2026-12", limits, used }, plans)).toEqual({
+      title: "Enterprise plan",
+      detail: "25 agents · 25,000 AI turns a month",
+      chips: [],
+    });
+    expect(planSummary({ planKey: "pilot", enforced: false, period: "2026-12", limits: null, used }, plans)).toEqual({
       title: "Pilot plan",
       detail: "A custom plan: no limits are enforced.",
       chips: [],
     });
-    expect(planSummary(undefined)).toBeNull();
+    expect(planSummary(undefined, plans)).toBeNull();
   });
 
   test("first name for the greeting", () => {

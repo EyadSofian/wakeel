@@ -1,4 +1,4 @@
-import { type AgentActivity, type AuditEntryResponse, PLAN_CATALOG_V1, type QuotaStatus } from "@wakeel/contracts";
+import type { AgentActivity, AuditEntryResponse, PublicPlan, QuotaStatus } from "@wakeel/contracts";
 import type { ChartDay } from "@wakeel/ui";
 
 /**
@@ -171,27 +171,32 @@ const TIER_LABEL = { standard: "Standard models", advanced: "Advanced models", p
 
 /**
  * The plan card (ADR-092 FeatureCard): the plan's name, its main limits in one line, and what it
- * includes as chips, from the published catalogue (ADR-085). A workspace on no catalogued plan (a
- * pilot) gets its plan id and the fact that nothing is enforced; nothing is invented for it.
+ * includes as chips (ADR-098 §3).
+ *
+ * The limits are the workspace's own, from the quota endpoint, which resolves the exact plan version
+ * the workspace is on. The name and the included capabilities come from the plans on sale
+ * (`GET /v1/plans`); a plan not on sale (hidden or retired) shows its key as a name and no chips,
+ * rather than borrowing another version's. A workspace on no catalogued plan (a pilot) gets its plan
+ * id and the fact that nothing is enforced; nothing is invented for it.
  */
-export function planSummary(quota: QuotaStatus | undefined): { title: string; detail: string; chips: string[] } | null {
+export function planSummary(
+  quota: QuotaStatus | undefined,
+  plans: readonly PublicPlan[] | undefined,
+): { title: string; detail: string; chips: string[] } | null {
   if (!quota) return null;
-  const plan = PLAN_CATALOG_V1.find((p) => p.key === quota.planKey);
+  const plan = plans?.find((p) => p.key === quota.planKey);
   const name = plan?.name ?? `${quota.planKey.charAt(0).toUpperCase()}${quota.planKey.slice(1)}`;
-  if (!plan || !quota.enforced) {
+  const limits = quota.limits;
+  if (!quota.enforced || limits === null) {
     return { title: `${name} plan`, detail: "A custom plan: no limits are enforced.", chips: [] };
   }
   const n = new Intl.NumberFormat("en");
-  const agents = plan.limits.agents === null ? "Unlimited agents" : `${n.format(plan.limits.agents)} agents`;
-  const chips: string[] = [TIER_LABEL[plan.capabilities.modelTier]];
+  const agents = limits.agents === null ? "Unlimited agents" : `${n.format(limits.agents)} agents`;
+  const chips: string[] = plan ? [TIER_LABEL[plan.capabilities.modelTier]] : [];
   for (const [key, label] of Object.entries(CAPABILITY_LABEL) as [keyof typeof CAPABILITY_LABEL, string][]) {
-    if (plan.capabilities[key]) chips.push(label);
+    if (plan?.capabilities[key]) chips.push(label);
   }
-  return {
-    title: `${name} plan`,
-    detail: `${agents} · ${n.format(plan.limits.turnsPerMonth)} AI turns a month`,
-    chips,
-  };
+  return { title: `${name} plan`, detail: `${agents} · ${n.format(limits.turnsPerMonth)} AI turns a month`, chips };
 }
 
 /** "Nour", from "Nour Hassan"; empty when the session has no name. */

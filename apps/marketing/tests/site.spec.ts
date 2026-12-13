@@ -2,6 +2,18 @@ import { expect, type Page, test } from "@playwright/test";
 
 const SHOTS = "tests/.shots";
 
+/*
+ * In production the site and the api share wakeelk.org, so /v1/plans always answers (ADR-098 §3).
+ * The preview has no api behind its /v1 proxy, and a browser logs any failed request as a console
+ * error. So every test gets an empty answer here, which keeps the seeded prices the page pre-renders.
+ * Tests about the live catalogue register their own route, which takes precedence.
+ */
+test.beforeEach(async ({ page }) => {
+  await page.route("**/v1/plans", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ plans: [] }) }),
+  );
+});
+
 async function routes(page: Page): Promise<string[]> {
   const res = await page.request.get("/");
   expect(res.ok()).toBe(true);
@@ -184,6 +196,124 @@ test.describe("pricing", () => {
     expect(overflow).toBe(false);
     await page.screenshot({ path: `${SHOTS}/pricing-annual-390.png`, fullPage: true });
   });
+});
+
+/*
+ * ADR-098 §3: the sheet reads GET /v1/plans after load, over the seeded prices it pre-renders. These
+ * stand in for the api with page.route, so they need no stack.
+ */
+test.describe("pricing from the catalogue", () => {
+  const plan = (page: Page, id: string) => page.locator(`.mk-sheet__plan[data-plan='${id}']`);
+  const SEEDED = { agency: false, templates: false, evaluations: false, whiteLabel: false, modelTier: "standard" };
+  const starter = (monthly: number, annual: number) => ({
+    key: "starter",
+    version: 2,
+    name: "Starter",
+    nameAr: "البداية",
+    description: "",
+    descriptionAr: null,
+    limits: { agents: 6, workspaces: 1, members: 5, turnsPerMonth: 12_000, storageBytes: 2 * 1024 ** 3 },
+    capabilities: SEEDED,
+    prices: {
+      currency: "USD",
+      monthly: { amountCents: monthly, contactSales: false },
+      annual: { amountCents: annual, contactSales: false },
+    },
+  });
+
+  test("a price published in the Back Office shows without a deploy, allowances included", async ({ page }) => {
+    await page.route("**/v1/plans", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ plans: [starter(25_000, 270_000)] }),
+      }),
+    );
+    await page.setViewportSize({ width: 1440, height: 1100 });
+    await page.goto("/pricing/");
+    await expect(plan(page, "starter")).toContainText("$250");
+    await expect(plan(page, "starter")).toContainText("12,000");
+    // The catalogue decides which plans are on sale: only Starter here.
+    await expect(plan(page, "business")).toHaveCount(0);
+    await page.getByRole("button", { name: /Annual/ }).click();
+    await expect(plan(page, "starter")).toContainText("$2,700 a year, you save $300.");
+    await expect(page.getByRole("button", { name: /Annual/ })).toContainText("10%");
+  });
+
+  test("when the api cannot be reached, the seeded prices stay and nothing is logged to the visitor", async ({
+    page,
+  }) => {
+    await page.route("**/v1/plans", (route) => route.abort());
+    await page.goto("/pricing/");
+    await expect(plan(page, "starter")).toContainText("$200");
+    await expect(plan(page, "agency")).toContainText("$600");
+  });
+
+  test("live prices arriving after load do not move the sheet", async ({ page }) => {
+    let release: () => void = () => {};
+    const held = new Promise<void>((r) => {
+      release = r;
+    });
+    await page.route("**/v1/plans", async (route) => {
+      await held;
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ plans: [starter(25_000, 270_000), ...(await seededRest())] }),
+      });
+    });
+    await page.setViewportSize({ width: 1440, height: 1100 });
+    await page.goto("/pricing/");
+    const box = () => page.locator(".mk-sheet").evaluate((el) => Math.round(el.getBoundingClientRect().height));
+    const before = await box();
+    release();
+    await expect(plan(page, "starter")).toContainText("$250");
+    expect(await box()).toBe(before);
+  });
+
+  /** Business and Agency as the seed published them, for a three-plan answer. */
+  async function seededRest() {
+    const GB = 1024 ** 3;
+    const price = (m: number, a: number) => ({
+      currency: "USD",
+      monthly: { amountCents: m, contactSales: false },
+      annual: { amountCents: a, contactSales: false },
+    });
+    return [
+      {
+        key: "business",
+        version: 1,
+        name: "Business",
+        nameAr: null,
+        description: "",
+        descriptionAr: null,
+        limits: { agents: 25, workspaces: 5, members: 15, turnsPerMonth: 25_000, storageBytes: 10 * GB },
+        capabilities: { ...SEEDED, templates: true, evaluations: true, modelTier: "advanced" },
+        prices: price(40_000, 456_000),
+      },
+      {
+        key: "agency",
+        version: 1,
+        name: "Agency",
+        nameAr: null,
+        description: "",
+        descriptionAr: null,
+        limits: {
+          agents: null,
+          workspaces: 10,
+          members: 25,
+          turnsPerMonth: 50_000,
+          storageBytes: 25 * GB,
+          clientWorkspaces: 10,
+          membersPerClientWorkspace: 5,
+          customDomains: 1,
+          concurrentRuns: 25,
+        },
+        capabilities: { agency: true, templates: true, evaluations: true, whiteLabel: true, modelTier: "premium" },
+        prices: price(60_000, 684_000),
+      },
+    ];
+  }
 });
 
 test.describe("navigation", () => {

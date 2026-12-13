@@ -13,6 +13,7 @@ import type {
   WorkspaceResponse,
   WorkspaceSummary,
 } from "@wakeel/contracts";
+import { FALLBACK_PUBLIC_PLANS } from "@wakeel/contracts";
 import { SCREENSHOT_FIXTURES } from "@wakeel/testing/fixtures/rtl";
 import {
   aiDraft,
@@ -483,6 +484,8 @@ export async function mockApi(
         model: "gpt-6.1-terra",
       });
     }
+    // ADR-098 §3: the plans on sale, as the seed published them.
+    if (path === "/v1/plans") return json(route, 200, { plans: FALLBACK_PUBLIC_PLANS });
     // ADR-085: the agency dashboard.
     if (path === `/v1/workspaces/${WS}/quota`) {
       return json(route, 200, {

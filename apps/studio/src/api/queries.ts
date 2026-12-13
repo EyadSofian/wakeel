@@ -9,7 +9,7 @@ import type {
   WorkspaceRole,
   WorkspaceSummary,
 } from "@wakeel/contracts";
-import { QuotaStatus } from "@wakeel/contracts";
+import { PublicPlansResponse, QuotaStatus } from "@wakeel/contracts";
 import { ApiError, api, setCsrfToken } from "./client";
 
 /** Query keys and hooks for the Phase 1 Studio API (tasks 1.2–1.6). */
@@ -228,6 +228,15 @@ export function useWorkspace(id: string) {
 }
 
 /** Where the workspace stands against its plan (ADR-085): the home's usage card and the agency page. */
+/** The plans on sale (ADR-098 §3): public and cacheable, so they change rarely within a session. */
+export function usePublicPlans() {
+  return useQuery({
+    queryKey: ["plans", "public"],
+    queryFn: async () => PublicPlansResponse.parse(await api("GET", "/v1/plans")).plans,
+    staleTime: 5 * 60_000,
+  });
+}
+
 export function useQuota(id: string, enabled = true) {
   return useQuery({
     queryKey: keys.quota(id),

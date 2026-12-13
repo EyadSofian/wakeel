@@ -1,8 +1,10 @@
 import type { Locale } from "../i18n";
-import type { FixedPrice } from "./commercial";
+import type { LivePlan } from "./live-plans";
 
 /**
- * The three subscription plans, as the owner set them on 2026-12-11 (prices, allowances, add-ons).
+ * The words of the subscription plans (ADR-098 §3): audience, features, support and calls to action,
+ * keyed by plan key. Prices and allowance numbers come from the Back Office catalogue through
+ * `live-plans.ts`; nothing here types a plan price.
  * The pricing cards, the comparison table, the add-ons and the pricing FAQ all read from here.
  *
  * Honesty rules the tests enforce (plans.test.ts):
@@ -13,7 +15,7 @@ import type { FixedPrice } from "./commercial";
  * - add-ons are bought only with the customer's approval: nothing is charged automatically.
  */
 
-type Text = { en: string; ar: string };
+export type Text = { en: string; ar: string };
 export type PlanId = "starter" | "business" | "agency";
 
 export interface PlanFeature {
@@ -23,10 +25,13 @@ export interface PlanFeature {
   status: "available" | "planned";
 }
 
-export interface Allowance {
+/**
+ * One allowance row: its words here, its number from the catalogue (ADR-098 §3). `limit` names the
+ * catalogue field; storage is shown in GB.
+ */
+export interface AllowanceSpec {
   label: Text;
-  /** `null` for "no limit on the number", which only ever applies to agents. */
-  value: number | null;
+  limit: keyof LivePlan["limits"];
   unit?: Text;
 }
 
@@ -37,8 +42,7 @@ export interface CatalogPlan {
   audience: Text;
   /** The Agency plan's headline; the others have none. */
   headline?: Text;
-  price: FixedPrice;
-  allowances: readonly Allowance[];
+  allowances: readonly AllowanceSpec[];
   /** Shown as "Everything in <plan>, and:" above the features. */
   inherits?: PlanId;
   features: readonly PlanFeature[];
@@ -46,15 +50,6 @@ export interface CatalogPlan {
   cta: { label: Text; topic: PlanId };
   featured?: boolean;
 }
-
-/** The annual discount already on the site, kept until the owner changes it. */
-const ANNUAL_DISCOUNT = 0.05;
-const usd = (monthly: number): FixedPrice => ({
-  kind: "fixed",
-  currency: "USD",
-  monthly,
-  annualDiscount: ANNUAL_DISCOUNT,
-});
 
 const L = {
   agents: { en: "AI agents", ar: "وكيل ذكي" },
@@ -77,13 +72,12 @@ export const catalog: readonly CatalogPlan[] = [
       en: "For a team putting its first production agents in front of customers.",
       ar: "للفريق الذي يضع أول وكلائه في الإنتاج أمام العملاء.",
     },
-    price: usd(200),
     allowances: [
-      { label: L.agents, value: 5 },
-      { label: L.workspaces, value: 1 },
-      { label: L.members, value: 5 },
-      { label: L.turns, value: 10_000 },
-      { label: L.storage, value: 2, unit: L.gb },
+      { label: L.agents, limit: "agents" },
+      { label: L.workspaces, limit: "workspaces" },
+      { label: L.members, limit: "members" },
+      { label: L.turns, limit: "turnsPerMonth" },
+      { label: L.storage, limit: "storageBytes", unit: L.gb },
     ],
     features: [
       { claim: "studio", text: { en: "Visual agent builder", ar: "منشئ وكلاء مرئي" }, status: "available" },
@@ -142,13 +136,12 @@ export const catalog: readonly CatalogPlan[] = [
       en: "For a company running agents across sales, support and operations, with several teams.",
       ar: "للشركة التي تشغّل وكلاء في المبيعات والدعم والعمليات عبر أكثر من فريق.",
     },
-    price: usd(400),
     allowances: [
-      { label: L.agents, value: 25 },
-      { label: L.workspaces, value: 5 },
-      { label: L.members, value: 15 },
-      { label: L.turns, value: 25_000 },
-      { label: L.storage, value: 10, unit: L.gb },
+      { label: L.agents, limit: "agents" },
+      { label: L.workspaces, limit: "workspaces" },
+      { label: L.members, limit: "members" },
+      { label: L.turns, limit: "turnsPerMonth" },
+      { label: L.storage, limit: "storageBytes", unit: L.gb },
     ],
     inherits: "starter",
     features: [
@@ -182,15 +175,14 @@ export const catalog: readonly CatalogPlan[] = [
       ar: "للوكالات وشركات البرمجيات التي تبني وتدير وكلاء ذكيين لعملائها.",
     },
     headline: { en: "Your brand. Your clients. Your agents.", ar: "علامتك. عملاؤك. وكلاؤك." },
-    price: usd(600),
     allowances: [
-      { label: L.agents, value: null },
-      { label: L.clientWorkspaces, value: 10 },
-      { label: L.agencyMembers, value: 25 },
-      { label: L.clientMembers, value: 5 },
-      { label: L.turns, value: 50_000 },
-      { label: L.storage, value: 25, unit: L.gb },
-      { label: L.domains, value: 1 },
+      { label: L.agents, limit: "agents" },
+      { label: L.clientWorkspaces, limit: "clientWorkspaces" },
+      { label: L.agencyMembers, limit: "members" },
+      { label: L.clientMembers, limit: "membersPerClientWorkspace" },
+      { label: L.turns, limit: "turnsPerMonth" },
+      { label: L.storage, limit: "storageBytes", unit: L.gb },
+      { label: L.domains, limit: "customDomains" },
     ],
     inherits: "business",
     features: [

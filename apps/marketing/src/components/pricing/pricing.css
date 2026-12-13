@@ -162,6 +162,9 @@
   color: var(--text-secondary);
   font-size: var(--font-size-content);
   line-height: var(--line-height-content);
+  /* Two lines reserved (ADR-098 §3): live prices arriving after load, or the annual sentence
+     replacing the monthly one, never change the height of the price row. */
+  min-block-size: calc(2 * var(--line-height-content));
 }
 
 @media (max-width: 559px) {

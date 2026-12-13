@@ -2,9 +2,11 @@ import { ArrowRight, Check, Clock } from "lucide-react";
 import { animate, inView } from "motion";
 import { useEffect, useRef, useState } from "react";
 import type { Billing } from "../../content/commercial";
+import { useLivePlans } from "../../content/live-plans";
 import { useStrings } from "../../content/localized";
-import { bookText, type CatalogPlan, catalog, planName, sheetText, tx } from "../../content/plans";
-import { formatUsd, priceView } from "../../content/pricing";
+import { type PlanView, planViews } from "../../content/plan-view";
+import { bookText, planName, sheetText, tx } from "../../content/plans";
+import { formatMoney, livePriceView } from "../../content/pricing";
 import { localePath, useLocale } from "../../i18n";
 import { indicator, instant, priceTurn, sheetIn } from "../../motion";
 import { Button } from "../Button";
@@ -22,25 +24,35 @@ import "./pricing.css";
 
 const reduced = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-function Price({ plan, billing }: { plan: CatalogPlan; billing: Billing }) {
+/**
+ * The figure for one plan. Tabular numerals in a box of reserved width (pricing.css), so a figure
+ * that changes when the live catalogue arrives, or when billing switches, moves nothing around it.
+ */
+function Price({ plan, billing }: { plan: PlanView; billing: Billing }) {
+  const l = useLocale();
   const t = useStrings().pricing;
-  const v = priceView(plan.price, billing);
+  const v = livePriceView(plan.price, billing);
+  const money = (n: number) => formatMoney(n, plan.price.currency);
   return (
     <div className="mk-price" data-price>
-      <p className="mk-price__value" dir="ltr">
-        {formatUsd(v.perMonth)}
-        <span className="mk-price__unit">{t.perMonth}</span>
-      </p>
+      {v === null ? (
+        <p className="mk-price__value mk-price__value--text">{tx(l, bookText.enterpriseCta)}</p>
+      ) : (
+        <p className="mk-price__value" dir="ltr">
+          {money(v.perMonth)}
+          <span className="mk-price__unit">{t.perMonth}</span>
+        </p>
+      )}
       <p className="mk-price__label">
-        {v.chargedYearly !== null && v.savingYearly !== null
-          ? t.chargedYearly(formatUsd(v.chargedYearly), formatUsd(v.savingYearly))
+        {v !== null && v.chargedYearly !== null && v.savingYearly !== null
+          ? t.chargedYearly(money(v.chargedYearly), money(v.savingYearly))
           : t.billedMonthly}
       </p>
     </div>
   );
 }
 
-function PlanColumn({ plan, billing }: { plan: CatalogPlan; billing: Billing }) {
+function PlanColumn({ plan, billing }: { plan: PlanView; billing: Billing }) {
   const l = useLocale();
   const t = useStrings().pricing;
   const n = (v: number) => new Intl.NumberFormat(l === "ar" ? "ar-EG" : "en-US").format(v);
@@ -100,6 +112,9 @@ function PlanColumn({ plan, billing }: { plan: CatalogPlan; billing: Billing }) 
 export function PricingPlans() {
   const l = useLocale();
   const t = useStrings().pricing;
+  const plans = planViews(useLivePlans());
+  // The toggle names the largest annual saving on the sheet, from the catalogue's prices.
+  const saving = Math.max(0, ...plans.map((p) => livePriceView(p.price, "annual")?.discountPercent ?? 0));
   const [billing, setBilling] = useState<Billing>("monthly");
   // The billing the figures show; it trails `billing` while the old figures turn away.
   const [shown, setShown] = useState<Billing>("monthly");
@@ -199,7 +214,7 @@ export function PricingPlans() {
           {t.monthly}
         </button>
         <button type="button" className="mk-billing__option" aria-pressed={annual} onClick={() => setBilling("annual")}>
-          {t.annual} <span className="mk-billing__save">{t.save}</span>
+          {t.annual} {saving > 0 ? <span className="mk-billing__save">{t.save(saving)}</span> : null}
         </button>
       </fieldset>
       <p className="mk-sr-only" aria-live="polite">
@@ -207,7 +222,7 @@ export function PricingPlans() {
       </p>
 
       <div ref={sheet} className="mk-sheet">
-        {catalog.map((p) => (
+        {plans.map((p) => (
           <PlanColumn key={p.id} plan={p} billing={shown} />
         ))}
       </div>

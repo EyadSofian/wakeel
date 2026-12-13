@@ -3,31 +3,21 @@ import { Fragment } from "react";
 import { Button } from "../components/Button";
 import { PricingPlans } from "../components/pricing/PricingPlans";
 import { Checklist, CtaBand, FaqList, SectionHead } from "../components/Sections";
+import { useLivePlans } from "../content/live-plans";
 import { faqsFor, useStrings } from "../content/localized";
 import { pages } from "../content/pages";
-import {
-  addOns,
-  agencyDescription,
-  type CatalogPlan,
-  catalog,
-  type PlanFeature,
-  sheetText,
-  tx,
-} from "../content/plans";
-import { formatUsd } from "../content/pricing";
+import { featuresOf, planViews } from "../content/plan-view";
+import { addOns, agencyDescription, sheetText, tx } from "../content/plans";
+import { formatMoney, formatUsd, livePriceView } from "../content/pricing";
 import { localePath, useLocale, useT } from "../i18n";
-
-/** Every feature a plan has, its own and the ones it inherits, in catalog order. */
-function featuresOf(plan: CatalogPlan): readonly PlanFeature[] {
-  const parent = plan.inherits ? catalog.find((p) => p.id === plan.inherits) : undefined;
-  return [...(parent ? featuresOf(parent) : []), ...plan.features];
-}
 
 export function PricingPage() {
   const l = useLocale();
   const c = useT(pages).pricing;
   const t = useStrings().pricing;
   const n = (v: number) => new Intl.NumberFormat(l === "ar" ? "ar-EG" : "en-US").format(v);
+  // The same live catalogue the sheet shows (one request per page), so the two never disagree.
+  const catalog = planViews(useLivePlans());
   const agency = catalog.find((p) => p.id === "agency");
   return (
     <>
@@ -54,8 +44,10 @@ export function PricingPage() {
                       <span className="mk-matrix__plan">
                         <strong>{tx(l, p.name)}</strong>
                         <span dir="ltr">
-                          {formatUsd(p.price.monthly)}
-                          {t.perMonth}
+                          {(() => {
+                            const v = livePriceView(p.price, "monthly");
+                            return v === null ? null : `${formatMoney(v.perMonth, p.price.currency)}${t.perMonth}`;
+                          })()}
                         </span>
                       </span>
                     </th>
@@ -87,42 +79,44 @@ export function PricingPage() {
                     })}
                   </tr>
                 ))}
-                {catalog.map((owner) => (
-                  <Fragment key={owner.id}>
-                    <tr className="mk-matrix__group">
-                      <th scope="rowgroup" colSpan={catalog.length + 1}>
-                        {tx(l, sheetText.groups[owner.id])}
-                      </th>
-                    </tr>
-                    {owner.features.map((f) => (
-                      <tr key={f.text.en}>
-                        <th scope="row">
-                          {tx(l, f.text)}
-                          {f.status === "planned" ? <span className="mk-tier__planned">{c.plannedShort}</span> : null}
+                {catalog
+                  .filter((owner) => owner.known)
+                  .map((owner) => (
+                    <Fragment key={owner.id}>
+                      <tr className="mk-matrix__group">
+                        <th scope="rowgroup" colSpan={catalog.length + 1}>
+                          {tx(l, sheetText.groups[owner.id as keyof typeof sheetText.groups])}
                         </th>
-                        {catalog.map((p) => {
-                          const has = featuresOf(p).some((x) => x.text.en === f.text.en);
-                          return (
-                            <td key={p.id} data-featured={p.featured ? "" : undefined}>
-                              {!has ? (
-                                <Minus size={16} className="mk-matrix__no" aria-label={c.notIncluded} />
-                              ) : f.status === "planned" ? (
-                                <Clock size={16} className="mk-matrix__soon" aria-label={c.plannedShort} />
-                              ) : (
-                                <Check
-                                  size={18}
-                                  strokeWidth={2.25}
-                                  className="mk-matrix__yes"
-                                  aria-label={c.included}
-                                />
-                              )}
-                            </td>
-                          );
-                        })}
                       </tr>
-                    ))}
-                  </Fragment>
-                ))}
+                      {owner.features.map((f) => (
+                        <tr key={f.text.en}>
+                          <th scope="row">
+                            {tx(l, f.text)}
+                            {f.status === "planned" ? <span className="mk-tier__planned">{c.plannedShort}</span> : null}
+                          </th>
+                          {catalog.map((p) => {
+                            const has = featuresOf(p, catalog).some((x) => x.text.en === f.text.en);
+                            return (
+                              <td key={p.id} data-featured={p.featured ? "" : undefined}>
+                                {!has ? (
+                                  <Minus size={16} className="mk-matrix__no" aria-label={c.notIncluded} />
+                                ) : f.status === "planned" ? (
+                                  <Clock size={16} className="mk-matrix__soon" aria-label={c.plannedShort} />
+                                ) : (
+                                  <Check
+                                    size={18}
+                                    strokeWidth={2.25}
+                                    className="mk-matrix__yes"
+                                    aria-label={c.included}
+                                  />
+                                )}
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      ))}
+                    </Fragment>
+                  ))}
               </tbody>
             </table>
           </div>
