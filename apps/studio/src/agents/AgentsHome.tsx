@@ -71,6 +71,7 @@ import {
   workspaceDays,
   workspaceTotals,
 } from "./home-model";
+import { SubscriptionNotice } from "./SubscriptionNotice";
 
 /**
  * Workspace home (ADR-092 §6, after ADR-079 §3 and ADR-080): the workspace dashboard. A greeting,
@@ -577,6 +578,8 @@ export function AgentsHome({ workspaceId }: { workspaceId: string }) {
   const canManage = workspace.data?.permissions.includes("bot.delete") ?? false;
   const canInvite = workspace.data?.permissions.includes("member.invite") ?? false;
   const archivedCount = useArchivedAgents(workspaceId).data?.length ?? 0;
+  // Shared with the plan cards below through the query cache: one request.
+  const quota = useQuota(workspaceId);
   const error = workspace.error ?? agents.error;
   const loading = workspace.isPending || agents.isPending;
   const all = agents.data ?? [];
@@ -678,6 +681,8 @@ export function AgentsHome({ workspaceId }: { workspaceId: string }) {
             </>
           }
         />
+
+        <SubscriptionNotice standing={quota.data?.standing} />
 
         {error ? (
           <ProblemBanner error={error} />

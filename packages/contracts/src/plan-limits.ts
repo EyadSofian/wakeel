@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ModelTier } from "./models";
 import { SEEDED_CATALOG } from "./plan-catalog";
+import { SUBSCRIPTION_PHASES } from "./subscription-phase";
 
 /**
  * What a plan allows (ADR-085 §2.1). Stored as `plans.limits` and `plans.capabilities` (migration
@@ -45,6 +46,18 @@ export const QuotaStatus = z.object({
   period: z.string().regex(/^\d{4}-\d{2}$/),
   limits: PlanLimits.nullable(),
   used: z.object({ agents: count, members: count, storageBytes: count, turnsPerMonth: count }),
+  /**
+   * ADR-098 §4: the workspace's subscription, when it has one, so the Studio can say what the
+   * Back Office decided: suspended, lapsed, or in its grace weeks. Null for a workspace without one.
+   */
+  standing: z
+    .object({
+      phase: z.enum(SUBSCRIPTION_PHASES),
+      periodEnd: z.coerce.date(),
+      graceEndsAt: z.coerce.date(),
+    })
+    .nullable()
+    .default(null),
 });
 export type QuotaStatus = z.infer<typeof QuotaStatus>;
 

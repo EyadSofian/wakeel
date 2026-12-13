@@ -9,6 +9,7 @@ import {
   planSummary,
   purgeLabel,
   sparkPaths,
+  standingNotice,
   weekStat,
   workspaceDays,
   workspaceTotals,
@@ -142,7 +143,10 @@ describe("ADR-092 home widgets", () => {
     const used = { agents: 3, members: 2, storageBytes: 0, turnsPerMonth: 10 };
     const plans = FALLBACK_PUBLIC_PLANS;
     const limits = { agents: 25, workspaces: 5, members: 15, turnsPerMonth: 25_000, storageBytes: 1 };
-    const business = planSummary({ planKey: "business", enforced: true, period: "2026-12", limits, used }, plans);
+    const business = planSummary(
+      { planKey: "business", enforced: true, period: "2026-12", standing: null, limits, used },
+      plans,
+    );
     expect(business).toEqual({
       title: "Business plan",
       detail: "25 agents · 25,000 AI turns a month",
@@ -151,20 +155,41 @@ describe("ADR-092 home widgets", () => {
     // The workspace's own version wins: an older version with fewer turns shows its own numbers.
     const older = { ...limits, agents: null, turnsPerMonth: 20_000 };
     expect(
-      planSummary({ planKey: "business", enforced: true, period: "2026-12", limits: older, used }, plans)?.detail,
+      planSummary(
+        { planKey: "business", enforced: true, period: "2026-12", standing: null, limits: older, used },
+        plans,
+      )?.detail,
     ).toBe("Unlimited agents · 20,000 AI turns a month");
     // A plan not on sale keeps its numbers but borrows no name or chips.
-    expect(planSummary({ planKey: "enterprise", enforced: true, period: "2026-12", limits, used }, plans)).toEqual({
+    expect(
+      planSummary({ planKey: "enterprise", enforced: true, period: "2026-12", standing: null, limits, used }, plans),
+    ).toEqual({
       title: "Enterprise plan",
       detail: "25 agents · 25,000 AI turns a month",
       chips: [],
     });
-    expect(planSummary({ planKey: "pilot", enforced: false, period: "2026-12", limits: null, used }, plans)).toEqual({
+    expect(
+      planSummary({ planKey: "pilot", enforced: false, period: "2026-12", standing: null, limits: null, used }, plans),
+    ).toEqual({
       title: "Pilot plan",
       detail: "A custom plan: no limits are enforced.",
       chips: [],
     });
     expect(planSummary(undefined, plans)).toBeNull();
+  });
+
+  test("a subscription notice only when the agents have stopped or are about to (ADR-098 §4)", () => {
+    const at = (phase: "active" | "expiring" | "grace" | "lapsed" | "suspended" | "cancelled") => ({
+      phase,
+      periodEnd: new Date("2026-12-01T00:00:00Z"),
+      graceEndsAt: new Date("2026-12-15T00:00:00Z"),
+    });
+    expect(standingNotice(at("suspended"))).toEqual({ kind: "suspended", tone: "error" });
+    expect(standingNotice(at("lapsed"))).toEqual({ kind: "lapsed", tone: "error" });
+    expect(standingNotice(at("grace"))).toEqual({ kind: "grace", tone: "warning" });
+    for (const quiet of ["active", "expiring", "cancelled"] as const) expect(standingNotice(at(quiet))).toBeNull();
+    expect(standingNotice(null)).toBeNull();
+    expect(standingNotice(undefined)).toBeNull();
   });
 
   test("first name for the greeting", () => {

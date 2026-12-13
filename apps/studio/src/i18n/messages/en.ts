@@ -206,6 +206,14 @@ export const en = {
   "auth.error.tooManyAttempts": "Too many sign-in attempts. Wait a minute and try again.",
 
   // Generic.
+  "standing.suspended.title": "This workspace is suspended",
+  "standing.suspended.body":
+    "Its agents do not answer, in live chats or in tests, until it is restored. Contact {email}; your agents, knowledge and conversations are kept.",
+  "standing.lapsed.title": "This workspace's subscription has ended",
+  "standing.lapsed.body":
+    "The period ended on {end} and its agents stopped answering on {stop}. Contact {email} to renew; nothing was deleted.",
+  "standing.grace.title": "Your subscription period ended on {end}",
+  "standing.grace.body": "Your agents keep answering until {stop}. Contact {email} to renew before then.",
   "common.unexpectedTitle": "Something went wrong on our side",
   "common.unexpectedFix": "Reload the page and try again.",
   "common.retry": "Try again",

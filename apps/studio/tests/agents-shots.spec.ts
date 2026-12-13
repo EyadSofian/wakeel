@@ -26,6 +26,27 @@ interface Shot {
   cards?: boolean;
 }
 
+/** Reloads the page with the quota answering this subscription phase (ADR-098 §4). */
+async function withStanding(page: Page, phase: "suspended" | "grace"): Promise<void> {
+  await page.route("**/v1/workspaces/*/quota", (route) =>
+    json(route, 200, {
+      planKey: "agency",
+      enforced: true,
+      period: "2026-12",
+      limits: { agents: null, workspaces: 10, members: 25, turnsPerMonth: 50000, storageBytes: 26843545600 },
+      used: { agents: 2, members: 4, storageBytes: 1048576, turnsPerMonth: 1240 },
+      standing: {
+        phase,
+        periodEnd: "2026-12-01T00:00:00.000Z",
+        graceEndsAt: "2026-12-15T00:00:00.000Z",
+      },
+    }),
+  );
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByRole(phase === "suspended" ? "alert" : "status").first()).toBeVisible();
+}
+
 const SHOTS: Shot[] = [
   {
     // ADR-078 §3: two-step verification for a Google account, off and then mid-setup with the QR.
@@ -52,6 +73,20 @@ const SHOTS: Shot[] = [
       if (state === "error")
         await expect(page.getByText("Something went wrong on our side")).toBeVisible({ timeout: 10_000 });
     },
+  },
+  {
+    // ADR-098 §4: a suspended workspace says so on its home, with who to contact.
+    screen: "agents-home-suspended",
+    route: `/w/${WS}`,
+    states: ["default", "rtl"],
+    prepare: (page) => withStanding(page, "suspended"),
+  },
+  {
+    // ADR-098 §4: in the grace weeks after a period ends, a warning with the date agents stop.
+    screen: "agents-home-grace",
+    route: `/w/${WS}`,
+    states: ["default", "rtl"],
+    prepare: (page) => withStanding(page, "grace"),
   },
   {
     // ADR-090: archived agents with Restore and Delete permanently, and the empty shelf.
