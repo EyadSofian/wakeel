@@ -1,6 +1,6 @@
 # ADR-104: One icon set, and decoration only where ADR-082 allows it
 
-**Status:** proposed (p33-3, 2026-12-13). Eyad approved both recommendations to the coordinating session; it is marked accepted when the PR merges.
+**Status:** accepted (2026-12-13). Eyad wrote "Approve both" (Lucide everywhere; glass and glow only where ADR-082 allows).
 
 **Changes:**
 - ADR-080 §2 (Phosphor Icons for the Studio, with filled and duotone weights) is superseded: the Studio, `packages/ui` and the Back Office use Lucide, as design system §2.3 ("Icon set") already says.
