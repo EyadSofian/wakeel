@@ -1,4 +1,4 @@
-import { AGENT_MAIN, type AgentRunEvent } from "@wakeel/contracts";
+import { AGENT_MAIN, type AgentRunEvent, type CardBody } from "@wakeel/contracts";
 import { createDeltaPublisher, DELTA_MIN_INTERVAL_MS, type DeltaClock } from "../turn/deltas";
 
 /** The run events channel the Studio's live run view reads (ADR-079). */
@@ -38,6 +38,7 @@ export function createAgentDeltas(opts: {
   const runChannel = agentEventsChannel(opts.conversationId);
   const reply = createDeltaPublisher(opts);
   const texts = new Map<string, string>();
+  const cards = new Map<string, CardBody[]>();
   let tokens: TokenEvent[] = [];
   let timer: unknown;
   let closed = false;
@@ -69,7 +70,20 @@ export function createAgentDeltas(opts: {
         if (event.agent !== AGENT_MAIN) return;
         const text = ((texts.get(event.stepId) ?? "") + event.text).slice(0, MAX_DELTA_TEXT);
         texts.set(event.stepId, text);
-        reply.partial({ key: `${opts.turnId}:${event.stepId}`, index: 0, text });
+        const shown = cards.get(event.stepId);
+        reply.partial({ key: `${opts.turnId}:${event.stepId}`, index: 0, text, ...(shown ? { cards: shown } : {}) });
+        return;
+      }
+      if (event.type === "cards") {
+        // ADR-093 §4: finished cards ride on the step's delta at once, and on every delta after it.
+        cards.set(event.stepId, event.cards);
+        reply.partial({
+          key: `${opts.turnId}:${event.stepId}`,
+          index: 0,
+          text: texts.get(event.stepId) ?? "",
+          cards: event.cards,
+        });
+        void publishRun(event);
         return;
       }
       // A step, tool or the run ending: what was written before it is shown before it.
