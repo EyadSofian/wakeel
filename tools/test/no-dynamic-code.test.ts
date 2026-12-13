@@ -69,9 +69,12 @@ describe("repository", () => {
 
   // These integration checks parse the whole tree or boot TypeScript in child processes. The
   // 5-second unit budget expires under CI's concurrent container suites before assertions run.
+  // The whole-tree parse grows with the repository: 1.9 s locally but 25.6 s on CI at 7be09fb5 and
+  // over 30 s from a66d4554 on, with no finding. The budget is for CI's speed, not the rule; the
+  // same scan also runs as the `pnpm lint` step.
   test("the repository is clean", () => {
     expect(checkRepository(root)).toEqual([]);
-  }, 30_000);
+  }, 120_000);
 
   test("the CLI fails the build on a finding and passes a clean tree", () => {
     const dir = mkdtempSync(join(tmpdir(), "no-dynamic-code-"));
