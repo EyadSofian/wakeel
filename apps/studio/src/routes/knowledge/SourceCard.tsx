@@ -3,6 +3,7 @@ import {
   Check,
   CheckCircle,
   CircleNotch,
+  DownloadSimple,
   Globe,
   type Icon,
   TextAa,
@@ -51,11 +52,14 @@ export function SourceCard({
   syncing,
   onSync,
   onRemove,
+  onDownload,
 }: {
   source: KnowledgeSourceSummary;
   syncing: boolean;
   onSync(): void;
   onRemove(): void;
+  /** A file source's original, for download (ADR-099 §7). */
+  onDownload?(): void;
 }) {
   const phase = sourcePhase(s);
   const working = !isSettled(phase);
@@ -92,6 +96,11 @@ export function SourceCard({
           {PHASE_LABEL[phase]}
         </span>
         <div className="flex gap-1">
+          {onDownload ? (
+            <IconAction label={`Download ${s.label}`} onClick={onDownload}>
+              <DownloadSimple className="size-icon" />
+            </IconAction>
+          ) : null}
           <IconAction label={`Sync ${s.label}`} disabled={syncing || working} onClick={onSync}>
             <ArrowsClockwise className="size-icon" />
           </IconAction>

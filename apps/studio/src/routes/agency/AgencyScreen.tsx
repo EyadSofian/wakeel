@@ -1,4 +1,4 @@
-import { Buildings, Plus, Pulse, UserPlus, UsersThree } from "@phosphor-icons/react";
+import { Buildings, Plus, Pulse, UserPlus, UsersThree, X } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
@@ -372,6 +372,9 @@ function Team({
   const client = useQueryClient();
   const [adding, setAdding] = useState(false);
   const [granting, setGranting] = useState<string>();
+  const [revoking, setRevoking] = useState<{ member: z.infer<typeof AgencyMemberSummary>; workspaceId: string }>();
+  // Granting and revoking a client's access is `clients.manage`; the server enforces it too.
+  const manages = agency.permissions.includes("clients.manage");
   const remove = useMutation({
     mutationFn: (id: string) => api("DELETE", `/v1/agencies/${agency.id}/members/${id}`),
     onSuccess: () => client.invalidateQueries({ queryKey: ["agencies", agency.id] }),
@@ -408,11 +411,33 @@ function Team({
               </Td>
               <Td>{ROLE_LABEL[m.role]}</Td>
               <Td>
-                <span className="whitespace-normal text-secondary" dir="auto">
-                  {m.role === "owner"
-                    ? "All clients"
-                    : m.clients.map((c) => nameOf(c.workspaceId)).join(", ") || "None yet"}
-                </span>
+                {m.role === "owner" ? (
+                  <span className="text-secondary">All clients</span>
+                ) : m.clients.length === 0 ? (
+                  <span className="text-secondary">None yet</span>
+                ) : (
+                  <ul className="flex flex-wrap gap-2" aria-label={`Clients ${m.name} can open`}>
+                    {m.clients.map((c) => (
+                      <li
+                        key={c.workspaceId}
+                        className="inline-flex items-center gap-2 rounded-full border border-hairline bg-subtle py-1 ps-3 pe-2 text-small text-primary"
+                      >
+                        <span dir="auto">{nameOf(c.workspaceId)}</span>
+                        <span className="text-tertiary">· {ACCESS_LABEL[c.role]}</span>
+                        {manages ? (
+                          <button
+                            type="button"
+                            className="rounded-full p-1 text-tertiary hover:bg-surface hover:text-primary"
+                            aria-label={`Remove ${m.name}'s access to ${nameOf(c.workspaceId)}`}
+                            onClick={() => setRevoking({ member: m, workspaceId: c.workspaceId })}
+                          >
+                            <X className="size-icon-sm" aria-hidden="true" />
+                          </button>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </Td>
               <Td>
                 {m.role === "owner" ? null : (
@@ -438,6 +463,15 @@ function Team({
       {adding ? <AddMember agencyId={agency.id} close={() => setAdding(false)} /> : null}
       {granting ? (
         <GrantAccess agencyId={agency.id} memberId={granting} clients={clients} close={() => setGranting(undefined)} />
+      ) : null}
+      {revoking ? (
+        <RevokeAccess
+          agencyId={agency.id}
+          member={revoking.member}
+          workspaceId={revoking.workspaceId}
+          clientName={nameOf(revoking.workspaceId)}
+          close={() => setRevoking(undefined)}
+        />
       ) : null}
     </div>
   );
@@ -494,6 +528,59 @@ function AddMember({ agencyId, close }: { agencyId: string; close: () => void })
           )}
         </Field>
       </form>
+    </Dialog>
+  );
+}
+
+const ACCESS_LABEL: Record<ClientAccessRole, string> = { admin: "Admin", builder: "Builder", viewer: "Viewer" };
+
+/**
+ * Takes one person's access to one client away (ADR-099 §7). Their agency membership stays; they
+ * can be given access again at any time, so this asks once and does not ask for a name.
+ */
+function RevokeAccess({
+  agencyId,
+  member,
+  workspaceId,
+  clientName,
+  close,
+}: {
+  agencyId: string;
+  member: z.infer<typeof AgencyMemberSummary>;
+  workspaceId: string;
+  clientName: string;
+  close: () => void;
+}) {
+  const client = useQueryClient();
+  const revoke = useMutation({
+    mutationFn: () => api("DELETE", `/v1/agencies/${agencyId}/clients/${workspaceId}/access/${member.id}`),
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: ["agencies", agencyId] });
+      close();
+    },
+  });
+  return (
+    <Dialog
+      open
+      onOpenChange={(o) => {
+        if (!o) close();
+      }}
+      title="Remove access to a client"
+      footer={
+        <>
+          <Button onClick={close}>Cancel</Button>
+          <Button variant="danger" disabled={revoke.isPending} onClick={() => revoke.mutate()}>
+            {revoke.isPending ? "Removing…" : "Remove access"}
+          </Button>
+        </>
+      }
+    >
+      <p className="text-body text-secondary">
+        <bdi className="font-medium text-primary">{member.name}</bdi> can no longer open{" "}
+        <bdi className="font-medium text-primary">{clientName}</bdi>. They stay on your team, and you can give access
+        again at any time.
+      </p>
+      {revoke.isError ? <ProblemBanner error={revoke.error} /> : null}
     </Dialog>
   );
 }

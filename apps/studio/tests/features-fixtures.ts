@@ -295,3 +295,71 @@ export async function mockSecurityOn(page: Page, state: FeatureState) {
     state === "loading" ? undefined : json(route, 200, { enabled: state !== "empty" }),
   );
 }
+
+const KB = "kb_01m9es2j2qzp9vvvrfg07epa02";
+const sourceBase = { status: "ready", revision: "1", failed: 0, error: null, lastFailure: null, stages: [] };
+
+/** A knowledge base with an uploaded PDF (downloadable) and a website (not). */
+export async function mockKnowledgeFiles(page: Page, state: FeatureState) {
+  const base = `/v1/workspaces/${WS}/bots/${BOT}/knowledge-bases`;
+  await page.route(`**${base}**`, (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (state === "loading") return;
+    if (state === "error") return json(route, 500, problem);
+    if (path === base)
+      return json(route, 200, {
+        data: [
+          {
+            id: KB,
+            botId: BOT,
+            name: "مركز المساعدة",
+            embeddingModel: "openai:text-embedding-3-large",
+            description: "",
+            settings: {},
+            revision: "1",
+          },
+        ],
+        nextCursor: null,
+      });
+    if (path === `${base}/${KB}`)
+      return json(route, 200, {
+        id: KB,
+        botId: BOT,
+        name: "مركز المساعدة",
+        embeddingModel: "openai:text-embedding-3-large",
+        description: "",
+        settings: {},
+        revision: "1",
+      });
+    if (path.endsWith("/sources"))
+      return json(route, 200, {
+        data:
+          state === "empty"
+            ? []
+            : [
+                {
+                  ...sourceBase,
+                  id: "src_01m9es2j2qzp9vvvrfg07epa61",
+                  label: "سياسة الاسترجاع 2026.pdf",
+                  kind: "file",
+                  lastSyncedAt: ago(60 * 20),
+                  documents: 1,
+                  ready: 1,
+                  fileId: "file_01m9es2j2qzp9vvvrfg07epa62",
+                },
+                {
+                  ...sourceBase,
+                  id: "src_01m9es2j2qzp9vvvrfg07epa63",
+                  label: "https://oasis.example/help",
+                  kind: "crawl",
+                  lastSyncedAt: ago(60 * 5),
+                  documents: 24,
+                  ready: 24,
+                  fileId: null,
+                },
+              ],
+        nextCursor: null,
+      });
+    return json(route, 200, { data: [], nextCursor: null });
+  });
+}

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { Passage } from "./card";
-import { BotId, ChunkId, DocumentId, IsoDateTime, KbSourceId, KnowledgeBaseId, ModelRef } from "./common";
+import { BotId, ChunkId, DocumentId, FileId, IsoDateTime, KbSourceId, KnowledgeBaseId, ModelRef } from "./common";
 import { KbSourceConfig, KbSyncSchedule } from "./platform";
 import { KbSettings, RetrievalRecord, SearchRequest } from "./retrieval";
 
@@ -41,6 +41,8 @@ export const KnowledgeSourceSummary = z.object({
   /** The most recent document failure, so the screen can say why without opening every document. */
   lastFailure: KnowledgeFailure.extend({ stage: z.string() }).nullable().default(null),
   stages: z.array(z.object({ stage: z.string(), done: count, running: count, failed: count.default(0) })),
+  /** A file source's uploaded file, so its original can be downloaded (ADR-099 §7); null otherwise. */
+  fileId: FileId.nullable().default(null),
 });
 export type KnowledgeSourceSummary = z.infer<typeof KnowledgeSourceSummary>;
 export const KnowledgeDocumentSummary = z.object({
