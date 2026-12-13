@@ -181,3 +181,37 @@ export async function mockConversations(page: Page, state: FeatureState) {
     });
   });
 }
+
+/** The agent's secrets: the help desk token the ticket tool reads, and a value whose tool was removed. */
+export const SECRETS = [
+  {
+    key: "HELPDESK_TOKEN",
+    secret: true,
+    description: null,
+    declared: true,
+    draft: { set: false, value: null, updatedAt: null },
+    production: { set: true, value: null, updatedAt: ago(60 * 30) },
+  },
+  {
+    key: "OLD_CRM_KEY",
+    secret: true,
+    description: null,
+    declared: false,
+    draft: { set: true, value: null, updatedAt: ago(60 * 24 * 9) },
+    production: { set: false, value: null, updatedAt: null },
+  },
+];
+
+export const AGENT_FILE = { format: "wakeel.agent", formatVersion: 1, exportedAt: SHOT_TIME.toISOString(), spec: SPEC };
+
+/** `…/bots/:botId/config[/:env/:key]` and `…/export`; writes answer 204. */
+export async function mockAgentSettings(page: Page, state: FeatureState) {
+  const bot = `/v1/workspaces/${WS}/bots/${BOT}`;
+  await page.route(`**${bot}/config**`, async (route) => {
+    if (route.request().method() !== "GET") return route.fulfill({ status: 204, body: "" });
+    if (state === "loading") return;
+    if (state === "error") return json(route, 500, problem);
+    return json(route, 200, { data: state === "empty" ? [] : SECRETS, nextCursor: null });
+  });
+  await page.route(`**${bot}/export`, (route) => json(route, 200, AGENT_FILE));
+}

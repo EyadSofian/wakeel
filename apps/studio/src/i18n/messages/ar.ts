@@ -6,6 +6,7 @@
  * copy only: the brand lockup stays bilingual by design.
  */
 
+import { agentSettingsAr } from "./agent-settings";
 import { conversationsAr } from "./conversations";
 import type { MessageKey } from "./en";
 import { versionsAr } from "./versions";
@@ -206,4 +207,5 @@ export const ar: Record<MessageKey, string> = {
   "rail.collapse": "طي الشريط الجانبي",
   ...versionsAr,
   ...conversationsAr,
+  ...agentSettingsAr,
 };

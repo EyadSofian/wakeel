@@ -73,7 +73,7 @@ export interface AgentRoutesDeps {
  * builder hears it when saving rather than from a failed live turn. Fallbacks are not checked: the
  * runtime gate covers only the requested model too. Unknown ids are left to the runtime's own error.
  */
-async function assertSpecInPlan(tx: Tx, spec: unknown, now: Date): Promise<void> {
+export async function assertSpecInPlan(tx: Tx, spec: unknown, now: Date): Promise<void> {
   const parsed = AgentSpec.safeParse(spec);
   if (!parsed.success) return;
   const tier = await effectiveModelTier(tx, now);

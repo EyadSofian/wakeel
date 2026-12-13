@@ -293,3 +293,30 @@ export function searchToolName(k: Pick<KnowledgeSpec, "name">): string {
 export function approvalTools(spec: AgentSpec): string[] {
   return spec.tools.filter((t) => t.approval === "always").map((t) => t.name);
 }
+
+/** A secret an agent reads, and the tools that read it. */
+export interface AgentSecret {
+  name: string;
+  tools: string[];
+}
+
+/**
+ * The secrets a spec names (ADR-099 §2): HTTP tool headers and MCP server auth. For an agent these
+ * are its declared config keys; each is secret, so its value is write-only. Sorted by name.
+ */
+export function agentSecrets(spec: Pick<AgentSpec, "tools">): AgentSecret[] {
+  const byName = new Map<string, string[]>();
+  const add = (name: string, tool: string) => {
+    const tools = byName.get(name) ?? [];
+    if (!tools.includes(tool)) tools.push(tool);
+    byName.set(name, tools);
+  };
+  for (const tool of spec.tools) {
+    if (tool.kind === "http")
+      for (const value of Object.values(tool.headers)) if (typeof value !== "string") add(value.secret, tool.name);
+    if (tool.kind === "mcp" && tool.auth) add(tool.auth.secret, tool.name);
+  }
+  return [...byName.entries()]
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([name, tools]) => ({ name, tools }));
+}

@@ -1,3 +1,4 @@
+import { agentSettingsEn } from "./agent-settings";
 import { conversationsEn } from "./conversations";
 import { versionsEn } from "./versions";
 
@@ -220,6 +221,7 @@ export const en = {
   "rail.collapse": "Collapse the sidebar",
   ...versionsEn,
   ...conversationsEn,
+  ...agentSettingsEn,
 } as const;
 
 /** Every key the application may ask for. */
