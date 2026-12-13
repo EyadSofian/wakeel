@@ -184,6 +184,7 @@ export function ResetPassword({ token }: { token: string | undefined }) {
             tooShort: t("auth.password.tooShort"),
             weak: t("auth.password.weak"),
             fair: t("auth.password.fair"),
+            good: t("auth.password.good"),
             strong: t("auth.password.strong"),
           }}
         />

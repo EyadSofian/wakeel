@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { type CSSProperties, useId, useState } from "react";
 import { assessPassword, type PasswordBand } from "../password-strength";
 
 /**
@@ -35,6 +35,7 @@ export interface PasswordStrengthProps {
     tooShort: string;
     weak: string;
     fair: string;
+    good: string;
     strong: string;
   };
 }
@@ -48,6 +49,7 @@ export function PasswordStrength({ value, minimum, maximum, labels }: PasswordSt
     tooShort: labels.tooShort,
     weak: labels.weak,
     fair: labels.fair,
+    good: labels.good,
     strong: labels.strong,
   };
   const text = band === "empty" ? "" : bandLabel[band];
@@ -65,20 +67,24 @@ export function PasswordStrength({ value, minimum, maximum, labels }: PasswordSt
           </span>
         ) : null}
         {/*
-          The native element. It is the right semantics, and styling it means three vendor
-          pseudo-elements -- ::-webkit-meter-bar and friends in Chrome and Safari, ::-moz-meter-bar
-          in Firefox -- because a meter ignores ordinary background and border rules.
+          A track and a fill with the meter role, not the native element: a native meter cannot
+          animate its value, and the bar should grow and change colour as the password improves
+          (Eyad, 2026-12-13). The value and its word are the meter's accessible value.
         */}
         {band === "empty" ? null : (
-          <meter
+          // biome-ignore lint/a11y/useSemanticElements: <meter> cannot transition its fill
+          <span
             className="wk-pw-meter"
+            role="meter"
             data-band={band}
-            min={0}
-            max={100}
-            value={Math.round(fill * 100)}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(fill * 100)}
             aria-label={labels.meter}
             aria-valuetext={text}
-          />
+          >
+            <span className="wk-pw-fill" style={{ "--wk-fill": fill } as CSSProperties} />
+          </span>
         )}
         {/* The meter already carries this word in aria-valuetext; on screen it is the same word. */}
         {band === "empty" ? null : (

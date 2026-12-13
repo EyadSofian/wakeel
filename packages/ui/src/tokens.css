@@ -257,9 +257,9 @@
   --size-emulator-min: 340px;
   --size-emulator-max: 560px;
   --size-sign-in: 380px;
-  /* ADR-094 sign-in: the form card's width, and one loop of the brand panel's agent scene. */
-  --size-auth-form: 440px;
-  --auth-scene-loop: 10s;
+  /* ADR-095 sign-in: the form column's width, and how long the pages-read counter takes to climb. */
+  --size-auth-form: 400px;
+  --auth-count: 2.4s;
   --size-page: 1200px;
   --size-picker: 320px;
   --size-picker-height: 420px;
