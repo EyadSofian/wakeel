@@ -132,3 +132,18 @@ for (const screen of SCREENS) {
     expect(found, `English left on ${screen.route}`).toEqual([]);
   });
 }
+
+test("switching to Arabic loads its catalogue and changes the whole screen at once", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("wakeel-studio-locale", "en"));
+  await mockAgents(page, "default");
+  await page.clock.setFixedTime(SHOT_TIME);
+  await page.goto(`/w/${WS}`);
+  await page.waitForLoadState("networkidle");
+  await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
+  // The Arabic catalogue is its own chunk: an English session has not fetched it.
+  const arabicChunk = page.waitForResponse((r) => /\/assets\/arabic-[\w-]+\.js$/.test(r.url()));
+  await page.getByRole("button", { name: "العربية" }).first().click();
+  await arabicChunk;
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(page.getByRole("link", { name: "الوكلاء" }).first()).toBeVisible();
+});
