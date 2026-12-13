@@ -567,6 +567,42 @@ export const ERRORS = {
     title: "{key} is not on sale",
     fix: "Choose a published plan from the catalogue.",
   },
+  // Paying through Polar (ADR-106).
+  billing_not_configured: {
+    status: 503,
+    title: "Payments are not available yet",
+    fix: "Contact {contactEmail} to subscribe, and we will set up your plan.",
+  },
+  plan_not_for_sale_online: {
+    status: 409,
+    title: "{key} cannot be bought online",
+    fix: "Choose another plan, or ask us about this one through the contact page.",
+  },
+  billing_subscription_active: {
+    status: 409,
+    title: "This workspace already pays for a plan",
+    fix: "Open Manage billing to change plan, update the card or cancel.",
+  },
+  billing_no_customer: {
+    status: 409,
+    title: "This workspace has not paid through us yet",
+    fix: "Choose a plan first. Manage billing opens once a payment has gone through.",
+  },
+  billing_provider_failed: {
+    status: 502,
+    title: "The payment provider did not answer",
+    fix: "Nothing was charged. Try again in a minute.",
+  },
+  billing_webhook_invalid: {
+    status: 403,
+    title: "This webhook is not signed by Polar",
+    fix: "Check POLAR_WEBHOOK_SECRET against the endpoint in Polar's settings.",
+  },
+  billing_event_unmatched: {
+    status: 422,
+    title: "A Polar subscription could not be matched to a plan and workspace",
+    fix: "Check the product's planPriceId metadata and the customer's external id, then redeliver the event from Polar.",
+  },
   plan_catalog_full: {
     status: 409,
     title: "The catalogue holds {limit} plans",

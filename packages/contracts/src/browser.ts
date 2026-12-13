@@ -11,6 +11,7 @@ export * from "./agent-portable";
 export * from "./agent-run";
 export * from "./agent-spec";
 export * from "./app-error";
+export * from "./billing";
 export * from "./bot-definition";
 export * from "./bridge";
 export * from "./capability";

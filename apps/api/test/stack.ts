@@ -17,6 +17,7 @@ import { Redis } from "ioredis";
 import { expect } from "vitest";
 import { type App, buildApp } from "../src/app";
 import type { AgentRoutesDeps } from "../src/routes/agents";
+import type { BillingDeps } from "../src/routes/billing";
 import { Signals } from "../src/routes/bridge/signals";
 import type { KnowledgeDeps } from "../src/routes/knowledge";
 import type { StudioDeps } from "../src/studio";
@@ -89,6 +90,8 @@ export async function startStack(
     publicRegistration?: "open" | "google-only";
     /** Providers the platform has keys for (ADR-088). None by default. */
     platformProviders?: ModelProvider[];
+    /** Payments through a fake Polar (ADR-106). Off by default, as in a deployment without the secrets. */
+    billing?: BillingDeps;
   } = {},
 ): Promise<Stack> {
   const [pg, redisContainer]: [StartedTestDatabase, StartedRedisContainer] = await Promise.all([
@@ -165,6 +168,7 @@ export async function startStack(
     ...(options.knowledge ? { knowledge: options.knowledge } : {}),
     ...(options.agents ? { agents: options.agents } : {}),
     models: { offeredProviders: () => options.platformProviders ?? [] },
+    ...(options.billing ? { billing: options.billing } : {}),
     ...(subscriber && work
       ? {
           bridge: {

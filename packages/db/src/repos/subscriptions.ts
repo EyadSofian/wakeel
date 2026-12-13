@@ -442,5 +442,9 @@ function fromJson(j: Record<string, unknown>): Row {
     createdBy: (j["created_by"] as string | null) ?? null,
     createdAt: date(j["created_at"]) as Date,
     updatedAt: date(j["updated_at"]) as Date,
+    provider: (j["provider"] as string | null) ?? null,
+    providerSubscriptionId: (j["provider_subscription_id"] as string | null) ?? null,
+    providerModifiedAt: date(j["provider_modified_at"]),
+    cancelAtPeriodEnd: j["cancel_at_period_end"] === true,
   };
 }

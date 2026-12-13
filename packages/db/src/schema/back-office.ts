@@ -248,6 +248,29 @@ export const subscriptions = pgTable(
     createdBy: text("created_by"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
+    /** ADR-106: null for an administrator's subscription; `polar` for one Polar's webhook writes. */
+    provider: text("provider"),
+    providerSubscriptionId: text("provider_subscription_id"),
+    /** The newest provider state applied; an older or equal event changes nothing. */
+    providerModifiedAt: at("provider_modified_at"),
+    cancelAtPeriodEnd: boolean("cancel_at_period_end").notNull().default(false),
   },
   (t) => [index("subscriptions_owner_idx").on(t.ownerKind, t.ownerId, t.createdAt)],
 );
+
+// Billing events (migration 0039, ADR-106) ---------------------------------------------------------
+
+/**
+ * Platform table: every webhook the payment provider delivered, keyed by its delivery id. Read and
+ * written only by the webhook route. `payload` holds an email address: never log or return it.
+ */
+export const billingEvents = pgTable("billing_events", {
+  webhookId: text("webhook_id").primaryKey(),
+  provider: text("provider").notNull(),
+  eventType: text("event_type").notNull(),
+  eventAt: at("event_at").notNull(),
+  receivedAt: at("received_at").notNull().defaultNow(),
+  payload: jsonb("payload").notNull(),
+  processedAt: at("processed_at"),
+  errorCode: text("error_code"),
+});
