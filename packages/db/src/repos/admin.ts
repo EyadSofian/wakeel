@@ -7,9 +7,10 @@ import {
   newId,
   roleWithin,
 } from "@wakeel/contracts";
-import { and, desc, eq, isNull, lt, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, lt, type SQL, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { PlatformDb } from "../client";
+import { ilikeContains } from "../like";
 import { adminAuditLog, adminRoles, platformAdmins } from "../schema/back-office";
 import { users } from "../schema/platform";
 
@@ -461,6 +462,22 @@ export interface PlatformListQuery {
 const pageSize = (limit: number | undefined) => Math.min(Math.max(limit ?? 25, 1), 100);
 
 /**
+ * The Users search: a name or an address containing the term, as text. Served by
+ * `users_email_trgm_idx` and `users_name_trgm_idx` (0037); exported so a test can ask Postgres for
+ * the plan of this exact filter.
+ */
+export const userSearchFilter = (term: string, alias: string): SQL => {
+  const a = sql.raw(alias);
+  return sql`(${ilikeContains(sql`${a}.email::text`, term)} or ${ilikeContains(sql`${a}.name`, term)})`;
+};
+
+/** The Workspaces search: a name or a slug containing the term (`workspaces_*_trgm_idx`, 0037). */
+export const workspaceSearchFilter = (term: string, alias: string): SQL => {
+  const a = sql.raw(alias);
+  return sql`(${ilikeContains(sql`${a}.name`, term)} or ${ilikeContains(sql`${a}.slug`, term)})`;
+};
+
+/**
  * The Users module. Returns the account facts an administrator needs and nothing else — no
  * password material, no session token, no two-factor secret.
  */
@@ -471,7 +488,7 @@ export async function listPlatformUsers(db: NodePgDatabase, query: PlatformListQ
     select u.id, u.email::text as email, u.name, u.email_verified, u.two_factor_enabled, u.created_at,
            u.suspended_at, u.last_sign_in_at
     from users u
-    where (${search ?? null}::text is null or u.email::text ilike ${`%${search ?? ""}%`} or u.name ilike ${`%${search ?? ""}%`})
+    where ${search ? userSearchFilter(search, "u") : sql`true`}
       and (${query.after ?? null}::text is null or u.id > ${query.after ?? null})
     order by u.id
     limit ${limit + 1}
@@ -518,7 +535,7 @@ export async function listPlatformWorkspaces(db: NodePgDatabase, query: Platform
     select w.id, w.name, w.slug, w.plan, w.created_at, t.ends_at as trial_ends_at
     from workspaces w
     left join lookup.active_trials() t on t.workspace_id = w.id
-    where (${search ?? null}::text is null or w.name ilike ${`%${search ?? ""}%`} or w.slug ilike ${`%${search ?? ""}%`})
+    where ${search ? workspaceSearchFilter(search, "w") : sql`true`}
       and (${query.after ?? null}::text is null or w.id > ${query.after ?? null})
     order by w.id
     limit ${limit + 1}
