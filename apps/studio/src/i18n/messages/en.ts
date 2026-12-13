@@ -32,6 +32,8 @@ export const en = {
   "auth.show.reading": "Reading your website",
   "auth.show.pagesRead": "pages read",
   "auth.show.connects": "Connects with",
+  "auth.show.webChat": "Website chat",
+  "auth.show.pauseLogos": "Pause the logos",
   "auth.show.signUpHeading": "From your website to a working agent.",
   "auth.show.signUpLine": "Add your site and your files. Your agent reads them and is ready to test in minutes.",
   "auth.language.label": "Language",

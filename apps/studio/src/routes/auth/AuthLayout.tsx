@@ -3,6 +3,7 @@ import { ThemeToggle } from "@wakeel/ui";
 import type { ReactNode } from "react";
 import { useT } from "../../i18n";
 import { AuthShowcase } from "./AuthShowcase";
+import { ChannelMarquee } from "./ChannelMarquee";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 
 /**
@@ -11,6 +12,10 @@ import { LanguageSwitcher } from "./LanguageSwitcher";
  * side with the heading and the Studio as it looks once you are in (`AuthShowcase`, ADR-095). No
  * artwork behind the page, no gradient, no blur.
  * Under 900 px the brand panel is not rendered and the form takes the screen (ADR-066 V8).
+ *
+ * ADR-100: from 900 px the page itself never scrolls. The brand panel holds still at the full
+ * height of the window and only the form column scrolls, inside itself. Below 900 px the page
+ * scrolls as any page does.
  */
 export function AuthLayout({ heading, subtitle, backAction, panel = "sign-in", children }: AuthLayoutProps) {
   const t = useT();
@@ -84,7 +89,10 @@ function BrandPanel({ panel }: { panel: "sign-in" | "sign-up" }) {
           {signUp ? t("auth.show.signUpLine") : t("auth.hero.description")}
         </p>
       </div>
-      <AuthShowcase key={`show-${panel}`} panel={panel} />
+      <div className="wk-signin__stage">
+        <AuthShowcase key={`show-${panel}`} panel={panel} />
+      </div>
+      <ChannelMarquee order={6} />
     </aside>
   );
 }
