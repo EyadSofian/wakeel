@@ -99,6 +99,8 @@ for (const shot of SHOTS.filter((s) => !only || s.screen.startsWith(only))) {
           await page.clock.setFixedTime(SHOT_TIME);
           await page.goto(shot.route);
           if (state !== "loading") await page.waitForLoadState("networkidle");
+          // Loading never settles the network; wait for the frame and the agent's name instead.
+          else await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Oasis Store");
           await page.evaluate(() => document.fonts.ready);
           await shot.prepare?.(page, state);
           mkdirSync(`${SHOTS_DIR}/${shot.screen}`, { recursive: true });
