@@ -228,6 +228,9 @@ importers:
       '@wakeel/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@wakeel/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@wakeel/ui':
         specifier: workspace:*
         version: link:../../packages/ui

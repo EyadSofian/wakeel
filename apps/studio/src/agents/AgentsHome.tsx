@@ -51,7 +51,7 @@ import {
 } from "@wakeel/ui";
 import { type CSSProperties, useMemo, useState, useSyncExternalStore } from "react";
 import { ApiError } from "../api/client";
-import { useMembers, useQuota, useSession, useWorkspace } from "../api/queries";
+import { useMembers, usePublicPlans, useQuota, useSession, useWorkspace } from "../api/queries";
 import { AppShell } from "../shell/AppShell";
 import { Menu, MenuItem } from "../shell/Menu";
 import { ProblemBanner } from "../shell/ProblemBanner";
@@ -364,7 +364,8 @@ function ActivityCard({ workspaceId, agents }: { workspaceId: string; agents: Ag
 /** Plan usage from the quota endpoint (ADR-085): what is used against what the plan allows. */
 function PlanCards({ workspaceId }: { workspaceId: string }) {
   const quota = useQuota(workspaceId);
-  const plan = planSummary(quota.data);
+  const plans = usePublicPlans();
+  const plan = planSummary(quota.data, plans.data);
   const missing = quota.error instanceof ApiError && [403, 404].includes(quota.error.problem.status);
   if (missing) return null;
   const limits = quota.data?.limits;
