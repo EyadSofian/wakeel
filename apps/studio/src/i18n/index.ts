@@ -1,3 +1,4 @@
+export { loadCatalogue } from "./catalogues";
 export * from "./locales";
 export type { MessageKey } from "./messages/en";
 export { formatPlurals } from "./plural";

@@ -1,11 +1,11 @@
 import { ERRORS, type ErrorCode } from "@wakeel/contracts/browser";
-import { ERRORS_AR } from "./messages/errors-ar";
+import { arabicErrorTexts } from "./catalogues";
 
 /**
  * Errors in the session's language. The api writes every problem document in English from
  * `ERRORS` (packages/contracts), with its `{placeholders}` already filled. The Studio keeps an
- * Arabic twin of that table (messages/errors-ar.ts, typed by `ErrorCode`, so a new code without
- * Arabic fails the typecheck) and swaps the words here.
+ * Arabic twin of that table (messages/ar/errors.ts, typed by `ErrorCode`, so a new code without
+ * Arabic fails the typecheck; it loads with the Arabic catalogue) and swaps the words here.
  *
  * The values the api filled in (a name, a limit, a request id) are read back out of the English
  * sentence with the English template, then written into the Arabic one. If the api's sentence does
@@ -57,10 +57,11 @@ function translate(english: string, arabic: string, sent: string): string {
  * what the api sent.
  */
 export function localiseProblem(problem: { code: string; title: string; fix: string }, locale: string): ProblemText {
-  if (locale !== "ar" || !(problem.code in ERRORS_AR)) return { title: problem.title, fix: problem.fix };
+  const table = locale === "ar" ? arabicErrorTexts() : undefined;
+  if (table === undefined || !(problem.code in table)) return { title: problem.title, fix: problem.fix };
   const code = problem.code as ErrorCode;
   const english = ERRORS[code];
-  const arabic = ERRORS_AR[code];
+  const arabic = table[code];
   return {
     title: translate(english.title, arabic.title, problem.title),
     fix: translate(english.fix, arabic.fix, problem.fix),
@@ -69,6 +70,6 @@ export function localiseProblem(problem: { code: string; title: string; fix: str
 
 /** A code's own sentences, unfilled, for screens that show a known error without an api reply. */
 export function errorText(code: ErrorCode, locale: string): ProblemText {
-  const source = locale === "ar" ? ERRORS_AR[code] : ERRORS[code];
+  const source = (locale === "ar" ? arabicErrorTexts()?.[code] : undefined) ?? ERRORS[code];
   return { title: source.title, fix: source.fix };
 }

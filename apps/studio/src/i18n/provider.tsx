@@ -1,7 +1,7 @@
 import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from "react";
+import { catalogueFor, loadCatalogue } from "./catalogues";
 import { applyLocaleToDocument, detectLocale, type Locale, persistLocale } from "./locales";
-import { ar } from "./messages/ar";
-import { en, type MessageKey } from "./messages/en";
+import type { MessageKey } from "./messages/en";
 import { formatPlurals } from "./plural";
 
 /**
@@ -12,8 +12,6 @@ import { formatPlurals } from "./plural";
  * which every supported browser ships. An i18n library would add a runtime for interpolation we can
  * write in four lines, and the auth route's bundle is a release gate.
  */
-
-const CATALOGUES: Record<Locale, Record<MessageKey, string>> = { en, ar };
 
 /** Values substituted into `{name}` placeholders. */
 export type MessageParams = Readonly<Record<string, string | number>>;
@@ -50,14 +48,18 @@ export function interpolate(template: string, params?: MessageParams): string {
 export function LocaleProvider({ children, initial }: { children: ReactNode; initial?: Locale }) {
   const [locale, setLocaleState] = useState<Locale>(() => initial ?? detectLocale(navigator.languages));
 
+  // The new language's catalogue is fetched first (Arabic is its own chunk), then the switch happens
+  // in one render, so a screen is never half one language and half the other.
   const setLocale = useCallback((next: Locale) => {
-    setLocaleState(next);
-    persistLocale(next);
-    applyLocaleToDocument(next);
+    void loadCatalogue(next).then(() => {
+      setLocaleState(next);
+      persistLocale(next);
+      applyLocaleToDocument(next);
+    });
   }, []);
 
   const value = useMemo<LocaleContextValue>(() => {
-    const catalogue = CATALOGUES[locale];
+    const catalogue = catalogueFor(locale);
     return {
       locale,
       setLocale,

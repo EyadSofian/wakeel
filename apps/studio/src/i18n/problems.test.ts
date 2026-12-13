@@ -1,9 +1,13 @@
 import { ERRORS, fill } from "@wakeel/contracts/browser";
 import { describe, expect, test } from "vitest";
-import { ERRORS_AR } from "./messages/errors-ar";
+import { primeCatalogue } from "./catalogues";
+import { ar } from "./messages/ar";
+import { ERRORS_AR } from "./messages/ar/errors";
 import { errorText, localiseProblem, readParams } from "./problems";
 
 const placeholders = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
+
+primeCatalogue("ar", ar, ERRORS_AR);
 
 describe("the Arabic error table", () => {
   test.each(Object.keys(ERRORS))("%s keeps every placeholder and is Arabic", (code) => {

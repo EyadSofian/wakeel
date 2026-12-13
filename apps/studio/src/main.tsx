@@ -5,7 +5,7 @@ import { BRAND } from "@wakeel/config/brand";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { ApiError } from "./api/client";
-import { applyLocaleToDocument, detectLocale, LocaleProvider } from "./i18n";
+import { applyLocaleToDocument, detectLocale, LocaleProvider, loadCatalogue } from "./i18n";
 import { router } from "./router";
 
 document.title = `${BRAND.name} Studio`;
@@ -28,12 +28,17 @@ const queryClient = new QueryClient({
 
 const root = document.getElementById("root");
 if (!root) throw new Error("The page has no #root element.");
-createRoot(root).render(
-  <StrictMode>
-    <LocaleProvider initial={initialLocale}>
-      <QueryClientProvider client={queryClient}>
-        <RouterProvider router={router} />
-      </QueryClientProvider>
-    </LocaleProvider>
-  </StrictMode>,
+const mount = root;
+// An Arabic session fetches its catalogue (its own chunk) before the first render, so the first
+// frame is already Arabic; an English session starts at once.
+void loadCatalogue(initialLocale).then(() =>
+  createRoot(mount).render(
+    <StrictMode>
+      <LocaleProvider initial={initialLocale}>
+        <QueryClientProvider client={queryClient}>
+          <RouterProvider router={router} />
+        </QueryClientProvider>
+      </LocaleProvider>
+    </StrictMode>,
+  ),
 );
