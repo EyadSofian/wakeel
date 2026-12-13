@@ -10,8 +10,8 @@ import type {
   WorkspaceSummary,
 } from "@wakeel/contracts/browser";
 import { AgencySummary, PublicPlansResponse, QuotaStatus } from "@wakeel/contracts/browser";
+import { ApiError, api, setCsrfToken } from "@wakeel/web/api";
 import { z } from "zod";
-import { ApiError, api, setCsrfToken } from "./client";
 
 /** Query keys and hooks for the Phase 1 Studio API (tasks 1.2–1.6). */
 interface Page<T> {

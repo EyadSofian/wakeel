@@ -1,7 +1,7 @@
 import { AgentSpec, type AgentSpecInput } from "@wakeel/contracts/browser";
+import { ApiError } from "@wakeel/web/api";
 import { createContext, useContext } from "react";
 import { createStore, type StoreApi, useStore } from "zustand";
-import { ApiError } from "../api/client";
 import type { AgentDraftView } from "./api";
 import { type Selection, specIssues } from "./model";
 

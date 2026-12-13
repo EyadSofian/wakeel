@@ -16,9 +16,9 @@ import {
   TurnFooter,
   userMessage,
 } from "@wakeel/ui";
+import { ApiError } from "@wakeel/web/api";
 import { ShieldCheck } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ApiError } from "../api/client";
 import { agentPaths, fetchRun, openAgentEvents } from "./api";
 import { agentLook } from "./appearance";
 import { graphNodeOf } from "./run-timeline";

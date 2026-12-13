@@ -1,6 +1,6 @@
-import { BridgeEvent, Problem } from "@wakeel/contracts/browser";
+import { BridgeEvent } from "@wakeel/contracts/browser";
 import { SseParser } from "@wakeel/ui";
-import { ApiError, csrfHeaders, networkProblem } from "../api/client";
+import { ApiError, csrfHeaders, networkProblem, problemFrom } from "@wakeel/web/api";
 
 /**
  * The test chat's streamed requests (ADR-025's emulator path, used by agents): POST with
@@ -20,8 +20,7 @@ export async function streamBridge(path: string, body: unknown, onEvent: (event:
     throw new ApiError(networkProblem());
   }
   if (!res.ok) {
-    const parsed = Problem.safeParse(await res.json().catch(() => undefined));
-    throw new ApiError(parsed.success ? parsed.data : networkProblem());
+    throw new ApiError(problemFrom(res.status, await res.json().catch(() => undefined)));
   }
   if (!res.body) return;
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();

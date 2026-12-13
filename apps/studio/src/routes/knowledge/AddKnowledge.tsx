@@ -2,11 +2,11 @@ import { ArrowClockwise, CircleNotch, Globe, Plus, WarningCircle, X } from "@pho
 import { useQueryClient } from "@tanstack/react-query";
 import { FIRST_WEBSITE_CRAWL } from "@wakeel/contracts/browser";
 import { Button, MotionScope, useMotionTokens } from "@wakeel/ui";
+import { ApiError, api } from "@wakeel/web/api";
 import { AnimatePresence, m } from "motion/react";
 import { type FormEvent, useRef, useState } from "react";
 import { normaliseWebsite, uploadKnowledgeFile } from "../../agents/create";
 import { fileKind, formatSize, KnowledgeDrop, MAX_FILES } from "../../agents/KnowledgeDrop";
-import { ApiError, api } from "../../api/client";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 import { createLimiter, UPLOAD_CONCURRENCY } from "./ingest";
 

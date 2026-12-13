@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { type KnowledgeSummary, KnowledgeSummary as Summary } from "@wakeel/contracts/browser";
-import { api } from "./client";
+import { api } from "@wakeel/web/api";
 
 export const knowledgePath = (ws: string, bot: string) => `/v1/workspaces/${ws}/bots/${bot}/knowledge-bases`;
 

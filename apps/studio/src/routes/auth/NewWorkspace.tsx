@@ -1,7 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import { Banner, Button, Field, Input } from "@wakeel/ui";
+import { ApiError, fieldErrors } from "@wakeel/web/api";
 import { type FormEvent, useState } from "react";
-import { ApiError, fieldErrors } from "../../api/client";
 import { useCreateWorkspace, useSendVerification, useSession } from "../../api/queries";
 import { useT } from "../../i18n";
 import { slugFrom } from "../../lib/slug";

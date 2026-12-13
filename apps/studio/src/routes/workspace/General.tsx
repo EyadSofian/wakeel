@@ -1,6 +1,6 @@
 import { Field, Input, Skeleton } from "@wakeel/ui";
+import { fieldErrors } from "@wakeel/web/api";
 import { useEffect, useState } from "react";
-import { fieldErrors } from "../../api/client";
 import { useUpdateWorkspace, useWorkspace } from "../../api/queries";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 import { SettingsLayout } from "./SettingsLayout";

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import type { AdminMe } from "@wakeel/contracts/browser";
-import { api, rememberCsrf } from "./client";
+import { api, setCsrfToken } from "@wakeel/web/api";
 import { keys } from "./keys";
 
 /*
@@ -30,9 +30,12 @@ export function useMe() {
   return useQuery({
     queryKey: keys.me,
     queryFn: async () => {
-      const session = await api.get<{ csrfToken?: string; user?: { name: string; email: string } }>("/v1/auth/session");
-      rememberCsrf(session.csrfToken);
-      const me = await api.get<AdminMe>("/v1/admin/me");
+      const session = await api<{ csrfToken?: string; user?: { name: string; email: string } }>(
+        "GET",
+        "/v1/auth/session",
+      );
+      setCsrfToken(session.csrfToken);
+      const me = await api<AdminMe>("GET", "/v1/admin/me");
       return { ...me, user: session.user ?? null } satisfies AdminViewer;
     },
     retry: false,

@@ -14,9 +14,9 @@ import {
   Th,
   Tr,
 } from "@wakeel/ui";
+import { fieldErrors } from "@wakeel/web/api";
 import { KeyRound } from "lucide-react";
 import { type FormEvent, useState } from "react";
-import { fieldErrors } from "../../api/client";
 import { useApiKeys, useCreateApiKey, useRevokeApiKey, useWorkspace } from "../../api/queries";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 import { SettingsLayout } from "./SettingsLayout";

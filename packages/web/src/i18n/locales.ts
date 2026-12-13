@@ -1,9 +1,8 @@
 /**
- * Locale identity and persistence (ADR-066 WP3), for the Back Office.
- *
- * The same rules and the same storage keys as the Studio, because both are served from one origin
- * and a person's choice should carry between them. Kept free of React and of the DOM so the boot
- * script, the router and unit tests all read the same rules.
+ * Locale identity and persistence (ADR-066 WP3), for every web app (ADR-102 §3). Kept free of React
+ * and of the DOM so the boot scripts, the routers and unit tests all read the same rules; the
+ * browser's storage is injected rather than reached for, which is what lets this file be tested
+ * without a DOM environment.
  */
 
 export const LOCALES = ["en", "ar"] as const;
@@ -21,10 +20,9 @@ export const ENDONYM: Record<Locale, string> = { en: "English", ar: "العرب�
 export const SHORT_NAME: Record<Locale, string> = { en: "EN", ar: "ع" };
 
 /**
- * Shared with the inline boot script in index.html; changing it here means changing it there.
- *
- * Deliberately the Studio key. The Back Office is served from the same origin, so somebody who
- * chose Arabic in the Studio should not have to choose it again at /admin.
+ * Shared with the inline boot scripts in each app's index.html; changing it here means changing it
+ * there. One key for the Studio and the Back Office: they are served from one origin, so a person
+ * who chose Arabic in one should not have to choose it again in the other.
  */
 export const LOCALE_STORAGE_KEY = "wakeel-studio-locale";
 

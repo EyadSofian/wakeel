@@ -20,7 +20,7 @@ import {
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { BRAND } from "@wakeel/config/brand";
 import { FRAME_CARD, FRAME_ITEM, FrameBrand, FrameGroup, FrameItemBody, FrameNav, Monogram } from "@wakeel/ui";
-import { ApiError } from "../api/client";
+import { ApiError } from "@wakeel/web/api";
 import { useAgencies, useBots, useQuota, useWorkspace, useWorkspaces } from "../api/queries";
 import { useT } from "../i18n";
 
