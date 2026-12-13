@@ -37,6 +37,7 @@ const BuildScreen = lazyRouteComponent(() => import("./agents/BuildScreen"), "Bu
 const CreateAgent = lazyRouteComponent(() => import("./agents/CreateAgent"), "CreateAgent");
 const RunsScreen = lazyRouteComponent(() => import("./agents/RunsScreen"), "RunsScreen");
 const TestScreen = lazyRouteComponent(() => import("./agents/TestScreen"), "TestScreen");
+const AgentSettings = lazyRouteComponent(() => import("./agents/AgentSettings"), "AgentSettings");
 const VersionsScreen = lazyRouteComponent(() => import("./agents/VersionsScreen"), "VersionsScreen");
 const ConnectionDetail = lazyRouteComponent(() => import("./routes/connections/ConnectionDetail"), "ConnectionDetail");
 const ConnectionsScreen = lazyRouteComponent(
@@ -65,6 +66,7 @@ export function preloadScreens(): void {
     RunsScreen,
     TestScreen,
     VersionsScreen,
+    AgentSettings,
     ConnectionDetail,
     ConnectionsScreen,
     AgencyScreen,
@@ -277,6 +279,16 @@ const versionsRoute = createRoute({
   },
 });
 
+/** The agent's secrets per environment, and export and import (ADR-099 §2–3). */
+const agentSettingsRoute = createRoute({
+  getParentRoute: () => botRoute,
+  path: "/settings",
+  component: function AgentSettingsRoute() {
+    const { workspaceId, botId } = botRoute.useParams();
+    return <AgentSettings workspaceId={workspaceId} botId={botId} />;
+  },
+});
+
 const knowledgeRoute = createRoute({
   getParentRoute: () => botRoute,
   path: "/knowledge",
@@ -445,6 +457,7 @@ export const router = createRouter({
         testRoute,
         runsRoute,
         versionsRoute,
+        agentSettingsRoute,
         botConnectionsRoute,
         knowledgeRoute,
         tablesRoute,

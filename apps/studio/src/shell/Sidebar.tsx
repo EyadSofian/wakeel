@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   SidebarSimple,
   SignOut as SignOutIcon,
+  SlidersHorizontal,
   SquaresFour,
   Sun,
   Table,
@@ -55,6 +56,7 @@ type To =
   | "/w/$workspaceId/b/$botId"
   | "/w/$workspaceId/b/$botId/runs"
   | "/w/$workspaceId/b/$botId/versions"
+  | "/w/$workspaceId/b/$botId/settings"
   | "/w/$workspaceId/b/$botId/knowledge"
   | "/w/$workspaceId/b/$botId/tables"
   | "/w/$workspaceId/b/$botId/connections"
@@ -75,6 +77,7 @@ const AGENT_ITEMS: Item[] = [
   { label: "Integrations", icon: PlugsConnected, to: "/w/$workspaceId/b/$botId/connections" },
   { label: "Conversations", icon: ChatsCircle, to: "/w/$workspaceId/b/$botId/runs" },
   { label: "Versions", icon: ClockCounterClockwise, to: "/w/$workspaceId/b/$botId/versions" },
+  { label: "Agent settings", icon: SlidersHorizontal, to: "/w/$workspaceId/b/$botId/settings" },
 ];
 
 /** After the divider: who works here, the agency's workspaces, and the rest of the settings. */

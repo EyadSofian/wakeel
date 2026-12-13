@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { BOT, mockAgents, SHOT_TIME, SHOTS_DIR, SIZES, WS } from "./agents-fixtures";
-import { type FeatureState, mockConversations, mockVersions } from "./features-fixtures";
+import { AGENT_FILE, type FeatureState, mockAgentSettings, mockConversations, mockVersions } from "./features-fixtures";
 import { THEMES } from "./screens";
 
 /**
@@ -119,6 +119,46 @@ const SHOTS: Shot[] = [
         .first()
         .click();
       await expect(page.getByRole("button", { name: /Back to the conversation|العودة إلى المحادثة/ })).toBeVisible();
+    },
+  },
+  {
+    // The secrets its tools read, test and live, with one no longer used; export and import beside.
+    screen: "agent-settings",
+    route: `/w/${WS}/b/${BOT}/settings`,
+    states: ["default", "empty", "loading", "error", "rtl"],
+    mock: mockAgentSettings,
+    prepare: async (page, state) => {
+      if (state === "error")
+        await expect(page.getByText("Something went wrong on our side")).toBeVisible({ timeout: 10_000 });
+    },
+  },
+  {
+    // Setting a value: write-only, with what happens to it said once.
+    screen: "agent-settings-secret",
+    route: `/w/${WS}/b/${BOT}/settings`,
+    states: ["default", "rtl"],
+    mock: mockAgentSettings,
+    prepare: async (page) => {
+      await page
+        .getByRole("button", { name: /^(Set value|ضبط القيمة)$/ })
+        .first()
+        .click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+    },
+  },
+  {
+    // An export file chosen for import: what it is, and what stays behind.
+    screen: "agent-settings-import",
+    route: `/w/${WS}/b/${BOT}/settings`,
+    states: ["default", "rtl"],
+    mock: mockAgentSettings,
+    prepare: async (page) => {
+      await page.getByLabel(/Choose a file|اختر ملفًا/).setInputFiles({
+        name: "customer-service.wakeel.json",
+        mimeType: "application/json",
+        buffer: Buffer.from(JSON.stringify(AGENT_FILE)),
+      });
+      await expect(page.getByRole("button", { name: /Import as a new agent|استيراد كوكيل جديد/ })).toBeVisible();
     },
   },
 ];
