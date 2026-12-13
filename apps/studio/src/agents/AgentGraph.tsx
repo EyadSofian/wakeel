@@ -162,8 +162,14 @@ export function AgentGraph({
   minimap = false,
   pan = true,
   perRow = 3,
+  fitsItself = true,
   children,
 }: {
+  /**
+   * The graph fits itself to its box when it opens. Build passes false: it fits the agent with its
+   * own rule (use-agent-fit.ts), and two fits racing left the view wherever the last one landed.
+   */
+  fitsItself?: boolean;
   /** Cards in a row under the agent (ADR-089); Build passes what its width holds at full size. */
   perRow?: number;
   spec: AgentSpec;
@@ -268,7 +274,7 @@ export function AgentGraph({
         edges={edges}
         nodeTypes={nodeTypes}
         nodeOrigin={[0.5, 0]}
-        fitView
+        fitView={fitsItself}
         // With the minimap, leave its height free under the cards so it never covers one.
         fitViewOptions={{
           padding: minimap ? { top: "32px", bottom: "120px", x: "72px" } : 0.12,

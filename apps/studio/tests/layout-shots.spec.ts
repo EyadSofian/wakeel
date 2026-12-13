@@ -3,6 +3,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { BOT, mockAgents, SHOT_TIME, SHOTS_DIR, SPEC, WS } from "./agents-fixtures";
 import { say } from "./say";
 import { THEMES } from "./screens";
+import { readyForShot } from "./settle";
 
 /**
  * ADR-101, the agent page's room (Eyad, 2026-12-13: "two sidebars open at once"): the column folds
@@ -236,6 +237,7 @@ for (const theme of THEMES)
     const shoot = async (page: Page, name: string) => {
       mkdirSync(`${SHOTS_DIR}/layout`, { recursive: true });
       await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+      await readyForShot(page);
       await page.screenshot({ path: `${SHOTS_DIR}/layout/${name}.png` });
       await expect(page).toHaveScreenshot(`layout/${name}.png`);
     };

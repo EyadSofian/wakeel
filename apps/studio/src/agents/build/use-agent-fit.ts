@@ -24,14 +24,17 @@ export function useAgentFit(canvas: RefObject<HTMLDivElement | null>) {
   const fit = useCallback(() => {
     const box = canvas.current?.getBoundingClientRect();
     const nodes = flow.getNodes();
-    if (!box || box.width === 0 || nodes.length === 0) return;
+    // Bounds of cards not measured yet are guesses; the fit runs again once they are (BuildScreen).
+    if (!box || box.width === 0 || nodes.length === 0 || nodes.some((n) => !n.measured?.width)) return;
     const bounds = flow.getNodesBounds(nodes);
     const roomW = box.width - FIT_ROOM.side * 2;
     const roomH = box.height - FIT_ROOM.top - FIT_ROOM.bottom;
     const zoom = Math.min(1, Math.max(MIN_FIT_ZOOM, Math.min(roomW / bounds.width, roomH / bounds.height)));
-    const x = box.width / 2 - (bounds.x + bounds.width / 2) * zoom;
+    // Whole pixels: a fractional offset draws the cards and their lines a sub-pixel apart from one
+    // fit to the next, so the same agent in the same box always lands in the same place.
+    const x = Math.round(box.width / 2 - (bounds.x + bounds.width / 2) * zoom);
     const spare = roomH - bounds.height * zoom;
-    const y = FIT_ROOM.top + Math.max(0, spare / 2) - bounds.y * zoom;
+    const y = Math.round(FIT_ROOM.top + Math.max(0, spare / 2) - bounds.y * zoom);
     last.current = { x, y, zoom };
     void flow.setViewport({ x, y, zoom });
   }, [canvas, flow]);

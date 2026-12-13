@@ -15,6 +15,7 @@ import {
 import { mockApi } from "./mock-api";
 import { say } from "./say";
 import { THEMES } from "./screens";
+import { readyForShot } from "./settle";
 
 /**
  * The screens of p32-4 (ADR-099) for the screenshot review (design system §8): every backend
@@ -284,6 +285,7 @@ for (const shot of SHOTS.filter((s) => !only || s.screen.startsWith(only))) {
           await page.evaluate(() => document.fonts.ready);
           await shot.prepare?.(page, state);
           mkdirSync(`${SHOTS_DIR}/${shot.screen}`, { recursive: true });
+          await readyForShot(page);
           await page.screenshot({ path: `${SHOTS_DIR}/${shot.screen}/${name}.png` });
           await expect(page).toHaveScreenshot(`${shot.screen}/${name}.png`);
         });

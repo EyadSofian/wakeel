@@ -1,5 +1,5 @@
 import { Banner, PANES, paneStyle, ResizeHandle } from "@wakeel/ui";
-import { ReactFlowProvider } from "@xyflow/react";
+import { ReactFlowProvider, useNodesInitialized } from "@xyflow/react";
 import { X } from "lucide-react";
 import { type DragEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "../i18n";
@@ -96,11 +96,13 @@ function Build({ workspaceId, botId }: { workspaceId: string; botId: string }) {
   // Opening or closing a zone, a new row size or a part added or removed: fit the agent to the
   // room again so no card is left under the inspector. A pan the person made is kept until then.
   const parts = spec.subagents.length + spec.tools.length + spec.knowledge.length;
+  // The cards' sizes are known only after they render; fit again the moment they are measured.
+  const measured = useNodesInitialized();
   // biome-ignore lint/correctness/useExhaustiveDependencies: refits when the room or the parts change, not on every render.
   useEffect(() => {
     const frame = requestAnimationFrame(fit);
     return () => cancelAnimationFrame(frame);
-  }, [panel === null, dockOpen, fullscreen, perRow, parts, tab, build, fit]);
+  }, [panel === null, dockOpen, fullscreen, perRow, parts, tab, build, fit, measured]);
 
   const openTest = useCallback(() => {
     setFullscreen(false);
@@ -248,6 +250,7 @@ function Build({ workspaceId, botId }: { workspaceId: string; botId: string }) {
                     active={chat.active}
                     used={chat.used}
                     minFitZoom={MIN_FIT_ZOOM}
+                    fitsItself={false}
                     perRow={perRow}
                     cascade
                     minimap
