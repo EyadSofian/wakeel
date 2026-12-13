@@ -1,24 +1,12 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { type Column, type Json, TableRowsPage, type TableSchemaResponse } from "@wakeel/contracts/browser";
-import {
-  Button,
-  Dialog,
-  EmptyState,
-  Field,
-  Input,
-  Select,
-  Skeleton,
-  Table,
-  Td,
-  Textarea,
-  THead,
-  Th,
-  Tr,
-} from "@wakeel/ui";
-import { ApiError, api, networkProblem } from "@wakeel/web/api";
+import { Button, Dialog, EmptyState, Skeleton, Table, Td, THead, Th, Tr } from "@wakeel/ui";
+import { api } from "@wakeel/web/api";
 import { type FormEvent, type KeyboardEvent, useRef, useState } from "react";
-import { type MessageKey, useLocale, useT } from "../../i18n";
+import { useLocale } from "../../i18n";
 import { ProblemBanner } from "../../shell/ProblemBanner";
+import { CellField } from "./CellField";
+import { ImportDialog } from "./ImportDialog";
 import { TableFilter } from "./TableFilter";
 import { displayCell, parseCell } from "./value";
 
@@ -27,10 +15,6 @@ type Row = (typeof TableRowsPage._output)["data"][number];
 
 /** The most rows a table holds; shown beside the row count. */
 const ROW_LIMIT = 100_000;
-const BOOLEAN_LABEL: Record<"true" | "false", MessageKey> = {
-  true: "tables.grid.true",
-  false: "tables.grid.false",
-};
 
 export function TableGrid({
   table,
@@ -316,109 +300,5 @@ export function TableGrid({
       )}
       {importing && <ImportDialog path={rowsPath} close={() => setImporting(false)} saved={invalidate} />}
     </>
-  );
-}
-
-function CellField({
-  column,
-  value,
-  change,
-  focus,
-}: {
-  column: Column;
-  value: string;
-  change(text: string): void;
-  focus: boolean;
-}) {
-  const t = useT();
-  return (
-    <Field label={column.name}>
-      {(props) =>
-        column.type === "boolean" || column.type === "enum" ? (
-          <Select
-            {...props}
-            autoFocus={focus}
-            value={value}
-            required={column.required}
-            onChange={(e) => change(e.target.value)}
-          >
-            <option value="">{t("tables.grid.empty")}</option>
-            {column.type === "boolean"
-              ? (["true", "false"] as const).map((option) => (
-                  <option key={option} value={option}>
-                    {t(BOOLEAN_LABEL[option])}
-                  </option>
-                ))
-              : (column.enumValues ?? []).map((option) => <option key={option}>{option}</option>)}
-          </Select>
-        ) : column.type === "json" ? (
-          <Textarea
-            {...props}
-            dir="auto"
-            rows={3}
-            autoFocus={focus}
-            value={value}
-            onChange={(e) => change(e.target.value)}
-          />
-        ) : (
-          <Input
-            {...props}
-            dir="auto"
-            autoFocus={focus}
-            value={value}
-            required={column.required}
-            onChange={(e) => change(e.target.value)}
-          />
-        )
-      }
-    </Field>
-  );
-}
-
-function ImportDialog({ path, close, saved }: { path: string; close(): void; saved(): Promise<void> }) {
-  const t = useT();
-  const [file, setFile] = useState<File | undefined>();
-  const mutation = useMutation({
-    mutationFn: async (input: File) => {
-      if (input.size > 1_000_000)
-        throw new ApiError({
-          ...networkProblem(),
-          title: t("tables.import.tooLarge.title"),
-          fix: t("tables.import.tooLarge.fix"),
-        });
-      return api("POST", `${path}/import`, { csv: await input.text() });
-    },
-    onSuccess: async () => {
-      await saved();
-      close();
-    },
-  });
-  return (
-    <Dialog
-      open
-      title={t("tables.import.title")}
-      onOpenChange={(open) => {
-        if (!open) close();
-      }}
-      footer={
-        <>
-          <Button onClick={close}>{t("tables.cancel")}</Button>
-          <Button
-            variant="primary"
-            disabled={!file || mutation.isPending}
-            onClick={() => file && mutation.mutate(file)}
-          >
-            {t("tables.import.confirm")}
-          </Button>
-        </>
-      }
-    >
-      <Field label={t("tables.import.file")} help={t("tables.import.fileHelp")}>
-        {(props) => (
-          <Input {...props} type="file" accept=".csv,text/csv" onChange={(e) => setFile(e.target.files?.[0])} />
-        )}
-      </Field>
-      {mutation.isError && <ProblemBanner error={mutation.error} />}
-    </Dialog>
   );
 }

@@ -1705,3 +1705,37 @@
     scale: 1;
   }
 }
+
+/* Switch (design system §4, editors/Controls.tsx): the one on/off control in Studio and Back Office. */
+.wk-switch {
+  position: relative;
+  display: inline-flex;
+  width: calc(var(--size-control-sm) + var(--space-4));
+  height: var(--space-7);
+  flex-shrink: 0;
+  align-items: center;
+  padding: var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--border-strong);
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+.wk-switch[aria-checked="true"] {
+  background: var(--accent);
+}
+.wk-switch:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.wk-switch-thumb {
+  width: calc(var(--space-7) - var(--space-1) * 2);
+  height: calc(var(--space-7) - var(--space-1) * 2);
+  border-radius: var(--radius-full);
+  background: var(--bg-surface);
+  transition: translate var(--duration-fast) var(--ease-out);
+}
+.wk-switch[aria-checked="true"] .wk-switch-thumb {
+  translate: calc(var(--size-control-sm) + var(--space-4) - var(--space-7)) 0;
+}
+[dir="rtl"] .wk-switch[aria-checked="true"] .wk-switch-thumb {
+  translate: calc((var(--size-control-sm) + var(--space-4) - var(--space-7)) * -1) 0;
+}

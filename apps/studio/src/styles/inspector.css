@@ -1,0 +1,188 @@
+/* The Studio stylesheet's inspector part. styles.css imports the parts in cascade order: keep the order. */
+
+/* The docked inspector. */
+.wk-inspector {
+  position: relative;
+  display: flex;
+  /* Docked beside the canvas, the inspector starts at its narrow width (ADR-089); ADR-101: the
+     person sets it, and a narrow window gives it back towards its minimum before the canvas. */
+  width: var(--wk-pane-size, var(--size-inspector-min));
+  min-width: var(--wk-pane-min, 0);
+  max-width: 50%;
+  flex-shrink: 1;
+  flex-direction: column;
+  border-inline-start: var(--size-hairline) solid var(--border-hairline);
+  background: var(--bg-canvas);
+}
+/*
+ * ADR-092 inspector: a profile card for the selected part (its tile, name and kind, the dashboard's
+ * corner shape in the accent tint), the tabs as one pill, then the fields as a stack of cards.
+ */
+.wk-insp-hero {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-5);
+  overflow: hidden;
+  margin: var(--space-5) var(--space-5) 0;
+  padding: var(--space-6);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-xl);
+  background: var(--bg-surface);
+}
+.wk-inspector-tabs {
+  display: flex;
+  flex-shrink: 0;
+  margin: var(--space-5) var(--space-5) 0;
+}
+.wk-inspector-tabs > button {
+  flex: 1;
+  justify-content: center;
+}
+.wk-inspector-tabs > button[aria-selected="true"] {
+  background: var(--widget-ink);
+  color: var(--widget-ink-text);
+}
+.wk-insp-body {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-5);
+  overflow-y: auto;
+  padding: var(--space-5);
+}
+.wk-insp-card {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: var(--space-6);
+  padding: var(--space-6);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-xl);
+  background: var(--bg-surface);
+}
+.wk-insp-card__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+.wk-provider-mark {
+  display: grid;
+  width: var(--size-tile-sm);
+  height: var(--size-tile-sm);
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  background: var(--accent-subtle);
+  color: var(--accent-text);
+  font-size: var(--font-size-micro);
+  font-weight: var(--type-weight-semibold);
+}
+.wk-model-trigger {
+  display: flex;
+  width: 100%;
+  height: var(--size-control-lg);
+  align-items: center;
+  padding-inline: var(--space-4);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  transition: border-color var(--duration-fast) var(--ease-out);
+}
+.wk-model-trigger:hover {
+  border-color: var(--border-strong);
+}
+.wk-model-trigger {
+  gap: var(--space-4);
+}
+.wk-model-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+}
+.wk-model-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-sm);
+  text-align: start;
+}
+.wk-model-option:hover:not(:disabled) {
+  background: var(--bg-subtle);
+}
+.wk-model-option:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.wk-advanced {
+  flex-shrink: 0;
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-xl);
+  background: var(--bg-surface);
+}
+.wk-advanced-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-6) var(--space-7);
+  color: var(--text-primary);
+  font-size: var(--font-size-body);
+  font-weight: var(--type-weight-medium);
+  cursor: pointer;
+  list-style: none;
+}
+.wk-advanced-summary::-webkit-details-marker {
+  display: none;
+}
+.wk-advanced-caret {
+  transition: rotate var(--duration-fast) var(--ease-out);
+}
+.wk-advanced[open] .wk-advanced-caret {
+  rotate: 90deg;
+}
+[dir="rtl"] .wk-advanced[open] .wk-advanced-caret {
+  rotate: -90deg;
+}
+.wk-settings-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-7);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+.wk-parts-table {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+.wk-parts-table > li + li {
+  border-top: var(--size-hairline) solid var(--border-hairline);
+}
+.wk-parts-table-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-5) var(--space-6);
+  text-align: start;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+.wk-parts-table-row:hover {
+  background: var(--bg-subtle);
+}
+.wk-parts-table-row[aria-current="true"] {
+  background: var(--accent-subtle);
+}

@@ -1,0 +1,23 @@
+/* The Studio stylesheet's base part. styles.css imports the parts in cascade order: keep the order. */
+
+/*
+ * ADR-104: an icon with no size class of its own follows the text around it, as the Studio's icons
+ * did before the move to Lucide. In the base layer, so every utility class and component rule wins.
+ */
+@layer base {
+  svg.lucide {
+    width: 1em;
+    height: 1em;
+  }
+}
+
+/* The canvas colour is on the page before the app mounts, so nothing paints browser white first. */
+html,
+body {
+  background: var(--bg-canvas);
+}
+
+/* Keep authentication usable on narrow screens without shrinking the approved brand mark. */
+.wk-auth-form {
+  max-width: 100%;
+}

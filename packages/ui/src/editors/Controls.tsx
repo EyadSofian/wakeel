@@ -1,37 +1,48 @@
 import { useId } from "react";
 
-/** Switch (design system §4): a two-state control with its label and one line of help. */
+/**
+ * Switch (design system §4): a two-state control, announced as a switch. With `hint` it sits in a
+ * row beside its label and one line of help; with `labelHidden` the label is only its accessible
+ * name, for a row that already says what it turns on. The one switch in Studio and Back Office.
+ */
 export function Switch({
   label,
   hint,
   checked,
+  disabled = false,
+  labelHidden = false,
   onChange,
 }: {
   label: string;
   hint?: string;
   checked: boolean;
+  disabled?: boolean;
+  labelHidden?: boolean;
   onChange: (value: boolean) => void;
 }) {
   const id = useId();
+  const control = (
+    <button
+      id={id}
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={labelHidden ? label : undefined}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+      className="wk-switch"
+    >
+      <span className="wk-switch-thumb" aria-hidden="true" />
+    </button>
+  );
+  if (labelHidden) return control;
   return (
     <div className="flex items-start justify-between gap-5">
-      <label htmlFor={id} className="flex flex-col gap-1">
-        <span className="text-small font-medium text-primary">{label}</span>
-        {hint ? <span className="text-small text-tertiary">{hint}</span> : null}
+      <label htmlFor={id} className="flex min-w-0 flex-col gap-1">
+        <span className="wk-text text-body text-primary">{label}</span>
+        {hint ? <span className="wk-text text-small text-tertiary">{hint}</span> : null}
       </label>
-      <button
-        id={id}
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        onClick={() => onChange(!checked)}
-        className={[
-          "relative inline-flex h-7 w-10 shrink-0 items-center rounded-full p-1 transition-colors",
-          checked ? "justify-end bg-accent" : "justify-start bg-muted",
-        ].join(" ")}
-      >
-        <span aria-hidden="true" className="size-6 rounded-full bg-surface shadow-pop" />
-      </button>
+      {control}
     </div>
   );
 }

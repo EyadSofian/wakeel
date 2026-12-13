@@ -1,0 +1,119 @@
+/* The Studio stylesheet's chat part. styles.css imports the parts in cascade order: keep the order. */
+
+/* ADR-083 appearance picker. */
+.wk-appearance-preview {
+  display: grid;
+  width: var(--size-tile-lg);
+  height: var(--size-tile-lg);
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: var(--radius-lg);
+}
+.wk-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.wk-icon-choice {
+  display: grid;
+  aspect-ratio: 1;
+  place-items: center;
+  border: var(--size-hairline) solid transparent;
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+.wk-icon-choice:hover {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+.wk-icon-choice-on {
+  border-color: currentColor;
+}
+.wk-icon-choice:has(:focus-visible),
+.wk-swatch:has(:focus-visible) {
+  outline: var(--size-focus-ring) solid var(--accent);
+  outline-offset: var(--size-hairline);
+}
+.wk-swatch {
+  display: grid;
+  width: var(--size-control);
+  height: var(--size-control);
+  place-items: center;
+  border: var(--size-hairline) solid transparent;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+}
+.wk-swatch-on {
+  border-color: var(--border-strong);
+}
+.wk-swatch-dot {
+  width: var(--space-6);
+  height: var(--space-6);
+  border-radius: var(--radius-full);
+}
+
+/* ADR-083 test chat: the agent's tile beside its replies. */
+.wk-chat-avatar {
+  display: grid;
+  width: var(--size-tile);
+  height: var(--size-tile);
+  flex-shrink: 0;
+  place-items: center;
+  margin-block-start: var(--space-2);
+  border-radius: var(--radius-md);
+}
+
+/*
+ * Arabic interface, English copy (p23-3). Only the auth screens have Arabic messages yet (ADR-066);
+ * elsewhere an English sentence inside the mirrored page took the page's direction, so its full
+ * stop landed at the start of the line (".you"). Each block of text now takes its direction from
+ * its own first letter, as `dir="auto"` does for user text. Chrome then aligns such a block by its
+ * own direction, which would send English headings to the left of an Arabic page, so the block is
+ * held on the page's start edge (the right) unless it sits in centred text. Zero specificity, so a
+ * component's own alignment still wins. `.wk-text` marks copy that has to sit in a span (inside a
+ * label, where a paragraph is not allowed).
+ */
+:where(:root[dir="rtl"]) :where(p, h1, h2, h3, h4, h5, h6, li, label, dt, dd, th, td, figcaption, legend, .wk-text) {
+  unicode-bidi: plaintext;
+}
+:where(:root[dir="rtl"])
+  :where(p, h1, h2, h3, h4, h5, h6, li, label, dt, dd, th, td, figcaption, legend, .wk-text):not(
+    :where(.text-center, .text-center *, .text-end, .text-end *)
+  ) {
+  text-align: right;
+}
+
+/*
+ * ADR-089 — Build after Eyad's 2026-12-12 reference. Solid surfaces and hairlines; the accent marks
+ * the selected thing and the one primary action. Only things that float (menus, the minimap, the
+ * tool strip) carry a shadow.
+ */
+[dir="rtl"] .wk-flip-rtl {
+  scale: -1 1;
+}
+
+.wk-icon-button {
+  display: grid;
+  width: var(--size-control-sm);
+  height: var(--size-control-sm);
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+.wk-icon-button:hover:not(:disabled) {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+.wk-icon-button:disabled {
+  color: var(--text-tertiary);
+  cursor: not-allowed;
+  opacity: 0.5;
+}

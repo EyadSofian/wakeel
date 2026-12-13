@@ -1,0 +1,200 @@
+/* The Studio stylesheet's workbench part. styles.css imports the parts in cascade order: keep the order. */
+
+/* The screen: canvas and inspector on top, the test dock under both. */
+.wk-build {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  flex-direction: column;
+  background: var(--bg-canvas);
+}
+.wk-build-top {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+}
+.wk-build-canvas {
+  container-type: inline-size;
+  display: flex;
+  min-width: var(--size-canvas-min);
+  flex: 1;
+  flex-direction: column;
+}
+/* ADR-101: however far the panes beside and under it are dragged, the canvas keeps this much room. */
+.wk-build-stage {
+  min-height: var(--size-canvas-min);
+}
+
+/* The start panel: Add component or the Architect. ADR-101: the person sets its width. */
+.wk-start-panel {
+  position: relative;
+  display: flex;
+  width: var(--wk-pane-size, var(--size-resource-panel));
+  min-width: var(--wk-pane-min, 0);
+  max-width: 40%;
+  flex-shrink: 1;
+  flex-direction: column;
+  border-inline-end: var(--size-hairline) solid var(--border-hairline);
+  background: var(--bg-canvas);
+  animation: wk-panel-in var(--motion-drawer) var(--ease-out) both;
+}
+/* It slides in from the start edge; with reduced motion the distance is 0 and only opacity changes. */
+.wk-start-panel {
+  --wk-panel-from: calc(var(--motion-rise-card) * -1);
+}
+[dir="rtl"] .wk-start-panel {
+  --wk-panel-from: var(--motion-rise-card);
+}
+@keyframes wk-panel-in {
+  from {
+    opacity: 0;
+    translate: var(--wk-panel-from) 0;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+/* The Architect's proposals need the inspector's width to read. */
+.wk-start-panel--wide {
+  width: var(--wk-pane-size, var(--size-inspector));
+}
+.wk-start-panel .wk-architect-panel {
+  width: auto;
+  min-height: 0;
+  flex: 1;
+  border: none;
+}
+.wk-start-panel .wk-architect-head {
+  display: none;
+}
+/* ADR-092: the panel's two tabs as the dashboard's pill, the chosen one in ink. */
+.wk-panel-switch {
+  display: flex;
+  min-width: 0;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-full);
+  background: var(--bg-surface);
+}
+.wk-panel-switch-tab {
+  display: inline-flex;
+  height: var(--size-control-sm);
+  align-items: center;
+  gap: var(--space-3);
+  padding-inline: var(--space-4);
+  border-radius: var(--radius-full);
+  color: var(--text-secondary);
+  font-size: var(--font-size-small);
+  font-weight: var(--type-weight-medium);
+  white-space: nowrap;
+  transition:
+    background-color var(--duration-base) var(--ease-out),
+    color var(--duration-base) var(--ease-out);
+}
+.wk-panel-switch-tab:hover {
+  color: var(--text-primary);
+}
+.wk-panel-switch-tab[aria-selected="true"] {
+  background: var(--widget-ink);
+  color: var(--widget-ink-text);
+}
+.wk-start-panel .wk-add-search {
+  height: var(--size-control-lg);
+  border-radius: var(--radius-full);
+  background: var(--bg-surface);
+}
+.wk-parts-list {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: 0 var(--space-5) var(--space-6);
+}
+.wk-parts-group {
+  display: flex;
+  width: 100%;
+  height: var(--size-control-lg);
+  align-items: center;
+  gap: var(--space-4);
+  margin-block: var(--space-3) var(--space-2);
+  padding-inline: var(--space-1);
+  color: var(--text-primary);
+  font-size: var(--font-size-body);
+  font-weight: var(--type-weight-semibold);
+}
+/*
+ * ADR-092: each component is a small card in its category's colour (the node library is one of the
+ * places category colours belong, ADR-017): the tinted tile, and the dashboard's corner shape in
+ * the category's tint. Hover lifts it and takes the category's edge.
+ */
+.wk-part-row {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: var(--space-5);
+  overflow: hidden;
+  padding: var(--space-5);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  text-align: start;
+  cursor: pointer;
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out),
+    translate var(--duration-fast) var(--ease-out);
+}
+.wk-part-row:hover,
+.wk-part-row:focus-visible {
+  border-color: var(--wk-part-edge, var(--border-strong));
+  box-shadow: var(--shadow-lift);
+  translate: 0 var(--lift);
+}
+.wk-part-row__shape {
+  position: absolute;
+  z-index: -1;
+  width: var(--size-tile-lg);
+  height: var(--size-tile-lg);
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  fill: var(--wk-part-tint, var(--bg-subtle));
+}
+[dir="rtl"] .wk-part-row__shape {
+  scale: -1 1;
+}
+.wk-part-row[data-category="trigger"] {
+  --wk-part-tint: var(--cat-trigger-subtle);
+  --wk-part-edge: var(--cat-trigger-border);
+}
+.wk-part-row[data-category="logic"] {
+  --wk-part-tint: var(--cat-logic-subtle);
+  --wk-part-edge: var(--cat-logic-border);
+}
+.wk-part-row[data-category="ai"] {
+  --wk-part-tint: var(--cat-ai-subtle);
+  --wk-part-edge: var(--cat-ai-border);
+}
+.wk-part-row[data-category="tool"] {
+  --wk-part-tint: var(--cat-tool-subtle);
+  --wk-part-edge: var(--cat-tool-border);
+}
+.wk-part-row[data-category="human"] {
+  --wk-part-tint: var(--cat-human-subtle);
+  --wk-part-edge: var(--cat-human-border);
+}
+.wk-part-row[data-category="flow"] {
+  --wk-part-tint: var(--cat-flow-subtle);
+  --wk-part-edge: var(--cat-flow-border);
+}
+.wk-part-row[draggable="true"]:active {
+  cursor: grabbing;
+}
+.wk-part-handle {
+  color: var(--text-tertiary);
+  cursor: grab;
+}
