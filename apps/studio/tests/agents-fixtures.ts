@@ -225,7 +225,7 @@ export const json = (route: Route, status: number, body: unknown) =>
     contentType: status >= 400 ? "application/problem+json" : "application/json",
     body: JSON.stringify(body),
   });
-const problem = {
+export const problem = {
   type: "about:blank",
   title: "Something went wrong on our side",
   status: 500,
