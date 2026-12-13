@@ -1,6 +1,6 @@
 # ADR-098: Plans, subscriptions and users in the Back Office, and one price list
 
-**Status:** proposed (2026-12-13).
+**Status:** accepted (2026-12-13). Eyad wrote "Approve, merge them", approving the five recommended answers below.
 **Owner input:** Eyad, 2026-12-13: make the Back Office fully featured for plans, pricing, subscriptions and users, and make the landing page read its prices from it.
 **Builds on:** ADR-078 (Back Office, versioned catalogue, grants), ADR-085 (plans, quotas, lifecycle), ADR-088 (platform-managed keys and model tiers), ADR-092 (one dashboard system).
 **Changes:** ADR-078 §8 (pricing from a build-time snapshot) is replaced by §3 below. ADR-085 §2.2 (`subscriptions`) is narrowed to what can be honest without a payment provider (§4).
@@ -148,7 +148,7 @@ The member count, the workspace count and the trial columns in the Back Office l
 | 4 | Users: detail, suspend and unsuspend, force sign-out |
 | 5 | Public site pricing and the Studio plan card read `/v1/plans` |
 
-## For Eyad to decide
+## Decided by Eyad (2026-12-13): the recommended answer to each
 
 1. **Old versions keep their customers** (recommended), or every customer follows the newest published version.
 2. **Runtime fetch with a fallback** (recommended), or keep the build-time snapshot of ADR-078 §8.
