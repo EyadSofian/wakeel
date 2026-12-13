@@ -117,7 +117,7 @@ export function CreateAgent({ workspaceId, initialDescription }: { workspaceId: 
       ) : (
         <form
           onSubmit={(e) => void submit(e)}
-          className="wk-section-enter wk-halo-backdrop mx-auto flex w-full max-w-chat-column flex-col gap-8 px-9 pb-11 pt-9"
+          className="wk-halo-backdrop mx-auto flex w-full max-w-chat-column flex-col gap-8 px-9 pb-11 pt-9"
         >
           <DashboardHeader
             crumbs={[

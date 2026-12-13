@@ -107,5 +107,6 @@ export function HeaderSearch({
 
 /** The page's content column: full width up to the wide page, on the 4 px grid. */
 export function DashboardPage({ children }: { children: ReactNode }) {
-  return <div className="wk-dash-page wk-section-enter">{children}</div>;
+  // The page rises with its screen (`wk-screen-enter`); a second fade here would flash the canvas.
+  return <div className="wk-dash-page">{children}</div>;
 }

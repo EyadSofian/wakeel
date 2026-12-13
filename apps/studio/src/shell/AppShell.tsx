@@ -1,13 +1,18 @@
 import { DashboardFrame } from "@wakeel/ui";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect } from "react";
 import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
+import { setNavHidden, useInFrame } from "./WorkspaceFrame";
 
 /**
  * ADR-092: the shared dashboard frame — the dark labelled column, then the content. Screens that
  * are workspaces (Build, Test, an agent loading) keep ADR-089's top bar; the other screens draw
  * their own `DashboardHeader` inside the content and pass `bar={false}`. No route key or animation
  * wrapper remounts the editor's state.
+ *
+ * Inside `/w/$workspaceId` the frame is the route's own (`WorkspaceFrame`), mounted once, and this
+ * draws only the page's content; outside it (not found, errors before a workspace) it draws the
+ * whole frame itself.
  */
 export function AppShell({
   title,
@@ -44,6 +49,34 @@ export function AppShell({
   inspector?: ReactNode;
   children: ReactNode;
 }) {
+  const inFrame = useInFrame();
+  useEffect(() => {
+    if (!inFrame) return;
+    setNavHidden(!sidebar);
+    return () => setNavHidden(false);
+  }, [inFrame, sidebar]);
+  const main = (
+    // Rises into place without fading: the content is never see-through over the canvas.
+    <main className="wk-screen-enter wk-scroll min-h-0 min-w-0 flex-1 overflow-auto">{children}</main>
+  );
+  const content = (
+    <>
+      {bar ? <TopBar title={title} actions={actions} /> : null}
+      <div className="flex min-h-0 flex-1">
+        {panel}
+        {dock ? (
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+            {main}
+            {dock}
+          </div>
+        ) : (
+          main
+        )}
+        {inspector}
+      </div>
+    </>
+  );
+  if (inFrame) return content;
   return (
     <DashboardFrame
       nav={
@@ -55,19 +88,7 @@ export function AppShell({
         ) : undefined
       }
     >
-      {bar ? <TopBar title={title} actions={actions} /> : null}
-      <div className="flex min-h-0 flex-1">
-        {panel}
-        {dock ? (
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-            <main className="wk-screen-enter wk-scroll min-h-0 min-w-0 flex-1 overflow-auto">{children}</main>
-            {dock}
-          </div>
-        ) : (
-          <main className="wk-screen-enter wk-scroll min-h-0 min-w-0 flex-1 overflow-auto">{children}</main>
-        )}
-        {inspector}
-      </div>
+      {content}
     </DashboardFrame>
   );
 }
