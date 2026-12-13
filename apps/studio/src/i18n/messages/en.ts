@@ -1,6 +1,7 @@
 import { agencyEn } from "./agency";
 import { agentSettingsEn } from "./agent-settings";
 import { agentsHomeEn } from "./agents-home";
+import { billingEn } from "./billing";
 import { buildEn } from "./build";
 import { connectionsEn } from "./connections";
 import { conversationsEn } from "./conversations";
@@ -240,6 +241,7 @@ export const en = {
   ...conversationsEn,
   ...agentSettingsEn,
   ...workspaceExtrasEn,
+  ...billingEn,
   ...workspaceEn,
   ...agencyEn,
   ...connectionsEn,

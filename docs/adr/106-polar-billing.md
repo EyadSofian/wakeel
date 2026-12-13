@@ -1,6 +1,6 @@
 # ADR-106: Polar as merchant of record, in place of Paddle
 
-**Status:** proposed (2026-12-14)
+**Status:** accepted (2026-12-14). Asked "توافق على ADR-106 وأدمج #312 وبعده #313 وأنشر؟", Eyad wrote "موافق، ادمج #312 و#313 وانشر واعمل ديبلوي".
 **Owner input:** Eyad, 2026-12-14: set up Polar on the existing organization `wakeelk` (id `071ac709-d153-48fa-ab23-456ca52e1d53`), **production**, with products that mirror the Back Office catalogue. Asked whether Polar replaces Paddle or runs beside it, he chose "Polar in place of Paddle". Offered sandbox first, he chose production directly.
 **Changes:** C6 in `docs/marketing/commercial-decisions.md` (Paddle) is reopened and answered Polar. ADR-077's provider sections (§1 "Paddle Billing only", the Paddle facts table, §3's signature scheme, §8's `PADDLE_*` variables) are replaced by §§1–4 below. ADR-077's **design** stays: server-issued checkout intents and claims, a webhook handler that persists then enqueues, a reducer instead of state transitions, entitlements derived and never trusted from the browser, the portal for self-service, and emulator and eval traffic never billable.
 **Builds on:** ADR-077 (billing design), ADR-098 (plan versions, prices and the `subscriptions` table), ADR-088 (platform-managed model keys).
@@ -109,6 +109,19 @@ The terms, refunds and privacy pages name Paddle eight times. They change to Pol
 **Costs.** No secret-rotation overlap. An endpoint that fails ten times in a row is disabled and needs a person. Every price change creates a Polar product. Two of the facts above come from Polar's agent toolkit rather than its API reference and must be re-checked against the SDK types. A sole trader's Egyptian bank account in EGP is a payout requirement the owner has to meet.
 
 **Blocked on.** This ADR's approval. Then, as ADR-077: C1, C7, C8, C11, and Polar's review of the organization.
+
+## Amendments from the first build (2026-12-14, branch `p35-1-polar-billing`)
+
+Eyad asked for customers to be able to pay the next day. What was built differs from §§1–5 above in these ways, each recorded here rather than silently:
+
+1. **No SDK.** `@polar-sh/sdk` needs Node 24 from 1.1 on and the platform runs Node 22, so the api calls Polar's REST API with zod (`apps/api/src/billing/polar.ts`) and verifies Standard Webhooks itself (`apps/api/src/billing/signature.ts`), trying the same two keys Polar's SDK tries. No new dependency. Field names were read from SDK 1.6.0's types.
+2. **No `plan_prices.polar_product_id`.** The six products carry `metadata.planPriceId`. A checkout finds the live product by that metadata and refuses (`plan_not_for_sale_online`) unless it has exactly one fixed price equal to the catalogue's amount, currency and interval. The webhook maps a subscription to a plan through the same metadata. No Polar id is stored in source or typed by hand, and the Back Office link action (build step 6) is not needed.
+3. **Columns are named for any provider:** `subscriptions.provider`, `provider_subscription_id`, `provider_modified_at` (the high-water mark, Polar's `modified_at`, else `created_at`) and `cancel_at_period_end`. `billing_events` is keyed by `webhook-id`. Migration `0039_polar_billing.sql`.
+4. **The webhook applies in the request, not through the worker.** Storing and reducing is one short transaction, well inside Polar's 10 seconds, and avoids a queue for six events a day. A database failure answers 500 and Polar retries. An event that cannot be matched (no workspace, unknown product, second paid subscription) is stored with its error code and no `processed_at`, answered 202, and logged at error; redelivering it from Polar runs it again.
+5. **Signed-in owners only.** Guest checkout and claims (ADR-077 §6) are not built. A visitor signs up, creates a workspace, then pays from Settings → Billing. Paying is a new owner-only permission, `billing.manage`, never an API-key scope. `external_customer_id` is the workspace id, so Polar's customer is the workspace.
+6. **A payment replaces an administrator's subscription** (cancelled with the reason "Replaced by a subscription paid through Polar."). A second paid subscription is refused at checkout (`billing_subscription_active`) and, if one arrives anyway, is stored unapplied.
+7. **Status mapping**, in `polarSubscriptionState`: `active`, `trialing`, `past_due` → `active` (past due runs into the existing 14-day grace, then lapses); `canceled` not yet ended → `active` to `ends_at` with `cancelAtPeriodEnd`; ended, `unpaid`, `incomplete_expired`, `trial_ended` → `cancelled`; `paused` → `suspended`; `incomplete` grants nothing.
+8. **Optional configuration.** Without both `POLAR_ACCESS_TOKEN` and `POLAR_WEBHOOK_SECRET` the api starts and payments are off; `POLAR_ENVIRONMENT` defaults to `sandbox`. Setup is in `docs/runbooks/polar-billing.md`.
 
 ## Build order, when approved
 

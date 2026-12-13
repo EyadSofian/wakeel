@@ -10,6 +10,7 @@
 import { agencyAr } from "./ar/agency";
 import { agentSettingsAr } from "./ar/agent-settings";
 import { agentsHomeAr } from "./ar/agents-home";
+import { billingAr } from "./ar/billing";
 import { buildAr } from "./ar/build";
 import { connectionsAr } from "./ar/connections";
 import { conversationsAr } from "./ar/conversations";
@@ -227,6 +228,7 @@ export const ar: Record<MessageKey, string> = {
   ...conversationsAr,
   ...agentSettingsAr,
   ...workspaceExtrasAr,
+  ...billingAr,
   ...workspaceAr,
   ...agencyAr,
   ...connectionsAr,

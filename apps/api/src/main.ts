@@ -5,6 +5,7 @@ import {
   API_LIMITS,
   apiEnv,
   authEnv,
+  billingEnv,
   commonEnv,
   databaseEnv,
   egressClientEnv,
@@ -24,6 +25,7 @@ import { Queue } from "bullmq";
 import { Redis } from "ioredis";
 import { auditIpKey } from "./admin";
 import { buildApp } from "./app";
+import { polarHttpClient } from "./billing/polar";
 import { Signals } from "./routes/bridge/signals";
 
 const config = loadConfigOrExit({
@@ -41,6 +43,8 @@ const config = loadConfigOrExit({
   ...platformModelEnv,
   // Uploads are presigned against the object store (ADR-039).
   ...objectStoreEnv,
+  // ADR-106: payments through Polar; optional, off until both secrets are set.
+  ...billingEnv,
 });
 if (config) {
   const logger = createLogger({ service: "api", level: config.logLevel });
@@ -165,8 +169,37 @@ if (config) {
   const revision = fromGit ?? fromUpload;
   const revisionSource = fromGit === undefined || fromGit === "" ? "upload" : "git";
 
+  /*
+   * ADR-106: payments need both Polar secrets. One without the other is a half-finished setup that
+   * could take a payment it would never record, so it counts as neither. Which is set is logged,
+   * never the values.
+   */
+  const polarToken = config.polarAccessToken?.reveal();
+  const polarWebhookSecret = config.polarWebhookSecret?.reveal();
+  const billing =
+    polarToken !== undefined && polarWebhookSecret !== undefined
+      ? {
+          polar: polarHttpClient({
+            accessToken: polarToken,
+            environment: config.polarEnvironment,
+            onFailure: (failure) => logger.error(failure, "polar call failed"),
+          }),
+          webhookSecret: polarWebhookSecret,
+        }
+      : undefined;
+  logger.info(
+    {
+      environment: config.polarEnvironment,
+      token: polarToken !== undefined,
+      webhookSecret: polarWebhookSecret !== undefined,
+      enabled: billing !== undefined,
+    },
+    billing ? "payments through polar enabled" : "payments not configured",
+  );
+
   const app = buildApp({
     ...(revision === undefined || revision === "" ? {} : { revision, revisionSource }),
+    ...(billing ? { billing } : {}),
     evals: {
       enqueue: async (input) => {
         await evalQueue.add("run", input, {

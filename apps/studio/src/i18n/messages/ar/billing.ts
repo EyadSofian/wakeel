@@ -1,0 +1,62 @@
+import type { billingEn } from "../billing";
+
+/** Arabic for `billingEn` (Modern Standard Arabic). Loaded only when the Studio is in Arabic. */
+export const billingAr: Record<keyof typeof billingEn, string> = {
+  "billing.tab": "الفوترة",
+  "billing.description": "باقتك وطريقة الدفع لها. تتم المدفوعات عبر Polar، مزوّد الدفع لدينا.",
+  "billing.loading": "جارٍ تحميل الفوترة",
+
+  "billing.current.title": "الباقة الحالية",
+  "billing.current.none": "لا توجد باقة مدفوعة بعد",
+  "billing.current.noneDetail": "اختر باقة من الأسفل للدفع عبر الإنترنت.",
+  "billing.current.noneDetailReadOnly": "لا تدفع مساحة العمل هذه لباقة عبر الإنترنت بعد.",
+  "billing.status.active": "نشطة",
+  "billing.status.suspended": "موقوفة",
+  "billing.status.cancelled": "ملغاة",
+  "billing.interval.monthly": "تُدفع شهريًا",
+  "billing.interval.annual": "تُدفع سنويًا",
+  "billing.period.renews": "تتجدد في {date}",
+  "billing.period.ends": "تنتهي في {date}",
+  "billing.period.ended": "انتهت في {date}",
+  "billing.period.runsUntil": "سارية حتى {date}",
+  "billing.source.polar": "مدفوعة عبر الإنترنت من خلال Polar.",
+  "billing.source.manual": "مُتفق عليها مع فريقنا. الدفع عبر الإنترنت من الأسفل يحل محلها.",
+  "billing.source.manualReadOnly": "مُتفق عليها مع فريقنا.",
+  "billing.manage": "إدارة الفوترة",
+  "billing.manageHelp": "غيّر الباقة أو حدّث البطاقة أو ألغِ الاشتراك من بوابة عملاء Polar.",
+  "billing.opening": "جارٍ الفتح…",
+
+  "billing.plans.title": "الباقات",
+  "billing.period.label": "فترة الدفع",
+  "billing.period.monthly": "شهري",
+  "billing.period.annual": "سنوي",
+  "billing.price.perMonth": "/ شهريًا",
+  "billing.price.perYear": "/ سنويًا",
+  "billing.price.yearDetail": "{amount} شهريًا، تُدفع سنويًا",
+  "billing.price.saving": "وفّر {percent}%",
+  "billing.price.custom": "سعر مخصص",
+  "billing.price.customDetail": "يُسعَّر حسب حجم استخدامك.",
+  "billing.price.monthlyOnly": "تُباع شهريًا فقط",
+  "billing.price.monthlyOnlyDetail": "انتقل إلى الدفع الشهري لاختيارها.",
+  "billing.plan.current": "الباقة الحالية",
+  "billing.plan.members": "{count, plural, one {عضو واحد} two {عضوان} few {# أعضاء} many {# عضوًا} other {# عضو}}",
+  "billing.choose": "اختيار {name}",
+  "billing.contact": "تواصل مع المبيعات",
+
+  "billing.notConfigured.title": "الدفع عبر الإنترنت غير متاح بعد",
+  "billing.notConfigured.body": "راسلنا على {email} وسنجهّز باقتك.",
+  "billing.ownerOnly.title": "يغيّر الباقة المالك فقط",
+  "billing.ownerOnly.body": "اطلب من {names} اختيارها أو إدارتها.",
+  "billing.ownerOnly.bodyAny": "اطلب من أحد مالكي مساحة العمل هذه اختيارها أو إدارتها.",
+
+  "billing.empty.title": "لا توجد باقات معروضة للبيع الآن",
+  "billing.empty.detail": "راسلنا على {email} وسنجهّز باقتك.",
+
+  "billing.checkout.waitingTitle": "استلمنا الدفعة",
+  "billing.checkout.waitingBody": "ستتحدّث باقتك خلال لحظات. تتحقق هذه الصفحة مجددًا كل بضع ثوانٍ.",
+  "billing.checkout.doneTitle": "باقة {name} نشطة الآن",
+  "billing.checkout.doneBody": "أكّد Polar الدفعة، والحدود الجديدة سارية الآن.",
+  "billing.checkout.lateTitle": "لم تتحدّث باقتك بعد",
+  "billing.checkout.lateBody":
+    "قد يستغرق تأكيد الدفع بضع دقائق، لذا يتوقف الشراء هنا مؤقتًا لتجنّب خصم ثانٍ. أعد تحميل هذه الصفحة لاحقًا، وإن لم يتغير شيء فراسلنا على {email}.",
+};

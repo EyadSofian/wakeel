@@ -489,3 +489,36 @@ export const parserClientEnv = defineEnv({
     secret: true,
   },
 });
+
+/**
+ * Taking payments through Polar, the merchant of record (ADR-106). Read by the api only.
+ *
+ * All optional: without the token and the webhook secret the api starts, the Studio's buy buttons are
+ * off, and a checkout answers `billing_not_configured`. One without the other is treated as neither,
+ * so a half-finished setup cannot take a payment it would never record. Never logged, returned or
+ * traced (CLAUDE.md §9).
+ */
+export const billingEnv = defineEnv({
+  polarAccessToken: {
+    env: "POLAR_ACCESS_TOKEN",
+    schema: z.string().min(1).optional(),
+    description:
+      "A Polar organization access token with checkouts:write, customer_sessions:write and products:read. Create it in Polar under Settings → Access tokens.",
+    secret: true,
+  },
+  polarWebhookSecret: {
+    env: "POLAR_WEBHOOK_SECRET",
+    schema: z
+      .string()
+      .regex(/^whsec_[A-Za-z0-9+/=]{16,}$/, "Expected the secret Polar shows for the endpoint, starting with whsec_")
+      .optional(),
+    description:
+      "The signing secret of the webhook endpoint in Polar (Settings → Webhooks), pointing at <API_PUBLIC_URL>/v1/billing/polar/webhook.",
+    secret: true,
+  },
+  polarEnvironment: {
+    env: "POLAR_ENVIRONMENT",
+    schema: z.enum(["sandbox", "production"]).default("sandbox"),
+    description: "Which Polar the token belongs to: sandbox or production. Each has its own token and endpoint.",
+  },
+});
