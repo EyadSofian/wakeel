@@ -1,7 +1,8 @@
-import { DashboardFrame } from "@wakeel/ui";
+import { DashboardFrame, FrameUtilitiesProvider } from "@wakeel/ui";
 import { type ReactNode, useEffect } from "react";
 import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
+import { StudioUtilities } from "./Utilities";
 import { setNavHidden, useInFrame } from "./WorkspaceFrame";
 
 /**
@@ -88,7 +89,7 @@ export function AppShell({
         ) : undefined
       }
     >
-      {content}
+      <FrameUtilitiesProvider value={<StudioUtilities />}>{content}</FrameUtilitiesProvider>
     </DashboardFrame>
   );
 }

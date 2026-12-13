@@ -89,45 +89,28 @@ export interface AccountMenuEntry {
   onSelect?: () => void;
 }
 
-/** A two-way choice shown as a small segmented control inside the menu (theme, language). */
-export interface AccountMenuChoice {
-  key: string;
-  label: string;
-  options: readonly { value: string; label: ReactNode; title?: string; lang?: string }[];
-  value: string;
-  onChange: (value: string) => void;
-}
-
 /**
- * The person's menu at the foot of the column (Eyad, 2026-12-13: "the profile menu is weak").
- * The trigger is the person's card. The panel has a header with the avatar, name and email; then the
- * app's links (account security, and the Back Office for administrators); then the theme and the
- * language as two small choices; and sign out last, in the error colour.
+ * The person's menu at the top end of the bar (ADR-101; it was at the foot of the column, Eyad,
+ * 2026-12-13: "the profile menu is weak", and then: wrong place, weak look). The trigger is the
+ * person's round avatar. The panel drops below it to the bar's end: a header with the avatar, name
+ * and email; the app's links (account security, and the Back Office for administrators); and sign
+ * out last, in the error colour.
  *
- * Expanded, it opens above the card at the column's width or wider. Collapsed, it opens beside
- * the column, so it is never clipped. It is a WAI-ARIA menu: the first entry takes focus on open;
- * the arrow keys, Home and End move between entries; Escape closes and returns to the trigger;
- * Tab closes. Nothing here fetches data.
+ * It is a WAI-ARIA menu: the first entry takes focus on open; the arrow keys, Home and End move
+ * between entries; Escape closes and returns to the trigger; Tab closes. Nothing here fetches data.
  */
 export function FrameAccountMenu({
   name,
   email,
-  meta,
-  collapsed,
   label,
   entries,
-  choices,
   signOut,
 }: {
   name: string;
   email: string;
-  /** Under the name on the card: the role, or the email when there is none. */
-  meta?: string;
-  collapsed: boolean;
-  /** The accessible name of the trigger. */
+  /** The accessible name of the trigger, and its tooltip. */
   label: string;
   entries: readonly AccountMenuEntry[];
-  choices: readonly AccountMenuChoice[];
   signOut: { label: string; icon: ReactNode; onSelect: () => void };
 }) {
   const [open, setOpen] = useState(false);
@@ -175,12 +158,12 @@ export function FrameAccountMenu({
       <button
         ref={trigger}
         type="button"
-        className="wk-frame-card wk-frame-card--quiet wk-account__trigger"
+        className="wk-utility wk-account__avatar"
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
-        title={collapsed ? name : undefined}
+        title={label}
         onClick={() => setOpen((o) => !o)}
         onKeyDown={(e) => {
           if (e.key === "ArrowUp" || e.key === "ArrowDown") {
@@ -190,14 +173,6 @@ export function FrameAccountMenu({
         }}
       >
         <Monogram name={name || email} shape="round" />
-        {collapsed ? null : (
-          <span className="wk-frame-card__text">
-            <span className="wk-frame-card__title">
-              <bdi dir="auto">{name || email}</bdi>
-            </span>
-            <span className="wk-frame-card__meta">{meta || email}</span>
-          </span>
-        )}
       </button>
       {open ? (
         <div
@@ -207,7 +182,6 @@ export function FrameAccountMenu({
           aria-label={label}
           tabIndex={-1}
           className="wk-account__panel wk-menu-enter"
-          data-side={collapsed ? "beside" : "above"}
           onKeyDown={onKey}
         >
           <div className="wk-account__head">
@@ -265,35 +239,6 @@ export function FrameAccountMenu({
               )}
             </div>
           ) : null}
-          {choices.length > 0 ? (
-            <div className="wk-account__section">
-              {choices.map((choice) => (
-                // biome-ignore lint/a11y/useSemanticElements: a radio group inside a menu, as WAI-ARIA defines it
-                <div key={choice.key} className="wk-account__choice" role="group" aria-label={choice.label}>
-                  <span className="wk-account__choice-label" aria-hidden="true">
-                    {choice.label}
-                  </span>
-                  <span className="wk-account__segments">
-                    {choice.options.map((option) => (
-                      <button
-                        key={option.value}
-                        type="button"
-                        role="menuitemradio"
-                        tabIndex={-1}
-                        aria-checked={choice.value === option.value}
-                        title={option.title}
-                        lang={option.lang}
-                        className="wk-account__segment"
-                        onClick={() => choice.onChange(option.value)}
-                      >
-                        {option.label}
-                      </button>
-                    ))}
-                  </span>
-                </div>
-              ))}
-            </div>
-          ) : null}
           <div className="wk-account__section">
             <button
               type="button"
@@ -319,5 +264,5 @@ export function FrameAccountMenu({
 
 function items(panel: HTMLElement | null): HTMLElement[] {
   if (!panel) return [];
-  return Array.from(panel.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemradio"]'));
+  return Array.from(panel.querySelectorAll<HTMLElement>('[role="menuitem"]'));
 }
