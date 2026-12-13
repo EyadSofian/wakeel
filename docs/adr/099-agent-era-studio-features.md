@@ -1,6 +1,6 @@
 # ADR-099: Studio screens for the agent-era backend features
 
-**Status:** accepted (2026-12-13). Eyad wrote "اكمل واعمل ديبلوي". Hiding evals, replay and span traces until they are ported is accepted with it.
+**Status:** accepted (2026-12-13). Eyad wrote "Approve, merge them".
 **Owner input:** Eyad, 2026-12-13: the Studio shows too few of the product's features; every working backend feature should have a screen.
 **Changes:** the rail rows of ADR-089, and the agent behaviour of three ADR-079-era API groups (versions, config vars, export/import). No migration. No new permission.
 
