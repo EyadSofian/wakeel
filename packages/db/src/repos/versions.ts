@@ -55,11 +55,6 @@ const toSummary = (row: typeof botVersions.$inferSelect, createdByName: string |
   createdAt: row.createdAt,
 });
 
-const toVersion = (row: typeof botVersions.$inferSelect, createdByName: string | null): Version => ({
-  ...toSummary(row, createdByName),
-  definition: BotDefinition.parse(row.definition),
-});
-
 /** JSON with object keys sorted at every level, so equal values always serialise the same. */
 export function canonicalJson(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
@@ -168,13 +163,26 @@ export async function listVersions(
 }
 
 export async function getVersion(tx: Tx, botId: string, versionId: string): Promise<Version> {
+  const { document, ...summary } = await getStoredVersion(tx, botId, versionId);
+  return { ...summary, definition: BotDefinition.parse(document) };
+}
+
+/**
+ * A version with its stored document as is (ADR-099 §1): an agent's spec or a workflow
+ * definition. Callers that know the bot's kind parse it; `getVersion` is the workflow reading.
+ */
+export async function getStoredVersion(
+  tx: Tx,
+  botId: string,
+  versionId: string,
+): Promise<VersionSummary & { document: unknown }> {
   const [row] = await tx
     .select({ v: botVersions, name: users.name })
     .from(botVersions)
     .leftJoin(users, eq(users.id, botVersions.createdBy))
     .where(and(eq(botVersions.botId, botId), eq(botVersions.id, versionId)));
   if (!row) throw new AppError("not_found");
-  return toVersion(row.v, row.name);
+  return { ...toSummary(row.v, row.name), document: row.v.definition };
 }
 
 /** A version's definition by id alone, for the turn worker (the conversation names the version). */

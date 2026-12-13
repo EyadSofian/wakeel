@@ -1,0 +1,113 @@
+import { mkdirSync } from "node:fs";
+import { expect, type Page, test } from "@playwright/test";
+import { BOT, mockAgents, SHOT_TIME, SHOTS_DIR, SIZES, WS } from "./agents-fixtures";
+import { type FeatureState, mockVersions } from "./features-fixtures";
+import { THEMES } from "./screens";
+
+/**
+ * The screens of p32-4 (ADR-099) for the screenshot review (design system §8): every backend
+ * feature that had no Studio screen. Light and dark at both desktop sizes, with empty, loading and
+ * error where the screen loads data, and `rtl` (the Arabic interface over Arabic data).
+ *
+ * The agent itself always loads (`mockAgents` default); the state applies to the feature's own data.
+ */
+
+type ShotState = FeatureState | "rtl";
+
+interface Shot {
+  screen: string;
+  route: string;
+  states: ShotState[];
+  mock: (page: Page, state: FeatureState) => Promise<void>;
+  prepare?: (page: Page, state: ShotState) => Promise<void>;
+}
+
+const openVersion = (label: RegExp) => async (page: Page, state: ShotState) => {
+  if (state === "default" || state === "rtl") {
+    await page.getByRole("button", { name: label }).click();
+    const panel = page.getByRole("complementary", { name: /^(Version|الإصدار)$/ });
+    await expect(panel.getByRole("listitem").first()).toBeVisible();
+  }
+};
+
+const SHOTS: Shot[] = [
+  {
+    // The history with the live version open: what it changed against version 2.
+    screen: "agent-versions",
+    route: `/w/${WS}/b/${BOT}/versions`,
+    states: ["default", "empty", "loading", "error", "rtl"],
+    mock: mockVersions,
+    prepare: async (page, state) => {
+      await openVersion(/عروض رمضان/)(page, state);
+      if (state === "error")
+        await expect(page.getByText("Something went wrong on our side")).toBeVisible({ timeout: 10_000 });
+    },
+  },
+  {
+    // Keyboard: a version row's button holds the focus ring.
+    screen: "agent-versions-focus",
+    route: `/w/${WS}/b/${BOT}/versions`,
+    states: ["default"],
+    mock: mockVersions,
+    prepare: async (page) => {
+      await page.getByRole("button", { name: /Shorter replies/ }).focus();
+      await page.keyboard.press("Shift+Tab");
+      await page.keyboard.press("Tab");
+    },
+  },
+  {
+    // Roll back asks first and says what moves and what stays.
+    screen: "agent-versions-rollback",
+    route: `/w/${WS}/b/${BOT}/versions`,
+    states: ["default", "rtl"],
+    mock: mockVersions,
+    prepare: async (page) => {
+      await openVersion(/Shorter replies/)(page, "default");
+      await page.getByRole("button", { name: /Roll back to this version|الرجوع إلى هذا الإصدار/ }).click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+    },
+  },
+  {
+    // After a restore: the panel says the draft has it and links to Build.
+    screen: "agent-versions-restored",
+    route: `/w/${WS}/b/${BOT}/versions`,
+    states: ["default"],
+    mock: mockVersions,
+    prepare: async (page) => {
+      await openVersion(/Shorter replies/)(page, "default");
+      await page.getByRole("button", { name: "Restore into draft" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Restore" }).click();
+      await expect(page.getByText("Version 2 is in your draft.", { exact: false })).toBeVisible();
+    },
+  },
+];
+
+const only = process.env["REVIEW_SCREEN"];
+
+for (const shot of SHOTS.filter((s) => !only || s.screen.startsWith(only))) {
+  for (const theme of THEMES) {
+    for (const [width, height] of SIZES) {
+      for (const state of shot.states) {
+        const name = `${state}-${theme}-${width}`;
+        test(`${shot.screen} ${name}`, async ({ page }) => {
+          await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+          await page.addInitScript((t) => localStorage.setItem("wakeel-studio-theme", t), theme);
+          if (state === "rtl") await page.addInitScript(() => localStorage.setItem("wakeel-studio-locale", "ar"));
+          await page.setViewportSize({ width, height });
+          await mockAgents(page, "default");
+          await shot.mock(page, state === "rtl" ? "default" : state);
+          await page.clock.setFixedTime(SHOT_TIME);
+          await page.goto(shot.route);
+          if (state !== "loading") await page.waitForLoadState("networkidle");
+          // Loading never settles the network; wait for the frame and the agent's name instead.
+          else await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Oasis Store");
+          await page.evaluate(() => document.fonts.ready);
+          await shot.prepare?.(page, state);
+          mkdirSync(`${SHOTS_DIR}/${shot.screen}`, { recursive: true });
+          await page.screenshot({ path: `${SHOTS_DIR}/${shot.screen}/${name}.png` });
+          await expect(page).toHaveScreenshot(`${shot.screen}/${name}.png`);
+        });
+      }
+    }
+  }
+}
