@@ -37,7 +37,7 @@ async function setUp(owner: Browser) {
 }
 
 describe("Studio routes answer a malformed path id as not found", () => {
-  test("connections, keys, deliveries, workflows and model keys", async () => {
+  test("connections, keys, deliveries, workflows, model keys, evals and knowledge", async () => {
     const owner = await signUp(stack.app);
     const { ws, bot, connections, conn } = await setUp(owner);
     const cases: [string, "GET" | "POST" | "PUT" | "DELETE", unknown?][] = [
@@ -52,6 +52,9 @@ describe("Studio routes answer a malformed path id as not found", () => {
       [`/v1/workspaces/${ws}/bots/${bot}/workflows/not%20a%20doc`, "DELETE"],
       [`/v1/workspaces/${ws}/model-keys/not-a-provider`, "PUT", { apiKey: "sk-test-not-used-000000000000" }],
       [`/v1/workspaces/${ws}/model-keys/not-a-provider`, "DELETE"],
+      [`/v1/workspaces/${ws}/bots/${bot}/evals/runs/not-a-run`, "GET"],
+      [`/v1/workspaces/${ws}/bots/not-a-bot/evals/suites`, "GET"],
+      [`/v1/workspaces/${ws}/bots/${bot}/knowledge-bases/not-a-kb/documents`, "GET"],
     ];
     for (const [url, method, body] of cases) {
       const res = method === "GET" ? await owner.get(url) : await owner.send(method, url, body);

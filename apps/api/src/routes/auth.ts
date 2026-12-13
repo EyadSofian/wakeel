@@ -17,10 +17,10 @@ import type { StudioDeps } from "../studio";
 
 export type AuthRoutesOptions = Pick<StudioDeps, "auth" | "studioOrigin" | "apiPublicUrl">;
 
-/** Fastify's header bag to the Headers a Request wants. */
 /** `:provider`: only a provider this build offers names a route (ADR-015). */
 const ProviderParams = z.object({ provider: z.enum(SOCIAL_PROVIDERS) });
 
+/** Fastify's header bag to the Headers a Request wants. */
 const toHeaders = (raw: Record<string, string | string[] | undefined>): Headers => {
   const headers = new Headers();
   for (const [name, value] of Object.entries(raw)) {

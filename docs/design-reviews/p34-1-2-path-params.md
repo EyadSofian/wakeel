@@ -8,7 +8,7 @@ No screen changes. This PR changes how the api reads path parameters, and what t
   - The 20 `request.params as …` casts are gone:
     - Studio routes read ids through `pathParams(schema, request)`. An id that does not parse is `not_found`, the same answer as a well-formed id that does not exist.
     - Bridge and emulator caller ids use the new `bridgePathParam(request, name, schema)`, which keeps their published `validation_failed` answer.
-  - The 25 `Schema.parse(request.params)` calls and the 4 hand-written `safeParse` + `not_found` blocks now use `pathParams` too. The only remaining `.parse(request.params)` is `config-vars`' `:env/:key`. Those are names the builder chooses, so a bad one stays a 400 field error, as `config-vars.test.ts` documents. The bot id in the same path is `not_found`.
+  - The 35 `Schema.parse(request.params)` / `parse(req.params)` calls and the 5 hand-written `safeParse` + `not_found` blocks now use `pathParams` too. The 11 in `evals.ts` and `knowledge.ts` were found in a second pass; the hygiene test now also fails on a hand-parsed `params`. The only remaining `.parse(request.params)` is `config-vars`' `:env/:key`. Those are names the builder chooses, so a bad one stays a 400 field error, as `config-vars.test.ts` documents. The bot id in the same path is `not_found`.
   - The schemas got stricter. `BotId`, `WorkflowId`, `ConnectionId`, `ApiKeyId`, `AgencyId`, `AgencyMemberId`, `WorkspaceId` and `TurnId` replace `z.string()` and `z.string().max(40)`. The OAuth `:provider` is `z.enum(SOCIAL_PROVIDERS)`, and the model-key `:provider` is `ModelProvider`.
   - `replay()` takes a parsed event id. Both callers, the Bridge and the Studio, parse it with the shared `ReplayParams`.
   - The router (`routerOptions.maxParamLength = 256`, `frameworkErrors`):
@@ -21,7 +21,7 @@ No screen changes. This PR changes how the api reads path parameters, and what t
   - `EventIdParam` and `replay`'s second parse;
   - four copies of `safeParse` → `throw not_found`;
   - `isSocialProvider` checks in the two OAuth routes, now covered by the schema.
-- Shared code/components improved: one helper per answer (`pathParams`, `bridgePathParam`). `route-hygiene.test.ts` fails the build if any source file casts `.params as` again.
+- Shared code/components improved: one helper per answer (`pathParams`, `bridgePathParam`). `route-hygiene.test.ts` fails the build if any source file casts `.params as` or parses `params` by hand again (one documented exception).
 - Functional fixes:
   - Bridge and emulator conversations and users with 101–255-character external ids work. A new test sends a 255-character id.
   - Every router refusal is a problem document carrying `X-Request-Id`.
@@ -29,6 +29,7 @@ No screen changes. This PR changes how the api reads path parameters, and what t
   - agent (`:botId`, `:turnId`);
   - draft docs;
   - agencies;
+  - evals and knowledge bases;
   - model keys (`:provider`);
   - emulator `:botId` and replay paths.
   
@@ -46,7 +47,7 @@ No screen changes. This PR changes how the api reads path parameters, and what t
 | Best Practices | 9 | Tests first: `path-params.test.ts` failed 4 of 5 on the old code, with 414 non-problem bodies and wrong codes. zod at every path boundary. |
 | Performance | 9 | No added queries and one removed. Parsing is constant-time on ≤ 256 characters. |
 | Security | 9 | No raw id reaches SQL. The path is no longer reflected in errors. The static guard stops casts from returning. |
-| DRY | 9 | Two helpers replace 20 casts, 25 inline parses and 4 hand-written not-found blocks. `ReplayParams` is shared by the Bridge and the Studio. |
+| DRY | 9 | Two helpers replace 20 casts, 35 inline parses and 5 hand-written not-found blocks. `ReplayParams` is shared by the Bridge and the Studio. |
 | Clean Code | 9 | `paramsWith`, `IdParam`, `EventIdParam` and the double parse are removed. The one intentional `parse(request.params)` has a comment saying why. |
 | Shareable / Shared | 9 | `pathParams` and `bridgePathParam` live in `params.ts` with the shared param schemas, and the hygiene test is the place for the next rule (PR 3). |
 

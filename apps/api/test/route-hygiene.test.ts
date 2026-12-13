@@ -17,14 +17,24 @@ function sources(dir: string): { file: string; text: string }[] {
 }
 
 describe("path parameters", () => {
+  /** Lines matching `pattern`, as `file:line`, in every source file but the helpers themselves. */
+  const lines = (pattern: RegExp) =>
+    sources(SRC)
+      .filter(({ file }) => file !== "params.ts")
+      .flatMap(({ file, text }) =>
+        text
+          .split("\n")
+          .map((line, i) => ({ line, at: `${file}:${i + 1}` }))
+          .filter(({ line }) => pattern.test(line))
+          .map(({ at }) => at),
+      );
+
   test("are never cast: every route reads them through pathParams or bridgePathParam", () => {
-    const offenders = sources(SRC).flatMap(({ file, text }) =>
-      text
-        .split("\n")
-        .map((line, i) => ({ line, at: `${file}:${i + 1}` }))
-        .filter(({ line }) => /\.params\s+as\b/.test(line))
-        .map(({ at }) => at),
-    );
-    expect(offenders).toEqual([]);
+    expect(lines(/\.params\s+as\b/)).toEqual([]);
+  });
+
+  test("are not parsed by hand, so a bad id gets the one documented answer", () => {
+    // config-vars' `:env/:key` are names the builder types: a bad one is a field error, on purpose.
+    expect(lines(/(?:\bparse|\bsafeParse)\((?:request|req|r)\.params\)/)).toEqual(["routes/config-vars.ts:68"]);
   });
 });

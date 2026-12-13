@@ -46,6 +46,7 @@ import { type LlmClient, registry } from "@wakeel/llm";
 import { turnKnowledge } from "@wakeel/retrieval/service";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
+import { pathParams } from "../params";
 import { requireMember, type StudioDeps } from "../studio";
 
 export interface KnowledgeDeps {
@@ -64,11 +65,7 @@ const queryPage = z.object({
   cursor: z.string().optional(),
 });
 const revision = (data: unknown) => `"${createHash("sha256").update(JSON.stringify(data)).digest("base64url")}"`;
-const parseParams = (r: FastifyRequest) => {
-  const result = params.safeParse(r.params);
-  if (!result.success) throw new AppError("not_found");
-  return result.data;
-};
+const parseParams = (r: FastifyRequest) => pathParams(params, r);
 const required = (id: string | undefined) => {
   if (!id) throw new AppError("not_found");
   return id;
