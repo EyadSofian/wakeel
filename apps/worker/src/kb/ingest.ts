@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { KB_LIMITS } from "@wakeel/config";
-import { AppError, KbSourceConfig } from "@wakeel/contracts";
+import { AppError, KbSourceConfig, PageMeta } from "@wakeel/contracts";
 import {
   countChunks,
   type Database,
@@ -201,6 +201,8 @@ export async function runStage(deps: IngestDeps, job: IngestJob): Promise<"done"
               pages: parsed.pages.length,
               via: parsed.via,
               error: null,
+              // ADR-093 §1: replaced on every parse, so a page that lost its picture loses its card.
+              page: parsed.page ? PageMeta.parse(parsed.page) : null,
             },
           });
           await finishStage(tx, documentId, "parse", h);

@@ -7,6 +7,7 @@ export {
   parseWithParser,
 } from "./client";
 export { parseHtml } from "./html";
+export { extractPageMeta } from "./page-meta";
 export { LOW_SCORE, scoreQuality } from "./quality";
 export { parseCsv, parseText } from "./text";
 export * from "./types";

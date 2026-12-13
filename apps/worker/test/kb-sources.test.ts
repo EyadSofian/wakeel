@@ -195,6 +195,46 @@ describe("crawl source against a local site", () => {
     expect(h.outcomes.filter((o) => o.endsWith("index:done"))).toHaveLength(1);
   });
 
+  test("the parse stage stores what each page says about itself (ADR-093 §1)", async () => {
+    resetSite();
+    pages.set("/returns", {
+      type: "text/html; charset=utf-8",
+      body: `<!doctype html><html lang="ar"><head><title>سياسة الاسترجاع | متجر الشاي</title>
+        <meta property="og:site_name" content="متجر الشاي">
+        <meta property="og:image" content="https://cdn.tea.example/returns.jpg">
+        <meta name="description" content="الاسترجاع خلال ١٤ يوما من الاستلام.">
+        <script type="application/ld+json">{"@type":"Product","name":"شاي أخضر","offers":{"price":"120","priceCurrency":"EGP"}}</script>
+        </head><body><main><article><h1>سياسة الاسترجاع</h1><p>يمكن الاسترجاع خلال ١٤ يوما.</p></article></main></body></html>`,
+    });
+    const t = await tenant();
+    const h = harness();
+    const source = await db.withWorkspace(t.ws, (tx) =>
+      createSource(tx, { kbId: t.kb.id, kind: "crawl", config: { url: `${origin}/`, maxDepth: 1, maxPages: 10 } }),
+    );
+    await syncSource(h.sync, t.ws, source.id);
+    await h.drain();
+    const docs = await db.withWorkspace(t.ws, (tx) => listDocuments(tx, { sourceId: source.id }));
+    const returns = docs.find((d) => d.uri.endsWith("/returns"));
+    expect((returns?.meta as { page?: unknown } | undefined)?.page).toEqual({
+      url: `${origin}/returns`,
+      // No og:title: the JSON-LD product's name comes before the <title> tag.
+      title: "شاي أخضر",
+      description: "الاسترجاع خلال ١٤ يوما من الاستلام.",
+      image: "https://cdn.tea.example/returns.jpg",
+      kind: "product",
+      price: { amount: "120", currency: "EGP" },
+      siteName: "متجر الشاي",
+    });
+    // The home page has no picture: it is stored, but it is not a page that can show as a card.
+    const home = docs.find((d) => new URL(d.uri).pathname === "/");
+    expect((home?.meta as { page?: unknown } | undefined)?.page).toEqual({
+      url: `${origin}/`,
+      title: "الرئيسية",
+      kind: "page",
+      siteName: "127.0.0.1",
+    });
+  });
+
   test("each page is stored and queued for reading while the crawl is still walking the site", async () => {
     resetSite();
     const t = await tenant();
