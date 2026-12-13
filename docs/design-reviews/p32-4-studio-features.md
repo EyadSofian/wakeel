@@ -10,7 +10,7 @@ Status:
 - **shown**: a screen exists today.
 - **build**: works for agents and gets a screen in this task.
 - **fix + build**: the API breaks for agents; a small backend fix (tests first), then a screen.
-- **hidden**: workflow-runtime only. No screen until it is ported (ADR-098 §4), because a screen over a broken path would be a fake state.
+- **hidden**: workflow-runtime only. No screen until it is ported (ADR-099 §4), because a screen over a broken path would be a fake state.
 
 | Feature | API | Works for agents? | Screen | Status | PR |
 |---|---|---|---|---|---|
@@ -67,4 +67,4 @@ Why this shape:
 - **Audit log is a Settings tab**, because only owners and admins have `audit.read`. The tab is hidden for everyone else.
 - With an agent open, the rail has 9 rows plus 2 headings: fewer than the ADR-089 reference's 11.
 
-The rail rows are an ADR-089 decision, so this change is written up as **ADR-098 (proposed)**.
+The rail rows are an ADR-089 decision, so this change is written up as **ADR-099 (proposed)**.
