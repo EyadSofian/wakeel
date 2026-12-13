@@ -1,22 +1,9 @@
-import {
-  Badge,
-  EmptyState,
-  PANES,
-  paneStyle,
-  ResizeHandle,
-  SEGMENT_ITEM,
-  Skeleton,
-  Table,
-  Td,
-  THead,
-  Th,
-  Tr,
-} from "@wakeel/ui";
+import { Badge, EmptyState, SEGMENT_ITEM, Skeleton, Table, Td, THead, Th, Tr } from "@wakeel/ui";
 import { useState } from "react";
 import { AppShell } from "../shell/AppShell";
 import { Page, PageHeader } from "../shell/PageHeader";
 import { ProblemBanner } from "../shell/ProblemBanner";
-import { usePane } from "../shell/use-pane";
+import { SidePanel } from "../shell/SidePanel";
 import { AgentActions } from "./AgentLayout";
 import { type AgentRun, useAgentRun, useAgentRuns } from "./api";
 import { useAgentCrumbs } from "./Breadcrumb";
@@ -179,62 +166,40 @@ function RunPanel({
   onClose: () => void;
 }) {
   const run = useAgentRun(workspaceId, botId, turnId);
-  const pane = usePane("runs.run", PANES.run);
   return (
-    <aside
-      id="runs-run"
-      aria-label="Run"
-      className="wk-pane-end flex flex-col border-s border-hairline bg-surface"
-      style={paneStyle(pane.size, pane.spec)}
+    <SidePanel
+      pane="runs-run"
+      label="Run"
+      title="Run"
+      closeLabel="Close"
+      resizeLabel="Resize the run"
+      onClose={onClose}
     >
-      <ResizeHandle
-        edge="inline-start"
-        size={pane.size}
-        spec={pane.spec}
-        label="Resize the run"
-        controls="runs-run"
-        onResize={pane.resize}
-        onCommit={pane.commit}
-      />
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-        <div className="flex items-center justify-between gap-4 border-b border-hairline px-6 py-4">
-          <h2 className="text-body font-semibold text-primary">Run</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-sm px-3 py-2 text-small text-secondary hover:bg-subtle hover:text-primary"
-          >
-            Close
-          </button>
-        </div>
-        <div className="flex flex-col gap-6 px-6 py-5">
-          {run.error ? <ProblemBanner error={run.error} /> : null}
-          {run.isPending ? (
-            <Skeleton className="h-4 w-full" />
-          ) : run.data ? (
-            <>
-              <RunSummary events={run.data.events} />
-              <Timeline events={run.data.events} />
-              <section className="flex flex-col gap-3">
-                <h3 className="text-body font-semibold text-primary">Conversation</h3>
-                <ol className="flex flex-col gap-3">
-                  {run.data.messages.map((m) => (
-                    <li
-                      key={m.id}
-                      dir="auto"
-                      className={`max-w-full whitespace-pre-wrap rounded-md px-4 py-3 text-body ${m.direction === "in" ? "self-end bg-accent-subtle text-primary" : "self-start bg-subtle text-primary"} ${m.turnId === turnId ? "" : "opacity-60"}`}
-                    >
-                      {typeof m.payload["text"] === "string"
-                        ? m.payload["text"]
-                        : `[${String(m.payload["type"] ?? "message")}]`}
-                    </li>
-                  ))}
-                </ol>
-              </section>
-            </>
-          ) : null}
-        </div>
-      </div>
-    </aside>
+      {run.error ? <ProblemBanner error={run.error} /> : null}
+      {run.isPending ? (
+        <Skeleton className="h-4 w-full" />
+      ) : run.data ? (
+        <>
+          <RunSummary events={run.data.events} />
+          <Timeline events={run.data.events} />
+          <section className="flex flex-col gap-3">
+            <h3 className="text-body font-semibold text-primary">Conversation</h3>
+            <ol className="flex flex-col gap-3">
+              {run.data.messages.map((m) => (
+                <li
+                  key={m.id}
+                  dir="auto"
+                  className={`max-w-full whitespace-pre-wrap rounded-md px-4 py-3 text-body ${m.direction === "in" ? "self-end bg-accent-subtle text-primary" : "self-start bg-subtle text-primary"} ${m.turnId === turnId ? "" : "opacity-60"}`}
+                >
+                  {typeof m.payload["text"] === "string"
+                    ? m.payload["text"]
+                    : `[${String(m.payload["type"] ?? "message")}]`}
+                </li>
+              ))}
+            </ol>
+          </section>
+        </>
+      ) : null}
+    </SidePanel>
   );
 }

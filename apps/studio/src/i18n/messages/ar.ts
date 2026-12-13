@@ -6,6 +6,7 @@
  * copy only: the brand lockup stays bilingual by design.
  */
 import type { MessageKey } from "./en";
+import { versionsAr } from "./versions";
 
 export const ar: Record<MessageKey, string> = {
   "brand.name": "Wakeelk",
@@ -209,4 +210,5 @@ export const ar: Record<MessageKey, string> = {
   "account.signOut": "تسجيل الخروج",
   "rail.expand": "توسيع الشريط الجانبي",
   "rail.collapse": "طي الشريط الجانبي",
+  ...versionsAr,
 };
