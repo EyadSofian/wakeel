@@ -14,7 +14,9 @@ A fifth, unrelated source: the connection screen's curl sample prints `window.lo
 ## What changed
 
 - **One fit.** `AgentGraph` takes `fitsItself` (default true, so the test page is unchanged). Build passes `false` and owns the fit.
-- **Measured sizes.** `useCardsMeasured()` reads the measured sizes ReactFlow keeps in its store, and Build fits once they are all there, then on the existing triggers (panels, rows, parts, resize).
+- **Measured sizes.** `useCardSizes()` reads the measured sizes ReactFlow keeps in its store.
+  - Build fits once every card is measured, then on the existing triggers (panels, rows, parts, resize).
+  - It fits again, keeping a view the person moved, when a card is measured again, for example when its font arrives and changes its height.
 - **Whole pixels.** The fit rounds the viewport offsets to whole pixels.
 - **Settled shots.** `tests/settle.ts` `readyForShot` runs before every Studio shot:
   - `settleCanvas` waits until each canvas (box, viewport transform, every card's position and size) has held still for ten animation frames. A page without a canvas returns at once.
@@ -22,7 +24,13 @@ A fifth, unrelated source: the connection screen's curl sample prints `window.lo
 
 ## Evidence
 
-RUNS
+| Run | Result |
+|---|---|
+| Before this PR (p33-3-3, two full runs, no changes in between) | 12 and 13 failures, a different set each time: agent-build at 1440 and the layout canvases, each a whole-canvas shift of one pixel |
+| First fix (one fit, whole pixels, settle), two full runs | 12 and 13 failures. The measured offset was 0 px across and 1 px down: the fit used card heights measured before the font loaded |
+| Final (refit when a card is measured again), baselines re-shot once, then two full runs with no changes | **835 passed** and **835 passed** |
+
+A shot of the canvas now depends only on the agent and the box, not on timing or the preview port.
 
 ## Checklist (design system §8)
 
