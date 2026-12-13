@@ -1,8 +1,9 @@
 import { Link } from "@tanstack/react-router";
+import type { PlatformWorkspace } from "@wakeel/contracts/browser";
 import { Button, HeaderSearch, Table, Td, THead, Th, Tr } from "@wakeel/ui";
 import { Search } from "lucide-react";
 import { useState } from "react";
-import { type PlatformWorkspace, useWorkspaces } from "../api/queries";
+import { useWorkspaces } from "../api/queries";
 import { type MessageKey, useLocale, useT } from "../i18n";
 import { Empty, ErrorState, Loading, ScreenHeader } from "../shell/States";
 
@@ -40,7 +41,7 @@ export function Workspaces() {
     const key = TRIAL_STATUS_KEY[w.trialStatus];
     const label = key === undefined ? w.trialStatus : t(key);
     if (w.trialEndsAt === null) return label;
-    return `${label} · ${formatDate(new Date(w.trialEndsAt), { dateStyle: "medium", timeStyle: "short" })}`;
+    return `${label} · ${formatDate(w.trialEndsAt, { dateStyle: "medium", timeStyle: "short" })}`;
   };
 
   return (
@@ -90,7 +91,7 @@ export function Workspaces() {
                   <Td dir="auto">{w.plan}</Td>
                   <Td className="tabular-nums">{w.memberCount}</Td>
                   <Td dir="auto">{trialCell(w)}</Td>
-                  <Td className="tabular-nums">{formatDate(new Date(w.createdAt), { dateStyle: "medium" })}</Td>
+                  <Td className="tabular-nums">{formatDate(w.createdAt, { dateStyle: "medium" })}</Td>
                   <Td>
                     <Link to="/workspaces/$workspaceId" params={{ workspaceId: w.id }} className="text-accent-text">
                       {t("workspaces.open")}

@@ -100,8 +100,8 @@ export function Admins() {
                   </Td>
                   <Td className="tabular-nums">
                     {a.revokedAt !== null
-                      ? `${t("subs.revoked")} ${formatDate(new Date(a.revokedAt), { dateStyle: "medium" })}`
-                      : formatDate(new Date(a.grantedAt), { dateStyle: "medium" })}
+                      ? `${t("subs.revoked")} ${formatDate(a.revokedAt, { dateStyle: "medium" })}`
+                      : formatDate(a.grantedAt, { dateStyle: "medium" })}
                   </Td>
                   <Td dir="auto">{a.note}</Td>
                   <Td>
