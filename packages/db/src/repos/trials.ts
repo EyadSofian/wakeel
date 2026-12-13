@@ -16,6 +16,7 @@ import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { Tx } from "../client";
 import { entitlementGrants, trialGrants, trials } from "../schema/back-office";
 import { workspaces } from "../schema/platform";
+import { publishedVersion } from "./plans";
 import { currentWorkspace } from "./scope";
 
 /**
@@ -33,6 +34,7 @@ const toRecord = (row: typeof trials.$inferSelect): TrialRecord => ({
   id: row.id,
   workspaceId: row.workspaceId,
   planKey: row.planKey,
+  ...(row.planVersion === null ? {} : { planVersion: row.planVersion }),
   status: row.status as TrialStatus,
   startedAt: row.startedAt,
   endsAt: row.endsAt,
@@ -134,6 +136,8 @@ export async function activateTrial(tx: Tx, input: ActivateTrialInput): Promise<
 
   const seconds = input.seconds ?? DEFAULT_TRIAL_SECONDS;
   const ends = trialEndsAt(now, seconds);
+  // ADR-098 §1: the trial keeps the version on sale when it started, like any other customer.
+  const planVersion = await publishedVersion(tx, input.planKey);
 
   const [row] = await tx
     .insert(trials)
@@ -141,6 +145,7 @@ export async function activateTrial(tx: Tx, input: ActivateTrialInput): Promise<
       id: newId("trl"),
       workspaceId: currentWorkspace,
       planKey: input.planKey,
+      planVersion: planVersion ?? null,
       status: "active",
       startedAt: now,
       endsAt: ends,
@@ -272,6 +277,7 @@ export async function loadEntitlement(tx: Tx, now: Date): Promise<Entitlement> {
   const grants = await tx
     .select({
       planKey: entitlementGrants.planKey,
+      planVersion: entitlementGrants.planVersion,
       grantedAt: entitlementGrants.grantedAt,
       expiresAt: entitlementGrants.expiresAt,
       revokedAt: entitlementGrants.revokedAt,
@@ -284,6 +290,7 @@ export async function loadEntitlement(tx: Tx, now: Date): Promise<Entitlement> {
     trial,
     grants: grants.map((g) => ({
       planKey: g.planKey,
+      planVersion: g.planVersion,
       grantedAt: g.grantedAt,
       expiresAt: g.expiresAt ?? undefined,
       revokedAt: g.revokedAt ?? undefined,
