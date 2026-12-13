@@ -1,3 +1,4 @@
+import type { PageMeta } from "@wakeel/contracts";
 import { z } from "zod";
 
 /** The parser service's answer (`apps/parser`, ADR-040). Pages carry an image only when low on text. */
@@ -52,4 +53,6 @@ export interface ParsedDocument {
   pages: { number: number; chars: number; ocr: boolean }[];
   via: "docling" | "readability" | "text";
   quality: ParseQuality;
+  /** ADR-093 §1: a web page's own description of itself (title, picture, price, date), when it has one. */
+  page?: PageMeta;
 }

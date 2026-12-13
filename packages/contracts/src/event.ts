@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { BotId, ConnectionId, ConversationId, EndUserId, EventId, IsoDateTime, Json, Locale, TurnId } from "./common";
-import { BotMessagePayload, ImageMessage, Message, UserMessagePayload } from "./message";
+import { BotMessagePayload, CardBody, ImageMessage, MAX_PAGE_CARDS, Message, UserMessagePayload } from "./message";
 
 export const API_VERSION = "2026-11-01" as const;
 
@@ -129,7 +129,8 @@ export type TypingActivity = NonNullable<z.infer<typeof TypingEvent>["data"]["ac
  * a webhook, always `ephemeral`. `text` is the whole message so far, so a client only replaces; the
  * `message.created` that follows is the validated final text. When `image` is set the message is a
  * picture whose line the model has finished (ADR-070): `text` is its caption so far, and a client
- * can start loading the picture before the reply ends.
+ * can start loading the picture before the reply ends. `cards` are page cards for this message
+ * (ADR-093), sent whole as soon as each is chosen.
  */
 export const MessageDeltaEvent = z.object({
   ...envelope,
@@ -141,6 +142,11 @@ export const MessageDeltaEvent = z.object({
     index: z.number().int().nonnegative(),
     text: z.string().max(16_000),
     image: ImageMessage.pick({ url: true, alt: true }).optional(),
+    /**
+     * ADR-093 §3: the finished page cards that go under this message, all of them so far. Shown in
+     * a slot below the text; the `card` or `carousel` message stored after the text replaces them.
+     */
+    cards: z.array(CardBody).min(1).max(MAX_PAGE_CARDS).optional(),
   }),
 });
 

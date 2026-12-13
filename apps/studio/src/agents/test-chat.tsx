@@ -4,6 +4,7 @@ import {
   Button,
   emptyTranscript,
   HandoffBanner,
+  isPageCardsEntry,
   MessageBubble,
   partialPayload,
   renderKey,
@@ -203,7 +204,7 @@ export function useTestChat(workspaceId: string, botId: string) {
               disabled={!entry.live}
             />
           ) : (
-            <BotLine look={look}>
+            <BotLine look={look} continued={isPageCardsEntry(entry)}>
               <MessageBubble
                 direction="out"
                 payload={entry.payload}
@@ -214,7 +215,7 @@ export function useTestChat(workspaceId: string, botId: string) {
             </BotLine>
           )
         ) : entry.kind === "partial" ? (
-          <BotLine look={look} answering>
+          <BotLine look={look} answering continued={isPageCardsEntry(entry)}>
             <MessageBubble
               direction="out"
               payload={partialPayload(entry)}
@@ -322,18 +323,25 @@ export function ApprovalCard({
 export function BotLine({
   look,
   answering = false,
+  continued = false,
   children,
 }: {
   look: ReturnType<typeof agentLook>;
   answering?: boolean;
+  /** Part of the message above (its page cards, ADR-093): aligned with it, without a second avatar. */
+  continued?: boolean;
   children: ReactNode;
 }) {
   const Glyph = look.icon;
   return (
     <div className="flex w-full items-start gap-4">
-      <span className={`wk-chat-avatar ${look.tile} ${answering ? "wk-processing wk-glow" : ""}`} aria-hidden="true">
-        <Glyph className="size-icon" weight="duotone" />
-      </span>
+      {continued ? (
+        <span className={`wk-chat-avatar ${look.tile} invisible`} aria-hidden="true" />
+      ) : (
+        <span className={`wk-chat-avatar ${look.tile} ${answering ? "wk-processing wk-glow" : ""}`} aria-hidden="true">
+          <Glyph className="size-icon" weight="duotone" />
+        </span>
+      )}
       <div className="min-w-0 flex-1">{children}</div>
     </div>
   );

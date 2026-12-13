@@ -20,8 +20,8 @@ export async function resolveSearchBases(tx: Tx, botId: string, kbIds: readonly 
   }));
 }
 
-// The passage names the document version that answered (ADR-087 §5).
-const COLUMNS = sql`c.id as "chunkId", c.document_id as "documentId", c.kb_id as "kbId", d.source_id as "sourceId", d.lang as language, d.title, d.uri, c.heading_path as "headingPath", c.text, case when d.current_version is null then c.meta else c.meta || jsonb_build_object('version', d.current_version) end as meta, c.ordinal`;
+// The passage names the document version that answered (ADR-087 §5) and carries its page (ADR-093 §2).
+const COLUMNS = sql`c.id as "chunkId", c.document_id as "documentId", c.kb_id as "kbId", d.source_id as "sourceId", d.lang as language, d.title, d.uri, c.heading_path as "headingPath", c.text, case when d.current_version is null then c.meta else c.meta || jsonb_build_object('version', d.current_version) end as meta, c.ordinal, d.meta -> 'page' as page`;
 
 /**
  * ADR-087 §4: a document with access groups is visible only to a caller holding one of them. The

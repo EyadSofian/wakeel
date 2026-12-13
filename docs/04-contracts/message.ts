@@ -68,12 +68,20 @@ export const CardAction = z.object({
   value: z.string().min(1).max(2_000),
 });
 
+/** ADR-093 §3: the knowledge base page a card shows; absent on cards a builder wrote. */
+export const CardSource = z.object({ kind: z.literal("kb_page"), documentId: DocumentId });
+
 export const CardBody = z.object({
   title: z.string().min(1).max(120),
   subtitle: z.string().max(300).optional(),
   imageUrl: HttpUrl.optional(),
   actions: z.array(CardAction).max(5).default([]),
+  source: CardSource.optional(),
 });
+export type CardBody = z.infer<typeof CardBody>;
+
+/** ADR-093 §2: the most page cards one message carries. */
+export const MAX_PAGE_CARDS = 3;
 
 export const CardMessage = CardBody.extend({ type: z.literal("card") });
 

@@ -235,8 +235,54 @@ const problem = {
 };
 
 /** Agent routes on top of the shared mock (session, workspace, switcher). Later routes win in Playwright. */
-export async function mockAgents(page: Page, state: MockState, opts: { invalid?: boolean } = {}) {
+/**
+ * ADR-093: two course pages and a branch page as the agent shows them, from the knowledge base. The
+ * third page's picture fails to load, so the shot also shows the title card it falls back to.
+ */
+export const PAGE_CARDS = [
+  {
+    title: "دبلومة إدارة المرافق المعتمدة (CFM)",
+    subtitle: "12,500 EGP · 2027-01-15",
+    imageUrl: "https://academy.example.test/img/facility-management.svg",
+    actions: [{ type: "url", label: "academy.example.test", value: "https://academy.example.test/ar/courses/cfm" }],
+    source: { kind: "kb_page", documentId: "doc_01m9es2j2qzp9vvvrfg07epa41" },
+  },
+  {
+    title: "Revit Structure للمهندسين الإنشائيين",
+    subtitle: "8,900 EGP · 2027-02-01",
+    imageUrl: "https://academy.example.test/img/revit-structure.svg",
+    actions: [{ type: "url", label: "academy.example.test", value: "https://academy.example.test/ar/courses/revit" }],
+    source: { kind: "kb_page", documentId: "doc_01m9es2j2qzp9vvvrfg07epa42" },
+  },
+  {
+    title: "فرع مدينة نصر",
+    subtitle: "شارع عباس العقاد، بجوار سيتي ستارز. مفتوح يوميًا من ١٠ صباحًا حتى ١٠ مساءً.",
+    imageUrl: "https://academy.example.test/img/missing.jpg",
+    actions: [
+      { type: "url", label: "academy.example.test", value: "https://academy.example.test/ar/branches/nasr-city" },
+    ],
+    source: { kind: "kb_page", documentId: "doc_01m9es2j2qzp9vvvrfg07epa43" },
+  },
+];
+
+/** A flat illustration for a page picture: shapes only, no text, so it reads the same in any locale. */
+function pagePicture(hue: "teal" | "amber"): string {
+  const [bg, a, b] = hue === "teal" ? ["#0f766e", "#5eead4", "#ccfbf1"] : ["#92400e", "#fcd34d", "#fef3c7"];
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><rect width="640" height="360" fill="${bg}"/><circle cx="520" cy="80" r="140" fill="${a}" opacity="0.35"/><rect x="60" y="150" width="220" height="150" rx="16" fill="${b}"/><rect x="300" y="110" width="140" height="190" rx="16" fill="${a}"/><rect x="460" y="200" width="120" height="100" rx="16" fill="${b}" opacity="0.8"/></svg>`;
+}
+
+export async function mockAgents(page: Page, state: MockState, opts: { invalid?: boolean; cards?: boolean } = {}) {
   await mockApi(page, state === "empty" ? "empty" : state === "loading" || state === "error" ? state : "default");
+  // The pages' pictures come from the company's own site; here, from the fixture.
+  await page.route("https://academy.example.test/img/**", (route) => {
+    const url = route.request().url();
+    if (url.includes("missing")) return route.fulfill({ status: 404, body: "" });
+    return route.fulfill({
+      status: 200,
+      contentType: "image/svg+xml",
+      body: pagePicture(url.includes("revit") ? "amber" : "teal"),
+    });
+  });
   await page.route("**/v1/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     const method = route.request().method();
@@ -504,6 +550,21 @@ export async function mockAgents(page: Page, state: MockState, opts: { invalid?:
         user: { id: "eu_01m9es2j2qzp9vvvrfg07epa15", externalId: "builder" },
         turnId: TURN,
       };
+      if (opts.cards) {
+        // ADR-093: the answer streams, its cards arrive whole on a delta, then both are stored.
+        const key = `${TURN}:main:1`;
+        const text =
+          "أنسب برنامج لهدفك هو **دبلومة إدارة المرافق المعتمدة (CFM)**: ثمانية أسابيع أونلاين ومباشر، وتؤهلك لاختبار الشهادة الدولية.\n\nلو شغلك في التصميم الإنشائي، كورس Revit Structure يكمّلها كويس. وتقدر تحضر في فرع مدينة نصر.";
+        const created = (id: string, seq: number, payload: unknown) =>
+          `event: message.created\ndata: ${JSON.stringify({ ...envelope, id: `evt_01m9es2j2qzp9vvvrfg07ep${id}`, seq, type: "message.created", data: { message: { id: `msg_01m9es2j2qzp9vvvrfg07ep${id}`, conversationId: CONV, seq, direction: "out", payload, citations: [], turnId: TURN, createdAt: at(3910) } } })}\n\n`;
+        const cardsBody = [
+          `event: message.delta\ndata: ${JSON.stringify({ ...envelope, ephemeral: true, type: "message.delta", data: { key, index: 0, text: text.slice(0, 80), cards: PAGE_CARDS } })}\n\n`,
+          created("b51", 2, { type: "text", text, format: "markdown" }),
+          created("b52", 3, { type: "carousel", items: PAGE_CARDS }),
+          `event: turn.completed\ndata: ${JSON.stringify({ ...envelope, id: "evt_01m9es2j2qzp9vvvrfg07epb53", seq: 4, type: "turn.completed", data: { status: "completed", messageCount: 2, durationMs: 2840 } })}\n\n`,
+        ].join("");
+        return route.fulfill({ status: 200, contentType: "text/event-stream", body: cardsBody });
+      }
       const body = [
         `event: message.created\ndata: ${JSON.stringify({ ...envelope, seq: 2, type: "message.created", data: { message: { id: "msg_01m9es2j2qzp9vvvrfg07epa12", conversationId: CONV, seq: 2, direction: "out", payload: { type: "text", text: sse[0]?.text, format: "markdown" }, citations: [], turnId: TURN, createdAt: at(3910) } } })}\n\n`,
         `event: turn.completed\ndata: ${JSON.stringify({ ...envelope, id: "evt_01m9es2j2qzp9vvvrfg07epa16", seq: 3, type: "turn.completed", data: { status: "completed", messageCount: 1, durationMs: 3920 } })}\n\n`,

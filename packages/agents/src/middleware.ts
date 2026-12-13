@@ -1,6 +1,7 @@
 import { AIMessage, type BaseMessage, HumanMessage, ToolMessage } from "@langchain/core/messages";
 import type { AgentLimits, AgentRunEvent, KnowledgeSpec, RunTokens } from "@wakeel/contracts";
 import { createMiddleware } from "langchain";
+import type { CardLedger } from "./cards";
 import type { AgentPorts, KnowledgeHit } from "./ports";
 import { asText, errorDetail, HISTORY_MESSAGES, OLD_RESULT_CHARS, preview } from "./text";
 import { failure, isFailure, passagesForModel } from "./tools";
@@ -230,6 +231,7 @@ export function autoRetrieveMiddleware(opts: {
   agent: string;
   emit: Emit;
   signal: AbortSignal;
+  ledger?: CardLedger;
 }) {
   const entries = opts.knowledge.filter((k) => k.autoRetrieve);
   let cached: { question: string; block: string } | undefined;
@@ -265,11 +267,13 @@ export function autoRetrieveMiddleware(opts: {
               hits: hits.length,
               ms: Math.max(0, opts.ports.now().getTime() - started.getTime()),
             });
-            return hits;
+            return hits.map((hit) => ({ hit, cards: k.cards }));
           }),
         );
-        const hits = results.flat().sort((a, b) => b.score - a.score);
-        cached = { question, block: hits.length > 0 ? passagesForModel(hits) : "" };
+        const found = results.flat().sort((a, b) => b.hit.score - a.hit.score);
+        const hits = found.map((f) => f.hit);
+        const codes = found.map((f) => opts.ledger?.offer([f.hit], f.cards)[0]);
+        cached = { question, block: hits.length > 0 ? passagesForModel(hits, codes) : "" };
       }
       if (!cached.block) return handler(request);
       const messages = [...request.messages];

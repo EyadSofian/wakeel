@@ -8,6 +8,7 @@ import {
   type RunError,
   type RunTokens,
 } from "@wakeel/contracts";
+import { cardsFor, createCardLedger, createTagFilter, stripCardTags, type TagFilter } from "./cards";
 import { compileAgent } from "./compile";
 import type { Emit, TurnMeter } from "./middleware";
 import type { AgentPorts } from "./ports";
@@ -121,6 +122,11 @@ export async function runTurn(opts: RunTurnOptions): Promise<TurnResult> {
   };
 
   try {
+    // ADR-093: the page cards this turn's searches may show, and the tags taken out of the stream.
+    const ledger = createCardLedger();
+    const filters = new Map<string, TagFilter>();
+    const stepCodes = new Map<string, string[]>();
+    const sentCards = new Map<string, number>();
     const { agent, approvals, recursionLimit } = await compileAgent({
       spec,
       ports,
@@ -128,6 +134,7 @@ export async function runTurn(opts: RunTurnOptions): Promise<TurnResult> {
       emit: opts.emit,
       signal,
       meter,
+      ledger,
     });
     const config = { configurable: { thread_id: opts.threadId }, signal, recursionLimit };
 
@@ -165,7 +172,21 @@ export async function runTurn(opts: RunTurnOptions): Promise<TurnResult> {
         const [message, metadata] = data as [AIMessageChunk, Record<string, unknown>];
         const text = typeof message.content === "string" ? message.content : message.text;
         if (text && isMainModelChunk(metadata)) {
-          opts.emit({ type: "token", stepId: `${AGENT_MAIN}:${meter.modelCalls + 1}`, agent: AGENT_MAIN, text });
+          const stepId = `${AGENT_MAIN}:${meter.modelCalls + 1}`;
+          const filter = filters.get(stepId) ?? createTagFilter();
+          filters.set(stepId, filter);
+          const { text: shown, codes } = filter.push(text);
+          if (shown) opts.emit({ type: "token", stepId, agent: AGENT_MAIN, text: shown });
+          if (codes.length > 0) {
+            // A card goes out as soon as its tag is complete, as a finished block (ADR-093 §4).
+            const all = [...(stepCodes.get(stepId) ?? []), ...codes];
+            stepCodes.set(stepId, all);
+            const cards = cardsFor(all, ledger);
+            if (cards.length > (sentCards.get(stepId) ?? 0)) {
+              sentCards.set(stepId, cards.length);
+              opts.emit({ type: "cards", stepId, cards });
+            }
+          }
         }
         continue;
       }
@@ -178,10 +199,27 @@ export async function runTurn(opts: RunTurnOptions): Promise<TurnResult> {
         const produced = (value as { messages?: BaseMessage[] } | null)?.messages ?? [];
         for (const m of produced) {
           if (!AIMessage.isInstance(m)) continue;
-          const text = m.text.trim();
-          if (!text) continue;
-          messages.push(text);
-          opts.emit({ type: "message", at: ports.now().toISOString(), text });
+          // Text held back as a possible tag that never completed is shown before the message.
+          for (const [stepId, filter] of filters) {
+            const rest = filter.end();
+            if (rest) opts.emit({ type: "token", stepId, agent: AGENT_MAIN, text: rest });
+          }
+          filters.clear();
+          // The stored text and cards come from the whole reply, not the stream, so a fallback
+          // model or a dropped chunk cannot leave a tag in the text or a card behind.
+          const stripped = stripCardTags(m.text);
+          const text = stripped.text.trim();
+          const cards = cardsFor(stripped.codes, ledger);
+          if (!text && cards.length === 0) continue;
+          if (text) messages.push(text);
+          const dropped = stripped.codes.filter((c) => !cards.some((card) => card.source?.documentId.endsWith(c)));
+          opts.emit({
+            type: "message",
+            at: ports.now().toISOString(),
+            text,
+            ...(cards.length > 0 ? { cards } : {}),
+            ...(dropped.length > 0 ? { droppedCards: dropped.slice(0, 20) } : {}),
+          });
         }
       }
     }

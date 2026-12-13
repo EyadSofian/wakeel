@@ -111,6 +111,40 @@ describe("hybrid candidates on real Postgres", () => {
       });
     }
   });
+  test("each hit carries its own document's page, and another tenant's page never appears (ADR-093)", async () => {
+    const own = a.rows[0];
+    const foreign = b.rows[0];
+    if (!own || !foreign) throw new Error("missing fixture");
+    const pageOf = (ws: string) => ({
+      url: `https://${ws.slice(-6)}.example.test/p`,
+      title: "صفحة",
+      image: `https://${ws.slice(-6)}.example.test/p.jpg`,
+    });
+    await db.withWorkspace(a.workspace.id, (tx) =>
+      updateDocument(tx, own.doc.id, { meta: { page: pageOf(a.workspace.id) } }),
+    );
+    await db.withWorkspace(b.workspace.id, (tx) =>
+      updateDocument(tx, foreign.doc.id, { meta: { page: pageOf(b.workspace.id) } }),
+    );
+    const mine = await db.withWorkspace(a.workspace.id, (tx) =>
+      searchCandidates(tx, a.bot.id, { kbIds: [own.kb.id, foreign.kb.id], vector, tokens: ["استرجاع"] }),
+    );
+    for (const leg of [mine.dense, mine.lexical]) {
+      expect(leg.map((c) => c.documentId)).toEqual([own.doc.id]);
+      expect(leg[0]?.page).toEqual({ ...pageOf(a.workspace.id), kind: "page" });
+    }
+    // A document whose stored page no longer parses is still found, without a page.
+    await db.withWorkspace(a.workspace.id, (tx) =>
+      updateDocument(tx, own.doc.id, { meta: { page: { image: "ftp://x" } } }),
+    );
+    const again = await db.withWorkspace(a.workspace.id, (tx) =>
+      searchCandidates(tx, a.bot.id, { kbIds: [own.kb.id], vector, tokens: ["استرجاع"] }),
+    );
+    expect(again.dense[0]?.documentId).toBe(own.doc.id);
+    expect(again.dense[0]?.page).toBeUndefined();
+    await db.withWorkspace(a.workspace.id, (tx) => updateDocument(tx, own.doc.id, { meta: {} }));
+  });
+
   test("document, source and language filters constrain both legs", async () => {
     const own = a.rows[0];
     if (!own) throw new Error("missing fixture");

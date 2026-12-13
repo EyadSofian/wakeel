@@ -4,6 +4,8 @@ import {
   type AgentRunEvent,
   type AgentSpec,
   ApprovalDecision,
+  type BotMessagePayload,
+  type CardBody,
   emptyState,
   type Json,
   UserMessagePayload,
@@ -37,6 +39,14 @@ import { type AgentPortDeps, type AgentTurnContext, agentPorts, dbCheckpointStor
  */
 
 export { agentEventsChannel };
+
+/** ADR-093 §3: one page card is a `card` message, two or three a `carousel`; none is no message. */
+export function cardsMessage(cards: readonly CardBody[]): BotMessagePayload | undefined {
+  const [first] = cards;
+  if (!first) return undefined;
+  if (cards.length === 1) return { type: "card", ...first };
+  return { type: "carousel", items: [...cards] };
+}
 
 /** An approval arrives as an inbound `event` named `agent.approval` (Studio test chat or the Bridge). */
 export const APPROVAL_EVENT = "agent.approval";
@@ -143,18 +153,31 @@ export async function runAgentTurn(run: AgentTurnRun): Promise<AgentTurnOutcome>
     run.publish(channel, message).catch((err: unknown) => run.log.warn({ err }, "publish failed"));
 
   // Messages are written in order, each in its own transaction, as soon as the agent finishes one.
+  // A message's page cards (ADR-093 §4) are stored right after its text, in the same transaction, so
+  // they keep the place under the text where the streamed cards were shown.
   let messages: Promise<void> = Promise.resolve();
-  const storeMessage = (text: string) => {
-    const index = messageCount++;
+  const storeMessage = (text: string, cards: readonly CardBody[] = []) => {
+    const payloads: BotMessagePayload[] = [];
+    if (text) payloads.push({ type: "text", text, format: "markdown" });
+    const card = cardsMessage(cards);
+    if (card) payloads.push(card);
+    if (payloads.length === 0) return;
+    const indexes = payloads.map(() => messageCount++);
     messages = messages.then(async () => {
-      const payload = { type: "text", text, format: "markdown" } as unknown as Record<string, Json>;
       await tx(async (t) => {
-        const [row] = await insertBotMessages(t, ctx.conversationId, [
-          { id: botMessageId(ctx.turnId, 1, index), type: "text", payload, turnId: ctx.turnId },
-        ]);
-        if (!row) return;
-        await run.appendOutbox(t, [
-          {
+        const rows = await insertBotMessages(
+          t,
+          ctx.conversationId,
+          payloads.map((payload, i) => ({
+            id: botMessageId(ctx.turnId, 1, indexes[i] as number),
+            type: payload.type,
+            payload: payload as unknown as Record<string, Json>,
+            turnId: ctx.turnId,
+          })),
+        );
+        await run.appendOutbox(
+          t,
+          rows.map((row, i) => ({
             type: "message.created",
             payload: {
               turnId: ctx.turnId,
@@ -164,15 +187,15 @@ export async function runAgentTurn(run: AgentTurnRun): Promise<AgentTurnOutcome>
                   conversationId: ctx.conversationId,
                   seq: row.seq,
                   direction: "out",
-                  payload: payload as Json,
+                  payload: payloads[i] as unknown as Json,
                   citations: [],
                   turnId: ctx.turnId,
                   createdAt: row.createdAt.toISOString(),
                 },
               },
             },
-          },
-        ]);
+          })),
+        );
       });
       await run.notify();
     });
@@ -187,7 +210,7 @@ export async function runAgentTurn(run: AgentTurnRun): Promise<AgentTurnOutcome>
         activityMessage({ turnId: ctx.turnId, activity: "looking_up" }),
       );
     }
-    if (event.type === "message") storeMessage(event.text);
+    if (event.type === "message") storeMessage(event.text, event.cards);
     pendingEvents.push(event);
     if (
       event.type === "step_finished" ||

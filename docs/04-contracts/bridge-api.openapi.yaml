@@ -674,6 +674,15 @@ components:
           type: array
           maxItems: 5
           items: { $ref: "#/components/schemas/CardAction" }
+        source:
+          description: >-
+            The knowledge base page this card shows (ADR-093). Absent on cards a builder wrote. A
+            client that cannot render cards shows `title` and the `url` action's address.
+          type: object
+          required: [kind, documentId]
+          properties:
+            kind: { const: kb_page }
+            documentId: { type: string, pattern: "^doc_[0-9a-hjkmnp-tv-z]{26}$" }
 
     TextMessage:
       type: object
@@ -889,7 +898,9 @@ components:
         Part of a text message the bot is still writing (ADR-062). Sent over SSE only, always
         ephemeral, never to a webhook. `text` is the whole message so far; the `message.created`
         that follows replaces it. With `image`, the message is a picture whose line the model has
-        finished (ADR-070); `text` is its caption so far.
+        finished (ADR-070); `text` is its caption so far. With `cards`, these finished page cards
+        (ADR-093) go below the message; the `card` or `carousel` message stored after the text
+        replaces them.
       allOf:
         - $ref: "#/components/schemas/EventEnvelope"
         - type: object
@@ -908,6 +919,11 @@ components:
                   properties:
                     url: { type: string, format: uri }
                     alt: { type: string, maxLength: 300 }
+                cards:
+                  type: array
+                  minItems: 1
+                  maxItems: 3
+                  items: { $ref: "#/components/schemas/CardBody" }
     TypingEvent:
       allOf:
         - $ref: "#/components/schemas/EventEnvelope"

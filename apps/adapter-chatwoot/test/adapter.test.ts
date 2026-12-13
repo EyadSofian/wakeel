@@ -307,6 +307,65 @@ describe("platform → Chatwoot", () => {
     expect(b.calls[0]?.body).toMatchObject({ message: { type: "postback", value: "fields", label: "٢" } });
   });
 
+  test("page cards: rich cards with links on the widget, one text with its link per card elsewhere (ADR-093)", async () => {
+    const carousel = {
+      type: "carousel",
+      items: [
+        {
+          title: "دبلومة إدارة المرافق المعتمدة",
+          subtitle: "12500 EGP · 2027-01-15",
+          imageUrl: "https://academy.example.test/img/fm.webp",
+          actions: [{ type: "url", label: "academy.example.test", value: "https://academy.example.test/courses/fm" }],
+          source: { kind: "kb_page", documentId: "doc_01kc3m8q2v7x5y9z0a1b2c3d4e" },
+        },
+        {
+          title: "Revit Structure",
+          imageUrl: "https://academy.example.test/img/revit.webp",
+          actions: [
+            { type: "url", label: "academy.example.test", value: "https://academy.example.test/courses/revit" },
+          ],
+        },
+      ],
+    };
+    const a = await start();
+    await a.bridge(botMessage(carousel));
+    expect(a.calls[0]?.body).toEqual({
+      message_type: "outgoing",
+      content:
+        "دبلومة إدارة المرافق المعتمدة\n12500 EGP · 2027-01-15\nhttps://academy.example.test/courses/fm\n\nRevit Structure\nhttps://academy.example.test/courses/revit",
+      content_type: "cards",
+      content_attributes: {
+        items: [
+          {
+            title: "دبلومة إدارة المرافق المعتمدة",
+            description: "12500 EGP · 2027-01-15",
+            media_url: "https://academy.example.test/img/fm.webp",
+            actions: [{ type: "link", text: "academy.example.test", uri: "https://academy.example.test/courses/fm" }],
+          },
+          {
+            title: "Revit Structure",
+            media_url: "https://academy.example.test/img/revit.webp",
+            actions: [
+              { type: "link", text: "academy.example.test", uri: "https://academy.example.test/courses/revit" },
+            ],
+          },
+        ],
+      },
+    });
+
+    const b = await start();
+    await b.chatwoot(incoming({ conversation: { id: 900, status: "pending", channel: "Channel::Whatsapp" } }));
+    b.calls.length = 0;
+    await b.bridge(botMessage(carousel), (raw) => signBody(raw, SECRET, NOW / 1000));
+    expect(b.calls.map((c) => c.body)).toEqual([
+      {
+        message_type: "outgoing",
+        content: "دبلومة إدارة المرافق المعتمدة\n12500 EGP · 2027-01-15\nhttps://academy.example.test/courses/fm",
+      },
+      { message_type: "outgoing", content: "Revit Structure\nhttps://academy.example.test/courses/revit" },
+    ]);
+  });
+
   test("handoff: private note with reason and summary, open, assign the team, label", async () => {
     const a = await start();
     await a.bridge(

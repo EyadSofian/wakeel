@@ -55,6 +55,23 @@ describe("partial text deltas", () => {
     expect(BridgeEvent.parse(event)).toMatchObject({ data: { image: delta.image, text: "" } });
   });
 
+  test("page cards ride on the delta whole, and a card with a bad address drops the delta (ADR-093)", () => {
+    const card = {
+      title: "دبلومة إدارة المرافق",
+      subtitle: "12500 EGP",
+      imageUrl: "https://academy.example.test/fm.webp",
+      actions: [{ type: "url" as const, label: "academy.example.test", value: "https://academy.example.test/fm" }],
+      source: { kind: "kb_page" as const, documentId: "doc_01kc3m8q2v7x5y9z0a1b2c3d4e" },
+    };
+    const delta = { turnId, key: `${turnId}:main:1`, index: 0, text: "أنسب دبلومة ليك", cards: [card] };
+    const parsed = parseDeltaMessage(deltaMessage(delta));
+    expect(parsed).toEqual(delta);
+    const event = toDeltaEvent(parsed as NonNullable<typeof parsed>, ctx, new Date("2026-12-13T21:00:00.000Z"));
+    expect(BridgeEvent.parse(event)).toMatchObject({ data: { cards: [card] } });
+    const bad = { ...delta, cards: [{ ...card, imageUrl: "javascript:alert(1)" }] };
+    expect(parseDeltaMessage(JSON.stringify(bad))).toBeUndefined();
+  });
+
   test("a picture with an address that is not http(s) is dropped", () => {
     const raw = JSON.stringify({ turnId, key: "k", index: 0, text: "", image: { url: "javascript:alert(1)" } });
     expect(parseDeltaMessage(raw)).toBeUndefined();

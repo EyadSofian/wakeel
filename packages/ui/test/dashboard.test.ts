@@ -222,6 +222,15 @@ describe("stylesheet", () => {
     expect(css).not.toMatch(/\.wk-rail/);
   });
 
+  test("no group shortens its rows: every active row can reach the content edge", () => {
+    // A margin on a group (collapsed dividers once had one) cuts the notch off from the content.
+    const groupRules = [...adr092.matchAll(/([^{}]*\.wk-frame-group[^{}]*)\{([^}]*)\}/g)];
+    for (const [, selector, body] of groupRules) {
+      if (/::before|__label/.test(selector ?? "")) continue;
+      expect(body, selector).not.toMatch(/margin-inline/);
+    }
+  });
+
   test("the notch is mirrored for right-to-left pages", () => {
     expect(adr092).toMatch(/\[dir="rtl"\]\) \.wk-frame-item\[aria-current="page"\]::before/);
   });

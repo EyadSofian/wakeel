@@ -37,16 +37,19 @@ export function RunSummary({ events }: { events: readonly AgentRunEvent[] }) {
   return (
     <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-small text-secondary">
       <span className={`font-medium ${tone}`}>{STATUS_LABEL[summary.status]}</span>
-      <span className="tabular-nums">{fmtMs(summary.ms)}</span>
-      <span className="tabular-nums">
+      {/* Figures with English units stay in reading order in the Arabic interface ("3.9 s", not "s 3.9"). */}
+      <bdi dir="ltr" className="tabular-nums">
+        {fmtMs(summary.ms)}
+      </bdi>
+      <bdi dir="ltr" className="tabular-nums">
         {summary.modelCalls} model call{summary.modelCalls === 1 ? "" : "s"} · {summary.toolCalls} tool call
         {summary.toolCalls === 1 ? "" : "s"}
-      </span>
+      </bdi>
       {summary.tokens ? (
-        <span className="tabular-nums">
+        <bdi dir="ltr" className="tabular-nums">
           {(summary.tokens.input + summary.tokens.cachedInput).toLocaleString("en")} tokens in ·{" "}
           {summary.tokens.output.toLocaleString("en")} out
-        </span>
+        </bdi>
       ) : null}
     </div>
   );
@@ -115,7 +118,11 @@ function Row({ row, total }: { row: TimelineRow; total: number }) {
                 <span className="text-tertiary"> · {row.agent}</span>
               ) : null}
             </span>
-            {row.detail ? <span className="truncate text-small text-tertiary">{row.detail}</span> : null}
+            {row.detail ? (
+              <span dir="auto" className="truncate text-small text-tertiary">
+                {row.detail}
+              </span>
+            ) : null}
           </span>
         </span>
         <span className="relative col-span-5 h-2 rounded-full bg-subtle" aria-hidden="true">
@@ -127,7 +134,7 @@ function Row({ row, total }: { row: TimelineRow; total: number }) {
         <span
           className={`col-span-2 text-end text-small tabular-nums ${row.status === "error" ? "text-error" : "text-secondary"}`}
         >
-          {row.status === "error" && row.ms === undefined ? "Failed" : fmtMs(row.ms)}
+          {row.status === "error" && row.ms === undefined ? "Failed" : <bdi dir="ltr">{fmtMs(row.ms)}</bdi>}
         </span>
       </button>
       {open ? (
