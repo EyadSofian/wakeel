@@ -12,14 +12,17 @@ const SHOTS_DIR = fileURLToPath(new URL("../.shots", import.meta.url));
 const SHOT_TIME = new Date("2026-12-10T13:40:00.000Z");
 type State = MockState | "rtl";
 const LISTS: State[] = ["default", "empty", "loading", "error", "rtl"];
-const SCREENS: { id: string; route: string; states: State[]; ready?: string }[] = [
+const SCREENS: { id: string; route: string; states: State[]; ready?: string; open?: RegExp }[] = [
   { id: "overview", route: "/admin/", states: LISTS },
   { id: "users", route: "/admin/users", states: LISTS },
   { id: "workspaces", route: "/admin/workspaces", states: LISTS },
   { id: "workspace", route: "/admin/workspaces/ws_0", states: ["default", "error", "rtl"] },
   { id: "admins", route: "/admin/admins", states: ["default", "empty", "rtl"] },
   { id: "audit", route: "/admin/audit", states: ["default", "empty", "rtl"] },
-  { id: "plans", route: "/admin/plans", states: ["default", "rtl"] },
+  { id: "plans", route: "/admin/plans", states: LISTS },
+  { id: "plan-new", route: "/admin/plans", states: ["default", "rtl"], open: /^(New plan|خطة جديدة)$/ },
+  { id: "plan", route: "/admin/plans/business", states: ["default", "loading", "error", "rtl"] },
+  { id: "plan-publish", route: "/admin/plans/business", states: ["default", "rtl"], open: /^(Publish|نشر)$/ },
   { id: "subscriptions", route: "/admin/subscriptions", states: ["default"] },
   { id: "integrations", route: "/admin/integrations", states: ["default"] },
 ];
@@ -49,6 +52,11 @@ for (const screen of SCREENS.filter((s) => !ONLY || s.id === ONLY))
           // A 500 is retried twice before it is shown; shoot the problem, not the skeleton.
           if (state === "error")
             await expect(page.getByText("Something went wrong on our side").first()).toBeVisible({ timeout: 10_000 });
+          // A dialog state: press the button that opens it, then shoot the dialog over the page.
+          if (screen.open !== undefined) {
+            await page.getByRole("button", { name: screen.open }).first().click();
+            await expect(page.getByRole("dialog")).toBeVisible();
+          }
           await page.evaluate(() => document.fonts.ready);
           mkdirSync(`${SHOTS_DIR}/${screen.id}`, { recursive: true });
           await page.screenshot({ path: `${SHOTS_DIR}/${screen.id}/${name}.png` });
