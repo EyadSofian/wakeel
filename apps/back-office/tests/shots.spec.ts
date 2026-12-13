@@ -15,6 +15,14 @@ const LISTS: State[] = ["default", "empty", "loading", "error", "rtl"];
 const SCREENS: { id: string; route: string; states: State[]; ready?: string; open?: RegExp }[] = [
   { id: "overview", route: "/admin/", states: LISTS },
   { id: "users", route: "/admin/users", states: LISTS },
+  { id: "user", route: "/admin/users/usr_01m9jhrgda85jdpatsg9p9x001", states: ["default", "loading", "error", "rtl"] },
+  { id: "user-suspended", route: "/admin/users/usr_01m9jhrgda85jdpatsg9p9x002", states: ["default", "rtl"] },
+  {
+    id: "user-suspend",
+    route: "/admin/users/usr_01m9jhrgda85jdpatsg9p9x001",
+    states: ["default", "rtl"],
+    open: /^(Suspend account|تعليق الحساب)$/,
+  },
   { id: "workspaces", route: "/admin/workspaces", states: LISTS },
   { id: "workspace", route: "/admin/workspaces/ws_0", states: ["default", "loading", "error", "rtl"] },
   { id: "admins", route: "/admin/admins", states: ["default", "empty", "rtl"] },

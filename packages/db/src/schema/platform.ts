@@ -36,6 +36,11 @@ export const users = pgTable("users", {
   locale: text("locale").notNull().default("en"),
   /** ADR-066: set by better-auth when an account finishes two-factor enrolment. */
   twoFactorEnabled: boolean("two_factor_enabled").notNull().default(false),
+  /** ADR-098 §5 (migration 0036): ours, not better-auth's. Enforced at session create and read. */
+  suspendedAt: at("suspended_at"),
+  suspendedBy: text("suspended_by"),
+  suspendedReason: text("suspended_reason"),
+  lastSignInAt: at("last_sign_in_at"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });

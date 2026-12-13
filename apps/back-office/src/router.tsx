@@ -6,6 +6,7 @@ import { Integrations, Settings } from "./screens/Pending";
 import { PlanDetail } from "./screens/plans/PlanDetail";
 import { PlansList } from "./screens/plans/PlansList";
 import { SubscriptionsList } from "./screens/subscriptions/SubscriptionsList";
+import { UserDetail } from "./screens/UserDetail";
 import { Users } from "./screens/Users";
 import { WorkspaceDetail } from "./screens/WorkspaceDetail";
 import { Workspaces } from "./screens/Workspaces";
@@ -27,6 +28,14 @@ const rootRoute = createRootRoute({ component: Shell });
 
 const overviewRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: Overview });
 const usersRoute = createRoute({ getParentRoute: () => rootRoute, path: "/users", component: Users });
+const userRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/users/$userId",
+  component: function UserRoute() {
+    const { userId } = userRoute.useParams();
+    return <UserDetail key={userId} userId={userId} />;
+  },
+});
 const workspacesRoute = createRoute({ getParentRoute: () => rootRoute, path: "/workspaces", component: Workspaces });
 const workspaceRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -62,6 +71,7 @@ const settingsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/set
 const routeTree = rootRoute.addChildren([
   overviewRoute,
   usersRoute,
+  userRoute,
   workspacesRoute,
   workspaceRoute,
   subscriptionsRoute,

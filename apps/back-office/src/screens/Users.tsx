@@ -1,4 +1,5 @@
-import { Button, HeaderSearch, Table, Td, THead, Th, Tr } from "@wakeel/ui";
+import { Link } from "@tanstack/react-router";
+import { Badge, Button, HeaderSearch, Table, Td, THead, Th, Tr } from "@wakeel/ui";
 import { Search } from "lucide-react";
 import { useState } from "react";
 import { useUsers } from "../api/queries";
@@ -66,7 +67,11 @@ export function Users() {
                 <Th>{t("users.verified")}</Th>
                 <Th>{t("users.twoFactor")}</Th>
                 <Th>{t("users.workspaces")}</Th>
-                <Th>{t("users.created")}</Th>
+                <Th>{t("users.lastSignIn")}</Th>
+                <Th>{t("users.status")}</Th>
+                <Th>
+                  <span className="sr-only">{t("workspaces.open")}</span>
+                </Th>
               </Tr>
             </THead>
             <tbody>
@@ -79,7 +84,15 @@ export function Users() {
                   <Td>{u.emailVerified ? t("users.yes") : t("users.no")}</Td>
                   <Td>{u.twoFactorEnabled ? t("users.yes") : t("users.no")}</Td>
                   <Td className="tabular-nums">{u.workspaceCount}</Td>
-                  <Td className="tabular-nums">{formatDate(new Date(u.createdAt), { dateStyle: "medium" })}</Td>
+                  <Td className="tabular-nums">
+                    {u.lastSignInAt === null ? "—" : formatDate(new Date(u.lastSignInAt), { dateStyle: "medium" })}
+                  </Td>
+                  <Td>{u.suspended ? <Badge tone="error">{t("users.suspended")}</Badge> : t("users.active")}</Td>
+                  <Td>
+                    <Link to="/users/$userId" params={{ userId: u.id }} className="text-accent-text">
+                      {t("workspaces.open")}
+                    </Link>
+                  </Td>
                 </Tr>
               ))}
             </tbody>

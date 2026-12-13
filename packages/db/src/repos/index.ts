@@ -25,6 +25,7 @@ export * from "./traces";
 export * from "./trials";
 export * from "./usage";
 export * from "./usage-daily";
+export * from "./user-admin";
 export * from "./versions";
 export * from "./webhooks";
 export * from "./workspaces";

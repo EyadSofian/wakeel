@@ -22,6 +22,7 @@ const at = (days: number) => new Date(Date.UTC(2026, 11, 10, 9) - days * 86_400_
 const ALL = [
   "overview.read",
   "users.read",
+  "users.write",
   "workspaces.read",
   "subscriptions.read",
   "subscriptions.grant",
@@ -230,6 +231,27 @@ const SUBSCRIPTION_ROWS = [
   },
 ];
 
+const USR = (n: number) => `usr_01m9jhrgda85jdpatsg9p9x${String(n).padStart(3, "0")}`;
+/** One person in the AdminUserDetail shape (ADR-098 §5). `suspended` shows the suspended state. */
+const userDetail = (suspended: boolean) => ({
+  id: USR(suspended ? 2 : 1),
+  email: suspended ? "omar@nile.example" : "nour@oasis.example",
+  name: suspended ? "Omar Fathy" : "نور حسن",
+  emailVerified: true,
+  twoFactorEnabled: !suspended,
+  createdAt: at(90),
+  lastSignInAt: suspended ? at(12) : at(0),
+  suspendedAt: suspended ? at(3) : null,
+  suspendedReason: suspended ? "Chargeback dispute CB-311 under review." : null,
+  isAdmin: false,
+  signInMethods: suspended ? ["password"] : ["password", "google"],
+  liveSessions: suspended ? 0 : 2,
+  workspaces: [
+    { id: WS(1), name: "Oasis Store", slug: "oasis", role: "owner", plan: "business" },
+    { id: WS(2), name: "عيادة الرياض", slug: "riyadh-clinic", role: "builder", plan: "starter" },
+  ],
+});
+
 export async function mockApi(page: Page, state: MockState): Promise<void> {
   await page.route("**/brand/**", (route) =>
     route.fulfill({ path: `${BRAND_DIR}${new URL(route.request().url()).pathname.split("/brand/")[1]}` }),
@@ -275,6 +297,8 @@ export async function mockApi(page: Page, state: MockState): Promise<void> {
             ],
       });
     }
+    if (path === `/v1/admin/users/${USR(1)}`) return json(route, 200, userDetail(false));
+    if (path === `/v1/admin/users/${USR(2)}`) return json(route, 200, userDetail(true));
     if (path === "/v1/admin/users")
       return json(route, 200, {
         hasMore: !empty,
@@ -293,6 +317,8 @@ export async function mockApi(page: Page, state: MockState): Promise<void> {
               twoFactorEnabled: tf,
               workspaceCount: n,
               createdAt: at(30 - i * 5),
+              suspended: i === 2,
+              lastSignInAt: i === 2 ? null : at(i),
             })),
       });
     if (path === "/v1/admin/workspaces")

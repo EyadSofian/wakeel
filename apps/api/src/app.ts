@@ -3,6 +3,7 @@ import { type Logger, METRICS_CONTENT_TYPE, renderMetrics } from "@wakeel/teleme
 import Fastify from "fastify";
 import { PROBLEM_CONTENT_TYPE, toAppError, toProblem } from "./problem";
 import { adminRoutes } from "./routes/admin";
+import { adminUserRoutes } from "./routes/admin-users";
 import { agencyRoutes } from "./routes/agencies";
 import { type AgentRoutesDeps, agentRoutes } from "./routes/agents";
 import { apiKeyRoutes } from "./routes/api-keys";
@@ -157,6 +158,7 @@ export function buildApp(options: AppOptions) {
     const deps: StudioDeps = { ...options.studio, now: options.studio.now ?? (() => new Date()) };
     void app.register(authRoutes, deps);
     void app.register(adminRoutes, deps);
+    void app.register(adminUserRoutes, deps);
     void app.register(planRoutes, deps);
     void app.register(subscriptionRoutes, deps);
     void app.register(workspaceRoutes, deps);
