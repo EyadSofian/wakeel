@@ -35,3 +35,7 @@ export const UserReasonRequest = z.object({
   reason: z.string().trim().min(8, "Give a reason of at least 8 characters").max(500),
 });
 export type UserReasonRequest = z.infer<typeof UserReasonRequest>;
+
+/** What suspending or signing a person out answers: how many sessions were ended. */
+export const SessionsEnded = z.object({ sessionsEnded: z.number().int().min(0) });
+export type SessionsEnded = z.infer<typeof SessionsEnded>;
