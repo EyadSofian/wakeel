@@ -8,7 +8,7 @@ import {
   type AuditEntryResponse,
   type FieldError,
   TurnId,
-} from "@wakeel/contracts";
+} from "@wakeel/contracts/browser";
 import { z } from "zod";
 import { api } from "../api/client";
 

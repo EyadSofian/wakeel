@@ -1,4 +1,4 @@
-import type { AgentSpec } from "@wakeel/contracts";
+import type { AgentSpec } from "@wakeel/contracts/browser";
 
 /**
  * What one agent version changed against another (ADR-099 §1), as a short list a builder can read

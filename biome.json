@@ -121,6 +121,34 @@
       }
     },
     {
+      "includes": [
+        "apps/studio/src/**",
+        "apps/back-office/src/**",
+        "packages/ui/src/**",
+        "apps/demo/src/client/**",
+        "!**/*.test.ts",
+        "!**/*.test.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@wakeel/contracts": "Browser code imports @wakeel/contracts/browser, which leaves out the api's acorn-based definition checks (ADR-102).",
+                  "motion/react": {
+                    "importNames": ["motion"],
+                    "message": "Use m inside a MotionScope from @wakeel/ui, so motion's features load with what animates (ADR-102)."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["packages/db/**"],
       "linter": {
         "rules": {

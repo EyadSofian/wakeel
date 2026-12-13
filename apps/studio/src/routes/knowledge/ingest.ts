@@ -1,4 +1,4 @@
-import type { KnowledgeSourceSummary } from "@wakeel/contracts";
+import type { KnowledgeSourceSummary } from "@wakeel/contracts/browser";
 
 /**
  * What the Knowledge screen shows about ingestion (ADR-082), read only from the source summaries

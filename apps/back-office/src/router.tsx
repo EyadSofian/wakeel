@@ -1,15 +1,10 @@
-import { createBrowserHistory, createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
-import { Admins } from "./screens/Admins";
-import { Audit } from "./screens/Audit";
-import { Overview } from "./screens/Overview";
-import { Integrations, Settings } from "./screens/Pending";
-import { PlanDetail } from "./screens/plans/PlanDetail";
-import { PlansList } from "./screens/plans/PlansList";
-import { SubscriptionsList } from "./screens/subscriptions/SubscriptionsList";
-import { UserDetail } from "./screens/UserDetail";
-import { Users } from "./screens/Users";
-import { WorkspaceDetail } from "./screens/WorkspaceDetail";
-import { Workspaces } from "./screens/Workspaces";
+import {
+  createBrowserHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  lazyRouteComponent,
+} from "@tanstack/react-router";
 import { Shell } from "./shell/Shell";
 
 /**
@@ -24,7 +19,47 @@ import { Shell } from "./shell/Shell";
  * screen's data comes from a route that re-checks its permission on the server.
  */
 
-const rootRoute = createRootRoute({ component: Shell });
+/*
+ * Every screen loads with its route (ADR-102 §2), so the first page an administrator opens does not
+ * download the other eleven, or the chart and animation code only some of them use. Once the shell
+ * is up, the rest are fetched in the browser's idle time, so moving between modules never waits.
+ */
+const Overview = lazyRouteComponent(() => import("./screens/Overview"), "Overview");
+const Users = lazyRouteComponent(() => import("./screens/Users"), "Users");
+const UserDetail = lazyRouteComponent(() => import("./screens/UserDetail"), "UserDetail");
+const Workspaces = lazyRouteComponent(() => import("./screens/Workspaces"), "Workspaces");
+const WorkspaceDetail = lazyRouteComponent(() => import("./screens/WorkspaceDetail"), "WorkspaceDetail");
+const SubscriptionsList = lazyRouteComponent(
+  () => import("./screens/subscriptions/SubscriptionsList"),
+  "SubscriptionsList",
+);
+const PlansList = lazyRouteComponent(() => import("./screens/plans/PlansList"), "PlansList");
+const PlanDetail = lazyRouteComponent(() => import("./screens/plans/PlanDetail"), "PlanDetail");
+const Integrations = lazyRouteComponent(() => import("./screens/Pending"), "Integrations");
+const Settings = lazyRouteComponent(() => import("./screens/Pending"), "Settings");
+const Admins = lazyRouteComponent(() => import("./screens/Admins"), "Admins");
+const Audit = lazyRouteComponent(() => import("./screens/Audit"), "Audit");
+
+/** Fetches every screen's code; the shell calls it in idle time once the administrator is known. */
+function preloadScreens(): void {
+  for (const screen of [
+    Overview,
+    Users,
+    UserDetail,
+    Workspaces,
+    WorkspaceDetail,
+    SubscriptionsList,
+    PlansList,
+    PlanDetail,
+    Integrations,
+    Settings,
+    Admins,
+    Audit,
+  ])
+    void screen.preload?.();
+}
+
+const rootRoute = createRootRoute({ component: () => <Shell preload={preloadScreens} /> });
 
 const overviewRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: Overview });
 const usersRoute = createRoute({ getParentRoute: () => rootRoute, path: "/users", component: Users });

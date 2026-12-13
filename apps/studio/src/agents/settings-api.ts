@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AgentExport, type ConfigEnv, ConfigVariableResponse, type DroppedReference } from "@wakeel/contracts";
+import { AgentExport, type ConfigEnv, ConfigVariableResponse, type DroppedReference } from "@wakeel/contracts/browser";
 import { z } from "zod";
 import { api } from "../api/client";
 import { agentKeys } from "./api";

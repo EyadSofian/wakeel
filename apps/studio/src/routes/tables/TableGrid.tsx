@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { type Column, type Json, TableRowsPage, type TableSchemaResponse } from "@wakeel/contracts";
+import { type Column, type Json, TableRowsPage, type TableSchemaResponse } from "@wakeel/contracts/browser";
 import {
   Button,
   Dialog,

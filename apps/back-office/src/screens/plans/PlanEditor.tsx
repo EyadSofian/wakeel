@@ -1,4 +1,4 @@
-import { type AdminPlan, MODEL_TIERS } from "@wakeel/contracts";
+import { type AdminPlan, MODEL_TIERS } from "@wakeel/contracts/browser";
 import { Button, Card, Checkbox, Field, Input, Select, Textarea } from "@wakeel/ui";
 import { PencilLine } from "lucide-react";
 import { useMemo, useState } from "react";

@@ -1,4 +1,4 @@
-import { AgentSpec, newId } from "@wakeel/contracts";
+import { AgentSpec, newId } from "@wakeel/contracts/browser";
 import { describe, expect, test } from "vitest";
 import { mergeProposal, proposedChanges } from "./proposal";
 

@@ -5,7 +5,7 @@ import {
   PlanDraftBody,
   type PlanLimits,
   type PlanPrice,
-} from "@wakeel/contracts";
+} from "@wakeel/contracts/browser";
 
 /**
  * The plan editor's model: the form's state, and the two conversions between it and a draft.

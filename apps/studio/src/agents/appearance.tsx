@@ -17,7 +17,7 @@ import {
   Storefront,
   Wrench,
 } from "@phosphor-icons/react";
-import { AGENT_COLORS, AGENT_ICONS, type AgentAppearance } from "@wakeel/contracts";
+import { AGENT_COLORS, AGENT_ICONS, type AgentAppearance } from "@wakeel/contracts/browser";
 
 /**
  * An agent's face (ADR-083): the icon and colour its owner chose, the same everywhere it appears

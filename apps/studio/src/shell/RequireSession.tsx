@@ -1,5 +1,5 @@
 import { useLocation, useNavigate } from "@tanstack/react-router";
-import type { SessionResponse } from "@wakeel/contracts";
+import type { SessionResponse } from "@wakeel/contracts/browser";
 import { type ReactNode, useEffect, useRef } from "react";
 import { useSession } from "../api/queries";
 import { ErrorState } from "./States";

@@ -10,6 +10,7 @@ import {
   FeatureCard,
   IconTile,
   LineChart,
+  MotionScope,
   ProgressRow,
   StatCard,
   useMotionTokens,
@@ -29,7 +30,7 @@ import {
   UserRound,
   Zap,
 } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { type ReactNode, useState } from "react";
 
 /**
@@ -315,26 +316,28 @@ function MotionSection() {
   const [open, setOpen] = useState(false);
   const tokens = useMotionTokens();
   return (
-    <div className="flex flex-col items-start gap-4">
-      <Button data-testid="motion-toggle" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        {open ? "Hide details" : "Show details"}
-      </Button>
-      <AnimatePresence>
-        {open ? (
-          <motion.div
-            key="details"
-            data-testid="motion-panel"
-            initial={{ opacity: 0, y: -tokens.travel }}
-            animate={{ opacity: 1, y: 0, transition: enterTransition(tokens) }}
-            exit={{ opacity: 0, transition: exitTransition(tokens) }}
-            className="w-inspector rounded-md border border-hairline bg-surface px-5 py-4 shadow-pop"
-          >
-            <p className="text-body font-medium text-primary">Popover</p>
-            <p className="mt-1 text-small text-secondary">Enters with spring.gentle and 8 px of travel.</p>
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
-    </div>
+    <MotionScope>
+      <div className="flex flex-col items-start gap-4">
+        <Button data-testid="motion-toggle" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          {open ? "Hide details" : "Show details"}
+        </Button>
+        <AnimatePresence>
+          {open ? (
+            <m.div
+              key="details"
+              data-testid="motion-panel"
+              initial={{ opacity: 0, y: -tokens.travel }}
+              animate={{ opacity: 1, y: 0, transition: enterTransition(tokens) }}
+              exit={{ opacity: 0, transition: exitTransition(tokens) }}
+              className="w-inspector rounded-md border border-hairline bg-surface px-5 py-4 shadow-pop"
+            >
+              <p className="text-body font-medium text-primary">Popover</p>
+              <p className="mt-1 text-small text-secondary">Enters with spring.gentle and 8 px of travel.</p>
+            </m.div>
+          ) : null}
+        </AnimatePresence>
+      </div>
+    </MotionScope>
   );
 }
 

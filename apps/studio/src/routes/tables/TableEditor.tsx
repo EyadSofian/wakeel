@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { type Column, ColumnType, newElementId, type TableSchema } from "@wakeel/contracts";
+import { type Column, ColumnType, newElementId, type TableSchema } from "@wakeel/contracts/browser";
 import { Button, Dialog, Field, Input, Select, Textarea } from "@wakeel/ui";
 import { useState } from "react";
 import { api } from "../../api/client";

@@ -5,9 +5,9 @@ import {
   AgencyClientSummary,
   AgencyMemberSummary,
   type AgencyRole,
-  AgencySummary,
+  type AgencySummary,
   type ClientAccessRole,
-} from "@wakeel/contracts";
+} from "@wakeel/contracts/browser";
 import {
   Badge,
   Button,
@@ -30,7 +30,7 @@ import {
 import { useState } from "react";
 import { z } from "zod";
 import { api } from "../../api/client";
-import { useQuota } from "../../api/queries";
+import { keys, useAgencies, useQuota } from "../../api/queries";
 import { AppShell } from "../../shell/AppShell";
 import { Page, PageHeader } from "../../shell/PageHeader";
 import { ProblemBanner } from "../../shell/ProblemBanner";
@@ -41,18 +41,10 @@ import { ProblemBanner } from "../../shell/ProblemBanner";
  * goes to that client's workspace.
  */
 
-const keys = {
-  agencies: ["agencies"] as const,
+const agencyKeys = {
   clients: (id: string) => ["agencies", id, "clients"] as const,
   members: (id: string) => ["agencies", id, "members"] as const,
 };
-
-export function useAgencies() {
-  return useQuery({
-    queryKey: keys.agencies,
-    queryFn: async () => z.object({ data: z.array(AgencySummary) }).parse(await api("GET", "/v1/agencies")).data,
-  });
-}
 
 const ROLE_LABEL: Record<AgencyRole, string> = {
   owner: "Owner",
@@ -134,13 +126,13 @@ function Dashboard({ agency }: { agency: AgencySummary }) {
   const manages = agency.permissions.includes("clients.manage");
   const team = agency.permissions.includes("members.manage");
   const clients = useQuery({
-    queryKey: keys.clients(agency.id),
+    queryKey: agencyKeys.clients(agency.id),
     queryFn: async () =>
       z.object({ data: z.array(AgencyClientSummary) }).parse(await api("GET", `/v1/agencies/${agency.id}/clients`))
         .data,
   });
   const members = useQuery({
-    queryKey: keys.members(agency.id),
+    queryKey: agencyKeys.members(agency.id),
     enabled: team,
     queryFn: async () =>
       z.object({ data: z.array(AgencyMemberSummary) }).parse(await api("GET", `/v1/agencies/${agency.id}/members`))
@@ -224,7 +216,7 @@ function Clients({
       api("PATCH", `/v1/agencies/${agency.id}/clients/${c.workspaceId}`, {
         status: c.status === "active" ? "suspended" : "active",
       }),
-    onSuccess: () => client.invalidateQueries({ queryKey: keys.clients(agency.id) }),
+    onSuccess: () => client.invalidateQueries({ queryKey: agencyKeys.clients(agency.id) }),
   });
   return (
     <div className="flex flex-col gap-5">
@@ -305,7 +297,7 @@ function NewClient({ agencyId, close }: { agencyId: string; close: () => void })
   const create = useMutation({
     mutationFn: () => api("POST", `/v1/agencies/${agencyId}/clients`, { clientName: name, slug }),
     onSuccess: async () => {
-      await client.invalidateQueries({ queryKey: keys.clients(agencyId) });
+      await client.invalidateQueries({ queryKey: agencyKeys.clients(agencyId) });
       close();
     },
   });
@@ -484,7 +476,7 @@ function AddMember({ agencyId, close }: { agencyId: string; close: () => void })
   const add = useMutation({
     mutationFn: () => api("POST", `/v1/agencies/${agencyId}/members`, { email, role }),
     onSuccess: async () => {
-      await client.invalidateQueries({ queryKey: keys.members(agencyId) });
+      await client.invalidateQueries({ queryKey: agencyKeys.members(agencyId) });
       close();
     },
   });
@@ -602,7 +594,7 @@ function GrantAccess({
   const grant = useMutation({
     mutationFn: () => api("PUT", `/v1/agencies/${agencyId}/clients/${workspaceId}/access`, { memberId, role }),
     onSuccess: async () => {
-      await client.invalidateQueries({ queryKey: keys.members(agencyId) });
+      await client.invalidateQueries({ queryKey: agencyKeys.members(agencyId) });
       close();
     },
   });
