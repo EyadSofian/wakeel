@@ -456,6 +456,12 @@ export const ERRORS = {
     title: "You do not have access to this",
     fix: "If you need it, ask a platform administrator to grant it.",
   },
+  // Two-factor on an account without a password (Google only): a fresh sign-in stands in for it.
+  recent_sign_in_required: {
+    status: 403,
+    title: "Sign in again to change two-factor",
+    fix: "Sign out, continue with Google again, then set up two-factor within ten minutes.",
+  },
   admin_mfa_required: {
     status: 403,
     title: "Two-factor authentication is required for administration",

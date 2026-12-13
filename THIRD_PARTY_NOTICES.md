@@ -26,9 +26,9 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 
 <!-- BEGIN GENERATED: pnpm licences --write -->
 
-515 packages installed by `pnpm install` (runtime and development), not counting platform builds.
+516 packages installed by `pnpm install` (runtime and development), not counting platform builds.
 
-### MIT (362)
+### MIT (363)
 
 - @acemir/cssom 0.9.33
 - @babel/helper-string-parser 7.29.14 — https://babel.dev/docs/en/next/babel-helper-string-parser
@@ -377,6 +377,7 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - undici 8.12.4 — https://undici.nodejs.org
 - undici-types 5.26.5 — https://undici.nodejs.org
 - undici-types 6.21.0 — https://undici.nodejs.org
+- uqr 0.1.3 — https://github.com/unjs/uqr#readme
 - use-callback-ref 1.3.3
 - use-sidecar 1.1.3 — https://github.com/theKashey/use-sidecar
 - use-sync-external-store 1.7.0

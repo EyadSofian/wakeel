@@ -135,6 +135,34 @@ export function useStartSocialSignIn() {
   });
 }
 
+/** Whether two-factor is on for the signed-in account (the Back Office requires it of admins). */
+export function useTwoFactorStatus() {
+  return useQuery({
+    queryKey: ["session", "mfa"] as const,
+    queryFn: () => api<{ enabled: boolean }>("GET", "/v1/auth/mfa"),
+  });
+}
+
+/**
+ * Starts enrolment. No password for an account that has none (Google only): the server then
+ * requires a sign-in from the last ten minutes instead.
+ */
+export function useStartTwoFactor() {
+  return useMutation({
+    mutationFn: (body: { password?: string }) =>
+      api<{ totpUri: string; backupCodes: string[] }>("POST", "/v1/auth/mfa/enrol", body),
+  });
+}
+
+/** Finishes enrolment with a real code; the session rotates, so the session is read again. */
+export function useConfirmTwoFactor() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { code: string }) => api<void>("POST", "/v1/auth/mfa/confirm", body),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: keys.session }),
+  });
+}
+
 /** Answers the two-factor challenge with a code from the authenticator. */
 export function useVerifyTwoFactor() {
   const qc = useQueryClient();

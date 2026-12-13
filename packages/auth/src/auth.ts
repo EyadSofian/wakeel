@@ -4,6 +4,7 @@ import {
   accounts,
   type Database,
   deleteSessionsForUser,
+  hasPassword,
   hasTwoFactor,
   sessions,
   twoFactors,
@@ -92,13 +93,13 @@ export interface AuthService {
    * the account out.
    */
   startTwoFactorEnrolment(
-    password: string,
+    password: string | undefined,
     ctx: RequestContext,
   ): Promise<{ totpUri: string; backupCodes: readonly string[] }>;
   /** Step two: a real code from the authenticator turns it on. */
   confirmTwoFactorEnrolment(code: string, ctx: RequestContext): Promise<AuthResult<void>>;
   /** Turns it off. Needs the password again, because this weakens the account. */
-  disableTwoFactor(password: string, ctx: RequestContext): Promise<AuthResult<void>>;
+  disableTwoFactor(password: string | undefined, ctx: RequestContext): Promise<AuthResult<void>>;
   /** Answers a sign-in challenge with a TOTP code. */
   verifyTwoFactorCode(code: string, ctx: RequestContext): Promise<AuthResult<void>>;
   /** Answers a sign-in challenge with a recovery code, which is then spent. */
@@ -161,6 +162,8 @@ export interface AuthOptions {
    * reset, sessions, two-factor and the gate are untouched, so existing accounts keep working.
    */
   publicRegistration?: "open" | "google-only";
+  /** The clock for the recent-sign-in check; real time by default, a fake one in tests. */
+  now?: () => number;
 }
 
 /**
@@ -238,6 +241,9 @@ const ID_PREFIX = { user: "usr", session: "ses", account: "acc", verification: "
  * Two-factor failures, narrowed. A wrong password and a wrong code are different problems and get
  * different codes, but neither message says anything the caller did not already supply.
  */
+/** How recent a Google sign-in must be to stand in for a password when changing two-factor. */
+export const RECENT_SIGN_IN_MS = 10 * 60_000;
+
 function mapTwoFactorError(e: unknown): AppError {
   if (e instanceof AppError) return e;
   const message = e instanceof APIError ? String(e.body?.message ?? e.message) : "";
@@ -424,6 +430,12 @@ export function createAuthService(options: AuthOptions): AuthService {
       twoFactor({
         issuer: "Wakeelk",
         skipVerificationOnEnable: false,
+        /*
+         * Accounts made with Google have no password to ask for again. better-auth still demands
+         * the password of any account that has one; for the others, `proveIdentity` requires a
+         * sign-in from the last few minutes instead, so an old borrowed session cannot do it.
+         */
+        allowPasswordless: true,
         totpOptions: { digits: 6, period: 30 },
         backupCodeOptions: { amount: 10, length: 10 },
       }),
@@ -431,6 +443,20 @@ export function createAuthService(options: AuthOptions): AuthService {
     telemetry: { enabled: false },
     logger: { disabled: true },
   });
+
+  /**
+   * Changing two-factor needs proof that the person, not a borrowed session, is asking: their
+   * password, or for an account without one (Google only) a sign-in within RECENT_SIGN_IN_MS.
+   * An account with a password must still give it; better-auth checks it, this only refuses early.
+   */
+  async function proveIdentity(password: string | undefined, ctx: RequestContext): Promise<void> {
+    const current = await auth.api.getSession({ headers: forward(ctx) });
+    if (!current) throw new AppError("unauthenticated");
+    if (password !== undefined) return;
+    if (await hasPassword(options.db.platform, current.user.id)) throw new AppError("invalid_credentials");
+    const signedInAt = new Date(current.session.createdAt).getTime();
+    if ((options.now?.() ?? Date.now()) - signedInAt > RECENT_SIGN_IN_MS) throw new AppError("recent_sign_in_required");
+  }
 
   /** Only the headers better-auth needs, with the client address we resolved. */
   const forward = (ctx: RequestContext): Headers => {
@@ -597,7 +623,11 @@ export function createAuthService(options: AuthOptions): AuthService {
 
     async startTwoFactorEnrolment(password, ctx) {
       try {
-        const result = await auth.api.enableTwoFactor({ body: { password }, headers: forward(ctx) });
+        await proveIdentity(password, ctx);
+        const result = await auth.api.enableTwoFactor({
+          body: password === undefined ? {} : { password },
+          headers: forward(ctx),
+        });
         const { totpURI, backupCodes } = result as { totpURI?: string; backupCodes?: string[] };
         if (totpURI === undefined || backupCodes === undefined) throw new AppError("two_factor_failed");
         return { totpUri: totpURI, backupCodes };
@@ -623,9 +653,10 @@ export function createAuthService(options: AuthOptions): AuthService {
 
     async disableTwoFactor(password, ctx) {
       try {
+        await proveIdentity(password, ctx);
         // Disabling rotates the session too, for the same reason enabling does.
         const { headers } = await auth.api.disableTwoFactor({
-          body: { password },
+          body: password === undefined ? {} : { password },
           headers: forward(ctx),
           returnHeaders: true,
         });
