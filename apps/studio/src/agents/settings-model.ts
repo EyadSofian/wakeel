@@ -1,4 +1,4 @@
-import { AgentExport, type DroppedReference, importableAgentSpec } from "@wakeel/contracts";
+import { AgentExport, type DroppedReference, importableAgentSpec } from "@wakeel/contracts/browser";
 
 /**
  * Reading an export file before import (ADR-099 §3): the same parse and the same drop rule the API

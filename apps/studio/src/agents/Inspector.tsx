@@ -27,7 +27,7 @@ import {
   type HttpToolSpec,
   type ModelSummary,
   type ToolSpec,
-} from "@wakeel/contracts";
+} from "@wakeel/contracts/browser";
 import {
   Badge,
   Button,

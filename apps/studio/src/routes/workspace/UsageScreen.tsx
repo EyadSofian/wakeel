@@ -1,6 +1,6 @@
 import { ChartLineUp, ChatsCircle, Flask, Lightning } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
-import { UsageOverview } from "@wakeel/contracts";
+import { UsageOverview } from "@wakeel/contracts/browser";
 import {
   Card,
   type ChartDay,

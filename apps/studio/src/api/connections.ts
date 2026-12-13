@@ -6,7 +6,7 @@ import type {
   TurnResult,
   UpdateConnectionRequest,
   WebhookTestResult,
-} from "@wakeel/contracts";
+} from "@wakeel/contracts/browser";
 import { api } from "./client";
 
 /** The Connections screens' calls (task 5.5, ADR-030). */

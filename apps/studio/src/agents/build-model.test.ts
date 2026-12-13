@@ -1,4 +1,4 @@
-import { AgentSpec, type ModelSummary, newId } from "@wakeel/contracts";
+import { AgentSpec, type ModelSummary, newId } from "@wakeel/contracts/browser";
 import { describe, expect, test } from "vitest";
 import { capabilities, partsOf, planModels, savedAgo, setSearchFirst } from "./build-model";
 

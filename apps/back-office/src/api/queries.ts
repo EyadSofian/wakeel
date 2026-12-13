@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AdminAuditPage,
   AdminList,
-  AdminMe,
   AdminPlan,
   AdminPlanHistory,
   AdminPlanList,
@@ -18,11 +17,13 @@ import {
   type Subscription,
   SubscriptionList,
   type SubscriptionListQuery,
-} from "@wakeel/contracts";
-import { z } from "zod";
+} from "@wakeel/contracts/browser";
+import type { z } from "zod";
 import { useStepUpGate } from "../shell/StepUp";
-import { api, rememberCsrf } from "./client";
+import { api } from "./client";
 import { keys } from "./keys";
+
+export { type AdminMe, type AdminViewer, useMe } from "./session";
 
 /**
  * Every call the Back Office makes, typed, in one place. Every mutation goes through the step-up
@@ -33,9 +34,6 @@ import { keys } from "./keys";
  * hand-written copy of a response here to drift: a change to a response is a change to its schema,
  * and dates arrive as `Date`.
  */
-
-/** The administrator, with the name and address from their session for the greeting and the column. */
-export type AdminViewer = AdminMe & { user: { name: string; email: string } | null };
 
 const qs = (params: Record<string, string | number | boolean | undefined>): string => {
   const search = new URLSearchParams();
@@ -51,32 +49,6 @@ const read =
   <S extends z.ZodType>(schema: S, path: string) =>
   async (): Promise<z.infer<S>> =>
     schema.parse(await api.get(path));
-
-/** What the session endpoint gives the Back Office: the CSRF token and who is signed in. */
-const SessionView = z.object({
-  csrfToken: z.string().optional(),
-  user: z.object({ name: z.string(), email: z.string() }).optional(),
-});
-
-/**
- * The signed-in administrator, and what their role allows.
- *
- * `retry: false` because the interesting answers here are 401 and 403, and retrying either only
- * delays the screen that explains it. The session's CSRF token is captured on the way past so
- * mutations can send it.
- */
-export function useMe() {
-  return useQuery({
-    queryKey: keys.me,
-    queryFn: async (): Promise<AdminViewer> => {
-      const session = SessionView.parse(await api.get("/v1/auth/session"));
-      rememberCsrf(session.csrfToken);
-      const me = AdminMe.parse(await api.get("/v1/admin/me"));
-      return { ...me, user: session.user ?? null };
-    },
-    retry: false,
-  });
-}
 
 /** Per-day sign-ups and workspaces, and workspaces per plan (ADR-092 operator dashboard). */
 export const useOverviewActivity = () =>

@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import type { AdminPlan } from "@wakeel/contracts";
+import type { AdminPlan } from "@wakeel/contracts/browser";
 import { Button, Dialog, Field, Input, StatCard, Table, Td, THead, Th, Tr, WidgetGrid } from "@wakeel/ui";
 import { FlaskConical, Tags } from "lucide-react";
 import { useState } from "react";

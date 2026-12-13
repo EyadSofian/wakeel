@@ -1,4 +1,4 @@
-import type { Column, Json } from "@wakeel/contracts";
+import type { Column, Json } from "@wakeel/contracts/browser";
 import { Button, Field, Input, Select } from "@wakeel/ui";
 import { useState } from "react";
 import { parseCell } from "./value";

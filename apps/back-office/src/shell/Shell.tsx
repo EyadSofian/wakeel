@@ -1,6 +1,6 @@
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { BRAND } from "@wakeel/config/brand";
-import type { AdminPermission } from "@wakeel/contracts";
+import type { AdminPermission } from "@wakeel/contracts/browser";
 import {
   Button,
   Card,
@@ -16,6 +16,7 @@ import {
   FrameUtilitiesProvider,
   LanguageSwitch,
   ThemeSwitch,
+  useIdleCallback,
   useTheme,
 } from "@wakeel/ui";
 import {
@@ -36,9 +37,9 @@ import {
   Tags,
   Users,
 } from "lucide-react";
-import { useSyncExternalStore } from "react";
+import { Suspense, useSyncExternalStore } from "react";
 import { api, isCode } from "../api/client";
-import { useMe } from "../api/queries";
+import { useMe } from "../api/session";
 import { ENDONYM, LOCALES, type Locale, type MessageKey, SHORT_NAME, useLocale, useT } from "../i18n";
 import { ErrorState, Loading } from "./States";
 import { StepUpProvider } from "./StepUp";
@@ -194,10 +195,12 @@ function Utilities({ name, email }: { name: string; email: string }) {
   );
 }
 
-export function Shell() {
+/** `preload` fetches the other screens' code once the administrator is known (ADR-102 §2). */
+export function Shell({ preload }: { preload?: () => void }) {
   const t = useT();
   const { locale } = useLocale();
   const me = useMe();
+  useIdleCallback(preload, me.isSuccess);
   const [collapsed, toggleRail] = useRailCollapsed();
   const path = useRouterState({ select: (s) => s.location.pathname });
 
@@ -298,7 +301,9 @@ export function Shell() {
         <FrameUtilitiesProvider value={<Utilities name={me.data.user?.name ?? ""} email={me.data.user?.email ?? ""} />}>
           <DashboardPage>
             <StepUpProvider>
-              <Outlet />
+              <Suspense fallback={<Loading />}>
+                <Outlet />
+              </Suspense>
             </StepUpProvider>
           </DashboardPage>
         </FrameUtilitiesProvider>

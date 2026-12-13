@@ -1,4 +1,4 @@
-import type { ModelSummary } from "@wakeel/contracts";
+import type { ModelSummary } from "@wakeel/contracts/browser";
 import { Badge, Button, EmptyState, Field, Skeleton, Table, Td, THead, Th, Tr } from "@wakeel/ui";
 import { useEffect, useState } from "react";
 import { fieldErrors } from "../../../api/client";

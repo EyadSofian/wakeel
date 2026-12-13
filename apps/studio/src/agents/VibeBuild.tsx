@@ -1,6 +1,6 @@
 import { Check, CircleNotch, Globe, Robot, Sparkle, WarningCircle } from "@phosphor-icons/react";
-import { Banner, Button, useMotionTokens } from "@wakeel/ui";
-import { motion } from "motion/react";
+import { Banner, Button, MotionScope, useMotionTokens } from "@wakeel/ui";
+import { m } from "motion/react";
 import type { CreateProgress, CreateStep, KnowledgeProgress } from "./create";
 import { stepState } from "./create";
 import { FileStackArt } from "./VibeArt";
@@ -165,7 +165,7 @@ export function VibeBuild({
   onProceed?: () => void;
   proceeding?: boolean;
 }) {
-  const m = useMotionTokens();
+  const tokens = useMotionTokens();
   const states = steps.map((s) => stepState(s.step, progress, knowledge));
   const done = steps.filter((_, i) => states[i] === "done");
   const working = steps.filter((_, i) => states[i] === "working");
@@ -177,110 +177,112 @@ export function VibeBuild({
     onProceed !== undefined && progress.step === "learning" && knowledge !== undefined && !knowledge.settled;
 
   return (
-    <section aria-label="Building your agent" className="wk-halo-backdrop flex flex-col gap-8">
-      <div className="flex flex-col gap-3">
-        <span className="wk-vibe-eyebrow">
-          <Sparkle className="size-icon" weight="fill" aria-hidden="true" />
-          Building · {percent}%
-        </span>
-        <h1 className="text-display font-semibold text-primary">Your agent is taking shape</h1>
-        <p className="text-content text-secondary">
-          It keeps going if you leave, and opens in a test chat when it is ready.
-        </p>
-      </div>
+    <MotionScope>
+      <section aria-label="Building your agent" className="wk-halo-backdrop flex flex-col gap-8">
+        <div className="flex flex-col gap-3">
+          <span className="wk-vibe-eyebrow">
+            <Sparkle className="size-icon" weight="fill" aria-hidden="true" />
+            Building · {percent}%
+          </span>
+          <h1 className="text-display font-semibold text-primary">Your agent is taking shape</h1>
+          <p className="text-content text-secondary">
+            It keeps going if you leave, and opens in a test chat when it is ready.
+          </p>
+        </div>
 
-      <div
-        className="wk-vibe-rail"
-        role="progressbar"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={percent}
-        aria-label="Progress"
-      >
-        <span className="wk-vibe-rail-fill" style={{ width: `${Math.min(100, Math.max(4, percent))}%` }} />
-      </div>
+        <div
+          className="wk-vibe-rail"
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={percent}
+          aria-label="Progress"
+        >
+          <span className="wk-vibe-rail-fill" style={{ width: `${Math.min(100, Math.max(4, percent))}%` }} />
+        </div>
 
-      {done.length > 0 || working.length > 1 ? (
-        <ul className="flex flex-wrap gap-3" aria-label="Steps">
-          {done.map((s) => (
-            <motion.li
-              key={s.step}
-              className="wk-step-pill"
-              initial={m.reduced ? false : { opacity: 0, scale: 0.96 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={m.liquid.expressive}
-            >
-              <Check className="size-icon text-success" weight="bold" aria-hidden="true" />
-              {s.title}
-            </motion.li>
-          ))}
-          {working
-            .filter((s) => s !== lead)
-            .map((s) => (
-              <li key={s.step} className="wk-step-pill wk-step-pill-working">
-                <CircleNotch className="wk-spin size-icon text-accent-text" weight="bold" aria-hidden="true" />
-                <span>{s.title}</span>
-                <span dir="auto" className="tabular-nums text-tertiary">
-                  {s.detail}
-                </span>
+        {done.length > 0 || working.length > 1 ? (
+          <ul className="flex flex-wrap gap-3" aria-label="Steps">
+            {done.map((s) => (
+              <m.li
+                key={s.step}
+                className="wk-step-pill"
+                initial={tokens.reduced ? false : { opacity: 0, scale: 0.96 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={tokens.liquid.expressive}
+              >
+                <Check className="size-icon text-success" weight="bold" aria-hidden="true" />
+                {s.title}
+              </m.li>
+            ))}
+            {working
+              .filter((s) => s !== lead)
+              .map((s) => (
+                <li key={s.step} className="wk-step-pill wk-step-pill-working">
+                  <CircleNotch className="wk-spin size-icon text-accent-text" weight="bold" aria-hidden="true" />
+                  <span>{s.title}</span>
+                  <span dir="auto" className="tabular-nums text-tertiary">
+                    {s.detail}
+                  </span>
+                </li>
+              ))}
+          </ul>
+        ) : null}
+
+        <div aria-live="polite">
+          {lead ? (
+            // Keyed by step: a new step replays the entrance (CSS, so reduced motion and screenshots
+            // get the settled frame).
+            <article key={lead.step} className="wk-stage-card wk-stage-enter wk-processing wk-glow">
+              <StepArt step={lead.step} />
+              <div className="flex min-w-0 flex-1 flex-col gap-3">
+                <span className="text-small font-medium text-accent-text">In progress</span>
+                <h2 className="text-heading font-semibold text-primary">{lead.title}</h2>
+                <p dir="auto" className="text-content tabular-nums text-primary">
+                  {lead.detail}
+                </p>
+                <p className="text-body text-secondary">{lead.explain}</p>
+                {knowledge && (lead.step === "website" || lead.step === "files" || lead.step === "learning") ? (
+                  <StageCounts k={knowledge} />
+                ) : null}
+              </div>
+            </article>
+          ) : null}
+        </div>
+
+        {canProceed ? (
+          <div className="wk-proceed">
+            <p className="text-body text-secondary">
+              {readSoFar > 0
+                ? `The agent can already search the ${plural(readSoFar, "page or file", "pages and files")} read so far. Write it now and the rest keeps being read in the background, or wait for everything.`
+                : "Nothing is searchable yet. You can write the agent now; it learns each page as it is read."}
+            </p>
+            <Button onClick={onProceed} disabled={proceeding}>
+              {proceeding ? "Writing after this check…" : "Write the agent now"}
+            </Button>
+          </div>
+        ) : null}
+
+        {waiting.length > 0 ? (
+          <ol className="flex flex-col gap-2" aria-label="Next">
+            {waiting.map((s) => (
+              <li key={s.step} className="wk-step-waiting">
+                <span className="wk-step-waiting-dot" aria-hidden="true" />
+                {s.title}
               </li>
             ))}
-        </ul>
-      ) : null}
-
-      <div aria-live="polite">
-        {lead ? (
-          // Keyed by step: a new step replays the entrance (CSS, so reduced motion and screenshots
-          // get the settled frame).
-          <article key={lead.step} className="wk-stage-card wk-stage-enter wk-processing wk-glow">
-            <StepArt step={lead.step} />
-            <div className="flex min-w-0 flex-1 flex-col gap-3">
-              <span className="text-small font-medium text-accent-text">In progress</span>
-              <h2 className="text-heading font-semibold text-primary">{lead.title}</h2>
-              <p dir="auto" className="text-content tabular-nums text-primary">
-                {lead.detail}
-              </p>
-              <p className="text-body text-secondary">{lead.explain}</p>
-              {knowledge && (lead.step === "website" || lead.step === "files" || lead.step === "learning") ? (
-                <StageCounts k={knowledge} />
-              ) : null}
-            </div>
-          </article>
+          </ol>
         ) : null}
-      </div>
 
-      {canProceed ? (
-        <div className="wk-proceed">
-          <p className="text-body text-secondary">
-            {readSoFar > 0
-              ? `The agent can already search the ${plural(readSoFar, "page or file", "pages and files")} read so far. Write it now and the rest keeps being read in the background, or wait for everything.`
-              : "Nothing is searchable yet. You can write the agent now; it learns each page as it is read."}
-          </p>
-          <Button onClick={onProceed} disabled={proceeding}>
-            {proceeding ? "Writing after this check…" : "Write the agent now"}
-          </Button>
-        </div>
-      ) : null}
-
-      {waiting.length > 0 ? (
-        <ol className="flex flex-col gap-2" aria-label="Next">
-          {waiting.map((s) => (
-            <li key={s.step} className="wk-step-waiting">
-              <span className="wk-step-waiting-dot" aria-hidden="true" />
-              {s.title}
-            </li>
-          ))}
-        </ol>
-      ) : null}
-
-      {knowledge && knowledge.failed.length > 0 ? (
-        <Banner tone="warning" title="Some sources could not be read">
-          <span className="flex items-start gap-3" dir="auto">
-            <WarningCircle className="size-icon shrink-0" aria-hidden="true" />
-            {knowledge.failed.join(", ")}. The agent is built from the rest; you can retry them in Knowledge.
-          </span>
-        </Banner>
-      ) : null}
-    </section>
+        {knowledge && knowledge.failed.length > 0 ? (
+          <Banner tone="warning" title="Some sources could not be read">
+            <span className="flex items-start gap-3" dir="auto">
+              <WarningCircle className="size-icon shrink-0" aria-hidden="true" />
+              {knowledge.failed.join(", ")}. The agent is built from the rest; you can retry them in Knowledge.
+            </span>
+          </Banner>
+        ) : null}
+      </section>
+    </MotionScope>
   );
 }

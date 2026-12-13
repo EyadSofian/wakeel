@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { Problem } from "@wakeel/contracts";
+import { Problem } from "@wakeel/contracts/browser";
 import { BOT } from "./canvas-fixtures";
 import { type MockState, WS } from "./mock-api";
 

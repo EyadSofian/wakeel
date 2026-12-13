@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import type { AdminUserDetail } from "@wakeel/contracts";
+import type { AdminUserDetail } from "@wakeel/contracts/browser";
 import { Badge, Banner, Button, Card, Dialog, Field, Table, Td, Textarea, THead, Th, Tr } from "@wakeel/ui";
 import { Building2, UserRound } from "lucide-react";
 import { type ReactNode, useState } from "react";

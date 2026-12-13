@@ -11,7 +11,7 @@ import {
   TreeStructure,
   WarningCircle,
 } from "@phosphor-icons/react";
-import { ERRORS, type ErrorCode, type KnowledgeSourceSummary } from "@wakeel/contracts";
+import { ERRORS, type ErrorCode, type KnowledgeSourceSummary } from "@wakeel/contracts/browser";
 import { Button } from "@wakeel/ui";
 import type { ReactNode } from "react";
 import { fileKind } from "../../agents/KnowledgeDrop";

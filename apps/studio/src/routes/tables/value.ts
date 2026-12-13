@@ -1,4 +1,4 @@
-import { type Column, Json } from "@wakeel/contracts";
+import { type Column, Json } from "@wakeel/contracts/browser";
 
 export function displayCell(value: Json | undefined) {
   if (value == null) return "";

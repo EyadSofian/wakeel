@@ -10,7 +10,7 @@ import {
   Wrench,
 } from "@phosphor-icons/react";
 import { useNavigate } from "@tanstack/react-router";
-import type { AgentSpec } from "@wakeel/contracts";
+import type { AgentSpec } from "@wakeel/contracts/browser";
 import { CATEGORY_CLASSES, type Category, Count, Kbd, TypeTile } from "@wakeel/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useKnowledgeBases } from "../api/knowledge";

@@ -1,5 +1,5 @@
-import type { AuditEntryResponse } from "@wakeel/contracts";
-import { FALLBACK_PUBLIC_PLANS } from "@wakeel/contracts";
+import type { AuditEntryResponse } from "@wakeel/contracts/browser";
+import { FALLBACK_PUBLIC_PLANS } from "@wakeel/contracts/browser";
 import { describe, expect, test } from "vitest";
 import {
   changeLabel,

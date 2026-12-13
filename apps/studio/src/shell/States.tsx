@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ERRORS, fill } from "@wakeel/contracts";
+import { ERRORS, fill } from "@wakeel/contracts/browser";
 import { Button, buttonClasses } from "@wakeel/ui";
 import { AppShell } from "./AppShell";
 

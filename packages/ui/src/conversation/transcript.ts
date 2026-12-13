@@ -6,7 +6,7 @@ import {
   ERRORS,
   type TypingActivity,
   type UserMessagePayload,
-} from "@wakeel/contracts";
+} from "@wakeel/contracts/browser";
 import { settledText } from "./parse-markdown";
 
 /**
