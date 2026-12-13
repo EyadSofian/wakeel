@@ -416,7 +416,8 @@ export async function listPlatformUsers(db: NodePgDatabase, query: PlatformListQ
   const limit = pageSize(query.limit);
   const search = query.search?.trim();
   const result = await db.execute<Record<string, unknown>>(sql`
-    select u.id, u.email::text as email, u.name, u.email_verified, u.two_factor_enabled, u.created_at
+    select u.id, u.email::text as email, u.name, u.email_verified, u.two_factor_enabled, u.created_at,
+           u.suspended_at, u.last_sign_in_at
     from users u
     where (${search ?? null}::text is null or u.email::text ilike ${`%${search ?? ""}%`} or u.name ilike ${`%${search ?? ""}%`})
       and (${query.after ?? null}::text is null or u.id > ${query.after ?? null})
@@ -430,6 +431,8 @@ export async function listPlatformUsers(db: NodePgDatabase, query: PlatformListQ
     email_verified: boolean;
     two_factor_enabled: boolean;
     created_at: Date;
+    suspended_at: Date | string | null;
+    last_sign_in_at: Date | string | null;
   }[];
   const page = rows.slice(0, limit);
   const counts = await countsBy(
@@ -445,6 +448,8 @@ export async function listPlatformUsers(db: NodePgDatabase, query: PlatformListQ
       twoFactorEnabled: r.two_factor_enabled,
       createdAt: r.created_at,
       workspaceCount: counts.get(r.id) ?? 0,
+      suspended: r.suspended_at !== null,
+      lastSignInAt: r.last_sign_in_at === null ? null : new Date(r.last_sign_in_at),
     })),
     hasMore: rows.length > limit,
   };

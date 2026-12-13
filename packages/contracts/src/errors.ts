@@ -513,6 +513,22 @@ export const ERRORS = {
     title: "Only the published version can be retired",
     fix: "Open the published version of this plan.",
   },
+  // ADR-098 §5: suspending a person.
+  account_suspended: {
+    status: 403,
+    title: "This account is suspended",
+    fix: "Contact {contactEmail} if you think this is a mistake.",
+  },
+  user_state: {
+    status: 409,
+    title: "This account is already {state}",
+    fix: "Reload to see its current state.",
+  },
+  user_is_admin: {
+    status: 409,
+    title: "This person is a platform administrator",
+    fix: "Revoke their administrator access first, then suspend the account.",
+  },
   // ADR-098 §4: subscriptions, and what a suspended or lapsed workspace is told.
   workspace_suspended: {
     status: 403,

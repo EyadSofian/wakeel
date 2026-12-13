@@ -1,4 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
+import { BRAND } from "@wakeel/config";
 import { AppError, type AuthUser, newId, type SignInRequest, type SignUpRequest } from "@wakeel/contracts";
 import {
   accounts,
@@ -6,6 +7,8 @@ import {
   deleteSessionsForUser,
   hasPassword,
   hasTwoFactor,
+  isUserSuspended,
+  recordSignIn,
   sessions,
   twoFactors,
   users,
@@ -244,8 +247,13 @@ const ID_PREFIX = { user: "usr", session: "ses", account: "acc", verification: "
 /** How recent a Google sign-in must be to stand in for a password when changing two-factor. */
 export const RECENT_SIGN_IN_MS = 10 * 60_000;
 
+/** The code the session hook throws for a suspended person, mapped to `account_suspended`. */
+const SUSPENDED = "ACCOUNT_SUSPENDED";
+const suspended = () => new AppError("account_suspended", { contactEmail: BRAND.contactEmail });
+
 function mapTwoFactorError(e: unknown): AppError {
   if (e instanceof AppError) return e;
+  if (e instanceof APIError && (e.body as { code?: unknown } | undefined)?.code === SUSPENDED) return suspended();
   const message = e instanceof APIError ? String(e.body?.message ?? e.message) : "";
   if (/password/i.test(message)) return new AppError("invalid_credentials");
   return new AppError("two_factor_failed");
@@ -402,6 +410,26 @@ export function createAuthService(options: AuthOptions): AuthService {
       },
     },
     session: { expiresIn: SESSION_DAYS * DAY_SECONDS, updateAge: DAY_SECONDS },
+    /**
+     * ADR-098 §5: a suspended person gets no session, by any route — password, Google, or the
+     * second step of two-factor — because every one of them ends by creating a session row here.
+     * A new session is also recorded as the last sign-in, since sessions are deleted on sign-out
+     * and cannot answer "when did they last sign in" afterwards.
+     */
+    databaseHooks: {
+      session: {
+        create: {
+          async before(session) {
+            if (await isUserSuspended(options.db.platform, session.userId)) {
+              throw APIError.from("FORBIDDEN", { message: "This account is suspended", code: SUSPENDED });
+            }
+          },
+          async after(session) {
+            await recordSignIn(options.db.platform, session.userId, new Date(options.now?.() ?? Date.now()));
+          },
+        },
+      },
+    },
     trustedOrigins: [options.studioOrigin],
     // Our own limiter (Redis, shared by replicas); better-auth's is in-memory per process.
     rateLimit: { enabled: false },
@@ -735,8 +763,11 @@ export function createAuthService(options: AuthOptions): AuthService {
 
     async getSession(ctx) {
       const { headers, response } = await auth.api.getSession({ headers: forward(ctx), returnHeaders: true });
+      // ADR-098 §5: suspending deletes every session, so this is the second line: a session that
+      // somehow survives (a cached cookie, a race with the delete) is not a session.
+      const live = response && !(await isUserSuspended(options.db.platform, response.user.id)) ? response : null;
       return {
-        value: response ? view(response.user, response.session) : undefined,
+        value: live ? view(live.user, live.session) : undefined,
         setCookie: headers.getSetCookie(),
       };
     },
@@ -758,6 +789,8 @@ function mapError(error: unknown): unknown {
   if (!(error instanceof APIError)) return error;
   const code = (error.body as { code?: unknown } | undefined)?.code;
   switch (code) {
+    case SUSPENDED:
+      return suspended();
     case "INVALID_EMAIL_OR_PASSWORD":
       return new AppError("invalid_credentials", {}, { cause: error });
     case "USER_ALREADY_EXISTS":

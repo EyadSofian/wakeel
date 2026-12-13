@@ -4,6 +4,7 @@ import {
   AdminPlan,
   AdminPlanHistory,
   AdminPlanList,
+  AdminUserDetail,
   type CreatePlanRequest,
   type CreateSubscriptionRequest,
   type PlanDraftBody,
@@ -48,6 +49,9 @@ export interface PlatformUser {
   twoFactorEnabled: boolean;
   createdAt: string;
   workspaceCount: number;
+  /** ADR-098 §5. */
+  suspended: boolean;
+  lastSignInAt: string | null;
 }
 
 export interface PlatformWorkspace {
@@ -373,3 +377,26 @@ export const useSubscriptionAction = () =>
   }>(({ action, subscription, body }) =>
     api.post(`/v1/admin/subscriptions/${subscription.id}/${action}`, body, { ifMatch: subscription.revision }),
   );
+
+// People (ADR-098 §5) -----------------------------------------------------------------------------
+
+export const useUser = (userId: string) =>
+  useQuery({
+    queryKey: ["user", userId],
+    queryFn: async () => AdminUserDetail.parse(await api.get(`/v1/admin/users/${userId}`)),
+  });
+
+export type UserAction = "suspend" | "unsuspend" | "sign-out";
+
+export function useUserAction() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, action, reason }: { userId: string; action: UserAction; reason: string }) =>
+      api.post(`/v1/admin/users/${userId}/${action}`, { reason }),
+    onSuccess: (_data, vars) => {
+      void client.invalidateQueries({ queryKey: ["user", vars.userId] });
+      void client.invalidateQueries({ queryKey: ["users"] });
+      void client.invalidateQueries({ queryKey: ["audit"] });
+    },
+  });
+}
