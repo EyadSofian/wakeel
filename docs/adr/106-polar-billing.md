@@ -1,6 +1,6 @@
 # ADR-106: Polar as merchant of record, in place of Paddle
 
-**Status:** proposed (2026-12-14)
+**Status:** accepted (2026-12-14). Asked "توافق على ADR-106 وأدمج #312 وبعده #313 وأنشر؟", Eyad wrote "موافق، ادمج #312 و#313 وانشر واعمل ديبلوي".
 **Owner input:** Eyad, 2026-12-14: set up Polar on the existing organization `wakeelk` (id `071ac709-d153-48fa-ab23-456ca52e1d53`), **production**, with products that mirror the Back Office catalogue. Asked whether Polar replaces Paddle or runs beside it, he chose "Polar in place of Paddle". Offered sandbox first, he chose production directly.
 **Changes:** C6 in `docs/marketing/commercial-decisions.md` (Paddle) is reopened and answered Polar. ADR-077's provider sections (§1 "Paddle Billing only", the Paddle facts table, §3's signature scheme, §8's `PADDLE_*` variables) are replaced by §§1–4 below. ADR-077's **design** stays: server-issued checkout intents and claims, a webhook handler that persists then enqueues, a reducer instead of state transitions, entitlements derived and never trusted from the browser, the portal for self-service, and emulator and eval traffic never billable.
 **Builds on:** ADR-077 (billing design), ADR-098 (plan versions, prices and the `subscriptions` table), ADR-088 (platform-managed model keys).
