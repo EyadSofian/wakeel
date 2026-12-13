@@ -15,6 +15,9 @@ export const DIRECTION: Record<Locale, "ltr" | "rtl"> = { en: "ltr", ar: "rtl" }
 /** What each locale calls itself; a language menu never translates its own options. */
 export const ENDONYM: Record<Locale, string> = { en: "English", ar: "العربية" };
 
+/** The short form the top bar's language switch shows (ADR-101), in the language itself. */
+export const SHORT_NAME: Record<Locale, string> = { en: "EN", ar: "ع" };
+
 /** Shared with the inline boot script in index.html; changing it here means changing it there. */
 export const LOCALE_STORAGE_KEY = "wakeel-studio-locale";
 

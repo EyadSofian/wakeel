@@ -135,3 +135,37 @@ export function Textarea({ className, rows = 3, ...rest }: TextareaHTMLAttribute
     />
   );
 }
+
+/**
+ * A labelled checkbox with an optional line of help under the label. The native control keeps
+ * keyboard and screen-reader behaviour; the accent colours its tick.
+ */
+export function Checkbox({
+  label,
+  help,
+  checked,
+  onChange,
+  disabled,
+}: {
+  label: string;
+  help?: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <label className="flex cursor-pointer items-start gap-4 has-disabled:cursor-not-allowed has-disabled:opacity-50">
+      <input
+        type="checkbox"
+        className="mt-1 size-icon shrink-0 accent-accent"
+        checked={checked}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.checked)}
+      />
+      <span className="flex flex-col">
+        <span className="text-body text-primary">{label}</span>
+        {help === undefined ? null : <span className="text-small text-secondary">{help}</span>}
+      </span>
+    </label>
+  );
+}

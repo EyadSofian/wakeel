@@ -22,6 +22,7 @@ export * from "./message";
 export * from "./models";
 export * from "./node";
 export * from "./plan-limits";
+export * from "./plans";
 export * from "./platform";
 export * from "./portable";
 export * from "./references";

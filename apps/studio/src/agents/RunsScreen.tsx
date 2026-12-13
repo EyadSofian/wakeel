@@ -167,7 +167,14 @@ function RunPanel({
 }) {
   const run = useAgentRun(workspaceId, botId, turnId);
   return (
-    <SidePanel label="Run" title="Run" closeLabel="Close" onClose={onClose}>
+    <SidePanel
+      pane="runs-run"
+      label="Run"
+      title="Run"
+      closeLabel="Close"
+      resizeLabel="Resize the run"
+      onClose={onClose}
+    >
       {run.error ? <ProblemBanner error={run.error} /> : null}
       {run.isPending ? (
         <Skeleton className="h-4 w-full" />

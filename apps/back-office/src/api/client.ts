@@ -66,10 +66,16 @@ async function parse(res: Response): Promise<unknown> {
   }
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+/** A document revision for `If-Match` (architecture §3): mutable documents refuse a stale edit. */
+export interface Conditional {
+  ifMatch?: number;
+}
+
+async function request<T>(method: string, path: string, body?: unknown, conditional: Conditional = {}): Promise<T> {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers["content-type"] = "application/json";
   if (method !== "GET" && csrfToken !== undefined) headers[CSRF_HEADER] = csrfToken;
+  if (conditional.ifMatch !== undefined) headers["if-match"] = `"${conditional.ifMatch}"`;
 
   let res: Response;
   try {
@@ -99,8 +105,9 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 
 export const api = {
   get: <T>(path: string) => request<T>("GET", path),
-  post: <T>(path: string, body?: unknown) => request<T>("POST", path, body),
-  del: <T>(path: string) => request<T>("DELETE", path),
+  post: <T>(path: string, body?: unknown, conditional?: Conditional) => request<T>("POST", path, body, conditional),
+  put: <T>(path: string, body: unknown, conditional?: Conditional) => request<T>("PUT", path, body, conditional),
+  del: <T>(path: string, conditional?: Conditional) => request<T>("DELETE", path, undefined, conditional),
 };
 
 /** True when this error is the api refusing for a reason the interface should handle specially. */

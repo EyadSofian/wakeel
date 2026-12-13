@@ -45,6 +45,7 @@ import { turnKnowledge } from "@wakeel/retrieval/service";
 import { audit } from "@wakeel/telemetry";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
+import { etag, expectedRevision } from "../revision";
 import { auditActor, requireMember, type StudioDeps } from "../studio";
 import type { BridgeContext } from "./bridge/auth";
 import { type BridgeDeps, inbound } from "./bridge/index";
@@ -147,22 +148,8 @@ function slugFor(name: string): string {
   return `${base || "agent"}-${suffix}`.replace(/^-/, "");
 }
 
-const etag = (rev: number) => `"${rev}"`;
 const CONVERSATION_POLL_MS = 250;
 const CONVERSATION_WAIT_MS = 30_000;
-
-function expectedRevision(request: FastifyRequest): number {
-  const header = request.headers["if-match"];
-  const match = typeof header === "string" ? /^(?:W\/)?"?(\d{1,9})"?$/.exec(header.trim()) : null;
-  if (!match) {
-    throw new AppError(
-      "validation_failed",
-      {},
-      { errors: [{ path: "If-Match", code: "required", message: "Send the revision you edited as If-Match" }] },
-    );
-  }
-  return Number(match[1]);
-}
 
 export async function agentRoutes(app: FastifyInstance, deps: AgentRoutesDeps): Promise<void> {
   const { studio } = deps;
