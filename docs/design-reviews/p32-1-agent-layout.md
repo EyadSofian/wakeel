@@ -11,13 +11,14 @@
   - `layout/build-folded-*`, `layout/build-unfolded-*`, `layout/build-resized-*` (handle hovered), `layout/test-resized-*` (handle focused), in LTR and RTL, light and dark;
   - `account/menu-*`, the menu in the top bar.
 - Back Office, every screen, plus `account/menu-*`.
-- Totals: STUDIO_TOTAL Studio shots and 117 Back Office shots. Every baseline refreshed.
+- Totals: 613 Studio shots and 161 Back Office shots (main's new plan screens included), after merging main. Every baseline refreshed.
 
 **Images** (`p32-1/`):
 - `build-folded-ltr-light.png`: Build with the column folded, every zone open.
 - `build-resized-rtl-dark.png`: every pane widened, in Arabic, with the inspector's handle hovered.
 - `menu-rtl-light.png`: the person's menu dropping from the avatar at the top left in Arabic.
 - `back-office-menu-ltr-dark.png`: the same controls in the Back Office.
+- `theme-swap-frames.png`: the theme button at 0/25/50/75/100 % of its swap, in dark.
 
 ## Pass 1
 
@@ -45,13 +46,19 @@ Fixes after pass 1:
 
 | # | Check | Result | Evidence |
 |---|---|---|---|
+| 7 | Truncation, overlap | fail | With the overflow rule gone, the caret still ran under the trace column's border at a 344 px chat (`layout/build-unfolded-ltr-light`, column unfolded). Main's `agent-build-add-default-light-1440` shows the same, so this predates the change. Fix: below 400 px the dock's "Test agent" heading becomes screen-reader text, as Reset's label already does; the section keeps its "Test agent" label. |
+
+## Pass 4
+
+| # | Check | Result | Evidence |
+|---|---|---|---|
 | 1 | Accent use | pass | Accent appears on the resize handle's line on hover, focus and drag (`layout/build-resized-*`, `layout/test-resized-*`), on focus rings, and on Publish. The language switch marks its choice with a muted fill, not the accent, so Publish stays the one accented action in the Build bar. |
 | 2 | Decoration | pass | No gradient, glow or blur is added. The handle is a 2 px line on an 8 px transparent grab area. |
 | 3 | Status colours | pass | Status colours appear only on Sign out (error, as before) and the run statuses. |
 | 4 | Dark hierarchy | pass | `layout/*-dark`, `account/menu-*-dark`: the avatar is the muted round tile, the language switch's choice is one step lighter, and the menu is a raised surface with the pop shadow. This is the same order of weight as light, not an inversion. |
 | 5 | Weights and sizes | pass | The controls use the small size at medium weight. The avatar's initials keep the monogram's semibold. Nothing is in caps; EN is an abbreviation, as in the reference. |
 | 6 | Sentence case | pass | "Switch to the dark theme", "Theme, language and account", "Resize the inspector", "Resize the test panel". |
-| 7 | Truncation, overlap | pass | `layout/build-unfolded-ltr-light` and `layout/build-resized-*`: the dock header, its caret and the trace heading are whole. A 1280 window with the widest panes keeps 240 px of canvas and no sideways scroll (layout spec). |
+| 7 | Truncation, overlap | pass | `layout/build-unfolded-ltr-light` and `layout/build-resized-*`: the dock's tabs, Reset, caret and the trace heading are whole. A 1280 window with the widest panes keeps 240 px of canvas and no sideways scroll (layout spec). |
 | 8 | Radii | pass | The controls and the language pill are fully round, like the header's other pills (`wk-segments`). The menu keeps its 14 px (`--radius-lg`). |
 | 9 | Shadows | pass | Only the menu, which floats, has the pop shadow. The handles and controls have none. The avatar's hover ring is a 2 px solid ring, not a shadow. |
 | 10 | 4 px grid | pass | 8 px between the controls (`--space-4`; the first draft used the 6 px half step, which ADR-097 keeps inside one control). 8 px from avatar to menu. A 16 px top line. A 40 px control height. |
@@ -65,13 +72,17 @@ Fixes after pass 1:
 | 18 | Focus ring | pass | `layout/test-resized-*`: the focused graph handle shows its accent line. The controls take the standard 2 px ring (`.wk-utility:focus-visible`). |
 | 19 | Weakest element | pass | The Conversations page with a run open at 1280 still wraps its actions onto a second line (`agent-runs/default-*-1280`). That was already so before this change: the run panel takes 520 px. It can now be narrowed by dragging, which unwraps them. |
 
-**Result:** pass, all 19, on pass 3.
+**Result:** pass, all 19, on pass 4.
 
 ## Motion
 
 `apps/studio/tests/motion-layout.spec.ts` writes frames at 0, 25, 50, 75 and 100 % to `apps/studio/.motion/layout/`.
 
-MOTION_RESULT
+Four tests, all pass:
+- **Column fold, normal:** measured on the frames, the column's width goes 232 → 137 → 95 → 80 → 76 px at 0/25/50/75/100 % of `--duration-slow` (200 ms, `--ease-out`). A per-frame sample of a natural fold only ever shrinks and never goes below 76 px. The graph's cards are on screen throughout, so there is no blank frame.
+- **Column fold, reduced:** the same curve over 80 ms.
+- **Theme, normal:** the moon turns away (90°) and shrinks as the sun turns in, over `--duration-base` (`swap` token). At 25 % both are visible mid-turn; from 50 % the sun is settled.
+- **Theme, reduced:** the icons only cross-fade. `rotate` stays 0deg and `scale` stays 1, which the test asserts.
 
 ## Seven gates
 

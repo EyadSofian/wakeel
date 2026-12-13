@@ -34,17 +34,32 @@ for (const reduced of [false, true]) {
     const nav = page.locator(".wk-frame-nav");
     const from = (await nav.boundingBox())?.width ?? 0;
     expect(from).toBe(232);
-    // The width transition is caught as it starts: the route change and the fold land in one frame.
+    // 1. A natural fold, sampled every frame until it ends: the width only ever shrinks.
     await page.evaluate(() => {
-      (window as unknown as { __widths: number[] }).__widths = [];
+      const w = window as unknown as { __widths: number[] };
+      w.__widths = [];
       const el = document.querySelector(".wk-frame-nav");
       const tick = () => {
         if (!el) return;
-        (window as unknown as { __widths: number[] }).__widths.push(el.getBoundingClientRect().width);
-        if ((window as unknown as { __widths: number[] }).__widths.length < 40) requestAnimationFrame(tick);
+        const width = el.getBoundingClientRect().width;
+        w.__widths.push(width);
+        if (width > 76 || w.__widths.length < 3) requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);
     });
+    await nav.getByRole("link", { name: SPEC.name }).click();
+    await expect(nav).toHaveAttribute("data-collapsed", "true");
+    await expect.poll(async () => (await nav.boundingBox())?.width).toBe(76);
+    const widths = await page.evaluate(() => (window as unknown as { __widths: number[] }).__widths);
+    expect(widths.length).toBeGreaterThan(1);
+    for (let i = 1; i < widths.length; i++) expect(widths[i]).toBeLessThanOrEqual((widths[i - 1] ?? 0) + 0.5);
+    expect(Math.min(...widths)).toBeGreaterThanOrEqual(76);
+    // The canvas is never blank while the column moves: the graph's cards are on screen.
+    await expect(page.locator(".react-flow__node").first()).toBeVisible();
+
+    // 2. Out to Knowledge (the person's own choice comes back), and in again for the frames.
+    await nav.getByRole("link", { name: "Knowledge" }).click();
+    await expect.poll(async () => (await nav.boundingBox())?.width).toBe(232);
     await nav.getByRole("link", { name: SPEC.name }).click();
     await expect(nav).toHaveAttribute("data-collapsed", "true");
     const total = reduced ? 80 : 200;
@@ -57,10 +72,6 @@ for (const reduced of [false, true]) {
       for (const a of document.getAnimations()) a.finish();
     });
     await expect.poll(async () => (await nav.boundingBox())?.width).toBe(76);
-    // The column's width only ever shrinks on the way: no jump back, no frame at zero.
-    const widths = await page.evaluate(() => (window as unknown as { __widths: number[] }).__widths);
-    for (let i = 1; i < widths.length; i++) expect(widths[i]).toBeLessThanOrEqual((widths[i - 1] ?? 0) + 0.5);
-    expect(Math.min(...widths)).toBeGreaterThanOrEqual(76);
   });
 
   test(`motion: the theme icons trade places, ${mode}`, async ({ page }) => {
