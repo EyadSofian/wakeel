@@ -2,6 +2,7 @@ import { mkdirSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { BOT, json, mockAgents, SHOT_TIME, SHOTS_DIR, SIZES, SPEC, WS } from "./agents-fixtures";
 import type { MockState } from "./mock-api";
+import { say } from "./say";
 import { THEMES } from "./screens";
 
 /**
@@ -107,9 +108,9 @@ const SHOTS: Shot[] = [
     route: `/w/${WS}`,
     states: ["default", "rtl"],
     prepare: async (page) => {
-      await page.getByRole("button", { name: `More for ${SPEC.name}` }).click();
-      await page.getByRole("menuitem", { name: "Archive agent" }).click();
-      await expect(page.getByRole("dialog", { name: "Archive agent" })).toBeVisible();
+      await page.getByRole("button", { name: await say(page, "agentsHome.moreFor", { name: SPEC.name }) }).click();
+      await page.getByRole("menuitem", { name: await say(page, "agentsHome.menu.archive") }).click();
+      await expect(page.getByRole("dialog", { name: await say(page, "agentsHome.archive.title") })).toBeVisible();
     },
   },
   {
@@ -134,7 +135,7 @@ const SHOTS: Shot[] = [
     prepare: async (page, state) => {
       if (state === "rtl")
         await page
-          .getByLabel("What should it do?")
+          .getByLabel(await say(page, "agentsHome.create.purpose"))
           .fill("مساعد خدمة عملاء لمتجر إلكتروني، يجيب عن أسئلة الطلبات والشحن والاسترجاع، ويحوّل إلى موظف عند الحاجة.");
     },
   },
@@ -190,10 +191,12 @@ const SHOTS: Shot[] = [
     // p26-2: while the crawl walks the site, the running step shows pages found so far, every
     // stage's live count, and "Write the agent now".
     prepare: async (page) => {
-      await page.getByPlaceholder("yourcompany.com").fill("oasis.example");
-      await page.getByRole("button", { name: "Build my agent" }).click();
-      await expect(page.getByText("42 pages found so far · 17 read")).toBeVisible();
-      await expect(page.getByRole("button", { name: "Write the agent now" })).toBeVisible();
+      await page.getByPlaceholder(await say(page, "agentsHome.create.websitePlaceholder")).fill("oasis.example");
+      await page.getByRole("button", { name: await say(page, "agentsHome.create.submit") }).click();
+      await expect(
+        page.getByText(await say(page, "agentsHome.build.website.crawling", { count: 42, read: 17 })),
+      ).toBeVisible();
+      await expect(page.getByRole("button", { name: await say(page, "agentsHome.build.proceed") })).toBeVisible();
     },
   },
   {
@@ -246,12 +249,17 @@ const SHOTS: Shot[] = [
     route: `/w/${WS}/b/${BOT}`,
     states: ["default", "rtl"],
     prepare: async (page) => {
-      await page.getByRole("textbox", { name: "Message the agent" }).fill("متى يصل طلبي رقم 10482؟");
+      await page
+        .getByRole("textbox", { name: await say(page, "build.test.messageLabel") })
+        .fill("متى يصل طلبي رقم 10482؟");
       await page.keyboard.press("Enter");
       await expect(page.getByText("ويصل خلال يومين").first()).toBeVisible();
       await page.waitForLoadState("networkidle");
       await expect(
-        page.getByRole("complementary", { name: "Execution trace" }).getByRole("listitem").first(),
+        page
+          .getByRole("complementary", { name: await say(page, "build.dock.trace") })
+          .getByRole("listitem")
+          .first(),
       ).toBeVisible();
     },
   },
@@ -305,13 +313,15 @@ const SHOTS: Shot[] = [
     route: `/w/${WS}/b/${BOT}/test`,
     states: ["default"],
     prepare: async (page) => {
-      await page.getByRole("textbox", { name: "Message the agent" }).fill("متى يصل طلبي رقم 10482؟");
+      await page
+        .getByRole("textbox", { name: await say(page, "build.test.messageLabel") })
+        .fill("متى يصل طلبي رقم 10482؟");
       await page.keyboard.press("Enter");
       await expect(page.getByText("ويصل خلال يومين").first()).toBeVisible();
       // The stored run is fetched after the reply to reconcile the timeline and the graph's lit parts;
       // shoot once that has landed and the graph's viewport has stopped moving.
       await page.waitForLoadState("networkidle");
-      await expect(page.getByText("Run 1 of 1")).toBeVisible();
+      await expect(page.getByText(await say(page, "build.test.runOf", { n: 1, total: 1 }))).toBeVisible();
       // React Flow keeps nodes hidden until it has measured them.
       for (const node of await page.locator(".react-flow__node").all()) await expect(node).toBeVisible();
       const viewport = page.locator(".react-flow__viewport").first();
@@ -339,11 +349,13 @@ const SHOTS: Shot[] = [
     states: ["default", "focus", "rtl"],
     cards: true,
     prepare: async (page, state) => {
-      await page.getByRole("textbox", { name: "Message the agent" }).fill("عايز كورس إدارة مرافق معتمد");
+      await page
+        .getByRole("textbox", { name: await say(page, "build.test.messageLabel") })
+        .fill("عايز كورس إدارة مرافق معتمد");
       await page.keyboard.press("Enter");
       await expect(page.getByRole("link", { name: /دبلومة إدارة المرافق المعتمدة/ })).toBeVisible();
       await page.waitForLoadState("networkidle");
-      await expect(page.getByText("Run 1 of 1")).toBeVisible();
+      await expect(page.getByText(await say(page, "build.test.runOf", { n: 1, total: 1 }))).toBeVisible();
       // Both pictures have loaded and the failed one has left its frame.
       await expect
         .poll(() =>
@@ -356,7 +368,7 @@ const SHOTS: Shot[] = [
         .toEqual([true, true]);
       // The keyboard reaches the first card: its focus ring must show.
       if (state === "focus") {
-        await page.getByRole("textbox", { name: "Message the agent" }).focus();
+        await page.getByRole("textbox", { name: await say(page, "build.test.messageLabel") }).focus();
         await page.keyboard.press("Shift+Tab");
         await page.getByRole("link", { name: /دبلومة إدارة المرافق المعتمدة/ }).focus();
       }
