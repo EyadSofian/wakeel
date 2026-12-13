@@ -173,7 +173,6 @@ function Utilities({ name, email }: { name: string; email: string }) {
         onChange={(next) => setLocale(next as Locale)}
       />
       <FrameAccountMenu
-        placement="bar"
         label={t("app.menu")}
         name={name}
         email={email}

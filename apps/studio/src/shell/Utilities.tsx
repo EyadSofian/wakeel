@@ -43,7 +43,6 @@ export function StudioUtilities() {
       />
       {user ? (
         <FrameAccountMenu
-          placement="bar"
           label={t("account.menu")}
           name={user.name ?? ""}
           email={user.email ?? ""}

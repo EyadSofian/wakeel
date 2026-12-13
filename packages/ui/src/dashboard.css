@@ -300,13 +300,16 @@
   scale: -1 1;
 }
 
-/* The person's menu (Eyad, 2026-12-13). It floats, so it has the pop shadow. */
+/* The person's menu in the top bar (ADR-098). It floats, so it has the pop shadow. */
 .wk-account {
   position: relative;
 }
 .wk-account__panel {
+  /* Below the avatar, aligned to the bar's end. */
   position: absolute;
   z-index: 40;
+  inset-block-start: calc(100% + var(--space-4));
+  inset-inline-end: 0;
   display: flex;
   width: var(--size-picker);
   flex-direction: column;
@@ -319,14 +322,6 @@
 }
 .wk-account__panel:focus {
   outline: none;
-}
-.wk-account__panel[data-side="above"] {
-  inset-block-end: calc(100% + var(--space-4));
-  inset-inline-start: 0;
-}
-.wk-account__panel[data-side="beside"] {
-  inset-block-end: 0;
-  inset-inline-start: calc(100% + var(--space-6));
 }
 .wk-account__head {
   display: flex;
@@ -381,8 +376,7 @@
   text-align: start;
   transition: background-color var(--duration-fast) var(--ease-out);
 }
-.wk-account__item:is(:hover, :focus-visible),
-.wk-account__segment:focus-visible {
+.wk-account__item:is(:hover, :focus-visible) {
   outline: none;
   background: var(--bg-subtle);
 }
@@ -402,50 +396,6 @@
 .wk-account__item--danger .wk-account__icon {
   color: var(--error);
 }
-.wk-account__choice {
-  display: flex;
-  height: var(--size-control);
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  padding-inline: var(--space-4);
-  font-size: var(--font-size-body);
-  line-height: var(--line-height-body);
-}
-.wk-account__segments {
-  display: inline-flex;
-  padding: var(--space-1);
-  border-radius: var(--radius-sm);
-  background: var(--bg-muted);
-}
-.wk-account__segment {
-  display: inline-flex;
-  height: var(--size-control-sm);
-  min-width: var(--size-control-sm);
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  padding-inline: var(--space-4);
-  border-radius: var(--radius-xs);
-  color: var(--text-secondary);
-  font-size: var(--font-size-small);
-  line-height: var(--line-height-small);
-  transition:
-    background-color var(--duration-fast) var(--ease-out),
-    color var(--duration-fast) var(--ease-out);
-}
-.wk-account__segment > svg {
-  width: var(--size-icon);
-  height: var(--size-icon);
-}
-.wk-account__segment[aria-checked="true"] {
-  background: var(--bg-surface);
-  color: var(--text-primary);
-}
-.wk-account__segment:focus-visible {
-  outline: var(--size-focus-ring) solid var(--accent);
-  outline-offset: calc(var(--size-focus-ring) * -1);
-}
 
 .wk-frame-nav__top {
   padding-inline: var(--space-5);
@@ -462,13 +412,6 @@
   overflow-y: auto;
   padding-block: var(--space-6);
   padding-inline-start: var(--space-5);
-}
-.wk-frame-nav__foot {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-5);
-  border-block-start: var(--size-hairline) solid var(--frame-rail-border);
 }
 .wk-frame-group {
   display: flex;
@@ -660,10 +603,6 @@
   outline: var(--size-focus-ring) solid var(--accent);
   outline-offset: var(--size-focus-ring);
 }
-.wk-frame-card--quiet {
-  border-color: transparent;
-  background: transparent;
-}
 .wk-frame-card__text {
   display: flex;
   min-width: 0;
@@ -711,10 +650,6 @@
   border-radius: var(--radius-full);
   background: var(--bg-muted);
   color: var(--text-primary);
-}
-.wk-frame-nav .wk-monogram--round {
-  background: var(--frame-rail-hover);
-  color: var(--frame-rail-text-strong);
 }
 
 /* The header inside the content. */
@@ -1550,7 +1485,7 @@
   display: flex;
   flex-shrink: 0;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-4);
 }
 /* One quiet round control: no border or fill at rest, a soft fill on hover, the ring on focus. */
 .wk-utility {
@@ -1654,10 +1589,6 @@
 .wk-account__avatar:hover .wk-monogram,
 .wk-account__avatar[aria-expanded="true"] .wk-monogram {
   box-shadow: 0 0 0 var(--size-focus-ring) var(--border-strong);
-}
-.wk-account__panel[data-side="below"] {
-  inset-block-start: calc(100% + var(--space-3));
-  inset-inline-end: 0;
 }
 
 /* A finger needs a bigger target than a pointer. */

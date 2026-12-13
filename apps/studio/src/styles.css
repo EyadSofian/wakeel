@@ -1746,16 +1746,18 @@ body {
 }
 .wk-dock-chat {
   display: flex;
-  min-width: 0;
+  /* ADR-098: however wide the trace is dragged, the chat keeps room for its header and box. */
+  min-width: var(--size-picker);
   flex: 1;
   flex-direction: column;
+  overflow: hidden;
 }
 .wk-dock-trace {
   position: relative;
   display: flex;
   width: var(--wk-pane-size, var(--size-resource-panel));
   min-width: var(--wk-pane-min, 0);
-  max-width: 60%;
+  max-width: 50%;
   flex-shrink: 1;
   flex-direction: column;
   border-inline-start: var(--size-hairline) solid var(--border-hairline);

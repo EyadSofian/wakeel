@@ -4,10 +4,13 @@ import { mockAgents, SHOT_TIME, SHOTS_DIR, WS } from "./agents-fixtures";
 import { THEMES } from "./screens";
 
 /**
- * The column's brand row and the person's menu (Eyad, 2026-12-13). No Collapse row at the bottom:
- * expanded, a fold button at the brand row's end; collapsed, the mark turns into the expand icon on
- * hover and unfolds the column. The menu has the person, account security, the Back Office, the
- * theme and the language, and sign out last; it opens above the card, or beside the folded column.
+ * The column's brand row (Eyad, 2026-12-13) and the person's menu, which ADR-098 moved from the foot
+ * of the column to the top bar. No Collapse row at the bottom: expanded, a fold button at the brand
+ * row's end; collapsed, the mark turns into the expand icon on hover and unfolds the column. In the
+ * bar, the theme is one icon button, the language a two-way switch, and the avatar opens the menu:
+ * the person, account security, the Back Office for administrators, and sign out last. It drops
+ * below the avatar at the bar's end, top right in English and top left in Arabic, whether the
+ * column is folded or not.
  */
 async function open(
   page: import("@playwright/test").Page,
@@ -40,21 +43,25 @@ for (const theme of THEMES)
       const name = `menu-${collapsed ? "collapsed" : "expanded"}-${dir}-${theme}`;
       test(`account ${name}`, async ({ page }) => {
         await open(page, { theme, collapsed, rtl: dir === "rtl" });
-        const trigger = page.locator(".wk-account__trigger");
+        // The column has no person's card any more: the box is gone from it entirely.
+        await expect(page.locator(".wk-frame-nav .wk-account")).toHaveCount(0);
+        const trigger = page.locator(".wk-account__avatar");
         await trigger.click();
         const menu = page.getByRole("menu");
         await expect(menu).toBeVisible();
         // Shot once the menu has finished arriving, not halfway through its fade.
         await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
         await expect(menu.getByRole("menuitem").last()).toHaveText(dir === "rtl" ? "تسجيل الخروج" : "Sign out");
-        // The panel is never clipped: it is wholly inside the viewport.
+        // The panel is never clipped, and it opens on the bar's end side: right in English, left in Arabic.
         const box = await menu.boundingBox();
         if (!box) throw new Error("No menu");
         expect(box.x).toBeGreaterThanOrEqual(0);
         expect(box.x + box.width).toBeLessThanOrEqual(1280);
         expect(box.y).toBeGreaterThanOrEqual(0);
+        if (dir === "ltr") expect(box.x).toBeGreaterThan(640);
+        else expect(box.x + box.width).toBeLessThan(640);
         mkdirSync(`${SHOTS_DIR}/account`, { recursive: true });
-        const clip = { x: 0, y: 720 - 460, width: 1280, height: 460 };
+        const clip = { x: 0, y: 0, width: 1280, height: 460 };
         await page.screenshot({ path: `${SHOTS_DIR}/account/${name}.png`, clip });
         await expect(page).toHaveScreenshot(`account/${name}.png`, { clip });
       });
@@ -62,7 +69,7 @@ for (const theme of THEMES)
 
 test("the menu works from the keyboard", async ({ page }) => {
   await open(page, { theme: "light", collapsed: false, rtl: false });
-  const trigger = page.locator(".wk-account__trigger");
+  const trigger = page.locator(".wk-account__avatar");
   await trigger.focus();
   await page.keyboard.press("Enter");
   const items = page.getByRole("menu").locator('[role="menuitem"], [role="menuitemradio"]');
@@ -80,14 +87,17 @@ test("the menu works from the keyboard", async ({ page }) => {
   await expect(trigger).toBeFocused();
 });
 
-test("the theme and the language change from the menu", async ({ page }) => {
+test("the theme and the language change from the top bar", async ({ page }) => {
   await open(page, { theme: "light", collapsed: false, rtl: false });
-  await page.locator(".wk-account__trigger").click();
-  await page.getByRole("menuitemradio", { name: "Dark" }).click();
+  const bar = page.getByRole("group", { name: "Theme, language and account" });
+  await bar.getByRole("button", { name: "Switch to the dark theme" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await expect(page.getByRole("menuitemradio", { name: "Dark" })).toHaveAttribute("aria-checked", "true");
-  await page.getByRole("menuitemradio", { name: "العربية" }).click();
+  await expect(bar.getByRole("button", { name: "Switch to the light theme" })).toBeFocused();
+  await bar.getByRole("button", { name: "العربية" }).click();
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(
+    page.getByRole("group", { name: "المظهر واللغة والحساب" }).getByRole("button", { name: "العربية" }),
+  ).toHaveAttribute("aria-pressed", "true");
 });
 
 test("no Back Office for someone who is not an administrator", async ({ page }) => {
@@ -110,7 +120,7 @@ test("no Back Office for someone who is not an administrator", async ({ page }) 
         }),
       ),
   });
-  await page.locator(".wk-account__trigger").click();
+  await page.locator(".wk-account__avatar").click();
   await expect(page.getByRole("menuitem", { name: "Account security" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Back Office" })).toHaveCount(0);
 });

@@ -15,24 +15,26 @@ import {
 
 const html = (node: ReturnType<typeof h>) => renderToStaticMarkup(node);
 
-const controls = h(
-  FrameUtilities,
-  { label: "Theme, language and account" },
-  h("button", { id: "theme", type: "button" }, "T"),
-);
+// createElement in a .ts test: these components' props require `children`, so it is passed as one.
+const controls = h(FrameUtilities, {
+  label: "Theme, language and account",
+  // biome-ignore lint/correctness/noChildrenProp: see above
+  children: h("button", { id: "theme", type: "button" }, "T"),
+});
+const inFrame = (child: ReturnType<typeof h>) =>
+  // biome-ignore lint/correctness/noChildrenProp: see above
+  h(FrameUtilitiesProvider, { value: controls, children: child });
 
 describe("the header's top line", () => {
   test("draws the frame's controls after the breadcrumb, before the title", () => {
-    const out = html(
-      h(FrameUtilitiesProvider, { value: controls }, h(DashboardHeader, { title: "Knowledge", crumbs: ["Studio"] })),
-    );
+    const out = html(inFrame(h(DashboardHeader, { title: "Knowledge", crumbs: ["Studio"] })));
     expect(out).toContain('class="wk-dash-header__top"');
     expect(out.indexOf('aria-label="Breadcrumb"')).toBeLessThan(out.indexOf('class="wk-utilities"'));
     expect(out.indexOf('class="wk-utilities"')).toBeLessThan(out.indexOf("<h1"));
   });
 
   test("a page without a breadcrumb still has the controls in its corner", () => {
-    const out = html(h(FrameUtilitiesProvider, { value: controls }, h(DashboardHeader, { title: "Good morning" })));
+    const out = html(inFrame(h(DashboardHeader, { title: "Good morning" })));
     expect(out).toContain('class="wk-dash-header__top"');
     expect(out).not.toContain("Breadcrumb");
   });
@@ -99,7 +101,6 @@ describe("the person's menu in the bar", () => {
   test("is a round avatar button that opens a menu", () => {
     const out = html(
       h(FrameAccountMenu, {
-        placement: "bar",
         label: "Account",
         name: "Nour Hassan",
         email: "nour@oasis.example",

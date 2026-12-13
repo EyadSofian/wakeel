@@ -55,3 +55,54 @@ for (const screen of SCREENS.filter((s) => !ONLY || s.id === ONLY))
           await expect(page).toHaveScreenshot(`${screen.id}/${name}.png`);
         });
       }
+
+/**
+ * ADR-098: the operator's theme, language and menu sit at the top end of the page, as in the Studio,
+ * and the column has no box at its foot. The menu drops below the avatar: top right in English, top
+ * left in Arabic.
+ */
+if (!ONLY || ONLY === "account")
+  for (const theme of ["light", "dark"] as const)
+    for (const dir of ["ltr", "rtl"] as const) {
+      const name = `menu-${dir}-${theme}`;
+      test(`account ${name}`, async ({ page }) => {
+        await page.addInitScript(
+          ([t, rtl]) => {
+            localStorage.setItem("wakeel-studio-theme", t);
+            localStorage.setItem("wakeel-studio-locale", rtl ? "ar" : "en");
+          },
+          [theme, dir === "rtl"] as const,
+        );
+        await page.setViewportSize({ width: 1280, height: 720 });
+        await mockApi(page, "default");
+        await page.clock.setFixedTime(SHOT_TIME);
+        await page.goto("/admin/");
+        await page.waitForLoadState("networkidle");
+        await page.evaluate(() => document.fonts.ready);
+        await expect(page.locator(".wk-frame-nav .wk-account")).toHaveCount(0);
+        await page.locator(".wk-account__avatar").click();
+        const menu = page.getByRole("menu");
+        await expect(menu).toBeVisible();
+        await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+        const box = await menu.boundingBox();
+        if (!box) throw new Error("No menu");
+        if (dir === "ltr") expect(box.x).toBeGreaterThan(640);
+        else expect(box.x + box.width).toBeLessThan(640);
+        mkdirSync(`${SHOTS_DIR}/account`, { recursive: true });
+        const clip = { x: 0, y: 0, width: 1280, height: 420 };
+        await page.screenshot({ path: `${SHOTS_DIR}/account/${name}.png`, clip });
+        await expect(page).toHaveScreenshot(`account/${name}.png`, { clip });
+      });
+    }
+
+test("the operator switches theme and language from the top bar", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("wakeel-studio-theme", "light"));
+  await mockApi(page, "default");
+  await page.goto("/admin/");
+  await page.waitForLoadState("networkidle");
+  const bar = page.getByRole("group", { name: "Theme, language and account" });
+  await bar.getByRole("button", { name: "Switch to the dark theme" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await bar.getByRole("button", { name: "العربية" }).click();
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+});

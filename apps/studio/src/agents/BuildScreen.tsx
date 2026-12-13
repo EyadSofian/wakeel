@@ -62,7 +62,9 @@ const FIT_ROOM = { top: 32, side: 24, bottom: 32 } as const;
  */
 function useAgentFit(canvas: RefObject<HTMLDivElement | null>) {
   const flow = useReactFlow();
-  return useCallback(() => {
+  // Where the last fit left the view, so a resize can tell whether the person has moved it since.
+  const last = useRef<{ x: number; y: number; zoom: number } | null>(null);
+  const fit = useCallback(() => {
     const box = canvas.current?.getBoundingClientRect();
     const nodes = flow.getNodes();
     if (!box || box.width === 0 || nodes.length === 0) return;
@@ -73,8 +75,22 @@ function useAgentFit(canvas: RefObject<HTMLDivElement | null>) {
     const x = box.width / 2 - (bounds.x + bounds.width / 2) * zoom;
     const spare = roomH - bounds.height * zoom;
     const y = FIT_ROOM.top + Math.max(0, spare / 2) - bounds.y * zoom;
+    last.current = { x, y, zoom };
     void flow.setViewport({ x, y, zoom });
   }, [canvas, flow]);
+  /**
+   * ADR-098: the canvas changed width (the column folding, a pane dragged). Fit again so the agent
+   * stays centred, unless the person has panned or zoomed since the last fit: their view is kept.
+   */
+  const refit = useCallback(() => {
+    const view = flow.getViewport();
+    const prev = last.current;
+    const untouched =
+      prev === null ||
+      (Math.abs(view.x - prev.x) < 1 && Math.abs(view.y - prev.y) < 1 && Math.abs(view.zoom - prev.zoom) < 0.001);
+    if (untouched) fit();
+  }, [flow, fit]);
+  return { fit, refit };
 }
 
 /** A text field has the keyboard: undo there is the field's own. */
@@ -118,18 +134,25 @@ function Build({ workspaceId, botId }: { workspaceId: string; botId: string }) {
   const [build, setBuild] = useState(0);
   const dock = useRef<HTMLElement>(null);
   const canvas = useRef<HTMLDivElement>(null);
-  const fit = useAgentFit(canvas);
+  const { fit, refit } = useAgentFit(canvas);
   // How many cards a row holds at full size, from the canvas's width.
   const [perRow, setPerRow] = useState(3);
   // biome-ignore lint/correctness/useExhaustiveDependencies: the canvas element is drawn again when the Builder tab comes back.
   useEffect(() => {
     const el = canvas.current;
     if (!el) return;
+    let frame = 0;
     const observer = new ResizeObserver(([entry]) => {
-      if (entry) setPerRow(cardsPerRow(entry.contentRect.width, MIN_FIT_ZOOM));
+      if (!entry) return;
+      setPerRow(cardsPerRow(entry.contentRect.width, MIN_FIT_ZOOM));
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(refit);
     });
     observer.observe(el);
-    return () => observer.disconnect();
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
   }, [tab]);
 
   // Opening or closing a zone, a new row size or a part added or removed: fit the agent to the
