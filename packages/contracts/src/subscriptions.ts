@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { SubscriptionId, WorkspaceId } from "./common";
 import { PlanInterval, PlanKey } from "./plans";
+import type { SubscriptionPhase } from "./subscription-phase";
+
+export { SUBSCRIPTION_PHASES, type SubscriptionPhase } from "./subscription-phase";
 
 /**
  * Subscriptions without a payment provider (ADR-098 §4).
@@ -35,6 +38,11 @@ export interface SubscriptionFacts {
   currentPeriodEnd: Date;
 }
 
+/** When grace ends for a period ending at `periodEnd`: after it, the workspace's agents stop. */
+export function graceEndsAt(periodEnd: Date): Date {
+  return new Date(periodEnd.getTime() + SUBSCRIPTION_GRACE_DAYS * DAY_MS);
+}
+
 /**
  * Where a subscription stands right now.
  *
@@ -42,15 +50,13 @@ export interface SubscriptionFacts {
  * that, when live traffic stops exactly as for a suspension. The boundaries are exclusive: at the
  * exact end of the period the subscription is in grace.
  */
-export type SubscriptionPhase = "active" | "expiring" | "grace" | "lapsed" | "suspended" | "cancelled";
-
 export function subscriptionPhase(sub: SubscriptionFacts, now: Date): SubscriptionPhase {
   if (sub.status === "cancelled") return "cancelled";
   if (sub.status === "suspended") return "suspended";
   const end = sub.currentPeriodEnd.getTime();
   const t = now.getTime();
   if (t < end) return end - t <= SUBSCRIPTION_EXPIRING_DAYS * DAY_MS ? "expiring" : "active";
-  return t < end + SUBSCRIPTION_GRACE_DAYS * DAY_MS ? "grace" : "lapsed";
+  return t < graceEndsAt(sub.currentPeriodEnd).getTime() ? "grace" : "lapsed";
 }
 
 /** Whether this subscription decides the workspace's plan right now. A suspended one still does. */

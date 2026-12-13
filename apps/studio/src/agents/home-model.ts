@@ -195,3 +195,22 @@ export function planSummary(
 export function firstName(name: string | undefined): string {
   return name?.trim().split(/\s+/)[0] ?? "";
 }
+
+/**
+ * Which subscription notice the Studio home shows (ADR-098 §4), or null for none. Suspended and
+ * lapsed are errors because the agents have stopped; grace is a warning because they have not yet.
+ */
+export function standingNotice(
+  standing: QuotaStatus["standing"] | undefined,
+): { kind: "suspended" | "lapsed" | "grace"; tone: "error" | "warning" } | null {
+  switch (standing?.phase) {
+    case "suspended":
+      return { kind: "suspended", tone: "error" };
+    case "lapsed":
+      return { kind: "lapsed", tone: "error" };
+    case "grace":
+      return { kind: "grace", tone: "warning" };
+    default:
+      return null;
+  }
+}

@@ -186,6 +186,14 @@ export const ar: Record<MessageKey, string> = {
   "auth.error.passwordMismatch": "كلمتا المرور غير متطابقتين.",
   "auth.error.invalidCredentials": "البريد الإلكتروني أو كلمة المرور غير صحيحة. تحقق منهما وحاول مرة أخرى.",
   "auth.error.tooManyAttempts": "محاولات تسجيل دخول كثيرة. انتظر دقيقة وحاول مرة أخرى.",
+  "standing.suspended.title": "مساحة العمل هذه معلّقة",
+  "standing.suspended.body":
+    "لا يرد وكلاؤها، في المحادثات الفعلية ولا في الاختبار، حتى تُستعاد. تواصل مع {email}؛ وكلاؤك ومعرفتك ومحادثاتك محفوظة.",
+  "standing.lapsed.title": "انتهى اشتراك مساحة العمل هذه",
+  "standing.lapsed.body":
+    "انتهت المدة في {end} وتوقف الوكلاء عن الرد في {stop}. تواصل مع {email} للتجديد؛ لم يُحذف شيء.",
+  "standing.grace.title": "انتهت مدة اشتراكك في {end}",
+  "standing.grace.body": "يستمر وكلاؤك في الرد حتى {stop}. تواصل مع {email} للتجديد قبل ذلك.",
   "common.unexpectedTitle": "حدث خطأ لدينا",
   "common.unexpectedFix": "أعد تحميل الصفحة وحاول مرة أخرى.",
 

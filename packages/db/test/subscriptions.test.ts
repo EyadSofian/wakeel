@@ -19,6 +19,7 @@ import {
   loadEntitlement,
   platformOverview,
   publishPlan,
+  quotaStatus,
   resumeSubscription,
   retirePlan,
   sql,
@@ -262,6 +263,28 @@ describe("admission (ADR-098 §4)", () => {
     expect(await db.withWorkspace(b.ws, (tx) => currentSubscriptionFacts(tx))).toBeUndefined();
     expect(await db.withWorkspace(b.ws, (tx) => workspaceBlock(tx, NOW))).toBeUndefined();
     expect((await db.withWorkspace(a.ws, (tx) => currentSubscriptionFacts(tx)))?.status).toBe("suspended");
+  });
+});
+
+describe("the Studio's view of the subscription (quota standing)", () => {
+  test("says suspended, grace and lapsed with the dates, and nothing without a subscription", async () => {
+    const { ws, sub } = await subscribed(10);
+    const standing = async (now: Date) => (await db.withWorkspace(ws, (tx) => quotaStatus(tx, now))).standing;
+    expect(await standing(NOW)).toMatchObject({ phase: "expiring", periodEnd: sub.currentPeriodEnd });
+    expect((await standing(at(12)))?.phase).toBe("grace");
+    expect((await standing(at(12)))?.graceEndsAt.getTime()).toBe(sub.currentPeriodEnd.getTime() + 14 * DAY);
+    expect((await standing(at(30)))?.phase).toBe("lapsed");
+    await suspendSubscription(db.platform, {
+      id: sub.id,
+      revision: 1,
+      by: admin,
+      reason: "Shown in Studio.",
+      now: NOW,
+    });
+    expect((await standing(NOW))?.phase).toBe("suspended");
+
+    const bare = await workspace();
+    expect((await db.withWorkspace(bare.ws, (tx) => quotaStatus(tx, NOW))).standing).toBeNull();
   });
 });
 

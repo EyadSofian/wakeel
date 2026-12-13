@@ -1,11 +1,13 @@
 import {
   AppError,
+  graceEndsAt,
   type ModelTier,
   PlanCapabilities,
   type PlanLimits,
   type QuotaResource,
   type QuotaStatus,
   quotaPeriod,
+  subscriptionPhase,
   withinLimit,
 } from "@wakeel/contracts";
 import { and, count, eq, gt, isNull, sql, sum } from "drizzle-orm";
@@ -16,6 +18,7 @@ import { files } from "../schema/kb";
 import { invitations, memberships } from "../schema/platform";
 import { catalogPlan } from "./plans";
 import { currentWorkspace } from "./scope";
+import { currentSubscriptionFacts } from "./subscriptions";
 import { loadEntitlement } from "./trials";
 
 /**
@@ -72,11 +75,20 @@ async function usedTurns(tx: Tx, period: string): Promise<number> {
 export async function quotaStatus(tx: Tx, now: Date): Promise<QuotaStatus> {
   const { planKey, limits } = await effectiveLimits(tx, now);
   const period = quotaPeriod(now);
+  const sub = await currentSubscriptionFacts(tx);
   return {
     planKey,
     enforced: limits !== null,
     period,
     limits,
+    standing:
+      sub === undefined
+        ? null
+        : {
+            phase: subscriptionPhase(sub, now),
+            periodEnd: sub.currentPeriodEnd,
+            graceEndsAt: graceEndsAt(sub.currentPeriodEnd),
+          },
     used: {
       agents: await usedAgents(tx),
       members: await usedMembers(tx, now),
