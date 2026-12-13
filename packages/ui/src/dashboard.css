@@ -738,9 +738,9 @@
 .wk-dash-header__lead {
   display: flex;
   min-width: 0;
-  /* Keeps two fifths of the row before the actions move under it, so a narrow page (an open
+  /* Keeps three tenths of the row before the actions move under it, so a narrow page (an open
      side panel at 1280) wraps the actions instead of cutting its title to an ellipsis. */
-  flex: 1 1 40%;
+  flex: 1 1 30%;
   flex-direction: column;
   gap: var(--space-2);
 }
