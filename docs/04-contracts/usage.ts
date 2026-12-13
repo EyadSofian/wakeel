@@ -54,3 +54,25 @@ export const DailyUsage = z.object({
   costMicroUsd: z.number().int().nonnegative(),
 });
 export type DailyUsage = z.infer<typeof DailyUsage>;
+
+/** One day's counts in a usage overview. Live and test traffic are never added together. */
+export const UsageCounts = z.object({
+  conversations: z.number().nonnegative(),
+  llmTokens: z.number().nonnegative(),
+  embeddingTokens: z.number().nonnegative(),
+  codeMs: z.number().nonnegative(),
+  webhookDeliveries: z.number().nonnegative(),
+});
+export type UsageCounts = z.infer<typeof UsageCounts>;
+
+/**
+ * `GET /v1/workspaces/{id}/usage?days=7|30|90` (ADR-099 §6): daily counts, oldest first, with live
+ * traffic apart from test traffic (the emulator and evals), and each agent's live share.
+ */
+export const UsageOverview = z.object({
+  from: z.iso.date(),
+  until: z.iso.date(),
+  days: z.array(z.object({ day: z.iso.date(), live: UsageCounts, test: UsageCounts })),
+  agents: z.array(z.object({ botId: BotId, conversations: z.number().nonnegative(), llmTokens: z.number().nonnegative() })),
+});
+export type UsageOverview = z.infer<typeof UsageOverview>;

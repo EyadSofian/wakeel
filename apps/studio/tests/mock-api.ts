@@ -49,6 +49,7 @@ const permissions = [
   "api_key.create",
   "api_key.revoke",
   "audit.read",
+  "usage.read",
   "bot.read",
   "bot.create",
   "bot.update",

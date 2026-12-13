@@ -1,21 +1,23 @@
 import { Link } from "@tanstack/react-router";
 import { tabClasses } from "@wakeel/ui";
 import type { ReactNode } from "react";
+import { useWorkspace } from "../../api/queries";
 import { AppShell } from "../../shell/AppShell";
 import { Page, PageHeader } from "../../shell/PageHeader";
 
-export type SettingsTab = "general" | "members" | "api-keys" | "models";
+export type SettingsTab = "general" | "members" | "api-keys" | "models" | "audit";
 
 const TABS: { id: SettingsTab; label: string }[] = [
   { id: "general", label: "General" },
   { id: "members", label: "Members" },
   { id: "api-keys", label: "API keys" },
   { id: "models", label: "Models" },
+  { id: "audit", label: "Audit log" },
 ];
 
 /**
- * Workspace settings (design system §5.13). The tabs for Models, Usage and Audit log arrive with
- * their phases. Tabs are links, so each has its own address and the browser's back button works.
+ * Workspace settings (design system §5.13). Tabs are links, so each has its own address and the
+ * browser's back button works. Audit log shows only to people who may read it (ADR-099 §5).
  */
 export function SettingsLayout({
   workspaceId,
@@ -28,6 +30,7 @@ export function SettingsLayout({
   actions?: ReactNode;
   children: ReactNode;
 }) {
+  const canAudit = useWorkspace(workspaceId).data?.permissions.includes("audit.read") ?? false;
   return (
     <AppShell bar={false} active="Settings" workspaceId={workspaceId}>
       <Page>
@@ -38,7 +41,7 @@ export function SettingsLayout({
             actions={actions}
           />
           <nav aria-label="Settings" className="flex gap-7 border-b border-hairline">
-            {TABS.map((t) => (
+            {TABS.filter((t) => t.id !== "audit" || canAudit || tab === "audit").map((t) => (
               <Link
                 key={t.id}
                 to={`/w/$workspaceId/settings/${t.id}`}

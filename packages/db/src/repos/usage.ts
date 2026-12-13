@@ -65,3 +65,48 @@ export async function usageTotals(tx: Tx, from: Date, until: Date) {
     costMicroUsd: Number(z.string().parse(row["cost"])),
   }));
 }
+
+/** The longest range a usage read covers: a quarter, so one request stays a bounded scan. */
+export const USAGE_RANGE_MAX_DAYS = 92;
+
+const isoDay = z.iso.date();
+
+/**
+ * Consumption per UTC day, bot, kind and mode between `from` and `until`, both inclusive (ADR-099
+ * §6). Read from the events, so today counts before its roll-up exists. Occupancy (storage,
+ * table rows) is a level, not a sum, so it is left out; `usageTotals` reports it.
+ */
+export async function usageByDay(
+  tx: Tx,
+  from: string,
+  until: string,
+): Promise<
+  {
+    day: string;
+    botId: string | null;
+    kind: z.infer<typeof UsageKind>;
+    mode: z.infer<typeof UsageMode>;
+    quantity: number;
+  }[]
+> {
+  const start = Date.parse(isoDay.parse(from));
+  const end = Date.parse(isoDay.parse(until));
+  const days = (end - start) / 86_400_000 + 1;
+  if (days < 1 || days > USAGE_RANGE_MAX_DAYS)
+    throw new RangeError(`A usage range is 1 to ${USAGE_RANGE_MAX_DAYS} days`);
+  const result = await tx.execute(sql`select to_char((at at time zone 'UTC')::date, 'YYYY-MM-DD') as day,
+      bot_id as "botId", kind, mode, sum(quantity)::float8 as quantity
+    from usage_events
+    where at >= ${from}::date::timestamp at time zone 'UTC'
+      and at < (${until}::date + 1)::timestamp at time zone 'UTC'
+      and kind not in ('kb_storage_bytes', 'table_rows')
+    group by 1, 2, 3, 4
+    order by 1, 3, 4, 2 nulls first`);
+  return result.rows.map((row) => ({
+    day: isoDay.parse(row["day"]),
+    botId: row["botId"] === null ? null : String(row["botId"]),
+    kind: UsageKind.parse(row["kind"]),
+    mode: UsageMode.parse(row["mode"]),
+    quantity: z.number().parse(row["quantity"]),
+  }));
+}

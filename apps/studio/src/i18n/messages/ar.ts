@@ -10,6 +10,7 @@ import { agentSettingsAr } from "./agent-settings";
 import { conversationsAr } from "./conversations";
 import type { MessageKey } from "./en";
 import { versionsAr } from "./versions";
+import { workspaceExtrasAr } from "./workspace-extras";
 
 export const ar: Record<MessageKey, string> = {
   "brand.name": "Wakeelk",
@@ -206,4 +207,5 @@ export const ar: Record<MessageKey, string> = {
   ...versionsAr,
   ...conversationsAr,
   ...agentSettingsAr,
+  ...workspaceExtrasAr,
 };

@@ -1,5 +1,5 @@
 import { AuditAction, AuditActorType, AuditMeta, newId } from "@wakeel/contracts";
-import { and, desc, eq, lt, or } from "drizzle-orm";
+import { and, desc, eq, lt, or, sql } from "drizzle-orm";
 import type { Tx } from "../client";
 import { auditLog } from "../schema/platform";
 import { currentWorkspace } from "./scope";
@@ -63,15 +63,32 @@ export interface AuditCursor {
 }
 
 /** Newest first. Pass the last entry of a page as `before` to get the next page. */
-export async function listAudit(tx: Tx, options: { limit: number; before?: AuditCursor }): Promise<AuditEntry[]> {
-  const { before } = options;
+export async function listAudit(
+  tx: Tx,
+  options: {
+    limit: number;
+    before?: AuditCursor;
+    /** Keeps entries whose action starts with any of these (`bot.`, `member.`); ADR-099 §5. */
+    actionPrefixes?: readonly string[];
+    /** Keeps one actor's entries. */
+    actorId?: string;
+  },
+): Promise<AuditEntry[]> {
+  const { before, actionPrefixes, actorId } = options;
   const rows = await tx
     .select()
     .from(auditLog)
     .where(
-      before === undefined
-        ? undefined
-        : or(lt(auditLog.at, before.at), and(eq(auditLog.at, before.at), lt(auditLog.id, before.id))),
+      and(
+        before === undefined
+          ? undefined
+          : or(lt(auditLog.at, before.at), and(eq(auditLog.at, before.at), lt(auditLog.id, before.id))),
+        // starts_with, not LIKE: an underscore in `api_key.` is a character, not a wildcard.
+        actionPrefixes?.length
+          ? or(...actionPrefixes.map((prefix) => sql`starts_with(${auditLog.action}, ${prefix})`))
+          : undefined,
+        actorId === undefined ? undefined : eq(auditLog.actorId, actorId),
+      ),
     )
     .orderBy(desc(auditLog.at), desc(auditLog.id))
     .limit(options.limit);
