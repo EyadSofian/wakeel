@@ -333,8 +333,9 @@ export function useRevokeApiKey(id: string) {
 // Bots (task 2.1 API).
 export const botKeys = { list: (ws: string) => ["workspace", ws, "bots"] as const };
 
-export function useBots(workspaceId: string) {
+export function useBots(workspaceId: string, { enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
+    enabled,
     queryKey: botKeys.list(workspaceId),
     queryFn: () => api<Page<BotResponse>>("GET", `/v1/workspaces/${workspaceId}/bots`).then((p) => p.data),
   });

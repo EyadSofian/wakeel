@@ -759,6 +759,7 @@ export function AgentsHome({ workspaceId }: { workspaceId: string }) {
               />
               <StatCard
                 icon={<Robot weight="duotone" />}
+                tone="highlight"
                 value={live}
                 caption={live === 1 ? "Live agent" : "Live agents"}
                 trend={{ label: `${plural(all.length - live, "draft", "drafts")}`, good: null }}

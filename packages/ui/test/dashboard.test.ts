@@ -40,6 +40,17 @@ describe("chart geometry", () => {
     }
   });
 
+  test("two series share one scale when given it", () => {
+    const a = chartGeometry([2, 4], { scale: 8 });
+    const b = chartGeometry([8, 0], { scale: 8 });
+    expect(a.max).toBe(8);
+    expect(b.max).toBe(8);
+    // The same value sits at the same height in both.
+    expect(chartGeometry([4], { scale: 8 }).points[0]?.y).toBe(a.points[1]?.y);
+    // The scale never squashes a series that is taller than it.
+    expect(chartGeometry([10], { scale: 8 }).max).toBe(10);
+  });
+
   test("the curve never leaves the range of its points (no overshoot below zero or above a peak)", () => {
     const g = chartGeometry([0, 10, 0, 10, 0]);
     const ys = [...g.line.matchAll(/,(-?[\d.]+)/g)].map((m) => Number(m[1]));

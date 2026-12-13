@@ -6,6 +6,7 @@ import {
   GearSix,
   type Icon,
   Moon,
+  PencilRuler,
   PlugsConnected,
   Plus,
   Robot,
@@ -33,7 +34,7 @@ import {
 } from "@wakeel/ui";
 import { useSyncExternalStore } from "react";
 import { ApiError } from "../api/client";
-import { useAdminAccess, useQuota, useSession, useSignOut, useWorkspace, useWorkspaces } from "../api/queries";
+import { useAdminAccess, useBots, useQuota, useSession, useSignOut, useWorkspace, useWorkspaces } from "../api/queries";
 import { ENDONYM, LOCALES, type Locale, useLocale, useT } from "../i18n";
 import { useAgencies } from "../routes/agency/AgencyScreen";
 import { Menu, MenuItem } from "./Menu";
@@ -50,6 +51,7 @@ import { markSignOut } from "./sign-out-intent";
 
 type To =
   | "/w/$workspaceId"
+  | "/w/$workspaceId/b/$botId"
   | "/w/$workspaceId/b/$botId/runs"
   | "/w/$workspaceId/b/$botId/knowledge"
   | "/w/$workspaceId/b/$botId/tables"
@@ -305,6 +307,10 @@ export function Sidebar({ workspaceId, botId }: { workspaceId?: string; botId?: 
   // An api without agencies (before migration 0028) answers 404: Workspaces is left out.
   const agencies = useAgencies();
   const agencyMissing = agencies.error instanceof ApiError && agencies.error.problem.status === 404;
+  // The open agent's own row, first under "This agent", so its Knowledge or Conversations page always
+  // has a way back to the agent itself, not only to the list of agents (Eyad, 2026-12-13).
+  const bots = useBots(workspaceId ?? "", { enabled: Boolean(workspaceId && botId) });
+  const agentName = bots.data?.find((b) => b.id === botId)?.name ?? "Agent";
   const row = (item: Item, extra: { exact?: boolean; section?: boolean } = {}) => (
     <NavItem
       key={item.label}
@@ -337,9 +343,17 @@ export function Sidebar({ workspaceId, botId }: { workspaceId?: string; botId?: 
       {workspaceId ? (
         <>
           <FrameGroup>
-            {row({ label: "Agents", icon: Robot, to: "/w/$workspaceId" }, { exact: true, section: inAgent })}
+            {row({ label: "Agents", icon: Robot, to: "/w/$workspaceId" }, { exact: true, section: !botId && inAgent })}
           </FrameGroup>
-          {botId ? <FrameGroup label="This agent">{AGENT_ITEMS.map((item) => row(item))}</FrameGroup> : null}
+          {botId ? (
+            <FrameGroup label="This agent">
+              {row(
+                { label: agentName, icon: PencilRuler, to: "/w/$workspaceId/b/$botId" },
+                { exact: true, section: inAgent },
+              )}
+              {AGENT_ITEMS.map((item) => row(item))}
+            </FrameGroup>
+          ) : null}
           <FrameGroup label="Workspace">
             {WORKSPACE.filter((item) => item.label !== "Workspaces" || !agencyMissing).map((item) =>
               row(item, { section: item.label === "Settings" && inSettings }),

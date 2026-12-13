@@ -145,8 +145,10 @@ export function FrameItemBody({
         <span className="sr-only">{label}</span>
       ) : (
         <>
-          <span className="wk-frame-item__label" dir="auto">
-            {label}
+          {/* The label's own direction is isolated (a name can be Arabic on an English page) while it
+              keeps the row's alignment. */}
+          <span className="wk-frame-item__label">
+            <bdi dir="auto">{label}</bdi>
           </span>
           {trailing ? <span className="wk-frame-item__trailing">{trailing}</span> : null}
         </>

@@ -45,6 +45,13 @@ export const PAIRS: { text: string; background: string; min: number }[] = [
   { text: "--widget-ink-muted", background: "--widget-ink", min: 4.5 },
   { text: "--feature-chip-ink", background: "--feature-chip", min: 4.5 },
   { text: "--dashboard-feature-ink", background: "--dashboard-feature-surface", min: 4.5 },
+  // ADR-096: the orange highlight. Ink on the orange surface, orange text on pages and on its tint,
+  // and the orange chart line against the card (a graphic, 3:1).
+  { text: "--text-on-highlight", background: "--highlight", min: 4.5 },
+  { text: "--highlight-text", background: "--bg-surface", min: 4.5 },
+  { text: "--highlight-text", background: "--bg-canvas", min: 4.5 },
+  { text: "--highlight-text", background: "--highlight-subtle", min: 4.5 },
+  { text: "--chart-series-2", background: "--bg-surface", min: 3 },
   ...CATEGORIES.flatMap((c) => [
     { text: `--cat-${c}`, background: `--cat-${c}-subtle`, min: 3 },
     { text: `--cat-${c}`, background: "--bg-surface", min: 3 },
