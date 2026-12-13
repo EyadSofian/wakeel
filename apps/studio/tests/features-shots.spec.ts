@@ -5,7 +5,7 @@ import { type FeatureState, mockVersions } from "./features-fixtures";
 import { THEMES } from "./screens";
 
 /**
- * The screens of p32-4 (ADR-098) for the screenshot review (design system §8): every backend
+ * The screens of p32-4 (ADR-099) for the screenshot review (design system §8): every backend
  * feature that had no Studio screen. Light and dark at both desktop sizes, with empty, loading and
  * error where the screen loads data, and `rtl` (the Arabic interface over Arabic data).
  *

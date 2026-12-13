@@ -327,7 +327,7 @@ export type VersionResponse = z.infer<typeof VersionResponse>;
 
 /**
  * `POST …/versions/{versionId}/restore`: which draft workflows the restore deleted, and for an
- * agent (ADR-098 §1) the draft revision the restored spec became.
+ * agent (ADR-099 §1) the draft revision the restored spec became.
  */
 export const RestoreResponse = z.object({
   removedWorkflows: z.array(z.string()),

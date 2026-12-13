@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { BOT, json, problem, SHOT_TIME, SPEC, WS } from "./agents-fixtures";
 
 /**
- * Mocks for the screens of p32-4 (ADR-098): an agent's versions, and the rest as they land. They
+ * Mocks for the screens of p32-4 (ADR-099): an agent's versions, and the rest as they land. They
  * are registered after `mockAgents`, so they win for their own paths and pass everything else on.
  * Arabic and mixed text is the default data.
  */

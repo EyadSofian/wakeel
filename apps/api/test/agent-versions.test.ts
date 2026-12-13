@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { type Browser, type Stack, signUp, startStack } from "./stack";
 
 /**
- * ADR-098 §1: an agent's versions can be read, rolled back and restored. The version routes were
+ * ADR-099 §1: an agent's versions can be read, rolled back and restored. The version routes were
  * written for workflow bots and parsed every version as a workflow definition; an agent's version
  * is its spec, stored as is.
  */
@@ -69,7 +69,7 @@ async function twoVersions(owner: Browser) {
   return { ...a, v1, v2 };
 }
 
-describe("agent versions (ADR-098 §1)", () => {
+describe("agent versions (ADR-099 §1)", () => {
   test("lists an agent's versions and reads one as its spec", async () => {
     const owner = await signUp(stack.app);
     const a = await twoVersions(owner);

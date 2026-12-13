@@ -1,5 +1,5 @@
 /**
- * Agent → Versions (ADR-098 §1). Kept in its own file so screens added in parallel do not collide
+ * Agent → Versions (ADR-099 §1). Kept in its own file so screens added in parallel do not collide
  * in one catalogue; `en.ts` and `ar.ts` spread these in.
  */
 export const versionsEn = {

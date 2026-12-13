@@ -264,7 +264,7 @@ const runsRoute = createRoute({
   },
 });
 
-/** The agent's published versions: history, roll back, restore (ADR-098 §1). */
+/** The agent's published versions: history, roll back, restore (ADR-099 §1). */
 const versionsRoute = createRoute({
   getParentRoute: () => botRoute,
   path: "/versions",

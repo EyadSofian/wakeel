@@ -168,7 +168,7 @@ export async function getVersion(tx: Tx, botId: string, versionId: string): Prom
 }
 
 /**
- * A version with its stored document as is (ADR-098 §1): an agent's spec or a workflow
+ * A version with its stored document as is (ADR-099 §1): an agent's spec or a workflow
  * definition. Callers that know the bot's kind parse it; `getVersion` is the workflow reading.
  */
 export async function getStoredVersion(

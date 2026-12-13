@@ -1,4 +1,4 @@
-# Design review: p32-4-2, agent Versions (ADR-098 §1)
+# Design review: p32-4-2, agent Versions (ADR-099 §1)
 
 **Request:** Eyad, 2026-12-13: give every working backend feature a Studio screen. Versions is the first.
 

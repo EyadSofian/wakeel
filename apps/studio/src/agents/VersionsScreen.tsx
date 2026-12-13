@@ -16,7 +16,7 @@ import { type AgentVersion, usePreviousVersion, useVersion, useVersionActions, u
 import { type SpecChange, specChanges } from "./versions-model";
 
 /**
- * Agent → Versions (ADR-098 §1): every published version, newest first. Opening one shows what it
+ * Agent → Versions (ADR-099 §1): every published version, newest first. Opening one shows what it
  * changed against the version before it, and the two things a builder does with history: roll
  * back (make it live again) and restore (copy it into the draft). Both ask first.
  */

@@ -196,7 +196,7 @@ export async function loadAgentVersion(tx: Tx, versionId: string): Promise<Agent
 }
 
 /**
- * Makes an earlier agent version live again (ADR-098 §1). Only the bot's pointer moves; agent
+ * Makes an earlier agent version live again (ADR-099 §1). Only the bot's pointer moves; agent
  * conversations follow on their next turn. The version must still pass the same reference check
  * as publish, so a rollback never makes live a spec whose knowledge or tables were deleted.
  */
@@ -220,7 +220,7 @@ export async function rollbackAgent(
 }
 
 /**
- * Copies an agent version's spec into the draft as its next revision (ADR-098 §1). The live
+ * Copies an agent version's spec into the draft as its next revision (ADR-099 §1). The live
  * version is unchanged; the builder reviews the draft and publishes it when ready.
  */
 export async function restoreAgentVersion(

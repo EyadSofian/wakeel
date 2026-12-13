@@ -1,7 +1,7 @@
 import type { AgentSpec } from "@wakeel/contracts";
 
 /**
- * What one agent version changed against another (ADR-098 §1), as a short list a builder can read
+ * What one agent version changed against another (ADR-099 §1), as a short list a builder can read
  * before rolling back or restoring. Field by field, not a text diff of the JSON: "Instructions,
  * 12 lines added" says more than forty lines of braces.
  */

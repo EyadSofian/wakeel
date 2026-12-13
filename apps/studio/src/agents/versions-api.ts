@@ -5,7 +5,7 @@ import { api } from "../api/client";
 import { agentKeys } from "./api";
 
 /**
- * An agent's versions (ADR-098 §1): the published history, one version's spec, rolling back and
+ * An agent's versions (ADR-099 §1): the published history, one version's spec, rolling back and
  * restoring. Publishing stays in the agent routes (`usePublishAgent`).
  */
 

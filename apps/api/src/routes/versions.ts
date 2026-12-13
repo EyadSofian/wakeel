@@ -36,7 +36,7 @@ const toVersion = (v: StoredVersion & { definition: unknown }, liveId: string | 
   definition: v.definition as Record<string, unknown>,
 });
 
-/** An agent (ADR-079) has an agent draft; its versions store specs, not workflow definitions (ADR-098 §1). */
+/** An agent (ADR-079) has an agent draft; its versions store specs, not workflow definitions (ADR-099 §1). */
 const isAgent = async (tx: Tx, botId: string) => (await findAgentDraft(tx, botId)) !== undefined;
 
 const ListQuery = z.strictObject({
@@ -47,7 +47,7 @@ const ListQuery = z.strictObject({
 
 /**
  * Versions: publish, list, read, roll back, restore to draft (task 7.1, ADR-036). Reading, rolling
- * back and restoring work for agents too (ADR-098 §1); publishing an agent is `…/agent/publish`.
+ * back and restoring work for agents too (ADR-099 §1); publishing an agent is `…/agent/publish`.
  */
 export async function versionRoutes(app: FastifyInstance, deps: StudioDeps): Promise<void> {
   const base = "/v1/workspaces/:workspaceId/bots/:botId/versions";
