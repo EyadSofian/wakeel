@@ -4,6 +4,7 @@
  * the api. `test/browser.test.ts` keeps the two entries aligned and acorn unreachable from here.
  */
 export * from "./admin";
+export * from "./admin-api";
 export * from "./admin-users";
 export * from "./agency";
 export * from "./agent-portable";
