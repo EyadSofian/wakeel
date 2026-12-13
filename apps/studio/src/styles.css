@@ -1104,16 +1104,23 @@ body {
 .wk-build-canvas {
   container-type: inline-size;
   display: flex;
-  min-width: 0;
+  min-width: var(--size-canvas-min);
   flex: 1;
   flex-direction: column;
 }
+/* ADR-101: however far the panes beside and under it are dragged, the canvas keeps this much room. */
+.wk-build-stage {
+  min-height: var(--size-canvas-min);
+}
 
-/* The start panel: Add component or the Architect. */
+/* The start panel: Add component or the Architect. ADR-101: the person sets its width. */
 .wk-start-panel {
+  position: relative;
   display: flex;
-  width: var(--size-resource-panel);
-  flex-shrink: 0;
+  width: var(--wk-pane-size, var(--size-resource-panel));
+  min-width: var(--wk-pane-min, 0);
+  max-width: 40%;
+  flex-shrink: 1;
   flex-direction: column;
   border-inline-end: var(--size-hairline) solid var(--border-hairline);
   background: var(--bg-canvas);
@@ -1138,7 +1145,7 @@ body {
 }
 /* The Architect's proposals need the inspector's width to read. */
 .wk-start-panel--wide {
-  width: var(--size-inspector);
+  width: var(--wk-pane-size, var(--size-inspector));
 }
 .wk-start-panel .wk-architect-panel {
   width: auto;
@@ -1483,12 +1490,35 @@ body {
   margin: var(--space-6);
 }
 
+/*
+ * ADR-101: a pane on the end side (Test's live run, a conversation's run) and one on top of its
+ * column (Test's graph), each at the size the person dragged it to.
+ */
+.wk-pane-end {
+  position: relative;
+  width: var(--wk-pane-size, var(--size-inspector-max));
+  min-width: var(--wk-pane-min, 0);
+  max-width: 60%;
+  flex-shrink: 1;
+}
+.wk-pane-top {
+  position: relative;
+  height: var(--wk-pane-size, var(--size-picker-height));
+  min-height: var(--wk-pane-min, 0);
+  max-height: 70%;
+  flex-shrink: 1;
+}
+
 /* The docked inspector. */
 .wk-inspector {
+  position: relative;
   display: flex;
-  /* Docked beside the canvas, the inspector takes its narrow width (ADR-089). */
-  width: var(--size-inspector-min);
-  flex-shrink: 0;
+  /* Docked beside the canvas, the inspector starts at its narrow width (ADR-089); ADR-101: the
+     person sets it, and a narrow window gives it back towards its minimum before the canvas. */
+  width: var(--wk-pane-size, var(--size-inspector-min));
+  min-width: var(--wk-pane-min, 0);
+  max-width: 50%;
+  flex-shrink: 1;
   flex-direction: column;
   border-inline-start: var(--size-hairline) solid var(--border-hairline);
   background: var(--bg-canvas);
@@ -1701,25 +1731,33 @@ body {
 /* The test dock: the chat, and the trace under the inspector. */
 .wk-dock {
   container-type: inline-size;
+  position: relative;
   display: flex;
-  height: var(--size-dock);
-  flex-shrink: 0;
+  height: var(--wk-pane-size, var(--size-dock));
+  min-height: var(--wk-pane-min, 0);
+  max-height: 70%;
+  flex-shrink: 1;
   border-top: var(--size-hairline) solid var(--border-hairline);
   background: var(--bg-surface);
 }
 .wk-dock--folded {
   height: auto;
+  min-height: 0;
 }
 .wk-dock-chat {
   display: flex;
-  min-width: 0;
+  /* ADR-101: however wide the trace is dragged, the chat keeps room for its header and box. */
+  min-width: var(--size-picker);
   flex: 1;
   flex-direction: column;
 }
 .wk-dock-trace {
+  position: relative;
   display: flex;
-  width: var(--size-resource-panel);
-  flex-shrink: 0;
+  width: var(--wk-pane-size, var(--size-resource-panel));
+  min-width: var(--wk-pane-min, 0);
+  max-width: 50%;
+  flex-shrink: 1;
   flex-direction: column;
   border-inline-start: var(--size-hairline) solid var(--border-hairline);
 }
@@ -1871,6 +1909,18 @@ body {
   }
   .wk-dock-tabs {
     margin-inline-start: var(--space-2);
+  }
+}
+/* A narrow chat keeps its tabs, Reset and the fold caret whole: the heading becomes the section's
+   label only (the section is already named "Test agent"). */
+@container (max-width: 400px) {
+  .wk-dock-head h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 /* The dock's empty chat: one short block in the middle, the starters under it. */

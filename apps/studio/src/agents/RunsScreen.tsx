@@ -257,6 +257,8 @@ function RunPanel({
   const run = useAgentRun(workspaceId, botId, turnId);
   return (
     <SidePanel
+      pane="runs-run"
+      resizeLabel={t("conversations.resizeRun")}
       label={t("conversations.run")}
       title={t("conversations.run")}
       closeLabel={t("conversations.close")}

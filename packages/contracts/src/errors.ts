@@ -497,6 +497,27 @@ export const ERRORS = {
     title: "That plan does not exist",
     fix: "Check the plan key and version.",
   },
+  // ADR-098 §1: the catalogue lifecycle.
+  plan_key_taken: {
+    status: 409,
+    title: "A plan with the key {key} already exists",
+    fix: "Choose another key, or create a new version of that plan.",
+  },
+  plan_draft_exists: {
+    status: 409,
+    title: "{key} already has a draft",
+    fix: "Open the draft and edit it, or delete it before starting another.",
+  },
+  plan_not_published: {
+    status: 409,
+    title: "Only the published version can be retired",
+    fix: "Open the published version of this plan.",
+  },
+  plan_catalog_full: {
+    status: 409,
+    title: "The catalogue holds {limit} plans",
+    fix: "Retire and reuse a plan you no longer sell before adding another.",
+  },
   admin_role_builtin: {
     status: 409,
     title: "A built-in role cannot be changed",

@@ -10,10 +10,9 @@ import { type MessageKey, useT } from "../../i18n";
  * sign-in a live reply, on sign-up the website being read. Sample data of the review workspace,
  * never a claim about the visitor. Cards float in one after another, the floating card bobs; with
  * reduced motion everything rests in place. Hidden from assistive technology: the page says in
- * words everything it shows.
+ * words everything it shows. The channels strip under it is `ChannelMarquee` (ADR-100).
  */
 const WEEK = [28, 34, 25, 47, 52, 39, 31];
-const INTEGRATIONS = ["WhatsApp", "Chatwoot", "Salla", "Zid", "Odoo", "HubSpot"];
 
 function order(i: number): CSSProperties {
   return { "--wk-order": i } as CSSProperties;
@@ -103,19 +102,6 @@ export function AuthShowcase({ panel }: { panel: "sign-in" | "sign-up" }) {
           </span>
         </div>
       )}
-
-      <div className="wk-show__logos" style={order(6)}>
-        <span className="wk-show__logos-label" dir="auto">
-          {t("auth.show.connects")}
-        </span>
-        <ul>
-          {INTEGRATIONS.map((name) => (
-            <li key={name} lang="en" dir="ltr">
-              {name}
-            </li>
-          ))}
-        </ul>
-      </div>
     </div>
   );
 }

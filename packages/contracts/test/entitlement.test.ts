@@ -162,6 +162,17 @@ describe("entitlement is derived and server-authoritative", () => {
   test("the entitlement input carries nothing a client could supply", () => {
     expect(Object.keys(input()).sort()).toEqual(["grants", "trial", "workspacePlan"]);
   });
+
+  /** ADR-098 §1: the version a customer is on travels with the decision, so its limits apply. */
+  test("the deciding grant's or trial's plan version is the entitlement's", () => {
+    const grant = { planKey: "business", planVersion: 1, grantedAt: NOW, expiresAt: undefined, revokedAt: undefined };
+    expect(entitlementOf(input({ grants: [grant] }), NOW)).toMatchObject({ planKey: "business", planVersion: 1 });
+    expect(entitlementOf(input({ trial: trial({ planKey: "starter", planVersion: 3 }) }), NOW)).toMatchObject({
+      planKey: "starter",
+      planVersion: 3,
+    });
+    expect(entitlementOf(input({ workspacePlan: "agency" }), NOW).planVersion).toBeUndefined();
+  });
 });
 
 describe("extensions are bounded, so a mis-click cannot grant a year", () => {

@@ -163,6 +163,8 @@ function VersionPanel({
 
   return (
     <SidePanel
+      pane="versions-version"
+      resizeLabel={t("versions.resize")}
       label={t("versions.panel")}
       title={
         <span className="flex items-center gap-3">
