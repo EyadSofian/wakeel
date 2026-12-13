@@ -2,26 +2,15 @@ import { useT } from "../i18n";
 import { NotBuilt, ScreenHeader } from "../shell/States";
 
 /**
- * The three modules whose API does not exist yet.
+ * The modules whose API does not exist yet.
  *
  * Each says what is missing and where the design is, rather than showing a mocked table. The
  * brief forbids placeholder cards and invented production data, and it is right to: an
  * administrator who reads a plausible fake figure as real is worse off than one who reads
  * "not built yet".
  *
- * Plans and pricing is next — migration 0025 already holds `plans` and `plan_prices`, and
- * ADR-078 §§6 and 8 have the versioning and the pricing-snapshot design.
+ * Plans and pricing moved to `plans/` (ADR-098); Subscriptions is next.
  */
-
-export function Plans() {
-  const t = useT();
-  return (
-    <>
-      <ScreenHeader title={t("plans.title")} subtitle={t("plans.subtitle")} />
-      <NotBuilt title={t("plans.notBuilt")} body={t("plans.notBuiltBody")} />
-    </>
-  );
-}
 
 export function Integrations() {
   const t = useT();
