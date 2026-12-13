@@ -1,9 +1,12 @@
 import { Link } from "@tanstack/react-router";
-import { Button, HeaderSearch, Table, Td, THead, Th, Tr } from "@wakeel/ui";
+import type { PlatformWorkspace } from "@wakeel/contracts/browser";
+import { HeaderSearch, Table, Td, THead, Th, Tr, useDebounced } from "@wakeel/ui";
 import { Search } from "lucide-react";
 import { useState } from "react";
-import { type PlatformWorkspace, useWorkspaces } from "../api/queries";
+import { useWorkspaces } from "../api/queries";
 import { type MessageKey, useLocale, useT } from "../i18n";
+import { useCursorPaging } from "../lib/use-cursor-paging";
+import { Pager } from "../shell/Pager";
 import { Empty, ErrorState, Loading, ScreenHeader } from "../shell/States";
 
 /** Trial status as a word, not a raw enum value. */
@@ -24,23 +27,18 @@ export const TRIAL_STATUS_KEY: Record<string, MessageKey> = {
 export function Workspaces() {
   const t = useT();
   const { formatDate } = useLocale();
-  const [search, setSearch] = useState("");
-  const [cursors, setCursors] = useState<string[]>([]);
-
-  const workspaces = useWorkspaces(search, cursors.at(-1));
+  const [typed, setTyped] = useState("");
+  const search = useDebounced(typed.trim());
+  const paging = useCursorPaging(search);
+  const workspaces = useWorkspaces(search, paging.after);
   const rows = workspaces.data?.workspaces ?? [];
-
-  const onSearch = (next: string) => {
-    setSearch(next);
-    setCursors([]);
-  };
 
   const trialCell = (w: PlatformWorkspace) => {
     if (w.trialStatus === null) return t("workspaces.noTrial");
     const key = TRIAL_STATUS_KEY[w.trialStatus];
     const label = key === undefined ? w.trialStatus : t(key);
     if (w.trialEndsAt === null) return label;
-    return `${label} · ${formatDate(new Date(w.trialEndsAt), { dateStyle: "medium", timeStyle: "short" })}`;
+    return `${label} · ${formatDate(w.trialEndsAt, { dateStyle: "medium", timeStyle: "short" })}`;
   };
 
   return (
@@ -51,8 +49,8 @@ export function Workspaces() {
         action={
           <HeaderSearch
             label={t("state.search")}
-            value={search}
-            onChange={onSearch}
+            value={typed}
+            onChange={setTyped}
             placeholder={t("state.searchWorkspaces")}
             icon={<Search />}
           />
@@ -90,7 +88,7 @@ export function Workspaces() {
                   <Td dir="auto">{w.plan}</Td>
                   <Td className="tabular-nums">{w.memberCount}</Td>
                   <Td dir="auto">{trialCell(w)}</Td>
-                  <Td className="tabular-nums">{formatDate(new Date(w.createdAt), { dateStyle: "medium" })}</Td>
+                  <Td className="tabular-nums">{formatDate(w.createdAt, { dateStyle: "medium" })}</Td>
                   <Td>
                     <Link to="/workspaces/$workspaceId" params={{ workspaceId: w.id }} className="text-accent-text">
                       {t("workspaces.open")}
@@ -101,28 +99,16 @@ export function Workspaces() {
             </tbody>
           </Table>
 
-          <div className="flex items-center gap-3">
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={cursors.length === 0}
-              onClick={() => setCursors((c) => c.slice(0, -1))}
-            >
-              {t("state.previous")}
-            </Button>
-            <span className="text-micro text-secondary">{t("state.page", { page: cursors.length + 1 })}</span>
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={workspaces.data.hasMore !== true}
-              onClick={() => {
-                const last = rows.at(-1);
-                if (last !== undefined) setCursors((c) => [...c, last.id]);
-              }}
-            >
-              {t("state.next")}
-            </Button>
-          </div>
+          <Pager
+            page={paging.page}
+            hasPrevious={paging.hasPrevious}
+            hasNext={workspaces.data.hasMore}
+            onPrevious={paging.previous}
+            onNext={() => {
+              const last = rows.at(-1);
+              if (last !== undefined) paging.next(last.id);
+            }}
+          />
         </>
       ) : null}
     </>

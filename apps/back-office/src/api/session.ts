@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import type { AdminPermission } from "@wakeel/contracts/browser";
+import type { AdminMe } from "@wakeel/contracts/browser";
 import { api, rememberCsrf } from "./client";
+import { keys } from "./keys";
 
 /*
  * Who is signed in, apart from every screen's queries (ADR-102 §2): the shell needs only this, and
@@ -8,13 +9,12 @@ import { api, rememberCsrf } from "./client";
  * the first screen.
  */
 
-export interface AdminMe {
-  userId: string;
-  roleKey: string | null;
-  roleName: string | null;
-  permissions: AdminPermission[];
-  allPermissions: readonly AdminPermission[];
-}
+/**
+ * Typed from the contract and, unlike every other read, not parsed with its schema: parsing would
+ * load zod and the schemas on the first screen, which the split exists to avoid (ADR-102 §2). The
+ * api parses this answer with `AdminMe` before sending it.
+ */
+export type { AdminMe };
 
 /** The administrator, with the name and address from their session for the greeting and the column. */
 export type AdminViewer = AdminMe & { user: { name: string; email: string } | null };
@@ -28,7 +28,7 @@ export type AdminViewer = AdminMe & { user: { name: string; email: string } | nu
  */
 export function useMe() {
   return useQuery({
-    queryKey: ["me"],
+    queryKey: keys.me,
     queryFn: async () => {
       const session = await api.get<{ csrfToken?: string; user?: { name: string; email: string } }>("/v1/auth/session");
       rememberCsrf(session.csrfToken);

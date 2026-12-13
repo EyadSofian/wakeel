@@ -1,6 +1,7 @@
 export * from "./client";
 export * from "./crypto";
 export * from "./inspect";
+export * from "./like";
 export * from "./migrate";
 export * from "./object-store";
 export * from "./repos/conversation-history";

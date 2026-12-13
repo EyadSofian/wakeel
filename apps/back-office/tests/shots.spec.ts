@@ -160,3 +160,35 @@ test("the operator switches theme and language from the top bar", async ({ page 
   await bar.getByRole("button", { name: "العربية" }).click();
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
 });
+
+/**
+ * ADR-103 §6: typing in a search box asks the server once, when typing pauses, not once per key.
+ * The same box on the Users, Workspaces and Subscriptions lists.
+ */
+for (const [route, label] of [
+  ["/admin/users", "Search by name or email"],
+  ["/admin/workspaces", "Search by name or slug"],
+  ["/admin/subscriptions", "Search by name or slug"],
+] as const) {
+  test(`searching ${route} sends one request after typing pauses`, async ({ page }) => {
+    await mockApi(page, "default");
+    const searches: string[] = [];
+    page.on("request", (req) => {
+      const url = new URL(req.url());
+      if (url.pathname.startsWith("/v1/admin/") && url.searchParams.has("search"))
+        searches.push(url.searchParams.get("search") ?? "");
+    });
+    await page.goto(route);
+    await page.waitForLoadState("networkidle");
+    const box = page.getByPlaceholder(label);
+    // Faster than the pause, so every keystroke lands inside the previous one's window.
+    await box.pressSequentially("oasis", { delay: 60 });
+    await expect.poll(() => searches.length, { timeout: 5_000 }).toBeGreaterThan(0);
+    await page.waitForTimeout(800);
+    expect(searches).toEqual(["oasis"]);
+    // Clearing the box goes back to the unfiltered list, without a request carrying an empty term.
+    await box.fill("");
+    await page.waitForTimeout(800);
+    expect(searches).toEqual(["oasis"]);
+  });
+}

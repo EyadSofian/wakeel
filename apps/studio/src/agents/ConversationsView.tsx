@@ -13,10 +13,11 @@ import {
   THead,
   Th,
   Tr,
+  useDebounced,
 } from "@wakeel/ui";
 import { useMemo, useState } from "react";
 import { type MessageKey, useLocale, useT } from "../i18n";
-import { useDebounced } from "../lib/use-debounced";
+
 import { ProblemBanner } from "../shell/ProblemBanner";
 import { SidePanel } from "../shell/SidePanel";
 import { type ConversationFilter, useConversations, useTranscript } from "./conversations-api";
