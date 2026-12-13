@@ -1,7 +1,8 @@
-import { AdminUserDetail, AppError, UserId, UserReasonRequest } from "@wakeel/contracts";
+import { AdminUserDetail, AppError, SessionsEnded, UserParams, UserReasonRequest } from "@wakeel/contracts";
 import { deleteSessionsForUser, platformUserDetail, suspendUser, unsuspendUser } from "@wakeel/db";
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { type AdminActor, auditAdmin, requireAdmin } from "../admin";
+import { type AdminActor, adminChange, requireAdmin } from "../admin";
+import { pathParams } from "../params";
 import type { StudioDeps } from "../studio";
 
 /**
@@ -10,17 +11,12 @@ import type { StudioDeps } from "../studio";
  * Reading needs `users.read`; every change needs `users.write`, a reason, and writes an admin audit
  * entry. Nobody acts on their own account here: suspending or signing out yourself is refused the
  * same way granting yourself access is, so an administrator cannot lock themselves out by accident.
+ * Each change and its audit entry commit in one transaction (ADR-103).
  */
-
-const userParam = (request: FastifyRequest): string => {
-  const parsed = UserId.safeParse((request.params as { userId?: string }).userId);
-  if (!parsed.success) throw new AppError("not_found");
-  return parsed.data;
-};
 
 /** The target of a change, refusing the caller's own account. */
 const otherUser = (request: FastifyRequest, actor: AdminActor): string => {
-  const userId = userParam(request);
+  const { userId } = pathParams(UserParams, request);
   if (userId === actor.userId) throw new AppError("admin_forbidden");
   return userId;
 };
@@ -28,7 +24,7 @@ const otherUser = (request: FastifyRequest, actor: AdminActor): string => {
 export async function adminUserRoutes(app: FastifyInstance, deps: StudioDeps): Promise<void> {
   app.get("/v1/admin/users/:userId", async (request, reply) => {
     await requireAdmin(deps, request, reply, "users.read");
-    const detail = await platformUserDetail(deps.db, userParam(request), deps.now());
+    const detail = await platformUserDetail(deps.db, pathParams(UserParams, request).userId, deps.now());
     return reply.header("cache-control", "no-store").send(AdminUserDetail.parse(detail));
   });
 
@@ -37,32 +33,28 @@ export async function adminUserRoutes(app: FastifyInstance, deps: StudioDeps): P
     const actor = await requireAdmin(deps, request, reply, "users.write");
     const userId = otherUser(request, actor);
     const { reason } = UserReasonRequest.parse(request.body);
-    const { sessionsEnded } = await suspendUser(deps.db.platform, {
-      userId,
-      by: actor.userId,
-      reason,
-      now: deps.now(),
-    });
-    await auditAdmin(deps, request, actor, "users.write", {
-      action: "user.suspend",
-      targetType: "user",
-      targetId: userId,
-      after: { suspended: true, sessionsEnded, reason },
-    });
-    return reply.send({ sessionsEnded });
+    const { sessionsEnded } = await adminChange(
+      { deps, request, actor, permission: "users.write" },
+      (tx) => suspendUser(tx, { userId, by: actor.userId, reason, now: deps.now() }),
+      (r) => ({
+        action: "user.suspend",
+        targetType: "user",
+        targetId: userId,
+        after: { suspended: true, sessionsEnded: r.sessionsEnded, reason },
+      }),
+    );
+    return reply.send(SessionsEnded.parse({ sessionsEnded }));
   });
 
   app.post("/v1/admin/users/:userId/unsuspend", async (request, reply) => {
     const actor = await requireAdmin(deps, request, reply, "users.write");
     const userId = otherUser(request, actor);
     const { reason } = UserReasonRequest.parse(request.body);
-    await unsuspendUser(deps.db.platform, { userId, now: deps.now() });
-    await auditAdmin(deps, request, actor, "users.write", {
-      action: "user.unsuspend",
-      targetType: "user",
-      targetId: userId,
-      after: { suspended: false, reason },
-    });
+    await adminChange(
+      { deps, request, actor, permission: "users.write" },
+      (tx) => unsuspendUser(tx, { userId, now: deps.now() }),
+      () => ({ action: "user.unsuspend", targetType: "user", targetId: userId, after: { suspended: false, reason } }),
+    );
     return reply.code(204).send();
   });
 
@@ -71,13 +63,11 @@ export async function adminUserRoutes(app: FastifyInstance, deps: StudioDeps): P
     const actor = await requireAdmin(deps, request, reply, "users.write");
     const userId = otherUser(request, actor);
     const { reason } = UserReasonRequest.parse(request.body);
-    const sessionsEnded = await deleteSessionsForUser(deps.db.platform, userId);
-    await auditAdmin(deps, request, actor, "users.write", {
-      action: "user.sign_out",
-      targetType: "user",
-      targetId: userId,
-      after: { sessionsEnded, reason },
-    });
-    return reply.send({ sessionsEnded });
+    const sessionsEnded = await adminChange(
+      { deps, request, actor, permission: "users.write" },
+      (tx) => deleteSessionsForUser(tx, userId),
+      (n) => ({ action: "user.sign_out", targetType: "user", targetId: userId, after: { sessionsEnded: n, reason } }),
+    );
+    return reply.send(SessionsEnded.parse({ sessionsEnded }));
   });
 }

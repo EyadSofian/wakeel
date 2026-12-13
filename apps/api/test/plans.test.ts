@@ -1,6 +1,7 @@
 import { AdminPlan, AdminPlanHistory, AdminPlanList, PublicPlansResponse } from "@wakeel/contracts";
-import { grantAdmin, sql } from "@wakeel/db";
+import { sql } from "@wakeel/db";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { adminWith } from "./admin-helpers";
 import { type Browser, STUDIO, type Stack, signUp, startStack } from "./stack";
 
 /**
@@ -18,15 +19,6 @@ beforeAll(async () => {
 afterAll(async () => {
   await stack?.stop();
 });
-
-async function adminWith(roleKey: string): Promise<Browser> {
-  const browser = await signUp(stack.app);
-  await stack.db.platform.execute(
-    sql`update users set email_verified = true, two_factor_enabled = true where id = ${browser.userId}`,
-  );
-  await grantAdmin(stack.db.platform, { userId: browser.userId, roleKey, grantedBy: browser.userId });
-  return browser;
-}
 
 /** A mutation with an If-Match header, which `Browser.send` does not set. */
 const withRevision = (
@@ -105,10 +97,10 @@ describe("who may touch the catalogue", () => {
   });
 
   test("support has no catalogue access; read-only reads and cannot write", async () => {
-    const support = await adminWith("support");
+    const support = await adminWith(stack, "support");
     expect((await support.get("/v1/admin/plans")).statusCode).toBe(403);
 
-    const reader = await adminWith("readonly");
+    const reader = await adminWith(stack, "readonly");
     const list = await reader.get("/v1/admin/plans");
     expect(list.statusCode, list.body).toBe(200);
     const families = AdminPlanList.parse(list.json()).plans;
@@ -120,7 +112,7 @@ describe("who may touch the catalogue", () => {
 
 describe("the lifecycle over HTTP", () => {
   test("create, edit with If-Match, publish, and the public list follows at once", async () => {
-    const billing = await adminWith("billing");
+    const billing = await adminWith(stack, "billing");
     const key = uniqueKey();
 
     // Warm the public cache first, so the test proves publishing drops it.
@@ -167,7 +159,7 @@ describe("the lifecycle over HTTP", () => {
   });
 
   test("retiring needs a reason and removes the plan from the public list", async () => {
-    const billing = await adminWith("billing");
+    const billing = await adminWith(stack, "billing");
     const key = uniqueKey();
     const draft = AdminPlan.parse((await billing.send("POST", "/v1/admin/plans", draftBody(key))).json());
     await withRevision(billing, "POST", `/v1/admin/plans/versions/${draft.id}/publish`, `"${draft.revision}"`);
@@ -182,7 +174,7 @@ describe("the lifecycle over HTTP", () => {
   });
 
   test("a price is an amount or contact sales, never both", async () => {
-    const billing = await adminWith("billing");
+    const billing = await adminWith(stack, "billing");
     const res = await billing.send("POST", "/v1/admin/plans", {
       ...draftBody(uniqueKey()),
       prices: { currency: "USD", monthly: { amountCents: 500, contactSales: true }, annual: null },
@@ -192,7 +184,7 @@ describe("the lifecycle over HTTP", () => {
   });
 
   test("a draft is deleted with its revision; the next version starts from the newest", async () => {
-    const billing = await adminWith("billing");
+    const billing = await adminWith(stack, "billing");
     const key = uniqueKey();
     const v1 = AdminPlan.parse((await billing.send("POST", "/v1/admin/plans", draftBody(key))).json());
     await withRevision(billing, "POST", `/v1/admin/plans/versions/${v1.id}/publish`, `"${v1.revision}"`);

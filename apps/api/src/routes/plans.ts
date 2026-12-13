@@ -4,7 +4,6 @@ import {
   AdminPlanHistory,
   AdminPlanList,
   AdminPlan as AdminPlanSchema,
-  AppError,
   CreatePlanRequest,
   PlanDraftBody,
   PlanId,
@@ -25,7 +24,9 @@ import {
   updatePlanDraft,
 } from "@wakeel/db";
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { auditAdmin, requireAdmin } from "../admin";
+import { z } from "zod";
+import { adminChange, requireAdmin } from "../admin";
+import { pathParams } from "../params";
 import { etag, expectedRevision } from "../revision";
 import type { StudioDeps } from "../studio";
 
@@ -46,17 +47,11 @@ const PUBLIC_CACHE_MS = 30_000;
 /** Browser and proxy caching for `/v1/plans`: a minute fresh, ten minutes served stale while refreshed. */
 const PUBLIC_CACHE_CONTROL = "public, max-age=60, stale-while-revalidate=600";
 
-const planIdParam = (request: FastifyRequest): string => {
-  const parsed = PlanId.safeParse((request.params as { planId?: string }).planId);
-  if (!parsed.success) throw new AppError("plan_not_found");
-  return parsed.data;
-};
+const planIdParam = (request: FastifyRequest): string =>
+  pathParams(z.object({ planId: PlanId }), request, "plan_not_found").planId;
 
-const planKeyParam = (request: FastifyRequest): string => {
-  const parsed = PlanKey.safeParse((request.params as { key?: string }).key);
-  if (!parsed.success) throw new AppError("plan_not_found");
-  return parsed.data;
-};
+const planKeyParam = (request: FastifyRequest): string =>
+  pathParams(z.object({ key: PlanKey }), request, "plan_not_found").key;
 
 /** What the audit log keeps about a version: enough to answer "what changed", no free text but names. */
 const auditView = (plan: AdminPlan) => ({
@@ -76,6 +71,23 @@ export async function planRoutes(app: FastifyInstance, deps: StudioDeps): Promis
   const dropPublicCache = () => {
     cached = undefined;
   };
+
+  /** What the audit log keeps about a plan change: the version before and after, and any reason. */
+  const planEntry =
+    <T>(action: string, pick: (result: T) => { id: string; before?: AdminPlan; after?: AdminPlan; reason?: string }) =>
+    (result: T) => {
+      const e = pick(result);
+      return {
+        action,
+        targetType: "plan",
+        targetId: e.id,
+        before: e.before === undefined ? undefined : auditView(e.before),
+        after:
+          e.after === undefined
+            ? undefined
+            : { ...auditView(e.after), ...(e.reason === undefined ? {} : { reason: e.reason }) },
+      };
+    };
 
   // Public ----------------------------------------------------------------------------------------
 
@@ -114,33 +126,33 @@ export async function planRoutes(app: FastifyInstance, deps: StudioDeps): Promis
   app.get("/v1/admin/plans/versions/:planId", async (request, reply) => {
     await requireAdmin(deps, request, reply, "plans.read");
     const plan = await getPlanVersion(deps.db.platform, planIdParam(request));
-    return reply.header("cache-control", "no-store").header("etag", etag(plan.revision)).send(plan);
+    return reply
+      .header("cache-control", "no-store")
+      .header("etag", etag(plan.revision))
+      .send(AdminPlanSchema.parse(plan));
   });
 
   /** A new plan key, as version 1 in draft. Nothing is on sale until it is published. */
   app.post("/v1/admin/plans", async (request, reply) => {
     const actor = await requireAdmin(deps, request, reply, "plans.write");
     const body = CreatePlanRequest.parse(request.body);
-    const plan = await createPlan(deps.db.platform, body, actor.userId, deps.now());
-    await auditAdmin(deps, request, actor, "plans.write", {
-      action: "plan.create",
-      targetType: "plan",
-      targetId: plan.id,
-      after: auditView(plan),
-    });
+    const plan = await adminChange(
+      { deps, request, actor, permission: "plans.write" },
+      (tx) => createPlan(tx, body, actor.userId, deps.now()),
+      planEntry("plan.create", (p: AdminPlan) => ({ id: p.id, after: p })),
+    );
     return reply.code(201).header("etag", etag(plan.revision)).send(AdminPlanSchema.parse(plan));
   });
 
   /** The next version of a key, as a draft copied from its newest version. */
   app.post("/v1/admin/plans/:key/draft", async (request, reply) => {
     const actor = await requireAdmin(deps, request, reply, "plans.write");
-    const plan = await createPlanDraft(deps.db.platform, planKeyParam(request), actor.userId, deps.now());
-    await auditAdmin(deps, request, actor, "plans.write", {
-      action: "plan.draft",
-      targetType: "plan",
-      targetId: plan.id,
-      after: auditView(plan),
-    });
+    const key = planKeyParam(request);
+    const plan = await adminChange(
+      { deps, request, actor, permission: "plans.write" },
+      (tx) => createPlanDraft(tx, key, actor.userId, deps.now()),
+      planEntry("plan.draft", (p: AdminPlan) => ({ id: p.id, after: p })),
+    );
     return reply.code(201).header("etag", etag(plan.revision)).send(AdminPlanSchema.parse(plan));
   });
 
@@ -149,27 +161,26 @@ export async function planRoutes(app: FastifyInstance, deps: StudioDeps): Promis
     const id = planIdParam(request);
     const revision = expectedRevision(request);
     const body = PlanDraftBody.parse(request.body);
-    const before = await getPlanVersion(deps.db.platform, id);
-    const plan = await updatePlanDraft(deps.db.platform, id, revision, body, deps.now());
-    await auditAdmin(deps, request, actor, "plans.write", {
-      action: "plan.update",
-      targetType: "plan",
-      targetId: plan.id,
-      before: auditView(before),
-      after: auditView(plan),
-    });
+    const { after: plan } = await adminChange(
+      { deps, request, actor, permission: "plans.write" },
+      async (tx) => ({
+        before: await getPlanVersion(tx, id),
+        after: await updatePlanDraft(tx, id, revision, body, deps.now()),
+      }),
+      planEntry("plan.update", (c: { before: AdminPlan; after: AdminPlan }) => ({ id: c.after.id, ...c })),
+    );
     return reply.header("etag", etag(plan.revision)).send(AdminPlanSchema.parse(plan));
   });
 
   app.delete("/v1/admin/plans/versions/:planId", async (request, reply) => {
     const actor = await requireAdmin(deps, request, reply, "plans.write");
-    const deleted = await deletePlanDraft(deps.db.platform, planIdParam(request), expectedRevision(request));
-    await auditAdmin(deps, request, actor, "plans.write", {
-      action: "plan.delete_draft",
-      targetType: "plan",
-      targetId: deleted.id,
-      before: auditView(deleted),
-    });
+    const id = planIdParam(request);
+    const revision = expectedRevision(request);
+    await adminChange(
+      { deps, request, actor, permission: "plans.write" },
+      (tx) => deletePlanDraft(tx, id, revision),
+      planEntry("plan.delete_draft", (p: AdminPlan) => ({ id: p.id, before: p })),
+    );
     return reply.code(204).send();
   });
 
@@ -179,21 +190,19 @@ export async function planRoutes(app: FastifyInstance, deps: StudioDeps): Promis
    */
   app.post("/v1/admin/plans/versions/:planId/publish", async (request, reply) => {
     const actor = await requireAdmin(deps, request, reply, "plans.publish");
-    const { published, superseded } = await publishPlan(
-      deps.db.platform,
-      planIdParam(request),
-      expectedRevision(request),
-      actor.userId,
-      deps.now(),
+    const id = planIdParam(request);
+    const revision = expectedRevision(request);
+    const { published } = await adminChange(
+      { deps, request, actor, permission: "plans.publish" },
+      (tx) => publishPlan(tx, id, revision, actor.userId, deps.now()),
+      planEntry("plan.publish", (r: { published: AdminPlan; superseded: AdminPlan | null }) => ({
+        id: r.published.id,
+        before: r.superseded ?? undefined,
+        after: r.published,
+      })),
     );
+    // After the commit: dropping it earlier could let a request refill the cache with the old answer.
     dropPublicCache();
-    await auditAdmin(deps, request, actor, "plans.publish", {
-      action: "plan.publish",
-      targetType: "plan",
-      targetId: published.id,
-      before: superseded ? auditView(superseded) : undefined,
-      after: auditView(published),
-    });
     return reply.header("etag", etag(published.revision)).send(AdminPlanSchema.parse(published));
   });
 
@@ -201,14 +210,13 @@ export async function planRoutes(app: FastifyInstance, deps: StudioDeps): Promis
   app.post("/v1/admin/plans/versions/:planId/retire", async (request, reply) => {
     const actor = await requireAdmin(deps, request, reply, "plans.publish");
     const { reason } = RetirePlanRequest.parse(request.body);
-    const plan = await retirePlan(deps.db.platform, planIdParam(request), actor.userId, reason, deps.now());
+    const id = planIdParam(request);
+    const plan = await adminChange(
+      { deps, request, actor, permission: "plans.publish" },
+      (tx) => retirePlan(tx, id, actor.userId, reason, deps.now()),
+      planEntry("plan.retire", (p: AdminPlan) => ({ id: p.id, after: p, reason })),
+    );
     dropPublicCache();
-    await auditAdmin(deps, request, actor, "plans.publish", {
-      action: "plan.retire",
-      targetType: "plan",
-      targetId: plan.id,
-      after: { ...auditView(plan), reason },
-    });
     return reply.send(AdminPlanSchema.parse(plan));
   });
 }

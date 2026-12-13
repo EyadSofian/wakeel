@@ -18,6 +18,7 @@ import {
 import { audit } from "@wakeel/telemetry";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
+import { BotParams, pathParams } from "../params";
 import { type ActorContext, auditActor, requirePermission, type StudioDeps } from "../studio";
 
 const Params = z.object({
@@ -85,7 +86,7 @@ export async function configVarRoutes(app: FastifyInstance, deps: StudioDeps): P
 
   app.get(base, async (request, reply) => {
     const ctx = await requirePermission(deps, request, reply, "bot.read");
-    const { botId } = request.params as { botId: string };
+    const { botId } = pathParams(BotParams, request);
     const data = await deps.db.withWorkspace(ctx.workspaceId, async (tx) => {
       const declared = await declarations(tx, botId);
       const stored = await listConfigValues(tx, deps.keyring, ctx.workspaceId, botId);

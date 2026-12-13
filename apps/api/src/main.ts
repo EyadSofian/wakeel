@@ -22,6 +22,7 @@ import { recordUsage, rerankThroughEgress, workspaceCredentials } from "@wakeel/
 import { countMetric, createLogger } from "@wakeel/telemetry";
 import { Queue } from "bullmq";
 import { Redis } from "ioredis";
+import { auditIpKey } from "./admin";
 import { buildApp } from "./app";
 import { Signals } from "./routes/bridge/signals";
 
@@ -102,6 +103,12 @@ if (config) {
     // is visible, so it is logged at error: someone is waiting for mail that is not coming.
     onEmailFailure: (event) => logger.error(event, "auth email could not be sent"),
   });
+
+  // ADR-103: which key the audit trail's address hashes use. The source is logged, never the key.
+  logger.info(
+    { source: config.adminAuditIpKey === undefined ? "derived from AUTH_SECRET" : "ADMIN_AUDIT_IP_KEY" },
+    "admin audit address key",
+  );
 
   // The Bridge API enqueues turns and waits on their signals (§4.2, §9.3).
   const redisUrl = config.redisUrl.reveal();
@@ -187,7 +194,15 @@ if (config) {
     },
     role: config.role,
     logger,
-    studio: { auth, studioOrigin: config.studioOrigin, apiPublicUrl: config.apiPublicUrl, db, keyring, objectStore },
+    studio: {
+      auth,
+      studioOrigin: config.studioOrigin,
+      apiPublicUrl: config.apiPublicUrl,
+      db,
+      keyring,
+      objectStore,
+      auditIpKey: auditIpKey(config.adminAuditIpKey?.reveal(), config.authSecret.reveal()),
+    },
     bridge: {
       db,
       signals: new Signals(subscriber),

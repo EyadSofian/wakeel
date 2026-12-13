@@ -4,6 +4,7 @@ import {
   AcceptInvitationRequest,
   AppError,
   CreateInvitationRequest,
+  InvitationId,
   type InvitationResponse,
   type WorkspaceSummary,
 } from "@wakeel/contracts";
@@ -21,6 +22,8 @@ import {
 } from "@wakeel/db";
 import { audit } from "@wakeel/telemetry";
 import type { FastifyInstance } from "fastify";
+import { z } from "zod";
+import { pathParams } from "../params";
 import { requireSession } from "../session";
 import { auditActor, requireMember, type StudioDeps } from "../studio";
 import { denialError } from "./members";
@@ -85,7 +88,7 @@ export async function invitationRoutes(app: FastifyInstance, deps: StudioDeps): 
 
   app.delete("/v1/workspaces/:workspaceId/invitations/:invitationId", async (request, reply) => {
     const ctx = await requireMember(deps, request, reply, "member.invite");
-    const { invitationId } = request.params as { invitationId: string };
+    const { invitationId } = pathParams(z.object({ invitationId: InvitationId }), request);
     await deps.db.withWorkspace(ctx.workspaceId, async (tx) => {
       const revoked = await revokeInvitation(tx, invitationId, deps.now());
       await audit(tx, auditActor(ctx, request), {

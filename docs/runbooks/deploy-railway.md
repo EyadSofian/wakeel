@@ -35,7 +35,7 @@ Every service sets `RAILWAY_DOCKERFILE_PATH` to its Dockerfile. Secrets are gene
 | Service | Variables |
 |---|---|
 | `migrate` | `SUPERUSER_DATABASE_URL`, `APP_MIGRATOR_PASSWORD`, `APP_RW_PASSWORD`, `APP_ADMIN_RO_PASSWORD`, `MIGRATOR_DATABASE_URL`. The only service that holds the superuser URL. |
-| `api` | `DATABASE_URL` (app_rw), `REDIS_URL=${{Redis.REDIS_URL}}`, `AUTH_SECRET`, `STUDIO_ORIGIN`, `API_PUBLIC_URL`, `EGRESS_URL`, `EGRESS_TOKEN`, `MASTER_KEY`, `PORT=3000` |
+| `api` | `DATABASE_URL` (app_rw), `REDIS_URL=${{Redis.REDIS_URL}}`, `AUTH_SECRET`, `ADMIN_AUDIT_IP_KEY` (recommended, ADR-103: `openssl rand -base64 32`; unset, it is derived from `AUTH_SECRET`), `STUDIO_ORIGIN`, `API_PUBLIC_URL`, `EGRESS_URL`, `EGRESS_TOKEN`, `MASTER_KEY`, `PORT=3000` |
 | `worker` | `DATABASE_URL` (app_rw), `REDIS_URL`, `EGRESS_URL`, `EGRESS_TOKEN`, `EGRESS_CAPABILITY_KEY`, `SANDBOX_URL`, `MASTER_KEY` |
 | `egress` | `EGRESS_TOKEN`, `EGRESS_CAPABILITY_KEY` |
 | `sandbox` | `EGRESS_URL`, `SANDBOX_HOST=::`, `NODE_ENV=development` (see below) |

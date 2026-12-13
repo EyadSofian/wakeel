@@ -58,6 +58,7 @@ beforeAll(async () => {
       db,
       keyring: { current: { version: 1, key: new Uint8Array(32) } },
       objectStore: memoryObjectStore(),
+      auditIpKey: new Uint8Array(32),
     },
   });
   await app.ready();
