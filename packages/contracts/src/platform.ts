@@ -94,7 +94,10 @@ export const VerifyEmailRequest = z.strictObject({ token: z.string().min(1).max(
 export type VerifyEmailRequest = z.infer<typeof VerifyEmailRequest>;
 
 /** POST /v1/auth/mfa/enrol and /disable: the account password, re-entered. */
-export const StartTwoFactorRequest = z.strictObject({ password: z.string().min(1).max(PASSWORD_MAX_LENGTH) });
+/** The password, or nothing for an account that has none (Google only): then a recent sign-in is required. */
+export const StartTwoFactorRequest = z.strictObject({
+  password: z.string().min(1).max(PASSWORD_MAX_LENGTH).optional(),
+});
 export type StartTwoFactorRequest = z.infer<typeof StartTwoFactorRequest>;
 
 /**

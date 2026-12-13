@@ -1,6 +1,6 @@
-import { eq } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import { sessions, users } from "../schema/platform";
+import { accounts, sessions, users } from "../schema/platform";
 
 /**
  * Session rows for the account lifecycle (ADR-066 §2.5).
@@ -43,4 +43,17 @@ export async function countSessionsForUser(db: NodePgDatabase, userId: string): 
 export async function hasTwoFactor(db: NodePgDatabase, userId: string): Promise<boolean> {
   const rows = await db.select({ enabled: users.twoFactorEnabled }).from(users).where(eq(users.id, userId));
   return rows[0]?.enabled ?? false;
+}
+
+/**
+ * Whether the account can sign in with a password. Accounts made with "Continue with Google" have
+ * none, so a step that asks for the password again has to prove the person another way.
+ */
+export async function hasPassword(db: NodePgDatabase, userId: string): Promise<boolean> {
+  const rows = await db
+    .select({ id: accounts.id })
+    .from(accounts)
+    .where(and(eq(accounts.userId, userId), eq(accounts.providerId, "credential"), isNotNull(accounts.password)))
+    .limit(1);
+  return rows.length > 0;
 }

@@ -30,6 +30,18 @@ export const databaseEnv = defineEnv({
 });
 
 /** `pnpm db:migrate`: migrations run as app_migrator, which owns every object (ADR-004). */
+/**
+ * ADR-078 §4: the address that becomes the first Back Office superadmin. Read by `db:migrate` after
+ * the migrations; it grants only to a verified account and does nothing until one exists.
+ */
+export const bootstrapAdminEnv = defineEnv({
+  bootstrapAdminEmail: {
+    env: "BOOTSTRAP_ADMIN_EMAIL",
+    schema: z.email().optional(),
+    description: "Email of the first Back Office superadmin. Granted once that account is verified.",
+  },
+});
+
 export const migratorDatabaseEnv = defineEnv({
   migratorDatabaseUrl: {
     env: "MIGRATOR_DATABASE_URL",
