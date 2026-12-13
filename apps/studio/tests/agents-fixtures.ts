@@ -287,6 +287,22 @@ export async function mockAgents(page: Page, state: MockState, opts: { invalid?:
     const path = new URL(route.request().url()).pathname;
     const method = route.request().method();
     const agentBase = `/v1/workspaces/${WS}/bots/${BOT}/agent`;
+    // The workspace's bots, with the agent these screens open, so the column can name it.
+    if (path === `/v1/workspaces/${WS}/bots` && method === "GET")
+      return json(route, 200, {
+        data: [
+          {
+            id: BOT,
+            name: SPEC.name,
+            slug: "support",
+            defaultLocale: "ar",
+            publishedVersionId: null,
+            createdAt: at(-86_400_000),
+            updatedAt: at(0),
+          },
+        ],
+        nextCursor: null,
+      });
     // The vibe build: agent, knowledge base, sources, then a crawl that is still reading.
     if (path === `/v1/workspaces/${WS}/agents` && method === "POST") return json(route, 201, { botId: BOT, rev: 0 });
     if (path === `/v1/workspaces/${WS}/bots/${BOT}/knowledge-bases` && method === "POST")
