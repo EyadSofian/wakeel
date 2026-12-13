@@ -14,6 +14,7 @@ import {
   FeatureCard,
   FloatingSwitcher,
   FrameItemBody,
+  FrameNav,
   formatBytes,
   formatStat,
   initials,
@@ -194,6 +195,11 @@ describe("markup contract", () => {
     expect(html(h(FeatureCard, { title: "Business plan", chips: ["25 agents"] }))).toContain("25 agents");
     expect(ADD_CARD).toBe("wk-add-card");
     expect(html(h(AddCardBody, { title: "New agent", icon: h("svg") }))).toContain("New agent");
+    const row = h("a", { "aria-current": "page" }, "Agents");
+    // biome-ignore lint/correctness/noChildrenProp: createElement in a .ts test takes children as a prop
+    const nav = html(h(FrameNav, { label: "Studio", brand: "W", children: row }));
+    expect(nav.match(/class="wk-frame-notch"/g)).toHaveLength(1);
+    expect(nav).toMatch(/class="wk-frame-notch" data-hidden="true" aria-hidden="true"/);
     expect(html(h(FrameItemBody, { icon: h("svg"), label: "Agents", collapsed: true }))).toContain(
       '<span class="sr-only">Agents</span>',
     );
@@ -231,7 +237,20 @@ describe("stylesheet", () => {
     }
   });
 
-  test("the notch is mirrored for right-to-left pages", () => {
-    expect(adr092).toMatch(/\[dir="rtl"\]\) \.wk-frame-item\[aria-current="page"\]::before/);
+  test("the notch is one element, mirrored for right-to-left pages", () => {
+    expect(adr092).toMatch(/\[dir="rtl"\]\) \.wk-frame-notch::before/);
+    expect(adr092).toMatch(/\[dir="rtl"\]\) \.wk-frame-notch::after/);
+  });
+
+  test("the current row draws no tab or corners of its own: the gliding notch does (Eyad, 2026-12-13)", () => {
+    // Per-row corners would cut from row to row instead of gliding with the one notch element.
+    expect(adr092).not.toMatch(/\.wk-frame-item\[(aria-current|data-status)[^\]]*\]::(before|after)/);
+    const row = /\.wk-frame-item\[aria-current="page"\],[^{]*\{([^}]*)\}/.exec(adr092)?.[1] ?? "";
+    expect(row).toContain("background: transparent");
+  });
+
+  test("the notch glides on the drawer spring's duration, and not at all with reduced motion", () => {
+    expect(adr092).toMatch(/\.wk-frame-notch \{[^}]*transition: translate var\(--motion-drawer\) var\(--ease-out\)/);
+    expect(adr092).toMatch(/prefers-reduced-motion: reduce\)[^@]*\.wk-frame-notch \{\s*transition: none/);
   });
 });

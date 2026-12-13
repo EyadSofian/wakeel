@@ -43,7 +43,7 @@ test("the approved brand mark loads and the theme choice survives reload", async
   // 435 KB and far larger than the 44 px it renders at. Same artwork, re-encoded, never redrawn.
   // Two elements carry the mark: the brand panel's, and the one the mobile card shows instead
   // (ADR-066 V8). At this viewport the panel's is the visible one.
-  const mark = page.locator('img.wk-auth-mark[src="/brand/wakeelk-mark-160.png"]');
+  const mark = page.locator('img.wk-signin__mark[src="/brand/wakeelk-mark-160.png"]');
   await expect(mark).toBeVisible();
   // Still proves the file decoded rather than 404ing into a broken image, and that its aspect
   // ratio matches the master's 1000x600.
