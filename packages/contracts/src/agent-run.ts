@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { BotId, ConversationId, IsoDateTime, Json, TurnId } from "./common";
+import { CardBody, MAX_PAGE_CARDS } from "./message";
 
 /**
  * What a running agent reports while it works (ADR-079 §1 "Streaming"). The runtime emits these
@@ -95,8 +96,24 @@ export const AgentRunEvent = z.discriminatedUnion("type", [
     ...at,
     actions: z.array(z.object({ callId: z.string().min(1).max(128), tool: z.string().max(64), input: Preview })).min(1),
   }),
-  /** One finished message the user sees. */
-  z.object({ type: z.literal("message"), ...at, text: z.string() }),
+  /**
+   * ADR-093 §4: the page cards of the message the main agent is writing in `stepId`, all of them so
+   * far, sent as soon as a card's tag is complete. Every card was resolved from the turn's own hits.
+   */
+  z.object({
+    type: z.literal("cards"),
+    stepId: z.string().min(1).max(64),
+    cards: z.array(CardBody).min(1).max(MAX_PAGE_CARDS),
+  }),
+  /** One finished message the user sees, with the page cards that go under it (ADR-093). */
+  z.object({
+    type: z.literal("message"),
+    ...at,
+    text: z.string(),
+    cards: z.array(CardBody).max(MAX_PAGE_CARDS).optional(),
+    /** Card codes the model wrote that resolved to no page of this turn's hits, or past the limit. */
+    droppedCards: z.array(z.string().max(16)).max(20).optional(),
+  }),
   z.object({
     type: z.literal("run_finished"),
     ...at,

@@ -3,6 +3,7 @@ import { type StructuredToolInterface, tool } from "@langchain/core/tools";
 import type { BaseCheckpointSaver } from "@langchain/langgraph";
 import { AGENT_MAIN, type AgentSpec, approvalTools, type SubagentSpec, searchToolName } from "@wakeel/contracts";
 import { createAgent, humanInTheLoopMiddleware, modelFallbackMiddleware } from "langchain";
+import type { CardLedger } from "./cards";
 import {
   autoRetrieveMiddleware,
   budgetMiddleware,
@@ -32,6 +33,8 @@ export interface CompileOptions {
   emit: Emit;
   signal: AbortSignal;
   meter: TurnMeter;
+  /** The turn's page cards (ADR-093): every search records what it may show here. */
+  ledger?: CardLedger;
 }
 
 export interface CompiledAgent {
@@ -92,6 +95,7 @@ function subagentTool(
           agent: sub.name,
           emit: opts.emit,
           signal: opts.signal,
+          ...(opts.ledger ? { ledger: opts.ledger } : {}),
         }),
         subEvents.models,
         ...(fallbacks.length > 0 ? [modelFallbackMiddleware(...fallbacks)] : []),
@@ -141,7 +145,7 @@ function subagentTool(
 /** Builds the main agent for one turn. */
 export async function compileAgent(opts: CompileOptions): Promise<CompiledAgent> {
   const { spec, ports } = opts;
-  const tools = await compileTools(spec, ports, opts.signal);
+  const tools = await compileTools(spec, ports, opts.signal, opts.ledger);
   const approvals = new Set(spec.tools.filter((t) => t.approval === "always").flatMap((t) => expandedNames(t, tools)));
   // approvalTools() covers declared names; expandedNames() adds each allowed MCP tool.
   for (const n of approvalTools(spec)) if (tools.has(n)) approvals.add(n);
@@ -173,6 +177,7 @@ export async function compileAgent(opts: CompileOptions): Promise<CompiledAgent>
         agent: AGENT_MAIN,
         emit: opts.emit,
         signal: opts.signal,
+        ...(opts.ledger ? { ledger: opts.ledger } : {}),
       }),
       events.models,
       ...(fallbacks.length > 0 ? [modelFallbackMiddleware(...fallbacks)] : []),

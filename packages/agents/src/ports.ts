@@ -1,5 +1,5 @@
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
-import type { Json, ModelSpec, SecretRef, TableRuntimeCall } from "@wakeel/contracts";
+import type { Json, ModelSpec, PageMeta, SecretRef, TableRuntimeCall } from "@wakeel/contracts";
 
 /**
  * What the agent runtime needs from the platform (ADR-079 §1). The runtime is pure orchestration:
@@ -19,6 +19,9 @@ export interface KnowledgeHit {
   /** Document title or file name, shown as the source. */
   source: string;
   score: number;
+  /** The document the passage is from; with `page`, what lets it be shown as a card (ADR-093). */
+  documentId?: string;
+  page?: PageMeta;
 }
 
 /** A table as the model needs to know it to write a query. */

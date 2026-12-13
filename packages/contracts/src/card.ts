@@ -15,6 +15,7 @@ import {
   VariableId,
   WorkflowId,
 } from "./common";
+import { PageMeta } from "./retrieval";
 import { RowFilterTemplate, Sort } from "./table";
 
 /* ------------------------------------------------------------------ */
@@ -331,5 +332,7 @@ export const Passage = z.object({
   /** Token to place in a reply to cite this passage, e.g. `[[c1]]`. */
   cite: z.string(),
   meta: z.record(z.string(), Json).default({}),
+  /** ADR-093 §2: what the passage's page says about itself, when it is a web page that does. */
+  page: PageMeta.optional(),
 });
 export type Passage = z.infer<typeof Passage>;

@@ -187,7 +187,7 @@ export async function runAgentTurn(run: AgentTurnRun): Promise<AgentTurnOutcome>
         activityMessage({ turnId: ctx.turnId, activity: "looking_up" }),
       );
     }
-    if (event.type === "message") storeMessage(event.text);
+    if (event.type === "message" && event.text) storeMessage(event.text);
     pendingEvents.push(event);
     if (
       event.type === "step_finished" ||

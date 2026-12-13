@@ -203,6 +203,7 @@ export function createSearch(ports: SearchPorts) {
         score: row.score,
         cite: `[[${label}]]`,
         meta: added.length ? { ...row.meta, expandedFrom: added } : row.meta,
+        ...(row.page ? { page: row.page } : {}),
       };
     });
     ledger?.update(citations);
