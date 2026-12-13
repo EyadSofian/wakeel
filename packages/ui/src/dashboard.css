@@ -334,53 +334,68 @@
 }
 
 /*
- * The notch. The active row takes the canvas colour, loses its end margin so it touches the
- * content, and gets two concave corners above and below it. Each corner is a square twice the
- * notch radius with one rounded corner; its solid box-shadow in the canvas colour fills only the
- * part outside that curve. A shape, not elevation (ADR-092 §1). Negative z-index keeps the fill
- * under the row's text.
+ * The notch: one canvas-coloured tab under the current row that runs into the content edge, with
+ * two concave corners above and below it (Eyad, 2026-12-13: it glides from row to row, never cuts).
+ * Each corner is a square twice the notch radius with one rounded corner; its solid box-shadow in
+ * the canvas colour fills only the part outside that curve. A shape, not elevation (ADR-092 §1).
+ * The corners are the tab's own pseudo-elements, so they travel with it and cannot come apart.
  */
-.wk-frame-item[aria-current="page"],
-.wk-frame-item[data-status="active"] {
-  margin-inline-end: 0;
-  padding-inline-end: calc(var(--space-5) + var(--space-5));
-  border-radius: 0;
+.wk-frame-nav__rows {
+  position: relative;
+}
+.wk-frame-notch {
+  position: absolute;
+  z-index: 0;
+  height: var(--size-frame-row);
+  inset-block-start: 0;
+  inset-inline: var(--space-5) 0;
+  translate: 0 var(--wk-notch-y, 0);
   border-start-start-radius: var(--radius-full);
   border-end-start-radius: var(--radius-full);
   background: var(--bg-canvas);
-  color: var(--text-primary);
+  pointer-events: none;
+  transition: translate var(--motion-drawer) var(--ease-out);
 }
-.wk-frame-item[aria-current="page"]::before,
-.wk-frame-item[aria-current="page"]::after,
-.wk-frame-item[data-status="active"]::before,
-.wk-frame-item[data-status="active"]::after {
+.wk-frame-notch[data-instant],
+.wk-frame-notch[data-hidden] {
+  transition: none;
+}
+.wk-frame-notch[data-hidden] {
+  visibility: hidden;
+}
+.wk-frame-notch::before,
+.wk-frame-notch::after {
   position: absolute;
-  z-index: -1;
   width: calc(2 * var(--size-notch));
   height: calc(2 * var(--size-notch));
   inset-inline-end: 0;
   content: "";
-  pointer-events: none;
 }
-.wk-frame-item[aria-current="page"]::before,
-.wk-frame-item[data-status="active"]::before {
+.wk-frame-notch::before {
   inset-block-end: 100%;
   border-end-end-radius: var(--size-notch);
   box-shadow: calc(var(--size-notch) / 2) calc(var(--size-notch) / 2) 0 calc(var(--size-notch) / 2) var(--bg-canvas);
 }
-.wk-frame-item[aria-current="page"]::after,
-.wk-frame-item[data-status="active"]::after {
+.wk-frame-notch::after {
   inset-block-start: 100%;
   border-start-end-radius: var(--size-notch);
   box-shadow: calc(var(--size-notch) / 2) calc(var(--size-notch) / -2) 0 calc(var(--size-notch) / 2) var(--bg-canvas);
 }
-:where([dir="rtl"]) .wk-frame-item[aria-current="page"]::before,
-:where([dir="rtl"]) .wk-frame-item[data-status="active"]::before {
+:where([dir="rtl"]) .wk-frame-notch::before {
   box-shadow: calc(var(--size-notch) / -2) calc(var(--size-notch) / 2) 0 calc(var(--size-notch) / 2) var(--bg-canvas);
 }
-:where([dir="rtl"]) .wk-frame-item[aria-current="page"]::after,
-:where([dir="rtl"]) .wk-frame-item[data-status="active"]::after {
+:where([dir="rtl"]) .wk-frame-notch::after {
   box-shadow: calc(var(--size-notch) / -2) calc(var(--size-notch) / -2) 0 calc(var(--size-notch) / 2) var(--bg-canvas);
+}
+/* The current row sits on the notch: it reaches the content edge and lets the notch show through. */
+.wk-frame-item[aria-current="page"],
+.wk-frame-item[data-status="active"],
+.wk-frame-item[aria-current="page"]:hover,
+.wk-frame-item[data-status="active"]:hover {
+  margin-inline-end: 0;
+  padding-inline-end: calc(var(--space-5) + var(--space-5));
+  background: transparent;
+  color: var(--text-primary);
 }
 .wk-frame-item[aria-current="page"] .wk-frame-item__icon,
 .wk-frame-item[data-status="active"] .wk-frame-item__icon {
@@ -1248,6 +1263,10 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  /* The notch moves at once: it never travels between rows. */
+  .wk-frame-notch {
+    transition: none;
+  }
   .wk-add-card:hover .wk-add-card__plus,
   .wk-feature__action:hover {
     scale: 1;

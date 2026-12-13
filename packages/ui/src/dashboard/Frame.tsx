@@ -1,9 +1,10 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useLayoutEffect, useRef } from "react";
 
 /**
  * The dashboard frame (ADR-092 §1): a dark, labelled navigation column on the start side and the
- * content beside it. The active row takes the canvas colour and runs into the content edge with two
- * concave corners (the notch); the stylesheet draws them, so a row only has to be marked current.
+ * content beside it. The current row sits on the notch: one canvas-coloured tab with two concave
+ * corners that runs into the content edge and glides from row to row (`useGlidingNotch`), so a row
+ * only has to be marked current.
  *
  * Rows are the app's own links (each router has its own `Link`): give them `FRAME_ITEM` and
  * `aria-current="page"` when active, and put a `FrameItemBody` inside. Nothing here fetches data.
@@ -36,16 +37,71 @@ export function FrameNav({
   footer?: ReactNode;
   children: ReactNode;
 }) {
+  const rows = useRef<HTMLElement>(null);
+  const notch = useRef<HTMLSpanElement>(null);
+  useGlidingNotch(rows, notch);
   return (
     <aside className="wk-frame-nav" data-collapsed={collapsed ? "true" : undefined}>
       <div className="wk-frame-nav__brand">{brand}</div>
       {top ? <div className="wk-frame-nav__top">{top}</div> : null}
-      <nav className="wk-frame-nav__rows wk-scroll" aria-label={label}>
+      <nav ref={rows} className="wk-frame-nav__rows wk-scroll" aria-label={label}>
+        <span ref={notch} className="wk-frame-notch" data-hidden="true" aria-hidden="true" />
         {children}
       </nav>
       {footer ? <div className="wk-frame-nav__foot">{footer}</div> : null}
     </aside>
   );
+}
+
+/** A row is current when the router or the app marks it so (TanStack sets both on an active link). */
+const CURRENT_ROW = '[aria-current="page"], [data-status="active"]';
+
+/**
+ * The notch is one element that glides from the old row to the new one (Eyad, 2026-12-13: "it must
+ * glide, not cut"). It follows the current row's offset: when the current row changes it moves over
+ * `--motion-drawer`; when the same row only shifts (first paint, the column collapsing, a group
+ * appearing, a resize) it moves at once, so it never glides in from a stale place. With no current
+ * row (between two routes) it stays where it is; with none ever, it stays hidden.
+ */
+export function useGlidingNotch(
+  rowsRef: { readonly current: HTMLElement | null },
+  notchRef: { readonly current: HTMLElement | null },
+): void {
+  useLayoutEffect(() => {
+    const rows = rowsRef.current;
+    const notch = notchRef.current;
+    if (!rows || !notch) return;
+    let current: HTMLElement | null = null;
+    const place = () => {
+      const active = rows.querySelector<HTMLElement>(CURRENT_ROW);
+      if (!active) return;
+      const glide = current !== null && current !== active && current.isConnected;
+      notch.toggleAttribute("data-instant", !glide);
+      // Measured against the column, not `offsetTop`: a row's offset parent can be its group
+      // (collapsed groups are positioned to draw their divider), which would misplace the notch.
+      const y = active.getBoundingClientRect().top - rows.getBoundingClientRect().top + rows.scrollTop;
+      notch.style.setProperty("--wk-notch-y", `${y}px`);
+      delete notch.dataset["hidden"];
+      current = active;
+    };
+    place();
+    // Both observers place it in the same frame: a resize observer runs after layout and before
+    // paint, so the notch never trails its row while the column collapses or a group appears.
+    const marks = new MutationObserver(place);
+    marks.observe(rows, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["aria-current", "data-status"],
+    });
+    const size = new ResizeObserver(place);
+    size.observe(rows);
+    for (const row of rows.children) size.observe(row);
+    return () => {
+      marks.disconnect();
+      size.disconnect();
+    };
+  }, [rowsRef, notchRef]);
 }
 
 /** A labelled group of rows. Collapsed, the label becomes a short rule so groups stay apart. */
