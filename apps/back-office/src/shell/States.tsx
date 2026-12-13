@@ -48,18 +48,3 @@ export function ScreenHeader({
 }) {
   return <DashboardHeader crumbs={crumbs} title={title} description={subtitle} actions={action} />;
 }
-
-/**
- * A module whose API does not exist yet.
- *
- * Deliberately not a mock. The owner's brief forbids placeholder cards and invented production
- * data, and a screen that shows plausible fake figures is worse than one that says what is
- * missing: somebody will read the fake ones as real.
- */
-export function NotBuilt({ title, body }: { title: string; body: string }) {
-  return (
-    <div role="note">
-      <EmptyCard title={title} detail={body} />
-    </div>
-  );
-}

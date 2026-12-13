@@ -1,7 +1,9 @@
 import { BRAND } from "@wakeel/config";
 import {
   ADMIN_PERMISSIONS,
+  AdminAuditFacets,
   AdminAuditPage,
+  AdminAuditQuery,
   AdminCreated,
   AdminList,
   AdminListQuery,
@@ -29,6 +31,7 @@ import {
   grantAdmin,
   grantEntitlement,
   listAdminAudit,
+  listAdminAuditFacets,
   listAdminRoles,
   listAdmins,
   listEntitlementGrants,
@@ -100,13 +103,6 @@ const GrantAdminRequest = z.object({
   userId: z.string().max(64),
   roleKey: z.string().regex(/^[a-z][a-z0-9_]{1,31}$/),
   note: z.string().trim().max(500).optional(),
-});
-
-const AuditQuery = z.object({
-  actorUserId: z.string().max(64).optional(),
-  targetWorkspaceId: z.string().max(64).optional(),
-  limit: z.coerce.number().int().min(1).max(200).optional(),
-  before: z.coerce.date().optional(),
 });
 
 export async function adminRoutes(app: FastifyInstance, deps: StudioDeps): Promise<void> {
@@ -436,8 +432,15 @@ export async function adminRoutes(app: FastifyInstance, deps: StudioDeps): Promi
 
   app.get("/v1/admin/audit", async (request, reply) => {
     await requireAdmin(deps, request, reply, "audit.read");
-    const query = AuditQuery.parse(request.query);
+    const query = AdminAuditQuery.parse(request.query);
     const page = await listAdminAudit(deps.db.platform, query);
     return reply.header("cache-control", "no-store").send(AdminAuditPage.parse(page));
+  });
+
+  /** What the audit filters can be set to: the actions in the log and the people who acted. */
+  app.get("/v1/admin/audit/facets", async (request, reply) => {
+    await requireAdmin(deps, request, reply, "audit.read");
+    const facets = await listAdminAuditFacets(deps.db.platform);
+    return reply.header("cache-control", "no-store").send(AdminAuditFacets.parse(facets));
   });
 }

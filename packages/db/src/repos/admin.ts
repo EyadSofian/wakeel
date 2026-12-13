@@ -7,7 +7,7 @@ import {
   newId,
   roleWithin,
 } from "@wakeel/contracts";
-import { and, desc, eq, isNull, lt, type SQL, sql } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, lt, type SQL, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { PlatformDb } from "../client";
 import { ilikeContains } from "../like";
@@ -330,27 +330,79 @@ export async function bootstrapSuperadmin(
 export interface AdminAuditQuery {
   actorUserId?: string;
   targetWorkspaceId?: string;
+  action?: string;
+  /** Inclusive. */
+  from?: Date;
+  /** Exclusive. */
+  to?: Date;
+  /** The id of the last entry of the previous page. */
+  cursor?: string;
   limit?: number;
-  /** Keyset pagination: entries strictly older than this. */
-  before?: Date;
 }
 
-/** The audit trail, newest first. Read-only; there is no route that edits an entry. */
-export async function listAdminAudit(db: NodePgDatabase, query: AdminAuditQuery = {}) {
+/**
+ * The audit trail, newest first, with who acted. Read-only; there is no route that edits an entry.
+ *
+ * Ordered by `(created_at desc, id desc)` and resumed from a cursor that is an entry's id: the next
+ * page is everything strictly after that entry in this order. A cursor made of the timestamp alone
+ * would skip the rest of a tie that straddles the page boundary (two changes in one millisecond are
+ * ordinary), and a JavaScript Date cannot hold the database's microseconds anyway.
+ */
+export async function listAdminAudit(db: PlatformDb, query: AdminAuditQuery = {}) {
   const limit = Math.min(Math.max(query.limit ?? 50, 1), 200);
+  if (query.cursor !== undefined) {
+    const [known] = await db
+      .select({ id: adminAuditLog.id })
+      .from(adminAuditLog)
+      .where(eq(adminAuditLog.id, query.cursor))
+      .limit(1);
+    if (known === undefined) throw new AppError("validation_failed");
+  }
   const filters = [
     query.actorUserId === undefined ? undefined : eq(adminAuditLog.actorUserId, query.actorUserId),
     query.targetWorkspaceId === undefined ? undefined : eq(adminAuditLog.targetWorkspaceId, query.targetWorkspaceId),
-    query.before === undefined ? undefined : lt(adminAuditLog.createdAt, query.before),
+    query.action === undefined ? undefined : eq(adminAuditLog.action, query.action),
+    query.from === undefined ? undefined : gte(adminAuditLog.createdAt, query.from),
+    query.to === undefined ? undefined : lt(adminAuditLog.createdAt, query.to),
+    query.cursor === undefined
+      ? undefined
+      : sql`(${adminAuditLog.createdAt}, ${adminAuditLog.id}) < (select c.created_at, c.id from admin_audit_log c where c.id = ${query.cursor})`,
   ].filter((f) => f !== undefined);
 
-  return db
-    .select()
+  const rows = await db
+    .select({
+      entry: adminAuditLog,
+      actorName: users.name,
+      actorEmail: sql<string>`${users.email}::text`,
+    })
     .from(adminAuditLog)
+    .innerJoin(users, eq(users.id, adminAuditLog.actorUserId))
     .where(filters.length === 0 ? undefined : and(...filters))
     .orderBy(desc(adminAuditLog.createdAt), desc(adminAuditLog.id))
-    .limit(limit + 1)
-    .then((rows) => ({ entries: rows.slice(0, limit), hasMore: rows.length > limit }));
+    .limit(limit + 1);
+  return {
+    entries: rows.slice(0, limit).map((r) => ({ ...r.entry, actorName: r.actorName, actorEmail: r.actorEmail })),
+    hasMore: rows.length > limit,
+  };
+}
+
+/**
+ * What the audit filters can be set to: the actions that appear in the log, and the people who have
+ * acted. Bounded, because a filter box is not the place to read the whole log.
+ */
+export async function listAdminAuditFacets(db: PlatformDb) {
+  const actions = await db
+    .selectDistinct({ action: adminAuditLog.action })
+    .from(adminAuditLog)
+    .orderBy(adminAuditLog.action)
+    .limit(200);
+  const actors = await db
+    .selectDistinct({ id: users.id, name: users.name, email: sql<string>`${users.email}::text` })
+    .from(adminAuditLog)
+    .innerJoin(users, eq(users.id, adminAuditLog.actorUserId))
+    .orderBy(users.name)
+    .limit(200);
+  return { actions: actions.map((a) => a.action), actors };
 }
 
 // Platform-wide reads for the Back Office ---------------------------------------------------------
