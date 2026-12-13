@@ -29,9 +29,10 @@ import {
 } from "@wakeel/db";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
+import { BotParams, bridgePathParam, pathParams } from "../params";
 import { requireMember, type StudioDeps } from "../studio";
 import type { BridgeContext } from "./bridge/auth";
-import { type BridgeDeps, ExternalId, inbound, sendMessageInput, updateUser } from "./bridge/index";
+import { type BridgeDeps, ExternalId, ExternalUserId, inbound, sendMessageInput, updateUser } from "./bridge/index";
 
 export interface EmulatorDeps {
   studio: StudioDeps;
@@ -53,10 +54,7 @@ export async function emulatorRoutes(app: FastifyInstance, deps: EmulatorDeps): 
   /** The builder's emulator connection for this bot, as a Bridge context. */
   async function context(request: FastifyRequest, reply: FastifyReply): Promise<BridgeContext> {
     const member = await requireMember(deps.studio, request, reply, "bot.update");
-    const botId = z
-      .string()
-      .max(40)
-      .parse((request.params as { botId: string }).botId);
+    const { botId } = pathParams(BotParams, request);
     const connection = await deps.studio.db.withWorkspace(member.workspaceId, async (tx) => {
       // A bot of another workspace (or an archived one) is not_found, not a foreign-key error.
       await getBot(tx, botId);
@@ -69,7 +67,7 @@ export async function emulatorRoutes(app: FastifyInstance, deps: EmulatorDeps): 
   app.post(`${base}/replay/:turnId`, async (request, reply) => {
     const actor = await requireMember(deps.studio, request, reply, "bot.update");
     await requireMember(deps.studio, request, reply, "conversation.read");
-    const p = replayPath.parse(request.params);
+    const p = pathParams(replayPath, request);
     const body = ReplayTurnRequest.parse(request.body);
     const response = await deps.studio.db.withWorkspace(actor.workspaceId, (tx) =>
       createRecordedReplay(tx, { ...body, botId: p.botId, sourceTurnId: p.turnId, sessionId: actor.session.sessionId }),
@@ -81,7 +79,7 @@ export async function emulatorRoutes(app: FastifyInstance, deps: EmulatorDeps): 
   app.get(`${base}/replay/:turnId`, async (request, reply) => {
     const actor = await requireMember(deps.studio, request, reply, "bot.update");
     await requireMember(deps.studio, request, reply, "conversation.read");
-    const p = replayPath.parse(request.params);
+    const p = pathParams(replayPath, request);
     return deps.studio.db.withWorkspace(actor.workspaceId, async (tx) => {
       const replay = await recordedReplayResult(tx, { ...p, sessionId: actor.session.sessionId });
       const spans = await listTurnSpans(tx, p.turnId);
@@ -117,17 +115,13 @@ export async function emulatorRoutes(app: FastifyInstance, deps: EmulatorDeps): 
 
   app.put(`${base}/users/:externalUserId`, async (request, reply) => {
     const ctx = await context(request, reply);
-    const externalId = z
-      .string()
-      .min(1)
-      .max(255)
-      .parse((request.params as { externalUserId: string }).externalUserId);
+    const externalId = bridgePathParam(request, "externalUserId", ExternalUserId);
     return updateUser(deps.bridge, ctx, externalId, UserData.parse(request.body));
   });
 
   app.get(`${base}/conversations/:externalConversationId/state`, async (request, reply) => {
     const ctx = await context(request, reply);
-    const externalId = ExternalId.parse((request.params as { externalConversationId: string }).externalConversationId);
+    const externalId = bridgePathParam(request, "externalConversationId", ExternalId);
     return deps.studio.db.withWorkspace(ctx.workspaceId, async (tx): Promise<EmulatorStateResponse> => {
       const found = await findConversation(tx, ctx.connection.id, externalId);
       if (!found) throw new AppError("not_found");

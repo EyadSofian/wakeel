@@ -48,6 +48,7 @@ import {
 } from "@wakeel/db";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
+import { bridgePathParam, pathParams } from "../../params";
 import { type BridgeContext, requireBridgeKey } from "./auth";
 import { bridgeOperationRoutes } from "./operations";
 import type { Signals } from "./signals";
@@ -76,6 +77,9 @@ export const ExternalId = z
   .min(1)
   .max(255)
   .regex(/^[A-Za-z0-9._~:-]+$/, "Use letters, digits and . _ ~ : -");
+/** A caller's user id in a path. */
+export const ExternalUserId = z.string().min(1).max(255);
+const TurnParams = z.object({ turnId: TurnId });
 const WaitQuery = z.object({ wait: z.coerce.number().int().min(1).max(API_LIMITS.waitSecondsMax).optional() });
 const IdempotencyKey = z.string().min(1).max(255);
 const ListQuery = z.object({
@@ -119,7 +123,7 @@ export async function bridgeRoutes(app: FastifyInstance, deps: BridgeDeps): Prom
 
   app.get(`${PREFIX}/conversations/:externalConversationId`, async (request) => {
     const ctx = await auth(request);
-    const externalId = ExternalId.parse((request.params as { externalConversationId: string }).externalConversationId);
+    const externalId = bridgePathParam(request, "externalConversationId", ExternalId);
     return deps.db.withWorkspace(ctx.workspaceId, async (tx) => {
       const conv = await findConversation(tx, ctx.connection.id, externalId);
       if (!conv) throw new AppError("not_found");
@@ -129,7 +133,7 @@ export async function bridgeRoutes(app: FastifyInstance, deps: BridgeDeps): Prom
 
   app.get(`${PREFIX}/conversations/:externalConversationId/messages`, async (request) => {
     const ctx = await auth(request);
-    const externalId = ExternalId.parse((request.params as { externalConversationId: string }).externalConversationId);
+    const externalId = bridgePathParam(request, "externalConversationId", ExternalId);
     const query = ListQuery.parse(request.query);
     const afterSeq = query.cursor === undefined ? undefined : decodeCursor(query.cursor);
     return deps.db.withWorkspace(ctx.workspaceId, async (tx) => {
@@ -149,20 +153,15 @@ export async function bridgeRoutes(app: FastifyInstance, deps: BridgeDeps): Prom
 
   app.put(`${PREFIX}/users/:externalUserId`, async (request) => {
     const ctx = await auth(request);
-    const externalId = z
-      .string()
-      .min(1)
-      .max(255)
-      .parse((request.params as { externalUserId: string }).externalUserId);
+    const externalId = bridgePathParam(request, "externalUserId", ExternalUserId);
     return updateUser(deps, ctx, externalId, UserData.parse(request.body));
   });
 
   app.get(`${PREFIX}/turns/:turnId`, async (request) => {
     const ctx = await auth(request);
-    const parsed = TurnId.safeParse((request.params as { turnId: string }).turnId);
-    if (!parsed.success) throw new AppError("not_found");
+    const { turnId } = pathParams(TurnParams, request);
     return deps.db.withWorkspace(ctx.workspaceId, (tx) =>
-      turnResult(tx, parsed.data, { connectionId: ctx.connection.id, botId: ctx.connection.botId }),
+      turnResult(tx, turnId, { connectionId: ctx.connection.id, botId: ctx.connection.botId }),
     );
   });
 }
@@ -239,7 +238,7 @@ export async function inbound(
   input: InboundInput,
 ) {
   const externalId = ExternalId.parse(
-    input.externalConversationId ?? (request.params as { externalConversationId: string }).externalConversationId,
+    input.externalConversationId ?? bridgePathParam(request, "externalConversationId", z.string()),
   );
   const { wait } = WaitQuery.parse(request.query);
   const keyHeader = request.headers["idempotency-key"];

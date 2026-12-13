@@ -1,6 +1,5 @@
-import { isSocialProvider, type SessionView } from "@wakeel/auth";
+import { type SessionView, SOCIAL_PROVIDERS } from "@wakeel/auth";
 import {
-  AppError,
   ForgotPasswordRequest,
   ResetPasswordRequest,
   SessionResponse,
@@ -11,12 +10,17 @@ import {
   VerifyEmailRequest,
 } from "@wakeel/contracts";
 import type { FastifyInstance } from "fastify";
+import { z } from "zod";
+import { pathParams } from "../params";
 import { requestContext, requireSession, requireStudioOrigin } from "../session";
 import type { StudioDeps } from "../studio";
 
 export type AuthRoutesOptions = Pick<StudioDeps, "auth" | "studioOrigin" | "apiPublicUrl">;
 
 /** Fastify's header bag to the Headers a Request wants. */
+/** `:provider`: only a provider this build offers names a route (ADR-015). */
+const ProviderParams = z.object({ provider: z.enum(SOCIAL_PROVIDERS) });
+
 const toHeaders = (raw: Record<string, string | string[] | undefined>): Headers => {
   const headers = new Headers();
   for (const [name, value] of Object.entries(raw)) {
@@ -138,8 +142,7 @@ export async function authRoutes(app: FastifyInstance, options: AuthRoutesOption
    */
   app.post("/v1/auth/social/:provider", async (request, reply) => {
     requireStudioOrigin(request, studioOrigin);
-    const { provider } = request.params as { provider: string };
-    if (!isSocialProvider(provider)) throw new AppError("provider_not_configured");
+    const { provider } = pathParams(ProviderParams, request, "provider_not_configured");
     const { value, setCookie } = await auth.startSocialSignIn(provider, requestContext(request));
     return reply.code(200).header("set-cookie", setCookie).send(value);
   });
@@ -151,8 +154,8 @@ export async function authRoutes(app: FastifyInstance, options: AuthRoutesOption
    * /v1/auth without exposing anything else.
    */
   app.get("/v1/auth/callback/:provider", async (request, reply) => {
-    const { provider } = request.params as { provider: string };
-    if (!isSocialProvider(provider)) throw new AppError("not_found");
+    // Only a provider this build offers has a callback.
+    pathParams(ProviderParams, request);
 
     const url = new URL(request.url, apiPublicUrl);
     const answer = await auth.handleOAuthCallback(

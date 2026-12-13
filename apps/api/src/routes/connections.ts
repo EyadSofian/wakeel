@@ -1,7 +1,9 @@
 import { generateKey } from "@wakeel/auth";
 import { endRotation, rotateSigningSecrets } from "@wakeel/bridge";
 import {
+  ApiKeyId,
   AppError,
+  ConnectionId,
   CreateApiKeyRequest,
   CreateConnectionRequest,
   type StudioConnection,
@@ -29,16 +31,20 @@ import {
 import { audit } from "@wakeel/telemetry";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
+import { BotParams, pathParams } from "../params";
 import { auditActor, type MemberContext, requireMember, type StudioDeps } from "../studio";
 import { type BridgeDeps, inbound } from "./bridge/index";
-import { deliveriesPage, replay, sendTestEvent } from "./bridge/webhook-tools";
+import { deliveriesPage, ReplayParams, replay, sendTestEvent } from "./bridge/webhook-tools";
 
 export interface ConnectionDeps {
   studio: StudioDeps;
   bridge: BridgeDeps;
 }
 
-const IdParam = z.string().max(40);
+const ConnectionParams = z.object({ connectionId: ConnectionId });
+const KeyParams = z.object({ keyId: ApiKeyId });
+/** The connection named in the path. */
+const connectionIdOf = (request: FastifyRequest) => pathParams(ConnectionParams, request).connectionId;
 
 /** A refused webhook URL is `webhook_url_blocked` with the reason on the field (ADR-030 §4). */
 function checkWebhookUrl(body: unknown): void {
@@ -70,14 +76,13 @@ export async function connectionRoutes(app: FastifyInstance, deps: ConnectionDep
     permission: "connection.read" | "connection.manage",
   ) {
     const member = await requireMember(deps.studio, request, reply, permission);
-    const botId = IdParam.parse((request.params as { botId: string }).botId);
+    const { botId } = pathParams(BotParams, request);
     await db.withWorkspace(member.workspaceId, (tx) => getBot(tx, botId));
     return { member, botId };
   }
 
   /** One connection of the bot, or `not_found` (another bot's, or an emulator connection). */
-  async function connection(tx: Tx, botId: string, request: FastifyRequest): Promise<StudioConnectionRecord> {
-    const connectionId = IdParam.parse((request.params as { connectionId: string }).connectionId);
+  async function connection(tx: Tx, botId: string, connectionId: string): Promise<StudioConnectionRecord> {
     const [found] = await listBotConnections(tx, botId, connectionId);
     if (!found) throw new AppError("not_found");
     return found;
@@ -129,7 +134,7 @@ export async function connectionRoutes(app: FastifyInstance, deps: ConnectionDep
         target: { type: "connection", id: conn.id },
         meta: { name: body.name, target: body.target, webhook: body.webhookUrl !== undefined },
       });
-      return { created: await connection(tx, botId, paramsWith(request, conn.id)), secret: rotation.created };
+      return { created: await connection(tx, botId, conn.id), secret: rotation.created };
     });
     // The only response that contains the signing secret (ADR-030 §2).
     return reply
@@ -140,7 +145,10 @@ export async function connectionRoutes(app: FastifyInstance, deps: ConnectionDep
 
   app.get(`${base}/:connectionId`, async (request, reply) => {
     const { member, botId } = await scope(request, reply, "connection.read");
-    return view(member.workspaceId, await db.withWorkspace(member.workspaceId, (tx) => connection(tx, botId, request)));
+    return view(
+      member.workspaceId,
+      await db.withWorkspace(member.workspaceId, (tx) => connection(tx, botId, connectionIdOf(request))),
+    );
   });
 
   app.patch(`${base}/:connectionId`, async (request, reply) => {
@@ -148,7 +156,7 @@ export async function connectionRoutes(app: FastifyInstance, deps: ConnectionDep
     checkWebhookUrl(request.body);
     const patch = UpdateConnectionRequest.parse(request.body);
     const updated = await db.withWorkspace(member.workspaceId, async (tx) => {
-      const before = await connection(tx, botId, request);
+      const before = await connection(tx, botId, connectionIdOf(request));
       await updateBridgeConnection(tx, { botId, connectionId: before.id, patch });
       await audit(tx, auditActor(member, request), {
         action: "connection.updated",
@@ -159,7 +167,7 @@ export async function connectionRoutes(app: FastifyInstance, deps: ConnectionDep
           ...(patch.status ? { status: { from: before.status, to: patch.status } } : {}),
         },
       });
-      return connection(tx, botId, request);
+      return connection(tx, botId, connectionIdOf(request));
     });
     return view(member.workspaceId, updated);
   });
@@ -167,7 +175,7 @@ export async function connectionRoutes(app: FastifyInstance, deps: ConnectionDep
   app.get(`${base}/:connectionId/keys`, async (request, reply) => {
     const { member, botId } = await scope(request, reply, "connection.read");
     const keys = await db.withWorkspace(member.workspaceId, async (tx) => {
-      const c = await connection(tx, botId, request);
+      const c = await connection(tx, botId, connectionIdOf(request));
       return listConnectionKeys(tx, c.id);
     });
     return { data: keys.map(keyView), nextCursor: null };
@@ -178,7 +186,7 @@ export async function connectionRoutes(app: FastifyInstance, deps: ConnectionDep
     const body = CreateApiKeyRequest.pick({ name: true }).parse(request.body);
     const { key, prefix, secretHash } = generateKey("bridge");
     const record = await db.withWorkspace(member.workspaceId, async (tx) => {
-      const c = await connection(tx, botId, request);
+      const c = await connection(tx, botId, connectionIdOf(request));
       const created = await insertApiKey(tx, {
         kind: "bridge",
         name: body.name,
@@ -204,9 +212,9 @@ export async function connectionRoutes(app: FastifyInstance, deps: ConnectionDep
 
   app.delete(`${base}/:connectionId/keys/:keyId`, async (request, reply) => {
     const { member, botId } = await scope(request, reply, "connection.manage");
-    const keyId = IdParam.parse((request.params as { keyId: string }).keyId);
+    const { keyId } = pathParams(KeyParams, request);
     await db.withWorkspace(member.workspaceId, async (tx) => {
-      const c = await connection(tx, botId, request);
+      const c = await connection(tx, botId, connectionIdOf(request));
       // Only a key of this connection: another connection's key id is not_found here.
       if (!(await listConnectionKeys(tx, c.id)).some((k) => k.id === keyId)) throw new AppError("not_found");
       const revoked = await revokeApiKey(tx, keyId, deps.studio.now());
@@ -222,7 +230,7 @@ export async function connectionRoutes(app: FastifyInstance, deps: ConnectionDep
   app.post(`${base}/:connectionId/signing-secrets/rotate`, async (request, reply) => {
     const { member, botId } = await scope(request, reply, "connection.manage");
     const { updated, secret } = await db.withWorkspace(member.workspaceId, async (tx) => {
-      const c = await connection(tx, botId, request);
+      const c = await connection(tx, botId, connectionIdOf(request));
       const current = openSigningSecrets(keyring, {
         workspaceId: member.workspaceId,
         connectionId: c.id,
@@ -239,7 +247,7 @@ export async function connectionRoutes(app: FastifyInstance, deps: ConnectionDep
         target: { type: "connection", id: c.id },
         meta: { active: rotation.secrets.length },
       });
-      return { updated: await connection(tx, botId, request), secret: rotation.created };
+      return { updated: await connection(tx, botId, connectionIdOf(request)), secret: rotation.created };
     });
     return reply
       .header("cache-control", "no-store")
@@ -249,7 +257,7 @@ export async function connectionRoutes(app: FastifyInstance, deps: ConnectionDep
   app.post(`${base}/:connectionId/signing-secrets/finish-rotation`, async (request, reply) => {
     const { member, botId } = await scope(request, reply, "connection.manage");
     const updated = await db.withWorkspace(member.workspaceId, async (tx) => {
-      const c = await connection(tx, botId, request);
+      const c = await connection(tx, botId, connectionIdOf(request));
       const current = openSigningSecrets(keyring, {
         workspaceId: member.workspaceId,
         connectionId: c.id,
@@ -266,25 +274,25 @@ export async function connectionRoutes(app: FastifyInstance, deps: ConnectionDep
         target: { type: "connection", id: c.id },
         meta: { active: 1 },
       });
-      return connection(tx, botId, request);
+      return connection(tx, botId, connectionIdOf(request));
     });
     return view(member.workspaceId, updated);
   });
 
   app.get(`${base}/:connectionId/deliveries`, async (request, reply) => {
     const { member, botId } = await scope(request, reply, "connection.read");
-    const c = await db.withWorkspace(member.workspaceId, (tx) => connection(tx, botId, request));
+    const c = await db.withWorkspace(member.workspaceId, (tx) => connection(tx, botId, connectionIdOf(request)));
     return deliveriesPage(db, member.workspaceId, c.id, request.query);
   });
 
   app.post(`${base}/:connectionId/deliveries/:eventId/replay`, async (request, reply) => {
     const { member, botId } = await scope(request, reply, "connection.manage");
-    const c = await db.withWorkspace(member.workspaceId, (tx) => connection(tx, botId, request));
+    const c = await db.withWorkspace(member.workspaceId, (tx) => connection(tx, botId, connectionIdOf(request)));
     await replay(
       { db, now: deps.studio.now, enqueueWebhook: deps.bridge.enqueueWebhook },
       member.workspaceId,
       c.id,
-      (request.params as { eventId: string }).eventId,
+      pathParams(ReplayParams, request).eventId,
     );
     return reply.code(202).send();
   });
@@ -292,7 +300,7 @@ export async function connectionRoutes(app: FastifyInstance, deps: ConnectionDep
   app.post(`${base}/:connectionId/test`, async (request, reply) => {
     const { member, botId } = await scope(request, reply, "connection.manage");
     const detail = await db.withWorkspace(member.workspaceId, async (tx) => {
-      const c = await connection(tx, botId, request);
+      const c = await connection(tx, botId, connectionIdOf(request));
       return getConnectionDetail(tx, c.id);
     });
     if (!detail) throw new AppError("not_found");
@@ -302,7 +310,7 @@ export async function connectionRoutes(app: FastifyInstance, deps: ConnectionDep
   app.post(`${base}/:connectionId/test/messages`, async (request, reply) => {
     const { member, botId } = await scope(request, reply, "connection.manage");
     const body = TestMessageRequest.parse(request.body);
-    const c = await db.withWorkspace(member.workspaceId, (tx) => connection(tx, botId, request));
+    const c = await db.withWorkspace(member.workspaceId, (tx) => connection(tx, botId, connectionIdOf(request)));
     return inbound(deps.bridge, testContext(member, c), request, reply, {
       operation: "sendMessage",
       body,
@@ -327,11 +335,6 @@ function testContext(member: MemberContext, c: StudioConnectionRecord) {
 }
 
 const testUserId = (member: MemberContext) => `studio-test-${member.session.user.id}`;
-
-/** Fastify params with the connection id set, for reading a connection right after creating it. */
-function paramsWith(request: FastifyRequest, connectionId: string): FastifyRequest {
-  return { ...request, params: { ...(request.params as object), connectionId } } as FastifyRequest;
-}
 
 const keyView = (k: ApiKeyRecord) => ({
   id: k.id,

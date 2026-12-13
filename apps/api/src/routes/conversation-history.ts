@@ -10,6 +10,7 @@ import {
 import { conversationTranscript, getBot, listConversationHistory } from "@wakeel/db";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { pathParams } from "../params";
 import { requirePermission, type StudioDeps } from "../studio";
 
 const cursorShape = z.object({ lastActivityAt: IsoDateTime, id: ConversationId });
@@ -36,7 +37,7 @@ export async function conversationHistoryRoutes(app: FastifyInstance, deps: Stud
   const root = "/v1/workspaces/:workspaceId/bots/:botId/conversations";
   app.get(root, async (request, reply) => {
     const { workspaceId } = await requirePermission(deps, request, reply, "conversation.read");
-    const { botId } = path.pick({ botId: true }).parse(request.params);
+    const { botId } = pathParams(path.pick({ botId: true }), request);
     const q = ConversationHistoryQuery.parse(request.query);
     if (q.from && q.until && Date.parse(q.from) >= Date.parse(q.until)) {
       throw new AppError("validation_failed", {}, { detail: "Choose an end time after the start." });
@@ -56,13 +57,12 @@ export async function conversationHistoryRoutes(app: FastifyInstance, deps: Stud
   });
   app.get(`${root}/:conversationId`, async (request, reply) => {
     const { workspaceId } = await requirePermission(deps, request, reply, "conversation.read");
-    const p = path.safeParse(request.params);
-    if (!p.success) throw new AppError("not_found");
+    const p = pathParams(path, request);
     const { cursor, limit } = transcriptPage.parse(request.query);
     return deps.db.withWorkspace(workspaceId, async (tx) => {
-      await getBot(tx, p.data.botId);
+      await getBot(tx, p.botId);
       return ConversationTranscriptPage.parse(
-        await conversationTranscript(tx, p.data.botId, p.data.conversationId, limit, cursor),
+        await conversationTranscript(tx, p.botId, p.conversationId, limit, cursor),
       );
     });
   });

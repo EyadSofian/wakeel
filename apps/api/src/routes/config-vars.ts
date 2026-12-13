@@ -21,8 +21,11 @@ import { z } from "zod";
 import { BotParams, pathParams } from "../params";
 import { type ActorContext, auditActor, requirePermission, type StudioDeps } from "../studio";
 
-const Params = z.object({
-  botId: z.string(),
+/**
+ * `:env/:key` name what to write, like a form's fields, so a bad one is a field error (400); only the
+ * bot id is an id that answers `not_found` (ADR-103 §4).
+ */
+const ValueParams = z.object({
   env: ConfigEnv,
   key: z.string().regex(/^[A-Z][A-Z0-9_]{0,63}$/),
 });
@@ -62,7 +65,7 @@ async function guardWrite(
   { undeclared = false }: { undeclared?: boolean } = {},
 ) {
   const ctx = await requirePermission(deps, request, reply, "bot.update");
-  const p = Params.parse(request.params);
+  const p = { ...pathParams(BotParams, request), ...ValueParams.parse(request.params) };
   const decl = await deps.db.withWorkspace(ctx.workspaceId, (tx) => declared(tx, p.botId, p.key));
   // A value whose key is no longer declared can still be deleted; it counts as secret.
   if (!decl && undeclared) {
