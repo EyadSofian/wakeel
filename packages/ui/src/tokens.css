@@ -270,6 +270,8 @@
   /* ADR-095 sign-in: the form column's width, and how long the pages-read counter takes to climb. */
   --size-auth-form: 400px;
   --auth-count: 2.4s;
+  /* ADR-100: one lap of the channel marquee (motion.ts `marquee.loop`). */
+  --auth-marquee-loop: 32s;
   --size-page: 1200px;
   --size-picker: 320px;
   --size-picker-height: 420px;

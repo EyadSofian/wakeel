@@ -2,7 +2,7 @@ import {
   AppError,
   type ModelTier,
   PlanCapabilities,
-  PlanLimits,
+  type PlanLimits,
   type QuotaResource,
   type QuotaStatus,
   quotaPeriod,
@@ -10,10 +10,11 @@ import {
 } from "@wakeel/contracts";
 import { and, count, eq, gt, isNull, sql, sum } from "drizzle-orm";
 import type { Tx } from "../client";
-import { plans, quotaTurns } from "../schema/back-office";
+import { quotaTurns } from "../schema/back-office";
 import { bots } from "../schema/bots";
 import { files } from "../schema/kb";
 import { invitations, memberships } from "../schema/platform";
+import { catalogPlan } from "./plans";
 import { currentWorkspace } from "./scope";
 import { loadEntitlement } from "./trials";
 
@@ -26,21 +27,19 @@ import { loadEntitlement } from "./trials";
  * exist. Limits apply once a workspace is on Starter, Business or Agency, by trial, grant or plan.
  */
 
+/**
+ * The catalogue row behind the workspace's entitlement: the exact version it is on (ADR-098 §1), or
+ * `undefined` when its plan is not in the catalogue.
+ */
+async function entitledPlan(tx: Tx, now: Date) {
+  const entitlement = await loadEntitlement(tx, now);
+  return { planKey: entitlement.planKey, plan: await catalogPlan(tx, entitlement.planKey, entitlement.planVersion) };
+}
+
 /** The limits of the workspace's effective plan, or `null` when nothing is enforced. */
 export async function effectiveLimits(tx: Tx, now: Date): Promise<{ planKey: string; limits: PlanLimits | null }> {
-  const entitlement = await loadEntitlement(tx, now);
-  const [plan] = await tx
-    .select({ limits: plans.limits })
-    .from(plans)
-    .where(and(eq(plans.key, entitlement.planKey), eq(plans.status, "published")))
-    .limit(1);
-  if (!plan) return { planKey: entitlement.planKey, limits: null };
-  const parsed = PlanLimits.safeParse(plan.limits);
-  // A published plan with limits that do not parse is a catalogue error: refuse loudly rather than
-  // silently letting everything through.
-  if (!parsed.success)
-    throw new AppError("internal_error", {}, { detail: `plan ${entitlement.planKey} limits invalid` });
-  return { planKey: entitlement.planKey, limits: parsed.data };
+  const { planKey, plan } = await entitledPlan(tx, now);
+  return { planKey, limits: plan?.limits ?? null };
 }
 
 async function usedAgents(tx: Tx): Promise<number> {
@@ -150,13 +149,8 @@ export async function reserveTurn(tx: Tx, eventId: string, now: Date): Promise<{
 
 /** The capability flags of the workspace's effective plan; a plan outside the catalogue has none. */
 export async function effectiveCapabilities(tx: Tx, now: Date): Promise<PlanCapabilities> {
-  const entitlement = await loadEntitlement(tx, now);
-  const [plan] = await tx
-    .select({ capabilities: plans.capabilities })
-    .from(plans)
-    .where(and(eq(plans.key, entitlement.planKey), eq(plans.status, "published")))
-    .limit(1);
-  return PlanCapabilities.parse(plan?.capabilities ?? {});
+  const { plan } = await entitledPlan(tx, now);
+  return plan?.capabilities ?? PlanCapabilities.parse({});
 }
 
 /**
@@ -164,11 +158,6 @@ export async function effectiveCapabilities(tx: Tx, now: Date): Promise<PlanCapa
  * effective plan is not in the catalogue (pilots, legacy): like every other limit, nothing is gated.
  */
 export async function effectiveModelTier(tx: Tx, now: Date): Promise<ModelTier | null> {
-  const entitlement = await loadEntitlement(tx, now);
-  const [plan] = await tx
-    .select({ capabilities: plans.capabilities })
-    .from(plans)
-    .where(and(eq(plans.key, entitlement.planKey), eq(plans.status, "published")))
-    .limit(1);
-  return plan ? PlanCapabilities.parse(plan.capabilities).modelTier : null;
+  const { plan } = await entitledPlan(tx, now);
+  return plan?.capabilities.modelTier ?? null;
 }

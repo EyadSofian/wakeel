@@ -30,6 +30,8 @@ export const ar: Record<MessageKey, string> = {
   "auth.show.reading": "قراءة موقعك",
   "auth.show.pagesRead": "صفحة مقروءة",
   "auth.show.connects": "يتكامل مع",
+  "auth.show.webChat": "دردشة الموقع",
+  "auth.show.pauseLogos": "إيقاف حركة الشعارات",
   "auth.show.signUpHeading": "من موقعك إلى وكيل يعمل.",
   "auth.show.signUpLine": "أضف موقعك وملفاتك، وسيقرؤها وكيلك ويكون جاهزًا للاختبار خلال دقائق.",
   "auth.language.label": "اللغة",
