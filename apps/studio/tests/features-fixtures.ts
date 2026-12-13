@@ -84,3 +84,100 @@ export async function mockVersions(page: Page, state: FeatureState) {
     return json(route, 200, { ...version, definition: DEFINITIONS[id] });
   });
 }
+
+const CONVERSATION = "conv_01m9es2j2qzp9vvvrfg07epa41";
+const RUN_TURN = "turn_01m9es2j2qzp9vvvrfg07epa03";
+const person = (id: string, externalId: string, name: string | null) => ({
+  id: `eu_01m9es2j2qzp9vvvrfg07epa${id}`,
+  externalId,
+  name,
+});
+const whatsapp = { connectionId: "conn_01m9es2j2qzp9vvvrfg07epa51", connectionName: "WhatsApp · Chatwoot" };
+
+export const CONVERSATIONS = [
+  {
+    id: CONVERSATION,
+    ...whatsapp,
+    status: "idle",
+    lastActivityAt: ago(2),
+    hasError: false,
+    user: person("61", "+201001234567", "مي عبد الله"),
+  },
+  {
+    id: "conv_01m9es2j2qzp9vvvrfg07epa42",
+    ...whatsapp,
+    status: "handed_off",
+    lastActivityAt: ago(35),
+    hasError: false,
+    user: person("62", "+966501112233", "Khalid Al-Harbi"),
+  },
+  {
+    id: "conv_01m9es2j2qzp9vvvrfg07epa43",
+    connectionId: "conn_01m9es2j2qzp9vvvrfg07epa52",
+    connectionName: "Website chat",
+    status: "ended",
+    lastActivityAt: ago(60 * 5),
+    hasError: true,
+    user: person("63", "visitor-8841", null),
+  },
+  {
+    id: "conv_01m9es2j2qzp9vvvrfg07epa44",
+    ...whatsapp,
+    status: "waiting_input",
+    lastActivityAt: ago(60 * 26),
+    hasError: false,
+    user: person("64", "+201229876543", "أحمد سمير"),
+  },
+];
+
+const text = (seq: number, direction: "in" | "out", body: string, turnId?: string) => ({
+  id: `msg_01m9es2j2qzp9vvvrfg07ep${String(seq).padStart(3, "0")}`,
+  conversationId: CONVERSATION,
+  seq,
+  direction,
+  payload: { type: "text", text: body },
+  citations: [],
+  ...(turnId ? { turnId } : {}),
+  createdAt: ago(10 - seq),
+});
+
+const TRANSCRIPT = [
+  text(1, "in", "السلام عليكم، متى يصل طلبي رقم 10482؟"),
+  text(2, "out", "وعليكم السلام يا مي. طلبك رقم 10482 خرج للشحن صباح اليوم، ويصل غدًا بين 2 و6 مساءً.", RUN_TURN),
+  text(3, "in", "Can I change the delivery address?"),
+  text(
+    4,
+    "out",
+    "Yes, until the courier picks it up. Send me the new address and I will update the order.",
+    "turn_01m9es2j2qzp9vvvrfg07epa09",
+  ),
+  text(5, "in", "شكرًا، العنوان الجديد: مدينة نصر، شارع عباس العقاد ٢٢"),
+];
+
+/** `GET …/bots/:botId/conversations[/:id]`; search and filters narrow the list the way the API does. */
+export async function mockConversations(page: Page, state: FeatureState) {
+  const base = `/v1/workspaces/${WS}/bots/${BOT}/conversations`;
+  await page.route(`**${base}**`, async (route) => {
+    const url = new URL(route.request().url());
+    if (state === "loading") return;
+    if (state === "error") return json(route, 500, problem);
+    if (url.pathname === base) {
+      const q = url.searchParams;
+      const search = q.get("search")?.toLowerCase();
+      const data = (state === "empty" ? [] : CONVERSATIONS).filter(
+        (c) =>
+          (q.get("hasError") !== "true" || c.hasError) &&
+          (q.get("handedOff") !== "true" || c.status === "handed_off") &&
+          (!search || `${c.user.name ?? ""} ${c.user.externalId}`.toLowerCase().includes(search)),
+      );
+      return json(route, 200, { data, nextCursor: null });
+    }
+    const conversation = CONVERSATIONS.find((c) => url.pathname.endsWith(c.id));
+    if (!conversation) return json(route, 404, { ...problem, status: 404, code: "not_found", title: "Not found" });
+    return json(route, 200, {
+      conversation,
+      messages: conversation.id === CONVERSATION ? TRANSCRIPT : [],
+      nextCursor: null,
+    });
+  });
+}

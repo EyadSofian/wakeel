@@ -1,3 +1,4 @@
+import { conversationsEn } from "./conversations";
 import { versionsEn } from "./versions";
 
 /**
@@ -226,6 +227,7 @@ export const en = {
   "rail.expand": "Expand the sidebar",
   "rail.collapse": "Collapse the sidebar",
   ...versionsEn,
+  ...conversationsEn,
 } as const;
 
 /** Every key the application may ask for. */

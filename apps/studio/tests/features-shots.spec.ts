@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { BOT, mockAgents, SHOT_TIME, SHOTS_DIR, SIZES, WS } from "./agents-fixtures";
-import { type FeatureState, mockVersions } from "./features-fixtures";
+import { type FeatureState, mockConversations, mockVersions } from "./features-fixtures";
 import { THEMES } from "./screens";
 
 /**
@@ -78,6 +78,47 @@ const SHOTS: Shot[] = [
       await page.getByRole("button", { name: "Restore into draft" }).click();
       await page.getByRole("dialog").getByRole("button", { name: "Restore" }).click();
       await expect(page.getByText("Version 2 is in your draft.", { exact: false })).toBeVisible();
+    },
+  },
+  {
+    // Live threads with one open: the transcript in both directions, with a run link under each answer.
+    screen: "agent-conversations",
+    route: `/w/${WS}/b/${BOT}/runs`,
+    states: ["default", "empty", "loading", "error", "rtl"],
+    mock: mockConversations,
+    prepare: async (page, state) => {
+      if (state === "default" || state === "rtl") {
+        await page.getByRole("button", { name: /مي عبد الله/ }).click();
+        await expect(page.getByText("متى يصل طلبي رقم 10482؟", { exact: false })).toBeVisible();
+      }
+      if (state === "error")
+        await expect(page.getByText("Something went wrong on our side")).toBeVisible({ timeout: 10_000 });
+    },
+  },
+  {
+    // A search with no match says how to get the list back.
+    screen: "agent-conversations-no-match",
+    route: `/w/${WS}/b/${BOT}/runs`,
+    states: ["default", "rtl"],
+    mock: mockConversations,
+    prepare: async (page) => {
+      await page.getByRole("searchbox").fill("لا يوجد");
+      await expect(page.getByText(/Nothing matches|لا نتائج مطابقة/)).toBeVisible();
+    },
+  },
+  {
+    // "Open run" moves the panel to that answer's timeline, with a way back to the transcript.
+    screen: "agent-conversations-run",
+    route: `/w/${WS}/b/${BOT}/runs`,
+    states: ["default", "rtl"],
+    mock: mockConversations,
+    prepare: async (page) => {
+      await page.getByRole("button", { name: /مي عبد الله/ }).click();
+      await page
+        .getByRole("button", { name: /Open run|فتح التشغيل/ })
+        .first()
+        .click();
+      await expect(page.getByRole("button", { name: /Back to the conversation|العودة إلى المحادثة/ })).toBeVisible();
     },
   },
 ];

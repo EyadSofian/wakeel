@@ -364,7 +364,7 @@ const SHOTS: Shot[] = [
   },
   {
     screen: "agent-runs",
-    route: `/w/${WS}/b/${BOT}/runs`,
+    route: `/w/${WS}/b/${BOT}/runs?view=runs`,
     states: ["default", "empty"],
     prepare: async (page, state) => {
       if (state === "default") await page.getByText("متى يصل طلبي رقم 10482؟").first().click();
