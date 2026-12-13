@@ -26,9 +26,9 @@
 
 .wk-auth-back {
   display: inline-flex;
+  align-self: flex-start;
   align-items: center;
-  /* Pushes the language and theme controls to the end of the row. */
-  margin-inline-end: auto;
+  margin-block-end: var(--space-5);
   gap: var(--space-2);
   font-size: var(--font-size-small);
   font-weight: var(--font-weight-medium);
@@ -359,22 +359,6 @@
 .wk-signin__mark {
   width: var(--size-tile-lg);
   height: auto;
-}
-
-/* On a phone the way back, the language and the theme leave no room for the brand's name beside
-   them: the mark stays and the name is kept for screen readers, so the way back stays on one line. */
-.wk-signin__top > :not(.wk-signin__home, .wk-signin__controls) {
-  white-space: nowrap;
-}
-@media (max-width: 479px) {
-  .wk-signin__top:has(> :not(.wk-signin__home, .wk-signin__controls)) .wk-signin__name {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
 }
 
 .wk-signin__controls {
