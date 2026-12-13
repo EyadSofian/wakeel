@@ -1,6 +1,6 @@
 # ADR-100: The auth brand panel holds still, and the channels pass as marks
 
-**Status:** proposed (request from Eyad, 2026-12-13, through the session running p32: "only the form side scrolls", and the channel banner becomes moving brand logos).
+**Status:** accepted (2026-12-13). Eyad wrote "Approve, merge them".
 **Supersedes:** ADR-095 §"Brand panel", the "Connects with" bullet (names as text, "never as copied trademarks"), and ADR-095's layout of the panel (a sticky panel inside a page that scrolls).
 **Amends:** design system §2.6, "no looping animation anywhere except …": the channel marquee on the auth brand panel is added to the list.
 **Keeps:** everything else in ADR-095 and ADR-094; ADR-066 V8 (no panel under 900 px).
