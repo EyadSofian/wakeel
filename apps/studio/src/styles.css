@@ -1911,6 +1911,18 @@ body {
     margin-inline-start: var(--space-2);
   }
 }
+/* A narrow chat keeps its tabs, Reset and the fold caret whole: the heading becomes the section's
+   label only (the section is already named "Test agent"). */
+@container (max-width: 400px) {
+  .wk-dock-head h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
 /* The dock's empty chat: one short block in the middle, the starters under it. */
 .wk-dock-empty {
   display: flex;
