@@ -1,6 +1,7 @@
 import { Button, Chip, Composer, PANES, paneStyle, ResizeHandle, TranscriptList, TypingIndicator } from "@wakeel/ui";
 import { ChevronDown, CircleCheck, CircleX, FlaskConical, LoaderCircle, RotateCcw } from "lucide-react";
 import { forwardRef, useMemo, useState } from "react";
+import { type MessageKey, useLocale, useT } from "../i18n";
 import { usePane } from "../shell/use-pane";
 import { fmtMs, liveStatus, timeline } from "./run-timeline";
 import { Timeline } from "./Timeline";
@@ -17,13 +18,14 @@ type Pane = ReturnType<typeof usePane>;
 
 export const TestDock = forwardRef<HTMLElement, { chat: Chat; open: boolean; onToggle: () => void; pane: Pane }>(
   function TestDock({ chat, open, onToggle, pane }, ref) {
+    const t = useT();
     const [view, setView] = useState<"chat" | "trace">("chat");
     const { spec, transcript, items, send, reset, pending, shownEvents, currentEvents, look, answeredLast } = chat;
     return (
       <section
         ref={ref}
         id="build-dock"
-        aria-label="Test agent"
+        aria-label={t("build.dock.label")}
         className={`wk-dock ${open ? "" : "wk-dock--folded"}`}
         style={open ? paneStyle(pane.size, pane.spec) : undefined}
       >
@@ -33,7 +35,7 @@ export const TestDock = forwardRef<HTMLElement, { chat: Chat; open: boolean; onT
             edge="block-start"
             size={pane.size}
             spec={pane.spec}
-            label="Resize the test panel"
+            label={t("build.dock.resize")}
             controls="build-dock"
             onResize={pane.resize}
             onCommit={pane.commit}
@@ -43,14 +45,14 @@ export const TestDock = forwardRef<HTMLElement, { chat: Chat; open: boolean; onT
         <div className="wk-dock-chat">
           <header className="wk-dock-head">
             <FlaskConical className="size-icon-lg text-secondary" aria-hidden="true" />
-            <h2 className="text-body font-semibold text-primary">Test agent</h2>
+            <h2 className="text-body font-semibold text-primary">{t("build.dock.label")}</h2>
             {open ? (
-              <div role="tablist" aria-label="Test view" className="wk-dock-tabs">
+              <div role="tablist" aria-label={t("build.dock.view")} className="wk-dock-tabs">
                 {(
                   [
-                    ["chat", "Chat"],
-                    ["trace", "Execution trace"],
-                  ] as const
+                    ["chat", "build.dock.chat"],
+                    ["trace", "build.dock.trace"],
+                  ] as const satisfies readonly (readonly [string, MessageKey])[]
                 ).map(([id, label]) => (
                   <button
                     key={id}
@@ -60,7 +62,7 @@ export const TestDock = forwardRef<HTMLElement, { chat: Chat; open: boolean; onT
                     className="wk-dock-tab"
                     onClick={() => setView(id)}
                   >
-                    {label}
+                    {t(label)}
                   </button>
                 ))}
               </div>
@@ -72,16 +74,16 @@ export const TestDock = forwardRef<HTMLElement, { chat: Chat; open: boolean; onT
                 size="compact"
                 icon={<RotateCcw className="size-icon" aria-hidden="true" />}
                 onClick={reset}
-                aria-label="Reset the test chat"
+                aria-label={t("build.dock.reset")}
               >
-                <span className="wk-dock-reset-label">Reset</span>
+                <span className="wk-dock-reset-label">{t("build.dock.resetShort")}</span>
               </Button>
             ) : null}
             <button
               type="button"
               className="wk-icon-button"
               aria-expanded={open}
-              aria-label={open ? "Hide the test chat" : "Show the test chat"}
+              aria-label={open ? t("build.dock.hide") : t("build.dock.show")}
               onClick={onToggle}
             >
               <ChevronDown
@@ -94,22 +96,20 @@ export const TestDock = forwardRef<HTMLElement, { chat: Chat; open: boolean; onT
             view === "chat" ? (
               <div className="flex min-h-0 flex-1 flex-col">
                 <TranscriptList
-                  label="Test conversation"
+                  label={t("build.test.conversation")}
                   items={items}
                   footer={
                     transcript.running && !answeredLast ? (
                       <BotLine look={look} answering>
-                        <TypingIndicator words={`${liveStatus(currentEvents)}…`} />
+                        <TypingIndicator words={`${liveStatus(currentEvents, t)}…`} />
                       </BotLine>
                     ) : null
                   }
                   empty={
                     // Centred in the dock, the starters right under it (review, 2026-12-12).
                     <div className="wk-dock-empty">
-                      <p className="text-body font-semibold text-primary">Talk to your agent</p>
-                      <p className="wk-dock-empty-detail text-small text-secondary">
-                        Ask what your customers would ask. Test chats are never billed.
-                      </p>
+                      <p className="text-body font-semibold text-primary">{t("build.test.talk")}</p>
+                      <p className="wk-dock-empty-detail text-small text-secondary">{t("build.dock.emptyDetail")}</p>
                       {spec.starters.length > 0 ? (
                         <div className="flex flex-wrap justify-center gap-2 pt-2">
                           {spec.starters.map((s) => (
@@ -126,17 +126,16 @@ export const TestDock = forwardRef<HTMLElement, { chat: Chat; open: boolean; onT
                   <Composer
                     onSend={(text) => void send(text)}
                     disabled={transcript.running || Boolean(pending)}
-                    placeholder="Ask anything…"
-                    label="Message the agent"
+                    placeholder={t("build.dock.placeholder")}
+                    label={t("build.test.messageLabel")}
+                    sendLabel={t("build.test.send")}
+                    sendHint={t("build.test.sendHint")}
                   />
                 </div>
               </div>
             ) : (
               <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
-                <Timeline
-                  events={shownEvents}
-                  empty="Send a message: each step the agent takes appears here as it happens."
-                />
+                <Timeline events={shownEvents} empty={t("build.test.timelineEmpty")} />
               </div>
             )
           ) : null}
@@ -149,13 +148,14 @@ export const TestDock = forwardRef<HTMLElement, { chat: Chat; open: boolean; onT
 
 /** The shown run as the reference's trace list: step, detail, status and duration. */
 function TraceColumn({ chat }: { chat: Chat }) {
+  const { t, locale, formatNumber } = useLocale();
   const { order, shown, setShown, shownEvents } = chat;
-  const { rows, summary } = useMemo(() => timeline(shownEvents), [shownEvents]);
+  const { rows, summary } = useMemo(() => timeline(shownEvents, t, locale), [shownEvents, t, locale]);
   const pane = usePane("build.trace", PANES.trace);
   return (
     <aside
       id="build-trace"
-      aria-label="Execution trace"
+      aria-label={t("build.dock.trace")}
       className="wk-dock-trace"
       style={paneStyle(pane.size, pane.spec)}
     >
@@ -163,33 +163,36 @@ function TraceColumn({ chat }: { chat: Chat }) {
         edge="inline-start"
         size={pane.size}
         spec={pane.spec}
-        label="Resize the execution trace"
+        label={t("build.trace.resize")}
         controls="build-trace"
         onResize={pane.resize}
         onCommit={pane.commit}
       />
       <header className="wk-dock-head">
-        <h2 className="text-body font-semibold text-primary">Execution trace</h2>
+        <h2 className="text-body font-semibold text-primary">{t("build.dock.trace")}</h2>
         <span className="flex-1" />
         {order.length > 1 ? (
           <div className="flex gap-2">
             {order.map((id, i) => (
-              <Chip key={id} pressed={id === shown} onClick={() => setShown(id)} aria-label={`Run ${i + 1}`}>
-                {i + 1}
+              <Chip
+                key={id}
+                pressed={id === shown}
+                onClick={() => setShown(id)}
+                aria-label={t("build.trace.run", { n: formatNumber(i + 1) })}
+              >
+                {formatNumber(i + 1)}
               </Chip>
             ))}
           </div>
         ) : null}
         {shown && summary.ms !== undefined ? (
-          <span dir="ltr" className="text-small text-tertiary tabular-nums">
-            {fmtMs(summary.ms)}
+          <span dir="auto" className="text-small text-tertiary tabular-nums">
+            {fmtMs(summary.ms, t, locale)}
           </span>
         ) : null}
       </header>
       {rows.length === 0 ? (
-        <p className="px-6 py-5 text-small text-tertiary">
-          Each step of the next reply appears here: what ran, what it found, and how long it took.
-        </p>
+        <p className="px-6 py-5 text-small text-tertiary">{t("build.trace.empty")}</p>
       ) : (
         <ol className="wk-trace-list">
           {rows.map((r) => (
@@ -214,9 +217,13 @@ function TraceColumn({ chat }: { chat: Chat }) {
                 ) : null}
               </span>
               <span className="shrink-0 text-small text-secondary tabular-nums">
-                <bdi dir="ltr">{r.status === "running" ? "…" : fmtMs(r.ms)}</bdi>
+                <bdi>{r.status === "running" ? "…" : fmtMs(r.ms, t, locale)}</bdi>
                 <span className="sr-only">
-                  {r.status === "ok" ? ", done" : r.status === "error" ? ", failed" : ", running"}
+                  {r.status === "ok"
+                    ? t("build.trace.ok")
+                    : r.status === "error"
+                      ? t("build.trace.error")
+                      : t("build.trace.running")}
                 </span>
               </span>
             </li>

@@ -1,6 +1,7 @@
 import { Banner, Button, MotionScope, useMotionTokens } from "@wakeel/ui";
 import { Bot, Check, CircleAlert, Globe, LoaderCircle, Sparkle } from "lucide-react";
 import { m } from "motion/react";
+import { type LocaleContextValue, type MessageKey, useLocale } from "../i18n";
 import type { CreateProgress, CreateStep, KnowledgeProgress } from "./create";
 import { stepState } from "./create";
 import { FileStackArt } from "./VibeArt";
@@ -19,71 +20,74 @@ export interface StepView {
   explain: string;
 }
 
-function plural(n: number, one: string, many: string) {
-  return `${n.toLocaleString("en")} ${n === 1 ? one : many}`;
-}
-
+/** Builds the steps' words in the builder's language; every number is formatted for it. */
 export function stepsFor(
   hasWebsite: boolean,
   files: number,
   progress: CreateProgress,
   k: KnowledgeProgress | undefined,
+  { t, formatNumber }: Pick<LocaleContextValue, "t" | "formatNumber">,
 ): StepView[] {
   const out: StepView[] = [
     {
       step: "agent",
-      title: "Setting up your agent",
-      detail: "A private draft only you can see",
-      explain: "Your agent gets its own workspace, knowledge base and test chat.",
+      title: t("agentsHome.build.agent.title"),
+      detail: t("agentsHome.build.agent.detail"),
+      explain: t("agentsHome.build.agent.explain"),
     },
   ];
   if (hasWebsite)
     out.push({
       step: "website",
-      title: "Reading your website",
+      title: t("agentsHome.build.website.title"),
       detail: !k
-        ? "Finding every page"
+        ? t("agentsHome.build.website.finding")
         : k.crawling
-          ? `${plural(k.pagesFound, "page", "pages")} found so far · ${k.pagesRead.toLocaleString("en")} read`
-          : `${plural(k.pagesRead, "page", "pages")} read of ${k.pagesFound.toLocaleString("en")}`,
-      explain: "Following every link on your site, politely, and skipping what robots.txt blocks.",
+          ? t("agentsHome.build.website.crawling", { count: k.pagesFound, read: formatNumber(k.pagesRead) })
+          : t("agentsHome.build.website.read", { count: k.pagesRead, found: formatNumber(k.pagesFound) }),
+      explain: t("agentsHome.build.website.explain"),
     });
   if (files > 0)
     out.push({
       step: "files",
-      title: "Reading your documents",
+      title: t("agentsHome.build.files.title"),
       detail:
         progress.step === "files"
-          ? `${progress.uploaded ?? 0} of ${files} uploaded`
+          ? t("agentsHome.build.files.uploaded", {
+              done: formatNumber(progress.uploaded ?? 0),
+              total: formatNumber(files),
+            })
           : k
-            ? `${k.filesRead} of ${k.files} read`
-            : plural(files, "file", "files"),
-      explain: "Extracting the text of every page, tables and scanned pages included.",
+            ? t("agentsHome.build.files.read", { done: formatNumber(k.filesRead), total: formatNumber(k.files) })
+            : t("agentsHome.build.files.count", { count: files }),
+      explain: t("agentsHome.build.files.explain"),
     });
   if (hasWebsite || files > 0)
     out.push({
       step: "learning",
-      title: "Learning your business",
-      detail: k ? `${plural(k.pagesRead + k.filesRead, "source", "sources")} indexed` : "Indexing and embedding",
-      explain: "Splitting everything into passages and turning each into a vector, in Arabic and English.",
+      title: t("agentsHome.build.learning.title"),
+      detail: k
+        ? t("agentsHome.build.learning.indexed", { count: k.pagesRead + k.filesRead })
+        : t("agentsHome.build.learning.waiting"),
+      explain: t("agentsHome.build.learning.explain"),
     });
   out.push({
     step: "draft",
-    title: "Writing your agent",
-    detail: "Instructions, specialists, greeting and tests",
-    explain: "Writing an agent that knows your company, from what it just learned.",
+    title: t("agentsHome.build.draft.title"),
+    detail: t("agentsHome.build.draft.detail"),
+    explain: t("agentsHome.build.draft.explain"),
   });
   return out;
 }
 
 /** What each ingestion stage is called on the build, in the order the pipeline runs them. */
-const STAGE_LABEL: Record<string, string> = {
-  fetch: "Downloaded",
-  parse: "Extracted",
-  normalise: "Cleaned",
-  chunk: "Split",
-  embed: "Embedded",
-  index: "Searchable",
+const STAGE_LABEL: Record<string, MessageKey> = {
+  fetch: "agentsHome.build.stage.fetch",
+  parse: "agentsHome.build.stage.parse",
+  normalise: "agentsHome.build.stage.normalise",
+  chunk: "agentsHome.build.stage.chunk",
+  embed: "agentsHome.build.stage.embed",
+  index: "agentsHome.build.stage.index",
 };
 
 /**
@@ -91,24 +95,32 @@ const STAGE_LABEL: Record<string, string> = {
  * and how many failed there. All numbers are the api's; nothing is estimated.
  */
 function StageCounts({ k }: { k: KnowledgeProgress }) {
+  const { t, formatNumber } = useLocale();
   if (k.stages.length === 0) return null;
   return (
-    <ol className="wk-stage-counts" aria-label="Reading, stage by stage">
-      {k.stages.map((st) => (
-        <li key={st.stage} data-active={st.running > 0 ? "true" : undefined}>
-          <span className="truncate text-small text-secondary">{STAGE_LABEL[st.stage] ?? st.stage}</span>
-          <span className="text-heading font-semibold tabular-nums text-primary">{st.done.toLocaleString("en")}</span>
-          <span className="truncate text-small tabular-nums">
-            {st.failed > 0 ? (
-              <bdi className="text-error">{st.failed.toLocaleString("en")} failed</bdi>
-            ) : st.running > 0 ? (
-              <bdi className="text-accent-text">{st.running.toLocaleString("en")} running</bdi>
-            ) : (
-              <span className="text-tertiary">Up to date</span>
-            )}
-          </span>
-        </li>
-      ))}
+    <ol className="wk-stage-counts" aria-label={t("agentsHome.build.stages")}>
+      {k.stages.map((st) => {
+        const label = STAGE_LABEL[st.stage];
+        return (
+          <li key={st.stage} data-active={st.running > 0 ? "true" : undefined}>
+            <span className="truncate text-small text-secondary">{label ? t(label) : st.stage}</span>
+            <span className="text-heading font-semibold tabular-nums text-primary">{formatNumber(st.done)}</span>
+            <span className="truncate text-small tabular-nums">
+              {st.failed > 0 ? (
+                <bdi className="text-error">
+                  {t("agentsHome.build.stageFailed", { count: formatNumber(st.failed) })}
+                </bdi>
+              ) : st.running > 0 ? (
+                <bdi className="text-accent-text">
+                  {t("agentsHome.build.stageRunning", { count: formatNumber(st.running) })}
+                </bdi>
+              ) : (
+                <span className="text-tertiary">{t("agentsHome.build.stageUpToDate")}</span>
+              )}
+            </span>
+          </li>
+        );
+      })}
     </ol>
   );
 }
@@ -162,6 +174,7 @@ export function VibeBuild({
   proceeding?: boolean;
 }) {
   const tokens = useMotionTokens();
+  const { t, formatNumber } = useLocale();
   const states = steps.map((s) => stepState(s.step, progress, knowledge));
   const done = steps.filter((_, i) => states[i] === "done");
   const working = steps.filter((_, i) => states[i] === "working");
@@ -174,16 +187,14 @@ export function VibeBuild({
 
   return (
     <MotionScope>
-      <section aria-label="Building your agent" className="wk-halo-backdrop flex flex-col gap-8">
+      <section aria-label={t("agentsHome.build.section")} className="wk-halo-backdrop flex flex-col gap-8">
         <div className="flex flex-col gap-3">
           <span className="wk-vibe-eyebrow">
             <Sparkle className="size-icon" aria-hidden="true" />
-            Building · {percent}%
+            {t("agentsHome.build.percent", { percent: formatNumber(percent / 100, { style: "percent" }) })}
           </span>
-          <h1 className="text-display font-semibold text-primary">Your agent is taking shape</h1>
-          <p className="text-content text-secondary">
-            It keeps going if you leave, and opens in a test chat when it is ready.
-          </p>
+          <h1 className="text-display font-semibold text-primary">{t("agentsHome.build.title")}</h1>
+          <p className="text-content text-secondary">{t("agentsHome.build.lead")}</p>
         </div>
 
         <div
@@ -192,13 +203,13 @@ export function VibeBuild({
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={percent}
-          aria-label="Progress"
+          aria-label={t("agentsHome.build.progress")}
         >
           <span className="wk-vibe-rail-fill" style={{ width: `${Math.min(100, Math.max(4, percent))}%` }} />
         </div>
 
         {done.length > 0 || working.length > 1 ? (
-          <ul className="flex flex-wrap gap-3" aria-label="Steps">
+          <ul className="flex flex-wrap gap-3" aria-label={t("agentsHome.build.steps")}>
             {done.map((s) => (
               <m.li
                 key={s.step}
@@ -232,7 +243,7 @@ export function VibeBuild({
             <article key={lead.step} className="wk-stage-card wk-stage-enter wk-processing wk-glow">
               <StepArt step={lead.step} />
               <div className="flex min-w-0 flex-1 flex-col gap-3">
-                <span className="text-small font-medium text-accent-text">In progress</span>
+                <span className="text-small font-medium text-accent-text">{t("agentsHome.build.inProgress")}</span>
                 <h2 className="text-heading font-semibold text-primary">{lead.title}</h2>
                 <p dir="auto" className="text-content tabular-nums text-primary">
                   {lead.detail}
@@ -250,17 +261,17 @@ export function VibeBuild({
           <div className="wk-proceed">
             <p className="text-body text-secondary">
               {readSoFar > 0
-                ? `The agent can already search the ${plural(readSoFar, "page or file", "pages and files")} read so far. Write it now and the rest keeps being read in the background, or wait for everything.`
-                : "Nothing is searchable yet. You can write the agent now; it learns each page as it is read."}
+                ? t("agentsHome.build.proceed.some", { count: readSoFar })
+                : t("agentsHome.build.proceed.none")}
             </p>
             <Button onClick={onProceed} disabled={proceeding}>
-              {proceeding ? "Writing after this check…" : "Write the agent now"}
+              {t(proceeding ? "agentsHome.build.proceeding" : "agentsHome.build.proceed")}
             </Button>
           </div>
         ) : null}
 
         {waiting.length > 0 ? (
-          <ol className="flex flex-col gap-2" aria-label="Next">
+          <ol className="flex flex-col gap-2" aria-label={t("agentsHome.build.next")}>
             {waiting.map((s) => (
               <li key={s.step} className="wk-step-waiting">
                 <span className="wk-step-waiting-dot" aria-hidden="true" />
@@ -271,10 +282,12 @@ export function VibeBuild({
         ) : null}
 
         {knowledge && knowledge.failed.length > 0 ? (
-          <Banner tone="warning" title="Some sources could not be read">
+          <Banner tone="warning" title={t("agentsHome.build.failed.title")}>
             <span className="flex items-start gap-3" dir="auto">
               <CircleAlert className="size-icon shrink-0" aria-hidden="true" />
-              {knowledge.failed.join(", ")}. The agent is built from the rest; you can retry them in Knowledge.
+              {t("agentsHome.build.failed.detail", {
+                sources: knowledge.failed.join(t("agentsHome.listSeparator")),
+              })}
             </span>
           </Banner>
         ) : null}

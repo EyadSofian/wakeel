@@ -3,6 +3,7 @@ import type { KnowledgeDocumentSummary } from "@wakeel/contracts/browser";
 import { Badge, Button, Field, Input } from "@wakeel/ui";
 import { api } from "@wakeel/web/api";
 import { type FormEvent, useState } from "react";
+import { useT } from "../../i18n";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 
 /**
@@ -25,15 +26,21 @@ export function parseLabels(text: string): string[] {
 
 /** The access cell of the documents table. */
 export function AccessBadge({ groups }: { groups: readonly string[] }) {
-  if (!groups.length) return <Badge>Everyone</Badge>;
+  const t = useT();
+  if (!groups.length) return <Badge>{t("knowledge.access.everyone")}</Badge>;
   return (
     <Badge tone="warning">
-      {groups.length === 1 ? <span dir="auto">{groups[0]}</span> : `${groups.length} groups`}
+      {groups.length === 1 ? (
+        <span dir="auto">{groups[0]}</span>
+      ) : (
+        t("knowledge.access.groups", { count: groups.length })
+      )}
     </Badge>
   );
 }
 
 export function DocumentAccess({ path, document }: { path: string; document: KnowledgeDocumentSummary }) {
+  const t = useT();
   const client = useQueryClient();
   const [tags, setTags] = useState(document.tags.join(", "));
   const [groups, setGroups] = useState(document.accessGroups.join(", "));
@@ -54,25 +61,23 @@ export function DocumentAccess({ path, document }: { path: string; document: Kno
   }
   return (
     <section
-      aria-label="Access and tags"
+      aria-label={t("knowledge.access.title")}
       className="flex flex-col gap-4 rounded-lg border border-hairline bg-surface p-5"
     >
       <div className="flex flex-col gap-1">
-        <h3 className="text-title">Access and tags</h3>
+        <h3 className="text-title">{t("knowledge.access.title")}</h3>
         <p className="text-small text-secondary">
-          {managed
-            ? "SharePoint sets these on every sync. Change them in SharePoint."
-            : "Leave who can see it empty to show this document to everyone."}
+          {managed ? t("knowledge.access.managed") : t("knowledge.access.hint")}
         </p>
       </div>
       {save.isError && <ProblemBanner error={save.error} />}
       <form className="grid grid-cols-2 gap-4" onSubmit={submit}>
-        <Field label="Tags" help="Separate with commas. A search can be narrowed to a tag.">
+        <Field label={t("knowledge.access.tags")} help={t("knowledge.access.tagsHelp")}>
           {(props) => (
             <Input {...props} dir="auto" value={tags} disabled={managed} onChange={(e) => setTags(e.target.value)} />
           )}
         </Field>
-        <Field label="Who can see it" help="Group names your Bridge sends for each user, separated with commas.">
+        <Field label={t("knowledge.access.who")} help={t("knowledge.access.whoHelp")}>
           {(props) => (
             <Input
               {...props}
@@ -86,9 +91,9 @@ export function DocumentAccess({ path, document }: { path: string; document: Kno
         {!managed && (
           <div className="col-span-2 flex items-center gap-3">
             <Button variant="primary" type="submit" disabled={save.isPending}>
-              {save.isPending ? "Saving" : "Save"}
+              {save.isPending ? t("knowledge.access.saving") : t("knowledge.access.save")}
             </Button>
-            {save.isSuccess && <span className="text-small text-secondary">Saved</span>}
+            {save.isSuccess && <span className="text-small text-secondary">{t("knowledge.access.saved")}</span>}
           </div>
         )}
       </form>

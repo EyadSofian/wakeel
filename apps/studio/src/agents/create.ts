@@ -34,6 +34,8 @@ export interface CreateInput {
   website?: string;
   files: File[];
   models: ModelSummary[];
+  /** The new knowledge base's name, in the builder's language; "Company knowledge" when absent. */
+  knowledgeName?: string;
   onProgress(p: CreateProgress): void;
   /**
    * The person chose "Write the agent now" while the knowledge is still being read. Checked before
@@ -153,6 +155,20 @@ export function unavailableModels(
 
 export const hasUnavailableModels = (m: UnavailableModels): boolean => m.chat !== undefined || m.embedding;
 
+/**
+ * No embedding model can be served, so the sources cannot be read. Its own class so the screen can
+ * say so in the builder's language; the problem underneath is unchanged.
+ */
+export class NoEmbeddingModel extends ApiError {
+  constructor() {
+    super({
+      ...networkProblem(),
+      title: "There is no embedding model with a key",
+      fix: "Add an OpenAI key in Models, then add your website and files in Knowledge.",
+    });
+  }
+}
+
 export class CreateFailed extends Error {
   constructor(
     readonly botId: string | undefined,
@@ -208,16 +224,11 @@ export async function createAgentFrom(
     const website = input.website ? normaliseWebsite(input.website) : undefined;
     if (website || input.files.length > 0) {
       const embeddingModel = embeddingModelFor(input.models);
-      if (!embeddingModel)
-        throw new ApiError({
-          ...networkProblem(),
-          title: "There is no embedding model with a key",
-          fix: "Add an OpenAI key in Models, then add your website and files in Knowledge.",
-        });
+      if (!embeddingModel) throw new NoEmbeddingModel();
       step = website ? "website" : "files";
       input.onProgress({ step });
       const kb = await api<{ id: string }>("POST", knowledgePath(ws, botId), {
-        name: "Company knowledge",
+        name: input.knowledgeName?.trim() || "Company knowledge",
         embeddingModel,
       });
       const sources = `${knowledgePath(ws, botId)}/${kb.id}/sources`;

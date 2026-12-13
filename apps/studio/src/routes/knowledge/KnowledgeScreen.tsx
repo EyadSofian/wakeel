@@ -39,6 +39,7 @@ import {
   useKnowledgePage,
 } from "../../api/knowledge";
 import { useModels } from "../../api/models";
+import { localiseProblem, type MessageKey, useLocale, useT } from "../../i18n";
 import { AppShell } from "../../shell/AppShell";
 import { Page, PageHeader } from "../../shell/PageHeader";
 import { ProblemBanner } from "../../shell/ProblemBanner";
@@ -51,8 +52,28 @@ import { fixFor, SourceCard } from "./SourceCard";
 
 const home = "/w/$workspaceId/b/$botId/knowledge" as const;
 const detail = "/w/$workspaceId/b/$botId/knowledge/$kbId" as const;
-const tabs = ["Sources", "Documents", "Test search", "Settings"] as const;
-type Tab = (typeof tabs)[number];
+const tabs = [
+  { id: "sources", labelKey: "knowledge.tab.sources" },
+  { id: "documents", labelKey: "knowledge.tab.documents" },
+  { id: "search", labelKey: "knowledge.tab.search" },
+  { id: "settings", labelKey: "knowledge.tab.settings" },
+] as const satisfies readonly { id: string; labelKey: MessageKey }[];
+type Tab = (typeof tabs)[number]["id"];
+
+const DOCUMENT_STATUS: Record<string, MessageKey> = {
+  pending: "knowledge.documents.status.pending",
+  parsing: "knowledge.documents.status.parsing",
+  indexing: "knowledge.documents.status.indexing",
+  ready: "knowledge.documents.status.ready",
+  failed: "knowledge.documents.status.failed",
+};
+
+const TRACE_STAGES = [
+  { stage: "dense", labelKey: "knowledge.trace.dense" },
+  { stage: "lexical", labelKey: "knowledge.trace.lexical" },
+  { stage: "fused", labelKey: "knowledge.trace.fused" },
+  { stage: "reranked", labelKey: "knowledge.trace.reranked" },
+] as const satisfies readonly { stage: string; labelKey: MessageKey }[];
 
 function useKnowledgeWrite<T>(action: (input: T) => Promise<unknown>, onSuccess?: () => void) {
   const client = useQueryClient();
@@ -65,16 +86,18 @@ function useKnowledgeWrite<T>(action: (input: T) => Promise<unknown>, onSuccess?
   });
 }
 function Pending() {
+  const t = useT();
   return (
-    <div role="status" aria-label="Loading knowledge">
+    <div role="status" aria-label={t("knowledge.loading")}>
       <Skeleton className="h-control-lg w-full" />
     </div>
   );
 }
 function More({ next, busy, load }: { next: boolean; busy: boolean; load: () => void }) {
+  const t = useT();
   return next ? (
     <Button type="button" disabled={busy} onClick={load}>
-      Load more
+      {t("knowledge.loadMore")}
     </Button>
   ) : null;
 }
@@ -85,16 +108,17 @@ export function KnowledgeScreen({ workspaceId, botId, kbId }: { workspaceId: str
   const rows = bases.data?.pages.flatMap((p) => p.data) ?? [];
   const [adding, setAdding] = useState(false);
   const crumbs = useAgentCrumbs(workspaceId, botId);
+  const t = useT();
   return (
     <AppShell bar={false} active="Knowledge" workspaceId={workspaceId} botId={botId}>
       <Page crumbs={crumbs}>
         {!kbId ? (
           <>
             <PageHeader
-              title="Knowledge"
+              title={t("knowledge.title")}
               actions={
                 <Button variant="primary" onClick={() => setAdding(true)}>
-                  New knowledge base
+                  {t("knowledge.newBase")}
                 </Button>
               }
             />
@@ -104,17 +128,14 @@ export function KnowledgeScreen({ workspaceId, botId, kbId }: { workspaceId: str
               <Pending />
             ) : !rows.length ? (
               <Card>
-                <EmptyState
-                  title="No knowledge bases yet"
-                  detail="Add a knowledge base to search your sources from this bot."
-                />
+                <EmptyState title={t("knowledge.empty.title")} detail={t("knowledge.empty.detail")} />
               </Card>
             ) : (
-              <Table label="Knowledge bases">
+              <Table label={t("knowledge.bases")}>
                 <THead>
                   <tr>
-                    <Th>Name</Th>
-                    <Th>Embedding model</Th>
+                    <Th>{t("knowledge.col.name")}</Th>
+                    <Th>{t("knowledge.col.embeddingModel")}</Th>
                   </tr>
                 </THead>
                 <tbody>
@@ -152,6 +173,7 @@ export function KnowledgeScreen({ workspaceId, botId, kbId }: { workspaceId: str
 }
 
 function NewBase({ workspaceId, botId, close }: { workspaceId: string; botId: string; close: () => void }) {
+  const t = useT();
   const models = useModels(workspaceId);
   const [name, setName] = useState("");
   const [model, setModel] = useState<string | null>(null);
@@ -169,17 +191,17 @@ function NewBase({ workspaceId, botId, close }: { workspaceId: string; botId: st
       onOpenChange={(open) => {
         if (!open) close();
       }}
-      title="New knowledge base"
+      title={t("knowledge.newBase")}
       footer={
         <>
-          <Button onClick={close}>Cancel</Button>
+          <Button onClick={close}>{t("knowledge.cancel")}</Button>
           <Button
             type="submit"
             form="new-knowledge"
             variant="primary"
             disabled={create.isPending || !model || !name.trim()}
           >
-            Create knowledge base
+            {t("knowledge.create")}
           </Button>
         </>
       }
@@ -194,7 +216,7 @@ function NewBase({ workspaceId, botId, close }: { workspaceId: string; botId: st
       >
         {models.isError && <ProblemBanner error={models.error} />}
         {create.isError && <ProblemBanner error={create.error} />}
-        <Field label="Name">
+        <Field label={t("knowledge.field.name")}>
           {(props) => (
             <Input
               {...props}
@@ -206,7 +228,7 @@ function NewBase({ workspaceId, botId, close }: { workspaceId: string; botId: st
             />
           )}
         </Field>
-        <Field label="Embedding model">
+        <Field label={t("knowledge.field.embeddingModel")}>
           {(props) => (
             <ModelPicker
               {...props}
@@ -223,42 +245,46 @@ function NewBase({ workspaceId, botId, close }: { workspaceId: string; botId: st
 }
 
 function KnowledgeDetail({ workspaceId, botId, base }: { workspaceId: string; botId: string; base: KnowledgeSummary }) {
-  const [tab, setTab] = useState<Tab>("Sources");
+  const t = useT();
+  const [tab, setTab] = useState<Tab>("sources");
   const path = `${knowledgePath(workspaceId, botId)}/${base.id}`;
   return (
     <>
       <Link to={home} params={{ workspaceId, botId }} className="text-accent">
-        All knowledge bases
+        {t("knowledge.allBases")}
       </Link>
       <PageHeader title={<span dir="auto">{base.name}</span>} />
-      <nav className="flex flex-wrap gap-5 border-b border-hairline" aria-label="Knowledge base sections">
-        {tabs.map((t) => (
+      <nav className="flex flex-wrap gap-5 border-b border-hairline" aria-label={t("knowledge.sections")}>
+        {tabs.map((item) => (
           <button
             type="button"
-            key={t}
-            aria-current={tab === t ? "page" : undefined}
-            className={tabClasses(tab === t)}
-            onClick={() => setTab(t)}
+            key={item.id}
+            aria-current={tab === item.id ? "page" : undefined}
+            className={tabClasses(tab === item.id)}
+            onClick={() => setTab(item.id)}
           >
-            {t}
+            {t(item.labelKey)}
           </button>
         ))}
       </nav>
-      {tab === "Sources" && <Sources path={path} workspaceId={workspaceId} botId={botId} />}
-      {tab === "Documents" && <Documents path={path} />}
-      {tab === "Test search" && <Search path={path} />}
-      {tab === "Settings" && (
+      {tab === "sources" && <Sources path={path} workspaceId={workspaceId} botId={botId} />}
+      {tab === "documents" && <Documents path={path} />}
+      {tab === "search" && <Search path={path} />}
+      {tab === "settings" && (
         <Settings key={base.revision} path={path} workspaceId={workspaceId} botId={botId} base={base} />
       )}
     </>
   );
 }
 
-function displayStatus(status: string) {
-  return status.charAt(0).toUpperCase() + status.slice(1).replaceAll("_", " ");
+/** Known statuses read from the catalogue; anything newer shows as the API wrote it. */
+function displayStatus(status: string, t: ReturnType<typeof useT>) {
+  const key = DOCUMENT_STATUS[status];
+  return key ? t(key) : status.charAt(0).toUpperCase() + status.slice(1).replaceAll("_", " ");
 }
 
 function Sources({ path, workspaceId, botId }: { path: string; workspaceId: string; botId: string }) {
+  const t = useT();
   const sources = useKnowledgePage(
     `${path}/sources`,
     (raw) => KnowledgeSourceSummary.parse(raw),
@@ -290,11 +316,9 @@ function Sources({ path, workspaceId, botId }: { path: string; workspaceId: stri
       ) : sources.isPending ? (
         <Pending />
       ) : !rows.length ? (
-        <p className="text-body text-secondary">
-          Nothing here yet. Files and pages you add appear below while they are read.
-        </p>
+        <p className="text-body text-secondary">{t("knowledge.sources.empty")}</p>
       ) : (
-        <section aria-label="Sources" className="wk-activity-clearance flex flex-col gap-4">
+        <section aria-label={t("knowledge.sources.label")} className="wk-activity-clearance flex flex-col gap-4">
           {rows.map((s) => (
             <SourceCard
               key={s.id}
@@ -316,13 +340,13 @@ function Sources({ path, workspaceId, botId }: { path: string; workspaceId: stri
           onOpenChange={(open) => {
             if (!open) setRemove(undefined);
           }}
-          title="Remove source"
-          description="Its indexed documents will be removed from this knowledge base."
+          title={t("knowledge.remove.title")}
+          description={t("knowledge.remove.body")}
           footer={
             <>
-              <Button onClick={() => setRemove(undefined)}>Cancel</Button>
+              <Button onClick={() => setRemove(undefined)}>{t("knowledge.cancel")}</Button>
               <Button variant="danger" disabled={del.isPending} onClick={() => del.mutate(remove)}>
-                Remove source
+                {t("knowledge.remove.confirm")}
               </Button>
             </>
           }
@@ -336,6 +360,7 @@ function Sources({ path, workspaceId, botId }: { path: string; workspaceId: stri
 }
 
 function NewSource({ path, close }: { path: string; close: () => void }) {
+  const t = useT();
   const [kind, setKind] = useState<Exclude<KbSourceConfig["kind"], "file">>("text");
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
@@ -352,14 +377,14 @@ function NewSource({ path, close }: { path: string; close: () => void }) {
       onOpenChange={(o) => {
         if (!o && !create.isPending) close();
       }}
-      title="Add text, a page or a sitemap"
+      title={t("knowledge.newSource.title")}
       footer={
         <>
           <Button disabled={create.isPending} onClick={close}>
-            Cancel
+            {t("knowledge.cancel")}
           </Button>
           <Button type="submit" form="new-source" variant="primary" disabled={!valid || create.isPending}>
-            Add source
+            {t("knowledge.newSource.add")}
           </Button>
         </>
       }
@@ -373,7 +398,7 @@ function NewSource({ path, close }: { path: string; close: () => void }) {
         }}
       >
         {create.isError && <ProblemBanner error={create.error} />}
-        <Field label="Source type">
+        <Field label={t("knowledge.newSource.type")}>
           {(p) => (
             <Select
               {...p}
@@ -383,16 +408,16 @@ function NewSource({ path, close }: { path: string; close: () => void }) {
                 setContent("");
               }}
             >
-              <option value="text">Text</option>
-              <option value="url">Web page</option>
-              <option value="sitemap">Sitemap</option>
-              <option value="crawl">Crawl</option>
+              <option value="text">{t("knowledge.newSource.text")}</option>
+              <option value="url">{t("knowledge.newSource.url")}</option>
+              <option value="sitemap">{t("knowledge.newSource.sitemap")}</option>
+              <option value="crawl">{t("knowledge.newSource.crawl")}</option>
             </Select>
           )}
         </Field>
         {kind === "text" ? (
           <>
-            <Field label="Title">
+            <Field label={t("knowledge.newSource.titleField")}>
               {(p) => (
                 <Input
                   {...p}
@@ -404,7 +429,7 @@ function NewSource({ path, close }: { path: string; close: () => void }) {
                 />
               )}
             </Field>
-            <Field label="Text">
+            <Field label={t("knowledge.newSource.textField")}>
               {(p) => (
                 <Textarea
                   {...p}
@@ -418,7 +443,7 @@ function NewSource({ path, close }: { path: string; close: () => void }) {
             </Field>
           </>
         ) : (
-          <Field label="Web address">
+          <Field label={t("knowledge.newSource.address")}>
             {(p) => (
               <Input
                 {...p}
@@ -437,6 +462,7 @@ function NewSource({ path, close }: { path: string; close: () => void }) {
 }
 
 function Documents({ path }: { path: string }) {
+  const { t, formatNumber, locale } = useLocale();
   const [id, setId] = useState<string>();
   const documents = useKnowledgePage(`${path}/documents`, (raw) => KnowledgeDocumentSummary.parse(raw), true, true);
   const rows = documents.data?.pages.flatMap((p) => p.data) ?? [];
@@ -447,17 +473,17 @@ function Documents({ path }: { path: string }) {
       ) : documents.isPending ? (
         <Pending />
       ) : !rows.length ? (
-        <EmptyState title="No documents yet" detail="Documents appear here after a source begins indexing." />
+        <EmptyState title={t("knowledge.documents.empty.title")} detail={t("knowledge.documents.empty.detail")} />
       ) : (
-        <Table label="Documents">
+        <Table label={t("knowledge.documents.label")}>
           <THead>
             <tr>
-              <Th>Document</Th>
-              <Th>Status</Th>
-              <Th>Access</Th>
-              <Th>Language</Th>
-              <Th>Tokens</Th>
-              <Th>Parse quality</Th>
+              <Th>{t("knowledge.documents.col.document")}</Th>
+              <Th>{t("knowledge.documents.col.status")}</Th>
+              <Th>{t("knowledge.documents.col.access")}</Th>
+              <Th>{t("knowledge.documents.col.language")}</Th>
+              <Th>{t("knowledge.documents.col.tokens")}</Th>
+              <Th>{t("knowledge.documents.col.quality")}</Th>
             </tr>
           </THead>
           <tbody>
@@ -479,12 +505,12 @@ function Documents({ path }: { path: string }) {
                 <Td>
                   <div className="flex flex-col items-start gap-1">
                     <Badge tone={d.status === "failed" ? "error" : d.status === "ready" ? "success" : undefined}>
-                      {displayStatus(d.status)}
+                      {displayStatus(d.status, t)}
                     </Badge>
                     {d.error ? (
                       <span dir="auto" className="whitespace-normal text-small text-secondary">
-                        {d.error.title}
-                        {fixFor(d.error.code) ? `. ${fixFor(d.error.code)}` : ""}
+                        {localiseProblem({ ...d.error, fix: "" }, locale).title}
+                        {fixFor(d.error.code, locale) ? `. ${fixFor(d.error.code, locale)}` : ""}
                       </span>
                     ) : null}
                   </div>
@@ -493,8 +519,10 @@ function Documents({ path }: { path: string }) {
                   <AccessBadge groups={d.accessGroups} />
                 </Td>
                 <Td>{d.language ?? "—"}</Td>
-                <Td>{d.tokenCount}</Td>
-                <Td>{d.quality === null ? "—" : `${Math.round(d.quality * 100)}%`}</Td>
+                <Td>{formatNumber(d.tokenCount)}</Td>
+                <Td>
+                  {d.quality === null ? "—" : formatNumber(Math.round(d.quality * 100) / 100, { style: "percent" })}
+                </Td>
               </Tr>
             ))}
           </tbody>
@@ -510,18 +538,19 @@ function Documents({ path }: { path: string }) {
   );
 }
 function DocumentDetail({ path, close }: { path: string; close: () => void }) {
+  const { t, formatNumber } = useLocale();
   const document = useQuery({
     queryKey: ["knowledge", path, "document"],
     queryFn: async () => KnowledgeDocumentDetail.parse(await api("GET", path)),
   });
   const chunks = useKnowledgePage(`${path}/chunks`, (raw) => KnowledgeChunk.parse(raw));
   return (
-    <section className="flex flex-col gap-5" aria-label="Document preview">
+    <section className="flex flex-col gap-5" aria-label={t("knowledge.document.preview")}>
       <div className="flex items-center justify-between gap-4">
         <h2 className="text-title" dir="auto">
-          {document.data?.title ?? "Document"}
+          {document.data?.title ?? t("knowledge.document.fallbackTitle")}
         </h2>
-        <Button onClick={close}>Close document</Button>
+        <Button onClick={close}>{t("knowledge.document.close")}</Button>
       </div>
       {document.isError && <ProblemBanner error={document.error} />}
       {chunks.isError && <ProblemBanner error={chunks.error} />}
@@ -531,19 +560,19 @@ function DocumentDetail({ path, close }: { path: string; close: () => void }) {
       ) : (
         <div className="grid grid-cols-2 gap-5">
           <section className="min-w-0">
-            <h3 className="text-title">Parsed document</h3>
+            <h3 className="text-title">{t("knowledge.document.parsed")}</h3>
             <p dir="auto" className="whitespace-pre-wrap break-words">
-              {document.data?.markdown ?? "Parsing is in progress."}
+              {document.data?.markdown ?? t("knowledge.document.parsing")}
             </p>
           </section>
           <section className="min-w-0">
-            <h3 className="text-title">Indexed chunks</h3>
+            <h3 className="text-title">{t("knowledge.document.chunks")}</h3>
             {chunks.data?.pages
               .flatMap((p) => p.data)
               .map((c) => (
                 <article className="border-b border-hairline py-4" key={c.id}>
                   <h4 dir="auto" className="text-small text-secondary">
-                    {c.headingPath.join(" / ") || `Chunk ${c.ordinal + 1}`}
+                    {c.headingPath.join(" / ") || t("knowledge.document.chunk", { n: formatNumber(c.ordinal + 1) })}
                   </h4>
                   {c.context && (
                     <p dir="auto" className="text-small text-secondary">
@@ -563,6 +592,8 @@ function DocumentDetail({ path, close }: { path: string; close: () => void }) {
   );
 }
 function Search({ path }: { path: string }) {
+  const { t, formatNumber } = useLocale();
+  const score = (value: number) => formatNumber(value, { minimumFractionDigits: 3, maximumFractionDigits: 3 });
   const [query, setQuery] = useState("");
   const [why, setWhy] = useState<string>();
   const search = useMutation({
@@ -578,7 +609,7 @@ function Search({ path }: { path: string }) {
   return (
     <>
       <form onSubmit={submit} className="flex flex-col gap-4">
-        <Field label="Search query">
+        <Field label={t("knowledge.search.query")}>
           {(p) => (
             <Input
               {...p}
@@ -592,7 +623,7 @@ function Search({ path }: { path: string }) {
         </Field>
         <div>
           <Button type="submit" variant="primary" disabled={!query.trim() || search.isPending}>
-            Search
+            {t("knowledge.search.submit")}
           </Button>
         </div>
       </form>
@@ -600,24 +631,21 @@ function Search({ path }: { path: string }) {
       {search.isError && <ProblemBanner error={search.error} />}
       {search.isSuccess &&
         (search.data.passages.length === 0 ? (
-          <EmptyState
-            title="No passages found"
-            detail="Try a different query or check whether the sources are ready."
-          />
+          <EmptyState title={t("knowledge.search.empty.title")} detail={t("knowledge.search.empty.detail")} />
         ) : (
-          <Table label="Search results">
+          <Table label={t("knowledge.search.results")}>
             <THead>
               <tr>
-                <Th>Score</Th>
-                <Th>Passage</Th>
-                <Th>Document</Th>
-                <Th>Why</Th>
+                <Th>{t("knowledge.search.col.score")}</Th>
+                <Th>{t("knowledge.search.col.passage")}</Th>
+                <Th>{t("knowledge.search.col.document")}</Th>
+                <Th>{t("knowledge.search.col.why")}</Th>
               </tr>
             </THead>
             <tbody>
               {search.data.passages.map((p) => (
                 <Tr key={p.chunkId}>
-                  <Td>{p.score.toFixed(3)}</Td>
+                  <Td>{score(p.score)}</Td>
                   <Td>
                     <p dir="auto" className="whitespace-normal break-words">
                       {p.text}
@@ -629,7 +657,7 @@ function Search({ path }: { path: string }) {
                     </span>
                   </Td>
                   <Td>
-                    <Button onClick={() => setWhy(p.chunkId)}>Why</Button>
+                    <Button onClick={() => setWhy(p.chunkId)}>{t("knowledge.search.why")}</Button>
                   </Td>
                 </Tr>
               ))}
@@ -637,26 +665,27 @@ function Search({ path }: { path: string }) {
           </Table>
         ))}
       {trace && selected && (
-        <section className="flex flex-col gap-4" aria-label="Retrieval trace">
-          <h2 className="text-title">Retrieval trace</h2>
+        <section className="flex flex-col gap-4" aria-label={t("knowledge.trace.title")}>
+          <h2 className="text-title">{t("knowledge.trace.title")}</h2>
           <p dir="auto">{trace.queryNormalised}</p>
-          <Table label="Search stages">
+          <Table label={t("knowledge.trace.stages")}>
             <THead>
               <tr>
-                <Th>Stage</Th>
-                <Th>Rank</Th>
-                <Th>Score</Th>
+                <Th>{t("knowledge.trace.col.stage")}</Th>
+                <Th>{t("knowledge.trace.col.rank")}</Th>
+                <Th>{t("knowledge.trace.col.score")}</Th>
               </tr>
             </THead>
             <tbody>
-              {(["dense", "lexical", "fused", "reranked"] as const).map((stage) => {
+              {TRACE_STAGES.map(({ stage, labelKey }) => {
                 const list = trace[stage];
                 const index = list.findIndex((x) => x.chunkId === selected.chunkId);
+                const found = list[index];
                 return (
                   <Tr key={stage}>
-                    <Td className="capitalize">{stage}</Td>
-                    <Td>{index === -1 ? "—" : index + 1}</Td>
-                    <Td>{list[index]?.score.toFixed(3) ?? "—"}</Td>
+                    <Td className="capitalize">{t(labelKey)}</Td>
+                    <Td>{index === -1 ? "—" : formatNumber(index + 1)}</Td>
+                    <Td>{found ? score(found.score) : "—"}</Td>
                   </Tr>
                 );
               })}
@@ -679,6 +708,7 @@ function Settings({
   botId: string;
   base: KnowledgeSummary;
 }) {
+  const t = useT();
   const nav = useNavigate();
   const [name, setName] = useState(base.name);
   const [description, setDescription] = useState(base.description);
@@ -710,12 +740,12 @@ function Settings({
         }}
       >
         {save.isError && <ProblemBanner error={save.error} />}
-        <Field label="Name">
+        <Field label={t("knowledge.settings.name")}>
           {(p) => (
             <Input {...p} dir="auto" value={name} onChange={(e) => setName(e.target.value)} required maxLength={80} />
           )}
         </Field>
-        <Field label="Description">
+        <Field label={t("knowledge.settings.description")}>
           {(p) => (
             <Textarea
               {...p}
@@ -726,25 +756,29 @@ function Settings({
             />
           )}
         </Field>
-        <Field label="Embedding model">{(p) => <Input {...p} value={base.embeddingModel} readOnly />}</Field>
-        <Field label="Minimum rerank score">
+        <Field label={t("knowledge.settings.embeddingModel")}>
+          {(p) => <Input {...p} value={base.embeddingModel} readOnly />}
+        </Field>
+        <Field label={t("knowledge.settings.minScore")}>
           {(p) => <Input {...p} type="number" step="any" value={floor} onChange={(e) => setFloor(e.target.value)} />}
         </Field>
-        <Field label="OCR model">{(p) => <Input {...p} value={ocr} onChange={(e) => setOcr(e.target.value)} />}</Field>
-        <Field label="Maximum OCR pages">
+        <Field label={t("knowledge.settings.ocrModel")}>
+          {(p) => <Input {...p} value={ocr} onChange={(e) => setOcr(e.target.value)} />}
+        </Field>
+        <Field label={t("knowledge.settings.maxOcrPages")}>
           {(p) => (
             <Input {...p} type="number" min={1} max={500} value={pages} onChange={(e) => setPages(e.target.value)} />
           )}
         </Field>
         <div>
           <Button type="submit" variant="primary" disabled={save.isPending}>
-            Save settings
+            {t("knowledge.settings.save")}
           </Button>
         </div>
       </form>
       <div>
         <Button variant="danger" onClick={() => setConfirm(true)}>
-          Delete knowledge base
+          {t("knowledge.delete")}
         </Button>
       </div>
       {confirm && (
@@ -753,13 +787,13 @@ function Settings({
           onOpenChange={(o) => {
             if (!o) setConfirm(false);
           }}
-          title="Delete knowledge base"
-          description="This removes its sources, documents and indexed passages."
+          title={t("knowledge.delete.title")}
+          description={t("knowledge.delete.body")}
           footer={
             <>
-              <Button onClick={() => setConfirm(false)}>Cancel</Button>
+              <Button onClick={() => setConfirm(false)}>{t("knowledge.cancel")}</Button>
               <Button variant="danger" disabled={del.isPending} onClick={() => del.mutate(undefined)}>
-                Delete knowledge base
+                {t("knowledge.delete.confirm")}
               </Button>
             </>
           }

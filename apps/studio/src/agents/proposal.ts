@@ -14,8 +14,15 @@ export interface ProposedChange {
   id: string;
   part: ChangePart;
   change: ChangeKind;
+  /**
+   * The part's own name for specialists, tools and knowledge (written by the builder or the model).
+   * Empty for `instructions` and `settings`: the panel names those in the builder's language.
+   */
   title: string;
+  /** The part's description, or the start of the new instructions; empty for `settings`. */
   detail: string;
+  /** For `settings`: which settings changed, in the order the panel lists them. */
+  fields?: SettingKey[];
 }
 
 type Named = { name: string; description: string };
@@ -25,16 +32,18 @@ const LISTS = [
   ["knowledge", "knowledge"],
 ] as const;
 
-const SETTINGS: [keyof AgentSpec, string][] = [
-  ["name", "Name"],
-  ["summary", "Summary"],
-  ["appearance", "Appearance"],
-  ["language", "Language"],
-  ["greeting", "Greeting"],
-  ["model", "Model"],
-  ["limits", "Limits"],
-  ["starters", "Suggested questions"],
-];
+/** The settings a proposal can change, beside the parts and the instructions, in display order. */
+export const SETTINGS = [
+  "name",
+  "summary",
+  "appearance",
+  "language",
+  "greeting",
+  "model",
+  "limits",
+  "starters",
+] as const satisfies readonly (keyof AgentSpec)[];
+export type SettingKey = (typeof SETTINGS)[number];
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -63,12 +72,12 @@ export function proposedChanges(before: AgentSpec, after: AgentSpec): ProposedCh
       id: "instructions",
       part: "instructions",
       change: "changed",
-      title: "Instructions",
+      title: "",
       detail: after.instructions.replace(/\s+/g, " ").slice(0, 140),
     });
-  const fields = SETTINGS.filter(([k]) => !same(before[k], after[k])).map(([, label]) => label);
+  const fields = SETTINGS.filter((k) => !same(before[k], after[k]));
   if (fields.length > 0)
-    out.push({ id: "settings", part: "settings", change: "changed", title: "Settings", detail: fields.join(", ") });
+    out.push({ id: "settings", part: "settings", change: "changed", title: "", detail: "", fields });
   return out;
 }
 
@@ -98,8 +107,8 @@ export function mergeProposal(before: AgentSpec, after: AgentSpec, accepted: Rea
     knowledge: s.knowledge.filter((n) => kbNames.has(n)),
   }));
   const settings = accepted.has("settings")
-    ? Object.fromEntries(SETTINGS.map(([k]) => [k, after[k]]))
-    : Object.fromEntries(SETTINGS.map(([k]) => [k, before[k]]));
+    ? Object.fromEntries(SETTINGS.map((k) => [k, after[k]]))
+    : Object.fromEntries(SETTINGS.map((k) => [k, before[k]]));
   return {
     ...before,
     ...settings,

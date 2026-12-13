@@ -1,20 +1,12 @@
 import type { AgentSpec, AgentSpecInput, ModelSummary } from "@wakeel/contracts/browser";
-import { unavailableReason } from "../routes/settings/models/ModelPicker";
+import type { MessageKey } from "../i18n";
+import { unavailableReasonKey } from "../routes/settings/models/ModelPicker";
 import { type GraphNode, specToGraph } from "./model";
 
 /**
- * Pure helpers for the Build screen of ADR-089: the save line in the top bar, the inspector's
- * Capabilities and Model list, and the canvas's Knowledge and Tools tabs.
+ * Pure helpers for the Build screen of ADR-089: the inspector's Capabilities and Model list, and
+ * the canvas's Knowledge and Tools tabs and card layout.
  */
-
-/** The top bar's save line, from when the last save finished. */
-export function savedAgo(savedAt: number | undefined, now: number): string {
-  if (savedAt === undefined) return "Saved";
-  const minutes = Math.floor(Math.max(0, now - savedAt) / 60_000);
-  if (minutes < 1) return "Saved just now";
-  if (minutes < 60) return `Saved ${minutes} min ago`;
-  return `Saved ${Math.floor(minutes / 60)} h ago`;
-}
 
 export interface Capabilities {
   /** Knowledge searched with the user's message before the first model call (`autoRetrieve`). */
@@ -43,15 +35,15 @@ export function setSearchFirst(spec: AgentSpecInput, on: boolean): AgentSpecInpu
 /**
  * The chat models the inspector lists (ADR-088): only those the plan includes, with the ones the
  * platform cannot serve right now disabled. The chosen model stays listed even if it left the
- * plan, so the select can show it with the reason.
+ * plan, so the select can show it with the reason, a message key the caller translates.
  */
 export function planModels(
   models: readonly ModelSummary[],
   chosen: string,
-): { model: ModelSummary; disabled: string | undefined }[] {
+): { model: ModelSummary; disabled: MessageKey | undefined }[] {
   return models
     .filter((m) => m.kind === "chat" && (m.inPlan || m.id === chosen))
-    .map((model) => ({ model, disabled: unavailableReason(model) }));
+    .map((model) => ({ model, disabled: unavailableReasonKey(model) }));
 }
 
 /** The agent's tools or knowledge, as the canvas's list tabs show them. */

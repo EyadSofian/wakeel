@@ -5,6 +5,7 @@ import type { CanvasFixture } from "./canvas-fixtures";
 import { type EmulatorScenario, SENT } from "./emulator-fixtures";
 import { mockEvalReview } from "./eval-review-fixtures";
 import { type MockState, mockApi } from "./mock-api";
+import { say } from "./say";
 import { type Screen, type ScreenState, selectedScreens, THEMES } from "./screens";
 
 /**
@@ -494,13 +495,13 @@ async function prepare(page: Page, screen: Screen, state: ScreenState): Promise<
   }
   if (screen.id === "connection-test" && (state === "tested" || state === "rtl")) {
     // A test event the receiver refused, and one message with the bot's reply.
-    await page.getByRole("button", { name: "Send test event" }).click();
+    await page.getByRole("button", { name: await say(page, "connections.test.send") }).click();
     await expect(page.getByRole("alert")).toBeVisible();
     await page
-      .getByLabel("Message", { exact: true })
+      .getByLabel(await say(page, "connections.message.field"), { exact: true })
       .fill(state === "rtl" ? "عايز أعرف حالة طلبي 5678" : "Where is my order 5678?");
-    await page.getByRole("button", { name: "Send", exact: true }).click();
-    await expect(page.getByRole("list", { name: "Replies" })).toBeVisible();
+    await page.getByRole("button", { name: await say(page, "connections.message.send"), exact: true }).click();
+    await expect(page.getByRole("list", { name: await say(page, "connections.message.replies") })).toBeVisible();
     await page.mouse.move(0, 0);
   }
   if (state === "focus") {

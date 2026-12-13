@@ -3,14 +3,23 @@
  * without translating it here fails `pnpm check` rather than falling back silently at runtime.
  *
  * Modern Standard Arabic, which both Egyptian and Gulf readers read without friction. Interface
- * copy only: the brand lockup stays bilingual by design.
+ * copy only: the brand lockup stays bilingual by design. Loaded only when the Studio is in Arabic
+ * (`i18n/catalogues.ts`), so English sessions never download it.
  */
 
-import { agentSettingsAr } from "./agent-settings";
-import { conversationsAr } from "./conversations";
+import { agencyAr } from "./ar/agency";
+import { agentSettingsAr } from "./ar/agent-settings";
+import { agentsHomeAr } from "./ar/agents-home";
+import { buildAr } from "./ar/build";
+import { connectionsAr } from "./ar/connections";
+import { conversationsAr } from "./ar/conversations";
+import { inspectorAr } from "./ar/inspector";
+import { knowledgeAr } from "./ar/knowledge";
+import { tablesAr } from "./ar/tables";
+import { versionsAr } from "./ar/versions";
+import { workspaceAr } from "./ar/workspace";
+import { workspaceExtrasAr } from "./ar/workspace-extras";
 import type { MessageKey } from "./en";
-import { versionsAr } from "./versions";
-import { workspaceExtrasAr } from "./workspace-extras";
 
 export const ar: Record<MessageKey, string> = {
   "brand.name": "Wakeelk",
@@ -218,4 +227,12 @@ export const ar: Record<MessageKey, string> = {
   ...conversationsAr,
   ...agentSettingsAr,
   ...workspaceExtrasAr,
+  ...workspaceAr,
+  ...agencyAr,
+  ...connectionsAr,
+  ...tablesAr,
+  ...knowledgeAr,
+  ...buildAr,
+  ...agentsHomeAr,
+  ...inspectorAr,
 };

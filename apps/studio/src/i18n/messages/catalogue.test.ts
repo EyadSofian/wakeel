@@ -10,9 +10,12 @@ import { en } from "./en";
 describe("the Studio's catalogues", () => {
   test("Arabic translates every English key, keeps its placeholders, adds nothing, and nothing shouts", () => {
     // The brand lockup is the one deliberate bilingual exception (ADR-066); the capitals are names
-    // of protocols, not shouted labels.
+    // of protocols and file formats, not shouted labels.
     expect(
-      catalogueIssues(en, ar, { notArabic: ["brand.name", "brand.nameAr"], capitals: ["API", "HTTP", "MCP"] }),
+      catalogueIssues(en, ar, {
+        notArabic: ["brand.name", "brand.nameAr"],
+        capitals: ["API", "HTTP", "MCP", "URL", "CSV", "JSON", "OCR", "PDF", "HTML"],
+      }),
     ).toEqual([]);
   });
 });

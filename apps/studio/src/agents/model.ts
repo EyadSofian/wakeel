@@ -6,6 +6,7 @@ import {
   type ToolSpec,
 } from "@wakeel/contracts/browser";
 import type { Category } from "@wakeel/ui";
+import type { MessageKey } from "../i18n";
 
 /**
  * Pure helpers for the Build screen (ADR-079 §3): what the graph shows for a spec, and the edits
@@ -24,8 +25,8 @@ export interface GraphNode {
   id: string;
   selection: Selection;
   category: Category;
-  /** What kind of thing it is, for the node's small label. */
-  kindLabel: string;
+  /** What kind of thing it is, for the node's small label: screens show `t(kindLabelKey)`. */
+  kindLabelKey: MessageKey;
   title: string;
   detail: string;
   /** Needs a person's approval before it runs. */
@@ -51,12 +52,13 @@ export const TOOL_CATEGORY: Record<ToolKind, Category> = {
   handoff: "human",
 };
 
-export const TOOL_LABEL: Record<ToolKind, string> = {
-  http: "HTTP tool",
-  table: "Table",
-  code: "Code tool",
-  mcp: "MCP server",
-  handoff: "Hand over",
+/** What each kind of tool is called, as catalogue keys. */
+export const TOOL_LABEL_KEY: Record<ToolKind, MessageKey> = {
+  http: "build.kind.http",
+  table: "build.kind.table",
+  code: "build.kind.code",
+  mcp: "build.kind.mcp",
+  handoff: "build.kind.handoff",
 };
 
 /** Card width plus the gap between columns, the drop from the agent, and one card's height with its gap. */
@@ -89,7 +91,7 @@ export function specToGraph(spec: AgentSpec): {
     id: "agent",
     selection: { kind: "agent" },
     category: "ai",
-    kindLabel: "Main agent",
+    kindLabelKey: "build.kind.mainAgent",
     title: spec.name,
     detail: short(spec.summary || spec.instructions),
     approval: false,
@@ -104,7 +106,7 @@ export function specToGraph(spec: AgentSpec): {
       id: `subagent:${s.name}`,
       selection: { kind: "subagent", name: s.name } as Selection,
       category: "logic" as Category,
-      kindLabel: "Specialist",
+      kindLabelKey: "build.kind.specialist" as MessageKey,
       title: s.name,
       detail: short(s.description),
       approval: false,
@@ -114,7 +116,7 @@ export function specToGraph(spec: AgentSpec): {
       id: `tool:${t.name}`,
       selection: { kind: "tool", name: t.name } as Selection,
       category: TOOL_CATEGORY[t.kind],
-      kindLabel: TOOL_LABEL[t.kind],
+      kindLabelKey: TOOL_LABEL_KEY[t.kind],
       title: t.name,
       detail: short(t.description),
       approval: t.approval === "always",
@@ -124,7 +126,7 @@ export function specToGraph(spec: AgentSpec): {
       id: `knowledge:${k.name}`,
       selection: { kind: "knowledge", name: k.name } as Selection,
       category: "trigger" as Category,
-      kindLabel: k.autoRetrieve ? "Knowledge · searched first" : "Knowledge",
+      kindLabelKey: (k.autoRetrieve ? "build.kind.knowledgeFirst" : "build.kind.knowledge") as MessageKey,
       title: k.name,
       detail: short(k.description),
       approval: false,

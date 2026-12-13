@@ -2,6 +2,7 @@ import type { AgentRunEvent } from "@wakeel/contracts/browser";
 import { CATEGORY_CLASSES, type Category } from "@wakeel/ui";
 import { ChevronRight } from "lucide-react";
 import { useMemo, useState } from "react";
+import { useLocale } from "../i18n";
 import { fmtMs, type RowKind, type TimelineRow, timeline } from "./run-timeline";
 
 /**
@@ -18,16 +19,9 @@ const CATEGORY: Record<RowKind, Category> = {
   message: "flow",
 };
 
-const STATUS_LABEL = {
-  running: "Running",
-  completed: "Completed",
-  waiting_approval: "Waiting for approval",
-  stopped: "Stopped",
-  failed: "Failed",
-} as const;
-
 export function RunSummary({ events }: { events: readonly AgentRunEvent[] }) {
-  const { summary } = useMemo(() => timeline(events), [events]);
+  const { t, locale, formatNumber } = useLocale();
+  const { summary } = useMemo(() => timeline(events, t, locale), [events, t, locale]);
   const tone =
     summary.status === "failed" || summary.status === "stopped"
       ? "text-error"
@@ -36,35 +30,30 @@ export function RunSummary({ events }: { events: readonly AgentRunEvent[] }) {
         : "text-success";
   return (
     <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-small text-secondary">
-      <span className={`font-medium ${tone}`}>{STATUS_LABEL[summary.status]}</span>
-      {/* Figures with English units stay in reading order in the Arabic interface ("3.9 s", not "s 3.9"). */}
-      <bdi dir="ltr" className="tabular-nums">
-        {fmtMs(summary.ms)}
-      </bdi>
-      <bdi dir="ltr" className="tabular-nums">
-        {summary.modelCalls} model call{summary.modelCalls === 1 ? "" : "s"} · {summary.toolCalls} tool call
-        {summary.toolCalls === 1 ? "" : "s"}
+      <span className={`font-medium ${tone}`}>{t(`build.runStatus.${summary.status}`)}</span>
+      {/* Each figure is isolated and takes the direction of its own words, so units stay beside their numbers in either language. */}
+      <bdi className="tabular-nums">{fmtMs(summary.ms, t, locale)}</bdi>
+      <bdi className="tabular-nums">
+        {t("build.summary.modelCalls", { count: summary.modelCalls })} ·{" "}
+        {t("build.run.toolCalls", { count: summary.toolCalls })}
       </bdi>
       {summary.tokens ? (
-        <bdi dir="ltr" className="tabular-nums">
-          {(summary.tokens.input + summary.tokens.cachedInput).toLocaleString("en")} tokens in ·{" "}
-          {summary.tokens.output.toLocaleString("en")} out
+        <bdi className="tabular-nums">
+          {t("build.summary.tokens", {
+            in: formatNumber(summary.tokens.input + summary.tokens.cachedInput),
+            out: formatNumber(summary.tokens.output),
+          })}
         </bdi>
       ) : null}
     </div>
   );
 }
 
-export function Timeline({
-  events,
-  empty = "Nothing has run yet.",
-}: {
-  events: readonly AgentRunEvent[];
-  empty?: string;
-}) {
-  const { rows, summary } = useMemo(() => timeline(events), [events]);
+export function Timeline({ events, empty }: { events: readonly AgentRunEvent[]; empty?: string }) {
+  const { t, locale } = useLocale();
+  const { rows, summary } = useMemo(() => timeline(events, t, locale), [events, t, locale]);
   const total = Math.max(1, summary.ms ?? Math.max(...rows.map((r) => r.startMs + (r.ms ?? 0)), 1));
-  if (rows.length === 0) return <p className="text-body text-tertiary">{empty}</p>;
+  if (rows.length === 0) return <p className="text-body text-tertiary">{empty ?? t("build.timeline.empty")}</p>;
   return (
     <div className="flex flex-col gap-3">
       {summary.error ? (
@@ -88,6 +77,7 @@ export function Timeline({
 }
 
 function Row({ row, total }: { row: TimelineRow; total: number }) {
+  const { t, locale } = useLocale();
   const [open, setOpen] = useState(row.status === "error");
   const c = CATEGORY_CLASSES[CATEGORY[row.kind]];
   const left = `${Math.min(98, (row.startMs / total) * 100)}%`;
@@ -134,7 +124,11 @@ function Row({ row, total }: { row: TimelineRow; total: number }) {
         <span
           className={`col-span-2 text-end text-small tabular-nums ${row.status === "error" ? "text-error" : "text-secondary"}`}
         >
-          {row.status === "error" && row.ms === undefined ? "Failed" : <bdi dir="ltr">{fmtMs(row.ms)}</bdi>}
+          {row.status === "error" && row.ms === undefined ? (
+            t("build.runStatus.failed")
+          ) : (
+            <bdi>{fmtMs(row.ms, t, locale)}</bdi>
+          )}
         </span>
       </button>
       {open ? (
@@ -150,8 +144,8 @@ function Row({ row, total }: { row: TimelineRow; total: number }) {
               ) : null}
             </p>
           ) : null}
-          {row.input ? <Payload label="In" text={row.input} /> : null}
-          {row.output ? <Payload label="Out" text={row.output} /> : null}
+          {row.input ? <Payload label={t("build.timeline.in")} text={row.input} /> : null}
+          {row.output ? <Payload label={t("build.timeline.out")} text={row.output} /> : null}
         </div>
       ) : null}
     </li>

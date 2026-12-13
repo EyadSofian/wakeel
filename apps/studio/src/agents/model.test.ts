@@ -39,11 +39,17 @@ const base = AgentSpec.parse({
 describe("specToGraph", () => {
   test("draws the agent on top and a column each for specialists, tools and knowledge under it", () => {
     const { nodes, edges, add } = specToGraph(base);
-    expect(nodes.map((n) => [n.id, n.category, n.kindLabel])).toEqual([
-      ["agent", "ai", "Main agent"],
-      ["subagent:advisor", "logic", "Specialist"],
-      ["tool:talk_to_human", "human", "Hand over"],
-      ["knowledge:courses", "trigger", "Knowledge · searched first"],
+    expect(nodes.map((n) => [n.id, n.category])).toEqual([
+      ["agent", "ai"],
+      ["subagent:advisor", "logic"],
+      ["tool:talk_to_human", "human"],
+      ["knowledge:courses", "trigger"],
+    ]);
+    expect(nodes.map((n) => n.kindLabelKey)).toEqual([
+      "build.kind.mainAgent",
+      "build.kind.specialist",
+      "build.kind.handoff",
+      "build.kind.knowledgeFirst",
     ]);
     expect(nodes.find((n) => n.id === "tool:talk_to_human")?.approval).toBe(true);
     expect(nodes.find((n) => n.id === "subagent:advisor")?.uses).toEqual(["courses"]);

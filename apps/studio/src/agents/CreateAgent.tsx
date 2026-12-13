@@ -2,19 +2,21 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { DEFAULT_AGENT_MODEL } from "@wakeel/contracts/browser";
 import { Banner, Button, DashboardHeader, DashboardPage, TypeTile } from "@wakeel/ui";
+import { ApiError } from "@wakeel/web/api";
 import { ArrowRight, CircleAlert, Files, Globe, MessageSquareText, Sparkle } from "lucide-react";
 import { type FormEvent, useRef, useState } from "react";
 import { useModels } from "../api/models";
 import { useWorkspace } from "../api/queries";
+import { type MessageKey, useLocale } from "../i18n";
 import { AppShell } from "../shell/AppShell";
 import { agentKeys } from "./api";
 import {
   CreateFailed,
   type CreateProgress,
   createAgentFrom,
-  DEFAULT_PURPOSE,
   hasUnavailableModels,
   type KnowledgeProgress,
+  NoEmbeddingModel,
   normaliseWebsite,
   unavailableModels,
 } from "./create";
@@ -28,20 +30,22 @@ import { stepsFor, VibeBuild } from "./VibeBuild";
  * the test chat when it is written. Nothing here needs to know what an agent is.
  */
 
-/** One-tap purposes; each adds its sentence to "What should it do?". */
+/**
+ * One-tap purposes; each adds its sentence to "What should it do?", in the builder's language, since
+ * the sentence becomes their own description of the agent.
+ */
 const PURPOSES = [
-  { label: "Answer customer questions", text: "Answer customers' questions about our products and services." },
-  {
-    label: "Capture leads",
-    text: "Find out what the customer needs and collect their name and phone number for our sales team.",
-  },
-  { label: "Book appointments", text: "Help customers book an appointment or a call." },
-  { label: "Support existing customers", text: "Help existing customers with their orders, accounts and problems." },
-  { label: "Speak Egyptian Arabic", text: "Reply in Egyptian Arabic unless the customer writes in another language." },
-] as const;
+  { label: "agentsHome.create.chip.answer", text: "agentsHome.create.chip.answerText" },
+  { label: "agentsHome.create.chip.leads", text: "agentsHome.create.chip.leadsText" },
+  { label: "agentsHome.create.chip.book", text: "agentsHome.create.chip.bookText" },
+  { label: "agentsHome.create.chip.support", text: "agentsHome.create.chip.supportText" },
+  { label: "agentsHome.create.chip.egyptian", text: "agentsHome.create.chip.egyptianText" },
+] as const satisfies readonly { label: MessageKey; text: MessageKey }[];
 
 export function CreateAgent({ workspaceId, initialDescription }: { workspaceId: string; initialDescription?: string }) {
   const navigate = useNavigate();
+  const locale = useLocale();
+  const { t } = locale;
   const qc = useQueryClient();
   const models = useModels(workspaceId);
   const workspace = useWorkspace(workspaceId);
@@ -83,6 +87,7 @@ export function CreateAgent({ workspaceId, initialDescription }: { workspaceId: 
         ...(site ? { website: site } : {}),
         files,
         models: models.data ?? [],
+        knowledgeName: t("agentsHome.create.knowledgeName"),
         proceed: () => proceed.current,
         onProgress: (p) => {
           setProgress(p);
@@ -97,7 +102,16 @@ export function CreateAgent({ workspaceId, initialDescription }: { workspaceId: 
     }
   };
 
-  const steps = stepsFor(site !== undefined, files.length, progress ?? { step: "agent" }, knowledge);
+  const steps = stepsFor(site !== undefined, files.length, progress ?? { step: "agent" }, knowledge, locale);
+  // A problem the api wrote is already in the builder's language; one written here is translated.
+  const failureTitle =
+    failure === undefined
+      ? ""
+      : failure.cause instanceof NoEmbeddingModel
+        ? t("agentsHome.create.noEmbedding")
+        : failure.cause instanceof ApiError
+          ? failure.message
+          : t("agentsHome.create.failed");
 
   return (
     <AppShell bar={false} workspaceId={workspaceId} active="Agents">
@@ -120,30 +134,31 @@ export function CreateAgent({ workspaceId, initialDescription }: { workspaceId: 
           className="wk-halo-backdrop mx-auto flex w-full max-w-chat-column flex-col gap-8 px-9 pb-11 pt-9"
         >
           <DashboardHeader
+            crumbsLabel={t("build.breadcrumb.label")}
             crumbs={[
               <Link key="agents" to="/w/$workspaceId" params={{ workspaceId }}>
-                Agents
+                {t("agentsHome.create.crumbAgents")}
               </Link>,
               <span key="new" className="inline-flex items-center gap-2">
                 <Sparkle className="size-icon text-accent-text" aria-hidden="true" />
-                Vibe your AI agent
+                {t("agentsHome.create.crumbVibe")}
               </span>,
             ]}
-            title="Build an agent that knows your business"
-            description="Add your website and your documents. It reads every page, learns your company and gives you an agent to talk to in minutes."
+            title={t("agentsHome.create.title")}
+            description={t("agentsHome.create.description")}
           />
 
           {modelsDown ? (
-            <Banner tone="warning" title="Models are not available right now">
+            <Banner tone="warning" title={t("agentsHome.create.modelsDown.title")}>
               <span className="flex flex-col gap-3">
                 <span>
-                  {unavailable.chat ? `${unavailable.chat} cannot answer at the moment. ` : ""}
-                  {unavailable.embedding ? "Reading websites and files is paused for the moment. " : ""}
-                  What you entered here stays. Try again in a few minutes, or contact support if this continues.
+                  {unavailable.chat ? t("agentsHome.create.modelsDown.chat", { model: unavailable.chat }) : ""}
+                  {unavailable.embedding ? t("agentsHome.create.modelsDown.embedding") : ""}
+                  {t("agentsHome.create.modelsDown.detail")}
                 </span>
                 <span>
                   <Button type="button" size="compact" onClick={() => void models.refetch()}>
-                    Try again
+                    {t("agentsHome.create.tryAgain")}
                   </Button>
                 </span>
               </span>
@@ -155,7 +170,8 @@ export function CreateAgent({ workspaceId, initialDescription }: { workspaceId: 
               <span className="wk-vibe-field__head">
                 <TypeTile icon={<Globe />} tone="accent" size="sm" />
                 <span className="text-body font-semibold text-primary">
-                  Your website <span className="font-normal text-tertiary">Optional</span>
+                  {t("agentsHome.create.website")}{" "}
+                  <span className="font-normal text-tertiary">{t("agentsHome.create.optional")}</span>
                 </span>
               </span>
               <span className={`wk-search wk-glow-focus ${siteInvalid ? "border-error" : ""}`}>
@@ -165,14 +181,12 @@ export function CreateAgent({ workspaceId, initialDescription }: { workspaceId: 
                   onChange={(e) => setWebsite(e.target.value)}
                   inputMode="url"
                   autoComplete="url"
-                  placeholder="yourcompany.com"
+                  placeholder={t("agentsHome.create.websitePlaceholder")}
                   className="min-w-0 flex-1 bg-transparent text-content text-primary outline-none placeholder:text-tertiary"
                 />
               </span>
               <span className={`text-small ${siteInvalid ? "text-error" : "text-tertiary"}`}>
-                {siteInvalid
-                  ? "Enter a website address, like engosoft.com."
-                  : "Every page on your site is read and kept up to date. Pages your robots.txt blocks are skipped."}
+                {t(siteInvalid ? "agentsHome.create.websiteInvalid" : "agentsHome.create.websiteHint")}
               </span>
             </label>
 
@@ -180,7 +194,8 @@ export function CreateAgent({ workspaceId, initialDescription }: { workspaceId: 
               <span className="wk-vibe-field__head">
                 <TypeTile icon={<Files />} tone="ink" size="sm" />
                 <span className="text-body font-semibold text-primary">
-                  Your documents <span className="font-normal text-tertiary">Optional</span>
+                  {t("agentsHome.create.documents")}{" "}
+                  <span className="font-normal text-tertiary">{t("agentsHome.create.optional")}</span>
                 </span>
               </span>
               <KnowledgeDrop
@@ -194,7 +209,8 @@ export function CreateAgent({ workspaceId, initialDescription }: { workspaceId: 
               <span className="wk-vibe-field__head">
                 <TypeTile icon={<MessageSquareText />} tone="neutral" size="sm" />
                 <span className="text-body font-semibold text-primary">
-                  What should it do? <span className="font-normal text-tertiary">Optional</span>
+                  {t("agentsHome.create.purpose")}{" "}
+                  <span className="font-normal text-tertiary">{t("agentsHome.create.optional")}</span>
                 </span>
               </span>
               <textarea
@@ -203,7 +219,7 @@ export function CreateAgent({ workspaceId, initialDescription }: { workspaceId: 
                 rows={3}
                 dir="auto"
                 maxLength={8000}
-                placeholder={DEFAULT_PURPOSE}
+                placeholder={t("agentsHome.create.purposePlaceholder")}
                 className="wk-vibe-textarea"
               />
             </label>
@@ -212,25 +228,27 @@ export function CreateAgent({ workspaceId, initialDescription }: { workspaceId: 
                 <button
                   key={p.label}
                   type="button"
-                  aria-pressed={description.includes(p.text)}
-                  onClick={() => addPurpose(p.text)}
+                  aria-pressed={description.includes(t(p.text))}
+                  onClick={() => addPurpose(t(p.text))}
                   className="wk-vibe-chip"
                 >
-                  {p.label}
+                  {t(p.label)}
                 </button>
               ))}
             </div>
           </div>
 
           {failure ? (
-            <Banner tone="error" title={failure.message}>
+            <Banner tone="error" title={failureTitle}>
               <span className="flex flex-col gap-3">
                 <span>
-                  {failure.step === "draft"
-                    ? "The agent and its knowledge were created; writing it did not finish. Open it and use Ask AI, or try again."
-                    : failure.step === "agent"
-                      ? "Nothing was created. Check your connection and try again."
-                      : "The agent was created, but reading its sources did not finish. Open it and add them in Knowledge."}
+                  {t(
+                    failure.step === "draft"
+                      ? "agentsHome.create.failed.draft"
+                      : failure.step === "agent"
+                        ? "agentsHome.create.failed.agent"
+                        : "agentsHome.create.failed.sources",
+                  )}
                 </span>
                 {failure.botId ? (
                   <span>
@@ -244,7 +262,7 @@ export function CreateAgent({ workspaceId, initialDescription }: { workspaceId: 
                         })
                       }
                     >
-                      Open the agent
+                      {t("agentsHome.create.openAgent")}
                     </Button>
                   </span>
                 ) : null}
@@ -257,7 +275,7 @@ export function CreateAgent({ workspaceId, initialDescription }: { workspaceId: 
               {hasSources || description.trim().length >= 20 ? null : (
                 <>
                   <CircleAlert className="size-icon" aria-hidden="true" />
-                  Add any of the three: a website, documents, or a sentence about what it should do.
+                  {t("agentsHome.create.needOne")}
                 </>
               )}
             </span>
@@ -268,7 +286,7 @@ export function CreateAgent({ workspaceId, initialDescription }: { workspaceId: 
               disabled={!valid || blocked}
               className={valid && !blocked ? "wk-glow" : ""}
             >
-              Build my agent
+              {t("agentsHome.create.submit")}
               <ArrowRight className="size-icon-lg" />
             </Button>
           </div>

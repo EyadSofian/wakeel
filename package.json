@@ -9,7 +9,7 @@
   "scripts": {
     "prepare": "git config core.hooksPath .githooks || true",
     "check": "pnpm lint && pnpm licences && turbo run typecheck test && pnpm bundle:budget",
-    "lint": "biome check . && node tools/lint-rules/tokens-only.ts && node tools/lint-rules/no-dynamic-code.ts",
+    "lint": "biome check . && node tools/lint-rules/tokens-only.ts && node tools/lint-rules/no-dynamic-code.ts && node tools/lint-rules/studio-i18n.ts",
     "format": "biome check --write .",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",

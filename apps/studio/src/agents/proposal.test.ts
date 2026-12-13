@@ -49,7 +49,7 @@ describe("proposedChanges", () => {
       ["instructions", "changed"],
       ["settings", "changed"],
     ]);
-    expect(changes.find((c) => c.id === "settings")?.detail).toBe("Greeting");
+    expect(changes.find((c) => c.id === "settings")?.fields).toEqual(["greeting"]);
   });
 
   test("nothing changed: no items", () => {

@@ -1,6 +1,14 @@
+import { agencyEn } from "./agency";
 import { agentSettingsEn } from "./agent-settings";
+import { agentsHomeEn } from "./agents-home";
+import { buildEn } from "./build";
+import { connectionsEn } from "./connections";
 import { conversationsEn } from "./conversations";
+import { inspectorEn } from "./inspector";
+import { knowledgeEn } from "./knowledge";
+import { tablesEn } from "./tables";
 import { versionsEn } from "./versions";
+import { workspaceEn } from "./workspace";
 import { workspaceExtrasEn } from "./workspace-extras";
 
 /**
@@ -232,6 +240,14 @@ export const en = {
   ...conversationsEn,
   ...agentSettingsEn,
   ...workspaceExtrasEn,
+  ...workspaceEn,
+  ...agencyEn,
+  ...connectionsEn,
+  ...tablesEn,
+  ...knowledgeEn,
+  ...buildEn,
+  ...agentsHomeEn,
+  ...inspectorEn,
 } as const;
 
 /** Every key the application may ask for. */

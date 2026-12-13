@@ -168,7 +168,7 @@ export function initials(name: string): string {
 /** The square with a workspace's or a person's initials, in the column or on a page. */
 export function Monogram({ name, shape = "square" }: { name: string; shape?: "square" | "round" }) {
   return (
-    <span className={`wk-monogram ${shape === "round" ? "wk-monogram--round" : ""}`} aria-hidden="true">
+    <span className={`wk-monogram ${shape === "round" ? "wk-monogram--round" : ""}`} dir="auto" aria-hidden="true">
       {name.trim() ? initials(name) : null}
     </span>
   );

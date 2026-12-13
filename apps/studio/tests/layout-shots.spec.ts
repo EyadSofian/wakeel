@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { BOT, mockAgents, SHOT_TIME, SHOTS_DIR, SPEC, WS } from "./agents-fixtures";
+import { say } from "./say";
 import { THEMES } from "./screens";
 
 /**
@@ -118,7 +119,7 @@ test.describe("resizing the panes", () => {
   test("the inspector follows the pointer, keeps its size, and returns on a double-click", async ({ page }) => {
     await open(page, `/w/${WS}/b/${BOT}`);
     const inspector = page.getByRole("complementary", { name: "Inspector" });
-    const handle = page.getByRole("separator", { name: "Resize the inspector" });
+    const handle = page.getByRole("separator", { name: await say(page, "inspector.resize") });
     expect(await width(inspector)).toBe(320);
     await drag(page, handle, -100, 0);
     expect(await width(inspector)).toBe(420);
@@ -137,7 +138,7 @@ test.describe("resizing the panes", () => {
 
   test("the keyboard moves a focused handle", async ({ page }) => {
     await open(page, `/w/${WS}/b/${BOT}`);
-    const handle = page.getByRole("separator", { name: "Resize the inspector" });
+    const handle = page.getByRole("separator", { name: await say(page, "inspector.resize") });
     await handle.focus();
     await page.keyboard.press("ArrowLeft");
     await expect(handle).toHaveAttribute("aria-valuenow", "336");
@@ -202,7 +203,7 @@ test.describe("resizing the panes", () => {
     expect(await width(run)).toBe(520);
     await drag(page, page.getByRole("separator", { name: "Resize the live run" }), -80, 0, 0.8);
     expect(await width(run)).toBe(600);
-    await drag(page, page.getByRole("separator", { name: "Resize the graph" }), 0, -120);
+    await drag(page, page.getByRole("separator", { name: await say(page, "build.test.resizeGraph") }), 0, -120);
     expect(await height(graph)).toBe(300);
   });
 
@@ -256,13 +257,13 @@ for (const theme of THEMES)
     test(`layout build-resized-${dir}-${theme}`, async ({ page }) => {
       await open(page, `/w/${WS}/b/${BOT}`, { theme, rtl, seed: RESIZED });
       // The handle under the pointer shows the accent line.
-      await page.getByRole("separator", { name: "Resize the inspector" }).hover();
+      await page.getByRole("separator", { name: await say(page, "inspector.resize") }).hover();
       await shoot(page, `build-resized-${dir}-${theme}`);
     });
 
     test(`layout test-resized-${dir}-${theme}`, async ({ page }) => {
       await open(page, `/w/${WS}/b/${BOT}/test`, { theme, rtl, seed: RESIZED });
-      await page.getByRole("separator", { name: "Resize the graph" }).focus();
+      await page.getByRole("separator", { name: await say(page, "build.test.resizeGraph") }).focus();
       await shoot(page, `test-resized-${dir}-${theme}`);
     });
   }

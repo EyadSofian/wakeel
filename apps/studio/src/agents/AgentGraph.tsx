@@ -13,6 +13,7 @@ import {
 } from "@xyflow/react";
 import { Ellipsis, type LucideIcon, Pencil, Play, ShieldCheck, Trash2 } from "lucide-react";
 import { type CSSProperties, memo, type ReactNode, useMemo, useRef } from "react";
+import { useT } from "../i18n";
 import { Menu, MenuItem } from "../shell/Menu";
 import { partIcon } from "./agent-icons";
 import { TONES } from "./appearance";
@@ -51,6 +52,7 @@ const BUILD_MAX_ITEMS = stagger.build.maxItems;
 
 const AgentNode = memo(function AgentNode({ data }: NodeProps<AgentRFNode>) {
   const { node, icon: Glyph, tile, selected, active, used, order, onSelect, onRemove, onRun } = data;
+  const t = useT();
   const c = CATEGORY_CLASSES[node.category];
   const main = node.selection.kind === "agent";
   const actions = Boolean(onSelect || onRemove || onRun);
@@ -81,9 +83,9 @@ const AgentNode = memo(function AgentNode({ data }: NodeProps<AgentRFNode>) {
         </span>
         <span className="flex items-center gap-2 truncate text-small text-secondary">
           {node.approval ? (
-            <ShieldCheck className="size-icon-sm shrink-0 text-cat-human" aria-label="Asks a person before it runs" />
+            <ShieldCheck className="size-icon-sm shrink-0 text-cat-human" aria-label={t("inspector.graph.approval")} />
           ) : null}
-          <span className="truncate">{node.kindLabel}</span>
+          <span className="truncate">{t(node.kindLabelKey)}</span>
         </span>
       </span>
       {actions ? (
@@ -95,12 +97,12 @@ const AgentNode = memo(function AgentNode({ data }: NodeProps<AgentRFNode>) {
           onClick={(e) => e.stopPropagation()}
         >
           {main && onRun ? (
-            <button type="button" className="wk-node-action" onClick={onRun} aria-label="Test the agent">
+            <button type="button" className="wk-node-action" onClick={onRun} aria-label={t("inspector.graph.test")}>
               <Play className="size-icon-sm" aria-hidden="true" />
             </button>
           ) : null}
           <Menu
-            label={`Actions for ${node.title}`}
+            label={t("inspector.actionsFor", { name: node.title })}
             align="end"
             triggerClassName="wk-node-action"
             trigger={<Ellipsis className="size-icon" aria-hidden="true" />}
@@ -114,7 +116,7 @@ const AgentNode = memo(function AgentNode({ data }: NodeProps<AgentRFNode>) {
                     onSelect?.(node.selection);
                   }}
                 >
-                  Edit settings
+                  {t("inspector.graph.edit")}
                 </MenuItem>
                 {!main && onRemove ? (
                   <MenuItem
@@ -125,7 +127,7 @@ const AgentNode = memo(function AgentNode({ data }: NodeProps<AgentRFNode>) {
                       onRemove(node.selection);
                     }}
                   >
-                    Remove
+                    {t("inspector.remove")}
                   </MenuItem>
                 ) : null}
               </>
@@ -154,7 +156,7 @@ export function AgentGraph({
   onRun,
   active = new Set<string>(),
   used = new Set<string>(),
-  label = "Agent graph",
+  label,
   minFitZoom = 0.3,
   cascade = false,
   minimap = false,
@@ -187,6 +189,7 @@ export function AgentGraph({
   /** Overlays drawn inside the canvas, such as Build's tool strip. */
   children?: ReactNode;
 }) {
+  const t = useT();
   const graph = useMemo(() => specToGraph(spec), [spec]);
   const selectedId = selection ? selectionId(selection) : undefined;
   /*
@@ -259,7 +262,7 @@ export function AgentGraph({
     [graph, lit, targetHandle],
   );
   return (
-    <figure className="wk-canvas wk-grid m-0 h-full w-full" aria-label={label}>
+    <figure className="wk-canvas wk-grid m-0 h-full w-full" aria-label={label ?? t("inspector.graph.label")}>
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -287,7 +290,7 @@ export function AgentGraph({
             position="top-right"
             pannable
             zoomable
-            ariaLabel="Overview of the agent"
+            ariaLabel={t("inspector.graph.overview")}
             nodeBorderRadius={6}
             nodeColor="var(--accent-subtle)"
             nodeStrokeColor="var(--accent-border)"

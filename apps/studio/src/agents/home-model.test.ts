@@ -1,6 +1,9 @@
 import type { AuditEntryResponse } from "@wakeel/contracts/browser";
 import { FALLBACK_PUBLIC_PLANS } from "@wakeel/contracts/browser";
 import { describe, expect, test } from "vitest";
+import { formatPlurals, interpolate, type LocaleContextValue, type MessageKey } from "../i18n";
+import { ar } from "../i18n/messages/ar";
+import { en } from "../i18n/messages/en";
 import {
   changeLabel,
   confirmsName,
@@ -15,6 +18,14 @@ import {
   workspaceTotals,
 } from "./home-model";
 
+/** The provider's `t`, without React: the catalogue, its plural blocks and its placeholders. */
+const translator =
+  (catalogue: Readonly<Record<MessageKey, string>>, locale: string): LocaleContextValue["t"] =>
+  (key, params) =>
+    interpolate(formatPlurals(catalogue[key], params, locale), params);
+const t = translator(en, "en");
+const tAr = translator(ar, "ar");
+
 describe("weekStat", () => {
   test("totals this week and compares with the week before", () => {
     const values = [1, 1, 1, 1, 1, 1, 4, 2, 2, 2, 2, 0, 0, 0];
@@ -22,17 +33,27 @@ describe("weekStat", () => {
     expect(s.total).toBe(8);
     expect(s.change).toBe(-20);
     expect(s.series).toEqual([2, 2, 2, 2, 0, 0, 0]);
-    expect(changeLabel(s)).toBe("-20% from last week");
+    expect(changeLabel(s, t, "en")).toBe("-20% from last week");
   });
 
   test("nothing to compare: new this week, or no traffic yet", () => {
-    expect(changeLabel(weekStat([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0]))).toBe("New this week");
-    expect(changeLabel(weekStat(undefined))).toBe("No live traffic yet");
+    expect(changeLabel(weekStat([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0]), t, "en")).toBe("New this week");
+    expect(changeLabel(weekStat(undefined), t, "en")).toBe("No live traffic yet");
     expect(weekStat(undefined).series).toHaveLength(7);
   });
 
   test("a rise is signed", () => {
-    expect(changeLabel(weekStat([0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 3]))).toBe("+50% from last week");
+    expect(changeLabel(weekStat([0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 3]), t, "en")).toBe("+50% from last week");
+  });
+
+  test("Arabic: the percent in the locale's format", () => {
+    const label = changeLabel(weekStat([0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 3]), tAr, "ar");
+    // Intl wraps the sign and the percent in direction marks, so the number keeps its order in RTL.
+    expect(label).toBe(
+      `${new Intl.NumberFormat("ar", { style: "percent", signDisplay: "exceptZero" }).format(0.5)} عن الأسبوع الماضي`,
+    );
+    expect(label).toContain("50");
+    expect(changeLabel(weekStat(undefined), tAr, "ar")).toBe("لا حركة مباشرة بعد");
   });
 });
 
@@ -58,19 +79,26 @@ test("describeActivity names the agent, in words", () => {
     ip: null,
   });
   const names = { agent: (id: string) => (id === "bot_1" ? "مساعد الكورسات" : undefined) };
-  expect(describeActivity(entry("bot.published", { number: 3 }), names)).toBe("published مساعد الكورسات (version 3)");
-  expect(describeActivity(entry("bot.created"), names)).toBe("created مساعد الكورسات");
-  expect(describeActivity(entry("bot.rolled_back", { number: 2 }), names)).toBe(
+  expect(describeActivity(entry("bot.published", { number: 3 }), names, t)).toBe(
+    "published مساعد الكورسات (version 3)",
+  );
+  expect(describeActivity(entry("bot.created"), names, t)).toBe("created مساعد الكورسات");
+  expect(describeActivity(entry("bot.rolled_back", { number: 2 }), names, t)).toBe(
     "rolled back مساعد الكورسات to version 2",
   );
-  expect(describeActivity(entry("bot.restored", { number: 1 }), names)).toBe(
+  expect(describeActivity(entry("bot.restored", { number: 1 }), names, t)).toBe(
     "restored version 1 of مساعد الكورسات into its draft",
   );
   // ADR-099 §2: the key and the environment, never the value.
-  expect(describeActivity(entry("config_var.set", { key: "CRM_TOKEN", env: "production" }), names)).toBe(
+  expect(describeActivity(entry("config_var.set", { key: "CRM_TOKEN", env: "production" }), names, t)).toBe(
     "set CRM_TOKEN for live on مساعد الكورسات",
   );
-  expect(describeActivity(entry("member.left"), names)).toBe("member left");
+  expect(describeActivity(entry("member.left"), names, t)).toBe("member left");
+  // Arabic: the locale's words around the agent's own name, which is never translated.
+  expect(describeActivity(entry("bot.published", { number: 3 }), names, tAr)).toBe("نشر مساعد الكورسات (الإصدار 3)");
+  expect(describeActivity(entry("config_var.set", { key: "CRM_TOKEN", env: "production" }), names, tAr)).toBe(
+    "عيّن CRM_TOKEN في البيئة المباشرة على مساعد الكورسات",
+  );
 });
 
 describe("archive (ADR-090)", () => {
@@ -83,7 +111,16 @@ describe("archive (ADR-090)", () => {
     [at(0, 23), "Deleted within a day"],
     [at(-1), "Deleted within a day"],
   ])("purgeLabel(%s) is %s", (iso, label) => {
-    expect(purgeLabel(iso, now)).toBe(label);
+    expect(purgeLabel(iso, t, now)).toBe(label);
+  });
+
+  test.each([
+    [at(2), "يُحذف بعد يومين"],
+    [at(3), "يُحذف بعد 3 أيام"],
+    [at(30), "يُحذف بعد 30 يومًا"],
+    [at(0, 2), "يُحذف خلال يوم"],
+  ])("Arabic purgeLabel(%s) is %s", (iso, label) => {
+    expect(purgeLabel(iso, tAr, now)).toBe(label);
   });
 
   test.each([
@@ -107,9 +144,9 @@ describe("archive (ADR-090)", () => {
       ip: null,
     });
     const names = { agent: () => undefined };
-    expect(describeActivity(entry("bot.archived"), names)).toBe("archived مساعد المبيعات");
-    expect(describeActivity(entry("bot.unarchived"), names)).toBe("restored مساعد المبيعات");
-    expect(describeActivity(entry("bot.purged"), names)).toBe("deleted مساعد المبيعات after 30 days in the archive");
+    expect(describeActivity(entry("bot.archived"), names, t)).toBe("archived مساعد المبيعات");
+    expect(describeActivity(entry("bot.unarchived"), names, t)).toBe("restored مساعد المبيعات");
+    expect(describeActivity(entry("bot.purged"), names, t)).toBe("deleted مساعد المبيعات after 30 days in the archive");
   });
 });
 
@@ -123,15 +160,15 @@ describe("ADR-092 home widgets", () => {
   };
 
   test("days add every agent up and keep the last n, labelled in the locale without a time-zone shift", () => {
-    const days = workspaceDays(activity, 3);
+    const days = workspaceDays(activity, "en", 3);
     expect(days.map((d) => [d.label, d.value, d.status])).toEqual([
       ["Sun", 2, 1],
       ["Mon", 8, 2],
       ["Tue", 5, 0],
     ]);
     expect(days[2]?.title).toBe("Tuesday, December 8");
-    expect(workspaceDays(undefined)).toEqual([]);
-    expect(workspaceDays(activity, 2, "ar-EG")[0]?.label).toBe("الاثنين");
+    expect(workspaceDays(undefined, "en")).toEqual([]);
+    expect(workspaceDays(activity, "ar-EG", 2)[0]?.label).toBe("الاثنين");
   });
 
   test("totals feed weekStat for the whole workspace", () => {
@@ -146,6 +183,7 @@ describe("ADR-092 home widgets", () => {
     const business = planSummary(
       { planKey: "business", enforced: true, period: "2026-12", standing: null, limits, used },
       plans,
+      t,
     );
     expect(business).toEqual({
       title: "Business plan",
@@ -158,24 +196,34 @@ describe("ADR-092 home widgets", () => {
       planSummary(
         { planKey: "business", enforced: true, period: "2026-12", standing: null, limits: older, used },
         plans,
+        t,
       )?.detail,
     ).toBe("Unlimited agents · 20,000 AI turns a month");
     // A plan not on sale keeps its numbers but borrows no name or chips.
     expect(
-      planSummary({ planKey: "enterprise", enforced: true, period: "2026-12", standing: null, limits, used }, plans),
+      planSummary({ planKey: "enterprise", enforced: true, period: "2026-12", standing: null, limits, used }, plans, t),
     ).toEqual({
       title: "Enterprise plan",
       detail: "25 agents · 25,000 AI turns a month",
       chips: [],
     });
     expect(
-      planSummary({ planKey: "pilot", enforced: false, period: "2026-12", standing: null, limits: null, used }, plans),
+      planSummary(
+        { planKey: "pilot", enforced: false, period: "2026-12", standing: null, limits: null, used },
+        plans,
+        t,
+      ),
     ).toEqual({
       title: "Pilot plan",
       detail: "A custom plan: no limits are enforced.",
       chips: [],
     });
-    expect(planSummary(undefined, plans)).toBeNull();
+    expect(planSummary(undefined, plans, t)).toBeNull();
+    // Arabic: the plural forms Arabic needs, in its own digits.
+    expect(
+      planSummary({ planKey: "business", enforced: true, period: "2026-12", standing: null, limits, used }, plans, tAr)
+        ?.detail,
+    ).toBe("25 وكيلًا · 25,000 رد بالذكاء الاصطناعي شهريًا");
   });
 
   test("a subscription notice only when the agents have stopped or are about to (ADR-098 §4)", () => {

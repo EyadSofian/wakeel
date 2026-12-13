@@ -1,18 +1,20 @@
 import type { KnowledgeSourceSummary } from "@wakeel/contracts/browser";
+import type { MessageKey } from "../../i18n";
 
 /**
  * What the Knowledge screen shows about ingestion (ADR-082), read only from the source summaries
  * the API returns: no number here is estimated or animated toward.
  */
 
+/** The six stages in order, each with the catalogue key of its name. */
 export const STAGES = [
-  { stage: "fetch", label: "Fetching" },
-  { stage: "parse", label: "Parsing" },
-  { stage: "normalise", label: "Normalising" },
-  { stage: "chunk", label: "Chunking" },
-  { stage: "embed", label: "Embedding" },
-  { stage: "index", label: "Indexing" },
-] as const;
+  { stage: "fetch", labelKey: "knowledge.stage.fetch" },
+  { stage: "parse", labelKey: "knowledge.stage.parse" },
+  { stage: "normalise", labelKey: "knowledge.stage.normalise" },
+  { stage: "chunk", labelKey: "knowledge.stage.chunk" },
+  { stage: "embed", labelKey: "knowledge.stage.embed" },
+  { stage: "index", labelKey: "knowledge.stage.index" },
+] as const satisfies readonly { stage: string; labelKey: MessageKey }[];
 
 export type Phase = "queued" | "discovering" | "processing" | "ready" | "partial" | "failed";
 
@@ -35,7 +37,7 @@ export const isSettled = (p: Phase) => p === "ready" || p === "partial" || p ===
 export type StageState = "done" | "active" | "waiting";
 export interface StageView {
   stage: string;
-  label: string;
+  labelKey: MessageKey;
   done: number;
   running: number;
   failed: number;
@@ -49,9 +51,9 @@ export interface StageView {
  */
 export function stageViews(s: KnowledgeSourceSummary): StageView[] {
   const alive = Math.max(0, s.documents - s.failed);
-  const rows = STAGES.map(({ stage, label }) => {
+  const rows = STAGES.map(({ stage, labelKey }) => {
     const found = s.stages.find((x) => x.stage === stage);
-    return { stage, label, done: found?.done ?? 0, running: found?.running ?? 0, failed: found?.failed ?? 0 };
+    return { stage, labelKey, done: found?.done ?? 0, running: found?.running ?? 0, failed: found?.failed ?? 0 };
   });
   const finished = (r: (typeof rows)[number]) => s.documents > 0 && r.done >= alive && r.running === 0;
   let active = -1;

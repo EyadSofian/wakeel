@@ -15,6 +15,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useKnowledgeBases } from "../api/knowledge";
 import { useTableSchemas } from "../api/tables";
+import { type MessageKey, useT } from "../i18n";
 import { TOOL_ICONS } from "./agent-icons";
 import { addKnowledge, addSubagent, newTableTool, newTool, type Selection } from "./model";
 import { useAgent } from "./store";
@@ -36,11 +37,14 @@ export interface Choice {
   run: () => Selection | undefined;
 }
 
-const GROUP_TITLE: Record<Choice["group"], string> = {
-  agents: "Agents",
-  tools: "Tools",
-  knowledge: "Knowledge",
+const GROUP_TITLE: Record<Choice["group"], MessageKey> = {
+  agents: "inspector.add.group.agents",
+  tools: "inspector.add.group.tools",
+  knowledge: "inspector.add.group.knowledge",
 };
+
+/** The search shortcut as the keyboard shows it: the same in every locale. */
+const SEARCH_KEYS = "⌘K";
 
 /** The drag payload's type when a row is dragged onto the canvas (ADR-089). */
 export const PART_DRAG_TYPE = "application/x-wakeelk-part";
@@ -59,6 +63,7 @@ export function useComponentChoices({
   botId: string;
   spec: AgentSpec;
 }): Choice[] {
+  const t = useT();
   const navigate = useNavigate();
   const edit = useAgent((s) => s.edit);
   const kbs = useKnowledgeBases(workspaceId, botId);
@@ -78,9 +83,9 @@ export function useComponentChoices({
         group: "agents",
         icon: Users,
         category: "logic",
-        label: "Specialist agent",
-        detail: "A second agent the main one hands a separate job to, like refunds.",
-        needs: "A name and what it is for. The Architect can write both.",
+        label: t("inspector.add.specialist.label"),
+        detail: t("inspector.add.specialist.detail"),
+        needs: t("inspector.add.specialist.needs"),
         run: () => {
           const next = addSubagent(spec);
           edit(() => next);
@@ -92,9 +97,9 @@ export function useComponentChoices({
         group: "tools",
         icon: TOOL_ICONS.http,
         category: "tool",
-        label: "HTTP request",
-        detail: "Call your API to look something up or make a change.",
-        needs: "Your API's address and, if it asks for one, a key.",
+        label: t("inspector.add.http.label"),
+        detail: t("inspector.add.http.detail"),
+        needs: t("inspector.add.http.needs"),
         run: addTool("http"),
       },
       {
@@ -102,22 +107,22 @@ export function useComponentChoices({
         group: "tools",
         icon: TOOL_ICONS.code,
         category: "tool",
-        label: "Code",
-        detail: "A small function that computes a value, run in the sandbox.",
-        needs: "A few lines of JavaScript. Nothing to connect.",
+        label: t("inspector.add.code.label"),
+        detail: t("inspector.add.code.detail"),
+        needs: t("inspector.add.code.needs"),
         run: addTool("code"),
       },
       ...(tables.data ?? []).map(
-        (t): Choice => ({
-          id: `table:${t.id}`,
+        (table): Choice => ({
+          id: `table:${table.id}`,
           group: "tools",
           icon: TOOL_ICONS.table,
           category: "tool",
-          label: `Table: ${t.name}`,
-          detail: "Read rows from one of your tables.",
-          needs: "Nothing more. The table is already in this workspace.",
+          label: t("inspector.add.table.label", { name: table.name }),
+          detail: t("inspector.add.table.detail"),
+          needs: t("inspector.add.table.needs"),
           run: () => {
-            const tool = newTableTool(spec, t);
+            const tool = newTableTool(spec, table);
             edit((c) => ({ ...c, tools: [...(c.tools ?? []), tool] }));
             return { kind: "tool", name: tool.name };
           },
@@ -130,9 +135,9 @@ export function useComponentChoices({
               group: "tools",
               icon: TOOL_ICONS.table,
               category: "tool",
-              label: "Table",
-              detail: "Read and update rows of your own data, like orders or prices.",
-              needs: "A table. Create one in Tables first.",
+              label: t("inspector.add.tables.label"),
+              detail: t("inspector.add.tables.detail"),
+              needs: t("inspector.add.tables.needs"),
               leaves: true,
               run: () => {
                 void navigate({ to: "/w/$workspaceId/b/$botId/tables", params: { workspaceId, botId } });
@@ -146,9 +151,9 @@ export function useComponentChoices({
         group: "tools",
         icon: TOOL_ICONS.handoff,
         category: "human",
-        label: "Human handoff",
-        detail: "Pass the conversation to a person on your team.",
-        needs: "A connected channel where your team picks the chat up.",
+        label: t("inspector.add.handoff.label"),
+        detail: t("inspector.add.handoff.detail"),
+        needs: t("inspector.add.handoff.needs"),
         run: addTool("handoff"),
       },
       ...freeKbs.map(
@@ -158,8 +163,8 @@ export function useComponentChoices({
           icon: BookOpenText,
           category: "trigger",
           label: kb.name,
-          detail: "Search these documents before answering.",
-          needs: "Nothing more. The documents are already indexed.",
+          detail: t("inspector.add.kb.detail"),
+          needs: t("inspector.add.kb.needs"),
           run: () => {
             const next = addKnowledge(spec, kb);
             edit(() => next);
@@ -172,9 +177,9 @@ export function useComponentChoices({
         group: "knowledge",
         icon: Plus,
         category: "trigger",
-        label: freeKbs.length === 0 ? "Add documents" : "Manage knowledge",
-        detail: "Upload files or add a website in Knowledge, then attach it here.",
-        needs: "Files or a website address. Indexing takes a few minutes.",
+        label: freeKbs.length === 0 ? t("inspector.add.documents.add") : t("inspector.add.documents.manage"),
+        detail: t("inspector.add.documents.detail"),
+        needs: t("inspector.add.documents.needs"),
         leaves: true,
         run: () => {
           void navigate({ to: "/w/$workspaceId/b/$botId/knowledge", params: { workspaceId, botId } });
@@ -182,7 +187,7 @@ export function useComponentChoices({
         },
       },
     ];
-  }, [spec, kbs.data, tables.data, edit, navigate, workspaceId, botId]);
+  }, [spec, kbs.data, tables.data, edit, navigate, workspaceId, botId, t]);
 }
 
 /**
@@ -202,6 +207,7 @@ export function ComponentsList({
   onTab: (tab: AddTab) => void;
   onSelect: (s: Selection) => void;
 }) {
+  const t = useT();
   const [query, setQuery] = useState("");
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   const search = useRef<HTMLInputElement>(null);
@@ -217,6 +223,8 @@ export function ComponentsList({
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // The query sits inside the sentence in its own isolate, wherever the locale puts it.
+  const noMatch = t("inspector.add.noMatch").split("{query}");
   const q = query.trim().toLowerCase();
   const shown = choices.filter(
     (c) =>
@@ -239,23 +247,23 @@ export function ComponentsList({
           <Search className="size-icon shrink-0 text-tertiary" aria-hidden="true" />
           <input
             ref={search}
-            aria-label="Search components"
+            aria-label={t("inspector.add.search")}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             dir="auto"
-            placeholder="Search components…"
+            placeholder={t("inspector.add.searchPlaceholder")}
             className="min-w-0 flex-1 bg-transparent text-body text-primary outline-none placeholder:text-tertiary"
           />
-          <Kbd>⌘K</Kbd>
+          <Kbd>{SEARCH_KEYS}</Kbd>
         </label>
         <fieldset className="wk-kind-chips">
-          <legend className="sr-only">Kind</legend>
+          <legend className="sr-only">{t("inspector.add.kind")}</legend>
           {(
             [
-              ["all", "All"],
-              ["agents", "Agents"],
-              ["tools", "Tools"],
-              ["knowledge", "Knowledge"],
+              ["all", "inspector.add.all"],
+              ["agents", "inspector.add.group.agents"],
+              ["tools", "inspector.add.group.tools"],
+              ["knowledge", "inspector.add.group.knowledge"],
             ] as const
           ).map(([value, label]) => (
             <button
@@ -265,7 +273,7 @@ export function ComponentsList({
               className="wk-kind-chip"
               onClick={() => setTab(value)}
             >
-              {label}
+              {t(label)}
             </button>
           ))}
         </fieldset>
@@ -273,7 +281,9 @@ export function ComponentsList({
       <div className="wk-parts-list">
         {groups.length === 0 ? (
           <p className="px-6 py-6 text-small text-tertiary">
-            Nothing matches “<bdi dir="auto">{query}</bdi>”. Try another word.
+            {noMatch[0]}
+            <bdi dir="auto">{query}</bdi>
+            {noMatch[1]}
           </p>
         ) : null}
         {groups.map((g) => {
@@ -284,7 +294,7 @@ export function ComponentsList({
               <h3>
                 <button type="button" className="wk-parts-group" aria-expanded={open} onClick={() => toggle(g)}>
                   <TypeTile icon={<GroupIcon />} tone="ink" size="sm" />
-                  <span className="flex-1 text-start">{GROUP_TITLE[g]}</span>
+                  <span className="flex-1 text-start">{t(GROUP_TITLE[g])}</span>
                   <Count>{shown.filter((c) => c.group === g).length}</Count>
                   <ChevronDown
                     className={`size-icon text-tertiary transition-transform ${open ? "rotate-180" : ""}`}
@@ -304,7 +314,7 @@ export function ComponentsList({
                             type="button"
                             className="wk-part-row"
                             data-category={c.category}
-                            title={`Needs: ${c.needs}`}
+                            title={t("inspector.add.needs", { needs: c.needs })}
                             draggable={!c.leaves}
                             onDragStart={(e) => {
                               e.dataTransfer.setData(PART_DRAG_TYPE, c.id);
@@ -337,7 +347,7 @@ export function ComponentsList({
                             {c.leaves ? (
                               <ArrowUpRight
                                 className="wk-flip-rtl size-icon shrink-0 text-tertiary"
-                                aria-label="Opens another page"
+                                aria-label={t("inspector.add.leaves")}
                               />
                             ) : (
                               <GripVertical className="wk-part-handle size-icon-lg shrink-0" aria-hidden="true" />

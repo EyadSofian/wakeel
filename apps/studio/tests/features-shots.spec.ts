@@ -13,6 +13,7 @@ import {
   mockVersions,
 } from "./features-fixtures";
 import { mockApi } from "./mock-api";
+import { say } from "./say";
 import { THEMES } from "./screens";
 
 /**
@@ -220,7 +221,11 @@ const SHOTS: Shot[] = [
     states: ["default", "rtl"],
     mock: mockKnowledgeFiles,
     prepare: async (page) => {
-      await expect(page.getByRole("button", { name: /^Download / })).toBeVisible();
+      await expect(
+        page.getByRole("button", {
+          name: new RegExp(`^${(await say(page, "knowledge.source.download", { label: "" })).trim()} `),
+        }),
+      ).toBeVisible();
     },
   },
   {
@@ -231,8 +236,12 @@ const SHOTS: Shot[] = [
     // The shared workspace mock serves the agency; it wins over the agent mock registered first.
     mock: (page) => mockApi(page, "default"),
     prepare: async (page) => {
-      await page.getByRole("button", { name: "Team" }).click();
-      await expect(page.getByRole("button", { name: /^Remove Sara's access/ })).toBeVisible();
+      await page.getByRole("button", { name: await say(page, "agency.tab.team") }).click();
+      await expect(
+        page.getByRole("button", {
+          name: new RegExp(`^${(await say(page, "agency.team.removeAccessOf", { name: "Sara", client: "" })).trim()}`),
+        }),
+      ).toBeVisible();
     },
   },
   {
@@ -242,8 +251,12 @@ const SHOTS: Shot[] = [
     states: ["default"],
     mock: (page) => mockApi(page, "default"),
     prepare: async (page) => {
-      await page.getByRole("button", { name: "Team" }).click();
-      await page.getByRole("button", { name: /^Remove Sara's access/ }).click();
+      await page.getByRole("button", { name: await say(page, "agency.tab.team") }).click();
+      await page
+        .getByRole("button", {
+          name: new RegExp(`^${(await say(page, "agency.team.removeAccessOf", { name: "Sara", client: "" })).trim()}`),
+        })
+        .click();
       await expect(page.getByRole("dialog", { name: "Remove access to a client" })).toBeVisible();
     },
   },

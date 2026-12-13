@@ -21,19 +21,23 @@ import { Plus } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { useAgentCrumbs } from "../../agents/Breadcrumb";
 import { useConnections, useCreateConnection } from "../../api/connections";
+import { useLocale, useT } from "../../i18n";
 import { AppShell } from "../../shell/AppShell";
 import { Page, PageHeader } from "../../shell/PageHeader";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 import { connectionStatus, deliveryStatus, TARGET_LABELS, webhookHost } from "./model";
 import { EventChecklist, ShownOnceDialog } from "./parts";
 
-const dateTime = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" });
+const DATE_TIME: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" };
+/** A URL scheme, not copy: the same in every locale. */
+const URL_PLACEHOLDER = "https://";
 
 /**
  * Connections (design system §5.11, task 5.5): the bridges that talk to this bot, each with its
  * status and the result of its last webhook delivery.
  */
 export function ConnectionsScreen({ workspaceId, botId }: { workspaceId: string; botId: string }) {
+  const t = useT();
   const connections = useConnections(workspaceId, botId);
   const [creating, setCreating] = useState(false);
   const icon = <Plus className="size-icon" strokeWidth={1.5} aria-hidden="true" />;
@@ -43,11 +47,11 @@ export function ConnectionsScreen({ workspaceId, botId }: { workspaceId: string;
     <AppShell bar={false} active="Connections" workspaceId={workspaceId} botId={botId}>
       <Page crumbs={crumbs}>
         <PageHeader
-          title="Integrations"
-          description="Each bridge that sends messages to this bot and receives its replies by webhook."
+          title={t("connections.title")}
+          description={t("connections.description")}
           actions={
             <Button variant="primary" icon={icon} onClick={() => setCreating(true)}>
-              New connection
+              {t("connections.new")}
             </Button>
           }
         />
@@ -57,20 +61,17 @@ export function ConnectionsScreen({ workspaceId, botId }: { workspaceId: string;
           </div>
         ) : connections.data && connections.data.length === 0 ? (
           <Card>
-            <EmptyState
-              title="No connections yet"
-              detail="Create one for each bridge, such as your Chatwoot adapter, to give it a key and a webhook."
-            />
+            <EmptyState title={t("connections.empty.title")} detail={t("connections.empty.detail")} />
           </Card>
         ) : (
-          <Table label="Connections">
+          <Table label={t("connections.table")}>
             <THead>
               <tr>
-                <Th>Name</Th>
-                <Th>Runs</Th>
-                <Th>Webhook</Th>
-                <Th>Status</Th>
-                <Th>Last delivery</Th>
+                <Th>{t("connections.col.name")}</Th>
+                <Th>{t("connections.col.runs")}</Th>
+                <Th>{t("connections.col.webhook")}</Th>
+                <Th>{t("connections.col.status")}</Th>
+                <Th>{t("connections.col.lastDelivery")}</Th>
               </tr>
             </THead>
             <tbody>
@@ -110,6 +111,7 @@ function ConnectionRow({
   botId: string;
   connection: StudioConnection;
 }) {
+  const { t, formatDate } = useLocale();
   const status = connectionStatus(c);
   const last = c.lastDelivery ? deliveryStatus(c.lastDelivery) : undefined;
   return (
@@ -121,30 +123,30 @@ function ConnectionRow({
           className="block truncate font-medium text-primary hover:underline"
         >
           {/* bdi, not dir="auto": an Arabic name keeps its direction but stays at the column's start. */}
-          <bdi>{c.name}</bdi>
+          <bdi dir="auto">{c.name}</bdi>
         </Link>
       </Td>
-      <Td className="text-secondary">{TARGET_LABELS[c.target]}</Td>
+      <Td className="text-secondary">{t(TARGET_LABELS[c.target])}</Td>
       <Td className="max-w-node">
         {c.webhookUrl ? (
           <span dir="ltr" className="block truncate font-mono text-code-small text-secondary">
             {webhookHost(c.webhookUrl)}
           </span>
         ) : (
-          <span className="text-tertiary">None</span>
+          <span className="text-tertiary">{t("connections.none")}</span>
         )}
       </Td>
       <Td>
-        <Badge tone={status.tone}>{status.label}</Badge>
+        <Badge tone={status.tone}>{t(status.label)}</Badge>
       </Td>
       <Td className="text-secondary">
         {c.lastDelivery && last ? (
           <span className="flex items-center gap-3">
-            <Badge tone={last.tone}>{last.label}</Badge>
-            <span>{dateTime.format(new Date(c.lastDelivery.at))}</span>
+            <Badge tone={last.tone}>{t(last.label)}</Badge>
+            <span>{formatDate(new Date(c.lastDelivery.at), DATE_TIME)}</span>
           </span>
         ) : (
-          "None yet"
+          t("connections.noneYet")
         )}
       </Td>
     </Tr>
@@ -162,6 +164,7 @@ function CreateConnectionDialog({
   open: boolean;
   onClose: () => void;
 }) {
+  const t = useT();
   const create = useCreateConnection(workspaceId, botId);
   const [name, setName] = useState("");
   const [target, setTarget] = useState<"production" | "draft">("production");
@@ -191,8 +194,8 @@ function CreateConnectionDialog({
     return (
       <ShownOnceDialog
         open={open}
-        title="Copy the signing secret"
-        label="Signing secret"
+        title={t("connections.create.secretTitle")}
+        label={t("connections.secret.title")}
         value={create.data.signingSecret}
         onClose={close}
       />
@@ -203,38 +206,34 @@ function CreateConnectionDialog({
     <Dialog
       open={open}
       onOpenChange={(o) => !o && close()}
-      title="New connection"
+      title={t("connections.create.title")}
       footer={
         <>
           <Button size="large" onClick={close}>
-            Cancel
+            {t("connections.cancel")}
           </Button>
           <Button type="submit" form="connection-form" variant="primary" size="large" disabled={create.isPending}>
-            Create connection
+            {t("connections.create.submit")}
           </Button>
         </>
       }
     >
       <form id="connection-form" className="flex flex-col gap-6" onSubmit={submit} noValidate>
         {create.isError && Object.keys(errors).length === 0 ? <ProblemBanner error={create.error} /> : null}
-        <Field label="Name" help="The bridge it is for, for example Chatwoot." error={errors["name"]}>
+        <Field label={t("connections.field.name")} help={t("connections.field.name.help")} error={errors["name"]}>
           {(p) => <Input {...p} dir="auto" value={name} onChange={(e) => setName(e.target.value)} />}
         </Field>
-        <Field
-          label="Runs"
-          help="Which version of the bot answers this connection's messages."
-          error={errors["target"]}
-        >
+        <Field label={t("connections.field.runs")} help={t("connections.field.runs.help")} error={errors["target"]}>
           {(p) => (
             <Select {...p} value={target} onChange={(e) => setTarget(e.target.value as "production" | "draft")}>
-              <option value="production">{TARGET_LABELS.production}</option>
-              <option value="draft">{TARGET_LABELS.draft}</option>
+              <option value="production">{t(TARGET_LABELS.production)}</option>
+              <option value="draft">{t(TARGET_LABELS.draft)}</option>
             </Select>
           )}
         </Field>
         <Field
-          label="Webhook URL"
-          help="Where the bot's replies and events are sent. Optional: without one, poll or wait for replies."
+          label={t("connections.field.webhook")}
+          help={t("connections.field.webhook.help")}
           error={errors["webhookUrl"]}
         >
           {(p) => (
@@ -242,7 +241,7 @@ function CreateConnectionDialog({
               {...p}
               dir="ltr"
               inputMode="url"
-              placeholder="https://"
+              placeholder={URL_PLACEHOLDER}
               value={webhookUrl}
               onChange={(e) => setWebhookUrl(e.target.value)}
             />

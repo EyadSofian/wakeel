@@ -22,8 +22,7 @@ import {
   Users,
 } from "lucide-react";
 import { useAgencies, useBots, useQuota, useWorkspace, useWorkspaces } from "../api/queries";
-import { useT } from "../i18n";
-
+import { type LocaleContextValue, type MessageKey, useT } from "../i18n";
 import { Menu, MenuItem } from "./Menu";
 import { isWorkbench, useRail } from "./rail-state";
 
@@ -52,28 +51,36 @@ type To =
   | "/w/$workspaceId/settings/members"
   | "/w/$workspaceId/settings/general";
 
+/** A row as drawn: its label already in the reader's language (or the agent's own name). */
 interface Item {
   label: string;
   icon: LucideIcon;
   to: To;
 }
 
+/** A fixed row: its label is a message, translated when the column renders. */
+interface NavEntry {
+  labelKey: MessageKey;
+  icon: LucideIcon;
+  to: To;
+}
+
 /** The open agent's pages, under Agents (ADR-089). */
-const AGENT_ITEMS: Item[] = [
-  { label: "Knowledge", icon: BookOpenText, to: "/w/$workspaceId/b/$botId/knowledge" },
-  { label: "Tables", icon: Table, to: "/w/$workspaceId/b/$botId/tables" },
-  { label: "Integrations", icon: PlugZap, to: "/w/$workspaceId/b/$botId/connections" },
-  { label: "Conversations", icon: MessagesSquare, to: "/w/$workspaceId/b/$botId/runs" },
-  { label: "Versions", icon: History, to: "/w/$workspaceId/b/$botId/versions" },
-  { label: "Agent settings", icon: SlidersHorizontal, to: "/w/$workspaceId/b/$botId/settings" },
+const AGENT_ITEMS: NavEntry[] = [
+  { labelKey: "workspace.nav.knowledge", icon: BookOpenText, to: "/w/$workspaceId/b/$botId/knowledge" },
+  { labelKey: "workspace.nav.tables", icon: Table, to: "/w/$workspaceId/b/$botId/tables" },
+  { labelKey: "workspace.nav.integrations", icon: PlugZap, to: "/w/$workspaceId/b/$botId/connections" },
+  { labelKey: "conversations.title", icon: MessagesSquare, to: "/w/$workspaceId/b/$botId/runs" },
+  { labelKey: "versions.title", icon: History, to: "/w/$workspaceId/b/$botId/versions" },
+  { labelKey: "agentSettings.title", icon: SlidersHorizontal, to: "/w/$workspaceId/b/$botId/settings" },
 ];
 
 /** After the divider: who works here, the agency's workspaces, and the rest of the settings. */
-const WORKSPACE: Item[] = [
-  { label: "Usage", icon: TrendingUp, to: "/w/$workspaceId/usage" },
-  { label: "Team", icon: Users, to: "/w/$workspaceId/settings/members" },
-  { label: "Workspaces", icon: LayoutGrid, to: "/w/$workspaceId/agency" },
-  { label: "Settings", icon: Settings, to: "/w/$workspaceId/settings/general" },
+const WORKSPACE: NavEntry[] = [
+  { labelKey: "usage.title", icon: TrendingUp, to: "/w/$workspaceId/usage" },
+  { labelKey: "workspace.nav.team", icon: Users, to: "/w/$workspaceId/settings/members" },
+  { labelKey: "workspace.nav.workspaces", icon: LayoutGrid, to: "/w/$workspaceId/agency" },
+  { labelKey: "workspace.settings.title", icon: Settings, to: "/w/$workspaceId/settings/general" },
 ];
 
 /** Initials moved to @wakeel/ui (ADR-092); re-exported for the screens that import it from here. */
@@ -112,6 +119,7 @@ function NavItem({
 }
 
 function WorkspaceMenu({ workspaceId, collapsed }: { workspaceId: string; collapsed: boolean }) {
+  const t = useT();
   const navigate = useNavigate();
   const workspace = useWorkspace(workspaceId);
   const workspaces = useWorkspaces();
@@ -122,7 +130,7 @@ function WorkspaceMenu({ workspaceId, collapsed }: { workspaceId: string; collap
   const name = workspace.data?.name ?? "";
   return (
     <Menu
-      label="Switch workspace"
+      label={t("workspace.nav.switch")}
       triggerClassName={FRAME_CARD}
       trigger={
         <>
@@ -133,7 +141,7 @@ function WorkspaceMenu({ workspaceId, collapsed }: { workspaceId: string; collap
                 <span className="wk-frame-card__title">
                   <bdi dir="auto">{name || " "}</bdi>
                 </span>
-                <span className="wk-frame-card__meta">{planLabel(plan)}</span>
+                <span className="wk-frame-card__meta">{planLabel(plan, t)}</span>
               </span>
               <ChevronsUpDown className="size-icon shrink-0" aria-hidden="true" />
             </>
@@ -163,7 +171,7 @@ function WorkspaceMenu({ workspaceId, collapsed }: { workspaceId: string; collap
               void navigate({ to: "/new" });
             }}
           >
-            New workspace
+            {t("auth.newWorkspace.heading")}
           </MenuItem>
         </>
       )}
@@ -171,10 +179,10 @@ function WorkspaceMenu({ workspaceId, collapsed }: { workspaceId: string; collap
   );
 }
 
-/** "Business plan", from the workspace's plan id (ADR-085). */
-export function planLabel(plan: string | null | undefined): string {
+/** "Business plan", from the workspace's plan id (ADR-085). The plan's name stays as it is. */
+export function planLabel(plan: string | null | undefined, t: LocaleContextValue["t"]): string {
   if (!plan) return "";
-  return `${plan.charAt(0).toUpperCase()}${plan.slice(1)} plan`;
+  return t("workspace.nav.plan", { plan: `${plan.charAt(0).toUpperCase()}${plan.slice(1)}` });
 }
 
 export function Sidebar({ workspaceId, botId }: { workspaceId?: string; botId?: string }) {
@@ -190,21 +198,15 @@ export function Sidebar({ workspaceId, botId }: { workspaceId?: string; botId?: 
   // The open agent's own row, first under "This agent", so its Knowledge or Conversations page always
   // has a way back to the agent itself, not only to the list of agents (Eyad, 2026-12-13).
   const bots = useBots(workspaceId ?? "", { enabled: Boolean(workspaceId && botId) });
-  const agentName = bots.data?.find((b) => b.id === botId)?.name ?? "Agent";
-  const row = (item: Item, extra: { exact?: boolean; section?: boolean } = {}) => (
-    <NavItem
-      key={item.label}
-      item={item}
-      workspaceId={workspaceId ?? ""}
-      botId={botId}
-      collapsed={collapsed}
-      {...extra}
-    />
-  );
   const t = useT();
+  const agentName = bots.data?.find((b) => b.id === botId)?.name ?? t("workspace.nav.agentFallback");
+  const entry = ({ labelKey, icon, to }: NavEntry): Item => ({ label: t(labelKey), icon, to });
+  const row = (item: Item, extra: { exact?: boolean; section?: boolean } = {}) => (
+    <NavItem key={item.to} item={item} workspaceId={workspaceId ?? ""} botId={botId} collapsed={collapsed} {...extra} />
+  );
   return (
     <FrameNav
-      label="Studio"
+      label={t("workspace.nav.label")}
       collapsed={collapsed}
       brand={
         <FrameBrand
@@ -222,20 +224,23 @@ export function Sidebar({ workspaceId, botId }: { workspaceId?: string; botId?: 
       {workspaceId ? (
         <>
           <FrameGroup>
-            {row({ label: "Agents", icon: Bot, to: "/w/$workspaceId" }, { exact: true, section: !botId && inAgent })}
+            {row(
+              { label: t("workspace.nav.agents"), icon: Bot, to: "/w/$workspaceId" },
+              { exact: true, section: !botId && inAgent },
+            )}
           </FrameGroup>
           {botId ? (
-            <FrameGroup label="This agent">
+            <FrameGroup label={t("workspace.nav.thisAgent")}>
               {row(
                 { label: agentName, icon: PencilRuler, to: "/w/$workspaceId/b/$botId" },
                 { exact: true, section: inAgent },
               )}
-              {AGENT_ITEMS.map((item) => row(item))}
+              {AGENT_ITEMS.map((item) => row(entry(item)))}
             </FrameGroup>
           ) : null}
-          <FrameGroup label="Workspace">
-            {WORKSPACE.filter((item) => item.label !== "Workspaces" || !agencyMissing).map((item) =>
-              row(item, { section: item.label === "Settings" && inSettings }),
+          <FrameGroup label={t("workspace.nav.workspace")}>
+            {WORKSPACE.filter((item) => item.to !== "/w/$workspaceId/agency" || !agencyMissing).map((item) =>
+              row(entry(item), { section: item.to === "/w/$workspaceId/settings/general" && inSettings }),
             )}
           </FrameGroup>
         </>

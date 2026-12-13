@@ -51,7 +51,7 @@ describe("stageViews", () => {
       }),
     );
     expect(views.map((v) => v.state)).toEqual(["done", "done", "done", "done", "active", "waiting"]);
-    expect(views[4]).toMatchObject({ label: "Embedding", done: 4, running: 3 });
+    expect(views[4]).toMatchObject({ labelKey: "knowledge.stage.embed", done: 4, running: 3 });
   });
 
   test("failed documents do not hold a stage open, and a settled source has no active stage", () => {

@@ -1,5 +1,8 @@
 import type { AgentActivity, AuditEntryResponse, PublicPlan, QuotaStatus } from "@wakeel/contracts/browser";
 import type { ChartDay } from "@wakeel/ui";
+import type { LocaleContextValue, MessageKey } from "../i18n";
+
+type Translate = LocaleContextValue["t"];
 
 /**
  * The numbers on a home card, from the activity endpoint: this week's total, the change from the
@@ -25,20 +28,28 @@ export function weekStat(values: readonly number[] | undefined, days = 7): WeekS
 }
 
 /** The line under a stat: "+12% from last week", "New this week", "No traffic yet". */
-export function changeLabel(stat: WeekStat): string {
-  if (stat.change === null) return stat.total > 0 ? "New this week" : "No live traffic yet";
-  if (stat.change === 0) return "Same as last week";
-  return `${stat.change > 0 ? "+" : ""}${stat.change}% from last week`;
+export function changeLabel(stat: WeekStat, t: Translate, locale: string): string {
+  if (stat.change === null) return t(stat.total > 0 ? "agentsHome.change.new" : "agentsHome.change.none");
+  if (stat.change === 0) return t("agentsHome.change.same");
+  const percent = new Intl.NumberFormat(locale, { style: "percent", signDisplay: "exceptZero" }).format(
+    stat.change / 100,
+  );
+  return t("agentsHome.change.percent", { percent });
 }
 
 export function activityFor(activity: AgentActivity | undefined, botId: string) {
   return activity?.data.find((d) => d.botId === botId);
 }
 
-const relative = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+const RELATIVE = new Map<string, Intl.RelativeTimeFormat>();
 
-/** "2 hours ago", "yesterday", "3 days ago". */
-export function ago(iso: string, now = Date.now()): string {
+/** "2 hours ago", "yesterday", "3 days ago", in the locale's words. */
+export function ago(iso: string, locale: string, now = Date.now()): string {
+  let relative = RELATIVE.get(locale);
+  if (!relative) {
+    relative = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+    RELATIVE.set(locale, relative);
+  }
   const minutes = Math.round((Date.parse(iso) - now) / 60_000);
   if (Math.abs(minutes) < 60) return relative.format(minutes, "minute");
   const hours = Math.round(minutes / 60);
@@ -66,54 +77,70 @@ export function sparkPaths(values: readonly number[]): { line: string; area: str
   return { line, area };
 }
 
-/** What an audit entry says, in words, for the activity list. Unknown actions read generically. */
-export function describeActivity(entry: AuditEntryResponse, names: { agent(id: string): string | undefined }): string {
-  const target = entry.target?.type === "bot" ? (names.agent(entry.target.id) ?? "an agent") : "";
+/** What an audit entry says, in the locale's words, for the activity list. Unknown actions read generically. */
+export function describeActivity(
+  entry: AuditEntryResponse,
+  names: { agent(id: string): string | undefined },
+  t: Translate,
+): string {
+  const anAgent = t("agentsHome.activity.anAgent");
+  const target = entry.target?.type === "bot" ? (names.agent(entry.target.id) ?? anAgent) : "";
   const meta = (entry.meta ?? {}) as Record<string, unknown>;
+  const name = String(meta["name"] ?? anAgent);
+  const number = typeof meta["number"] === "number" ? meta["number"] : undefined;
+  const key = String(meta["key"] ?? t("agentsHome.activity.aSecret"));
+  const env = t(meta["env"] === "production" ? "agentsHome.activity.envLive" : "agentsHome.activity.envTest");
+  const versioned = (withNumber: MessageKey, without: MessageKey) =>
+    number === undefined ? t(without, { target }) : t(withNumber, { target, number });
   switch (entry.action) {
     case "bot.created":
-      return `created ${target || String(meta["name"] ?? "an agent")}`;
+      return t("agentsHome.activity.created", { name: target || name });
     case "bot.published":
-      return `published ${target}${typeof meta["number"] === "number" ? ` (version ${meta["number"]})` : ""}`;
+      return versioned("agentsHome.activity.publishedVersion", "agentsHome.activity.published");
     case "bot.updated":
-      return `updated ${target}`;
+      return t("agentsHome.activity.updated", { target });
     case "bot.deleted":
-      return `deleted ${String(meta["name"] ?? "an agent")}`;
+      return t("agentsHome.activity.deleted", { name });
     case "bot.rolled_back":
-      return `rolled back ${target}${typeof meta["number"] === "number" ? ` to version ${meta["number"]}` : ""}`;
+      return versioned("agentsHome.activity.rolledBackVersion", "agentsHome.activity.rolledBack");
     case "bot.restored":
-      return `restored ${typeof meta["number"] === "number" ? `version ${meta["number"]}` : "a version"} of ${target} into its draft`;
+      return versioned("agentsHome.activity.restoredVersion", "agentsHome.activity.restoredAVersion");
     case "bot.imported":
-      return `imported ${String(meta["name"] ?? target ?? "an agent")}`;
+      return t("agentsHome.activity.imported", { name: String(meta["name"] ?? target ?? anAgent) });
     case "config_var.set":
-      return `set ${String(meta["key"] ?? "a secret")} for ${meta["env"] === "production" ? "live" : "test"}${target ? ` on ${target}` : ""}`;
+      return target
+        ? t("agentsHome.activity.varSetOn", { key, env, target })
+        : t("agentsHome.activity.varSet", { key, env });
     case "config_var.deleted":
-      return `removed ${String(meta["key"] ?? "a secret")} from ${meta["env"] === "production" ? "live" : "test"}${target ? ` on ${target}` : ""}`;
+      return target
+        ? t("agentsHome.activity.varRemovedOn", { key, env, target })
+        : t("agentsHome.activity.varRemoved", { key, env });
     case "bot.archived":
-      return `archived ${String(meta["name"] ?? "an agent")}`;
+      return t("agentsHome.activity.archived", { name });
     case "bot.unarchived":
-      return `restored ${String(meta["name"] ?? target)}`;
+      return t("agentsHome.activity.unarchived", { name: String(meta["name"] ?? target) });
     case "bot.purged":
-      return `deleted ${String(meta["name"] ?? "an agent")} after 30 days in the archive`;
+      return t("agentsHome.activity.purged", { name });
     case "member.joined":
-      return "joined the workspace";
+      return t("agentsHome.activity.memberJoined");
     case "member.role_changed":
-      return "changed a member's role";
+      return t("agentsHome.activity.roleChanged");
     case "member.removed":
-      return "removed a member";
+      return t("agentsHome.activity.memberRemoved");
     case "invitation.created":
-      return "invited someone to the workspace";
+      return t("agentsHome.activity.invited");
     case "api_key.created":
-      return "created an API key";
+      return t("agentsHome.activity.keyCreated");
     case "api_key.revoked":
-      return "revoked an API key";
+      return t("agentsHome.activity.keyRevoked");
     case "secret.written":
-      return "saved a model key";
+      return t("agentsHome.activity.secretWritten");
     case "connection.created":
-      return `connected ${target || "a channel"}`;
+      return t("agentsHome.activity.connected", { target: target || t("agentsHome.activity.aChannel") });
     case "file.uploaded":
-      return "uploaded a file";
+      return t("agentsHome.activity.fileUploaded");
     default:
+      // The action's own identifier, made readable; an action added later still says something.
       return entry.action.replace(/[._]/g, " ");
   }
 }
@@ -122,10 +149,10 @@ export function describeActivity(entry: AuditEntryResponse, names: { agent(id: s
  * ADR-090: when an archived agent is deleted for good, as people read it: "in 29 days", "today".
  * Whole days, rounded down, so the line never promises more time than is left.
  */
-export function purgeLabel(purgeAtIso: string, now = Date.now()): string {
+export function purgeLabel(purgeAtIso: string, t: Translate, now = Date.now()): string {
   const days = Math.floor((Date.parse(purgeAtIso) - now) / 86_400_000);
-  if (days <= 0) return "Deleted within a day";
-  return `Deleted in ${days} ${days === 1 ? "day" : "days"}`;
+  if (days <= 0) return t("agentsHome.purge.soon");
+  return t("agentsHome.purge.in", { count: days });
 }
 
 /** Whether the typed confirmation matches the agent's name; spaces at the ends do not count. */
@@ -138,7 +165,7 @@ export function confirmsName(typed: string, name: string): boolean {
  * days of the activity endpoint. Days come as `YYYY-MM-DD` in UTC; they are read at noon UTC so no
  * time zone moves a day across midnight.
  */
-export function workspaceDays(activity: AgentActivity | undefined, days = 7, locale = "en"): ChartDay[] {
+export function workspaceDays(activity: AgentActivity | undefined, locale: string, days = 7): ChartDay[] {
   if (!activity) return [];
   const short = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
   const long = new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
@@ -162,12 +189,16 @@ export function workspaceTotals(activity: AgentActivity | undefined, key: "messa
 }
 
 const CAPABILITY_LABEL = {
-  agency: "Client workspaces",
-  templates: "Templates",
-  evaluations: "Evaluations",
-  whiteLabel: "White label",
-} as const;
-const TIER_LABEL = { standard: "Standard models", advanced: "Advanced models", premium: "Premium models" } as const;
+  agency: "agentsHome.plan.capability.agency",
+  templates: "agentsHome.plan.capability.templates",
+  evaluations: "agentsHome.plan.capability.evaluations",
+  whiteLabel: "agentsHome.plan.capability.whiteLabel",
+} as const satisfies Record<string, MessageKey>;
+const TIER_LABEL = {
+  standard: "agentsHome.plan.tier.standard",
+  advanced: "agentsHome.plan.tier.advanced",
+  premium: "agentsHome.plan.tier.premium",
+} as const satisfies Record<string, MessageKey>;
 
 /**
  * The plan card (ADR-092 FeatureCard): the plan's name, its main limits in one line, and what it
@@ -182,21 +213,25 @@ const TIER_LABEL = { standard: "Standard models", advanced: "Advanced models", p
 export function planSummary(
   quota: QuotaStatus | undefined,
   plans: readonly PublicPlan[] | undefined,
+  t: Translate,
 ): { title: string; detail: string; chips: string[] } | null {
   if (!quota) return null;
   const plan = plans?.find((p) => p.key === quota.planKey);
   const name = plan?.name ?? `${quota.planKey.charAt(0).toUpperCase()}${quota.planKey.slice(1)}`;
   const limits = quota.limits;
   if (!quota.enforced || limits === null) {
-    return { title: `${name} plan`, detail: "A custom plan: no limits are enforced.", chips: [] };
+    return { title: t("agentsHome.plan.title", { name }), detail: t("agentsHome.plan.custom"), chips: [] };
   }
-  const n = new Intl.NumberFormat("en");
-  const agents = limits.agents === null ? "Unlimited agents" : `${n.format(limits.agents)} agents`;
-  const chips: string[] = plan ? [TIER_LABEL[plan.capabilities.modelTier]] : [];
-  for (const [key, label] of Object.entries(CAPABILITY_LABEL) as [keyof typeof CAPABILITY_LABEL, string][]) {
-    if (plan?.capabilities[key]) chips.push(label);
+  const agents =
+    limits.agents === null
+      ? t("agentsHome.plan.unlimitedAgents")
+      : t("agentsHome.plan.agents", { count: limits.agents });
+  const turns = t("agentsHome.plan.turns", { count: limits.turnsPerMonth });
+  const chips: string[] = plan ? [t(TIER_LABEL[plan.capabilities.modelTier])] : [];
+  for (const [key, label] of Object.entries(CAPABILITY_LABEL) as [keyof typeof CAPABILITY_LABEL, MessageKey][]) {
+    if (plan?.capabilities[key]) chips.push(t(label));
   }
-  return { title: `${name} plan`, detail: `${agents} · ${n.format(limits.turnsPerMonth)} AI turns a month`, chips };
+  return { title: t("agentsHome.plan.title", { name }), detail: `${agents} · ${turns}`, chips };
 }
 
 /** "Nour", from "Nour Hassan"; empty when the session has no name. */

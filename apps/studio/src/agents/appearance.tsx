@@ -18,6 +18,7 @@ import {
   Wrench,
   Zap,
 } from "lucide-react";
+import { type MessageKey, useT } from "../i18n";
 
 /**
  * An agent's face (ADR-083): the icon and colour its owner chose, the same everywhere it appears
@@ -25,33 +26,37 @@ import {
  * before, so existing agents keep their look.
  */
 
-export const ICONS: Record<(typeof AGENT_ICONS)[number], { icon: LucideIcon; label: string }> = {
-  robot: { icon: Bot, label: "Robot" },
-  headset: { icon: Headset, label: "Support" },
-  storefront: { icon: Store, label: "Shop" },
-  "graduation-cap": { icon: GraduationCap, label: "Education" },
-  briefcase: { icon: Briefcase, label: "Business" },
-  stethoscope: { icon: Stethoscope, label: "Health" },
-  "house-line": { icon: House, label: "Real estate" },
-  car: { icon: Car, label: "Cars" },
-  airplane: { icon: Plane, label: "Travel" },
-  "shopping-bag": { icon: ShoppingBag, label: "Retail" },
-  "chat-circle": { icon: MessageCircle, label: "Chat" },
-  lightning: { icon: Zap, label: "Fast" },
-  buildings: { icon: Building2, label: "Company" },
-  bank: { icon: Landmark, label: "Finance" },
-  wrench: { icon: Wrench, label: "Service" },
-  heart: { icon: Heart, label: "Care" },
+export const ICONS: Record<(typeof AGENT_ICONS)[number], { icon: LucideIcon; labelKey: MessageKey }> = {
+  robot: { icon: Bot, labelKey: "inspector.icon.robot" },
+  headset: { icon: Headset, labelKey: "inspector.icon.headset" },
+  storefront: { icon: Store, labelKey: "inspector.icon.storefront" },
+  "graduation-cap": { icon: GraduationCap, labelKey: "inspector.icon.graduationCap" },
+  briefcase: { icon: Briefcase, labelKey: "inspector.icon.briefcase" },
+  stethoscope: { icon: Stethoscope, labelKey: "inspector.icon.stethoscope" },
+  "house-line": { icon: House, labelKey: "inspector.icon.houseLine" },
+  car: { icon: Car, labelKey: "inspector.icon.car" },
+  airplane: { icon: Plane, labelKey: "inspector.icon.airplane" },
+  "shopping-bag": { icon: ShoppingBag, labelKey: "inspector.icon.shoppingBag" },
+  "chat-circle": { icon: MessageCircle, labelKey: "inspector.icon.chatCircle" },
+  lightning: { icon: Zap, labelKey: "inspector.icon.lightning" },
+  buildings: { icon: Building2, labelKey: "inspector.icon.buildings" },
+  bank: { icon: Landmark, labelKey: "inspector.icon.bank" },
+  wrench: { icon: Wrench, labelKey: "inspector.icon.wrench" },
+  heart: { icon: Heart, labelKey: "inspector.icon.heart" },
 };
 
 type Color = (typeof AGENT_COLORS)[number];
-export const TONES: Record<Color, { tile: string; swatch: string; label: string }> = {
-  ai: { tile: "bg-cat-ai-subtle text-cat-ai", swatch: "bg-cat-ai", label: "Turquoise" },
-  logic: { tile: "bg-cat-logic-subtle text-cat-logic", swatch: "bg-cat-logic", label: "Blue" },
-  tool: { tile: "bg-cat-tool-subtle text-cat-tool", swatch: "bg-cat-tool", label: "Orange" },
-  trigger: { tile: "bg-cat-trigger-subtle text-cat-trigger", swatch: "bg-cat-trigger", label: "Green" },
-  human: { tile: "bg-cat-human-subtle text-cat-human", swatch: "bg-cat-human", label: "Rose" },
-  flow: { tile: "bg-cat-flow-subtle text-cat-flow", swatch: "bg-cat-flow", label: "Slate" },
+export const TONES: Record<Color, { tile: string; swatch: string; labelKey: MessageKey }> = {
+  ai: { tile: "bg-cat-ai-subtle text-cat-ai", swatch: "bg-cat-ai", labelKey: "inspector.colour.ai" },
+  logic: { tile: "bg-cat-logic-subtle text-cat-logic", swatch: "bg-cat-logic", labelKey: "inspector.colour.logic" },
+  tool: { tile: "bg-cat-tool-subtle text-cat-tool", swatch: "bg-cat-tool", labelKey: "inspector.colour.tool" },
+  trigger: {
+    tile: "bg-cat-trigger-subtle text-cat-trigger",
+    swatch: "bg-cat-trigger",
+    labelKey: "inspector.colour.trigger",
+  },
+  human: { tile: "bg-cat-human-subtle text-cat-human", swatch: "bg-cat-human", labelKey: "inspector.colour.human" },
+  flow: { tile: "bg-cat-flow-subtle text-cat-flow", swatch: "bg-cat-flow", labelKey: "inspector.colour.flow" },
 };
 
 const FALLBACK: Color[] = ["ai", "logic", "tool", "trigger", "human"];
@@ -96,19 +101,21 @@ export function AppearancePicker({
   botId: string;
   onChange(next: AgentAppearance): void;
 }) {
+  const t = useT();
   const current: AgentAppearance = value ?? { icon: "robot", color: "ai" };
   const tone = TONES[current.color];
   return (
     <div className="flex flex-col gap-5">
       <div className="flex items-center gap-5">
         <AgentAvatar appearance={value ?? null} botId={botId} className="wk-appearance-preview" />
-        <p className="text-small text-secondary">Shown on the home page, in the sidebar, on the graph and in chats.</p>
+        <p className="text-small text-secondary">{t("inspector.appearance.help")}</p>
       </div>
       <fieldset className="flex flex-col gap-3">
-        <legend className="mb-3 text-small font-medium text-primary">LucideIcon</legend>
+        <legend className="mb-3 text-small font-medium text-primary">{t("inspector.appearance.icon")}</legend>
         <div className="wk-icon-grid">
           {AGENT_ICONS.map((name) => {
-            const { icon: Glyph, label } = ICONS[name];
+            const { icon: Glyph, labelKey } = ICONS[name];
+            const label = t(labelKey);
             const on = current.icon === name;
             return (
               <label
@@ -132,12 +139,12 @@ export function AppearancePicker({
         </div>
       </fieldset>
       <fieldset className="flex flex-col gap-3">
-        <legend className="mb-3 text-small font-medium text-primary">Colour</legend>
+        <legend className="mb-3 text-small font-medium text-primary">{t("inspector.appearance.colour")}</legend>
         <div className="flex flex-wrap gap-3">
           {AGENT_COLORS.map((color) => {
             const on = current.color === color;
             return (
-              <label key={color} className={`wk-swatch ${on ? "wk-swatch-on" : ""}`} title={TONES[color].label}>
+              <label key={color} className={`wk-swatch ${on ? "wk-swatch-on" : ""}`} title={t(TONES[color].labelKey)}>
                 <input
                   type="radio"
                   name="agent-color"
@@ -147,7 +154,7 @@ export function AppearancePicker({
                   className="sr-only"
                 />
                 <span className={`wk-swatch-dot ${TONES[color].swatch}`} aria-hidden="true" />
-                <span className="sr-only">{TONES[color].label}</span>
+                <span className="sr-only">{t(TONES[color].labelKey)}</span>
               </label>
             );
           })}

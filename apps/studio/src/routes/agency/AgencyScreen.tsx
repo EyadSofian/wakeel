@@ -28,9 +28,10 @@ import {
 } from "@wakeel/ui";
 import { api } from "@wakeel/web/api";
 import { Activity, Building2, Plus, UserPlus, Users, X } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { z } from "zod";
 import { keys, useAgencies, useQuota } from "../../api/queries";
+import { type MessageKey, useLocale, useT } from "../../i18n";
 import { AppShell } from "../../shell/AppShell";
 import { Page, PageHeader } from "../../shell/PageHeader";
 import { ProblemBanner } from "../../shell/ProblemBanner";
@@ -46,15 +47,25 @@ const agencyKeys = {
   members: (id: string) => ["agencies", id, "members"] as const,
 };
 
-const ROLE_LABEL: Record<AgencyRole, string> = {
-  owner: "Owner",
-  admin: "Admin",
-  developer: "Developer",
-  billing: "Billing",
-  support: "Support",
+const ROLE_LABEL: Record<AgencyRole, MessageKey> = {
+  owner: "agency.role.owner",
+  admin: "agency.role.admin",
+  developer: "agency.role.developer",
+  billing: "agency.role.billing",
+  support: "agency.role.support",
+};
+
+/** "You are … of this agency.", one sentence per role so each language words it whole. */
+const YOU_ARE: Record<AgencyRole, MessageKey> = {
+  owner: "agency.youAre.owner",
+  admin: "agency.youAre.admin",
+  developer: "agency.youAre.developer",
+  billing: "agency.youAre.billing",
+  support: "agency.youAre.support",
 };
 
 export function AgencyScreen({ workspaceId }: { workspaceId: string }) {
+  const t = useT();
   const agencies = useAgencies();
   const quota = useQuota(workspaceId);
   // The agency this workspace is home to, or else the first agency the person belongs to.
@@ -65,7 +76,7 @@ export function AgencyScreen({ workspaceId }: { workspaceId: string }) {
         {agencies.isError ? (
           <ProblemBanner error={agencies.error} />
         ) : agencies.isPending || quota.isPending ? (
-          <div role="status" aria-label="Loading the agency">
+          <div role="status" aria-label={t("agency.loading")}>
             <Skeleton className="h-control-lg w-full" />
           </div>
         ) : agency ? (
@@ -79,6 +90,7 @@ export function AgencyScreen({ workspaceId }: { workspaceId: string }) {
 }
 
 function OpenAgency({ workspaceId, onAgencyPlan }: { workspaceId: string; onAgencyPlan: boolean }) {
+  const t = useT();
   const client = useQueryClient();
   const [name, setName] = useState("");
   const open = useMutation({
@@ -87,10 +99,7 @@ function OpenAgency({ workspaceId, onAgencyPlan }: { workspaceId: string; onAgen
   });
   return (
     <div className="flex flex-col gap-8">
-      <PageHeader
-        title="Agency"
-        description="Build and run AI agents for your clients: one workspace per client, your team given access to the ones they work on."
-      />
+      <PageHeader title={t("agency.title")} description={t("agency.open.description")} />
       {onAgencyPlan ? (
         <form
           className="flex max-w-chat-column flex-col gap-5 rounded-xl border border-hairline bg-surface p-8"
@@ -100,21 +109,18 @@ function OpenAgency({ workspaceId, onAgencyPlan }: { workspaceId: string; onAgen
           }}
         >
           {open.isError ? <ProblemBanner error={open.error} /> : null}
-          <Field label="Agency name">
+          <Field label={t("agency.open.name")}>
             {(p) => <Input {...p} dir="auto" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />}
           </Field>
           <div>
             <Button type="submit" variant="primary" disabled={!name.trim() || open.isPending}>
-              Open your agency
+              {t("agency.open.submit")}
             </Button>
           </div>
         </form>
       ) : (
         <Card>
-          <EmptyState
-            title="The Agency plan includes an agency"
-            detail="Move this workspace to the Agency plan to create client workspaces and manage them from here."
-          />
+          <EmptyState title={t("agency.plan.title")} detail={t("agency.plan.detail")} />
         </Card>
       )}
     </div>
@@ -122,6 +128,7 @@ function OpenAgency({ workspaceId, onAgencyPlan }: { workspaceId: string; onAgen
 }
 
 function Dashboard({ agency }: { agency: AgencySummary }) {
+  const { t, formatNumber } = useLocale();
   const [tab, setTab] = useState<"clients" | "team">("clients");
   const manages = agency.permissions.includes("clients.manage");
   const team = agency.permissions.includes("members.manage");
@@ -144,18 +151,21 @@ function Dashboard({ agency }: { agency: AgencySummary }) {
   return (
     <div className="flex flex-col gap-8">
       <PageHeader
-        crumbs={["Agency"]}
+        crumbs={[t("agency.title")]}
         title={<span dir="auto">{agency.name}</span>}
-        description={`You are ${ROLE_LABEL[agency.role].toLowerCase()} of this agency.`}
+        description={t(YOU_ARE[agency.role])}
       />
       <WidgetGrid>
         <StatCard
           icon={<Building2 />}
           tone="ink"
           value={rows.length}
-          caption="Client workspaces"
+          caption={t("agency.stat.clients")}
           trend={{
-            label: cap === undefined ? "No cap on this plan" : `${cap - rows.length} of ${cap} left`,
+            label:
+              cap === undefined
+                ? t("agency.stat.noCap")
+                : t("agency.stat.left", { left: formatNumber(cap - rows.length), cap: formatNumber(cap) }),
             good: null,
           }}
           loading={clients.isPending}
@@ -163,8 +173,11 @@ function Dashboard({ agency }: { agency: AgencySummary }) {
         <StatCard
           icon={<Activity />}
           value={rows.filter((c) => c.status === "active").length}
-          caption="Active clients"
-          trend={{ label: `${rows.filter((c) => c.status !== "active").length} suspended`, good: null }}
+          caption={t("agency.stat.active")}
+          trend={{
+            label: t("agency.stat.suspended", { count: rows.filter((c) => c.status !== "active").length }),
+            good: null,
+          }}
           loading={clients.isPending}
         />
         {team ? (
@@ -172,18 +185,18 @@ function Dashboard({ agency }: { agency: AgencySummary }) {
             icon={<Users />}
             tone="neutral"
             value={members.data?.length ?? 0}
-            caption="Team members"
+            caption={t("agency.stat.team")}
             loading={members.isPending}
           />
         ) : null}
       </WidgetGrid>
-      <nav className="flex gap-7 border-b border-hairline" aria-label="Agency">
+      <nav className="flex gap-7 border-b border-hairline" aria-label={t("agency.title")}>
         <button type="button" className={tabClasses(tab === "clients")} onClick={() => setTab("clients")}>
-          Clients
+          {t("agency.tab.clients")}
         </button>
         {team ? (
           <button type="button" className={tabClasses(tab === "team")} onClick={() => setTab("team")}>
-            Team
+            {t("agency.tab.team")}
           </button>
         ) : null}
       </nav>
@@ -209,6 +222,7 @@ function Clients({
   error: unknown;
   manages: boolean;
 }) {
+  const t = useT();
   const client = useQueryClient();
   const [adding, setAdding] = useState(false);
   const status = useMutation({
@@ -223,7 +237,7 @@ function Clients({
       {agency.permissions.includes("clients.create") ? (
         <div>
           <Button variant="primary" icon={<Plus className="size-icon" />} onClick={() => setAdding(true)}>
-            New client
+            {t("agency.clients.new")}
           </Button>
         </div>
       ) : null}
@@ -232,18 +246,15 @@ function Clients({
       {loading ? (
         <Skeleton className="h-control-lg w-full" />
       ) : !rows.length ? (
-        <EmptyState
-          title="No clients yet"
-          detail="Each client gets its own workspace, with its own agents, knowledge and members."
-        />
+        <EmptyState title={t("agency.clients.empty.title")} detail={t("agency.clients.empty.detail")} />
       ) : (
-        <Table label="Clients">
+        <Table label={t("agency.tab.clients")}>
           <THead>
             <tr>
-              <Th>Client</Th>
-              <Th>Workspace</Th>
-              <Th>Status</Th>
-              <Th>Actions</Th>
+              <Th>{t("agency.col.client")}</Th>
+              <Th>{t("agency.col.workspace")}</Th>
+              <Th>{t("agency.col.status")}</Th>
+              <Th>{t("agency.col.actions")}</Th>
             </tr>
           </THead>
           <tbody>
@@ -255,11 +266,13 @@ function Clients({
                   </span>
                 </Td>
                 <Td>
-                  <span className="text-secondary">{c.slug}</span>
+                  <span className="text-secondary" dir="ltr">
+                    {c.slug}
+                  </span>
                 </Td>
                 <Td>
                   <Badge tone={c.status === "active" ? "success" : "warning"}>
-                    {c.status === "active" ? "Active" : "Suspended"}
+                    {c.status === "active" ? t("agency.status.active") : t("agency.status.suspended")}
                   </Badge>
                 </Td>
                 <Td>
@@ -270,12 +283,12 @@ function Clients({
                         params={{ workspaceId: c.workspaceId }}
                         className="inline-flex h-control-sm items-center rounded-sm border border-hairline px-5 text-small font-medium text-primary hover:bg-subtle"
                       >
-                        Open
+                        {t("agency.clients.open")}
                       </Link>
                     ) : null}
                     {manages ? (
                       <Button size="compact" disabled={status.isPending} onClick={() => status.mutate(c)}>
-                        {c.status === "active" ? "Suspend" : "Reactivate"}
+                        {c.status === "active" ? t("agency.clients.suspend") : t("agency.clients.reactivate")}
                       </Button>
                     ) : null}
                   </div>
@@ -291,6 +304,7 @@ function Clients({
 }
 
 function NewClient({ agencyId, close }: { agencyId: string; close: () => void }) {
+  const t = useT();
   const client = useQueryClient();
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
@@ -307,17 +321,17 @@ function NewClient({ agencyId, close }: { agencyId: string; close: () => void })
       onOpenChange={(o) => {
         if (!o) close();
       }}
-      title="New client"
+      title={t("agency.clients.new")}
       footer={
         <>
-          <Button onClick={close}>Cancel</Button>
+          <Button onClick={close}>{t("agency.cancel")}</Button>
           <Button
             type="submit"
             form="new-client"
             variant="primary"
             disabled={!name.trim() || slug.length < 3 || create.isPending}
           >
-            Create client workspace
+            {t("agency.newClient.submit")}
           </Button>
         </>
       }
@@ -331,10 +345,10 @@ function NewClient({ agencyId, close }: { agencyId: string; close: () => void })
         }}
       >
         {create.isError ? <ProblemBanner error={create.error} /> : null}
-        <Field label="Client name">
+        <Field label={t("agency.newClient.name")}>
           {(p) => <Input {...p} dir="auto" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />}
         </Field>
-        <Field label="Workspace address" help="Lower-case letters, digits and hyphens.">
+        <Field label={t("agency.newClient.slug")} help={t("agency.newClient.slug.help")}>
           {(p) => (
             <Input
               {...p}
@@ -361,6 +375,7 @@ function Team({
   clients: AgencyClientSummary[];
   error: unknown;
 }) {
+  const t = useT();
   const client = useQueryClient();
   const [adding, setAdding] = useState(false);
   const [granting, setGranting] = useState<string>();
@@ -376,18 +391,18 @@ function Team({
     <div className="flex flex-col gap-5">
       <div>
         <Button variant="primary" icon={<UserPlus className="size-icon" />} onClick={() => setAdding(true)}>
-          Add team member
+          {t("agency.team.add")}
         </Button>
       </div>
       {error ? <ProblemBanner error={error} /> : null}
       {remove.isError ? <ProblemBanner error={remove.error} /> : null}
-      <Table label="Team">
+      <Table label={t("agency.tab.team")}>
         <THead>
           <tr>
-            <Th>Person</Th>
-            <Th>Role</Th>
-            <Th>Clients</Th>
-            <Th>Actions</Th>
+            <Th>{t("agency.col.person")}</Th>
+            <Th>{t("agency.col.role")}</Th>
+            <Th>{t("agency.tab.clients")}</Th>
+            <Th>{t("agency.col.actions")}</Th>
           </tr>
         </THead>
         <tbody>
@@ -401,26 +416,29 @@ function Team({
                   <span className="text-small text-tertiary">{m.email}</span>
                 </div>
               </Td>
-              <Td>{ROLE_LABEL[m.role]}</Td>
+              <Td>{t(ROLE_LABEL[m.role])}</Td>
               <Td>
                 {m.role === "owner" ? (
-                  <span className="text-secondary">All clients</span>
+                  <span className="text-secondary">{t("agency.team.allClients")}</span>
                 ) : m.clients.length === 0 ? (
-                  <span className="text-secondary">None yet</span>
+                  <span className="text-secondary">{t("agency.team.noneYet")}</span>
                 ) : (
-                  <ul className="flex flex-wrap gap-2" aria-label={`Clients ${m.name} can open`}>
+                  <ul className="flex flex-wrap gap-2" aria-label={t("agency.team.clientsOf", { name: m.name })}>
                     {m.clients.map((c) => (
                       <li
                         key={c.workspaceId}
                         className="inline-flex items-center gap-2 rounded-full border border-hairline bg-subtle py-1 ps-3 pe-2 text-small text-primary"
                       >
                         <span dir="auto">{nameOf(c.workspaceId)}</span>
-                        <span className="text-tertiary">· {ACCESS_LABEL[c.role]}</span>
+                        <span className="text-tertiary">· {t(ACCESS_LABEL[c.role])}</span>
                         {manages ? (
                           <button
                             type="button"
                             className="rounded-full p-1 text-tertiary hover:bg-surface hover:text-primary"
-                            aria-label={`Remove ${m.name}'s access to ${nameOf(c.workspaceId)}`}
+                            aria-label={t("agency.team.removeAccessOf", {
+                              name: m.name,
+                              client: nameOf(c.workspaceId),
+                            })}
                             onClick={() => setRevoking({ member: m, workspaceId: c.workspaceId })}
                           >
                             <X className="size-icon-sm" aria-hidden="true" />
@@ -435,7 +453,7 @@ function Team({
                 {m.role === "owner" ? null : (
                   <div className="flex gap-3">
                     <Button size="compact" onClick={() => setGranting(m.id)}>
-                      Give access
+                      {t("agency.team.giveAccess")}
                     </Button>
                     <Button
                       size="compact"
@@ -443,7 +461,7 @@ function Team({
                       disabled={remove.isPending}
                       onClick={() => remove.mutate(m.id)}
                     >
-                      Remove
+                      {t("agency.team.remove")}
                     </Button>
                   </div>
                 )}
@@ -470,6 +488,7 @@ function Team({
 }
 
 function AddMember({ agencyId, close }: { agencyId: string; close: () => void }) {
+  const t = useT();
   const client = useQueryClient();
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<Exclude<AgencyRole, "owner">>("developer");
@@ -486,13 +505,13 @@ function AddMember({ agencyId, close }: { agencyId: string; close: () => void })
       onOpenChange={(o) => {
         if (!o) close();
       }}
-      title="Add team member"
-      description="They need a Wakeelk account. They reach no client until you give them access."
+      title={t("agency.team.add")}
+      description={t("agency.addMember.description")}
       footer={
         <>
-          <Button onClick={close}>Cancel</Button>
+          <Button onClick={close}>{t("agency.cancel")}</Button>
           <Button type="submit" form="add-member" variant="primary" disabled={!email.includes("@") || add.isPending}>
-            Add to the agency
+            {t("agency.addMember.submit")}
           </Button>
         </>
       }
@@ -506,16 +525,16 @@ function AddMember({ agencyId, close }: { agencyId: string; close: () => void })
         }}
       >
         {add.isError ? <ProblemBanner error={add.error} /> : null}
-        <Field label="Email">
+        <Field label={t("agency.addMember.email")}>
           {(p) => <Input {...p} type="email" dir="ltr" value={email} onChange={(e) => setEmail(e.target.value)} />}
         </Field>
-        <Field label="Role">
+        <Field label={t("agency.col.role")}>
           {(p) => (
             <Select {...p} value={role} onChange={(e) => setRole(e.target.value as Exclude<AgencyRole, "owner">)}>
-              <option value="admin">Admin: manages clients and the team</option>
-              <option value="developer">Developer: builds in the clients given</option>
-              <option value="support">Support: helps in the clients given</option>
-              <option value="billing">Billing: manages client billing</option>
+              <option value="admin">{t("agency.addMember.role.admin")}</option>
+              <option value="developer">{t("agency.addMember.role.developer")}</option>
+              <option value="support">{t("agency.addMember.role.support")}</option>
+              <option value="billing">{t("agency.addMember.role.billing")}</option>
             </Select>
           )}
         </Field>
@@ -524,7 +543,23 @@ function AddMember({ agencyId, close }: { agencyId: string; close: () => void })
   );
 }
 
-const ACCESS_LABEL: Record<ClientAccessRole, string> = { admin: "Admin", builder: "Builder", viewer: "Viewer" };
+const ACCESS_LABEL: Record<ClientAccessRole, MessageKey> = {
+  admin: "agency.access.admin",
+  builder: "agency.access.builder",
+  viewer: "agency.access.viewer",
+};
+
+/**
+ * Fills `{name}` placeholders with React nodes, so a sentence keeps its word order in every
+ * language while names stay in their own `<bdi>`.
+ */
+function fillNodes(template: string, nodes: Record<string, ReactNode>): ReactNode[] {
+  return template.split(/(\{\w+\})/).map((part, i) => {
+    const name = /^\{(\w+)\}$/.exec(part)?.[1];
+    // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one fixed sentence never reorder.
+    return name !== undefined && name in nodes ? <span key={i}>{nodes[name]}</span> : part;
+  });
+}
 
 /**
  * Takes one person's access to one client away (ADR-099 §7). Their agency membership stays; they
@@ -543,6 +578,7 @@ function RevokeAccess({
   clientName: string;
   close: () => void;
 }) {
+  const t = useT();
   const client = useQueryClient();
   const revoke = useMutation({
     mutationFn: () => api("DELETE", `/v1/agencies/${agencyId}/clients/${workspaceId}/access/${member.id}`),
@@ -557,20 +593,21 @@ function RevokeAccess({
       onOpenChange={(o) => {
         if (!o) close();
       }}
-      title="Remove access to a client"
+      title={t("agency.revoke.title")}
       footer={
         <>
-          <Button onClick={close}>Cancel</Button>
+          <Button onClick={close}>{t("agency.cancel")}</Button>
           <Button variant="danger" disabled={revoke.isPending} onClick={() => revoke.mutate()}>
-            {revoke.isPending ? "Removing…" : "Remove access"}
+            {revoke.isPending ? t("agency.revoke.working") : t("agency.revoke.confirm")}
           </Button>
         </>
       }
     >
       <p className="text-body text-secondary">
-        <bdi className="font-medium text-primary">{member.name}</bdi> can no longer open{" "}
-        <bdi className="font-medium text-primary">{clientName}</bdi>. They stay on your team, and you can give access
-        again at any time.
+        {fillNodes(t("agency.revoke.body"), {
+          member: <bdi className="font-medium text-primary">{member.name}</bdi>,
+          client: <bdi className="font-medium text-primary">{clientName}</bdi>,
+        })}
       </p>
       {revoke.isError ? <ProblemBanner error={revoke.error} /> : null}
     </Dialog>
@@ -588,6 +625,7 @@ function GrantAccess({
   clients: AgencyClientSummary[];
   close: () => void;
 }) {
+  const t = useT();
   const client = useQueryClient();
   const [workspaceId, setWorkspaceId] = useState(clients.at(0)?.workspaceId ?? "");
   const [role, setRole] = useState<ClientAccessRole>("builder");
@@ -604,12 +642,12 @@ function GrantAccess({
       onOpenChange={(o) => {
         if (!o) close();
       }}
-      title="Give access to a client"
+      title={t("agency.grant.title")}
       footer={
         <>
-          <Button onClick={close}>Cancel</Button>
+          <Button onClick={close}>{t("agency.cancel")}</Button>
           <Button type="submit" form="grant-access" variant="primary" disabled={!workspaceId || grant.isPending}>
-            Give access
+            {t("agency.team.giveAccess")}
           </Button>
         </>
       }
@@ -623,7 +661,7 @@ function GrantAccess({
         }}
       >
         {grant.isError ? <ProblemBanner error={grant.error} /> : null}
-        <Field label="Client">
+        <Field label={t("agency.grant.client")}>
           {(p) => (
             <Select {...p} value={workspaceId} onChange={(e) => setWorkspaceId(e.target.value)}>
               {clients.map((c) => (
@@ -634,12 +672,12 @@ function GrantAccess({
             </Select>
           )}
         </Field>
-        <Field label="Role in the client's workspace">
+        <Field label={t("agency.grant.role")}>
           {(p) => (
             <Select {...p} value={role} onChange={(e) => setRole(e.target.value as ClientAccessRole)}>
-              <option value="admin">Admin</option>
-              <option value="builder">Builder</option>
-              <option value="viewer">Viewer</option>
+              <option value="admin">{t("agency.access.admin")}</option>
+              <option value="builder">{t("agency.access.builder")}</option>
+              <option value="viewer">{t("agency.access.viewer")}</option>
             </Select>
           )}
         </Field>

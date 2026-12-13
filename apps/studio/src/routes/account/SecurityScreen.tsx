@@ -5,7 +5,7 @@ import { CircleCheck, Copy, ShieldCheck } from "lucide-react";
 import { type FormEvent, useMemo, useState } from "react";
 import { encode } from "uqr";
 import { useConfirmTwoFactor, useSignOut, useStartTwoFactor, useTwoFactorStatus } from "../../api/queries";
-import { useT } from "../../i18n";
+import { useProblemText, useT } from "../../i18n";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 import { AuthLayout } from "../auth/AuthLayout";
 import { SignOutOtherDevices, TurnOffTwoStep } from "./SecurityActions";
@@ -53,6 +53,7 @@ export function manualKey(totpUri: string): string {
  */
 export function SecurityScreen() {
   const t = useT();
+  const say = useProblemText();
   const navigate = useNavigate();
   const status = useTwoFactorStatus();
   const start = useStartTwoFactor();
@@ -136,9 +137,9 @@ export function SecurityScreen() {
           {turnedOff ? <Banner tone="success" title={t("securityExtras.offDone")} /> : null}
           <p className="text-body text-secondary">{t("security.offBody")}</p>
           {stale ? (
-            <Banner tone="warning" title={start.error instanceof ApiError ? start.error.problem.title : ""}>
+            <Banner tone="warning" title={start.error instanceof ApiError ? say(start.error.problem).title : ""}>
               <div className="flex flex-col gap-4">
-                <span>{start.error instanceof ApiError ? start.error.problem.fix : ""}</span>
+                <span>{start.error instanceof ApiError ? say(start.error.problem).fix : ""}</span>
                 <Button type="button" onClick={signInAgain} disabled={signOut.isPending}>
                   {t("security.signInAgain")}
                 </Button>
