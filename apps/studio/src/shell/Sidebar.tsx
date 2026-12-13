@@ -1,7 +1,5 @@
 import {
   BookOpenText,
-  CaretDoubleLeft,
-  CaretDoubleRight,
   CaretUpDown,
   ChatsCircle,
   Check,
@@ -11,18 +9,32 @@ import {
   PlugsConnected,
   Plus,
   Robot,
+  ShieldCheck,
+  SidebarSimple,
   SignOut as SignOutIcon,
   SquaresFour,
   Sun,
   Table,
+  UserGear,
   UsersThree,
 } from "@phosphor-icons/react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { BRAND } from "@wakeel/config/brand";
-import { FRAME_CARD, FRAME_ITEM, FrameGroup, FrameItemBody, FrameNav, Monogram, useTheme } from "@wakeel/ui";
+import {
+  FRAME_CARD,
+  FRAME_ITEM,
+  FrameAccountMenu,
+  FrameBrand,
+  FrameGroup,
+  FrameItemBody,
+  FrameNav,
+  Monogram,
+  useTheme,
+} from "@wakeel/ui";
 import { useSyncExternalStore } from "react";
 import { ApiError } from "../api/client";
-import { useQuota, useSession, useSignOut, useWorkspace, useWorkspaces } from "../api/queries";
+import { useAdminAccess, useQuota, useSession, useSignOut, useWorkspace, useWorkspaces } from "../api/queries";
+import { ENDONYM, LOCALES, type Locale, useLocale, useT } from "../i18n";
 import { useAgencies } from "../routes/agency/AgencyScreen";
 import { Menu, MenuItem } from "./Menu";
 import { markSignOut } from "./sign-out-intent";
@@ -213,60 +225,73 @@ export function roleLabel(role: string | null | undefined): string {
   return `${role.charAt(0).toUpperCase()}${role.slice(1)}`;
 }
 
+/** Where the Back Office is served (its own app, under /admin). */
+const BACK_OFFICE = "/admin/";
+
+/**
+ * The person's menu (Eyad, 2026-12-13): who is signed in, account security, the Back Office for
+ * administrators, the theme and the language, and sign out last.
+ */
 function UserMenu({ workspaceId, collapsed }: { workspaceId: string; collapsed: boolean }) {
+  const t = useT();
+  const { locale, setLocale } = useLocale();
   const session = useSession();
   const workspace = useWorkspace(workspaceId);
+  const admin = useAdminAccess();
   const signOut = useSignOut();
   const navigate = useNavigate();
   const [theme, toggleTheme] = useTheme();
   const user = session.data?.user;
   return (
-    <Menu
-      label="Account"
-      side="top"
-      triggerClassName={`${FRAME_CARD} wk-frame-card--quiet`}
-      trigger={
-        <>
-          <Monogram name={user?.name ?? user?.email ?? ""} shape="round" />
-          {collapsed ? null : (
-            <span className="wk-frame-card__text">
-              <span className="wk-frame-card__title">
-                <bdi dir="auto">{user?.name ?? ""}</bdi>
-              </span>
-              <span className="wk-frame-card__meta" title={user?.email ?? ""}>
-                {roleLabel(workspace.data?.role) || user?.email || ""}
-              </span>
-            </span>
-          )}
-        </>
-      }
-    >
-      {(close) => (
-        <>
-          <MenuItem
-            icon={theme === "dark" ? <Sun /> : <Moon />}
-            onSelect={() => {
-              close();
-              toggleTheme();
-            }}
-          >
-            {theme === "dark" ? "Light theme" : "Dark theme"}
-          </MenuItem>
-          <MenuItem
-            icon={<SignOutIcon />}
-            onSelect={() => {
-              close();
-              markSignOut();
-              signOut.mutate(undefined, {
-                onSettled: () => void navigate({ to: "/sign-in", replace: true }),
-              });
-            }}
-          >
-            Sign out
-          </MenuItem>
-        </>
-      )}
-    </Menu>
+    <FrameAccountMenu
+      label={t("account.menu")}
+      name={user?.name ?? ""}
+      email={user?.email ?? ""}
+      meta={roleLabel(workspace.data?.role)}
+      collapsed={collapsed}
+      entries={[
+        {
+          key: "security",
+          label: t("account.security"),
+          icon: <ShieldCheck />,
+          onSelect: () => void navigate({ to: "/account/security" }),
+        },
+        ...(admin.data === true
+          ? [{ key: "admin", label: t("account.backOffice"), icon: <UserGear />, href: BACK_OFFICE }]
+          : []),
+      ]}
+      choices={[
+        {
+          key: "theme",
+          label: t("account.theme"),
+          value: theme,
+          onChange: (next) => {
+            if (next !== theme) toggleTheme();
+          },
+          options: [
+            { value: "light", label: <Sun aria-hidden="true" />, title: t("account.light") },
+            { value: "dark", label: <Moon aria-hidden="true" />, title: t("account.dark") },
+          ],
+        },
+        {
+          key: "language",
+          label: t("account.language"),
+          value: locale,
+          onChange: (next) => setLocale(next as Locale),
+          options: LOCALES.map((l) => ({ value: l, label: ENDONYM[l], lang: l })),
+        },
+      ]}
+      signOut={{
+        label: t("account.signOut"),
+        icon: <SignOutIcon className="wk-flip-rtl" />,
+        onSelect: () => {
+          markSignOut();
+          signOut.mutate(undefined, {
+            onSettled: () => void navigate({ to: "/sign-in", replace: true }),
+          });
+        },
+      }}
+    />
   );
 }
 
@@ -290,39 +315,24 @@ export function Sidebar({ workspaceId, botId }: { workspaceId?: string; botId?: 
       {...extra}
     />
   );
-  const collapseLabel = collapsed ? "Expand the sidebar" : "Collapse the sidebar";
+  const t = useT();
   return (
     <FrameNav
       label="Studio"
       collapsed={collapsed}
       brand={
-        <>
-          <img src={BRAND.logo.mark} alt="" className="size-tile-sm object-contain" />
-          {collapsed ? null : <span className="truncate">{BRAND.name}</span>}
-        </>
+        <FrameBrand
+          mark={<img src={BRAND.logo.mark} alt="" />}
+          name={BRAND.name}
+          collapsed={collapsed}
+          onToggle={toggle}
+          labels={{ expand: t("rail.expand"), collapse: t("rail.collapse") }}
+          expandIcon={<SidebarSimple />}
+          collapseIcon={<SidebarSimple />}
+        />
       }
       top={workspaceId ? <WorkspaceMenu workspaceId={workspaceId} collapsed={collapsed} /> : undefined}
-      footer={
-        <>
-          <button
-            type="button"
-            onClick={toggle}
-            aria-label={collapseLabel}
-            title={collapseLabel}
-            aria-expanded={!collapsed}
-            className={FRAME_ITEM}
-          >
-            <FrameItemBody
-              icon={
-                collapsed ? <CaretDoubleRight className="wk-flip-rtl" /> : <CaretDoubleLeft className="wk-flip-rtl" />
-              }
-              label="Collapse"
-              collapsed={collapsed}
-            />
-          </button>
-          {workspaceId ? <UserMenu workspaceId={workspaceId} collapsed={collapsed} /> : null}
-        </>
-      }
+      footer={workspaceId ? <UserMenu workspaceId={workspaceId} collapsed={collapsed} /> : undefined}
     >
       {workspaceId ? (
         <>

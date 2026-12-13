@@ -211,6 +211,242 @@
   justify-content: center;
   padding-inline: 0;
 }
+/* The brand row's fold and unfold (Eyad, 2026-12-13): no Collapse row at the bottom. */
+.wk-frame-brand__mark {
+  display: grid;
+  width: var(--size-tile-sm);
+  height: var(--size-tile-sm);
+  flex-shrink: 0;
+  place-items: center;
+}
+.wk-frame-brand__mark > img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.wk-frame-brand__name {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wk-frame-brand__fold,
+.wk-frame-brand__unfold {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: var(--radius-md);
+  color: var(--frame-rail-text);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    opacity var(--duration-fast) var(--ease-out);
+}
+.wk-frame-brand__fold {
+  width: var(--size-control-sm);
+  height: var(--size-control-sm);
+  opacity: 0;
+}
+.wk-frame-brand__fold > svg,
+.wk-frame-brand__swap > svg {
+  width: var(--size-icon-lg);
+  height: var(--size-icon-lg);
+}
+/* The fold shows while the column is in use, and always where there is no hover. */
+.wk-frame-nav:is(:hover, :focus-within) .wk-frame-brand__fold,
+.wk-frame-brand__fold:focus-visible {
+  opacity: 1;
+}
+@media (hover: none) {
+  .wk-frame-brand__fold {
+    opacity: 1;
+  }
+}
+.wk-frame-brand__unfold {
+  width: var(--size-control-lg);
+  height: var(--size-control-lg);
+}
+.wk-frame-brand__unfold > * {
+  grid-area: 1 / 1;
+  transition:
+    opacity var(--duration-base) var(--ease-out),
+    rotate var(--duration-base) var(--ease-out);
+}
+.wk-frame-brand__swap {
+  display: grid;
+  place-items: center;
+  opacity: 0;
+}
+.wk-frame-brand__unfold:is(:hover, :focus-visible) .wk-frame-brand__mark {
+  opacity: 0;
+}
+.wk-frame-brand__unfold:is(:hover, :focus-visible) .wk-frame-brand__swap {
+  opacity: 1;
+}
+.wk-frame-brand__fold:hover,
+.wk-frame-brand__unfold:hover {
+  background: var(--frame-rail-hover);
+  color: var(--frame-rail-text-strong);
+}
+.wk-frame-brand__fold:focus-visible,
+.wk-frame-brand__unfold:focus-visible {
+  outline: var(--size-focus-ring) solid var(--accent);
+  outline-offset: var(--size-focus-ring);
+}
+/* The arrows point the way the column moves, which is the other way round in Arabic. */
+[dir="rtl"] .wk-frame-brand__fold > svg,
+[dir="rtl"] .wk-frame-brand__swap > svg {
+  scale: -1 1;
+}
+
+/* The person's menu (Eyad, 2026-12-13). It floats, so it has the pop shadow. */
+.wk-account {
+  position: relative;
+}
+.wk-account__panel {
+  position: absolute;
+  z-index: 40;
+  display: flex;
+  width: var(--size-picker);
+  flex-direction: column;
+  padding: var(--space-2);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-pop);
+  color: var(--text-primary);
+}
+.wk-account__panel:focus {
+  outline: none;
+}
+.wk-account__panel[data-side="above"] {
+  inset-block-end: calc(100% + var(--space-4));
+  inset-inline-start: 0;
+}
+.wk-account__panel[data-side="beside"] {
+  inset-block-end: 0;
+  inset-inline-start: calc(100% + var(--space-6));
+}
+.wk-account__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-5) var(--space-4);
+}
+.wk-account__head .wk-monogram {
+  width: var(--size-tile-lg);
+  height: var(--size-tile-lg);
+  font-size: var(--font-size-body);
+}
+.wk-account__who {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+.wk-account__name {
+  overflow: hidden;
+  font-size: var(--font-size-body);
+  font-weight: var(--type-weight-semibold);
+  line-height: var(--line-height-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wk-account__email {
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wk-account__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-block: var(--space-2);
+  border-block-start: var(--size-hairline) solid var(--border-hairline);
+}
+.wk-account__item {
+  display: flex;
+  height: var(--size-control);
+  align-items: center;
+  gap: var(--space-4);
+  padding-inline: var(--space-4);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
+  text-align: start;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+.wk-account__item:is(:hover, :focus-visible),
+.wk-account__segment:focus-visible {
+  outline: none;
+  background: var(--bg-subtle);
+}
+.wk-account__icon {
+  display: grid;
+  width: var(--size-icon);
+  height: var(--size-icon);
+  flex-shrink: 0;
+  place-items: center;
+  color: var(--text-secondary);
+}
+.wk-account__icon > svg {
+  width: 100%;
+  height: 100%;
+}
+.wk-account__item--danger,
+.wk-account__item--danger .wk-account__icon {
+  color: var(--error);
+}
+.wk-account__choice {
+  display: flex;
+  height: var(--size-control);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding-inline: var(--space-4);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
+}
+.wk-account__segments {
+  display: inline-flex;
+  padding: var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--bg-muted);
+}
+.wk-account__segment {
+  display: inline-flex;
+  height: var(--size-control-sm);
+  min-width: var(--size-control-sm);
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding-inline: var(--space-4);
+  border-radius: var(--radius-xs);
+  color: var(--text-secondary);
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+.wk-account__segment > svg {
+  width: var(--size-icon);
+  height: var(--size-icon);
+}
+.wk-account__segment[aria-checked="true"] {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+.wk-account__segment:focus-visible {
+  outline: var(--size-focus-ring) solid var(--accent);
+  outline-offset: calc(var(--size-focus-ring) * -1);
+}
+
 .wk-frame-nav__top {
   padding-inline: var(--space-5);
   padding-block-end: var(--space-6);

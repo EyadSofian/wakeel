@@ -376,6 +376,15 @@ export async function mockApi(
           })
         : json(route, 200, d.session);
     }
+    // The review person administers the platform, so the account menu offers the Back Office.
+    if (path === "/v1/admin/me")
+      return json(route, 200, {
+        userId: owner,
+        roleKey: "owner",
+        roleName: "Owner",
+        permissions: ["overview.read"],
+        allPermissions: ["overview.read"],
+      });
     // Account security (ADR-078 §3): two-step verification is off until it is set up.
     if (path === "/v1/auth/mfa") return json(route, 200, { enabled: false });
     if (path === "/v1/auth/mfa/enrol")
