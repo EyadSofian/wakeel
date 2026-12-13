@@ -1,6 +1,6 @@
 # ADR-101: Room on the agent page, resizable panes, and the controls in the top bar
 
-**Status:** proposed (2026-12-13). Waiting for Eyad's review of PR p32-1.
+**Status:** accepted (2026-12-13). Eyad wrote "Approve, merge them".
 **Owner input:** Eyad, 2026-12-13:
 - the agent page is very crowded because two sidebars are open at once;
 - every panel on the agent page should be resizable with the cursor, and nothing removed;
