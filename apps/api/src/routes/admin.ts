@@ -1,5 +1,24 @@
 import { BRAND } from "@wakeel/config";
-import { ADMIN_PERMISSIONS, AppError, DEFAULT_TRIAL_SECONDS, WorkspaceId } from "@wakeel/contracts";
+import {
+  ADMIN_PERMISSIONS,
+  AdminAuditPage,
+  AdminCreated,
+  AdminList,
+  AdminListQuery,
+  AdminMe,
+  AdminTrial,
+  AdminWorkspaceState,
+  AppError,
+  DEFAULT_TRIAL_SECONDS,
+  GrantParams,
+  PlatformActivity,
+  PlatformListQuery,
+  PlatformOverview,
+  PlatformUserList,
+  PlatformWorkspaceList,
+  UserParams,
+  WorkspaceParams,
+} from "@wakeel/contracts";
 import {
   activateTrial,
   catalogPlan,
@@ -26,7 +45,8 @@ import {
 } from "@wakeel/db";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { auditAdmin, requireAdmin } from "../admin";
+import { adminChange, adminWorkspaceChange, requireAdmin } from "../admin";
+import { pathParams } from "../params";
 import type { StudioDeps } from "../studio";
 
 /**
@@ -40,14 +60,11 @@ import type { StudioDeps } from "../studio";
  * even for an administrator, so an admin mistake cannot read across workspaces either — the
  * platform-wide reads here return counts, names and plans only.
  *
- * Every mutation writes an audit entry naming the permission used.
+ * Every mutation writes an audit entry naming the permission used, in the transaction that makes
+ * the change (ADR-103). Path parameters are parsed with their schemas and every answer is parsed
+ * with its contract before it is sent, so a column a repository should not have returned is dropped
+ * here rather than shipped.
  */
-
-const ListQuery = z.object({
-  search: z.string().trim().max(200).optional(),
-  limit: z.coerce.number().int().min(1).max(100).optional(),
-  after: z.string().max(64).optional(),
-});
 
 /** Seconds, as an administrator enters them: whole hours, bounded well below the engine's cap. */
 const ExtendRequest = z.object({
@@ -83,11 +100,12 @@ const GrantAdminRequest = z.object({
   note: z.string().trim().max(500).optional(),
 });
 
-const workspaceParam = (request: { params: unknown }): string => {
-  const parsed = WorkspaceId.safeParse((request.params as { workspaceId?: string }).workspaceId);
-  if (!parsed.success) throw new AppError("validation_failed");
-  return parsed.data;
-};
+const AuditQuery = z.object({
+  actorUserId: z.string().max(64).optional(),
+  targetWorkspaceId: z.string().max(64).optional(),
+  limit: z.coerce.number().int().min(1).max(200).optional(),
+  before: z.coerce.date().optional(),
+});
 
 export async function adminRoutes(app: FastifyInstance, deps: StudioDeps): Promise<void> {
   /**
@@ -99,41 +117,47 @@ export async function adminRoutes(app: FastifyInstance, deps: StudioDeps): Promi
    */
   app.get("/v1/admin/me", async (request, reply) => {
     const actor = await requireAdmin(deps, request, reply, "overview.read");
-    return reply.header("cache-control", "no-store").send({
-      userId: actor.userId,
-      roleKey: actor.context.role?.key ?? null,
-      roleName: actor.context.role?.name ?? null,
-      permissions: actor.permissions,
-      /** Sent so the catalogue is in one place; the interface must not infer it from the role. */
-      allPermissions: ADMIN_PERMISSIONS,
-    });
+    return reply.header("cache-control", "no-store").send(
+      AdminMe.parse({
+        userId: actor.userId,
+        roleKey: actor.context.role?.key ?? null,
+        roleName: actor.context.role?.name ?? null,
+        permissions: actor.permissions,
+        allPermissions: ADMIN_PERMISSIONS,
+      }),
+    );
   });
 
   app.get("/v1/admin/overview", async (request, reply) => {
     await requireAdmin(deps, request, reply, "overview.read");
-    return reply.header("cache-control", "no-store").send(await platformOverview(deps.db.platform));
+    return reply
+      .header("cache-control", "no-store")
+      .send(PlatformOverview.parse(await platformOverview(deps.db.platform)));
   });
 
   /** ADR-092 operator dashboard: per-day sign-ups and workspaces, plans, trials ending soon. */
   app.get("/v1/admin/overview/activity", async (request, reply) => {
     await requireAdmin(deps, request, reply, "overview.read");
-    return reply.header("cache-control", "no-store").send(await platformActivity(deps.db.platform, deps.now()));
+    const activity = await platformActivity(deps.db.platform, deps.now());
+    return reply.header("cache-control", "no-store").send(PlatformActivity.parse(activity));
   });
 
   // Users -----------------------------------------------------------------------------------------
 
   app.get("/v1/admin/users", async (request, reply) => {
     await requireAdmin(deps, request, reply, "users.read");
-    const query = ListQuery.parse(request.query);
-    return reply.header("cache-control", "no-store").send(await listPlatformUsers(deps.db.platform, query));
+    const query = PlatformListQuery.parse(request.query);
+    const page = await listPlatformUsers(deps.db.platform, query);
+    return reply.header("cache-control", "no-store").send(PlatformUserList.parse(page));
   });
 
   // Workspaces ------------------------------------------------------------------------------------
 
   app.get("/v1/admin/workspaces", async (request, reply) => {
     await requireAdmin(deps, request, reply, "workspaces.read");
-    const query = ListQuery.parse(request.query);
-    return reply.header("cache-control", "no-store").send(await listPlatformWorkspaces(deps.db.platform, query));
+    const query = PlatformListQuery.parse(request.query);
+    const page = await listPlatformWorkspaces(deps.db.platform, query, deps.now());
+    return reply.header("cache-control", "no-store").send(PlatformWorkspaceList.parse(page));
   });
 
   /**
@@ -143,7 +167,7 @@ export async function adminRoutes(app: FastifyInstance, deps: StudioDeps): Promi
    */
   app.get("/v1/admin/workspaces/:workspaceId", async (request, reply) => {
     await requireAdmin(deps, request, reply, "workspaces.read");
-    const workspaceId = workspaceParam(request);
+    const { workspaceId } = pathParams(WorkspaceParams, request);
     const now = deps.now();
     const state = await deps.db.withWorkspace(workspaceId, async (tx) => ({
       entitlement: await loadEntitlement(tx, now),
@@ -152,14 +176,16 @@ export async function adminRoutes(app: FastifyInstance, deps: StudioDeps): Promi
     }));
     // ADR-098 §4: the subscription is a platform row, read by the workspace's id.
     const subscription = (await workspaceSubscription(deps.db.platform, workspaceId)) ?? null;
-    return reply.header("cache-control", "no-store").send({ ...state, subscription });
+    return reply
+      .header("cache-control", "no-store")
+      .send(AdminWorkspaceState.parse({ ...state, trial: state.trial ?? null, subscription }));
   });
 
   // Trials ----------------------------------------------------------------------------------------
 
   app.post("/v1/admin/workspaces/:workspaceId/trial", async (request, reply) => {
     const actor = await requireAdmin(deps, request, reply, "trials.activate");
-    const workspaceId = workspaceParam(request);
+    const { workspaceId } = pathParams(WorkspaceParams, request);
     const body = ActivateTrialRequest.parse(request.body ?? {});
     // ADR-098: a trial is of a plan on sale. Before this, any key was accepted, including the
     // Back Office's old "standard" default, which is not a plan and entitled nothing.
@@ -186,66 +212,74 @@ export async function adminRoutes(app: FastifyInstance, deps: StudioDeps): Promi
     const eligibility = await checkTrialEligibility(deps.db.platform, subjects);
     if (!eligibility.eligible) throw new AppError("trial_not_eligible", { contactEmail: BRAND.contactEmail });
 
-    const trial = await deps.db.withWorkspace(workspaceId, (tx) =>
-      activateTrial(tx, {
-        planKey: body.planKey,
-        seconds: body.hours === undefined ? DEFAULT_TRIAL_SECONDS : body.hours * 3600,
-        createdBy: actor.userId,
-        subjects,
+    const trial = await adminWorkspaceChange(
+      { deps, request, actor, permission: "trials.activate" },
+      workspaceId,
+      (tx) =>
+        activateTrial(tx, {
+          planKey: body.planKey,
+          seconds: body.hours === undefined ? DEFAULT_TRIAL_SECONDS : body.hours * 3600,
+          createdBy: actor.userId,
+          subjects,
+        }),
+      (t) => ({
+        action: "trial.activate",
+        targetType: "trial",
+        targetId: t.id,
+        targetWorkspaceId: workspaceId,
+        after: { planKey: t.planKey, endsAt: t.endsAt.toISOString() },
       }),
     );
-
-    await auditAdmin(deps, request, actor, "trials.activate", {
-      action: "trial.activate",
-      targetType: "trial",
-      targetId: trial.id,
-      targetWorkspaceId: workspaceId,
-      after: { planKey: trial.planKey, endsAt: trial.endsAt.toISOString() },
-    });
-    return reply.code(201).send(trial);
+    return reply.code(201).send(AdminTrial.parse(trial));
   });
 
   app.post("/v1/admin/workspaces/:workspaceId/trial/extend", async (request, reply) => {
     const actor = await requireAdmin(deps, request, reply, "trials.extend");
-    const workspaceId = workspaceParam(request);
+    const { workspaceId } = pathParams(WorkspaceParams, request);
     const { hours } = ExtendRequest.parse(request.body);
 
-    const { before, after } = await deps.db.withWorkspace(workspaceId, async (tx) => {
-      const current = await getTrial(tx, "active");
-      if (current === undefined) throw new AppError("not_found");
-      return { before: current, after: await extendTrial(tx, current.id, hours * 3600) };
-    });
-
-    await auditAdmin(deps, request, actor, "trials.extend", {
-      action: "trial.extend",
-      targetType: "trial",
-      targetId: after.id,
-      targetWorkspaceId: workspaceId,
-      before: { endsAt: before.endsAt.toISOString(), extensionCount: before.extensionCount },
-      after: { endsAt: after.endsAt.toISOString(), extensionCount: after.extensionCount },
-    });
-    return reply.send(after);
+    const { after } = await adminWorkspaceChange(
+      { deps, request, actor, permission: "trials.extend" },
+      workspaceId,
+      async (tx) => {
+        const current = await getTrial(tx, "active");
+        if (current === undefined) throw new AppError("not_found");
+        return { before: current, after: await extendTrial(tx, current.id, hours * 3600) };
+      },
+      ({ before, after }) => ({
+        action: "trial.extend",
+        targetType: "trial",
+        targetId: after.id,
+        targetWorkspaceId: workspaceId,
+        before: { endsAt: before.endsAt.toISOString(), extensionCount: before.extensionCount },
+        after: { endsAt: after.endsAt.toISOString(), extensionCount: after.extensionCount },
+      }),
+    );
+    return reply.send(AdminTrial.parse(after));
   });
 
   app.post("/v1/admin/workspaces/:workspaceId/trial/terminate", async (request, reply) => {
     const actor = await requireAdmin(deps, request, reply, "trials.terminate");
-    const workspaceId = workspaceParam(request);
+    const { workspaceId } = pathParams(WorkspaceParams, request);
     const { reason } = TerminateRequest.parse(request.body);
 
-    const ended = await deps.db.withWorkspace(workspaceId, async (tx) => {
-      const current = await getTrial(tx, "active");
-      if (current === undefined) throw new AppError("not_found");
-      return terminateTrial(tx, current.id, { by: actor.userId, reason });
-    });
-
-    await auditAdmin(deps, request, actor, "trials.terminate", {
-      action: "trial.terminate",
-      targetType: "trial",
-      targetId: ended.id,
-      targetWorkspaceId: workspaceId,
-      after: { status: ended.status, reason },
-    });
-    return reply.send(ended);
+    const ended = await adminWorkspaceChange(
+      { deps, request, actor, permission: "trials.terminate" },
+      workspaceId,
+      async (tx) => {
+        const current = await getTrial(tx, "active");
+        if (current === undefined) throw new AppError("not_found");
+        return terminateTrial(tx, current.id, { by: actor.userId, reason });
+      },
+      (t) => ({
+        action: "trial.terminate",
+        targetType: "trial",
+        targetId: t.id,
+        targetWorkspaceId: workspaceId,
+        after: { status: t.status, reason },
+      }),
+    );
+    return reply.send(AdminTrial.parse(ended));
   });
 
   // Entitlement grants ----------------------------------------------------------------------------
@@ -258,52 +292,58 @@ export async function adminRoutes(app: FastifyInstance, deps: StudioDeps): Promi
    */
   app.post("/v1/admin/workspaces/:workspaceId/grants", async (request, reply) => {
     const actor = await requireAdmin(deps, request, reply, "subscriptions.grant");
-    const workspaceId = workspaceParam(request);
+    const { workspaceId } = pathParams(WorkspaceParams, request);
     const body = GrantRequest.parse(request.body);
     // The exact version granted must exist and have been on sale; a draft entitles nobody.
     if ((await catalogPlan(deps.db.platform, body.planKey, body.planVersion)) === undefined)
       throw new AppError("plan_not_found");
 
-    const grantId = await deps.db.withWorkspace(workspaceId, (tx) =>
-      grantEntitlement(tx, {
-        planKey: body.planKey,
-        planVersion: body.planVersion,
-        reason: body.reason,
-        grantedBy: actor.userId,
-        expiresAt: body.expiresAt,
+    const grantId = await adminWorkspaceChange(
+      { deps, request, actor, permission: "subscriptions.grant" },
+      workspaceId,
+      (tx) =>
+        grantEntitlement(tx, {
+          planKey: body.planKey,
+          planVersion: body.planVersion,
+          reason: body.reason,
+          grantedBy: actor.userId,
+          expiresAt: body.expiresAt,
+        }),
+      (id) => ({
+        action: "entitlement.grant",
+        targetType: "entitlement_grant",
+        targetId: id,
+        targetWorkspaceId: workspaceId,
+        after: {
+          planKey: body.planKey,
+          planVersion: body.planVersion,
+          reason: body.reason,
+          expiresAt: body.expiresAt?.toISOString() ?? null,
+        },
       }),
     );
-
-    await auditAdmin(deps, request, actor, "subscriptions.grant", {
-      action: "entitlement.grant",
-      targetType: "entitlement_grant",
-      targetId: grantId,
-      targetWorkspaceId: workspaceId,
-      after: {
-        planKey: body.planKey,
-        planVersion: body.planVersion,
-        reason: body.reason,
-        expiresAt: body.expiresAt?.toISOString() ?? null,
-      },
-    });
-    return reply.code(201).send({ id: grantId });
+    return reply.code(201).send(AdminCreated.parse({ id: grantId }));
   });
 
   app.delete("/v1/admin/workspaces/:workspaceId/grants/:grantId", async (request, reply) => {
     const actor = await requireAdmin(deps, request, reply, "subscriptions.revoke");
-    const workspaceId = workspaceParam(request);
-    const { grantId } = request.params as { grantId: string };
+    const { workspaceId, grantId } = pathParams(GrantParams, request);
 
-    const revoked = await deps.db.withWorkspace(workspaceId, (tx) => revokeEntitlement(tx, grantId, actor.userId));
-    if (!revoked) throw new AppError("not_found");
-
-    await auditAdmin(deps, request, actor, "subscriptions.revoke", {
-      action: "entitlement.revoke",
-      targetType: "entitlement_grant",
-      targetId: grantId,
-      targetWorkspaceId: workspaceId,
-      after: { revoked: true },
-    });
+    await adminWorkspaceChange(
+      { deps, request, actor, permission: "subscriptions.revoke" },
+      workspaceId,
+      async (tx) => {
+        // Thrown inside the transaction, so a revoke of nothing writes no entry either.
+        if (!(await revokeEntitlement(tx, grantId, actor.userId))) throw new AppError("not_found");
+      },
+      () => ({
+        action: "entitlement.revoke",
+        targetType: "entitlement_grant",
+        targetId: grantId,
+        targetWorkspaceId: workspaceId,
+        after: { revoked: true },
+      }),
+    );
     return reply.code(204).send();
   });
 
@@ -311,12 +351,12 @@ export async function adminRoutes(app: FastifyInstance, deps: StudioDeps): Promi
 
   app.get("/v1/admin/admins", async (request, reply) => {
     await requireAdmin(deps, request, reply, "admins.read");
-    const includeRevoked = (request.query as { includeRevoked?: string }).includeRevoked === "true";
+    const includeRevoked = AdminListQuery.parse(request.query).includeRevoked === "true";
     const [admins, roles] = await Promise.all([
       listAdmins(deps.db.platform, { includeRevoked }),
       listAdminRoles(deps.db.platform),
     ]);
-    return reply.header("cache-control", "no-store").send({ admins, roles });
+    return reply.header("cache-control", "no-store").send(AdminList.parse({ admins, roles }));
   });
 
   /**
@@ -325,42 +365,47 @@ export async function adminRoutes(app: FastifyInstance, deps: StudioDeps): Promi
    * Refuses to act on the caller's own grant. Nobody raises their own authority here, and nobody
    * removes their own — the second is as important, because an administrator who locks themselves
    * out of the last superadmin grant leaves the platform with none.
+   *
+   * The caller's own role is the ceiling (ADR-103): they may grant only a role within it, and may
+   * change only someone whose current role is within it.
    */
   app.post("/v1/admin/admins", async (request, reply) => {
     const actor = await requireAdmin(deps, request, reply, "admins.write");
     const body = GrantAdminRequest.parse(request.body);
     if (body.userId === actor.userId) throw new AppError("admin_forbidden");
 
-    const id = await grantAdmin(deps.db.platform, {
-      userId: body.userId,
-      roleKey: body.roleKey,
-      grantedBy: actor.userId,
-      note: body.note,
-    });
-
-    await auditAdmin(deps, request, actor, "admins.write", {
-      action: "admin.grant",
-      targetType: "user",
-      targetId: body.userId,
-      after: { roleKey: body.roleKey, grantId: id },
-    });
-    return reply.code(201).send({ id });
+    const id = await adminChange(
+      { deps, request, actor, permission: "admins.write" },
+      (tx) =>
+        grantAdmin(tx, {
+          userId: body.userId,
+          roleKey: body.roleKey,
+          grantedBy: actor.userId,
+          note: body.note,
+          ceiling: actor.context.role,
+        }),
+      (grantId) => ({
+        action: "admin.grant",
+        targetType: "user",
+        targetId: body.userId,
+        after: { roleKey: body.roleKey, grantId },
+      }),
+    );
+    return reply.code(201).send(AdminCreated.parse({ id }));
   });
 
   app.delete("/v1/admin/admins/:userId", async (request, reply) => {
     const actor = await requireAdmin(deps, request, reply, "admins.write");
-    const { userId } = request.params as { userId: string };
+    const { userId } = pathParams(UserParams, request);
     if (userId === actor.userId) throw new AppError("admin_forbidden");
 
-    const revoked = await revokeAdmin(deps.db.platform, userId, actor.userId);
-    if (!revoked) throw new AppError("not_found");
-
-    await auditAdmin(deps, request, actor, "admins.write", {
-      action: "admin.revoke",
-      targetType: "user",
-      targetId: userId,
-      after: { revoked: true },
-    });
+    await adminChange(
+      { deps, request, actor, permission: "admins.write" },
+      async (tx) => {
+        if (!(await revokeAdmin(tx, userId, actor.userId, actor.context.role))) throw new AppError("not_found");
+      },
+      () => ({ action: "admin.revoke", targetType: "user", targetId: userId, after: { revoked: true } }),
+    );
     return reply.code(204).send();
   });
 
@@ -368,14 +413,8 @@ export async function adminRoutes(app: FastifyInstance, deps: StudioDeps): Promi
 
   app.get("/v1/admin/audit", async (request, reply) => {
     await requireAdmin(deps, request, reply, "audit.read");
-    const query = z
-      .object({
-        actorUserId: z.string().max(64).optional(),
-        targetWorkspaceId: z.string().max(64).optional(),
-        limit: z.coerce.number().int().min(1).max(200).optional(),
-        before: z.coerce.date().optional(),
-      })
-      .parse(request.query);
-    return reply.header("cache-control", "no-store").send(await listAdminAudit(deps.db.platform, query));
+    const query = AuditQuery.parse(request.query);
+    const page = await listAdminAudit(deps.db.platform, query);
+    return reply.header("cache-control", "no-store").send(AdminAuditPage.parse(page));
   });
 }

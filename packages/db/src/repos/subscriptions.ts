@@ -14,8 +14,7 @@ import {
   subscriptionBlock,
 } from "@wakeel/contracts";
 import { and, desc, eq, ne, sql } from "drizzle-orm";
-import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import type { Tx } from "../client";
+import type { PlatformDb, Tx } from "../client";
 import { subscriptions } from "../schema/back-office";
 import { workspaces } from "../schema/platform";
 import { pgError } from "./errors";
@@ -35,7 +34,7 @@ import { currentWorkspace } from "./scope";
  */
 
 type Row = typeof subscriptions.$inferSelect;
-type Db = NodePgDatabase | Tx;
+type Db = PlatformDb;
 const DAY_MS = 86_400_000;
 
 export function toSubscription(row: Row): Subscription {
@@ -82,7 +81,7 @@ export async function workspaceSubscription(db: Db, workspaceId: string): Promis
 }
 
 /** Every subscription the workspace has had, newest first. */
-export async function workspaceSubscriptions(db: NodePgDatabase, workspaceId: string): Promise<Subscription[]> {
+export async function workspaceSubscriptions(db: Db, workspaceId: string): Promise<Subscription[]> {
   const rows = await db
     .select()
     .from(subscriptions)
@@ -139,7 +138,7 @@ export interface CreateSubscriptionInput {
 }
 
 /** Puts a workspace on a plan for a period. One live subscription per workspace. */
-export async function createSubscription(db: NodePgDatabase, input: CreateSubscriptionInput): Promise<Subscription> {
+export async function createSubscription(db: Db, input: CreateSubscriptionInput): Promise<Subscription> {
   const { now } = input;
   if (
     input.periodEnd.getTime() <= now.getTime() ||
@@ -198,7 +197,7 @@ export interface Changed {
  * that the audit entry needs are written once.
  */
 async function mutate(
-  db: NodePgDatabase,
+  db: Db,
   id: string,
   revision: number,
   allowed: readonly SubscriptionStatus[],
@@ -223,7 +222,7 @@ async function mutate(
 
 /** Moves the subscription to a plan on sale now (its current version). The period is unchanged. */
 export function changeSubscriptionPlan(
-  db: NodePgDatabase,
+  db: Db,
   input: { id: string; revision: number; planKey: string; now: Date },
 ): Promise<Changed> {
   return mutate(
@@ -245,7 +244,7 @@ export function changeSubscriptionPlan(
  * extension always gives the workspace the days it says.
  */
 export function extendSubscription(
-  db: NodePgDatabase,
+  db: Db,
   input: { id: string; revision: number; days: number; now: Date },
 ): Promise<Changed> {
   return mutate(
@@ -262,7 +261,7 @@ export function extendSubscription(
 }
 
 export function suspendSubscription(
-  db: NodePgDatabase,
+  db: Db,
   input: { id: string; revision: number; by: string; reason: string; now: Date },
 ): Promise<Changed> {
   return mutate(
@@ -275,10 +274,7 @@ export function suspendSubscription(
   );
 }
 
-export function resumeSubscription(
-  db: NodePgDatabase,
-  input: { id: string; revision: number; now: Date },
-): Promise<Changed> {
+export function resumeSubscription(db: Db, input: { id: string; revision: number; now: Date }): Promise<Changed> {
   return mutate(
     db,
     input.id,
@@ -291,7 +287,7 @@ export function resumeSubscription(
 
 /** Ends the subscription now. The workspace keeps its data; its cached plan returns to free. */
 export function cancelSubscription(
-  db: NodePgDatabase,
+  db: Db,
   input: { id: string; revision: number; by: string; reason: string; now: Date },
 ): Promise<Changed> {
   return mutate(
@@ -315,7 +311,7 @@ export function cancelSubscription(
  * in contracts, and `subscriptions.test.ts` checks the two agree at every boundary.
  */
 export async function listSubscriptions(
-  db: NodePgDatabase,
+  db: Db,
   query: SubscriptionListQuery,
   now: Date,
 ): Promise<{ rows: SubscriptionRow[]; hasMore: boolean }> {

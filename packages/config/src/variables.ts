@@ -168,6 +168,13 @@ export const authEnv = defineEnv({
       "At least 32 random characters; generate with `openssl rand -base64 32`. Signs session cookies and CSRF tokens.",
     secret: true,
   },
+  adminAuditIpKey: {
+    env: "ADMIN_AUDIT_IP_KEY",
+    schema: z.string().min(32).optional(),
+    description:
+      "At least 32 random characters; generate with `openssl rand -base64 32`. Keys the hash of a caller's address in the Back Office audit trail (ADR-103). Unset: a key is derived from AUTH_SECRET.",
+    secret: true,
+  },
   studioOrigin: {
     env: "STUDIO_ORIGIN",
     schema: z

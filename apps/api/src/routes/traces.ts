@@ -2,6 +2,7 @@ import { AppError, Json, SpanId, Trace, TurnId } from "@wakeel/contracts";
 import { listTurnSpans, tracePayloadKey } from "@wakeel/db";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { pathParams } from "../params";
 import { requirePermission, type StudioDeps } from "../studio";
 
 /**
@@ -12,12 +13,11 @@ import { requirePermission, type StudioDeps } from "../studio";
 export async function traceRoutes(app: FastifyInstance, deps: StudioDeps): Promise<void> {
   app.get("/v1/workspaces/:workspaceId/turns/:turnId/trace", async (request, reply) => {
     const ctx = await requirePermission(deps, request, reply, "conversation.read");
-    const parsed = TurnId.safeParse((request.params as { turnId: string }).turnId);
-    if (!parsed.success) throw new AppError("not_found");
-    const spans = await deps.db.withWorkspace(ctx.workspaceId, (tx) => listTurnSpans(tx, parsed.data));
+    const { turnId } = pathParams(z.object({ turnId: TurnId }), request);
+    const spans = await deps.db.withWorkspace(ctx.workspaceId, (tx) => listTurnSpans(tx, turnId));
     const first = spans[0];
     if (!first) throw new AppError("not_found");
-    return Trace.parse({ turnId: parsed.data, conversationId: first.conversationId, spans });
+    return Trace.parse({ turnId, conversationId: first.conversationId, spans });
   });
 
   const selector = z.object({

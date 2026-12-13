@@ -5,9 +5,11 @@ import {
   AppError,
   BUILTIN_SUPERADMIN_KEY,
   newId,
+  roleWithin,
 } from "@wakeel/contracts";
 import { and, desc, eq, isNull, lt, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import type { PlatformDb } from "../client";
 import { adminAuditLog, adminRoles, platformAdmins } from "../schema/back-office";
 import { users } from "../schema/platform";
 
@@ -91,18 +93,22 @@ export interface AdminAuditInput {
   before?: Record<string, unknown>;
   after?: Record<string, unknown>;
   requestId?: string;
-  /** SHA-256 hex of the caller's address. Never the address itself (ADR-078 §11). */
+  /** HMAC-SHA256 hex of the caller's address under the deployment's key (ADR-103). Never the address. */
   ipHash?: string;
 }
 
 /**
  * Records one administrative mutation. Append-only: nothing in this module updates or deletes.
  *
+ * Pass the transaction the change ran in (ADR-103): the entry and the change then commit together,
+ * and an entry that cannot be written takes the change down with it. Written after the change on a
+ * connection of its own, a failed entry would leave a change nobody can account for.
+ *
  * `before` and `after` are passed already redacted by the caller — this function does not know
  * which fields of an arbitrary object are sensitive, so it does not pretend to. A test asserts the
  * shapes the api's writers pass.
  */
-export async function appendAdminAudit(db: NodePgDatabase, input: AdminAuditInput): Promise<string> {
+export async function appendAdminAudit(db: PlatformDb, input: AdminAuditInput): Promise<string> {
   const id = newId("aal");
   await db.insert(adminAuditLog).values({
     id,
@@ -159,16 +165,7 @@ export async function listAdmins(db: NodePgDatabase, options: { includeRevoked?:
 /** The roles an administrator may be given. */
 export async function listAdminRoles(db: NodePgDatabase): Promise<AdminRoleRecord[]> {
   const rows = await db.select().from(adminRoles).orderBy(adminRoles.key);
-  return rows.map((r) =>
-    AdminRoleRecord.parse({
-      id: r.id,
-      key: r.key,
-      name: r.name,
-      description: r.description,
-      permissions: r.permissions,
-      isBuiltin: r.isBuiltin,
-    }),
-  );
+  return rows.map(toRole);
 }
 
 export interface GrantAdminInput {
@@ -176,6 +173,41 @@ export interface GrantAdminInput {
   roleKey: string;
   grantedBy: string;
   note?: string;
+  /**
+   * The granter's own role (ADR-103). When given, both the role being granted and the role the
+   * person holds now must be within it (`roleWithin`), checked inside the transaction so a
+   * concurrent change cannot slip between the check and the write. The api always passes it; only
+   * the bootstrap and test seeding, which act for the deployment rather than for a person, do not.
+   */
+  ceiling?: AdminRoleRecord;
+}
+
+/** The role this person holds through a live grant, locked for the rest of the transaction. */
+async function liveRole(db: PlatformDb, userId: string): Promise<AdminRoleRecord | undefined> {
+  const [row] = await db
+    .select({ role: adminRoles })
+    .from(platformAdmins)
+    .innerJoin(adminRoles, eq(adminRoles.id, platformAdmins.roleId))
+    .where(and(eq(platformAdmins.userId, userId), isNull(platformAdmins.revokedAt)))
+    .for("update", { of: platformAdmins })
+    .limit(1);
+  return row === undefined ? undefined : toRole(row.role);
+}
+
+const toRole = (r: typeof adminRoles.$inferSelect): AdminRoleRecord =>
+  AdminRoleRecord.parse({
+    id: r.id,
+    key: r.key,
+    name: r.name,
+    description: r.description,
+    permissions: r.permissions,
+    isBuiltin: r.isBuiltin,
+  });
+
+/** Throws `admin_role_ceiling` when `role` is above `ceiling`. No ceiling means no check. */
+function assertWithin(ceiling: AdminRoleRecord | undefined, role: AdminRoleRecord | undefined): void {
+  if (ceiling === undefined || role === undefined) return;
+  if (!roleWithin(ceiling, role)) throw new AppError("admin_role_ceiling");
 }
 
 /**
@@ -188,7 +220,7 @@ export interface GrantAdminInput {
  * Refuses to grant to an unverified address: an administrator is reached by email, and an
  * unverified one is a string somebody typed.
  */
-export async function grantAdmin(db: NodePgDatabase, input: GrantAdminInput): Promise<string> {
+export async function grantAdmin(db: PlatformDb, input: GrantAdminInput): Promise<string> {
   return db.transaction(async (tx) => {
     const [user] = await tx
       .select({ id: users.id, emailVerified: users.emailVerified })
@@ -198,8 +230,11 @@ export async function grantAdmin(db: NodePgDatabase, input: GrantAdminInput): Pr
     if (user === undefined) throw new AppError("not_found");
     if (!user.emailVerified) throw new AppError("email_not_verified");
 
-    const [role] = await tx.select().from(adminRoles).where(eq(adminRoles.key, input.roleKey)).limit(1);
-    if (role === undefined) throw new AppError("not_found");
+    const [row] = await tx.select().from(adminRoles).where(eq(adminRoles.key, input.roleKey)).limit(1);
+    if (row === undefined) throw new AppError("not_found");
+    const role = toRole(row);
+    assertWithin(input.ceiling, role);
+    assertWithin(input.ceiling, await liveRole(tx, input.userId));
 
     await tx
       .update(platformAdmins)
@@ -218,14 +253,28 @@ export async function grantAdmin(db: NodePgDatabase, input: GrantAdminInput): Pr
   });
 }
 
-/** Withdraws administrative access. The row is kept, revoked, for the audit trail. */
-export async function revokeAdmin(db: NodePgDatabase, userId: string, revokedBy: string): Promise<boolean> {
-  const revoked = await db
-    .update(platformAdmins)
-    .set({ revokedAt: new Date(), revokedBy, updatedAt: new Date() })
-    .where(and(eq(platformAdmins.userId, userId), isNull(platformAdmins.revokedAt)))
-    .returning({ id: platformAdmins.id });
-  return revoked.length > 0;
+/**
+ * Withdraws administrative access. The row is kept, revoked, for the audit trail.
+ *
+ * With a `ceiling` (the revoker's role, ADR-103) the grant being withdrawn must be within it, so
+ * nobody removes an administrator who holds more than they do.
+ */
+export async function revokeAdmin(
+  db: PlatformDb,
+  userId: string,
+  revokedBy: string,
+  ceiling?: AdminRoleRecord,
+): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const current = await liveRole(tx, userId);
+    if (current === undefined) return false;
+    assertWithin(ceiling, current);
+    await tx
+      .update(platformAdmins)
+      .set({ revokedAt: new Date(), revokedBy, updatedAt: new Date() })
+      .where(and(eq(platformAdmins.userId, userId), isNull(platformAdmins.revokedAt)));
+    return true;
+  });
 }
 
 /**
@@ -257,19 +306,22 @@ export async function bootstrapSuperadmin(
     .limit(1);
   if (live !== undefined) return "already";
 
-  await grantAdmin(db, {
-    userId: user.id,
-    roleKey: BUILTIN_SUPERADMIN_KEY,
-    grantedBy: user.id,
-    note: "Bootstrap grant from BOOTSTRAP_ADMIN_EMAIL.",
-  });
-  await appendAdminAudit(db, {
-    actorUserId: user.id,
-    permission: "admins.write",
-    action: "admin.bootstrap",
-    targetType: "user",
-    targetId: user.id,
-    after: { roleKey: BUILTIN_SUPERADMIN_KEY, source: "BOOTSTRAP_ADMIN_EMAIL" },
+  // The grant and its entry commit together, like every other administrative change (ADR-103).
+  await db.transaction(async (tx) => {
+    await grantAdmin(tx, {
+      userId: user.id,
+      roleKey: BUILTIN_SUPERADMIN_KEY,
+      grantedBy: user.id,
+      note: "Bootstrap grant from BOOTSTRAP_ADMIN_EMAIL.",
+    });
+    await appendAdminAudit(tx, {
+      actorUserId: user.id,
+      permission: "admins.write",
+      action: "admin.bootstrap",
+      targetType: "user",
+      targetId: user.id,
+      after: { roleKey: BUILTIN_SUPERADMIN_KEY, source: "BOOTSTRAP_ADMIN_EMAIL" },
+    });
   });
   return "granted";
 }
@@ -459,7 +511,7 @@ export async function listPlatformUsers(db: NodePgDatabase, query: PlatformListQ
  * The Workspaces module. The trial figures come from a join rather than a per-row query, so the
  * list costs one statement however long it is.
  */
-export async function listPlatformWorkspaces(db: NodePgDatabase, query: PlatformListQuery = {}) {
+export async function listPlatformWorkspaces(db: NodePgDatabase, query: PlatformListQuery, now: Date) {
   const limit = pageSize(query.limit);
   const search = query.search?.trim();
   const result = await db.execute<Record<string, unknown>>(sql`
@@ -494,7 +546,7 @@ export async function listPlatformWorkspaces(db: NodePgDatabase, query: Platform
       memberCount: members.get(r.id) ?? 0,
       // The status column is a cache; the clock decides whether the trial is still running.
       trialStatus:
-        r.trial_ends_at === null ? null : new Date(r.trial_ends_at).getTime() > Date.now() ? "active" : "expired",
+        r.trial_ends_at === null ? null : new Date(r.trial_ends_at).getTime() > now.getTime() ? "active" : "expired",
       trialEndsAt: r.trial_ends_at === null ? null : new Date(r.trial_ends_at),
     })),
     hasMore: rows.length > limit,

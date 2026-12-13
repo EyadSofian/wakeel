@@ -1,5 +1,6 @@
 import { and, eq, isNotNull } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import type { PlatformDb } from "../client";
 import { accounts, sessions, users } from "../schema/platform";
 
 /**
@@ -17,7 +18,7 @@ import { accounts, sessions, users } from "../schema/platform";
  * was taken with. better-auth does not do this itself, and a reset happens while signed out, so
  * there is no session to act through.
  */
-export async function deleteSessionsForUser(db: NodePgDatabase, userId: string): Promise<number> {
+export async function deleteSessionsForUser(db: PlatformDb, userId: string): Promise<number> {
   const removed = await db.delete(sessions).where(eq(sessions.userId, userId)).returning({ id: sessions.id });
   return removed.length;
 }

@@ -14,7 +14,7 @@ import {
 } from "@wakeel/contracts";
 import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import type { Tx } from "../client";
+import type { PlatformDb, Tx } from "../client";
 import { planPrices, plans } from "../schema/back-office";
 import { pgError } from "./errors";
 
@@ -34,7 +34,7 @@ import { pgError } from "./errors";
 
 type PlanRow = typeof plans.$inferSelect;
 type PriceRow = typeof planPrices.$inferSelect;
-type Db = NodePgDatabase | Tx;
+type Db = PlatformDb;
 
 const UNIQUE_VIOLATION = "23505";
 
@@ -118,7 +118,7 @@ export async function listPlanFamilies(db: NodePgDatabase): Promise<PlanFamily[]
 }
 
 /** Every version of one key, newest first. */
-export async function planHistory(db: NodePgDatabase, key: string): Promise<AdminPlan[]> {
+export async function planHistory(db: Db, key: string): Promise<AdminPlan[]> {
   const rows = await db.select().from(plans).where(eq(plans.key, key)).orderBy(desc(plans.version));
   if (rows.length === 0) throw new AppError("plan_not_found");
   return withPrices(db, rows);
@@ -166,12 +166,7 @@ async function writePrices(tx: Tx, planId: string, prices: PlanPrices, now: Date
 }
 
 /** Creates a new plan key as version 1, a draft. */
-export async function createPlan(
-  db: NodePgDatabase,
-  input: CreatePlanRequest,
-  createdBy: string,
-  now: Date,
-): Promise<AdminPlan> {
+export async function createPlan(db: Db, input: CreatePlanRequest, createdBy: string, now: Date): Promise<AdminPlan> {
   return db.transaction(async (tx) => {
     // Serialise key creation so the cap and the "taken" check cannot both pass for two requests.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('plans:create'))`);
@@ -202,12 +197,7 @@ export async function createPlan(
  * Starts the next version of a key as a draft, copied from its newest version with its prices.
  * Refuses when a draft already exists, so edits are never split across two drafts.
  */
-export async function createPlanDraft(
-  db: NodePgDatabase,
-  key: string,
-  createdBy: string,
-  now: Date,
-): Promise<AdminPlan> {
+export async function createPlanDraft(db: Db, key: string, createdBy: string, now: Date): Promise<AdminPlan> {
   try {
     return await db.transaction(async (tx) => {
       const [newest] = await tx.select().from(plans).where(eq(plans.key, key)).orderBy(desc(plans.version)).limit(1);
@@ -254,7 +244,7 @@ async function explainMiss(tx: Tx, id: string): Promise<never> {
 
 /** Replaces a draft's contents. The caller names the revision it edited (If-Match). */
 export async function updatePlanDraft(
-  db: NodePgDatabase,
+  db: Db,
   id: string,
   revision: number,
   body: PlanDraftBody,
@@ -273,7 +263,7 @@ export async function updatePlanDraft(
 }
 
 /** Deletes a draft. Nothing else in the catalogue can be deleted. */
-export async function deletePlanDraft(db: NodePgDatabase, id: string, revision: number): Promise<AdminPlan> {
+export async function deletePlanDraft(db: Db, id: string, revision: number): Promise<AdminPlan> {
   return db.transaction(async (tx) => {
     const before = await getPlanVersion(tx, id);
     const deleted = await tx
@@ -296,7 +286,7 @@ export interface PublishResult {
  * and the draft becomes published, so the pricing page never sees zero or two versions of a key.
  */
 export async function publishPlan(
-  db: NodePgDatabase,
+  db: Db,
   id: string,
   revision: number,
   publishedBy: string,
@@ -337,13 +327,7 @@ export async function publishPlan(
 }
 
 /** Takes a key off sale. Workspaces on it keep their version's limits (ADR-098 §1). */
-export async function retirePlan(
-  db: NodePgDatabase,
-  id: string,
-  retiredBy: string,
-  reason: string,
-  now: Date,
-): Promise<AdminPlan> {
+export async function retirePlan(db: Db, id: string, retiredBy: string, reason: string, now: Date): Promise<AdminPlan> {
   return db.transaction(async (tx) => {
     const retired = await tx
       .update(plans)

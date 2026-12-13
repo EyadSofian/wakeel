@@ -1,5 +1,5 @@
 import { type AuthService, can, type Permission, parseKey, type SessionView, secretMatches } from "@wakeel/auth";
-import { AppError, WorkspaceId } from "@wakeel/contracts";
+import { AppError, WorkspaceParams } from "@wakeel/contracts";
 import type { Keyring, ObjectStore } from "@wakeel/db";
 import {
   type ApiKeyRecord,
@@ -11,6 +11,7 @@ import {
 } from "@wakeel/db";
 import type { AuditActor } from "@wakeel/telemetry";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { pathParams } from "./params";
 import { requireSession } from "./session";
 
 /** What Studio API routes need. Built once in main.ts and passed to every route group. */
@@ -28,6 +29,8 @@ export interface StudioDeps {
   keyring: Keyring;
   /** Presigns uploads and downloads (task 8.1, ADR-039). */
   objectStore: ObjectStore;
+  /** Keys the address hash in the admin audit trail (ADR-103). A secret: never logged or returned. */
+  auditIpKey: Uint8Array;
 }
 
 export interface MemberContext {
@@ -47,13 +50,7 @@ export type ActorContext = ({ type: "user" } & MemberContext) | ({ type: "api_ke
 /** last_used_at is written at most this often per key, so a busy key does not write on every call. */
 const TOUCH_INTERVAL_MS = 60_000;
 
-const workspaceParam = (request: FastifyRequest): string => {
-  const workspaceId = (request.params as { workspaceId?: unknown }).workspaceId;
-  if (typeof workspaceId !== "string" || !WorkspaceId.safeParse(workspaceId).success) {
-    throw new AppError("not_found");
-  }
-  return workspaceId;
-};
+const workspaceParam = (request: FastifyRequest): string => pathParams(WorkspaceParams, request).workspaceId;
 
 /**
  * The guard for routes only people may call (members, invitations, keys, secrets): a signed-in

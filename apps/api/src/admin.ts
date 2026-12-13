@@ -1,6 +1,6 @@
-import { createHash } from "node:crypto";
+import { createHmac, hkdfSync } from "node:crypto";
 import { type AdminContext, type AdminPermission, AppError, adminDecision, permissionsOf } from "@wakeel/contracts";
-import { appendAdminAudit, loadAdminContext } from "@wakeel/db";
+import { appendAdminAudit, loadAdminContext, type PlatformDb, type Tx } from "@wakeel/db";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { requireSession } from "./session";
 import { requireVerifiedEmail, type StudioDeps } from "./studio";
@@ -53,17 +53,37 @@ export async function requireAdmin(
   return { userId: session.user.id, context, permissions: permissionsOf(context.role) };
 }
 
+// The caller's address in the audit trail ------------------------------------------------------
+
+/** HKDF `info` for the derived key: names its one use, so it can never equal another derived key. */
+const AUDIT_IP_KEY_INFO = "wakeel/admin-audit-ip-hash/v1";
+
 /**
- * A hash of the caller's address, for the audit trail.
+ * The key audit address hashes are made with (ADR-103).
  *
- * Stored instead of the address itself: enough to correlate two actions, not a retained
- * identifier for a person (ADR-078 §11).
+ * `ADMIN_AUDIT_IP_KEY` when the deployment sets it, so it can be rotated on its own. Otherwise a
+ * 32-byte key derived from `AUTH_SECRET` with HKDF-SHA256 under a label of its own: still secret,
+ * still per deployment, and no deployment has to change to get keyed hashes. A derived key is not
+ * the auth secret and cannot be turned back into it.
  */
-export function ipHashOf(request: FastifyRequest): string | undefined {
-  const ip = request.ip;
-  if (typeof ip !== "string" || ip === "") return undefined;
-  return createHash("sha256").update(ip).digest("hex");
+export function auditIpKey(configured: string | undefined, authSecret: string): Uint8Array {
+  if (configured !== undefined && configured !== "") return new Uint8Array(Buffer.from(configured));
+  return new Uint8Array(hkdfSync("sha256", authSecret, new Uint8Array(0), AUDIT_IP_KEY_INFO, 32));
 }
+
+/**
+ * A keyed hash of an address, for the audit trail (ADR-078 §11, ADR-103).
+ *
+ * Enough to tell that two actions came from the same address, and nothing more. Keyed, because the
+ * IPv4 space is small enough that a plain SHA-256 of an address is reversed by trying all of them;
+ * without the key, a leaked audit table no longer gives the addresses back.
+ */
+export function auditIpHash(key: Uint8Array, ip: string | undefined): string | undefined {
+  if (ip === undefined || ip === "") return undefined;
+  return createHmac("sha256", key).update(ip).digest("hex");
+}
+
+// Changes and their audit entries --------------------------------------------------------------
 
 export interface AuditInput {
   action: string;
@@ -74,30 +94,68 @@ export interface AuditInput {
   after?: Record<string, unknown>;
 }
 
-/**
- * Records an administrative mutation against the actor and the permission they used.
- *
- * `before` and `after` are written by the caller and must already be redacted — this helper cannot
- * know which fields of an arbitrary object are sensitive, so it does not pretend to. No caller
- * passes a secret, a token or password material, and a test asserts the shapes they pass.
- */
-export async function auditAdmin(
-  deps: StudioDeps,
-  request: FastifyRequest,
-  actor: AdminActor,
-  permission: AdminPermission,
-  input: AuditInput,
-): Promise<void> {
-  await appendAdminAudit(deps.db.platform, {
-    actorUserId: actor.userId,
-    permission,
+/** Who is making a change, by what authority, in which request: what every entry records. */
+export interface AdminCaller {
+  deps: StudioDeps;
+  request: FastifyRequest;
+  actor: AdminActor;
+  permission: AdminPermission;
+}
+
+/** Builds the entry from the change's result, so it says what actually happened. */
+type Entry<T> = (result: T) => AuditInput;
+
+async function record<T>(tx: PlatformDb, caller: AdminCaller, entry: Entry<T>, result: T): Promise<void> {
+  const input = entry(result);
+  await appendAdminAudit(tx, {
+    actorUserId: caller.actor.userId,
+    permission: caller.permission,
     action: input.action,
     targetType: input.targetType,
     targetId: input.targetId,
     targetWorkspaceId: input.targetWorkspaceId,
     before: input.before,
     after: input.after,
-    requestId: request.id,
-    ipHash: ipHashOf(request),
+    requestId: caller.request.id,
+    ipHash: auditIpHash(caller.deps.auditIpKey, caller.request.ip),
+  });
+}
+
+/**
+ * Runs an administrative change on platform rows and writes its audit entry in the same
+ * transaction (ADR-103). Either both commit or neither does: a change that cannot be recorded is
+ * not made.
+ *
+ * `before` and `after` in the entry must already be redacted — this cannot know which fields of an
+ * arbitrary object are sensitive, so it does not pretend to. No caller passes a secret, a token or
+ * password material, and a test asserts the shapes they pass.
+ */
+export function adminChange<T>(
+  caller: AdminCaller,
+  change: (tx: PlatformDb) => Promise<T>,
+  entry: Entry<T>,
+): Promise<T> {
+  return caller.deps.db.platform.transaction(async (tx) => {
+    const result = await change(tx);
+    await record(tx, caller, entry, result);
+    return result;
+  });
+}
+
+/**
+ * The same for a change inside one workspace: run under `withWorkspace`, so RLS still scopes the
+ * change, with the platform audit entry written in that transaction. `admin_audit_log` has no RLS
+ * (ADR-078 §11), so the tenant transaction may write it.
+ */
+export function adminWorkspaceChange<T>(
+  caller: AdminCaller,
+  workspaceId: string,
+  change: (tx: Tx) => Promise<T>,
+  entry: Entry<T>,
+): Promise<T> {
+  return caller.deps.db.withWorkspace(workspaceId, async (tx) => {
+    const result = await change(tx);
+    await record(tx, caller, entry, result);
+    return result;
   });
 }

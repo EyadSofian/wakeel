@@ -1,15 +1,14 @@
 import {
-  AppError,
   ChangeSubscriptionPlanRequest,
   CreateSubscriptionRequest,
   ExtendSubscriptionRequest,
   type Subscription,
-  SubscriptionId,
   SubscriptionList,
   SubscriptionListQuery,
+  SubscriptionParams,
   SubscriptionReasonRequest,
   Subscription as SubscriptionSchema,
-  WorkspaceId,
+  WorkspaceParams,
 } from "@wakeel/contracts";
 import {
   type Changed,
@@ -18,11 +17,13 @@ import {
   createSubscription,
   extendSubscription,
   listSubscriptions,
+  type PlatformDb,
   resumeSubscription,
   suspendSubscription,
 } from "@wakeel/db";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { type AdminActor, auditAdmin, requireAdmin } from "../admin";
+import { type AdminActor, adminChange, requireAdmin } from "../admin";
+import { pathParams } from "../params";
 import { etag, expectedRevision } from "../revision";
 import type { StudioDeps } from "../studio";
 
@@ -31,7 +32,8 @@ import type { StudioDeps } from "../studio";
  *
  * Every action needs `subscriptions.write`, a reason (in the body schema), and the revision the
  * administrator was looking at (If-Match). Each writes an admin audit entry naming the workspace,
- * with the subscription before and after, so the workspace's audit trail is its history.
+ * with the subscription before and after, so the workspace's audit trail is its history. The change
+ * and its entry commit in one transaction (ADR-103).
  */
 
 const audited = (s: Subscription) => ({
@@ -42,30 +44,30 @@ const audited = (s: Subscription) => ({
   currentPeriodEnd: s.currentPeriodEnd.toISOString(),
 });
 
-const subscriptionParam = (request: FastifyRequest): string => {
-  const parsed = SubscriptionId.safeParse((request.params as { subscriptionId?: string }).subscriptionId);
-  if (!parsed.success) throw new AppError("not_found");
-  return parsed.data;
-};
+const subscriptionParam = (request: FastifyRequest): string => pathParams(SubscriptionParams, request).subscriptionId;
 
 export async function subscriptionRoutes(app: FastifyInstance, deps: StudioDeps): Promise<void> {
-  /** Records the change and answers with the new state and its revision. */
+  /** Makes the change and records it in one transaction, then answers with the new state. */
   async function done(
     request: FastifyRequest,
     reply: FastifyReply,
     actor: AdminActor,
     action: string,
-    { before, after }: Changed,
     reason: string,
+    change: (tx: PlatformDb) => Promise<Changed>,
   ) {
-    await auditAdmin(deps, request, actor, "subscriptions.write", {
-      action,
-      targetType: "subscription",
-      targetId: after.id,
-      targetWorkspaceId: after.workspaceId,
-      before: audited(before),
-      after: { ...audited(after), reason },
-    });
+    const { after } = await adminChange(
+      { deps, request, actor, permission: "subscriptions.write" },
+      change,
+      ({ before, after }) => ({
+        action,
+        targetType: "subscription",
+        targetId: after.id,
+        targetWorkspaceId: after.workspaceId,
+        before: audited(before),
+        after: { ...audited(after), reason },
+      }),
+    );
     return reply.header("etag", etag(after.revision)).send(SubscriptionSchema.parse(after));
   }
 
@@ -78,85 +80,77 @@ export async function subscriptionRoutes(app: FastifyInstance, deps: StudioDeps)
 
   app.post("/v1/admin/workspaces/:workspaceId/subscription", async (request, reply) => {
     const actor = await requireAdmin(deps, request, reply, "subscriptions.write");
-    const workspace = WorkspaceId.safeParse((request.params as { workspaceId?: string }).workspaceId);
-    if (!workspace.success) throw new AppError("not_found");
+    const { workspaceId } = pathParams(WorkspaceParams, request);
     const body = CreateSubscriptionRequest.parse(request.body);
-    const created = await createSubscription(deps.db.platform, {
-      workspaceId: workspace.data,
-      planKey: body.planKey,
-      interval: body.interval,
-      periodEnd: body.periodEnd,
-      createdBy: actor.userId,
-      now: deps.now(),
-    });
-    await auditAdmin(deps, request, actor, "subscriptions.write", {
-      action: "subscription.create",
-      targetType: "subscription",
-      targetId: created.id,
-      targetWorkspaceId: created.workspaceId,
-      after: { ...audited(created), reason: body.reason },
-    });
+    const created = await adminChange(
+      { deps, request, actor, permission: "subscriptions.write" },
+      (tx) =>
+        createSubscription(tx, {
+          workspaceId,
+          planKey: body.planKey,
+          interval: body.interval,
+          periodEnd: body.periodEnd,
+          createdBy: actor.userId,
+          now: deps.now(),
+        }),
+      (c: Subscription) => ({
+        action: "subscription.create",
+        targetType: "subscription",
+        targetId: c.id,
+        targetWorkspaceId: c.workspaceId,
+        after: { ...audited(c), reason: body.reason },
+      }),
+    );
     return reply.code(201).header("etag", etag(created.revision)).send(SubscriptionSchema.parse(created));
   });
 
   app.post("/v1/admin/subscriptions/:subscriptionId/plan", async (request, reply) => {
     const actor = await requireAdmin(deps, request, reply, "subscriptions.write");
     const body = ChangeSubscriptionPlanRequest.parse(request.body);
-    const changed = await changeSubscriptionPlan(deps.db.platform, {
-      id: subscriptionParam(request),
-      revision: expectedRevision(request),
-      planKey: body.planKey,
-      now: deps.now(),
-    });
-    return done(request, reply, actor, "subscription.change_plan", changed, body.reason);
+    const id = subscriptionParam(request);
+    const revision = expectedRevision(request);
+    return done(request, reply, actor, "subscription.change_plan", body.reason, (tx) =>
+      changeSubscriptionPlan(tx, { id, revision, planKey: body.planKey, now: deps.now() }),
+    );
   });
 
   app.post("/v1/admin/subscriptions/:subscriptionId/extend", async (request, reply) => {
     const actor = await requireAdmin(deps, request, reply, "subscriptions.write");
     const body = ExtendSubscriptionRequest.parse(request.body);
-    const changed = await extendSubscription(deps.db.platform, {
-      id: subscriptionParam(request),
-      revision: expectedRevision(request),
-      days: body.days,
-      now: deps.now(),
-    });
-    return done(request, reply, actor, "subscription.extend", changed, body.reason);
+    const id = subscriptionParam(request);
+    const revision = expectedRevision(request);
+    return done(request, reply, actor, "subscription.extend", body.reason, (tx) =>
+      extendSubscription(tx, { id, revision, days: body.days, now: deps.now() }),
+    );
   });
 
   app.post("/v1/admin/subscriptions/:subscriptionId/suspend", async (request, reply) => {
     const actor = await requireAdmin(deps, request, reply, "subscriptions.write");
     const { reason } = SubscriptionReasonRequest.parse(request.body);
-    const changed = await suspendSubscription(deps.db.platform, {
-      id: subscriptionParam(request),
-      revision: expectedRevision(request),
-      by: actor.userId,
-      reason,
-      now: deps.now(),
-    });
-    return done(request, reply, actor, "subscription.suspend", changed, reason);
+    const id = subscriptionParam(request);
+    const revision = expectedRevision(request);
+    return done(request, reply, actor, "subscription.suspend", reason, (tx) =>
+      suspendSubscription(tx, { id, revision, by: actor.userId, reason, now: deps.now() }),
+    );
   });
 
   app.post("/v1/admin/subscriptions/:subscriptionId/resume", async (request, reply) => {
     const actor = await requireAdmin(deps, request, reply, "subscriptions.write");
     const { reason } = SubscriptionReasonRequest.parse(request.body);
-    const changed = await resumeSubscription(deps.db.platform, {
-      id: subscriptionParam(request),
-      revision: expectedRevision(request),
-      now: deps.now(),
-    });
-    return done(request, reply, actor, "subscription.resume", changed, reason);
+    const id = subscriptionParam(request);
+    const revision = expectedRevision(request);
+    return done(request, reply, actor, "subscription.resume", reason, (tx) =>
+      resumeSubscription(tx, { id, revision, now: deps.now() }),
+    );
   });
 
   app.post("/v1/admin/subscriptions/:subscriptionId/cancel", async (request, reply) => {
     const actor = await requireAdmin(deps, request, reply, "subscriptions.write");
     const { reason } = SubscriptionReasonRequest.parse(request.body);
-    const changed = await cancelSubscription(deps.db.platform, {
-      id: subscriptionParam(request),
-      revision: expectedRevision(request),
-      by: actor.userId,
-      reason,
-      now: deps.now(),
-    });
-    return done(request, reply, actor, "subscription.cancel", changed, reason);
+    const id = subscriptionParam(request);
+    const revision = expectedRevision(request);
+    return done(request, reply, actor, "subscription.cancel", reason, (tx) =>
+      cancelSubscription(tx, { id, revision, by: actor.userId, reason, now: deps.now() }),
+    );
   });
 }

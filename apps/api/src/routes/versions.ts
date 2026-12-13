@@ -16,6 +16,7 @@ import {
 import { audit } from "@wakeel/telemetry";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { BotParams, BotVersionParams, pathParams } from "../params";
 import { type ActorContext, auditActor, requirePermission, type StudioDeps } from "../studio";
 
 const userOf = (ctx: ActorContext) => (ctx.type === "user" ? ctx.session.user.id : null);
@@ -54,7 +55,7 @@ export async function versionRoutes(app: FastifyInstance, deps: StudioDeps): Pro
 
   app.get(base, async (request, reply) => {
     const ctx = await requirePermission(deps, request, reply, "bot.read");
-    const { botId } = request.params as { botId: string };
+    const { botId } = pathParams(BotParams, request);
     const q = ListQuery.parse(request.query);
     return deps.db.withWorkspace(ctx.workspaceId, async (tx) => {
       const bot = await getBot(tx, botId);
@@ -68,7 +69,7 @@ export async function versionRoutes(app: FastifyInstance, deps: StudioDeps): Pro
 
   app.get(`${base}/:versionId`, async (request, reply) => {
     const ctx = await requirePermission(deps, request, reply, "bot.read");
-    const { botId, versionId } = request.params as { botId: string; versionId: string };
+    const { botId, versionId } = pathParams(BotVersionParams, request);
     return deps.db.withWorkspace(ctx.workspaceId, async (tx) => {
       const bot = await getBot(tx, botId);
       if (await isAgent(tx, botId)) {
@@ -81,7 +82,7 @@ export async function versionRoutes(app: FastifyInstance, deps: StudioDeps): Pro
 
   app.post(base, async (request, reply) => {
     const ctx = await requirePermission(deps, request, reply, "bot.publish");
-    const { botId } = request.params as { botId: string };
+    const { botId } = pathParams(BotParams, request);
     const body = PublishRequest.parse(request.body);
     const version = await deps.db.withWorkspace(ctx.workspaceId, async (tx) => {
       const before = await getBot(tx, botId);
@@ -103,7 +104,7 @@ export async function versionRoutes(app: FastifyInstance, deps: StudioDeps): Pro
 
   app.post(`${base}/:versionId/rollback`, async (request, reply) => {
     const ctx = await requirePermission(deps, request, reply, "bot.publish");
-    const { botId, versionId } = request.params as { botId: string; versionId: string };
+    const { botId, versionId } = pathParams(BotVersionParams, request);
     const to = await deps.db.withWorkspace(ctx.workspaceId, async (tx) => {
       const r = (await isAgent(tx, botId))
         ? await rollbackAgent(tx, botId, versionId)
@@ -120,7 +121,7 @@ export async function versionRoutes(app: FastifyInstance, deps: StudioDeps): Pro
 
   app.post(`${base}/:versionId/restore`, async (request, reply) => {
     const ctx = await requirePermission(deps, request, reply, "bot.update");
-    const { botId, versionId } = request.params as { botId: string; versionId: string };
+    const { botId, versionId } = pathParams(BotVersionParams, request);
     const response = await deps.db.withWorkspace(ctx.workspaceId, async (tx): Promise<RestoreResponse> => {
       if (await isAgent(tx, botId)) {
         const r = await restoreAgentVersion(tx, { botId, versionId, userId: userOf(ctx) });

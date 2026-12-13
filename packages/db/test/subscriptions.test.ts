@@ -345,7 +345,7 @@ describe("Back Office counts read through the lookups (ADR-098 §6)", () => {
     const { ws, user } = await workspace(2);
     await db.withWorkspace(ws, (tx) => activateTrial(tx, { planKey: key, createdBy: admin, subjects: [] }));
 
-    const row = (await listPlatformWorkspaces(db.platform, { search: user.slice(-12) })).workspaces.find(
+    const row = (await listPlatformWorkspaces(db.platform, { search: user.slice(-12) }, new Date())).workspaces.find(
       (w) => w.id === ws,
     );
     expect(row).toMatchObject({ memberCount: 3, trialStatus: "active" });

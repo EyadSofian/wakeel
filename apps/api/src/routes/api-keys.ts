@@ -1,8 +1,10 @@
 import { can, generateKey, KEY_SCOPES, type Permission } from "@wakeel/auth";
-import { type ApiKeyResponse, AppError, CreateApiKeyRequest } from "@wakeel/contracts";
+import { ApiKeyId, type ApiKeyResponse, AppError, CreateApiKeyRequest } from "@wakeel/contracts";
 import { type ApiKeyRecord, insertApiKey, listApiKeys, revokeApiKey } from "@wakeel/db";
 import { audit } from "@wakeel/telemetry";
 import type { FastifyInstance } from "fastify";
+import { z } from "zod";
+import { pathParams } from "../params";
 import { auditActor, requireMember, type StudioDeps } from "../studio";
 
 export const toApiKeyResponse = (k: ApiKeyRecord): ApiKeyResponse => ({
@@ -82,7 +84,7 @@ export async function apiKeyRoutes(app: FastifyInstance, deps: StudioDeps): Prom
 
   app.delete("/v1/workspaces/:workspaceId/api-keys/:keyId", async (request, reply) => {
     const ctx = await requireMember(deps, request, reply, "api_key.revoke");
-    const { keyId } = request.params as { keyId: string };
+    const { keyId } = pathParams(z.object({ keyId: ApiKeyId }), request);
     await deps.db.withWorkspace(ctx.workspaceId, async (tx) => {
       const revoked = await revokeApiKey(tx, keyId, deps.now());
       await audit(tx, auditActor(ctx, request), {

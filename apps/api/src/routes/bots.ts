@@ -29,6 +29,7 @@ import {
 import { audit } from "@wakeel/telemetry";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
+import { BotParams, pathParams } from "../params";
 import { type ActorContext, auditActor, requirePermission, type StudioDeps } from "../studio";
 
 const toBot = (b: Bot): BotResponse => ({
@@ -106,7 +107,7 @@ export async function botRoutes(app: FastifyInstance, deps: StudioDeps): Promise
 
   app.get(`${base}/:botId`, async (request, reply) => {
     const ctx = await requirePermission(deps, request, reply, "bot.read");
-    const { botId } = request.params as { botId: string };
+    const { botId } = pathParams(BotParams, request);
     return deps.db.withWorkspace(ctx.workspaceId, async (tx) => {
       const bot = await getBot(tx, botId);
       const docs = await listDraftDocs(tx, botId);
@@ -125,7 +126,7 @@ export async function botRoutes(app: FastifyInstance, deps: StudioDeps): Promise
 
   app.patch(`${base}/:botId`, async (request, reply) => {
     const ctx = await requirePermission(deps, request, reply, "bot.update");
-    const { botId } = request.params as { botId: string };
+    const { botId } = pathParams(BotParams, request);
     const body = UpdateBotRequest.parse(request.body);
     const bot = await deps.db.withWorkspace(ctx.workspaceId, async (tx) => {
       const before = await getBot(tx, botId);
@@ -146,7 +147,7 @@ export async function botRoutes(app: FastifyInstance, deps: StudioDeps): Promise
   /** ADR-090: the agent stops answering and leaves every list, but keeps its data for 30 days. */
   app.post(`${base}/:botId/archive`, async (request, reply) => {
     const ctx = await requirePermission(deps, request, reply, "bot.delete");
-    const botId = (request.params as { botId: string }).botId;
+    const { botId } = pathParams(BotParams, request);
     const now = new Date();
     const archived = await deps.db.withWorkspace(ctx.workspaceId, async (tx) => {
       const bot = await archiveBot(tx, botId, now);
@@ -168,7 +169,7 @@ export async function botRoutes(app: FastifyInstance, deps: StudioDeps): Promise
   /** ADR-090: brings an archived agent back, if the plan still has room for it. */
   app.post(`${base}/:botId/restore`, async (request, reply) => {
     const ctx = await requirePermission(deps, request, reply, "bot.delete");
-    const botId = (request.params as { botId: string }).botId;
+    const { botId } = pathParams(BotParams, request);
     const restored = await deps.db.withWorkspace(ctx.workspaceId, async (tx) => {
       const now = new Date();
       await assertWithinPlan(tx, "agents", 1, now);
@@ -185,7 +186,7 @@ export async function botRoutes(app: FastifyInstance, deps: StudioDeps): Promise
 
   app.delete(`${base}/:botId`, async (request, reply) => {
     const ctx = await requirePermission(deps, request, reply, "bot.delete");
-    const { botId } = request.params as { botId: string };
+    const { botId } = pathParams(BotParams, request);
     // ADR-090: only an archived bot can be deleted, so one request never erases a live agent.
     await deps.db.withWorkspace(ctx.workspaceId, async (tx) => {
       const bot = await deleteArchivedBot(tx, botId);
@@ -220,7 +221,7 @@ export async function botRoutes(app: FastifyInstance, deps: StudioDeps): Promise
 
   app.post(`${base}/:botId/workflows`, async (request, reply) => {
     const ctx = await requirePermission(deps, request, reply, "bot.update");
-    const { botId } = request.params as { botId: string };
+    const { botId } = pathParams(BotParams, request);
     const { name } = z.strictObject({ name: DisplayName }).parse(request.body);
     const created = await deps.db.withWorkspace(ctx.workspaceId, async (tx) => {
       const doc = await createWorkflowDoc(tx, { botId, doc: seedSubWorkflow(name), userId: userOf(ctx) });
