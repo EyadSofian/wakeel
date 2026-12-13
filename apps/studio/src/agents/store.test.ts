@@ -102,7 +102,7 @@ describe("agent store", () => {
     });
     store.getState().edit((c) => ({ ...c, greeting: "x" }));
     await store.getState().flush();
-    expect(store.getState().save).toEqual({ error: "The draft could not be saved" });
+    expect(store.getState().save).toEqual({ error: null });
     store.getState().replace({ rev: 12, spec: { ...spec, name: "Drafted" } });
     expect(store.getState()).toMatchObject({ rev: 12, save: "saved", spec: { name: "Drafted" } });
     store.getState().setPublished("ver_1");

@@ -14,8 +14,9 @@ import type { AgentSpec } from "@wakeel/contracts/browser";
 import { Button, CATEGORY_CLASSES, type Category } from "@wakeel/ui";
 import { type FormEvent, useState } from "react";
 import { ApiError } from "../api/client";
+import { type MessageKey, useProblemText, useT } from "../i18n";
 import { askArchitect } from "./api";
-import { type ChangePart, mergeProposal, type ProposedChange, proposedChanges } from "./proposal";
+import { type ChangePart, mergeProposal, type ProposedChange, proposedChanges, type SettingKey } from "./proposal";
 import { useAgent } from "./store";
 
 type ArchitectState =
@@ -40,14 +41,29 @@ const PART: Record<ChangePart, { icon: Icon; category: Category }> = {
   settings: { icon: GearSix, category: "ai" },
 };
 
-const CHANGE_LABEL = { added: "New", changed: "Changed", removed: "Removed" } as const;
+const CHANGE_LABEL = {
+  added: "agentsHome.architect.change.added",
+  changed: "agentsHome.architect.change.changed",
+  removed: "agentsHome.architect.change.removed",
+} as const satisfies Record<ProposedChange["change"], MessageKey>;
 
-/** Requests a first-time builder can send as they are; a click puts one in the box. */
+const SETTING_LABEL = {
+  name: "agentsHome.architect.field.name",
+  summary: "agentsHome.architect.field.summary",
+  appearance: "agentsHome.architect.field.appearance",
+  language: "agentsHome.architect.field.language",
+  greeting: "agentsHome.architect.field.greeting",
+  model: "agentsHome.architect.field.model",
+  limits: "agentsHome.architect.field.limits",
+  starters: "agentsHome.architect.field.starters",
+} as const satisfies Record<SettingKey, MessageKey>;
+
+/** Requests a first-time builder can send as they are; a click puts one in the box, in their language. */
 const EXAMPLES = [
-  "Add a specialist that handles refunds and returns",
-  "Hand the chat to a person when the customer is upset",
-  "Search the help centre before every reply",
-] as const;
+  "agentsHome.architect.example.refunds",
+  "agentsHome.architect.example.handoff",
+  "agentsHome.architect.example.search",
+] as const satisfies readonly MessageKey[];
 
 /**
  * Wakeelk Architect, docked beside the graph (ADR-086; the request and review are ADR-079 §3 and
@@ -65,6 +81,8 @@ export function ArchitectPanel({
   /** After a change lands, so the graph can play its build sequence again. */
   onApplied?: () => void;
 }) {
+  const t = useT();
+  const say = useProblemText();
   const rev = useAgent((s) => s.rev);
   const spec = useAgent((s) => s.spec);
   const flush = useAgent((s) => s.flush);
@@ -89,7 +107,12 @@ export function ArchitectPanel({
       const changes = proposedChanges(before, result.spec);
       setState(
         changes.length === 0
-          ? { status: "note", text: description, note: result.notes || "Nothing needed to change.", failed: false }
+          ? {
+              status: "note",
+              text: description,
+              note: result.notes || t("agentsHome.architect.nothing"),
+              failed: false,
+            }
           : {
               status: "review",
               text: description,
@@ -107,8 +130,8 @@ export function ArchitectPanel({
         failed: true,
         note:
           error instanceof ApiError
-            ? `${error.problem.title}. ${error.problem.fix}`
-            : "The change could not be made. Try again.",
+            ? `${say(error.problem).title}. ${say(error.problem).fix}`
+            : t("agentsHome.architect.failed"),
       });
     }
   };
@@ -134,35 +157,43 @@ export function ArchitectPanel({
     setState({ status: "idle" });
   };
 
+  /** A change's name: the part's own, or the panel's word for the instructions and the settings. */
+  const titleOf = (c: ProposedChange) =>
+    c.part === "instructions"
+      ? t("agentsHome.architect.part.instructions")
+      : c.part === "settings"
+        ? t("agentsHome.architect.part.settings")
+        : c.title;
+  const detailOf = (c: ProposedChange) =>
+    c.fields ? c.fields.map((f) => t(SETTING_LABEL[f])).join(t("agentsHome.listSeparator")) : c.detail;
+
   const send = () => {
     const form = document.getElementById("wk-architect-form");
     if (form instanceof HTMLFormElement) form.requestSubmit();
   };
 
   return (
-    <aside aria-label="Wakeelk Architect" className="wk-architect-panel">
+    <aside aria-label={t("agentsHome.architect.name")} className="wk-architect-panel">
       <header className="wk-architect-head">
         <span className="wk-architect-mark" aria-hidden="true">
           <Sparkle className="size-icon-lg" weight="fill" />
         </span>
         <div className="flex min-w-0 flex-1 flex-col">
-          <h2 className="text-body font-semibold text-primary">Wakeelk Architect</h2>
-          <p className="text-small text-tertiary">Describe a change. It updates the agent for you.</p>
+          <h2 className="text-body font-semibold text-primary">{t("agentsHome.architect.name")}</h2>
+          <p className="text-small text-tertiary">{t("agentsHome.architect.tagline")}</p>
         </div>
       </header>
 
       <div className="wk-architect-body">
         {state.status === "idle" ? (
           <div className="flex flex-col gap-4">
-            <p className="text-small text-secondary">
-              Write what the agent should do differently, in any language. You review every change before it stays.
-            </p>
-            <h3 className="text-small font-medium text-tertiary">Try one of these</h3>
+            <p className="text-small text-secondary">{t("agentsHome.architect.intro")}</p>
+            <h3 className="text-small font-medium text-tertiary">{t("agentsHome.architect.examples")}</h3>
             <ul className="flex flex-col gap-2">
               {EXAMPLES.map((example) => (
                 <li key={example}>
-                  <button type="button" className="wk-architect-example" onClick={() => setText(example)}>
-                    {example}
+                  <button type="button" className="wk-architect-example" onClick={() => setText(t(example))}>
+                    {t(example)}
                   </button>
                 </li>
               ))}
@@ -176,7 +207,7 @@ export function ArchitectPanel({
             {state.status === "working" ? (
               <p role="status" className="wk-processing flex items-center gap-3 text-small text-secondary">
                 <CircleNotch className="wk-spin size-icon shrink-0 text-accent" weight="bold" aria-hidden="true" />
-                Working out the changes… 10 to 30 seconds
+                {t("agentsHome.architect.working")}
               </p>
             ) : null}
             {state.status === "note" ? (
@@ -186,7 +217,7 @@ export function ArchitectPanel({
                 </p>
                 <div className="flex justify-end">
                   <Button variant="secondary" size="compact" onClick={() => setState({ status: "idle" })}>
-                    Dismiss
+                    {t("agentsHome.architect.dismiss")}
                   </Button>
                 </div>
               </>
@@ -198,7 +229,7 @@ export function ArchitectPanel({
                     {state.notes}
                   </p>
                 ) : null}
-                <h3 className="text-small font-medium text-tertiary">Proposed changes to your agent</h3>
+                <h3 className="text-small font-medium text-tertiary">{t("agentsHome.architect.proposed")}</h3>
                 <ul className="wk-architect-list">
                   {state.changes.map((c) => {
                     const { icon: Glyph, category } = PART[c.part];
@@ -211,18 +242,20 @@ export function ArchitectPanel({
                         <span className="flex min-w-0 flex-1 flex-col">
                           <span className="flex items-center gap-2">
                             <span dir="auto" className="truncate text-body font-medium text-primary">
-                              {c.title}
+                              {titleOf(c)}
                             </span>
-                            <span className="wk-node-chip">{CHANGE_LABEL[c.change]}</span>
+                            <span className="wk-node-chip">{t(CHANGE_LABEL[c.change])}</span>
                           </span>
                           <span dir="auto" className="line-clamp-2 text-small text-tertiary">
-                            {c.detail}
+                            {detailOf(c)}
                           </span>
                         </span>
                         <button
                           type="button"
                           aria-pressed={kept}
-                          aria-label={`${kept ? "Leave out" : "Keep"} ${c.title}`}
+                          aria-label={t(kept ? "agentsHome.architect.leaveOut" : "agentsHome.architect.keep", {
+                            title: titleOf(c),
+                          })}
                           className="wk-architect-keep"
                           onClick={() => toggle(c.id)}
                         >
@@ -231,7 +264,7 @@ export function ArchitectPanel({
                           ) : (
                             <Plus className="size-icon-sm" weight="bold" aria-hidden="true" />
                           )}
-                          {kept ? "Kept" : "Add"}
+                          {t(kept ? "agentsHome.architect.kept" : "agentsHome.architect.add")}
                         </button>
                       </li>
                     );
@@ -239,10 +272,10 @@ export function ArchitectPanel({
                 </ul>
                 <div className="flex justify-end gap-3">
                   <Button variant="secondary" size="compact" onClick={undo}>
-                    Undo all
+                    {t("agentsHome.architect.undo")}
                   </Button>
                   <Button variant="primary" size="compact" onClick={apply}>
-                    Apply changes
+                    {t("agentsHome.architect.apply")}
                   </Button>
                 </div>
               </>
@@ -253,7 +286,7 @@ export function ArchitectPanel({
 
       <form id="wk-architect-form" onSubmit={(e) => void submit(e)} className="wk-architect-compose">
         <textarea
-          aria-label="Ask AI for a change"
+          aria-label={t("agentsHome.architect.input")}
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
@@ -266,13 +299,13 @@ export function ArchitectPanel({
           dir="auto"
           rows={3}
           disabled={working}
-          placeholder="For example: answer in Gulf Arabic and offer a callback after 6 pm"
+          placeholder={t("agentsHome.architect.placeholder")}
           className="wk-architect-input"
         />
         <div className="flex items-center justify-between gap-3">
-          <span className="text-micro text-tertiary">Enter to send, Shift+Enter for a new line</span>
+          <span className="text-micro text-tertiary">{t("agentsHome.architect.keys")}</span>
           <Button variant="primary" size="compact" type="submit" disabled={working || text.trim().length < 10}>
-            {working ? "Working…" : "Send"}
+            {t(working ? "agentsHome.architect.sending" : "agentsHome.architect.send")}
           </Button>
         </div>
       </form>

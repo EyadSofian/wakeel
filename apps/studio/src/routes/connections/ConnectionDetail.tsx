@@ -35,6 +35,7 @@ import {
   useTestWebhook,
   useUpdateConnection,
 } from "../../api/connections";
+import { type MessageKey, useLocale, useT } from "../../i18n";
 import { AppShell } from "../../shell/AppShell";
 import { Page, PageHeader } from "../../shell/PageHeader";
 import { ProblemBanner } from "../../shell/ProblemBanner";
@@ -43,14 +44,23 @@ import { CodeBlock, EventChecklist, ShownOnceDialog } from "./parts";
 
 export type ConnectionTab = "setup" | "deliveries" | "test";
 
-const TABS: { id: ConnectionTab; label: string; to: string }[] = [
-  { id: "setup", label: "Setup", to: "/w/$workspaceId/b/$botId/connections/$connectionId" },
-  { id: "deliveries", label: "Deliveries", to: "/w/$workspaceId/b/$botId/connections/$connectionId/deliveries" },
-  { id: "test", label: "Test", to: "/w/$workspaceId/b/$botId/connections/$connectionId/test" },
+const TABS: { id: ConnectionTab; label: MessageKey; to: string }[] = [
+  { id: "setup", label: "connections.tab.setup", to: "/w/$workspaceId/b/$botId/connections/$connectionId" },
+  {
+    id: "deliveries",
+    label: "connections.tab.deliveries",
+    to: "/w/$workspaceId/b/$botId/connections/$connectionId/deliveries",
+  },
+  { id: "test", label: "connections.tab.test", to: "/w/$workspaceId/b/$botId/connections/$connectionId/test" },
 ];
 
-const dateTime = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" });
-const date = new Intl.DateTimeFormat("en", { dateStyle: "medium" });
+const DATE_TIME: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" };
+const DATE: Intl.DateTimeFormatOptions = { dateStyle: "medium" };
+
+/** Code, not copy: the same in every locale. */
+const URL_PLACEHOLDER = "https://";
+const SECRET_PREFIX = "whsec_";
+const CURL_LABEL = "cURL";
 
 interface Ids {
   workspaceId: string;
@@ -63,6 +73,7 @@ interface Ids {
  * each has its own address, as in Settings.
  */
 export function ConnectionDetail({ tab, ...ids }: Ids & { tab: ConnectionTab }) {
+  const t = useT();
   const connection = useConnection(ids.workspaceId, ids.botId, ids.connectionId);
   const c = connection.data;
   const status = c ? connectionStatus(c) : undefined;
@@ -77,40 +88,42 @@ export function ConnectionDetail({ tab, ...ids }: Ids & { tab: ConnectionTab }) 
             params={{ workspaceId: ids.workspaceId, botId: ids.botId }}
             className="text-body text-secondary hover:text-primary"
           >
-            All connections
+            {t("connections.all")}
           </Link>
           <PageHeader
             title={
               c ? (
                 <span className="flex items-center gap-4">
                   <span dir="auto">{c.name}</span>
-                  {status ? <Badge tone={status.tone}>{status.label}</Badge> : null}
+                  {status ? <Badge tone={status.tone}>{t(status.label)}</Badge> : null}
                 </span>
               ) : connection.isError ? (
-                "Connection"
+                t("connections.detail.fallbackTitle")
               ) : (
                 <Skeleton className="h-5 w-12" />
               )
             }
-            description={c ? `Runs the ${TARGET_LABELS[c.target].toLowerCase()} of this bot.` : undefined}
+            description={
+              c
+                ? t(c.target === "draft" ? "connections.detail.runs.draft" : "connections.detail.runs.production")
+                : undefined
+            }
             actions={c ? <PauseButton {...ids} connection={c} /> : null}
           />
           {c?.status === "disabled" ? <DisabledBanner {...ids} connection={c} /> : null}
           {c?.status === "paused" ? (
-            <Banner title="This connection is paused">
-              Messages are still accepted, but no webhooks are sent until you resume it.
-            </Banner>
+            <Banner title={t("connections.paused.title")}>{t("connections.paused.body")}</Banner>
           ) : null}
-          <nav aria-label="Connection" className="flex gap-7 border-b border-hairline">
-            {TABS.map((t) => (
+          <nav aria-label={t("connections.detail.nav")} className="flex gap-7 border-b border-hairline">
+            {TABS.map((item) => (
               <Link
-                key={t.id}
-                to={t.to}
+                key={item.id}
+                to={item.to}
                 params={ids}
-                aria-current={t.id === tab ? "page" : undefined}
-                className={tabClasses(t.id === tab)}
+                aria-current={item.id === tab ? "page" : undefined}
+                className={tabClasses(item.id === tab)}
               >
-                {t.label}
+                {t(item.label)}
               </Link>
             ))}
           </nav>
@@ -169,6 +182,7 @@ function Section({
 }
 
 function PauseButton({ connection: c, ...ids }: Ids & { connection: StudioConnection }) {
+  const t = useT();
   const update = useUpdateConnection(ids.workspaceId, ids.botId, ids.connectionId);
   if (c.status === "disabled") return null;
   return (
@@ -176,22 +190,23 @@ function PauseButton({ connection: c, ...ids }: Ids & { connection: StudioConnec
       disabled={update.isPending}
       onClick={() => update.mutate({ status: c.status === "active" ? "paused" : "active" })}
     >
-      {c.status === "active" ? "Pause" : "Resume"}
+      {c.status === "active" ? t("connections.pause") : t("connections.resume")}
     </Button>
   );
 }
 
 function DisabledBanner({ connection: c, ...ids }: Ids & { connection: StudioConnection }) {
+  const { t, locale } = useLocale();
   const update = useUpdateConnection(ids.workspaceId, ids.botId, ids.connectionId);
-  const problem = describeError("connection_disabled");
+  const problem = describeError("connection_disabled", t, locale);
   return (
-    <Banner tone="error" title={problem?.title ?? "This connection is turned off"}>
+    <Banner tone="error" title={problem?.title ?? t("connections.disabled.fallbackTitle")}>
       <span className="flex flex-col items-start gap-4">
         <span>
-          {c.consecutiveDead} events in a row could not be delivered. {problem?.fix}
+          {t("connections.disabled.count", { count: c.consecutiveDead })} {problem?.fix}
         </span>
         <Button disabled={update.isPending} onClick={() => update.mutate({ status: "active" })}>
-          Turn back on
+          {t("connections.turnBackOn")}
         </Button>
       </span>
     </Banner>
@@ -214,6 +229,7 @@ function SetupTab({ connection: c, ...ids }: Ids & { connection: StudioConnectio
 }
 
 function SettingsForm({ connection: c, ...ids }: Ids & { connection: StudioConnection }) {
+  const t = useT();
   const update = useUpdateConnection(ids.workspaceId, ids.botId, ids.connectionId);
   const [name, setName] = useState(c.name);
   const [target, setTarget] = useState(c.target);
@@ -237,27 +253,31 @@ function SettingsForm({ connection: c, ...ids }: Ids & { connection: StudioConne
     } as Parameters<typeof update.mutate>[0]);
   };
   return (
-    <Section title="Connection" description="What this bridge runs and where its webhooks go.">
+    <Section title={t("connections.settings.title")} description={t("connections.settings.description")}>
       <form className="flex max-w-inspector-max flex-col gap-6" onSubmit={submit} noValidate>
         {update.isError && Object.keys(errors).length === 0 ? <ProblemBanner error={update.error} /> : null}
-        <Field label="Name" error={errors["name"]}>
+        <Field label={t("connections.field.name")} error={errors["name"]}>
           {(p) => <Input {...p} dir="auto" value={name} onChange={(e) => setName(e.target.value)} />}
         </Field>
-        <Field label="Runs" error={errors["target"]}>
+        <Field label={t("connections.field.runs")} error={errors["target"]}>
           {(p) => (
             <Select {...p} value={target} onChange={(e) => setTarget(e.target.value as "production" | "draft")}>
-              <option value="production">{TARGET_LABELS.production}</option>
-              <option value="draft">{TARGET_LABELS.draft}</option>
+              <option value="production">{t(TARGET_LABELS.production)}</option>
+              <option value="draft">{t(TARGET_LABELS.draft)}</option>
             </Select>
           )}
         </Field>
-        <Field label="Webhook URL" help="Leave empty to stop sending webhooks." error={errors["webhookUrl"]}>
+        <Field
+          label={t("connections.field.webhook")}
+          help={t("connections.field.webhook.helpEdit")}
+          error={errors["webhookUrl"]}
+        >
           {(p) => (
             <Input
               {...p}
               dir="ltr"
               inputMode="url"
-              placeholder="https://"
+              placeholder={URL_PLACEHOLDER}
               value={webhookUrl}
               onChange={(e) => setWebhookUrl(e.target.value)}
             />
@@ -266,7 +286,7 @@ function SettingsForm({ connection: c, ...ids }: Ids & { connection: StudioConne
         <EventChecklist value={events} onChange={setEvents} />
         <div>
           <Button type="submit" variant="primary" disabled={update.isPending}>
-            Save changes
+            {t("connections.save")}
           </Button>
         </div>
       </form>
@@ -275,6 +295,7 @@ function SettingsForm({ connection: c, ...ids }: Ids & { connection: StudioConne
 }
 
 function Keys(ids: Ids) {
+  const { t, formatDate } = useLocale();
   const keys = useConnectionKeys(ids.workspaceId, ids.botId, ids.connectionId);
   const create = useCreateConnectionKey(ids.workspaceId, ids.botId, ids.connectionId);
   const [naming, setNaming] = useState(false);
@@ -282,24 +303,24 @@ function Keys(ids: Ids) {
   const active = (keys.data ?? []).filter((k) => k.revokedAt === null);
   return (
     <Section
-      title="Keys"
-      description="The bridge sends one of these as a bearer token. Each key works only for this connection."
-      actions={<Button onClick={() => setNaming(true)}>New key</Button>}
+      title={t("connections.keys.title")}
+      description={t("connections.keys.description")}
+      actions={<Button onClick={() => setNaming(true)}>{t("connections.keys.new")}</Button>}
     >
       {keys.isError ? (
         <ProblemBanner error={keys.error} />
       ) : keys.data && active.length === 0 ? (
-        <EmptyState title="No keys yet" detail="Create a key for the bridge to call this bot with." />
+        <EmptyState title={t("connections.keys.empty.title")} detail={t("connections.keys.empty.detail")} />
       ) : (
-        <Table label="Keys">
+        <Table label={t("connections.keys.title")}>
           <THead>
             <tr>
-              <Th>Name</Th>
-              <Th>Key</Th>
-              <Th>Last used</Th>
-              <Th>Created</Th>
+              <Th>{t("connections.col.name")}</Th>
+              <Th>{t("connections.keys.col.key")}</Th>
+              <Th>{t("connections.keys.col.lastUsed")}</Th>
+              <Th>{t("connections.keys.col.created")}</Th>
               <Th>
-                <span className="sr-only">Actions</span>
+                <span className="sr-only">{t("connections.col.actions")}</span>
               </Th>
             </tr>
           </THead>
@@ -318,7 +339,7 @@ function Keys(ids: Ids) {
                   <Tr key={k.id}>
                     <Td className="max-w-node">
                       <span className="block truncate font-medium">
-                        <bdi>{k.name}</bdi>
+                        <bdi dir="auto">{k.name}</bdi>
                       </span>
                     </Td>
                     <Td>
@@ -326,11 +347,13 @@ function Keys(ids: Ids) {
                         {k.prefix}_…
                       </code>
                     </Td>
-                    <Td className="text-secondary">{k.lastUsedAt ? date.format(new Date(k.lastUsedAt)) : "Never"}</Td>
-                    <Td className="text-secondary">{date.format(new Date(k.createdAt))}</Td>
+                    <Td className="text-secondary">
+                      {k.lastUsedAt ? formatDate(new Date(k.lastUsedAt), DATE) : t("connections.keys.never")}
+                    </Td>
+                    <Td className="text-secondary">{formatDate(new Date(k.createdAt), DATE)}</Td>
                     <Td className="text-end">
                       <Button variant="ghost" size="compact" onClick={() => setRevoking(k)}>
-                        Revoke
+                        {t("connections.keys.revoke")}
                       </Button>
                     </Td>
                   </Tr>
@@ -350,8 +373,8 @@ function Keys(ids: Ids) {
       />
       <ShownOnceDialog
         open={create.data !== undefined}
-        title="Copy the key"
-        label="Bridge key"
+        title={t("connections.keys.copyTitle")}
+        label={t("connections.keys.bridgeKey")}
         value={create.data?.key}
         onClose={() => {
           setNaming(false);
@@ -376,6 +399,7 @@ function NameKeyDialog({
   onSubmit: (name: string) => void;
   onClose: () => void;
 }) {
+  const t = useT();
   const [name, setName] = useState("");
   const errors = fieldErrors(error);
   return (
@@ -387,14 +411,14 @@ function NameKeyDialog({
           onClose();
         }
       }}
-      title="New key"
+      title={t("connections.keys.new")}
       footer={
         <>
           <Button size="large" onClick={onClose}>
-            Cancel
+            {t("connections.cancel")}
           </Button>
           <Button type="submit" form="key-form" variant="primary" size="large" disabled={pending}>
-            Create key
+            {t("connections.keys.create")}
           </Button>
         </>
       }
@@ -409,7 +433,7 @@ function NameKeyDialog({
         }}
       >
         {error && Object.keys(errors).length === 0 ? <ProblemBanner error={error} /> : null}
-        <Field label="Name" help="Where it is used, for example the production adapter." error={errors["name"]}>
+        <Field label={t("connections.field.name")} help={t("connections.keys.name.help")} error={errors["name"]}>
           {(p) => <Input {...p} dir="auto" value={name} onChange={(e) => setName(e.target.value)} />}
         </Field>
       </form>
@@ -422,6 +446,7 @@ function RevokeKeyDialog({
   onClose,
   ...ids
 }: Ids & { apiKey: ConnectionKey | undefined; onClose: () => void }) {
+  const t = useT();
   const revoke = useRevokeConnectionKey(ids.workspaceId, ids.botId, ids.connectionId);
   return (
     <Dialog
@@ -432,12 +457,12 @@ function RevokeKeyDialog({
           onClose();
         }
       }}
-      title={`Revoke key "${apiKey?.name ?? ""}"?`}
-      description="The bridge using it stops working at once. This cannot be undone."
+      title={t("connections.keys.revoke.title", { name: apiKey?.name ?? "" })}
+      description={t("connections.keys.revoke.description")}
       footer={
         <>
           <Button size="large" onClick={onClose}>
-            Cancel
+            {t("connections.cancel")}
           </Button>
           <Button
             variant="danger"
@@ -445,33 +470,38 @@ function RevokeKeyDialog({
             disabled={revoke.isPending}
             onClick={() => apiKey && revoke.mutate(apiKey.id, { onSuccess: onClose })}
           >
-            Revoke key
+            {t("connections.keys.revoke.confirm")}
           </Button>
         </>
       }
     >
-      {revoke.isError ? <ProblemBanner error={revoke.error} /> : <span className="sr-only">Confirm revoking</span>}
+      {revoke.isError ? (
+        <ProblemBanner error={revoke.error} />
+      ) : (
+        <span className="sr-only">{t("connections.keys.revoke.sr")}</span>
+      )}
     </Dialog>
   );
 }
 
 function SigningSecret({ connection: c, ...ids }: Ids & { connection: StudioConnection }) {
+  const t = useT();
   const rotate = useRotateSecret(ids.workspaceId, ids.botId, ids.connectionId);
   const finish = useFinishRotation(ids.workspaceId, ids.botId, ids.connectionId);
   const rotating = c.signingSecrets.length > 1;
   return (
     <Section
-      title="Signing secret"
-      description="Every webhook is signed with it. Check the signature before trusting a webhook."
+      title={t("connections.secret.title")}
+      description={t("connections.secret.description")}
       actions={
         <span className="flex gap-4">
           {rotating ? (
             <Button disabled={finish.isPending} onClick={() => finish.mutate()}>
-              Finish rotation
+              {t("connections.secret.finish")}
             </Button>
           ) : null}
           <Button disabled={rotate.isPending} onClick={() => rotate.mutate()}>
-            Rotate
+            {t("connections.secret.rotate")}
           </Button>
         </span>
       }
@@ -482,23 +512,19 @@ function SigningSecret({ connection: c, ...ids }: Ids & { connection: StudioConn
         {c.signingSecrets.map((s, i) => (
           <li key={s.last4} className="flex items-center gap-4">
             <code dir="ltr" className="font-mono text-code-small text-primary">
-              whsec_…{s.last4}
+              {SECRET_PREFIX}…{s.last4}
             </code>
             <span className="text-small text-secondary">
-              {i === 0 ? "Current" : "Previous, still sent until you finish the rotation"}
+              {i === 0 ? t("connections.secret.current") : t("connections.secret.previous")}
             </span>
           </li>
         ))}
       </ul>
-      {rotating ? (
-        <p className="text-body text-secondary">
-          Both secrets sign every webhook. Update your receiver to the new one, then finish the rotation.
-        </p>
-      ) : null}
+      {rotating ? <p className="text-body text-secondary">{t("connections.secret.rotating")}</p> : null}
       <ShownOnceDialog
         open={rotate.data !== undefined}
-        title="Copy the new signing secret"
-        label="Signing secret"
+        title={t("connections.secret.copyNew")}
+        label={t("connections.secret.title")}
         value={rotate.data?.signingSecret}
         onClose={() => rotate.reset()}
       />
@@ -507,16 +533,18 @@ function SigningSecret({ connection: c, ...ids }: Ids & { connection: StudioConn
 }
 
 function Examples() {
+  const t = useT();
   const [language, setLanguage] = useState<(typeof SIGNATURE_CHECKS)[number]["id"]>("node");
   const check = SIGNATURE_CHECKS.find((s) => s.id === language) ?? SIGNATURE_CHECKS[0];
   return (
-    <Section
-      title="Examples"
-      description="Send a message and get the reply in one call, then check webhook signatures."
-    >
-      <CodeBlock label="cURL" code={curlExample({ apiBaseUrl: window.location.origin })} />
+    <Section title={t("connections.examples.title")} description={t("connections.examples.description")}>
+      <CodeBlock label={CURL_LABEL} code={curlExample({ apiBaseUrl: window.location.origin })} />
       <div className="flex flex-col gap-4">
-        <div role="tablist" aria-label="Signature check" className="flex gap-6 border-b border-hairline">
+        <div
+          role="tablist"
+          aria-label={t("connections.examples.signatureTabs")}
+          className="flex gap-6 border-b border-hairline"
+        >
           {SIGNATURE_CHECKS.map((s) => (
             <button
               key={s.id}
@@ -530,7 +558,7 @@ function Examples() {
             </button>
           ))}
         </div>
-        <CodeBlock label={`Signature check in ${check.label}`} code={check.code} />
+        <CodeBlock label={t("connections.examples.signatureIn", { language: check.label })} code={check.code} />
       </div>
     </Section>
   );
@@ -541,15 +569,16 @@ function Examples() {
 /* ------------------------------------------------------------------ */
 
 function DeliveriesTab(ids: Ids) {
+  const t = useT();
   const [filter, setFilter] = useState<"all" | "dead">("all");
   const deliveries = useDeliveries(ids.workspaceId, ids.botId, ids.connectionId, filter);
   const replay = useReplay(ids.workspaceId, ids.botId, ids.connectionId);
   return (
     <Section
-      title="Deliveries"
-      description="Each event sent to the webhook, with its latest attempt. Failed events can be sent again."
+      title={t("connections.deliveries.title")}
+      description={t("connections.deliveries.description")}
       actions={
-        <div role="tablist" aria-label="Show" className="flex gap-6">
+        <div role="tablist" aria-label={t("connections.deliveries.filter")} className="flex gap-6">
           {(["all", "dead"] as const).map((f) => (
             <button
               key={f}
@@ -559,7 +588,7 @@ function DeliveriesTab(ids: Ids) {
               className={tabClasses(f === filter)}
               onClick={() => setFilter(f)}
             >
-              {f === "all" ? "All" : "Failed"}
+              {f === "all" ? t("connections.deliveries.filter.all") : t("connections.deliveries.filter.dead")}
             </button>
           ))}
         </div>
@@ -570,25 +599,29 @@ function DeliveriesTab(ids: Ids) {
         <ProblemBanner error={deliveries.error} />
       ) : deliveries.data && deliveries.data.length === 0 ? (
         <EmptyState
-          title={filter === "dead" ? "No failed events" : "Nothing sent yet"}
+          title={
+            filter === "dead"
+              ? t("connections.deliveries.empty.dead.title")
+              : t("connections.deliveries.empty.all.title")
+          }
           detail={
             filter === "dead"
-              ? "Events that could not be delivered after every retry appear here."
-              : "Events appear here once the bot replies on this connection."
+              ? t("connections.deliveries.empty.dead.detail")
+              : t("connections.deliveries.empty.all.detail")
           }
         />
       ) : (
-        <Table label="Deliveries">
+        <Table label={t("connections.deliveries.title")}>
           <THead>
             <tr>
-              <Th>Event</Th>
-              <Th>Conversation</Th>
-              <Th>Status</Th>
-              <Th>Attempts</Th>
-              <Th>Response</Th>
-              <Th>Problem</Th>
+              <Th>{t("connections.deliveries.col.event")}</Th>
+              <Th>{t("connections.deliveries.col.conversation")}</Th>
+              <Th>{t("connections.col.status")}</Th>
+              <Th>{t("connections.deliveries.col.attempts")}</Th>
+              <Th>{t("connections.deliveries.col.response")}</Th>
+              <Th>{t("connections.deliveries.col.problem")}</Th>
               <Th>
-                <span className="sr-only">Actions</span>
+                <span className="sr-only">{t("connections.col.actions")}</span>
               </Th>
             </tr>
           </THead>
@@ -627,8 +660,9 @@ function DeliveryRow({
   onReplay: () => void;
   pending: boolean;
 }) {
+  const { t, formatDate, locale } = useLocale();
   const status = deliveryStatus(d);
-  const problem = describeError(d.error);
+  const problem = describeError(d.error, t, locale);
   return (
     <Tr>
       <Td>
@@ -639,16 +673,18 @@ function DeliveryRow({
       </Td>
       <Td>
         <code dir="ltr" className="font-mono text-code-small text-secondary">
-          {d.conversationId ? `${d.conversationId.slice(0, 10)}…` : "Test"}
+          {d.conversationId ? `${d.conversationId.slice(0, 10)}…` : t("connections.deliveries.test")}
         </code>
       </Td>
       <Td>
-        <Badge tone={status.tone}>{status.label}</Badge>
+        <Badge tone={status.tone}>{t(status.label)}</Badge>
       </Td>
       <Td className="text-secondary">
         {d.attempt}
         {d.status === "pending" && d.nextAttemptAt ? (
-          <span className="block text-small text-tertiary">Next {dateTime.format(new Date(d.nextAttemptAt))}</span>
+          <span className="block text-small text-tertiary">
+            {t("connections.deliveries.next", { when: formatDate(new Date(d.nextAttemptAt), DATE_TIME) })}
+          </span>
         ) : null}
       </Td>
       <Td className="text-secondary">{d.responseStatus ?? "—"}</Td>
@@ -664,7 +700,7 @@ function DeliveryRow({
       <Td className="text-end">
         {canReplay(d) ? (
           <Button variant="ghost" size="compact" disabled={pending} onClick={onReplay}>
-            Send again
+            {t("connections.deliveries.sendAgain")}
           </Button>
         ) : null}
       </Td>
@@ -677,43 +713,42 @@ function DeliveryRow({
 /* ------------------------------------------------------------------ */
 
 function TestTab({ connection: c, ...ids }: Ids & { connection: StudioConnection }) {
+  const { t, formatNumber, locale } = useLocale();
   const test = useTestWebhook(ids.workspaceId, ids.botId, ids.connectionId);
   const message = useTestMessage(ids.workspaceId, ids.botId, ids.connectionId);
   const [text, setText] = useState("");
   const result = test.data;
-  const problem = describeError(result?.error);
+  const problem = describeError(result?.error, t, locale);
   return (
     <div className="flex flex-col gap-10">
       <Section
-        title="Test event"
-        description="Sends a signed test event to the webhook and shows what it answered. Nothing is stored."
+        title={t("connections.test.title")}
+        description={t("connections.test.description")}
         actions={
           <Button disabled={test.isPending || !c.webhookUrl} onClick={() => test.mutate()}>
-            Send test event
+            {t("connections.test.send")}
           </Button>
         }
       >
-        {!c.webhookUrl ? (
-          <p className="text-body text-secondary">Add a webhook URL on the Setup tab to send a test event.</p>
-        ) : null}
+        {!c.webhookUrl ? <p className="text-body text-secondary">{t("connections.test.needsWebhook")}</p> : null}
         {test.isError ? <ProblemBanner error={test.error} /> : null}
         {result ? (
           result.delivered ? (
-            <Banner tone="success" title="The webhook accepted the test event">
-              It answered {result.statusCode} in {result.durationMs} ms.
+            <Banner tone="success" title={t("connections.test.accepted.title")}>
+              {t("connections.test.accepted.body", {
+                status: result.statusCode ?? "",
+                ms: formatNumber(result.durationMs, { useGrouping: false }),
+              })}
             </Banner>
           ) : (
-            <Banner tone="error" title={problem?.title ?? "The test event was not delivered"}>
-              {result.statusCode ? `It answered ${result.statusCode}. ` : ""}
+            <Banner tone="error" title={problem?.title ?? t("connections.test.failed.title")}>
+              {result.statusCode ? `${t("connections.test.answered", { status: result.statusCode })} ` : ""}
               {problem?.fix}
             </Banner>
           )
         ) : null}
       </Section>
-      <Section
-        title="Message as a user"
-        description="Sends a message through this connection as a test user and shows the bot's reply. Not counted as live traffic."
-      >
+      <Section title={t("connections.message.title")} description={t("connections.message.description")}>
         <form
           className="flex max-w-inspector-max items-end gap-4"
           onSubmit={(e) => {
@@ -722,12 +757,12 @@ function TestTab({ connection: c, ...ids }: Ids & { connection: StudioConnection
           }}
         >
           <div className="flex-1">
-            <Field label="Message">
+            <Field label={t("connections.message.field")}>
               {(p) => <Input {...p} dir="auto" value={text} onChange={(e) => setText(e.target.value)} />}
             </Field>
           </div>
           <Button type="submit" disabled={message.isPending || !text.trim()}>
-            Send
+            {t("connections.message.send")}
           </Button>
         </form>
         {message.isError ? <ProblemBanner error={message.error} /> : null}
@@ -738,14 +773,15 @@ function TestTab({ connection: c, ...ids }: Ids & { connection: StudioConnection
 }
 
 function Replies({ result }: { result: TurnResult }) {
+  const t = useT();
   if (result.messages.length === 0)
     return (
       <p className="text-body text-secondary">
-        The bot did not reply{result.status === "handed_off" ? ": the conversation is with a person" : ""}.
+        {result.status === "handed_off" ? t("connections.message.noReplyHandedOff") : t("connections.message.noReply")}
       </p>
     );
   return (
-    <ul className="flex flex-col gap-3" aria-label="Replies">
+    <ul className="flex flex-col gap-3" aria-label={t("connections.message.replies")}>
       {result.messages.map((m) => (
         <li
           key={m.id}

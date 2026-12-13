@@ -1,6 +1,7 @@
 import { Outlet, useParams } from "@tanstack/react-router";
 import { DashboardFrame, DashboardPage, FrameUtilitiesProvider, Skeleton, useIdleCallback } from "@wakeel/ui";
 import { createContext, Suspense, useContext, useSyncExternalStore } from "react";
+import { useT } from "../i18n";
 import { RequireSession } from "./RequireSession";
 import { Sidebar } from "./Sidebar";
 import { StudioUtilities } from "./Utilities";
@@ -40,8 +41,14 @@ function useNavHidden(): boolean {
 
 /** What the content area shows while a page's code is still arriving: the page's shape, not a void. */
 function PageSkeleton() {
+  const t = useT();
   return (
-    <div className="min-h-0 flex-1 overflow-hidden" role="status" aria-busy="true" aria-label="Loading the page">
+    <div
+      className="min-h-0 flex-1 overflow-hidden"
+      role="status"
+      aria-busy="true"
+      aria-label={t("workspace.frame.loading")}
+    >
       <DashboardPage>
         <Skeleton className="h-6 w-12" />
         <Skeleton className="h-4 w-11" />

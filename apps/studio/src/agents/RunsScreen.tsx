@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { Badge, EmptyState, SEGMENT_ITEM, SegmentedActions, Skeleton, Table, Td, THead, Th, Tr } from "@wakeel/ui";
-import { useState } from "react";
-import { type MessageKey, useT } from "../i18n";
+import { useMemo, useState } from "react";
+import { type MessageKey, useLocale, useT } from "../i18n";
 import { AppShell } from "../shell/AppShell";
 import { Page, PageHeader } from "../shell/PageHeader";
 import { ProblemBanner } from "../shell/ProblemBanner";
@@ -19,15 +19,15 @@ import { RunSummary, Timeline } from "./Timeline";
  * timeline and the conversation around it. "Problems" keeps only runs with a failure in them.
  */
 
-const STATUS: Record<AgentRun["status"], { label: string; tone?: "success" | "warning" | "error" }> = {
-  completed: { label: "Completed", tone: "success" },
-  waiting_approval: { label: "Waiting for approval", tone: "warning" },
-  stopped: { label: "Stopped", tone: "error" },
-  failed: { label: "Failed", tone: "error" },
-  running: { label: "Running" },
+const STATUS: Record<AgentRun["status"], { label: MessageKey; tone?: "success" | "warning" | "error" }> = {
+  completed: { label: "build.runStatus.completed", tone: "success" },
+  waiting_approval: { label: "build.runStatus.waiting_approval", tone: "warning" },
+  stopped: { label: "build.runStatus.stopped", tone: "error" },
+  failed: { label: "build.runStatus.failed", tone: "error" },
+  running: { label: "build.runStatus.running" },
 };
 
-const when = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+const WHEN: Intl.DateTimeFormatOptions = { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" };
 
 type Panel = { kind: "conversation"; id: string } | { kind: "run"; turnId: string; from?: string };
 
@@ -133,23 +133,25 @@ function RunList({
   open: string | undefined;
   onOpen: (turnId: string) => void;
 }) {
+  const { t, locale, formatNumber } = useLocale();
+  const when = useMemo(() => new Intl.DateTimeFormat(locale, WHEN), [locale]);
   const [failedOnly, setFailedOnly] = useState(false);
   const runs = useAgentRuns(workspaceId, botId, failedOnly);
   const list = runs.data ?? [];
   return (
     <div className="flex flex-col gap-5">
       <div className="flex justify-end">
-        <fieldset className="wk-segments m-0" aria-label="Show">
+        <fieldset className="wk-segments m-0" aria-label={t("build.runs.show")}>
           <button
             type="button"
             className={SEGMENT_ITEM}
             aria-pressed={!failedOnly}
             onClick={() => setFailedOnly(false)}
           >
-            All
+            {t("build.runs.all")}
           </button>
           <button type="button" className={SEGMENT_ITEM} aria-pressed={failedOnly} onClick={() => setFailedOnly(true)}>
-            Problems
+            {t("build.runs.problems")}
           </button>
         </fieldset>
       </div>
@@ -158,25 +160,21 @@ function RunList({
       ) : !runs.isPending && list.length === 0 ? (
         <div className="wk-dashboard-table">
           <EmptyState
-            title={failedOnly ? "No problems" : "No conversations yet"}
-            detail={
-              failedOnly
-                ? "Runs with a failed step or error appear here."
-                : "Send a message in Test, or connect a channel: each answer appears here."
-            }
+            title={failedOnly ? t("build.runs.noProblems") : t("build.runs.empty")}
+            detail={failedOnly ? t("build.runs.noProblemsDetail") : t("build.runs.emptyDetail")}
           />
         </div>
       ) : (
         <div className="wk-dashboard-table">
-          <Table label="Runs" fixed={open !== undefined}>
+          <Table label={t("build.runs.table")} fixed={open !== undefined}>
             <THead>
               <tr>
-                <Th>Message</Th>
-                <Th>Result</Th>
+                <Th>{t("build.runs.col.message")}</Th>
+                <Th>{t("build.runs.col.result")}</Th>
                 {/* With a run open, its panel shows time and tokens, so the list keeps the columns that fit. */}
-                {open ? null : <Th>Time</Th>}
-                {open ? null : <Th>Tokens</Th>}
-                {open ? null : <Th>When</Th>}
+                {open ? null : <Th>{t("build.runs.col.time")}</Th>}
+                {open ? null : <Th>{t("build.runs.col.tokens")}</Th>}
+                {open ? null : <Th>{t("build.runs.col.when")}</Th>}
               </tr>
             </THead>
             <tbody>
@@ -199,32 +197,32 @@ function RunList({
                       <Td>
                         <span className="flex min-w-0 flex-col">
                           <span dir="auto" className="truncate text-body text-primary">
-                            {r.input || "(no text)"}
+                            {r.input || t("build.runs.noText")}
                           </span>
                           <span className="truncate text-small text-tertiary">
-                            {r.mode === "live" ? "Live" : "Test"} · {r.toolCalls} tool call
-                            {r.toolCalls === 1 ? "" : "s"}
-                            {r.errors ? ` · ${r.errors} problem${r.errors === 1 ? "" : "s"}` : ""}
-                            {open ? ` · ${when.format(new Date(r.startedAt))}` : ""}
+                            {[
+                              r.mode === "live" ? t("build.runs.live") : t("build.runs.test"),
+                              t("build.run.toolCalls", { count: r.toolCalls }),
+                              ...(r.errors ? [t("build.runs.problemCount", { count: r.errors })] : []),
+                              ...(open ? [when.format(new Date(r.startedAt))] : []),
+                            ].join(" · ")}
                           </span>
                         </span>
                       </Td>
                       <Td>
                         <Badge {...(STATUS[r.status].tone ? { tone: STATUS[r.status].tone } : {})}>
-                          {STATUS[r.status].label}
+                          {t(STATUS[r.status].label)}
                         </Badge>
                       </Td>
                       {open ? null : (
                         <Td>
-                          <span className="tabular-nums">{fmtMs(r.ms ?? undefined)}</span>
+                          <span className="tabular-nums">{fmtMs(r.ms ?? undefined, t, locale)}</span>
                         </Td>
                       )}
                       {open ? null : (
                         <Td>
                           <span className="tabular-nums">
-                            {r.tokens
-                              ? `${r.tokens.input.toLocaleString("en")} / ${r.tokens.output.toLocaleString("en")}`
-                              : "–"}
+                            {r.tokens ? `${formatNumber(r.tokens.input)} / ${formatNumber(r.tokens.output)}` : "–"}
                           </span>
                         </Td>
                       )}
@@ -283,7 +281,7 @@ function RunPanel({
           <RunSummary events={run.data.events} />
           <Timeline events={run.data.events} />
           <section className="flex flex-col gap-3">
-            <h3 className="text-body font-semibold text-primary">Conversation</h3>
+            <h3 className="text-body font-semibold text-primary">{t("build.runs.conversation")}</h3>
             <ol className="flex flex-col gap-3">
               {run.data.messages.map((m) => (
                 <li

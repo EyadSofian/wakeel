@@ -16,7 +16,14 @@ export const SAVE_DELAY_MS = 800;
 /** Undo steps kept (ADR-089). */
 export const HISTORY_LIMIT = 50;
 
-export type SaveState = "saved" | "pending" | "saving" | "invalid" | { error: string };
+/** A failed save carries the server's problem title, or null when there was none (offline, a crash): the screen words it. */
+/** A failed save keeps the api's problem, so the screen can word it in the session's language. */
+export type SaveState =
+  | "saved"
+  | "pending"
+  | "saving"
+  | "invalid"
+  | { error: { code: string; title: string; fix: string } | null };
 
 export interface AgentState {
   botId: string;
@@ -113,7 +120,7 @@ export function createAgentStore(view: AgentDraftView, deps: AgentStoreDeps): Ag
             });
             return;
           }
-          set({ save: { error: error instanceof ApiError ? error.problem.title : "The draft could not be saved" } });
+          set({ save: { error: error instanceof ApiError ? error.problem : null } });
         } finally {
           inFlight = undefined;
         }

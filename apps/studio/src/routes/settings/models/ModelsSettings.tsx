@@ -4,11 +4,10 @@ import { useEffect, useState } from "react";
 import { fieldErrors } from "../../../api/client";
 import { useModelDefaults, useModels } from "../../../api/models";
 import { useWorkspace } from "../../../api/queries";
+import { useLocale, useT } from "../../../i18n";
 import { ProblemBanner } from "../../../shell/ProblemBanner";
 import { SettingsLayout } from "../../workspace/SettingsLayout";
-import { ModelPicker, PROVIDER_LABELS, TIER_PLANS, unavailableReason } from "./ModelPicker";
-
-const contextFormat = new Intl.NumberFormat("en", { notation: "compact" });
+import { ModelPicker, providerLabel, TIER_PLANS, unavailableReasonKey } from "./ModelPicker";
 
 /**
  * Settings → Models (task 6.2, ADR-088). Wakeelk provides every model and pays the provider, so
@@ -50,29 +49,24 @@ function Section({ title, description, children }: { title: string; description:
 
 /** The chat models, most capable last, with whether the plan includes each and which plan does. */
 function Included({ workspaceId }: { workspaceId: string }) {
+  const t = useT();
   const models = useModels(workspaceId);
   const chat = (models.data ?? []).filter((m) => m.kind === "chat");
   return (
-    <Section
-      title="Models"
-      description="Wakeelk provides every model and pays the provider. There are no keys to add: your plan decides which models your agents can use. Knowledge search is included on every plan."
-    >
+    <Section title={t("workspace.settings.tab.models")} description={t("workspace.models.description")}>
       {models.isError ? (
         <ProblemBanner error={models.error} />
       ) : !models.isPending && chat.length === 0 ? (
-        <EmptyState
-          title="No models are listed yet"
-          detail="This usually clears in a few minutes. Contact support if it does not."
-        />
+        <EmptyState title={t("workspace.models.empty.title")} detail={t("workspace.models.empty.detail")} />
       ) : (
-        <Table label="Models">
+        <Table label={t("workspace.settings.tab.models")}>
           <THead>
             <tr>
-              <Th>Model</Th>
-              <Th>Provider</Th>
-              <Th>Context</Th>
-              <Th>Included on</Th>
-              <Th>Status</Th>
+              <Th>{t("workspace.models.col.model")}</Th>
+              <Th>{t("workspace.models.col.provider")}</Th>
+              <Th>{t("workspace.models.col.context")}</Th>
+              <Th>{t("workspace.models.col.includedOn")}</Th>
+              <Th>{t("workspace.models.col.status")}</Th>
             </tr>
           </THead>
           <tbody>
@@ -95,7 +89,8 @@ function Included({ workspaceId }: { workspaceId: string }) {
 }
 
 function ModelRow({ model: m }: { model: ModelSummary }) {
-  const reason = unavailableReason(m);
+  const { t, formatNumber } = useLocale();
+  const reason = unavailableReasonKey(m);
   return (
     <Tr>
       <Td>
@@ -103,16 +98,18 @@ function ModelRow({ model: m }: { model: ModelSummary }) {
           {m.id}
         </code>
       </Td>
-      <Td className="text-secondary">{PROVIDER_LABELS[m.provider]}</Td>
-      <Td className="text-secondary">{contextFormat.format(m.contextWindow)} tokens</Td>
-      <Td className="text-secondary">{TIER_PLANS[m.tier]}</Td>
+      <Td className="text-secondary">{providerLabel(m.provider, t)}</Td>
+      <Td className="text-secondary">
+        {t("workspace.models.tokens", { size: formatNumber(m.contextWindow, { notation: "compact" }) })}
+      </Td>
+      <Td className="text-secondary">{t(TIER_PLANS[m.tier])}</Td>
       <Td>
         {reason === undefined ? (
-          <Badge tone="success">Included</Badge>
+          <Badge tone="success">{t("workspace.models.included")}</Badge>
         ) : m.inPlan ? (
-          <Badge tone="warning">Not available right now</Badge>
+          <Badge tone="warning">{t("workspace.models.unavailable")}</Badge>
         ) : (
-          <Badge>Needs the {reason}</Badge>
+          <Badge>{t("workspace.models.needs", { plan: t(reason) })}</Badge>
         )}
       </Td>
     </Tr>
@@ -120,6 +117,7 @@ function ModelRow({ model: m }: { model: ModelSummary }) {
 }
 
 function Defaults({ workspaceId, canEdit }: { workspaceId: string; canEdit: boolean }) {
+  const t = useT();
   const workspace = useWorkspace(workspaceId);
   const models = useModels(workspaceId);
   const save = useModelDefaults(workspaceId);
@@ -140,10 +138,7 @@ function Defaults({ workspaceId, canEdit }: { workspaceId: string; canEdit: bool
   if (models.data?.length === 0) return null;
 
   return (
-    <Section
-      title="Defaults"
-      description="The models your agents use unless they choose one. Models outside your plan are listed but cannot be chosen."
-    >
+    <Section title={t("workspace.models.defaults.title")} description={t("workspace.models.defaults.description")}>
       {models.isError ? <ProblemBanner error={models.error} /> : null}
       {save.isError && Object.keys(errors).length === 0 ? <ProblemBanner error={save.error} /> : null}
       {models.isPending ? (
@@ -161,8 +156,8 @@ function Defaults({ workspaceId, canEdit }: { workspaceId: string; canEdit: bool
           }}
         >
           <Field
-            label="Default model"
-            help="New agents write their replies with this model."
+            label={t("workspace.models.default")}
+            help={t("workspace.models.defaultHelp")}
             error={errors["defaultModel"]}
           >
             {(p) => (
@@ -172,13 +167,13 @@ function Defaults({ workspaceId, canEdit }: { workspaceId: string; canEdit: bool
                 value={defaultModel}
                 onValueChange={setDefault}
                 disabled={!canEdit}
-                allowNone="None"
+                allowNone={t("workspace.models.none")}
               />
             )}
           </Field>
           <Field
-            label="Utility model"
-            help="Used for handoff summaries and conversation summaries."
+            label={t("workspace.models.utility")}
+            help={t("workspace.models.utilityHelp")}
             error={errors["utilityModel"]}
           >
             {(p) => (
@@ -188,13 +183,13 @@ function Defaults({ workspaceId, canEdit }: { workspaceId: string; canEdit: bool
                 value={utilityModel}
                 onValueChange={setUtility}
                 disabled={!canEdit}
-                allowNone="None"
+                allowNone={t("workspace.models.none")}
               />
             )}
           </Field>
           <Field
-            label="Rerank model"
-            help="Ranks knowledge passages after hybrid search."
+            label={t("workspace.models.rerank")}
+            help={t("workspace.models.rerankHelp")}
             error={errors["rerankModel"]}
           >
             {(p) => (
@@ -205,14 +200,14 @@ function Defaults({ workspaceId, canEdit }: { workspaceId: string; canEdit: bool
                 value={rerankModel}
                 onValueChange={setRerank}
                 disabled={!canEdit}
-                allowNone="None"
+                allowNone={t("workspace.models.none")}
               />
             )}
           </Field>
           {canEdit ? (
             <div>
               <Button type="submit" variant="primary" disabled={save.isPending}>
-                Save defaults
+                {t("workspace.models.save")}
               </Button>
             </div>
           ) : null}

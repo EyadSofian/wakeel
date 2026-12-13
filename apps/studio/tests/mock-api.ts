@@ -13,7 +13,7 @@ import type {
   WorkspaceResponse,
   WorkspaceSummary,
 } from "@wakeel/contracts/browser";
-import { FALLBACK_PUBLIC_PLANS } from "@wakeel/contracts/browser";
+import { ERRORS, FALLBACK_PUBLIC_PLANS } from "@wakeel/contracts/browser";
 import { SCREENSHOT_FIXTURES } from "@wakeel/testing/fixtures/rtl";
 import {
   aiDraft,
@@ -726,8 +726,8 @@ export async function mockApi(
           ...internal,
           status: 404,
           code: "not_found",
-          title: "We could not find that",
-          fix: "Check the id.",
+          title: ERRORS.not_found.title,
+          fix: ERRORS.not_found.fix,
         });
       if (rest.length === 1) return json(route, 200, one);
       if (rest[1] === "keys") return json(route, 200, { data: c.keys, nextCursor: null });
@@ -772,8 +772,8 @@ export async function mockApi(
       ...internal,
       status: 404,
       code: "not_found",
-      title: "We could not find that",
-      fix: "Check the id.",
+      title: ERRORS.not_found.title,
+      fix: ERRORS.not_found.fix,
     });
   });
 }

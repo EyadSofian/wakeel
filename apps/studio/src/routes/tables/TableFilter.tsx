@@ -1,19 +1,26 @@
 import type { Column, Json } from "@wakeel/contracts/browser";
 import { Button, Field, Input, Select } from "@wakeel/ui";
 import { useState } from "react";
+import { type MessageKey, useT } from "../../i18n";
 import { parseCell } from "./value";
 
-const equality = [
-  { id: "eq", label: "Equals" },
-  { id: "ne", label: "Does not equal" },
-  { id: "isNull", label: "Is empty" },
-] as const;
+type Operator = { id: string; labelKey: MessageKey };
 
-function allowed(column: Column | undefined) {
+const equality: readonly Operator[] = [
+  { id: "eq", labelKey: "tables.filter.eq" },
+  { id: "ne", labelKey: "tables.filter.ne" },
+  { id: "isNull", labelKey: "tables.filter.isNull" },
+];
+
+function allowed(column: Column | undefined): readonly Operator[] {
   if (column?.type === "string" || column?.type === "enum")
-    return [...equality, { id: "contains", label: "Contains" }, { id: "startsWith", label: "Starts with" }];
+    return [
+      ...equality,
+      { id: "contains", labelKey: "tables.filter.contains" },
+      { id: "startsWith", labelKey: "tables.filter.startsWith" },
+    ];
   if (column?.type === "number" || column?.type === "date")
-    return [...equality, { id: "gt", label: "Greater than" }, { id: "lt", label: "Less than" }];
+    return [...equality, { id: "gt", labelKey: "tables.filter.gt" }, { id: "lt", labelKey: "tables.filter.lt" }];
   return equality;
 }
 
@@ -24,6 +31,7 @@ export function TableFilter({
   columns: Column[];
   onApply(input: { search?: string; where?: Json }): void;
 }) {
+  const t = useT();
   const [search, setSearch] = useState("");
   const [columnId, setColumnId] = useState("");
   const [operator, setOperator] = useState("eq");
@@ -39,23 +47,23 @@ export function TableFilter({
           const where = column
             ? {
                 [column.name]: {
-                  [operator]: operator === "isNull" ? true : parseCell({ ...column, required: true }, value),
+                  [operator]: operator === "isNull" ? true : parseCell({ ...column, required: true }, value, t),
                 },
               }
             : undefined;
           onApply({ ...(search.trim() ? { search: search.trim() } : {}), ...(where ? { where } : {}) });
           setError("");
         } catch (cause) {
-          setError(cause instanceof Error ? cause.message : "Check the filter value.");
+          setError(cause instanceof Error ? cause.message : t("tables.filter.invalid"));
         }
       }}
     >
-      <Field label="Search rows">
+      <Field label={t("tables.filter.search")}>
         {(props) => (
           <Input {...props} dir="auto" maxLength={500} value={search} onChange={(e) => setSearch(e.target.value)} />
         )}
       </Field>
-      <Field label="Filter column">
+      <Field label={t("tables.filter.column")}>
         {(props) => (
           <Select
             {...props}
@@ -66,7 +74,7 @@ export function TableFilter({
               setValue("");
             }}
           >
-            <option value="">All rows</option>
+            <option value="">{t("tables.filter.allRows")}</option>
             {columns.map((col) => (
               <option key={col.id} value={col.id}>
                 {col.name}
@@ -77,19 +85,19 @@ export function TableFilter({
       </Field>
       {column && (
         <>
-          <Field label="Operator">
+          <Field label={t("tables.filter.operator")}>
             {(props) => (
               <Select {...props} value={operator} onChange={(e) => setOperator(e.target.value)}>
                 {allowed(column).map((op) => (
                   <option key={op.id} value={op.id}>
-                    {op.label}
+                    {t(op.labelKey)}
                   </option>
                 ))}
               </Select>
             )}
           </Field>
           {operator !== "isNull" && (
-            <Field label="Filter value">
+            <Field label={t("tables.filter.value")}>
               {(props) => (
                 <Input {...props} dir="auto" required value={value} onChange={(e) => setValue(e.target.value)} />
               )}
@@ -97,7 +105,7 @@ export function TableFilter({
           )}
         </>
       )}
-      <Button type="submit">Apply</Button>
+      <Button type="submit">{t("tables.filter.apply")}</Button>
       <Button
         onClick={() => {
           setColumnId("");
@@ -107,7 +115,7 @@ export function TableFilter({
           onApply({});
         }}
       >
-        Clear
+        {t("tables.filter.clear")}
       </Button>
       {error && (
         <p className="text-small text-error" role="alert">

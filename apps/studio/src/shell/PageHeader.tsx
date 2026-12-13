@@ -1,5 +1,6 @@
 import { DashboardHeader, DashboardPage } from "@wakeel/ui";
 import { createContext, type ReactNode, useContext } from "react";
+import { useT } from "../i18n";
 
 /**
  * A screen's content column and header on the shared dashboard system (ADR-092 §2): the wide page,
@@ -29,6 +30,15 @@ export function PageHeader({
   /** Overrides the page's trail, for example to add the list a detail view belongs to. */
   crumbs?: ReactNode[];
 }) {
+  const t = useT();
   const inherited = useContext(Crumbs);
-  return <DashboardHeader crumbs={crumbs ?? inherited} title={title} description={description} actions={actions} />;
+  return (
+    <DashboardHeader
+      crumbs={crumbs ?? inherited}
+      crumbsLabel={t("build.breadcrumb.label")}
+      title={title}
+      description={description}
+      actions={actions}
+    />
+  );
 }

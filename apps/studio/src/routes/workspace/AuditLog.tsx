@@ -129,7 +129,7 @@ export function AuditLog({ workspaceId }: { workspaceId: string }) {
                           <Td>
                             <span className="flex flex-col">
                               <span dir="auto" className="text-body text-primary">
-                                {describeActivity(entry, { agent: (id) => agents.get(id) })}
+                                {describeActivity(entry, { agent: (id) => agents.get(id) }, t)}
                               </span>
                               <code dir="ltr" className="font-mono text-small text-tertiary">
                                 {entry.action}

@@ -444,11 +444,14 @@ const modelsRoute = createRoute({
   },
 });
 
+/** The component gallery is a development tool, never shown to customers, so its title is not translated. */
+const GALLERY_TITLE = "Gallery";
+
 const galleryRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/__gallery",
   component: () => (
-    <AppShell title="Gallery">
+    <AppShell title={GALLERY_TITLE}>
       <Gallery />
     </AppShell>
   ),

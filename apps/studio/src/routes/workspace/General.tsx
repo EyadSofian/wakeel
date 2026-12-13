@@ -2,11 +2,13 @@ import { Field, Input, Skeleton } from "@wakeel/ui";
 import { useEffect, useState } from "react";
 import { fieldErrors } from "../../api/client";
 import { useUpdateWorkspace, useWorkspace } from "../../api/queries";
+import { useT } from "../../i18n";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 import { SettingsLayout } from "./SettingsLayout";
 
 /** Settings → General: the workspace's name and address. Only owners and admins may change them. */
 export function General({ workspaceId }: { workspaceId: string }) {
+  const t = useT();
   const workspace = useWorkspace(workspaceId);
   const update = useUpdateWorkspace(workspaceId);
   const [name, setName] = useState("");
@@ -43,7 +45,7 @@ export function General({ workspaceId }: { workspaceId: string }) {
         ) : workspace.data ? (
           <div className="flex flex-col gap-6">
             {update.isError && Object.keys(errors).length === 0 ? <ProblemBanner error={update.error} /> : null}
-            <Field label="Name" error={errors["name"]}>
+            <Field label={t("auth.newWorkspace.name")} error={errors["name"]}>
               {(p) => (
                 <Input
                   {...p}
@@ -56,7 +58,7 @@ export function General({ workspaceId }: { workspaceId: string }) {
                 />
               )}
             </Field>
-            <Field label="Address" help="Lower-case letters, digits and dashes." error={errors["slug"]}>
+            <Field label={t("auth.newWorkspace.slug")} help={t("auth.newWorkspace.slugHelp")} error={errors["slug"]}>
               {(p) => (
                 <Input
                   {...p}
@@ -73,11 +75,11 @@ export function General({ workspaceId }: { workspaceId: string }) {
             <p role="status" className="text-small text-secondary">
               {canEdit
                 ? update.isPending
-                  ? "Saving…"
+                  ? t("workspace.general.saving")
                   : saved
-                    ? "Saved"
-                    : "Changes save when you leave a field."
-                : "Only owners and admins can change these."}
+                    ? t("workspace.general.saved")
+                    : t("workspace.general.autosave")
+                : t("workspace.general.readOnly")}
             </p>
           </div>
         ) : null}

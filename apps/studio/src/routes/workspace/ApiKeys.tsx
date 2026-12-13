@@ -18,6 +18,7 @@ import { KeyRound } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { fieldErrors } from "../../api/client";
 import { useApiKeys, useCreateApiKey, useRevokeApiKey, useWorkspace } from "../../api/queries";
+import { type MessageKey, useLocale, useT } from "../../i18n";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 import { SettingsLayout } from "./SettingsLayout";
 
@@ -27,13 +28,13 @@ import { SettingsLayout } from "./SettingsLayout";
  */
 export const ACCESS_LEVELS = {
   read: {
-    label: "Read only",
-    help: "Read bots, conversations, usage and the audit log.",
+    label: "workspace.keys.access.read",
+    help: "workspace.keys.access.readHelp",
     scopes: ["workspace.read", "member.read", "bot.read", "conversation.read", "usage.read", "audit.read"],
   },
   build: {
-    label: "Build and publish",
-    help: "Everything in read only, plus create, change and publish bots, manage connections and run evals.",
+    label: "workspace.keys.access.build",
+    help: "workspace.keys.access.buildHelp",
     scopes: [
       "workspace.read",
       "member.read",
@@ -50,15 +51,16 @@ export const ACCESS_LEVELS = {
       "eval.run",
     ],
   },
-} as const;
+} as const satisfies Record<string, { label: MessageKey; help: MessageKey; scopes: readonly string[] }>;
 type Access = keyof typeof ACCESS_LEVELS;
 
-const dateFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium" });
-const accessOf = (k: ApiKeyResponse) =>
+const accessOf = (k: ApiKeyResponse): MessageKey =>
   k.scopes.includes("bot.update") ? ACCESS_LEVELS.build.label : ACCESS_LEVELS.read.label;
 
 /** Settings → API keys: list, create (the key is shown once), revoke. Owners and admins only. */
 export function ApiKeys({ workspaceId }: { workspaceId: string }) {
+  const { t, formatDate } = useLocale();
+  const date = (iso: string | Date) => formatDate(new Date(iso), { dateStyle: "medium" });
   const workspace = useWorkspace(workspaceId);
   const canRead = workspace.data?.permissions.includes("api_key.read") ?? false;
   const keys = useApiKeys(workspaceId, canRead);
@@ -74,7 +76,7 @@ export function ApiKeys({ workspaceId }: { workspaceId: string }) {
       actions={
         canRead ? (
           <Button variant="primary" icon={icon} onClick={() => setCreateOpen(true)}>
-            New API key
+            {t("workspace.keys.new")}
           </Button>
         ) : null
       }
@@ -85,27 +87,24 @@ export function ApiKeys({ workspaceId }: { workspaceId: string }) {
             <ProblemBanner error={workspace.error} />
           </div>
         ) : workspace.data && !canRead ? (
-          <EmptyState
-            title="Only owners and admins manage API keys"
-            detail="Ask one of them to create a key for you."
-          />
+          <EmptyState title={t("workspace.keys.forbidden.title")} detail={t("workspace.keys.forbidden.detail")} />
         ) : keys.isError ? (
           <div>
             <ProblemBanner error={keys.error} />
           </div>
         ) : keys.data && keys.data.length === 0 ? (
-          <EmptyState title="No API keys yet" detail="Keys let scripts and CI call this workspace's API." />
+          <EmptyState title={t("workspace.keys.empty.title")} detail={t("workspace.keys.empty.detail")} />
         ) : (
-          <Table label="API keys">
+          <Table label={t("workspace.settings.tab.apiKeys")}>
             <THead>
               <tr>
-                <Th>Name</Th>
-                <Th>Key</Th>
-                <Th>Access</Th>
-                <Th>Last used</Th>
-                <Th>Created</Th>
+                <Th>{t("workspace.col.name")}</Th>
+                <Th>{t("workspace.keys.col.key")}</Th>
+                <Th>{t("workspace.keys.col.access")}</Th>
+                <Th>{t("workspace.keys.col.lastUsed")}</Th>
+                <Th>{t("workspace.keys.col.created")}</Th>
                 <Th>
-                  <span className="sr-only">Actions</span>
+                  <span className="sr-only">{t("workspace.col.actions")}</span>
                 </Th>
               </tr>
             </THead>
@@ -132,18 +131,18 @@ export function ApiKeys({ workspaceId }: { workspaceId: string }) {
                           {k.prefix}_…
                         </code>
                       </Td>
-                      <Td className="text-secondary">{accessOf(k)}</Td>
+                      <Td className="text-secondary">{t(accessOf(k))}</Td>
                       <Td className="text-secondary">
-                        {k.lastUsedAt ? dateFormat.format(new Date(k.lastUsedAt)) : "Never"}
+                        {k.lastUsedAt ? date(k.lastUsedAt) : t("workspace.keys.never")}
                       </Td>
-                      <Td className="text-secondary">{dateFormat.format(new Date(k.createdAt))}</Td>
+                      <Td className="text-secondary">{date(k.createdAt)}</Td>
                       <Td className="text-end">
                         {k.revokedAt === null ? (
                           <Button variant="ghost" size="compact" onClick={() => setRevoking(k)}>
-                            Revoke
+                            {t("workspace.revoke")}
                           </Button>
                         ) : (
-                          <Badge>Revoked</Badge>
+                          <Badge>{t("workspace.keys.revoked")}</Badge>
                         )}
                       </Td>
                     </Tr>
@@ -167,6 +166,7 @@ function CreateKeyDialog({
   open: boolean;
   onOpenChange: (o: boolean) => void;
 }) {
+  const t = useT();
   const create = useCreateApiKey(workspaceId);
   const [name, setName] = useState("");
   const [access, setAccess] = useState<Access>("read");
@@ -193,8 +193,8 @@ function CreateKeyDialog({
       <Dialog
         open={open}
         onOpenChange={close}
-        title="Copy your key"
-        description="This is the only time it is shown. Store it somewhere safe; if it is lost, revoke it and create another."
+        title={t("workspace.keys.copy.title")}
+        description={t("workspace.keys.copy.description")}
         footer={
           <>
             <Button
@@ -203,15 +203,15 @@ function CreateKeyDialog({
                 void navigator.clipboard?.writeText(key).then(() => setCopied(true));
               }}
             >
-              {copied ? "Copied" : "Copy key"}
+              {copied ? t("security.copied") : t("workspace.keys.copy.action")}
             </Button>
             <Button variant="primary" size="large" onClick={() => close(false)}>
-              Done
+              {t("workspace.done")}
             </Button>
           </>
         }
       >
-        <Field label="API key">
+        <Field label={t("workspace.keys.field.key")}>
           {(p) => (
             <Input
               {...p}
@@ -232,29 +232,29 @@ function CreateKeyDialog({
     <Dialog
       open={open}
       onOpenChange={close}
-      title="New API key"
+      title={t("workspace.keys.new")}
       footer={
         <>
           <Button size="large" onClick={() => close(false)}>
-            Cancel
+            {t("workspace.cancel")}
           </Button>
           <Button type="submit" form="key-form" variant="primary" size="large" disabled={create.isPending}>
-            Create key
+            {t("workspace.keys.create")}
           </Button>
         </>
       }
     >
       <form id="key-form" className="flex flex-col gap-6" onSubmit={submit} noValidate>
         {create.isError && Object.keys(errors).length === 0 ? <ProblemBanner error={create.error} /> : null}
-        <Field label="Name" help="Where it is used, for example GitHub Actions." error={errors["name"]}>
+        <Field label={t("workspace.col.name")} help={t("workspace.keys.nameHelp")} error={errors["name"]}>
           {(p) => <Input {...p} dir="auto" value={name} onChange={(e) => setName(e.target.value)} />}
         </Field>
-        <Field label="Access" help={ACCESS_LEVELS[access].help} error={errors["scopes"]}>
+        <Field label={t("workspace.keys.col.access")} help={t(ACCESS_LEVELS[access].help)} error={errors["scopes"]}>
           {(p) => (
             <Select {...p} value={access} onChange={(e) => setAccess(e.target.value as Access)}>
               {(Object.keys(ACCESS_LEVELS) as Access[]).map((a) => (
                 <option key={a} value={a}>
-                  {ACCESS_LEVELS[a].label}
+                  {t(ACCESS_LEVELS[a].label)}
                 </option>
               ))}
             </Select>
@@ -274,6 +274,7 @@ function RevokeKeyDialog({
   apiKey: ApiKeyResponse | undefined;
   onClose: () => void;
 }) {
+  const t = useT();
   const revoke = useRevokeApiKey(workspaceId);
   return (
     <Dialog
@@ -284,12 +285,12 @@ function RevokeKeyDialog({
           onClose();
         }
       }}
-      title={`Revoke key "${apiKey?.name ?? ""}"?`}
-      description="Anything using it stops working at once. This cannot be undone."
+      title={t("workspace.keys.revoke.title", { name: apiKey?.name ?? "" })}
+      description={t("workspace.keys.revoke.description")}
       footer={
         <>
           <Button size="large" onClick={onClose}>
-            Cancel
+            {t("workspace.cancel")}
           </Button>
           <Button
             variant="danger"
@@ -297,12 +298,16 @@ function RevokeKeyDialog({
             disabled={revoke.isPending}
             onClick={() => apiKey && revoke.mutate(apiKey.id, { onSuccess: onClose })}
           >
-            Revoke key
+            {t("workspace.keys.revoke.confirm")}
           </Button>
         </>
       }
     >
-      {revoke.isError ? <ProblemBanner error={revoke.error} /> : <span className="sr-only">Confirm revoking</span>}
+      {revoke.isError ? (
+        <ProblemBanner error={revoke.error} />
+      ) : (
+        <span className="sr-only">{t("workspace.keys.revoke.sr")}</span>
+      )}
     </Dialog>
   );
 }

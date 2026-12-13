@@ -13,13 +13,14 @@ import {
   useSession,
   useWorkspace,
 } from "../../api/queries";
+import { useLocale, useT } from "../../i18n";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 import { ROLE_LABELS, SettingsLayout } from "./SettingsLayout";
 
-const dateFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium" });
-
 /** Settings → Members (design system §5.13): table, invite, role select. */
 export function Members({ workspaceId }: { workspaceId: string }) {
+  const { t, formatDate } = useLocale();
+  const date = (iso: string | Date) => formatDate(new Date(iso), { dateStyle: "medium" });
   const workspace = useWorkspace(workspaceId);
   const session = useSession();
   const can = (p: string) => workspace.data?.permissions.includes(p) ?? false;
@@ -42,7 +43,7 @@ export function Members({ workspaceId }: { workspaceId: string }) {
             icon={<UserPlus className="size-icon" strokeWidth={1.5} aria-hidden="true" />}
             onClick={() => setInviteOpen(true)}
           >
-            Invite member
+            {t("workspace.members.invite")}
           </Button>
         ) : null
       }
@@ -58,15 +59,15 @@ export function Members({ workspaceId }: { workspaceId: string }) {
             <ProblemBanner error={members.error} />
           </div>
         ) : (
-          <Table label="Members">
+          <Table label={t("workspace.settings.tab.members")}>
             <THead>
               <tr>
-                <Th>Name</Th>
-                <Th>Email</Th>
-                <Th>Role</Th>
-                <Th>Joined</Th>
+                <Th>{t("workspace.col.name")}</Th>
+                <Th>{t("workspace.col.email")}</Th>
+                <Th>{t("workspace.col.role")}</Th>
+                <Th>{t("workspace.members.col.joined")}</Th>
                 <Th>
-                  <span className="sr-only">Actions</span>
+                  <span className="sr-only">{t("workspace.col.actions")}</span>
                 </Th>
               </tr>
             </THead>
@@ -94,7 +95,7 @@ export function Members({ workspaceId }: { workspaceId: string }) {
                       <Td>
                         {can("member.update_role") ? (
                           <Select
-                            aria-label={`Role of ${m.name}`}
+                            aria-label={t("workspace.members.roleOf", { name: m.name })}
                             className="w-resource-panel"
                             value={m.role}
                             disabled={changeRole.isPending}
@@ -104,19 +105,19 @@ export function Members({ workspaceId }: { workspaceId: string }) {
                           >
                             {WORKSPACE_ROLES.map((r) => (
                               <option key={r} value={r}>
-                                {ROLE_LABELS[r]}
+                                {t(ROLE_LABELS[r])}
                               </option>
                             ))}
                           </Select>
                         ) : (
-                          <span className="text-secondary">{ROLE_LABELS[m.role]}</span>
+                          <span className="text-secondary">{t(ROLE_LABELS[m.role])}</span>
                         )}
                       </Td>
-                      <Td className="text-secondary">{dateFormat.format(new Date(m.createdAt))}</Td>
+                      <Td className="text-secondary">{date(m.createdAt)}</Td>
                       <Td className="text-end">
                         {can("member.remove") && m.userId !== session.data?.user.id ? (
                           <Button variant="ghost" size="compact" onClick={() => setRemoving(m)}>
-                            Remove
+                            {t("workspace.members.remove")}
                           </Button>
                         ) : null}
                       </Td>
@@ -129,23 +130,23 @@ export function Members({ workspaceId }: { workspaceId: string }) {
         {can("member.invite") ? (
           <section aria-labelledby="pending-title" className="flex flex-col gap-4">
             <h2 id="pending-title" className="text-title text-primary">
-              Pending invitations
+              {t("workspace.members.pending")}
             </h2>
             {invitations.isError ? (
               <div>
                 <ProblemBanner error={invitations.error} />
               </div>
             ) : invitations.data && invitations.data.length === 0 ? (
-              <p className="text-body text-secondary">No invitations are waiting.</p>
+              <p className="text-body text-secondary">{t("workspace.members.noPending")}</p>
             ) : (
-              <Table label="Pending invitations">
+              <Table label={t("workspace.members.pending")}>
                 <THead>
                   <tr>
-                    <Th>Email</Th>
-                    <Th>Role</Th>
-                    <Th>Expires</Th>
+                    <Th>{t("workspace.col.email")}</Th>
+                    <Th>{t("workspace.col.role")}</Th>
+                    <Th>{t("workspace.members.col.expires")}</Th>
                     <Th>
-                      <span className="sr-only">Actions</span>
+                      <span className="sr-only">{t("workspace.col.actions")}</span>
                     </Th>
                   </tr>
                 </THead>
@@ -155,8 +156,8 @@ export function Members({ workspaceId }: { workspaceId: string }) {
                       <Td>
                         <span dir="ltr">{i.email}</span>
                       </Td>
-                      <Td className="text-secondary">{ROLE_LABELS[i.role]}</Td>
-                      <Td className="text-secondary">{dateFormat.format(new Date(i.expiresAt))}</Td>
+                      <Td className="text-secondary">{t(ROLE_LABELS[i.role])}</Td>
+                      <Td className="text-secondary">{date(i.expiresAt)}</Td>
                       <Td className="text-end">
                         <Button
                           variant="ghost"
@@ -164,7 +165,7 @@ export function Members({ workspaceId }: { workspaceId: string }) {
                           disabled={revoke.isPending}
                           onClick={() => revoke.mutate(i.id)}
                         >
-                          Revoke
+                          {t("workspace.revoke")}
                         </Button>
                       </Td>
                     </Tr>
@@ -196,6 +197,7 @@ function InviteDialog({
   open: boolean;
   onOpenChange: (o: boolean) => void;
 }) {
+  const t = useT();
   const invite = useInvite(workspaceId);
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<WorkspaceRole>("builder");
@@ -220,15 +222,15 @@ function InviteDialog({
       <Dialog
         open={open}
         onOpenChange={close}
-        title="Share the invitation link"
-        description="No email is sent yet. The link works once, for this address, and expires in 7 days."
+        title={t("workspace.members.share.title")}
+        description={t("workspace.members.share.description")}
         footer={
           <Button variant="primary" size="large" onClick={() => close(false)}>
-            Done
+            {t("workspace.done")}
           </Button>
         }
       >
-        <Field label="Invitation link">
+        <Field label={t("workspace.members.share.link")}>
           {(p) => (
             <Input
               {...p}
@@ -248,32 +250,29 @@ function InviteDialog({
     <Dialog
       open={open}
       onOpenChange={close}
-      title="Invite member"
+      title={t("workspace.members.invite")}
       footer={
         <>
           <Button size="large" onClick={() => close(false)}>
-            Cancel
+            {t("workspace.cancel")}
           </Button>
           <Button type="submit" form="invite-form" variant="primary" size="large" disabled={invite.isPending}>
-            Invite member
+            {t("workspace.members.invite")}
           </Button>
         </>
       }
     >
       <form id="invite-form" className="flex flex-col gap-6" onSubmit={submit} noValidate>
         {invite.isError && Object.keys(errors).length === 0 ? <ProblemBanner error={invite.error} /> : null}
-        <Field label="Email" error={errors["email"]}>
+        <Field label={t("workspace.col.email")} error={errors["email"]}>
           {(p) => <Input {...p} type="email" value={email} onChange={(e) => setEmail(e.target.value)} />}
         </Field>
-        <Field
-          label="Role"
-          help="Admins manage members, keys and settings. Builders build and publish bots. Viewers only read."
-        >
+        <Field label={t("workspace.col.role")} help={t("workspace.members.roleHelp")}>
           {(p) => (
             <Select {...p} value={role} onChange={(e) => setRole(e.target.value as WorkspaceRole)}>
               {WORKSPACE_ROLES.map((r) => (
                 <option key={r} value={r}>
-                  {ROLE_LABELS[r]}
+                  {t(ROLE_LABELS[r])}
                 </option>
               ))}
             </Select>
@@ -295,6 +294,7 @@ function RemoveDialog({
   member: MemberResponse | undefined;
   onClose: () => void;
 }) {
+  const t = useT();
   const remove = useRemoveMember(workspaceId);
   return (
     <Dialog
@@ -305,12 +305,12 @@ function RemoveDialog({
           onClose();
         }
       }}
-      title={`Remove ${member?.name ?? ""} from ${workspaceName}?`}
-      description="They lose access to every bot in this workspace at once. You can invite them again later."
+      title={t("workspace.members.remove.title", { name: member?.name ?? "", workspace: workspaceName })}
+      description={t("workspace.members.remove.description")}
       footer={
         <>
           <Button size="large" onClick={onClose}>
-            Cancel
+            {t("workspace.cancel")}
           </Button>
           <Button
             variant="danger"
@@ -318,12 +318,16 @@ function RemoveDialog({
             disabled={remove.isPending}
             onClick={() => member && remove.mutate(member.id, { onSuccess: onClose })}
           >
-            Remove member
+            {t("workspace.members.remove.confirm")}
           </Button>
         </>
       }
     >
-      {remove.isError ? <ProblemBanner error={remove.error} /> : <span className="sr-only">Confirm removal</span>}
+      {remove.isError ? (
+        <ProblemBanner error={remove.error} />
+      ) : (
+        <span className="sr-only">{t("workspace.members.remove.sr")}</span>
+      )}
     </Dialog>
   );
 }

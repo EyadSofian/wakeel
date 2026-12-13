@@ -2,17 +2,18 @@ import { Link } from "@tanstack/react-router";
 import { tabClasses } from "@wakeel/ui";
 import type { ReactNode } from "react";
 import { useWorkspace } from "../../api/queries";
+import { type MessageKey, useT } from "../../i18n";
 import { AppShell } from "../../shell/AppShell";
 import { Page, PageHeader } from "../../shell/PageHeader";
 
 export type SettingsTab = "general" | "members" | "api-keys" | "models" | "audit";
 
-const TABS: { id: SettingsTab; label: string }[] = [
-  { id: "general", label: "General" },
-  { id: "members", label: "Members" },
-  { id: "api-keys", label: "API keys" },
-  { id: "models", label: "Models" },
-  { id: "audit", label: "Audit log" },
+const TABS: { id: SettingsTab; label: MessageKey }[] = [
+  { id: "general", label: "workspace.settings.tab.general" },
+  { id: "members", label: "workspace.settings.tab.members" },
+  { id: "api-keys", label: "workspace.settings.tab.apiKeys" },
+  { id: "models", label: "workspace.settings.tab.models" },
+  { id: "audit", label: "audit.tab" },
 ];
 
 /**
@@ -30,26 +31,27 @@ export function SettingsLayout({
   actions?: ReactNode;
   children: ReactNode;
 }) {
+  const t = useT();
   const canAudit = useWorkspace(workspaceId).data?.permissions.includes("audit.read") ?? false;
   return (
     <AppShell bar={false} active="Settings" workspaceId={workspaceId}>
       <Page>
         <div className="flex flex-col gap-6">
           <PageHeader
-            title="Settings"
-            description="The workspace's name, who can work in it, the keys that call its API, and the models its bots use."
+            title={t("workspace.settings.title")}
+            description={t("workspace.settings.description")}
             actions={actions}
           />
-          <nav aria-label="Settings" className="flex gap-7 border-b border-hairline">
-            {TABS.filter((t) => t.id !== "audit" || canAudit || tab === "audit").map((t) => (
+          <nav aria-label={t("workspace.settings.title")} className="flex gap-7 border-b border-hairline">
+            {TABS.filter((item) => item.id !== "audit" || canAudit || tab === "audit").map((item) => (
               <Link
-                key={t.id}
-                to={`/w/$workspaceId/settings/${t.id}`}
+                key={item.id}
+                to={`/w/$workspaceId/settings/${item.id}`}
                 params={{ workspaceId }}
-                aria-current={t.id === tab ? "page" : undefined}
-                className={tabClasses(t.id === tab)}
+                aria-current={item.id === tab ? "page" : undefined}
+                className={tabClasses(item.id === tab)}
               >
-                {t.label}
+                {t(item.label)}
               </Link>
             ))}
           </nav>
@@ -60,4 +62,9 @@ export function SettingsLayout({
   );
 }
 
-export const ROLE_LABELS = { owner: "Owner", admin: "Admin", builder: "Builder", viewer: "Viewer" } as const;
+export const ROLE_LABELS = {
+  owner: "workspace.role.owner",
+  admin: "workspace.role.admin",
+  builder: "workspace.role.builder",
+  viewer: "workspace.role.viewer",
+} as const satisfies Record<string, MessageKey>;

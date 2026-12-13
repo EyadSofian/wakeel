@@ -1,6 +1,6 @@
 import { AgentSpec, type ModelSummary, newId } from "@wakeel/contracts/browser";
 import { describe, expect, test } from "vitest";
-import { capabilities, partsOf, planModels, savedAgo, setSearchFirst } from "./build-model";
+import { capabilities, partsOf, planModels, setSearchFirst } from "./build-model";
 
 const kb = (name: string, autoRetrieve = false) => ({
   kbId: newId("kb"),
@@ -26,21 +26,6 @@ const base = AgentSpec.parse({
       input: { type: "object", properties: {} },
     },
   ],
-});
-
-describe("savedAgo", () => {
-  test.each([
-    [undefined, "Saved"],
-    [0, "Saved just now"],
-    [59_000, "Saved just now"],
-    [60_000, "Saved 1 min ago"],
-    [5 * 60_000 + 10_000, "Saved 5 min ago"],
-    [60 * 60_000, "Saved 1 h ago"],
-    [3 * 60 * 60_000, "Saved 3 h ago"],
-  ])("%s ms ago → %s", (ago, label) => {
-    const now = 10_000_000;
-    expect(savedAgo(ago === undefined ? undefined : now - ago, now)).toBe(label);
-  });
 });
 
 describe("capabilities", () => {
@@ -91,24 +76,24 @@ describe("planModels", () => {
   test("lists only chat models in the plan, unavailable ones disabled with the reason", () => {
     expect(planModels(all, "haiku")).toEqual([
       { model: all[0], disabled: undefined },
-      { model: all[1], disabled: "not available right now" },
+      { model: all[1], disabled: "workspace.models.reason.unavailable" },
     ]);
   });
 
   test("keeps the chosen model even when it left the plan, so the select shows it", () => {
     expect(planModels(all, "opus").map((o) => [o.model.id, o.disabled])).toEqual([
       ["haiku", undefined],
-      ["sol", "not available right now"],
-      ["opus", "Agency plan"],
+      ["sol", "workspace.models.reason.unavailable"],
+      ["opus", "workspace.models.reason.agencyPlan"],
     ]);
   });
 });
 
 describe("partsOf", () => {
   test("lists the agent's tools and knowledge for the canvas list tabs", () => {
-    expect(partsOf(base, "tools").map((p) => [p.title, p.kindLabel])).toEqual([
-      ["talk_to_human", "Hand over"],
-      ["calculate", "Code tool"],
+    expect(partsOf(base, "tools").map((p) => [p.title, p.kindLabelKey])).toEqual([
+      ["talk_to_human", "build.kind.handoff"],
+      ["calculate", "build.kind.code"],
     ]);
     expect(partsOf(base, "knowledge").map((p) => p.title)).toEqual(["courses", "faq"]);
   });

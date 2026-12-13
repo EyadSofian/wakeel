@@ -2,6 +2,7 @@ import { CheckCircle, CircleNotch, WarningCircle } from "@phosphor-icons/react";
 import { MotionScope, useMotionTokens } from "@wakeel/ui";
 import { AnimatePresence, m } from "motion/react";
 import { useEffect, useRef, useState } from "react";
+import { useLocale } from "../../i18n";
 import { type Activity, READY_NOTICE_MS } from "./ingest";
 
 /**
@@ -11,6 +12,7 @@ import { type Activity, READY_NOTICE_MS } from "./ingest";
  */
 export function IngestActivity({ activity: a }: { activity: Activity | undefined }) {
   const tokens = useMotionTokens();
+  const { t, formatNumber: n } = useLocale();
   const wasWorking = useRef(false);
   const [notice, setNotice] = useState(false);
 
@@ -27,12 +29,11 @@ export function IngestActivity({ activity: a }: { activity: Activity | undefined
     if (!wasWorking.current) return;
     wasWorking.current = false;
     setNotice(true);
-    const t = setTimeout(() => setNotice(false), READY_NOTICE_MS);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setNotice(false), READY_NOTICE_MS);
+    return () => clearTimeout(timer);
   }, [settled]);
 
   const show = a !== undefined && (!a.settled || notice);
-  const n = (v: number) => v.toLocaleString("en");
   return (
     <MotionScope>
       <div className="wk-activity-dock" aria-live="polite">
@@ -52,28 +53,28 @@ export function IngestActivity({ activity: a }: { activity: Activity | undefined
                 <>
                   <CircleNotch className="wk-spin size-icon text-accent-text" weight="bold" aria-hidden="true" />
                   <span className="font-medium text-primary">
-                    Reading {n(a.working)} {a.working === 1 ? "source" : "sources"}
+                    {t("knowledge.activity.reading", { count: a.working })}
                   </span>
                   {a.documents > 0 ? (
                     <span className="tabular-nums text-secondary">
-                      {n(a.ready)} of {n(a.documents)} ready
+                      {t("knowledge.activity.progress", { ready: n(a.ready), documents: n(a.documents) })}
                     </span>
                   ) : null}
                 </>
               ) : a.failed > 0 ? (
                 <>
                   <WarningCircle className="size-icon text-warning" weight="fill" aria-hidden="true" />
-                  <span className="font-medium text-primary">Knowledge ready</span>
+                  <span className="font-medium text-primary">{t("knowledge.activity.ready")}</span>
                   <span className="tabular-nums text-secondary">
-                    {n(a.ready)} ready · {n(a.failed)} could not be read
+                    {t("knowledge.activity.partial", { ready: n(a.ready), failed: n(a.failed) })}
                   </span>
                 </>
               ) : (
                 <>
                   <CheckCircle className="size-icon text-success" weight="fill" aria-hidden="true" />
-                  <span className="font-medium text-primary">Knowledge ready</span>
+                  <span className="font-medium text-primary">{t("knowledge.activity.ready")}</span>
                   <span className="tabular-nums text-secondary">
-                    {n(a.ready)} {a.ready === 1 ? "document" : "documents"}
+                    {t("knowledge.activity.documents", { count: a.ready })}
                   </span>
                 </>
               )}

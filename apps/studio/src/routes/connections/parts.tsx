@@ -1,5 +1,6 @@
 import { Button, Dialog, Field, Input } from "@wakeel/ui";
 import { useState } from "react";
+import { useT } from "../../i18n";
 import { EVENT_LABELS, EVENT_TYPES } from "./model";
 
 /**
@@ -21,6 +22,7 @@ export function ShownOnceDialog({
   value: string | undefined;
   onClose: () => void;
 }) {
+  const t = useT();
   const [copied, setCopied] = useState(false);
   return (
     <Dialog
@@ -32,7 +34,7 @@ export function ShownOnceDialog({
         }
       }}
       title={title}
-      description="This is the only time it is shown. Store it somewhere safe; if it is lost, make a new one."
+      description={t("connections.shownOnce.description")}
       footer={
         <>
           <Button
@@ -41,7 +43,7 @@ export function ShownOnceDialog({
               if (value) void navigator.clipboard?.writeText(value).then(() => setCopied(true));
             }}
           >
-            {copied ? "Copied" : "Copy"}
+            {copied ? t("connections.copied") : t("connections.copy")}
           </Button>
           <Button
             variant="primary"
@@ -51,7 +53,7 @@ export function ShownOnceDialog({
               onClose();
             }}
           >
-            Done
+            {t("connections.done")}
           </Button>
         </>
       }
@@ -75,6 +77,7 @@ export function ShownOnceDialog({
 
 /** Code to copy. Always left to right: code reads the same in an Arabic interface. */
 export function CodeBlock({ label, code }: { label: string; code: string }) {
+  const t = useT();
   const [copied, setCopied] = useState(false);
   return (
     <figure className="flex flex-col overflow-hidden rounded-md border border-hairline">
@@ -83,10 +86,10 @@ export function CodeBlock({ label, code }: { label: string; code: string }) {
         <Button
           variant="ghost"
           size="compact"
-          aria-label={`Copy ${label}`}
+          aria-label={t("connections.copyLabel", { label })}
           onClick={() => void navigator.clipboard?.writeText(code).then(() => setCopied(true))}
         >
-          {copied ? "Copied" : "Copy"}
+          {copied ? t("connections.copied") : t("connections.copy")}
         </Button>
       </figcaption>
       <pre dir="ltr" className="overflow-x-auto px-5 py-4 font-mono text-code-small text-primary">
@@ -106,20 +109,21 @@ export function EventChecklist({
   onChange: (next: string[]) => void;
   disabled?: boolean;
 }) {
+  const t = useT();
   return (
     <fieldset className="flex flex-col gap-3" disabled={disabled}>
-      <legend className="mb-3 text-body font-medium text-primary">Events</legend>
+      <legend className="mb-3 text-body font-medium text-primary">{t("connections.events")}</legend>
       {EVENT_TYPES.map((type) => (
         <label key={type} className="flex items-start gap-4">
           <input
             type="checkbox"
             className="mt-1 size-icon accent-accent"
             checked={value.includes(type)}
-            onChange={(e) => onChange(e.target.checked ? [...value, type] : value.filter((t) => t !== type))}
+            onChange={(e) => onChange(e.target.checked ? [...value, type] : value.filter((v) => v !== type))}
           />
           <span className="flex flex-col">
-            <span className="text-body text-primary">{EVENT_LABELS[type].label}</span>
-            <span className="text-small text-secondary">{EVENT_LABELS[type].help}</span>
+            <span className="text-body text-primary">{t(EVENT_LABELS[type].label)}</span>
+            <span className="text-small text-secondary">{t(EVENT_LABELS[type].help)}</span>
           </span>
         </label>
       ))}

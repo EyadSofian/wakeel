@@ -7,6 +7,7 @@ import { type FormEvent, useRef, useState } from "react";
 import { normaliseWebsite, uploadKnowledgeFile } from "../../agents/create";
 import { fileKind, formatSize, KnowledgeDrop, MAX_FILES } from "../../agents/KnowledgeDrop";
 import { ApiError, api } from "../../api/client";
+import { localiseProblem, type MessageKey, useLocale } from "../../i18n";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 import { createLimiter, UPLOAD_CONCURRENCY } from "./ingest";
 
@@ -24,11 +25,11 @@ interface Upload {
   error?: string;
 }
 
-const STATUS_LABEL: Record<UploadStatus, string> = {
-  queued: "Waiting",
-  uploading: "Uploading",
-  adding: "Adding to knowledge",
-  failed: "Upload failed",
+const STATUS_LABEL: Record<UploadStatus, MessageKey> = {
+  queued: "knowledge.upload.queued",
+  uploading: "knowledge.upload.uploading",
+  adding: "knowledge.upload.adding",
+  failed: "knowledge.upload.failed",
 };
 
 export function AddKnowledge({
@@ -45,6 +46,8 @@ export function AddKnowledge({
   onMore(): void;
 }) {
   const tokens = useMotionTokens();
+  const locale = useLocale();
+  const { t } = locale;
   const client = useQueryClient();
   const limit = useRef(createLimiter(UPLOAD_CONCURRENCY));
   const nextId = useRef(0);
@@ -71,7 +74,10 @@ export function AddKnowledge({
       .catch((error: unknown) => {
         patch(item.id, {
           status: "failed",
-          error: error instanceof ApiError ? error.problem.title : "The file could not be uploaded",
+          error:
+            error instanceof ApiError
+              ? localiseProblem(error.problem, locale.locale).title
+              : t("knowledge.upload.failedFallback"),
         });
       });
 
@@ -100,36 +106,36 @@ export function AddKnowledge({
 
   return (
     <MotionScope>
-      <section aria-label="Add knowledge" className="wk-add-knowledge wk-glass-panel">
+      <section aria-label={t("knowledge.add.label")} className="wk-add-knowledge wk-glass-panel">
         <KnowledgeDrop files={[]} onAdd={add} onRemove={() => undefined} compact={compact} />
 
         <form onSubmit={readSite} className="flex flex-wrap items-center gap-4">
           <label className="wk-search wk-glow-focus flex min-w-0 flex-1 items-center gap-3">
             <Globe className="size-icon shrink-0 text-tertiary" aria-hidden="true" />
-            <span className="sr-only">Website address</span>
+            <span className="sr-only">{t("knowledge.add.website")}</span>
             <input
               dir="ltr"
               inputMode="url"
-              placeholder="yourcompany.com"
+              placeholder={t("knowledge.add.websitePlaceholder")}
               value={website}
               onChange={(e) => setWebsite(e.target.value)}
               className="min-w-0 flex-1 bg-transparent text-body text-primary outline-none placeholder:text-tertiary"
             />
           </label>
           <Button type="submit" disabled={reading || !normaliseWebsite(website)}>
-            Read website
+            {t("knowledge.add.read")}
           </Button>
           <Button variant="ghost" icon={<Plus className="size-icon" />} onClick={onMore}>
-            Text, page or sitemap
+            {t("knowledge.add.more")}
           </Button>
         </form>
         {siteError ? <ProblemBanner error={siteError} /> : null}
 
         {uploads.length > 0 ? (
-          <ul className="flex flex-col gap-2" aria-label="Uploads">
+          <ul className="flex flex-col gap-2" aria-label={t("knowledge.add.uploads")}>
             <AnimatePresence initial={false}>
               {uploads.map((u, i) => {
-                const kind = fileKind(u.file.name);
+                const kind = fileKind(u.file.name, t);
                 const Glyph = kind.icon;
                 const failed = u.status === "failed";
                 return (
@@ -154,8 +160,8 @@ export function AddKnowledge({
                       </span>
                       <span className={`text-small ${failed ? "text-error" : "text-tertiary"}`} dir="auto">
                         {failed
-                          ? (u.error ?? STATUS_LABEL.failed)
-                          : `${STATUS_LABEL[u.status]} · ${formatSize(u.file.size)}`}
+                          ? (u.error ?? t(STATUS_LABEL.failed))
+                          : `${t(STATUS_LABEL[u.status])} · ${formatSize(u.file.size, locale)}`}
                       </span>
                     </span>
                     {failed ? (
@@ -166,11 +172,11 @@ export function AddKnowledge({
                           icon={<ArrowClockwise className="size-icon" />}
                           onClick={() => void send(u)}
                         >
-                          Retry
+                          {t("knowledge.add.retry")}
                         </Button>
                         <button
                           type="button"
-                          aria-label={`Dismiss ${u.file.name}`}
+                          aria-label={t("knowledge.add.dismiss", { name: u.file.name })}
                           onClick={() => patch(u.id, null)}
                           className="flex size-control items-center justify-center rounded-md text-tertiary transition-colors hover:bg-subtle hover:text-primary"
                         >
@@ -181,7 +187,7 @@ export function AddKnowledge({
                       <CircleNotch
                         className="wk-spin size-icon text-accent-text"
                         weight="bold"
-                        aria-label={STATUS_LABEL[u.status]}
+                        aria-label={t(STATUS_LABEL[u.status])}
                       />
                     )}
                   </m.li>

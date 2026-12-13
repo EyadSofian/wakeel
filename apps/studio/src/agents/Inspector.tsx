@@ -48,13 +48,14 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { z } from "zod";
 import { useModels } from "../api/models";
 import { useTableSchemas } from "../api/tables";
-import { PROVIDER_LABELS, unavailableReason } from "../routes/settings/models/ModelPicker";
+import { type LocaleContextValue, type MessageKey, useT } from "../i18n";
+import { providerLabel, unavailableReasonKey } from "../routes/settings/models/ModelPicker";
 import { Menu, MenuItem } from "../shell/Menu";
 import { usePane } from "../shell/use-pane";
 import { partIcon } from "./agent-icons";
 import { AppearancePicker, TONES } from "./appearance";
 import { capabilities, planModels, setSearchFirst } from "./build-model";
-import { removeSelection, renameReference, type Selection, selectionId, TOOL_LABEL } from "./model";
+import { removeSelection, renameReference, type Selection, selectionId, TOOL_LABEL_KEY } from "./model";
 import { useAgent } from "./store";
 
 /**
@@ -63,6 +64,10 @@ import { useAgent } from "./store";
  */
 
 type Edit = (change: (current: AgentSpecInput) => AgentSpecInput) => void;
+
+/** A code tool's language and an example address: names and code, the same in every locale. */
+const CODE_LANGUAGE = "JavaScript";
+const EXAMPLE_URL = "https://api.example.com/orders/{order_id}";
 
 function useIssue(path: string): string | undefined {
   return useAgent((s) => s.issues.find((i) => i.path === path || i.path.startsWith(`${path}.`))?.message);
@@ -127,10 +132,13 @@ function Toggle({
 export type InspectorTab = "configuration" | "conversation" | "inputs";
 
 /** The tabs a part has (ADR-089): the agent has Conversation, a tool with an input schema has Inputs. */
-function tabsFor(selection: Selection, tool: ToolSpec | undefined): { id: InspectorTab; label: string }[] {
-  const tabs: { id: InspectorTab; label: string }[] = [{ id: "configuration", label: "Configuration" }];
-  if (selection.kind === "agent") tabs.push({ id: "conversation", label: "Conversation" });
-  if (tool && (tool.kind === "http" || tool.kind === "code")) tabs.push({ id: "inputs", label: "Inputs" });
+function tabsFor(selection: Selection, tool: ToolSpec | undefined): { id: InspectorTab; label: MessageKey }[] {
+  const tabs: { id: InspectorTab; label: MessageKey }[] = [
+    { id: "configuration", label: "inspector.tab.configuration" },
+  ];
+  if (selection.kind === "agent") tabs.push({ id: "conversation", label: "inspector.tab.conversation" });
+  if (tool && (tool.kind === "http" || tool.kind === "code"))
+    tabs.push({ id: "inputs", label: "inspector.tab.inputs" });
   return tabs;
 }
 
@@ -148,6 +156,7 @@ export function Inspector({
   /** The Capabilities "Add" button: opens the components panel on Tools. */
   onAddTool?: () => void;
 }) {
+  const t = useT();
   const pane = usePane("build.inspector", PANES.inspector);
   const selection = useAgent((s) => s.selection);
   const candidate = useAgent((s) => s.candidate);
@@ -164,7 +173,7 @@ export function Inspector({
     select({ kind: "agent" });
   };
 
-  const tool = selection.kind === "tool" ? spec.tools.find((t) => t.name === selection.name) : undefined;
+  const tool = selection.kind === "tool" ? spec.tools.find((x) => x.name === selection.name) : undefined;
   const tabs = tabsFor(selection, tool);
 
   let body: ReactNode;
@@ -192,7 +201,7 @@ export function Inspector({
         />
       );
   } else if (selection.kind === "tool") {
-    const at = (candidate.tools ?? []).findIndex((t) => t.name === selection.name);
+    const at = (candidate.tools ?? []).findIndex((x) => x.name === selection.name);
     body =
       at < 0 ? null : (
         <ToolFields
@@ -231,25 +240,31 @@ export function Inspector({
           : tool?.kind === "handoff"
             ? "human"
             : "tool";
-  const kind =
+  const kind = t(
     selection.kind === "agent"
-      ? "Main agent"
+      ? "inspector.kind.main"
       : selection.kind === "subagent"
-        ? "Specialist"
+        ? "inspector.kind.specialist"
         : selection.kind === "knowledge"
-          ? "Knowledge"
+          ? "inspector.kind.knowledge"
           : tool
-            ? TOOL_LABEL[tool.kind]
-            : "Tool";
+            ? TOOL_LABEL_KEY[tool.kind]
+            : "inspector.kind.tool",
+  );
   const title = selection.kind === "agent" ? spec.name : selection.name;
 
   return (
-    <aside id="agent-inspector" aria-label="Inspector" className="wk-inspector" style={paneStyle(pane.size, pane.spec)}>
+    <aside
+      id="agent-inspector"
+      aria-label={t("inspector.label")}
+      className="wk-inspector"
+      style={paneStyle(pane.size, pane.spec)}
+    >
       <ResizeHandle
         edge="inline-start"
         size={pane.size}
         spec={pane.spec}
-        label="Resize the inspector"
+        label={t("inspector.resize")}
         controls="agent-inspector"
         onResize={pane.resize}
         onCommit={pane.commit}
@@ -276,7 +291,7 @@ export function Inspector({
         </div>
         {selection.kind !== "agent" ? (
           <Menu
-            label={`Actions for ${title}`}
+            label={t("inspector.actionsFor", { name: title })}
             align="end"
             triggerClassName="wk-icon-button"
             trigger={<DotsThree className="size-icon-lg" weight="bold" aria-hidden="true" />}
@@ -290,7 +305,7 @@ export function Inspector({
                     select({ kind: "agent" });
                   }}
                 >
-                  Back to the main agent
+                  {t("inspector.backToMain")}
                 </MenuItem>
                 <MenuItem
                   icon={<Trash />}
@@ -300,33 +315,29 @@ export function Inspector({
                     remove(selection);
                   }}
                 >
-                  Remove
+                  {t("inspector.remove")}
                 </MenuItem>
               </>
             )}
           </Menu>
         ) : null}
       </header>
-      <div role="tablist" aria-label="Settings sections" className="wk-segments wk-inspector-tabs">
-        {tabs.map((t) => (
+      <div role="tablist" aria-label={t("inspector.tabs")} className="wk-segments wk-inspector-tabs">
+        {tabs.map((x) => (
           <button
-            key={t.id}
+            key={x.id}
             type="button"
             role="tab"
-            aria-selected={tab === t.id}
+            aria-selected={tab === x.id}
             className={SEGMENT_ITEM}
-            onClick={() => setTab({ for: id, tab: t.id })}
+            onClick={() => setTab({ for: id, tab: x.id })}
           >
-            {t.label}
+            {t(x.label)}
           </button>
         ))}
       </div>
       <div className="wk-insp-body wk-scroll">
-        {body ?? (
-          <p className="p-7 text-body text-secondary">
-            This part was removed or renamed. Select it again on the canvas.
-          </p>
-        )}
+        {body ?? <p className="p-7 text-body text-secondary">{t("inspector.missing")}</p>}
       </div>
     </aside>
   );
@@ -343,6 +354,7 @@ function AgentFields({
   edit: Edit;
   onAddTool?: () => void;
 }) {
+  const t = useT();
   const models = useModels(workspaceId);
   const chat = (models.data ?? []).filter((m) => m.kind === "chat");
   const set = (patch: Partial<AgentSpecInput>) => edit((c) => ({ ...c, ...patch }));
@@ -352,8 +364,8 @@ function AgentFields({
   const instructionsIssue = useIssue("instructions");
   return (
     <>
-      <Section title="Agent" icon={IdentificationCard}>
-        <Field label="Name" error={useIssue("name")}>
+      <Section title={t("inspector.agent.title")} icon={IdentificationCard}>
+        <Field label={t("inspector.field.name")} error={useIssue("name")}>
           {(c) => (
             <Input
               {...c}
@@ -364,7 +376,14 @@ function AgentFields({
             />
           )}
         </Field>
-        <Field label="Model" help={modelHelp(chat.find((m) => m.id === model.id))} error={useIssue("model")}>
+        <Field
+          label={t("inspector.field.model")}
+          help={modelHelp(
+            chat.find((m) => m.id === model.id),
+            t,
+          )}
+          error={useIssue("model")}
+        >
           {(c) => (
             <ModelMenu
               id={c.id}
@@ -377,14 +396,14 @@ function AgentFields({
         </Field>
       </Section>
       <Section
-        title="Instructions"
+        title={t("inspector.instructions.title")}
         icon={NotePencil}
         actions={
           <button
             type="button"
             className="wk-icon-button"
-            aria-label="Open the instructions in a large editor"
-            title="Expand"
+            aria-label={t("inspector.instructions.expand")}
+            title={t("inspector.instructions.expandTitle")}
             onClick={() => setExpanded(true)}
           >
             <ArrowsOutSimple className="size-icon" aria-hidden="true" />
@@ -394,7 +413,7 @@ function AgentFields({
         <div className="flex flex-col gap-3">
           <Textarea
             id="agent-instructions"
-            aria-label="Instructions"
+            aria-label={t("inspector.instructions.title")}
             value={candidate.instructions}
             onChange={(e) => set({ instructions: e.target.value })}
             rows={6}
@@ -404,25 +423,23 @@ function AgentFields({
           {instructionsIssue ? (
             <span className="text-small text-error">{instructionsIssue}</span>
           ) : (
-            <span className="text-small text-tertiary">
-              How the agent works: who it talks to, its tone, what it must never do.
-            </span>
+            <span className="text-small text-tertiary">{t("inspector.instructions.help")}</span>
           )}
         </div>
         <Dialog
           open={expanded}
           onOpenChange={setExpanded}
           size="wide"
-          title="Instructions"
-          description="How the agent works: who it talks to, what it does, its tone, what it must never do."
+          title={t("inspector.instructions.title")}
+          description={t("inspector.instructions.dialogHelp")}
           footer={
             <Button variant="primary" onClick={() => setExpanded(false)}>
-              Done
+              {t("inspector.done")}
             </Button>
           }
         >
           <Textarea
-            aria-label="Instructions"
+            aria-label={t("inspector.instructions.title")}
             value={candidate.instructions}
             onChange={(e) => set({ instructions: e.target.value })}
             rows={22}
@@ -430,19 +447,19 @@ function AgentFields({
           />
         </Dialog>
       </Section>
-      <Section title="Capabilities" icon={Lightning}>
+      <Section title={t("inspector.capabilities.title")} icon={Lightning}>
         <ul className="flex flex-col gap-5">
           <CapabilityRow
             icon={MagnifyingGlass}
-            label="Search knowledge before answering"
+            label={t("inspector.capabilities.searchFirst")}
             help={
               caps.searchFirst === "unavailable"
-                ? "Add knowledge to the agent first."
-                : "Searches with the user's message before the first reply step. Saves a step on knowledge questions."
+                ? t("inspector.capabilities.searchFirstUnavailable")
+                : t("inspector.capabilities.searchFirstHelp")
             }
           >
             <Switch
-              label="Search knowledge before answering"
+              label={t("inspector.capabilities.searchFirst")}
               checked={caps.searchFirst === "on"}
               disabled={caps.searchFirst === "unavailable"}
               onChange={(on) => edit((c) => setSearchFirst(c, on))}
@@ -450,39 +467,31 @@ function AgentFields({
           </CapabilityRow>
           <CapabilityRow
             icon={Wrench}
-            label="Tools and integrations"
-            help={
-              caps.toolCount === 0
-                ? "No tools yet."
-                : `${caps.toolCount} ${caps.toolCount === 1 ? "tool" : "tools"} on this agent.`
-            }
+            label={t("inspector.capabilities.tools")}
+            help={t("inspector.capabilities.toolCount", { count: caps.toolCount })}
           >
             {onAddTool ? (
               <Button size="compact" onClick={onAddTool}>
-                Add
+                {t("inspector.capabilities.add")}
               </Button>
             ) : null}
           </CapabilityRow>
           <CapabilityRow
             icon={Brain}
-            label="Conversation memory"
-            help="Always on: the agent remembers the conversation."
+            label={t("inspector.capabilities.memory")}
+            help={t("inspector.capabilities.memoryHelp")}
           >
-            <Switch label="Conversation memory" checked disabled onChange={() => undefined} />
+            <Switch label={t("inspector.capabilities.memory")} checked disabled onChange={() => undefined} />
           </CapabilityRow>
         </ul>
       </Section>
       <details className="wk-advanced">
         <summary className="wk-advanced-summary">
           <CaretRight className="wk-advanced-caret wk-flip-rtl size-icon" aria-hidden="true" />
-          Advanced
+          {t("inspector.advanced")}
         </summary>
         <div className="flex flex-col gap-6 px-7 pb-7">
-          <Field
-            label="Summary"
-            help="One line people see in the agents list. The agent does not read it."
-            error={useIssue("summary")}
-          >
+          <Field label={t("inspector.summary.label")} help={t("inspector.summary.help")} error={useIssue("summary")}>
             {(c) => (
               <Input
                 {...c}
@@ -493,35 +502,34 @@ function AgentFields({
               />
             )}
           </Field>
-          <Field label="Thinking" help="More thinking helps multi-step questions and costs time on every reply.">
+          <Field label={t("inspector.thinking.label")} help={t("inspector.thinking.help")}>
             {(c) => (
               <Select
                 {...c}
                 value={model.reasoning ?? "auto"}
                 onChange={(e) => set({ model: { ...model, reasoning: e.target.value as "auto" } })}
               >
-                <option value="auto">Model default</option>
-                <option value="none">None (fastest)</option>
-                <option value="low">Low</option>
-                <option value="medium">Medium</option>
-                <option value="high">High</option>
+                <option value="auto">{t("inspector.thinking.auto")}</option>
+                <option value="none">{t("inspector.thinking.none")}</option>
+                <option value="low">{t("inspector.thinking.low")}</option>
+                <option value="medium">{t("inspector.thinking.medium")}</option>
+                <option value="high">{t("inspector.thinking.high")}</option>
               </Select>
             )}
           </Field>
-          <Field label="Fallback model" help="Answers when the model fails after its retries.">
+          <Field label={t("inspector.fallback.label")} help={t("inspector.fallback.help")}>
             {(c) => (
               <Select
                 {...c}
                 value={model.fallbacks?.[0] ?? ""}
                 onChange={(e) => set({ model: { ...model, fallbacks: e.target.value ? [e.target.value] : [] } })}
               >
-                <option value="">None</option>
+                <option value="">{t("inspector.fallback.none")}</option>
                 {planModels(chat, model.fallbacks?.[0] ?? "")
                   .filter((o) => o.model.id !== model.id)
                   .map((o) => (
                     <option key={o.model.id} value={o.model.id} disabled={o.disabled !== undefined}>
-                      {o.model.id}
-                      {o.disabled ? ` (${o.disabled})` : ""}
+                      {o.disabled ? `${o.model.id} (${t(o.disabled)})` : o.model.id}
                     </option>
                   ))}
               </Select>
@@ -535,10 +543,11 @@ function AgentFields({
 
 /** The agent's Conversation tab: what users see first and the language it answers in. */
 function ConversationFields({ candidate, edit }: { candidate: AgentSpecInput; edit: Edit }) {
+  const t = useT();
   const set = (patch: Partial<AgentSpecInput>) => edit((c) => ({ ...c, ...patch }));
   return (
     <Section>
-      <Field label="Greeting" help="Sent first, when a channel asks for a greeting." error={useIssue("greeting")}>
+      <Field label={t("inspector.greeting.label")} help={t("inspector.greeting.help")} error={useIssue("greeting")}>
         {(c) => (
           <Textarea
             {...c}
@@ -549,24 +558,20 @@ function ConversationFields({ candidate, edit }: { candidate: AgentSpecInput; ed
           />
         )}
       </Field>
-      <Field label="Language">
+      <Field label={t("inspector.language.label")}>
         {(c) => (
           <Select
             {...c}
             value={candidate.language ?? "auto"}
             onChange={(e) => set({ language: e.target.value as "auto" })}
           >
-            <option value="auto">The user's language</option>
-            <option value="ar">Always Arabic</option>
-            <option value="en">Always English</option>
+            <option value="auto">{t("inspector.language.auto")}</option>
+            <option value="ar">{t("inspector.language.ar")}</option>
+            <option value="en">{t("inspector.language.en")}</option>
           </Select>
         )}
       </Field>
-      <Field
-        label="Suggested first questions"
-        help="One per line, up to six. Shown to users before they type."
-        error={useIssue("starters")}
-      >
+      <Field label={t("inspector.starters.label")} help={t("inspector.starters.help")} error={useIssue("starters")}>
         {(c) => (
           <Textarea
             {...c}
@@ -594,6 +599,7 @@ function ConversationFields({ candidate, edit }: { candidate: AgentSpecInput; ed
  * Everything else about the agent is in the inspector.
  */
 export function AgentSettingsForm({ botId }: { botId: string }) {
+  const t = useT();
   const candidate = useAgent((s) => s.candidate);
   const edit = useAgent((s) => s.edit);
   const set = (patch: Partial<AgentSpecInput>) => edit((c) => ({ ...c, ...patch }));
@@ -604,8 +610,8 @@ export function AgentSettingsForm({ botId }: { botId: string }) {
   return (
     <div className="mx-auto flex w-full max-w-chat-column flex-col gap-6 px-7 py-8">
       <section className="wk-settings-card">
-        <h2 className="text-title font-semibold text-primary">Appearance</h2>
-        <p className="text-small text-secondary">How the agent shows in the Studio and in the test chat.</p>
+        <h2 className="text-title font-semibold text-primary">{t("inspector.settings.appearance")}</h2>
+        <p className="text-small text-secondary">{t("inspector.settings.appearanceHelp")}</p>
         <AppearancePicker
           value={candidate.appearance ? AgentAppearance.parse(candidate.appearance) : undefined}
           botId={botId}
@@ -613,12 +619,10 @@ export function AgentSettingsForm({ botId }: { botId: string }) {
         />
       </section>
       <section className="wk-settings-card">
-        <h2 className="text-title font-semibold text-primary">Limits for each reply</h2>
-        <p className="text-small text-secondary">
-          A reply stops when it reaches one of these, and the trace says which. Raise them for long multi-step work.
-        </p>
+        <h2 className="text-title font-semibold text-primary">{t("inspector.settings.limits")}</h2>
+        <p className="text-small text-secondary">{t("inspector.settings.limitsHelp")}</p>
         <div className="grid grid-cols-3 gap-4">
-          <Field label="Model calls" error={callsIssue}>
+          <Field label={t("inspector.settings.modelCalls")} error={callsIssue}>
             {(c) => (
               <Input
                 {...c}
@@ -630,7 +634,7 @@ export function AgentSettingsForm({ botId }: { botId: string }) {
               />
             )}
           </Field>
-          <Field label="Tool calls" error={toolsIssue}>
+          <Field label={t("inspector.settings.toolCalls")} error={toolsIssue}>
             {(c) => (
               <Input
                 {...c}
@@ -642,7 +646,7 @@ export function AgentSettingsForm({ botId }: { botId: string }) {
               />
             )}
           </Field>
-          <Field label="Seconds" error={secondsIssue}>
+          <Field label={t("inspector.settings.seconds")} error={secondsIssue}>
             {(c) => (
               <Input
                 {...c}
@@ -712,9 +716,11 @@ function Switch({
 
 /** A provider's initial on a quiet tile. Wakeelk ships no third-party logos (ADR-089). */
 function ProviderMark({ provider }: { provider: ModelSummary["provider"] }) {
+  const t = useT();
+  const name = providerLabel(provider, t);
   return (
-    <span className="wk-provider-mark" aria-hidden="true" title={PROVIDER_LABELS[provider]}>
-      {PROVIDER_LABELS[provider].charAt(0)}
+    <span className="wk-provider-mark" aria-hidden="true" title={name}>
+      {name.charAt(0)}
     </span>
   );
 }
@@ -737,6 +743,7 @@ function ModelMenu({
   value: string;
   onChange: (id: string) => void;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const options = planModels(models, value);
@@ -765,22 +772,24 @@ function ModelMenu({
         type="button"
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label={`Model: ${value}`}
+        aria-label={t("inspector.model.trigger", { model: value })}
         onClick={() => setOpen((o) => !o)}
         className="wk-model-trigger"
       >
         {current ? <ProviderMark provider={current.provider} /> : null}
-        <span className="min-w-0 flex-1 truncate text-start text-body text-primary">{value}</span>
+        <span dir="ltr" className="min-w-0 flex-1 truncate text-start text-body text-primary">
+          {value}
+        </span>
         <CaretDown
           className={`size-icon shrink-0 text-tertiary transition-transform ${open ? "rotate-180" : ""}`}
           aria-hidden="true"
         />
       </button>
       {open ? (
-        <div className="wk-model-list wk-menu-enter" role="listbox" aria-label="Models in your plan">
-          {loading ? <p className="px-4 py-3 text-small text-tertiary">Loading the models…</p> : null}
+        <div className="wk-model-list wk-menu-enter" role="listbox" aria-label={t("inspector.model.list")}>
+          {loading ? <p className="px-4 py-3 text-small text-tertiary">{t("inspector.model.loading")}</p> : null}
           {!loading && options.length === 0 ? (
-            <p className="px-4 py-3 text-small text-tertiary">No models are available right now. Try again later.</p>
+            <p className="px-4 py-3 text-small text-tertiary">{t("inspector.model.empty")}</p>
           ) : null}
           {options.map(({ model: m, disabled }) => (
             <button
@@ -799,7 +808,7 @@ function ModelMenu({
               <span className="flex min-w-0 flex-1 flex-col text-start">
                 <span className="truncate text-body text-primary">{m.id}</span>
                 <span className="truncate text-small text-tertiary">
-                  {disabled ? `${PROVIDER_LABELS[m.provider]} · ${disabled}` : PROVIDER_LABELS[m.provider]}
+                  {disabled ? `${providerLabel(m.provider, t)} · ${t(disabled)}` : providerLabel(m.provider, t)}
                 </span>
               </span>
               {m.id === value ? (
@@ -808,7 +817,7 @@ function ModelMenu({
             </button>
           ))}
           <p className="border-t border-hairline px-4 pt-3 pb-2 text-small text-tertiary">
-            Wakeelk provides every model. Your plan decides which ones you can choose.
+            {t("inspector.model.footer")}
           </p>
         </div>
       ) : null}
@@ -827,6 +836,7 @@ function SubagentFields({
   edit: Edit;
   onRename: (name: string) => void;
 }) {
+  const t = useT();
   const sub = (candidate.subagents ?? [])[index];
   const nameIssue = useIssue(`subagents.${index}.name`);
   const descIssue = useIssue(`subagents.${index}.description`);
@@ -834,17 +844,13 @@ function SubagentFields({
   if (!sub) return null;
   const set = (patch: Partial<typeof sub>) =>
     edit((c) => ({ ...c, subagents: (c.subagents ?? []).map((s, i) => (i === index ? { ...s, ...patch } : s)) }));
-  const usable = (candidate.tools ?? []).filter((t) => (t.approval ?? "never") === "never");
+  const usable = (candidate.tools ?? []).filter((x) => (x.approval ?? "never") === "never");
   const toggle = (field: "tools" | "knowledge", name: string, on: boolean) =>
     set({ [field]: on ? [...(sub[field] ?? []), name] : (sub[field] ?? []).filter((n) => n !== name) });
   return (
     <>
-      <Section title="Specialist" icon={UsersThree}>
-        <Field
-          label="Name"
-          help="Lower case, digits and underscores. The main agent calls it by this name."
-          error={nameIssue}
-        >
+      <Section title={t("inspector.kind.specialist")} icon={UsersThree}>
+        <Field label={t("inspector.field.name")} help={t("inspector.subagent.nameHelp")} error={nameIssue}>
           {(c) => (
             <Input
               {...c}
@@ -857,11 +863,7 @@ function SubagentFields({
             />
           )}
         </Field>
-        <Field
-          label="When to use it"
-          help="The main agent reads this to decide when to hand it a task."
-          error={descIssue}
-        >
+        <Field label={t("inspector.whenToUse")} help={t("inspector.subagent.whenHelp")} error={descIssue}>
           {(c) => (
             <Textarea
               {...c}
@@ -872,7 +874,11 @@ function SubagentFields({
             />
           )}
         </Field>
-        <Field label="Instructions" help="It sees only the task it is given, not the conversation." error={instIssue}>
+        <Field
+          label={t("inspector.instructions.title")}
+          help={t("inspector.subagent.instructionsHelp")}
+          error={instIssue}
+        >
           {(c) => (
             <Textarea
               {...c}
@@ -884,32 +890,30 @@ function SubagentFields({
           )}
         </Field>
       </Section>
-      <Section title="What it can use" icon={Toolbox}>
+      <Section title={t("inspector.subagent.uses")} icon={Toolbox}>
         {usable.length === 0 && (candidate.knowledge ?? []).length === 0 ? (
-          <p className="text-body text-secondary">
-            Add tools or knowledge to the agent first; then give them to this specialist here.
-          </p>
+          <p className="text-body text-secondary">{t("inspector.subagent.usesEmpty")}</p>
         ) : null}
         {(candidate.knowledge ?? []).map((k) => (
           <Toggle
             key={`k-${k.name}`}
             label={k.name}
-            help="Knowledge"
+            help={t("inspector.kind.knowledge")}
             checked={(sub.knowledge ?? []).includes(k.name)}
             onChange={(on) => toggle("knowledge", k.name, on)}
           />
         ))}
-        {usable.map((t) => (
+        {usable.map((x) => (
           <Toggle
-            key={`t-${t.name}`}
-            label={t.name}
-            help={TOOL_LABEL[t.kind]}
-            checked={(sub.tools ?? []).includes(t.name)}
-            onChange={(on) => toggle("tools", t.name, on)}
+            key={`t-${x.name}`}
+            label={x.name}
+            help={t(TOOL_LABEL_KEY[x.kind])}
+            checked={(sub.tools ?? []).includes(x.name)}
+            onChange={(on) => toggle("tools", x.name, on)}
           />
         ))}
-        {(candidate.tools ?? []).some((t) => t.approval === "always") ? (
-          <p className="text-small text-tertiary">Tools that ask for approval stay with the main agent.</p>
+        {(candidate.tools ?? []).some((x) => x.approval === "always") ? (
+          <p className="text-small text-tertiary">{t("inspector.subagent.approvalNote")}</p>
         ) : null}
       </Section>
     </>
@@ -933,19 +937,18 @@ function ToolFields({
   onRename: (name: string) => void;
   tab: InspectorTab;
 }) {
+  const t = useT();
   const tool = (candidate.tools ?? [])[index];
   const nameIssue = useIssue(`tools.${index}.name`);
   const descIssue = useIssue(`tools.${index}.description`);
   const sourceIssue = useIssue(`tools.${index}.source`);
   if (!tool) return null;
   const set = (patch: Partial<ToolSpec>) =>
-    edit((c) => ({ ...c, tools: (c.tools ?? []).map((t, i) => (i === index ? ({ ...t, ...patch } as ToolSpec) : t)) }));
+    edit((c) => ({ ...c, tools: (c.tools ?? []).map((x, i) => (i === index ? ({ ...x, ...patch } as ToolSpec) : x)) }));
   if (tab === "inputs" && (tool.kind === "http" || tool.kind === "code"))
     return (
       <Section>
-        <p className="text-small text-secondary">
-          What the agent passes when it calls the tool. The model fills these in from the conversation.
-        </p>
+        <p className="text-small text-secondary">{t("inspector.tool.inputsHelp")}</p>
         <InputFields
           index={index}
           schema={tool.input as Schema | undefined}
@@ -956,11 +959,7 @@ function ToolFields({
   return (
     <>
       <Section>
-        <Field
-          label="Name"
-          help="Lower case, digits and underscores. The model calls the tool by this name."
-          error={nameIssue}
-        >
+        <Field label={t("inspector.field.name")} help={t("inspector.tool.nameHelp")} error={nameIssue}>
           {(c) => (
             <Input
               {...c}
@@ -969,7 +968,7 @@ function ToolFields({
                 const to = e.target.value;
                 edit((c) =>
                   renameReference(
-                    { ...c, tools: (c.tools ?? []).map((t, i) => (i === index ? { ...t, name: to } : t)) },
+                    { ...c, tools: (c.tools ?? []).map((x, i) => (i === index ? { ...x, name: to } : x)) },
                     "tool",
                     tool.name,
                     to,
@@ -981,11 +980,7 @@ function ToolFields({
             />
           )}
         </Field>
-        <Field
-          label="When to use it"
-          help="The model reads this to decide when to call the tool and what to expect back."
-          error={descIssue}
-        >
+        <Field label={t("inspector.whenToUse")} help={t("inspector.tool.whenHelp")} error={descIssue}>
           {(c) => (
             <Textarea
               {...c}
@@ -999,8 +994,8 @@ function ToolFields({
         <Toggle
           checked={(tool.approval ?? "never") === "always"}
           onChange={(on) => set({ approval: on ? "always" : "never" })}
-          label="Ask a person before it runs"
-          help="The run pauses and shows the action with Approve and Reject. Use it for anything that changes data or contacts someone."
+          label={t("inspector.tool.approval")}
+          help={t("inspector.tool.approvalHelp")}
         />
       </Section>
       {tool.kind === "http" ? <HttpFields index={index} tool={tool as z.input<typeof HttpToolSpec>} set={set} /> : null}
@@ -1014,12 +1009,8 @@ function ToolFields({
         />
       ) : null}
       {tool.kind === "code" ? (
-        <Section title="Code" icon={Code}>
-          <Field
-            label="JavaScript"
-            help="Runs in the sandbox. `input` holds what the agent passes; return the result."
-            error={sourceIssue}
-          >
+        <Section title={t("inspector.code.title")} icon={Code}>
+          <Field label={CODE_LANGUAGE} help={t("inspector.code.help")} error={sourceIssue}>
             {(c) => (
               <Textarea
                 {...c}
@@ -1054,6 +1045,7 @@ function InputFields({
   schema: Schema | undefined;
   onChange: (s: Record<string, unknown>) => void;
 }) {
+  const t = useT();
   const issue = useIssue(`tools.${index}.input`);
   const props = Object.entries(schema?.properties ?? {});
   const required = new Set(schema?.required ?? []);
@@ -1073,31 +1065,31 @@ function InputFields({
   }));
   return (
     <div className="flex flex-col gap-4">
-      <span className="text-body font-medium text-primary">Inputs the agent sends</span>
+      <span className="text-body font-medium text-primary">{t("inspector.inputs.title")}</span>
       {issue ? <span className="text-small text-error">{issue}</span> : null}
       {rows.map((r, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: rows are edited in place; a name is not a stable key while it is typed.
         <div key={i} className="flex flex-col gap-3 rounded-sm border border-hairline p-4">
           <div className="grid grid-cols-2 gap-3">
             <Input
-              aria-label="Input name"
+              aria-label={t("inspector.inputs.name")}
               value={r.name}
               onChange={(e) => write(rows.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))}
             />
             <Select
-              aria-label="Type"
+              aria-label={t("inspector.inputs.type")}
               value={r.type}
               onChange={(e) => write(rows.map((x, j) => (j === i ? { ...x, type: e.target.value } : x)))}
             >
-              <option value="string">Text</option>
-              <option value="number">Number</option>
-              <option value="integer">Whole number</option>
-              <option value="boolean">Yes / no</option>
+              <option value="string">{t("inspector.inputs.string")}</option>
+              <option value="number">{t("inspector.inputs.number")}</option>
+              <option value="integer">{t("inspector.inputs.integer")}</option>
+              <option value="boolean">{t("inspector.inputs.boolean")}</option>
             </Select>
           </div>
           <Input
-            aria-label="Description"
-            placeholder="What it is, for the agent"
+            aria-label={t("inspector.inputs.description")}
+            placeholder={t("inspector.inputs.descriptionPlaceholder")}
             value={r.description}
             onChange={(e) => write(rows.map((x, j) => (j === i ? { ...x, description: e.target.value } : x)))}
             dir="auto"
@@ -1109,7 +1101,7 @@ function InputFields({
               checked={r.required}
               onChange={(e) => write(rows.map((x, j) => (j === i ? { ...x, required: e.target.checked } : x)))}
             />
-            Required
+            {t("inspector.inputs.required")}
           </label>
         </div>
       ))}
@@ -1120,7 +1112,7 @@ function InputFields({
             write([...rows, { name: `field_${rows.length + 1}`, type: "string", description: "", required: false }])
           }
         >
-          Add input
+          {t("inspector.inputs.add")}
         </Button>
       </div>
     </div>
@@ -1136,14 +1128,15 @@ function HttpFields({
   tool: z.input<typeof HttpToolSpec>;
   set: (p: Partial<ToolSpec>) => void;
 }) {
+  const t = useT();
   const urlIssue = useIssue(`tools.${index}.url`);
   const headers = Object.entries(tool.headers ?? {});
   const writeHeaders = (rows: [string, string | { secret: string }][]) =>
     set({ headers: Object.fromEntries(rows.filter(([k]) => k)) } as Partial<ToolSpec>);
   return (
-    <Section title="Request" icon={Globe}>
+    <Section title={t("inspector.http.title")} icon={Globe}>
       <div className="flex flex-col gap-5">
-        <Field label="Method">
+        <Field label={t("inspector.http.method")}>
           {(c) => (
             <Select
               {...c}
@@ -1157,21 +1150,21 @@ function HttpFields({
           )}
         </Field>
         <div>
-          <Field label="Address" help="Put {input_name} in the path to fill it from an input." error={urlIssue}>
+          <Field label={t("inspector.http.address")} help={t("inspector.http.addressHelp")} error={urlIssue}>
             {(c) => (
               <Input
                 {...c}
                 value={tool.url}
                 onChange={(e) => set({ url: e.target.value } as Partial<ToolSpec>)}
                 dir="ltr"
-                placeholder="https://api.example.com/orders/{order_id}"
+                placeholder={EXAMPLE_URL}
               />
             )}
           </Field>
         </div>
       </div>
       <div className="flex flex-col gap-3">
-        <span className="text-body font-medium text-primary">Headers</span>
+        <span className="text-body font-medium text-primary">{t("inspector.http.headers")}</span>
         {headers.map(([name, value], i) => {
           const secret = typeof value === "object";
           return (
@@ -1179,14 +1172,14 @@ function HttpFields({
             <div key={i} className="flex flex-col gap-3 rounded-sm border border-hairline p-4">
               <div className="grid grid-cols-2 gap-3">
                 <Input
-                  aria-label="Header name"
+                  aria-label={t("inspector.http.headerName")}
                   value={name}
                   onChange={(e) => writeHeaders(headers.map((h, j) => (j === i ? [e.target.value, h[1]] : h)))}
                   dir="ltr"
                 />
                 <Input
-                  aria-label={secret ? "Secret name" : "Header value"}
-                  placeholder={secret ? "CRM_TOKEN" : "value"}
+                  aria-label={secret ? t("inspector.http.secretName") : t("inspector.http.headerValue")}
+                  placeholder={secret ? "CRM_TOKEN" : t("inspector.http.valuePlaceholder")}
                   value={secret ? value.secret : value}
                   onChange={(e) =>
                     writeHeaders(
@@ -1207,19 +1200,17 @@ function HttpFields({
                     writeHeaders(headers.map((h, j) => (j === i ? [h[0], e.target.checked ? { secret: "" } : ""] : h)))
                   }
                 />
-                Read the value from a secret
+                {t("inspector.http.fromSecret")}
               </label>
             </div>
           );
         })}
         <div>
           <Button size="compact" onClick={() => writeHeaders([...headers, ["Authorization", { secret: "" }]])}>
-            Add header
+            {t("inspector.http.addHeader")}
           </Button>
         </div>
-        <p className="text-small text-tertiary">
-          A secret is read from the agent's secrets when the tool runs; its value never reaches the model or the logs.
-        </p>
+        <p className="text-small text-tertiary">{t("inspector.http.secretNote")}</p>
       </div>
     </Section>
   );
@@ -1238,35 +1229,34 @@ function TableFields({
   access: "read" | "read_write";
   set: (p: Partial<ToolSpec>) => void;
 }) {
+  const t = useT();
   const tables = useTableSchemas(workspaceId, botId);
   return (
-    <Section title="Table" icon={Table}>
-      <Field label="Table">
+    <Section title={t("inspector.table.title")} icon={Table}>
+      <Field label={t("inspector.table.title")}>
         {(c) => (
           <Select {...c} value={tableId} onChange={(e) => set({ tableId: e.target.value } as Partial<ToolSpec>)}>
-            {(tables.data ?? []).map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
+            {(tables.data ?? []).map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.name}
               </option>
             ))}
           </Select>
         )}
       </Field>
-      <Field label="Access">
+      <Field label={t("inspector.table.access")}>
         {(c) => (
           <Select
             {...c}
             value={access}
             onChange={(e) => set({ access: e.target.value as "read" } as Partial<ToolSpec>)}
           >
-            <option value="read">Read rows</option>
-            <option value="read_write">Read and change rows</option>
+            <option value="read">{t("inspector.table.read")}</option>
+            <option value="read_write">{t("inspector.table.readWrite")}</option>
           </Select>
         )}
       </Field>
-      <p className="text-small text-tertiary">
-        Changes to rows happen only in live conversations; the test chat reads.
-      </p>
+      <p className="text-small text-tertiary">{t("inspector.table.note")}</p>
     </Section>
   );
 }
@@ -1286,6 +1276,7 @@ function KnowledgeFields({
   edit: Edit;
   onRename: (name: string) => void;
 }) {
+  const t = useT();
   const k = (candidate.knowledge ?? [])[index];
   const nameIssue = useIssue(`knowledge.${index}.name`);
   const descIssue = useIssue(`knowledge.${index}.description`);
@@ -1293,10 +1284,10 @@ function KnowledgeFields({
   const set = (patch: Partial<typeof k>) =>
     edit((c) => ({ ...c, knowledge: (c.knowledge ?? []).map((x, i) => (i === index ? { ...x, ...patch } : x)) }));
   return (
-    <Section title="Knowledge" icon={BookOpenText}>
+    <Section title={t("inspector.kind.knowledge")} icon={BookOpenText}>
       <Field
-        label="Name"
-        help={`The agent searches it with the tool search_${k.name.replace(/^search_/, "")}.`}
+        label={t("inspector.field.name")}
+        help={t("inspector.knowledge.nameHelp", { tool: `search_${k.name.replace(/^search_/, "")}` })}
         error={nameIssue}
       >
         {(c) => (
@@ -1319,7 +1310,7 @@ function KnowledgeFields({
           />
         )}
       </Field>
-      <Field label="When to search it" error={descIssue}>
+      <Field label={t("inspector.knowledge.when")} error={descIssue}>
         {(c) => (
           <Textarea
             {...c}
@@ -1330,7 +1321,7 @@ function KnowledgeFields({
           />
         )}
       </Field>
-      <Field label="Passages per search">
+      <Field label={t("inspector.knowledge.topK")}>
         {(c) => (
           <Input
             {...c}
@@ -1345,17 +1336,17 @@ function KnowledgeFields({
       <Toggle
         checked={k.autoRetrieve ?? false}
         onChange={(on) => set({ autoRetrieve: on })}
-        label="Search before every reply"
-        help="Saves a step when nearly every question needs this knowledge. Turn it off when only some do."
+        label={t("inspector.knowledge.searchFirst")}
+        help={t("inspector.knowledge.searchFirstHelp")}
       />
       <div className="flex items-center gap-4">
-        <Badge>Files and pages</Badge>
+        <Badge>{t("inspector.knowledge.badge")}</Badge>
         <Link
           to="/w/$workspaceId/b/$botId/knowledge/$kbId"
           params={{ workspaceId, botId, kbId: k.kbId }}
           className="text-body text-accent-text underline-offset-4 hover:underline"
         >
-          Manage in Knowledge
+          {t("inspector.knowledge.manage")}
         </Link>
       </div>
     </Section>
@@ -1366,10 +1357,10 @@ function KnowledgeFields({
  * What the Model field says about the chosen model (ADR-088). Wakeelk provides every model, so this
  * is about the plan or a platform outage, never a key to add.
  */
-function modelHelp(m: ModelSummary | undefined): string | undefined {
+function modelHelp(m: ModelSummary | undefined, t: LocaleContextValue["t"]): string | undefined {
   if (!m) return undefined;
-  if (!m.inPlan)
-    return `Not included in your plan. It needs the ${unavailableReason(m)}; choose another model to save.`;
-  if (!m.available) return "This model is not available right now. Choose another one, or try again later.";
+  const reason = unavailableReasonKey(m);
+  if (!m.inPlan && reason) return t("inspector.model.notInPlan", { plan: t(reason) });
+  if (!m.available) return t("inspector.model.unavailable");
   return undefined;
 }

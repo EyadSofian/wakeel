@@ -10,12 +10,17 @@ export function Composer({
   disabled = false,
   placeholder = "Message…",
   label = "Message",
+  sendLabel = "Send",
+  sendHint = "Send (Enter)",
   variant = "docked",
 }: {
   onSend: (text: string) => void;
   disabled?: boolean;
   placeholder?: string;
   label?: string;
+  /** The send button's name and its tooltip, in the app's language. */
+  sendLabel?: string;
+  sendHint?: string;
   /** `docked` sits under the transcript (Studio); `floating` is a glass pill over it (demo page, ADR-033). */
   variant?: "docked" | "floating";
 }) {
@@ -55,8 +60,8 @@ export function Composer({
           />
           <button
             type="submit"
-            aria-label="Send"
-            title="Send (Enter)"
+            aria-label={sendLabel}
+            title={sendHint}
             disabled={disabled || text.trim() === ""}
             className="flex size-control shrink-0 items-center justify-center rounded-full bg-accent text-on-accent wk-press hover:bg-accent-hover disabled:bg-muted disabled:text-tertiary"
           >
@@ -80,8 +85,8 @@ export function Composer({
       />
       <button
         type="submit"
-        aria-label="Send"
-        title="Send (Enter)"
+        aria-label={sendLabel}
+        title={sendHint}
         disabled={disabled || text.trim() === ""}
         className="flex size-control shrink-0 items-center justify-center rounded-sm bg-accent text-on-accent hover:bg-accent-hover disabled:bg-muted disabled:text-tertiary"
       >

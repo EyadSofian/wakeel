@@ -19,6 +19,7 @@ import {
 import { ShieldCheck } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError } from "../api/client";
+import { useLocale, useProblemText, useT } from "../i18n";
 import { agentPaths, fetchRun, openAgentEvents } from "./api";
 import { agentLook } from "./appearance";
 import { graphNodeOf } from "./run-timeline";
@@ -39,6 +40,8 @@ interface Pending {
 }
 
 export function useTestChat(workspaceId: string, botId: string) {
+  const { t, formatNumber } = useLocale();
+  const say = useProblemText();
   const spec = useAgent((s) => s.spec);
   const flush = useAgent((s) => s.flush);
   const [chat, setChat] = useState(newChat);
@@ -103,7 +106,7 @@ export function useTestChat(workspaceId: string, botId: string) {
     async (path: string, body: unknown) => {
       let finished: string | undefined;
       const apply = (e: BridgeEvent) => {
-        setTranscript((t) => applyEvent(t, e));
+        setTranscript((current) => applyEvent(current, e));
         if (e.type === "turn.completed" && e.turnId) finished = e.turnId;
       };
       try {
@@ -111,19 +114,19 @@ export function useTestChat(workspaceId: string, botId: string) {
       } catch (error) {
         const problem =
           error instanceof ApiError
-            ? { title: error.problem.title, fix: error.problem.fix }
-            : { title: "The test chat lost its connection", fix: "Check your connection and send the message again." };
-        setTranscript((t) => requestFailed(t, problem));
+            ? say(error.problem)
+            : { title: t("build.chat.lostTitle"), fix: t("build.chat.lostFix") };
+        setTranscript((current) => requestFailed(current, problem));
         return;
       }
       if (finished) await reconcile(finished);
     },
-    [reconcile],
+    [reconcile, t, say],
   );
 
   const send = useCallback(
     async (text: string) => {
-      setTranscript((t) => startTurn(userMessage(t, text)));
+      setTranscript((current) => startTurn(userMessage(current, text)));
       setPending(undefined);
       await flush();
       ensureLive();
@@ -140,7 +143,7 @@ export function useTestChat(workspaceId: string, botId: string) {
       if (!pending) return;
       setDeciding(true);
       setPending(undefined);
-      setTranscript((t) => startTurn(t));
+      setTranscript((current) => startTurn(current));
       await stream(`${agentPaths.test(workspaceId, botId, chat)}/approval`, {
         decisions: pending.actions.map((a) => ({ callId: a.callId, decision })),
       });
@@ -237,7 +240,9 @@ export function useTestChat(workspaceId: string, botId: string) {
               className="rounded-xs tabular-nums hover:text-primary"
               onClick={() => entry.turnId && setShown(entry.turnId)}
             >
-              {(entry.durationMs / 1000).toFixed(1)} s · show this run
+              {t("build.chat.showRun", {
+                seconds: formatNumber(entry.durationMs / 1000, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+              })}
             </button>
           </TurnFooter>
         ) : null,
@@ -250,7 +255,7 @@ export function useTestChat(workspaceId: string, botId: string) {
       });
     }
     return out;
-  }, [transcript.items, pending, deciding, decide, send, look]);
+  }, [transcript.items, pending, deciding, decide, send, look, t, formatNumber]);
 
   const answeredLast = (() => {
     const last = transcript.items.at(-1);
@@ -285,14 +290,15 @@ export function ApprovalCard({
   disabled: boolean;
   onDecide: (d: "approve" | "reject") => void;
 }) {
+  const t = useT();
   return (
     <section
-      aria-label="Approval needed"
+      aria-label={t("build.approval.label")}
       className="flex flex-col gap-4 rounded-md border border-cat-human-border bg-cat-human-subtle px-5 py-4"
     >
       <p className="flex items-center gap-3 text-body font-medium text-primary">
         <ShieldCheck className="size-icon text-cat-human" strokeWidth={1.75} aria-hidden="true" />
-        The agent wants to do {pending.actions.length === 1 ? "this" : "these"}. Approve?
+        {t("build.approval.question", { count: pending.actions.length })}
       </p>
       <ul className="flex flex-col gap-2">
         {pending.actions.map((a) => (
@@ -306,10 +312,10 @@ export function ApprovalCard({
       </ul>
       <div className="flex gap-3">
         <Button variant="primary" disabled={disabled} onClick={() => onDecide("approve")}>
-          Approve
+          {t("build.approval.approve")}
         </Button>
         <Button disabled={disabled} onClick={() => onDecide("reject")}>
-          Reject
+          {t("build.approval.reject")}
         </Button>
       </div>
     </section>

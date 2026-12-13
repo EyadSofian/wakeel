@@ -13,6 +13,7 @@ import {
 import { Button, MotionScope, useMotionTokens } from "@wakeel/ui";
 import { AnimatePresence, m } from "motion/react";
 import { type DragEvent, useRef, useState } from "react";
+import { type LocaleContextValue, type MessageKey, useLocale } from "../i18n";
 
 /**
  * The knowledge drop zone (ADR-081 §2, ADR-082): a stack of file cards that fans out when files
@@ -25,12 +26,14 @@ export const MAX_FILES = 20;
 
 interface FileKind {
   icon: Icon;
+  /** The format's own name (PDF, Word, …), the same in every language. */
   label: string;
   /** Category tile classes from the design system, so each type keeps one colour. */
   tone: string;
 }
 
-const KINDS: Record<string, FileKind> = {
+/** A kind whose name is a word rather than a format's name carries a catalogue key instead. */
+const KINDS: Record<string, FileKind & { labelKey?: MessageKey }> = {
   pdf: { icon: FilePdf, label: "PDF", tone: "bg-cat-human-subtle text-cat-human" },
   doc: { icon: FileDoc, label: "Word", tone: "bg-cat-logic-subtle text-cat-logic" },
   docx: { icon: FileDoc, label: "Word", tone: "bg-cat-logic-subtle text-cat-logic" },
@@ -38,19 +41,23 @@ const KINDS: Record<string, FileKind> = {
   csv: { icon: FileCsv, label: "CSV", tone: "bg-cat-trigger-subtle text-cat-trigger" },
   pptx: { icon: FilePpt, label: "PowerPoint", tone: "bg-cat-tool-subtle text-cat-tool" },
   md: { icon: FileText, label: "Markdown", tone: "bg-cat-ai-subtle text-cat-ai" },
-  txt: { icon: FileText, label: "Text", tone: "bg-cat-ai-subtle text-cat-ai" },
+  txt: { icon: FileText, label: "Text", labelKey: "inspector.file.text", tone: "bg-cat-ai-subtle text-cat-ai" },
   html: { icon: FileText, label: "HTML", tone: "bg-cat-ai-subtle text-cat-ai" },
 };
 
-/** The kind of a file from its extension; unknown types get a plain file. */
-export function fileKind(name: string): FileKind {
+/** The kind of a file from its extension, named in the active locale; unknown types get a plain file. */
+export function fileKind(name: string, t: LocaleContextValue["t"]): FileKind {
   const ext = name.split(".").pop()?.toLowerCase() ?? "";
-  return KINDS[ext] ?? { icon: File, label: ext.toUpperCase() || "File", tone: "bg-muted text-secondary" };
+  const known = KINDS[ext];
+  if (known) return { icon: known.icon, label: known.labelKey ? t(known.labelKey) : known.label, tone: known.tone };
+  return { icon: File, label: ext.toUpperCase() || t("inspector.file.file"), tone: "bg-muted text-secondary" };
 }
 
-export function formatSize(bytes: number): string {
-  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024)).toLocaleString("en")} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+/** A file's size in KB or MB, with the number and the unit in the active locale. */
+export function formatSize(bytes: number, { t, formatNumber }: Pick<LocaleContextValue, "t" | "formatNumber">): string {
+  if (bytes < 1024 * 1024) return t("inspector.file.kb", { size: formatNumber(Math.max(1, Math.round(bytes / 1024))) });
+  const mb = formatNumber(bytes / (1024 * 1024), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  return t("inspector.file.mb", { size: mb });
 }
 
 /** The three cards of the illustration, and where each goes when files are dragged over. */
@@ -104,6 +111,8 @@ export function KnowledgeDrop({
   compact?: boolean;
 }) {
   const tokens = useMotionTokens();
+  const locale = useLocale();
+  const { t } = locale;
   const picker = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [hover, setHover] = useState(false);
@@ -141,11 +150,9 @@ export function KnowledgeDrop({
           )}
           <div className={`flex flex-col gap-2 ${compact ? "min-w-0 flex-1" : "items-center text-center"}`}>
             <p className="text-title font-semibold text-primary">
-              {dragging ? "Drop to add them" : "Drop your knowledge here"}
+              {dragging ? t("inspector.drop.dropping") : t("inspector.drop.title")}
             </p>
-            <p className="text-body text-secondary">
-              Catalogues, price lists, policies, FAQs. Up to {MAX_FILES} files.
-            </p>
+            <p className="text-body text-secondary">{t("inspector.drop.detail", { count: MAX_FILES })}</p>
           </div>
           <Button
             type="button"
@@ -154,11 +161,9 @@ export function KnowledgeDrop({
             onClick={() => picker.current?.click()}
             disabled={disabled}
           >
-            Choose files
+            {t("inspector.drop.choose")}
           </Button>
-          {compact ? null : (
-            <p className="text-small text-tertiary">PDF, Word, Excel, PowerPoint, CSV, Markdown, text, HTML</p>
-          )}
+          {compact ? null : <p className="text-small text-tertiary">{t("inspector.drop.types")}</p>}
           <input
             ref={picker}
             type="file"
@@ -173,10 +178,10 @@ export function KnowledgeDrop({
         </div>
 
         {files.length > 0 ? (
-          <ul className="flex flex-col gap-2" aria-label="Chosen files">
+          <ul className="flex flex-col gap-2" aria-label={t("inspector.drop.chosen")}>
             <AnimatePresence initial={false}>
               {files.map((f, i) => {
-                const kind = fileKind(f.name);
+                const kind = fileKind(f.name, t);
                 const Glyph = kind.icon;
                 return (
                   <m.li
@@ -199,12 +204,12 @@ export function KnowledgeDrop({
                         <bdi dir="auto">{f.name}</bdi>
                       </span>
                       <span className="text-small text-tertiary">
-                        {kind.label} · {formatSize(f.size)}
+                        {kind.label} · {formatSize(f.size, locale)}
                       </span>
                     </span>
                     <button
                       type="button"
-                      aria-label={`Remove ${f.name}`}
+                      aria-label={t("inspector.drop.remove", { name: f.name })}
                       disabled={disabled}
                       onClick={() => onRemove(i)}
                       className="flex size-control items-center justify-center rounded-md text-tertiary transition-colors hover:bg-subtle hover:text-primary"

@@ -18,6 +18,7 @@ import {
 import { Banner, Button, CATEGORY_CLASSES, EmptyState, PANES, paneStyle, ResizeHandle } from "@wakeel/ui";
 import { ReactFlowProvider, useReactFlow, useViewport } from "@xyflow/react";
 import { type DragEvent, type ReactNode, type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import { type MessageKey, useLocale, useT } from "../i18n";
 import { AppShell } from "../shell/AppShell";
 import { Menu, MenuItem } from "../shell/Menu";
 import { usePane } from "../shell/use-pane";
@@ -45,6 +46,8 @@ type CanvasTab = "builder" | "knowledge" | "tools" | "settings";
 type PanelTab = "components" | "architect";
 
 const ZOOMS = [0.5, 0.75, 1, 1.25] as const;
+/** Zoom levels read as whole percentages in the session's own digits and sign. */
+const PERCENT: Intl.NumberFormatOptions = { style: "percent", maximumFractionDigits: 0 };
 /**
  * Build shows the cards at full size (ADR-089, owner's review 2026-12-12): fitting never zooms out
  * past 90 %. What does not fit is reached by panning, and the main agent stays in view at the top.
@@ -106,6 +109,7 @@ export function BuildScreen({ workspaceId, botId }: { workspaceId: string; botId
 }
 
 function Build({ workspaceId, botId }: { workspaceId: string; botId: string }) {
+  const t = useT();
   const spec = useAgent((s) => s.spec);
   const selection = useAgent((s) => s.selection);
   const select = useAgent((s) => s.select);
@@ -209,7 +213,7 @@ function Build({ workspaceId, botId }: { workspaceId: string; botId: string }) {
     panel === null || fullscreen ? null : (
       <aside
         id="build-start-panel"
-        aria-label={panel === "components" ? "Add component" : "Wakeelk Architect"}
+        aria-label={panel === "components" ? t("build.panel.addComponent") : t("build.panel.architectLabel")}
         className={`wk-start-panel ${panel === "architect" ? "wk-start-panel--wide" : ""}`}
         style={paneStyle(startPane.size, startPane.spec)}
       >
@@ -217,14 +221,14 @@ function Build({ workspaceId, botId }: { workspaceId: string; botId: string }) {
           edge="inline-end"
           size={startPane.size}
           spec={startPane.spec}
-          label={panel === "components" ? "Resize the components panel" : "Resize the Architect"}
+          label={panel === "components" ? t("build.panel.resizeComponents") : t("build.panel.resizeArchitect")}
           controls="build-start-panel"
           onResize={startPane.resize}
           onCommit={startPane.commit}
           onCollapse={() => setPanel(null)}
         />
         <header className="flex items-center gap-3 ps-6 pe-4 pt-5 pb-4">
-          <div role="tablist" aria-label="Panel" className="wk-panel-switch">
+          <div role="tablist" aria-label={t("build.panel.label")} className="wk-panel-switch">
             <button
               type="button"
               role="tab"
@@ -232,7 +236,7 @@ function Build({ workspaceId, botId }: { workspaceId: string; botId: string }) {
               onClick={() => setPanel("components")}
               className="wk-panel-switch-tab"
             >
-              Add component
+              {t("build.panel.addComponent")}
             </button>
             <button
               type="button"
@@ -241,15 +245,15 @@ function Build({ workspaceId, botId }: { workspaceId: string; botId: string }) {
               onClick={() => setPanel("architect")}
               className="wk-panel-switch-tab"
             >
-              Architect
+              {t("build.panel.architect")}
             </button>
           </div>
           <span className="flex-1" />
           <button
             type="button"
             className="wk-icon-button"
-            aria-label="Close the panel"
-            title="Close"
+            aria-label={t("build.panel.close")}
+            title={t("build.close")}
             onClick={() => setPanel(null)}
           >
             <X className="size-icon-lg" aria-hidden="true" />
@@ -364,6 +368,7 @@ function CanvasBar({
   fullscreen: boolean;
   onFullscreen: () => void;
 }) {
+  const { t, formatNumber } = useLocale();
   const canUndo = useAgent((s) => s.canUndo);
   const canRedo = useAgent((s) => s.canRedo);
   const undo = useAgent((s) => s.undo);
@@ -371,37 +376,37 @@ function CanvasBar({
   const flow = useReactFlow();
   const { zoom } = useViewport();
   const onCanvas = tab === "builder";
-  const tabs: { id: CanvasTab; label: string; icon: ReactNode }[] = [
-    { id: "builder", label: "Builder", icon: <Graph className="size-icon" aria-hidden="true" /> },
-    { id: "knowledge", label: "Knowledge", icon: <BookOpenText className="size-icon" aria-hidden="true" /> },
-    { id: "tools", label: "Tools", icon: <Wrench className="size-icon" aria-hidden="true" /> },
-    { id: "settings", label: "Settings", icon: <GearSix className="size-icon" aria-hidden="true" /> },
+  const tabs: { id: CanvasTab; label: MessageKey; icon: ReactNode }[] = [
+    { id: "builder", label: "build.tab.builder", icon: <Graph className="size-icon" aria-hidden="true" /> },
+    { id: "knowledge", label: "build.tab.knowledge", icon: <BookOpenText className="size-icon" aria-hidden="true" /> },
+    { id: "tools", label: "build.tab.tools", icon: <Wrench className="size-icon" aria-hidden="true" /> },
+    { id: "settings", label: "build.tab.settings", icon: <GearSix className="size-icon" aria-hidden="true" /> },
   ];
   return (
     <div className="wk-canvas-bar">
-      <div role="tablist" aria-label="Canvas view" className="wk-canvas-tabs">
-        {tabs.map((t) => (
+      <div role="tablist" aria-label={t("build.tab.label")} className="wk-canvas-tabs">
+        {tabs.map((item) => (
           <button
-            key={t.id}
+            key={item.id}
             type="button"
             role="tab"
-            aria-selected={tab === t.id}
-            aria-label={t.label}
-            onClick={() => onTab(t.id)}
+            aria-selected={tab === item.id}
+            aria-label={t(item.label)}
+            onClick={() => onTab(item.id)}
             className="wk-canvas-tab"
           >
-            {t.icon}
-            <span className="wk-canvas-tab-label">{t.label}</span>
+            {item.icon}
+            <span className="wk-canvas-tab-label">{t(item.label)}</span>
           </button>
         ))}
       </div>
       <fieldset className="wk-canvas-group">
-        <legend className="sr-only">History</legend>
+        <legend className="sr-only">{t("build.history")}</legend>
         <button
           type="button"
           className="wk-icon-button"
-          aria-label="Undo"
-          title="Undo (⌘Z)"
+          aria-label={t("build.undo")}
+          title={t("build.undoTitle")}
           disabled={!canUndo}
           onClick={undo}
         >
@@ -410,8 +415,8 @@ function CanvasBar({
         <button
           type="button"
           className="wk-icon-button"
-          aria-label="Redo"
-          title="Redo (⌘⇧Z)"
+          aria-label={t("build.redo")}
+          title={t("build.redoTitle")}
           disabled={!canRedo}
           onClick={redo}
         >
@@ -421,8 +426,8 @@ function CanvasBar({
       <button
         type="button"
         className="wk-icon-button wk-canvas-boxed"
-        aria-label={fullscreen ? "Leave full screen" : "Full screen"}
-        title={fullscreen ? "Leave full screen (Esc)" : "Full screen"}
+        aria-label={fullscreen ? t("build.fullscreen.leave") : t("build.fullscreen.enter")}
+        title={fullscreen ? t("build.fullscreen.leaveTitle") : t("build.fullscreen.enter")}
         aria-pressed={fullscreen}
         onClick={onFullscreen}
       >
@@ -433,12 +438,12 @@ function CanvasBar({
         )}
       </button>
       <Menu
-        label="Zoom"
+        label={t("build.zoom")}
         align="end"
         triggerClassName="wk-zoom-trigger"
         trigger={
           <>
-            <span className="tabular-nums">{onCanvas ? `${Math.round(zoom * 100)}%` : "—"}</span>
+            <span className="tabular-nums">{onCanvas ? formatNumber(Math.round(zoom * 100) / 100, PERCENT) : "—"}</span>
             <CaretDown className="size-icon text-tertiary" aria-hidden="true" />
           </>
         }
@@ -453,7 +458,7 @@ function CanvasBar({
                   if (onCanvas) void flow.zoomTo(z);
                 }}
               >
-                {Math.round(z * 100)}%
+                {formatNumber(z, PERCENT)}
               </MenuItem>
             ))}
             <MenuItem
@@ -463,7 +468,7 @@ function CanvasBar({
                 if (onCanvas) onFit();
               }}
             >
-              Fit to screen
+              {t("build.fit")}
             </MenuItem>
           </>
         )}
@@ -486,14 +491,15 @@ function ToolStrip({
   onAdd: () => void;
   onRemove: (() => void) | undefined;
 }) {
+  const t = useT();
   return (
-    <div className="wk-tool-strip" role="toolbar" aria-label="Canvas tools" aria-orientation="vertical">
+    <div className="wk-tool-strip" role="toolbar" aria-label={t("build.strip.label")} aria-orientation="vertical">
       <button
         type="button"
         className="wk-strip-button"
         aria-pressed={!pan}
-        aria-label="Select"
-        title="Select"
+        aria-label={t("build.strip.select")}
+        title={t("build.strip.select")}
         onClick={() => onPan(false)}
       >
         <Cursor className="size-icon-lg" aria-hidden="true" />
@@ -502,8 +508,8 @@ function ToolStrip({
         type="button"
         className="wk-strip-button"
         aria-pressed={pan}
-        aria-label="Pan"
-        title="Pan: drag the canvas"
+        aria-label={t("build.strip.pan")}
+        title={t("build.strip.panTitle")}
         onClick={() => onPan(true)}
       >
         <HandGrabbing className="size-icon-lg" aria-hidden="true" />
@@ -511,8 +517,8 @@ function ToolStrip({
       <button
         type="button"
         className="wk-strip-button"
-        aria-label="Fit to screen"
-        title="Fit to screen"
+        aria-label={t("build.fit")}
+        title={t("build.fit")}
         onClick={onFit}
       >
         <CornersOut className="size-icon-lg" aria-hidden="true" />
@@ -520,8 +526,8 @@ function ToolStrip({
       <button
         type="button"
         className="wk-strip-button"
-        aria-label="Add component"
-        title="Add component"
+        aria-label={t("build.panel.addComponent")}
+        title={t("build.panel.addComponent")}
         onClick={onAdd}
       >
         <Plus className="size-icon-lg" aria-hidden="true" />
@@ -529,8 +535,8 @@ function ToolStrip({
       <button
         type="button"
         className="wk-strip-button"
-        aria-label="Remove the selected part"
-        title={onRemove ? "Remove the selected part" : "Select a part to remove it"}
+        aria-label={t("build.strip.remove")}
+        title={onRemove ? t("build.strip.remove") : t("build.strip.removeHint")}
         disabled={!onRemove}
         onClick={onRemove}
       >
@@ -545,28 +551,29 @@ function PartsList({ kind, onAdd }: { kind: "knowledge" | "tools"; onAdd: () => 
   const spec = useAgent((s) => s.spec);
   const selection = useAgent((s) => s.selection);
   const select = useAgent((s) => s.select);
+  const t = useT();
   const parts = partsOf(spec, kind);
-  const noun = kind === "tools" ? "tool" : "knowledge base";
+  const tools = kind === "tools";
   return (
     <div className="h-full overflow-y-auto">
       <div className="mx-auto flex w-full max-w-chat-column flex-col gap-5 px-7 py-7">
         <div className="flex items-center justify-between gap-4">
           <div className="flex flex-col">
-            <h2 className="text-title font-semibold text-primary">{kind === "tools" ? "Tools" : "Knowledge"}</h2>
+            <h2 className="text-title font-semibold text-primary">
+              {tools ? t("build.tab.tools") : t("build.tab.knowledge")}
+            </h2>
             <p className="text-small text-secondary">
-              {kind === "tools"
-                ? "Every tool the agent can call. Nothing else is available to it."
-                : "The documents the agent searches before it answers."}
+              {tools ? t("build.parts.toolsDetail") : t("build.parts.knowledgeDetail")}
             </p>
           </div>
           <Button icon={<Plus className="size-icon" weight="bold" />} onClick={onAdd}>
-            {kind === "tools" ? "Add tool" : "Add knowledge"}
+            {tools ? t("build.parts.addTool") : t("build.parts.addKnowledge")}
           </Button>
         </div>
         {parts.length === 0 ? (
           <EmptyState
-            title={kind === "tools" ? "No tools yet" : "No knowledge yet"}
-            detail={`Add a ${noun} from the components panel, or ask the Architect.`}
+            title={tools ? t("build.parts.noTools") : t("build.parts.noKnowledge")}
+            detail={tools ? t("build.parts.noToolsDetail") : t("build.parts.noKnowledgeDetail")}
           />
         ) : (
           <ul className="wk-parts-table">
@@ -592,7 +599,7 @@ function PartsList({ kind, onAdd }: { kind: "knowledge" | "tools"; onAdd: () => 
                         {p.detail}
                       </span>
                     </span>
-                    <span className="shrink-0 text-small text-secondary">{p.kindLabel}</span>
+                    <span className="shrink-0 text-small text-secondary">{t(p.kindLabelKey)}</span>
                   </button>
                 </li>
               );
@@ -606,18 +613,12 @@ function PartsList({ kind, onAdd }: { kind: "knowledge" | "tools"; onAdd: () => 
 
 /** Problems that keep the draft from saving; the field itself is highlighted in the inspector. */
 function IssuesBanner() {
+  const t = useT();
   const issues = useAgent((s) => s.issues);
   if (issues.length === 0) return null;
   return (
     <div className="px-6 pt-5">
-      <Banner
-        tone="warning"
-        title={
-          issues.length === 1
-            ? "One field needs attention before the draft saves"
-            : `${issues.length} fields need attention before the draft saves`
-        }
-      >
+      <Banner tone="warning" title={t("build.issues.title", { count: issues.length })}>
         <span dir="auto">{issues[0]?.message}</span>
       </Banner>
     </div>

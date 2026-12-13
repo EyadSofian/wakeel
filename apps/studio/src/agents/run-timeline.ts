@@ -1,4 +1,7 @@
 import { AGENT_MAIN, type AgentRunEvent, type RunError, type RunTokens } from "@wakeel/contracts/browser";
+import type { LocaleContextValue } from "../i18n";
+
+type Translate = LocaleContextValue["t"];
 
 /**
  * A run as rows for the timeline (ADR-079 §3 "Runs"): one row per model step, tool call, knowledge
@@ -37,12 +40,26 @@ export interface TimelineSummary {
 
 const time = (iso: string) => Date.parse(iso);
 
-export function fmtMs(ms: number | undefined): string {
+/** A duration in the reader's language: milliseconds under a second, then seconds (one decimal under ten). */
+export function fmtMs(ms: number | undefined, t: Translate, locale: string): string {
   if (ms === undefined) return "…";
-  return ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)} s`;
+  if (ms < 1000) return t("build.duration.ms", { n: new Intl.NumberFormat(locale).format(ms) });
+  const digits = ms < 10_000 ? 1 : 0;
+  const seconds = new Intl.NumberFormat(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return t("build.duration.s", { n: seconds.format(ms / 1000) });
 }
 
-export function timeline(events: readonly AgentRunEvent[]): { rows: TimelineRow[]; summary: TimelineSummary } {
+/**
+ * The rows and summary of a run. Labels and details are written with `t`; tool, knowledge and
+ * specialist names and model ids are the builder's own and stay as they are.
+ */
+export function timeline(
+  events: readonly AgentRunEvent[],
+  t: Translate,
+  locale: string,
+): { rows: TimelineRow[]; summary: TimelineSummary } {
+  // Token counts in a step's detail are read as figures, not amounts: no grouping, as before.
+  const count = new Intl.NumberFormat(locale, { useGrouping: false });
   const first = events.find((e) => "at" in e) as { at: string } | undefined;
   const origin = first ? time(first.at) : 0;
   const offset = (iso: string) => Math.max(0, time(iso) - origin);
@@ -64,7 +81,7 @@ export function timeline(events: readonly AgentRunEvent[]): { rows: TimelineRow[
           key: `step:${e.stepId}`,
           kind: "step",
           agent: e.agent,
-          label: e.agent === AGENT_MAIN ? "Thinking" : `${e.agent} thinking`,
+          label: e.agent === AGENT_MAIN ? t("build.run.thinking") : t("build.run.agentThinking", { agent: e.agent }),
           startMs: offset(e.at),
           ms: undefined,
           status: "running",
@@ -82,7 +99,15 @@ export function timeline(events: readonly AgentRunEvent[]): { rows: TimelineRow[
         row.status = e.error ? "error" : "ok";
         row.tokens = e.tokens;
         if (e.error) row.error = e.error;
-        row.detail = `${e.model} · ${e.tokens.input + e.tokens.cachedInput} in${e.tokens.cachedInput ? ` (${e.tokens.cachedInput} cached)` : ""} · ${e.tokens.output} out${e.toolCalls ? ` · ${e.toolCalls} tool call${e.toolCalls === 1 ? "" : "s"}` : ""}`;
+        const tokensIn = count.format(e.tokens.input + e.tokens.cachedInput);
+        row.detail = [
+          e.model,
+          e.tokens.cachedInput
+            ? t("build.run.tokensInCached", { n: tokensIn, cached: count.format(e.tokens.cachedInput) })
+            : t("build.run.tokensIn", { n: tokensIn }),
+          t("build.run.tokensOut", { n: count.format(e.tokens.output) }),
+          ...(e.toolCalls ? [t("build.run.toolCalls", { count: e.toolCalls })] : []),
+        ].join(" · ");
         break;
       }
       case "tool_started": {
@@ -94,7 +119,7 @@ export function timeline(events: readonly AgentRunEvent[]): { rows: TimelineRow[
           startMs: offset(e.at),
           ms: undefined,
           status: "running",
-          detail: e.agent === AGENT_MAIN ? "" : `by ${e.agent}`,
+          detail: e.agent === AGENT_MAIN ? "" : t("build.run.by", { agent: e.agent }),
           input: e.input,
         };
         byKey.set(row.key, row);
@@ -130,11 +155,11 @@ export function timeline(events: readonly AgentRunEvent[]): { rows: TimelineRow[
           key: `retrieval:${e.knowledge}:${rows.length}`,
           kind: "retrieval",
           agent: e.agent,
-          label: `Searched ${e.knowledge}`,
+          label: t("build.run.searched", { knowledge: e.knowledge }),
           startMs: Math.max(0, offset(e.at) - e.ms),
           ms: e.ms,
           status: "ok",
-          detail: `${e.hits} passage${e.hits === 1 ? "" : "s"} found`,
+          detail: t("build.run.passages", { count: e.hits }),
           input: e.query,
         });
         break;
@@ -143,7 +168,7 @@ export function timeline(events: readonly AgentRunEvent[]): { rows: TimelineRow[
           key: `approval:${rows.length}`,
           kind: "approval",
           agent: AGENT_MAIN,
-          label: "Waiting for approval",
+          label: t("build.run.waitingApproval"),
           startMs: offset(e.at),
           ms: 0,
           status: "ok",
@@ -156,7 +181,7 @@ export function timeline(events: readonly AgentRunEvent[]): { rows: TimelineRow[
           key: `message:${rows.length}`,
           kind: "message",
           agent: AGENT_MAIN,
-          label: "Replied",
+          label: t("build.run.replied"),
           startMs: offset(e.at),
           ms: 0,
           status: "ok",
@@ -195,7 +220,7 @@ export function graphNodeOf(event: AgentRunEvent, toolOwner: (tool: string) => s
  * What the agent is doing right now, in a few words, from the run's own events (the test chat's
  * answering line): the tool it waits on, the knowledge it just searched, or thinking and writing.
  */
-export function liveStatus(events: readonly AgentRunEvent[]): string {
+export function liveStatus(events: readonly AgentRunEvent[], t: Translate): string {
   const openTools = new Map<string, string>();
   let step: { agent: string; writing: boolean } | undefined;
   let searched: string | undefined;
@@ -210,12 +235,12 @@ export function liveStatus(events: readonly AgentRunEvent[]): string {
     else if (e.type === "retrieval") searched = e.knowledge;
   }
   const tool = [...openTools.values()].at(-1);
-  if (tool) return `Using ${tool}`;
+  if (tool) return t("build.live.using", { tool });
   if (step) {
-    const who = step.agent === AGENT_MAIN ? "" : `${step.agent}: `;
-    return `${who}${step.writing ? "Writing" : "Thinking"}`;
+    if (step.agent === AGENT_MAIN) return t(step.writing ? "build.live.writing" : "build.run.thinking");
+    return t(step.writing ? "build.live.agentWriting" : "build.live.agentThinking", { agent: step.agent });
   }
-  if (searched) return `Searched ${searched}`;
+  if (searched) return t("build.run.searched", { knowledge: searched });
   // Between a tool's answer and the next model call the agent is reading what came back.
-  return events.some((e) => e.type !== "run_started") ? "Thinking" : "Starting";
+  return events.some((e) => e.type !== "run_started") ? t("build.run.thinking") : t("build.live.starting");
 }

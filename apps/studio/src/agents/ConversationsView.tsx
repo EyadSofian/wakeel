@@ -171,7 +171,7 @@ function PersonName({ conversation }: { conversation: ConversationHistoryItem })
       <span className="truncate text-small text-tertiary">
         {name ? <bdi>{externalId}</bdi> : null}
         {name ? " · " : null}
-        <bdi>{conversation.connectionName}</bdi>
+        <bdi dir="auto">{conversation.connectionName}</bdi>
       </span>
     </span>
   );
@@ -215,7 +215,7 @@ export function ConversationPanel({
       {conversation ? (
         <p className="flex flex-wrap items-center gap-3 text-small text-tertiary">
           {conversation.user.name ? <bdi>{conversation.user.externalId}</bdi> : null}
-          <bdi>{conversation.connectionName}</bdi>
+          <bdi dir="auto">{conversation.connectionName}</bdi>
           <Badge {...(STATUS_TONE[conversation.status] ? { tone: STATUS_TONE[conversation.status] } : {})}>
             {t(`conversations.status.${conversation.status}`)}
           </Badge>

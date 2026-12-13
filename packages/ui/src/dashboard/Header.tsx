@@ -15,12 +15,15 @@ export function DashboardHeader({
   title,
   description,
   actions,
+  crumbsLabel = "Breadcrumb",
 }: {
   /** Parent pages, each a link the app renders; the current page is the title. */
   crumbs?: ReactNode[];
   title: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
+  /** The breadcrumb's accessible name, in the app's language. */
+  crumbsLabel?: string;
 }) {
   const utilities = useFrameUtilities();
   const hasCrumbs = crumbs !== undefined && crumbs.length > 0;
@@ -29,7 +32,7 @@ export function DashboardHeader({
       {hasCrumbs || utilities ? (
         <div className="wk-dash-header__top">
           {hasCrumbs ? (
-            <nav aria-label="Breadcrumb">
+            <nav aria-label={crumbsLabel}>
               <ol className="wk-crumbs">
                 {crumbs.map((crumb, i) => (
                   // Crumbs are a fixed path, never reordered: the position is the identity.

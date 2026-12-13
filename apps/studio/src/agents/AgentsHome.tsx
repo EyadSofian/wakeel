@@ -19,6 +19,7 @@ import {
   WarningCircle,
 } from "@phosphor-icons/react";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { BRAND } from "@wakeel/config/brand";
 import type { AgentActivity, AuditEntryResponse } from "@wakeel/contracts/browser";
 import {
   ADD_CARD,
@@ -33,6 +34,7 @@ import {
   FeatureCard,
   FloatingSwitcher,
   formatBytes,
+  formatStat,
   HeaderSearch,
   LineChart,
   Monogram,
@@ -52,6 +54,7 @@ import {
 import { type CSSProperties, useMemo, useState, useSyncExternalStore } from "react";
 import { ApiError } from "../api/client";
 import { useMembers, usePublicPlans, useQuota, useSession, useWorkspace } from "../api/queries";
+import { type MessageKey, useLocale, useT } from "../i18n";
 import { AppShell } from "../shell/AppShell";
 import { Menu, MenuItem } from "../shell/Menu";
 import { ProblemBanner } from "../shell/ProblemBanner";
@@ -146,16 +149,27 @@ function Sparkline({ values, tone, label }: { values: number[]; tone: "accent" |
   );
 }
 
-function Stat({ label, stat, tone }: { label: string; stat: WeekStat; tone: "accent" | "error" }) {
+function Stat({
+  total,
+  spark,
+  stat,
+  tone,
+}: {
+  /** The week's total with its noun: "12 Messages". */
+  total: MessageKey;
+  /** The sparkline, for screen readers. */
+  spark: MessageKey;
+  stat: WeekStat;
+  tone: "accent" | "error";
+}) {
+  const { t, locale } = useLocale();
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <span className="text-content font-semibold tabular-nums text-primary">
-          {stat.total.toLocaleString("en")} {label}
-        </span>
-        <span className="text-small text-tertiary">{changeLabel(stat)}</span>
+        <span className="text-content font-semibold tabular-nums text-primary">{t(total, { count: stat.total })}</span>
+        <span className="text-small text-tertiary">{changeLabel(stat, t, locale)}</span>
       </div>
-      <Sparkline values={stat.series} tone={tone} label={`${label} per day, last 7 days`} />
+      <Sparkline values={stat.series} tone={tone} label={t(spark)} />
     </div>
   );
 }
@@ -179,6 +193,7 @@ function AgentCard({
   canManage: boolean;
 }) {
   const navigate = useNavigate();
+  const { t, locale } = useLocale();
   const [archiving, setArchiving] = useState(false);
   const data = activityFor(activity, agent.botId);
   const params = { workspaceId, botId: agent.botId };
@@ -192,8 +207,12 @@ function AgentCard({
               {agent.name}
             </span>
             <span className="flex items-center gap-3 text-small text-tertiary">
-              {agent.publishedVersionId ? <Badge tone="success">Live</Badge> : <Badge>Draft</Badge>}
-              <span dir="auto">Edited {ago(agent.updatedAt)}</span>
+              {agent.publishedVersionId ? (
+                <Badge tone="success">{t("agentsHome.status.live")}</Badge>
+              ) : (
+                <Badge>{t("agentsHome.status.draft")}</Badge>
+              )}
+              <span dir="auto">{t("agentsHome.edited", { when: ago(agent.updatedAt, locale) })}</span>
             </span>
           </span>
         </Link>
@@ -202,8 +221,8 @@ function AgentCard({
             to="/w/$workspaceId/b/$botId/test"
             params={params}
             className={iconButton}
-            aria-label={`Test ${agent.name}`}
-            title="Test"
+            aria-label={t("agentsHome.testAgent", { name: agent.name })}
+            title={t("agentsHome.test")}
           >
             <Play className="size-icon-lg" />
           </Link>
@@ -211,13 +230,13 @@ function AgentCard({
             to="/w/$workspaceId/b/$botId"
             params={params}
             className={iconButton}
-            aria-label={`Edit ${agent.name}`}
-            title="Edit"
+            aria-label={t("agentsHome.editAgent", { name: agent.name })}
+            title={t("agentsHome.edit")}
           >
             <PencilSimple className="size-icon-lg" />
           </Link>
           <Menu
-            label={`More for ${agent.name}`}
+            label={t("agentsHome.moreFor", { name: agent.name })}
             align="end"
             triggerClassName={iconButton}
             trigger={<DotsThree className="size-icon-lg" weight="bold" />}
@@ -231,7 +250,7 @@ function AgentCard({
                     void navigate({ to: "/w/$workspaceId/b/$botId/runs", params });
                   }}
                 >
-                  Runs
+                  {t("agentsHome.menu.runs")}
                 </MenuItem>
                 <MenuItem
                   icon={<BookOpenText />}
@@ -240,7 +259,7 @@ function AgentCard({
                     void navigate({ to: "/w/$workspaceId/b/$botId/knowledge", params });
                   }}
                 >
-                  Knowledge
+                  {t("agentsHome.menu.knowledge")}
                 </MenuItem>
                 <MenuItem
                   icon={<PlugsConnected />}
@@ -249,7 +268,7 @@ function AgentCard({
                     void navigate({ to: "/w/$workspaceId/b/$botId/connections", params });
                   }}
                 >
-                  Connections
+                  {t("agentsHome.menu.connections")}
                 </MenuItem>
                 {canManage ? (
                   <>
@@ -262,7 +281,7 @@ function AgentCard({
                         setArchiving(true);
                       }}
                     >
-                      Archive agent
+                      {t("agentsHome.menu.archive")}
                     </MenuItem>
                   </>
                 ) : null}
@@ -285,8 +304,18 @@ function AgentCard({
         </p>
       ) : null}
       <div className="grid grid-cols-2 gap-8 border-t border-hairline pt-6">
-        <Stat label="Messages" stat={weekStat(data?.messages)} tone="accent" />
-        <Stat label="Errors" stat={weekStat(data?.errors)} tone="error" />
+        <Stat
+          total="agentsHome.card.messages"
+          spark="agentsHome.card.messagesSpark"
+          stat={weekStat(data?.messages)}
+          tone="accent"
+        />
+        <Stat
+          total="agentsHome.card.errors"
+          spark="agentsHome.card.errorsSpark"
+          stat={weekStat(data?.errors)}
+          tone="error"
+        />
       </div>
     </article>
   );
@@ -311,17 +340,22 @@ function CardSkeleton() {
 }
 
 function ActivityCard({ workspaceId, agents }: { workspaceId: string; agents: AgentListItem[] }) {
+  const { t, locale } = useLocale();
   const activity = useRecentActivity(workspaceId);
   const members = useMembers(workspaceId);
   const refused = activity.error instanceof ApiError && activity.error.problem.status === 403;
   const nameOf = (entry: AuditEntryResponse) =>
     members.data?.find((m) => m.userId === entry.actor.id)?.name ??
-    (entry.actor.type === "api_key" ? "An API key" : entry.actor.type === "system" ? "Wakeelk" : "Someone");
+    (entry.actor.type === "api_key"
+      ? t("agentsHome.activity.apiKey")
+      : entry.actor.type === "system"
+        ? BRAND.name
+        : t("agentsHome.activity.someone"));
   const names = { agent: (id: string) => agents.find((a) => a.botId === id)?.name };
   return (
-    <Card title="Recent activity" icon={<ClockCounterClockwise />} busy={activity.isPending}>
+    <Card title={t("agentsHome.activity.title")} icon={<ClockCounterClockwise />} busy={activity.isPending}>
       {refused ? (
-        <p className="text-body text-tertiary">Your role does not include the workspace's activity.</p>
+        <p className="text-body text-tertiary">{t("agentsHome.activity.refused")}</p>
       ) : activity.isPending ? (
         <div className="flex flex-col gap-6" aria-hidden="true">
           {[0, 1, 2].map((i) => (
@@ -335,9 +369,9 @@ function ActivityCard({ workspaceId, agents }: { workspaceId: string; agents: Ag
           ))}
         </div>
       ) : activity.isError ? (
-        <p className="text-body text-tertiary">Activity could not be loaded. Reload the page to try again.</p>
+        <p className="text-body text-tertiary">{t("agentsHome.activity.failed")}</p>
       ) : (activity.data ?? []).length === 0 ? (
-        <p className="text-body text-tertiary">Creating, publishing and inviting show up here.</p>
+        <p className="text-body text-tertiary">{t("agentsHome.activity.empty")}</p>
       ) : (
         <ol className="flex flex-col gap-6">
           {(activity.data ?? []).slice(0, 6).map((entry) => {
@@ -347,10 +381,10 @@ function ActivityCard({ workspaceId, agents }: { workspaceId: string; agents: Ag
                 <Monogram name={who} shape="round" />
                 <div className="flex min-w-0 flex-col gap-1">
                   <p dir="auto" className="text-body text-primary">
-                    <span className="font-medium">{who}</span> {describeActivity(entry, names)}
+                    <span className="font-medium">{who}</span> {describeActivity(entry, names, t)}
                   </p>
                   <span dir="auto" className="text-small text-tertiary">
-                    {ago(entry.at)}
+                    {ago(entry.at, locale)}
                   </span>
                 </div>
               </li>
@@ -364,22 +398,26 @@ function ActivityCard({ workspaceId, agents }: { workspaceId: string; agents: Ag
 
 /** Plan usage from the quota endpoint (ADR-085): what is used against what the plan allows. */
 function PlanCards({ workspaceId }: { workspaceId: string }) {
+  const { t, locale } = useLocale();
   const quota = useQuota(workspaceId);
   const plans = usePublicPlans();
-  const plan = planSummary(quota.data, plans.data);
+  const plan = planSummary(quota.data, plans.data, t);
   const missing = quota.error instanceof ApiError && [403, 404].includes(quota.error.problem.status);
   if (missing) return null;
   const limits = quota.data?.limits;
   const used = quota.data?.used;
+  const stat = (n: number) => formatStat(n, locale);
+  const describe = (u: string, l: string | null) =>
+    l === null ? t("agentsHome.usage.noLimit", { used: u }) : t("agentsHome.usage.of", { used: u, limit: l });
   return (
     <div className="flex min-w-0 flex-col gap-7">
       <FeatureCard
         loading={quota.isPending}
         title={plan?.title ?? ""}
-        detail={plan?.detail ?? (quota.isError ? "The plan could not be loaded. Reload the page to try again." : "")}
+        detail={plan?.detail ?? (quota.isError ? t("agentsHome.plan.failed") : "")}
         chips={plan?.chips ?? []}
       />
-      <Card title="Plan usage" icon={<Gauge />} busy={quota.isPending}>
+      <Card title={t("agentsHome.usage.title")} icon={<Gauge />} busy={quota.isPending}>
         {quota.isPending ? (
           <div className="flex flex-col gap-6" aria-hidden="true">
             {[0, 1, 2].map((i) => (
@@ -387,17 +425,36 @@ function PlanCards({ workspaceId }: { workspaceId: string }) {
             ))}
           </div>
         ) : !used ? (
-          <p className="text-body text-tertiary">Usage could not be loaded. Reload the page to try again.</p>
+          <p className="text-body text-tertiary">{t("agentsHome.usage.failed")}</p>
         ) : (
           <>
-            <ProgressRow label="AI turns this month" used={used.turnsPerMonth} limit={limits?.turnsPerMonth ?? null} />
-            <ProgressRow label="Agents" used={used.agents} limit={limits ? limits.agents : null} />
-            <ProgressRow label="Members" used={used.members} limit={limits?.members ?? null} />
             <ProgressRow
-              label="Storage"
+              label={t("agentsHome.usage.turns")}
+              used={used.turnsPerMonth}
+              limit={limits?.turnsPerMonth ?? null}
+              format={stat}
+              describe={describe}
+            />
+            <ProgressRow
+              label={t("agentsHome.usage.agents")}
+              used={used.agents}
+              limit={limits ? limits.agents : null}
+              format={stat}
+              describe={describe}
+            />
+            <ProgressRow
+              label={t("agentsHome.usage.members")}
+              used={used.members}
+              limit={limits?.members ?? null}
+              format={stat}
+              describe={describe}
+            />
+            <ProgressRow
+              label={t("agentsHome.usage.storage")}
               used={used.storageBytes}
               limit={limits?.storageBytes ?? null}
-              format={(n) => formatBytes(n)}
+              format={(n) => formatBytes(n, locale)}
+              describe={describe}
             />
           </>
         )}
@@ -416,6 +473,7 @@ function AgentRowActions({
   canManage: boolean;
 }) {
   const navigate = useNavigate();
+  const t = useT();
   const [archiving, setArchiving] = useState(false);
   const params = { workspaceId, botId: agent.botId };
   return (
@@ -424,13 +482,13 @@ function AgentRowActions({
         to="/w/$workspaceId/b/$botId/test"
         params={params}
         className={iconButton}
-        aria-label={`Test ${agent.name}`}
-        title="Test"
+        aria-label={t("agentsHome.testAgent", { name: agent.name })}
+        title={t("agentsHome.test")}
       >
         <Play className="size-icon" />
       </Link>
       <Menu
-        label={`More for ${agent.name}`}
+        label={t("agentsHome.moreFor", { name: agent.name })}
         align="end"
         triggerClassName={iconButton}
         trigger={<DotsThree className="size-icon-lg" weight="bold" />}
@@ -444,7 +502,7 @@ function AgentRowActions({
                 void navigate({ to: "/w/$workspaceId/b/$botId", params });
               }}
             >
-              Edit
+              {t("agentsHome.edit")}
             </MenuItem>
             <MenuItem
               icon={<Pulse />}
@@ -453,7 +511,7 @@ function AgentRowActions({
                 void navigate({ to: "/w/$workspaceId/b/$botId/runs", params });
               }}
             >
-              Conversations
+              {t("agentsHome.menu.conversations")}
             </MenuItem>
             {canManage ? (
               <>
@@ -466,7 +524,7 @@ function AgentRowActions({
                     setArchiving(true);
                   }}
                 >
-                  Archive agent
+                  {t("agentsHome.menu.archive")}
                 </MenuItem>
               </>
             ) : null}
@@ -496,20 +554,23 @@ function AgentsTable({
   activity: AgentActivity | undefined;
   canManage: boolean;
 }) {
+  const { t, locale, formatNumber } = useLocale();
   return (
-    <Table label="Agents">
+    <Table label={t("agentsHome.table.label")}>
       <THead>
         <tr>
-          <Th>Agent</Th>
-          <Th>Status</Th>
+          <Th>{t("agentsHome.table.agent")}</Th>
+          <Th>{t("agentsHome.table.status")}</Th>
           <Th className="text-end">
-            Messages<span className="sr-only">, last 7 days</span>
+            {t("agentsHome.table.messages")}
+            <span className="sr-only">{t("agentsHome.table.lastWeek")}</span>
           </Th>
           <Th className="text-end">
-            Errors<span className="sr-only">, last 7 days</span>
+            {t("agentsHome.table.errors")}
+            <span className="sr-only">{t("agentsHome.table.lastWeek")}</span>
           </Th>
           <Th>
-            <span className="sr-only">Actions</span>
+            <span className="sr-only">{t("agentsHome.table.actions")}</span>
           </Th>
         </tr>
       </THead>
@@ -530,14 +591,20 @@ function AgentsTable({
                       {a.name}
                     </span>
                     <span dir="auto" className="truncate text-small text-tertiary">
-                      Edited {ago(a.updatedAt)}
+                      {t("agentsHome.edited", { when: ago(a.updatedAt, locale) })}
                     </span>
                   </span>
                 </Link>
               </Td>
-              <Td>{a.publishedVersionId ? <Badge tone="success">Live</Badge> : <Badge>Draft</Badge>}</Td>
-              <Td className="text-end tabular-nums">{weekStat(data?.messages).total.toLocaleString("en")}</Td>
-              <Td className="text-end tabular-nums">{weekStat(data?.errors).total.toLocaleString("en")}</Td>
+              <Td>
+                {a.publishedVersionId ? (
+                  <Badge tone="success">{t("agentsHome.status.live")}</Badge>
+                ) : (
+                  <Badge>{t("agentsHome.status.draft")}</Badge>
+                )}
+              </Td>
+              <Td className="text-end tabular-nums">{formatNumber(weekStat(data?.messages).total)}</Td>
+              <Td className="text-end tabular-nums">{formatNumber(weekStat(data?.errors).total)}</Td>
               <Td>
                 <AgentRowActions agent={a} workspaceId={workspaceId} canManage={canManage} />
               </Td>
@@ -562,10 +629,16 @@ function TableSkeleton() {
   );
 }
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const SHELVES = ["overview", "agents", "archived"] as const;
 
+const GREETING = {
+  morning: ["agentsHome.greeting.morning", "agentsHome.greeting.morningNamed"],
+  afternoon: ["agentsHome.greeting.afternoon", "agentsHome.greeting.afternoonNamed"],
+  evening: ["agentsHome.greeting.evening", "agentsHome.greeting.eveningNamed"],
+} as const satisfies Record<ReturnType<typeof dayPart>, readonly [MessageKey, MessageKey]>;
+
 export function AgentsHome({ workspaceId }: { workspaceId: string }) {
+  const { t, locale, formatNumber } = useLocale();
   const workspace = useWorkspace(workspaceId);
   const session = useSession();
   const agents = useAgents(workspaceId);
@@ -595,14 +668,19 @@ export function AgentsHome({ workspaceId }: { workspaceId: string }) {
   }, [agents.data, query, sort]);
   const messages = weekStat(workspaceTotals(activity.data, "messages"));
   const errors = weekStat(workspaceTotals(activity.data, "errors"));
-  const days = workspaceDays(activity.data);
+  const days = workspaceDays(activity.data, locale);
   const now = new Date();
   const name = firstName(session.data?.user.name);
-  const greeting = `Good ${dayPart(now.getHours())}${name ? `, ${name}` : ""}`;
+  const [plainGreeting, namedGreeting] = GREETING[dayPart(now.getHours())];
+  const greeting = name ? t(namedGreeting, { name }) : t(plainGreeting);
   const statsLoading = loading || activity.isPending;
   const newAgent = (
     <Link to="/w/$workspaceId/new-agent" params={{ workspaceId }} className={ADD_CARD}>
-      <AddCardBody icon={<Plus weight="bold" />} title="New agent" detail="Describe it, add your files, test it" />
+      <AddCardBody
+        icon={<Plus weight="bold" />}
+        title={t("agentsHome.newAgent")}
+        detail={t("agentsHome.newAgent.detail")}
+      />
     </Link>
   );
 
@@ -612,10 +690,10 @@ export function AgentsHome({ workspaceId }: { workspaceId: string }) {
         type="button"
         onClick={() => setSort(sort === "updated" ? "name" : "updated")}
         className="wk-tool-button"
-        title={sort === "updated" ? "Sorted by last edited" : "Sorted by name"}
+        title={t(sort === "updated" ? "agentsHome.sort.byEdited" : "agentsHome.sort.byName")}
       >
         <ArrowsDownUp className="size-icon" />
-        <span>{sort === "updated" ? "Last edited" : "Name"}</span>
+        <span>{t(sort === "updated" ? "agentsHome.sort.edited" : "agentsHome.sort.name")}</span>
       </button>
     </>
   );
@@ -627,41 +705,54 @@ export function AgentsHome({ workspaceId }: { workspaceId: string }) {
       active="Agents"
       dock={
         <FloatingSwitcher
-          label="Show"
-          title="View"
+          label={t("agentsHome.shelf.label")}
+          title={t("agentsHome.shelf.title")}
           value={shelf}
           onChange={setShelf}
           options={[
-            { value: "overview", label: "Overview" },
-            { value: "agents", label: "Agents" },
-            { value: "archived", label: archivedCount > 0 ? `Archived (${archivedCount})` : "Archived" },
+            { value: "overview", label: t("agentsHome.shelf.overview") },
+            { value: "agents", label: t("agentsHome.shelf.agents") },
+            {
+              value: "archived",
+              label:
+                archivedCount > 0
+                  ? t("agentsHome.shelf.archivedCount", { count: formatNumber(archivedCount) })
+                  : t("agentsHome.shelf.archived"),
+            },
           ]}
         />
       }
     >
       <DashboardPage>
         <DashboardHeader
+          crumbsLabel={t("build.breadcrumb.label")}
           title={greeting}
           description={
             loading ? (
               " "
             ) : (
               <>
-                <bdi dir="auto">{workspace.data?.name}</bdi> · {plural(all.length, "agent", "agents")} · {live} live
+                <bdi dir="auto">{workspace.data?.name}</bdi> · {t("agentsHome.summary.agents", { count: all.length })} ·{" "}
+                {t("agentsHome.summary.live", { count: live })}
               </>
             )
           }
           actions={
             <>
               {shelf !== "archived" ? (
-                <HeaderSearch label="Search agents" value={query} onChange={setQuery} icon={<MagnifyingGlass />} />
+                <HeaderSearch
+                  label={t("agentsHome.search")}
+                  value={query}
+                  onChange={setQuery}
+                  icon={<MagnifyingGlass />}
+                />
               ) : null}
               {canCreate || canInvite ? (
-                <SegmentedActions label="Workspace actions">
+                <SegmentedActions label={t("agentsHome.workspaceActions")}>
                   {canInvite ? (
                     <Link to="/w/$workspaceId/settings/members" params={{ workspaceId }} className={SEGMENT_ITEM}>
                       <UserPlus />
-                      Invite
+                      {t("agentsHome.invite")}
                     </Link>
                   ) : null}
                   {canCreate ? (
@@ -672,12 +763,12 @@ export function AgentsHome({ workspaceId }: { workspaceId: string }) {
                       data-primary=""
                     >
                       <Plus weight="bold" />
-                      New agent
+                      {t("agentsHome.newAgent")}
                     </Link>
                   ) : null}
                 </SegmentedActions>
               ) : null}
-              <DateChip date={now} />
+              <DateChip date={now} locale={locale} />
             </>
           }
         />
@@ -689,15 +780,15 @@ export function AgentsHome({ workspaceId }: { workspaceId: string }) {
         ) : shelf === "archived" ? (
           <ArchivedAgents workspaceId={workspaceId} canManage={canManage} />
         ) : shelf === "agents" ? (
-          <section aria-label="Agents" className="flex flex-col gap-6">
+          <section aria-label={t("agentsHome.shelf.agents")} className="flex flex-col gap-6">
             <div className="flex items-center justify-end gap-4">
               {searchAndSort}
-              <fieldset className="wk-segmented" aria-label="View">
+              <fieldset className="wk-segmented" aria-label={t("agentsHome.view")}>
                 <button
                   type="button"
                   aria-pressed={view === "grid"}
-                  aria-label="Cards"
-                  title="Cards"
+                  aria-label={t("agentsHome.view.cards")}
+                  title={t("agentsHome.view.cards")}
                   onClick={() => setView("grid")}
                 >
                   <SquaresFour className="size-icon-lg" weight={view === "grid" ? "fill" : "regular"} />
@@ -705,8 +796,8 @@ export function AgentsHome({ workspaceId }: { workspaceId: string }) {
                 <button
                   type="button"
                   aria-pressed={view === "list"}
-                  aria-label="List"
-                  title="List"
+                  aria-label={t("agentsHome.view.list")}
+                  title={t("agentsHome.view.list")}
                   onClick={() => setView("list")}
                 >
                   <ListBullets className="size-icon-lg" weight={view === "list" ? "bold" : "regular"} />
@@ -714,7 +805,9 @@ export function AgentsHome({ workspaceId }: { workspaceId: string }) {
               </fieldset>
             </div>
             {!loading && list.length === 0 && all.length > 0 ? (
-              <p className="py-9 text-center text-body text-tertiary">No agent matches “{query}”.</p>
+              <p dir="auto" className="py-9 text-center text-body text-tertiary">
+                {t("agentsHome.noMatch", { query })}
+              </p>
             ) : view === "grid" ? (
               <div className="wk-agent-grid">
                 {loading
@@ -732,7 +825,7 @@ export function AgentsHome({ workspaceId }: { workspaceId: string }) {
                 {canCreate && !loading ? newAgent : null}
               </div>
             ) : (
-              <Card flush label="Agents">
+              <Card flush label={t("agentsHome.table.label")}>
                 {loading ? (
                   <TableSkeleton />
                 ) : (
@@ -748,17 +841,25 @@ export function AgentsHome({ workspaceId }: { workspaceId: string }) {
                 icon={<ChatsCircle weight="duotone" />}
                 tone="ink"
                 value={messages.total}
-                caption="Messages this week"
-                trend={{ label: changeLabel(messages), good: messages.change === null ? null : messages.change >= 0 }}
+                locale={locale}
+                caption={t("agentsHome.stat.messages")}
+                trend={{
+                  label: changeLabel(messages, t, locale),
+                  good: messages.change === null ? null : messages.change >= 0,
+                }}
                 loading={statsLoading}
               />
               <StatCard
                 icon={<WarningCircle weight="duotone" />}
                 tone="neutral"
                 value={errors.total}
-                caption="Errors this week"
+                locale={locale}
+                caption={t("agentsHome.stat.errors")}
                 trend={{
-                  label: errors.total === 0 && errors.change === null ? "No errors this week" : changeLabel(errors),
+                  label:
+                    errors.total === 0 && errors.change === null
+                      ? t("agentsHome.stat.noErrors")
+                      : changeLabel(errors, t, locale),
                   good: errors.change === null ? null : errors.change <= 0,
                 }}
                 loading={statsLoading}
@@ -767,30 +868,29 @@ export function AgentsHome({ workspaceId }: { workspaceId: string }) {
                 icon={<Robot weight="duotone" />}
                 tone="highlight"
                 value={live}
-                caption={live === 1 ? "Live agent" : "Live agents"}
-                trend={{ label: `${plural(all.length - live, "draft", "drafts")}`, good: null }}
+                locale={locale}
+                caption={t("agentsHome.stat.live", { count: live })}
+                trend={{ label: t("agentsHome.stat.drafts", { count: all.length - live }), good: null }}
                 loading={loading}
               />
               {canCreate ? newAgent : null}
             </WidgetGrid>
 
             <WidgetGrid variant="split">
-              <Card title="Messages" icon={<ChatsCircle />} busy={activity.isPending}>
+              <Card title={t("agentsHome.chart.title")} icon={<ChatsCircle />} busy={activity.isPending}>
                 {activity.isPending ? (
                   <Skeleton className="h-chart w-full" />
                 ) : activity.isError ? (
-                  <p className="text-body text-tertiary">Messages could not be loaded. Reload the page to try again.</p>
+                  <p className="text-body text-tertiary">{t("agentsHome.chart.failed")}</p>
                 ) : days.every((d) => d.value === 0) ? (
-                  <EmptyState
-                    title="No messages this week"
-                    detail="The chart fills in once people talk to a live agent. Test chats are not counted."
-                  />
+                  <EmptyState title={t("agentsHome.chart.empty.title")} detail={t("agentsHome.chart.empty.detail")} />
                 ) : (
                   <LineChart
-                    label="Messages per day, last 7 days"
-                    valueName="Messages"
-                    statusName="Errors"
+                    label={t("agentsHome.chart.label")}
+                    valueName={t("agentsHome.chart.value")}
+                    statusName={t("agentsHome.chart.status")}
                     days={days}
+                    locale={locale}
                   />
                 )}
               </Card>
@@ -802,7 +902,8 @@ export function AgentsHome({ workspaceId }: { workspaceId: string }) {
                 flush
                 title={
                   <>
-                    Agents <span className="font-normal text-tertiary">· last 7 days</span>
+                    {t("agentsHome.agents.title")}{" "}
+                    <span className="font-normal text-tertiary">{t("agentsHome.agents.lastWeek")}</span>
                   </>
                 }
                 icon={<Robot />}
@@ -812,15 +913,13 @@ export function AgentsHome({ workspaceId }: { workspaceId: string }) {
                   <TableSkeleton />
                 ) : all.length === 0 ? (
                   <EmptyState
-                    title="No agents yet"
-                    detail={
-                      canCreate
-                        ? "Use New agent: describe what it should do, drop in your files, and it is ready to test."
-                        : "Agents built in this workspace appear here."
-                    }
+                    title={t("agentsHome.agents.empty.title")}
+                    detail={t(canCreate ? "agentsHome.agents.empty.canCreate" : "agentsHome.agents.empty.cannotCreate")}
                   />
                 ) : list.length === 0 ? (
-                  <p className="px-8 py-9 text-center text-body text-tertiary">No agent matches “{query}”.</p>
+                  <p dir="auto" className="px-8 py-9 text-center text-body text-tertiary">
+                    {t("agentsHome.noMatch", { query })}
+                  </p>
                 ) : (
                   <AgentsTable list={list} workspaceId={workspaceId} activity={activity.data} canManage={canManage} />
                 )}

@@ -1,6 +1,7 @@
 import { ArrowCounterClockwise, Trash } from "@phosphor-icons/react";
 import { Button, Dialog, EmptyState, Field, Input, Skeleton } from "@wakeel/ui";
 import { useState } from "react";
+import { useLocale, useT } from "../i18n";
 import { ProblemBanner } from "../shell/ProblemBanner";
 import { type ArchivedAgent, useAgentLifecycle, useArchivedAgents } from "./api";
 import { AgentAvatar } from "./appearance";
@@ -26,17 +27,18 @@ export function ArchiveAgentDialog({
   onClose: () => void;
   onArchived?: () => void;
 }) {
+  const t = useT();
   const { archive } = useAgentLifecycle(workspaceId);
   return (
     <Dialog
       open
-      title="Archive agent"
+      title={t("agentsHome.archive.title")}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t("agentsHome.archive.cancel")}</Button>
           <Button
             variant="danger"
             disabled={archive.isPending}
@@ -49,7 +51,7 @@ export function ArchiveAgentDialog({
               })
             }
           >
-            Archive agent
+            {t("agentsHome.archive.confirm")}
           </Button>
         </>
       }
@@ -58,12 +60,12 @@ export function ArchiveAgentDialog({
         <span dir="auto" className="font-semibold">
           {agent.name}
         </span>{" "}
-        moves to Archived.
+        {t("agentsHome.archive.moves")}
       </p>
       <ul className="flex list-disc flex-col gap-2 ps-7 text-body text-secondary">
-        {live ? <li>It stops replying on every connected channel right away.</li> : null}
-        <li>Its conversations, knowledge and tables are kept.</li>
-        <li>You can restore it from Archived for 30 days. After that it is deleted for good.</li>
+        {live ? <li>{t("agentsHome.archive.stops")}</li> : null}
+        <li>{t("agentsHome.archive.kept")}</li>
+        <li>{t("agentsHome.archive.restore")}</li>
       </ul>
       {archive.isError ? <ProblemBanner error={archive.error} /> : null}
     </Dialog>
@@ -79,39 +81,38 @@ function DeleteAgentDialog({
   agent: ArchivedAgent;
   onClose: () => void;
 }) {
+  const t = useT();
   const { remove } = useAgentLifecycle(workspaceId);
   const [typed, setTyped] = useState("");
   const ok = confirmsName(typed, agent.name);
   return (
     <Dialog
       open
-      title="Delete agent permanently"
+      title={t("agentsHome.delete.title")}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t("agentsHome.archive.cancel")}</Button>
           <Button
             variant="danger"
             disabled={!ok || remove.isPending}
             onClick={() => remove.mutate(agent.botId, { onSuccess: onClose })}
           >
-            Delete permanently
+            {t("agentsHome.delete.confirm")}
           </Button>
         </>
       }
     >
-      <p className="text-body text-secondary">
-        This deletes the agent with its conversations, runs, knowledge, tables and versions. It cannot be undone.
-      </p>
+      <p className="text-body text-secondary">{t("agentsHome.delete.body")}</p>
       <p className="text-body text-primary">
-        To confirm, type{" "}
+        {t("agentsHome.delete.typePrompt")}{" "}
         <bdi dir="auto" className="font-semibold">
           {agent.name}
         </bdi>
       </p>
-      <Field label="Type the agent's name to confirm">
+      <Field label={t("agentsHome.delete.field")}>
         {(props) => (
           <Input
             {...props}
@@ -132,6 +133,7 @@ function DeleteAgentDialog({
 
 /** The Archived view on the Agents page: restore, or delete for good. */
 export function ArchivedAgents({ workspaceId, canManage }: { workspaceId: string; canManage: boolean }) {
+  const { t, locale } = useLocale();
   const archived = useArchivedAgents(workspaceId);
   const { restore } = useAgentLifecycle(workspaceId);
   const [deleting, setDeleting] = useState<ArchivedAgent>();
@@ -156,16 +158,13 @@ export function ArchivedAgents({ workspaceId, canManage }: { workspaceId: string
   if (list.length === 0) {
     return (
       <div className="wk-dashboard-table">
-        <EmptyState
-          title="No archived agents"
-          detail="An archived agent stays here for 30 days, so it can be restored, then it is deleted."
-        />
+        <EmptyState title={t("agentsHome.archived.empty.title")} detail={t("agentsHome.archived.empty.detail")} />
       </div>
     );
   }
   return (
     <>
-      <ul className="wk-dashboard-table flex flex-col" aria-label="Archived agents">
+      <ul className="wk-dashboard-table flex flex-col" aria-label={t("agentsHome.archived.list")}>
         {list.map((a) => (
           <li key={a.botId} className="flex items-center gap-5 border-b border-hairline px-7 py-6 last:border-b-0">
             <AgentAvatar appearance={a.appearance} botId={a.botId} />
@@ -174,7 +173,7 @@ export function ArchivedAgents({ workspaceId, canManage }: { workspaceId: string
                 {a.name}
               </span>
               <span className="text-small text-tertiary">
-                Archived {ago(a.archivedAt)} · {purgeLabel(a.purgeAt)}
+                {t("agentsHome.archived.when", { when: ago(a.archivedAt, locale), purge: purgeLabel(a.purgeAt, t) })}
               </span>
             </div>
             {canManage ? (
@@ -185,16 +184,16 @@ export function ArchivedAgents({ workspaceId, canManage }: { workspaceId: string
                   disabled={restore.isPending && restore.variables === a.botId}
                   onClick={() => restore.mutate(a.botId)}
                 >
-                  Restore
+                  {t("agentsHome.archived.restore")}
                 </Button>
                 <Button
                   size="compact"
                   variant="danger"
                   icon={<Trash className="size-icon" />}
-                  aria-label={`Delete ${a.name} permanently`}
+                  aria-label={t("agentsHome.archived.deleteAgent", { name: a.name })}
                   onClick={() => setDeleting(a)}
                 >
-                  Delete
+                  {t("agentsHome.archived.delete")}
                 </Button>
               </div>
             ) : null}

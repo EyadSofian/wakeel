@@ -13,12 +13,12 @@ import { Outlet, useNavigate } from "@tanstack/react-router";
 import { Banner, Button, Dialog, Field, Input, Skeleton, Textarea, WakeelkIcon } from "@wakeel/ui";
 import { type FormEvent, useEffect, useState } from "react";
 import { useWorkspace } from "../api/queries";
+import { type LocaleContextValue, localiseProblem, useLocale, useT } from "../i18n";
 import { AppShell } from "../shell/AppShell";
 import { Menu, MenuItem } from "../shell/Menu";
 import { ProblemBanner } from "../shell/ProblemBanner";
 import { ArchiveAgentDialog } from "./ArchiveAgent";
 import { agentKeys, loadAgentDraft, saveAgentDraft, usePublishAgent } from "./api";
-import { savedAgo } from "./build-model";
 import { type AgentStore, AgentStoreContext, createAgentStore, type SaveState, useAgent } from "./store";
 
 /**
@@ -26,6 +26,7 @@ import { type AgentStore, AgentStoreContext, createAgentStore, type SaveState, u
  * autosave keeps running while the builder moves between them. Leaving the page saves first.
  */
 export function AgentLayout({ workspaceId, botId }: { workspaceId: string; botId: string }) {
+  const t = useT();
   const [state, setState] = useState<{ store: AgentStore } | { error: unknown } | "loading">("loading");
 
   useEffect(() => {
@@ -59,8 +60,8 @@ export function AgentLayout({ workspaceId, botId }: { workspaceId: string; botId
 
   if (state === "loading") {
     return (
-      <AppShell title="Agent" workspaceId={workspaceId} botId={botId} active="Build">
-        <div className="flex flex-col gap-6 p-9" role="status" aria-busy="true" aria-label="Loading the agent">
+      <AppShell title={t("build.agent.title")} workspaceId={workspaceId} botId={botId} active="Build">
+        <div className="flex flex-col gap-6 p-9" role="status" aria-busy="true" aria-label={t("build.agent.loading")}>
           <Skeleton className="h-6 w-12" />
           <Skeleton className="h-4 w-full" />
           <Skeleton className="h-4 w-full" />
@@ -70,7 +71,7 @@ export function AgentLayout({ workspaceId, botId }: { workspaceId: string; botId
   }
   if ("error" in state) {
     return (
-      <AppShell title="Agent" workspaceId={workspaceId} botId={botId} active="Build">
+      <AppShell title={t("build.agent.title")} workspaceId={workspaceId} botId={botId} active="Build">
         <div className="p-9">
           <ProblemBanner error={state.error} />
         </div>
@@ -84,15 +85,27 @@ export function AgentLayout({ workspaceId, botId }: { workspaceId: string; botId
   );
 }
 
+/** The top bar's save line, from when the last save finished (ADR-089). */
+function savedLine(savedAt: number | undefined, now: number, t: LocaleContextValue["t"]): string {
+  if (savedAt === undefined) return t("build.save.saved");
+  const minutes = Math.floor(Math.max(0, now - savedAt) / 60_000);
+  if (minutes < 1) return t("build.save.justNow");
+  if (minutes < 60) return t("build.save.minutesAgo", { count: minutes });
+  return t("build.save.hoursAgo", { count: Math.floor(minutes / 60) });
+}
+
 function saveLabel(
   save: SaveState,
   savedAt: number | undefined,
   now: number,
+  t: LocaleContextValue["t"],
+  locale: string,
 ): { text: string; tone: "quiet" | "warning" | "error" } {
-  if (save === "saved") return { text: savedAgo(savedAt, now), tone: "quiet" };
-  if (save === "pending" || save === "saving") return { text: "Saving…", tone: "quiet" };
-  if (save === "invalid") return { text: "Not saved: fix the highlighted fields", tone: "warning" };
-  return { text: `Not saved: ${save.error}`, tone: "error" };
+  if (save === "saved") return { text: savedLine(savedAt, now, t), tone: "quiet" };
+  if (save === "pending" || save === "saving") return { text: t("build.save.saving"), tone: "quiet" };
+  if (save === "invalid") return { text: t("build.save.invalid"), tone: "warning" };
+  const error = save.error === null ? t("build.save.couldNotSave") : localiseProblem(save.error, locale).title;
+  return { text: t("build.save.failed", { error }), tone: "error" };
 }
 
 /** Re-renders every 30 s, so "Saved n min ago" stays true. */
@@ -119,6 +132,7 @@ export function AgentActions({
   /** Opens Build's test dock; without it Test goes to the full-screen test page. */
   onTest?: () => void;
 }) {
+  const { t, locale } = useLocale();
   const save = useAgent((s) => s.save);
   const savedAt = useAgent((s) => s.savedAt);
   const navigate = useNavigate();
@@ -128,7 +142,7 @@ export function AgentActions({
   const name = useAgent((s) => s.spec.name);
   const live = useAgent((s) => s.publishedVersionId !== null);
   const canManage = useWorkspace(workspaceId).data?.permissions.includes("bot.delete") ?? false;
-  const label = saveLabel(save, savedAt, now);
+  const label = saveLabel(save, savedAt, now, t, locale);
   const go = (
     to: "/w/$workspaceId/b/$botId/test" | "/w/$workspaceId/b/$botId/runs" | "/w/$workspaceId/b/$botId/connections",
   ) => void navigate({ to, params: { workspaceId, botId } });
@@ -148,7 +162,7 @@ export function AgentActions({
         icon={<Play className="size-icon" weight="fill" />}
         onClick={() => (onTest ? onTest() : go("/w/$workspaceId/b/$botId/test"))}
       >
-        Test
+        {t("build.actions.test")}
       </Button>
       <Button
         variant="primary"
@@ -156,10 +170,10 @@ export function AgentActions({
         onClick={() => setPublishing(true)}
         disabled={save === "invalid"}
       >
-        Publish
+        {t("build.actions.publish")}
       </Button>
       <Menu
-        label="More actions"
+        label={t("build.actions.more")}
         align="end"
         triggerClassName="flex size-control items-center justify-center rounded-md text-secondary transition-colors hover:bg-subtle hover:text-primary"
         trigger={<DotsThreeVertical className="size-icon-lg" weight="bold" aria-hidden="true" />}
@@ -173,7 +187,7 @@ export function AgentActions({
                 go("/w/$workspaceId/b/$botId/test");
               }}
             >
-              Full-screen test
+              {t("build.actions.fullScreenTest")}
             </MenuItem>
             <MenuItem
               icon={<ChatsCircle />}
@@ -182,7 +196,7 @@ export function AgentActions({
                 go("/w/$workspaceId/b/$botId/runs");
               }}
             >
-              Conversations
+              {t("build.actions.conversations")}
             </MenuItem>
             <MenuItem
               icon={<PlugsConnected />}
@@ -191,7 +205,7 @@ export function AgentActions({
                 go("/w/$workspaceId/b/$botId/connections");
               }}
             >
-              Integrations
+              {t("build.actions.integrations")}
             </MenuItem>
             {canManage ? (
               <>
@@ -204,7 +218,7 @@ export function AgentActions({
                     setArchiving(true);
                   }}
                 >
-                  Archive agent
+                  {t("build.actions.archive")}
                 </MenuItem>
               </>
             ) : null}
@@ -236,6 +250,7 @@ function PublishDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const t = useT();
   const publish = usePublishAgent(workspaceId, botId);
   const navigate = useNavigate();
   const flush = useAgent((s) => s.flush);
@@ -249,7 +264,7 @@ function PublishDialog({
     e.preventDefault();
     await flush();
     const version = await publish.mutateAsync({
-      label: label.trim() || "New version",
+      label: label.trim() || t("build.publish.labelPlaceholder"),
       ...(notes.trim() ? { notes: notes.trim() } : {}),
     });
     setPublished(version.id);
@@ -270,12 +285,8 @@ function PublishDialog({
     <Dialog
       open={open}
       onOpenChange={close}
-      title={done ? `Version ${done} is live` : "Publish the agent"}
-      description={
-        done
-          ? "Live conversations move to it with their next message. Connect a channel in Connections to put it in front of customers."
-          : "Publishing makes this draft the version live conversations use. You can keep editing the draft afterwards."
-      }
+      title={done ? t("build.publish.doneTitle", { n: done }) : t("build.publish.title")}
+      description={done ? t("build.publish.doneBody") : t("build.publish.body")}
       footer={
         done ? (
           <>
@@ -285,15 +296,15 @@ function PublishDialog({
                 void navigate({ to: "/w/$workspaceId/b/$botId/versions", params: { workspaceId, botId } });
               }}
             >
-              View history
+              {t("build.publish.viewHistory")}
             </Button>
             <Button variant="primary" onClick={() => close(false)}>
-              Done
+              {t("build.publish.done")}
             </Button>
           </>
         ) : (
           <>
-            <Button onClick={() => close(false)}>Cancel</Button>
+            <Button onClick={() => close(false)}>{t("build.publish.cancel")}</Button>
             <Button
               variant="primary"
               type="submit"
@@ -301,7 +312,7 @@ function PublishDialog({
               disabled={publish.isPending}
               icon={<WakeelkIcon name="arrow" className="size-icon" />}
             >
-              {publish.isPending ? "Publishing…" : "Publish"}
+              {publish.isPending ? t("build.publish.publishing") : t("build.actions.publish")}
             </Button>
           </>
         )
@@ -314,19 +325,19 @@ function PublishDialog({
           className="flex flex-col gap-6"
         >
           {publish.error ? <ProblemBanner error={publish.error} /> : null}
-          <Field label="Label" help="A few words people will recognise, for example “Ramadan offers”.">
+          <Field label={t("build.publish.label")} help={t("build.publish.labelHelp")}>
             {(c) => (
               <Input
                 {...c}
                 value={label}
                 onChange={(e) => setLabel(e.target.value)}
                 maxLength={80}
-                placeholder="New version"
+                placeholder={t("build.publish.labelPlaceholder")}
                 dir="auto"
               />
             )}
           </Field>
-          <Field label="Notes" help="What changed, for whoever reads the version list later.">
+          <Field label={t("build.publish.notes")} help={t("build.publish.notesHelp")}>
             {(c) => (
               <Textarea
                 {...c}
@@ -346,16 +357,17 @@ function PublishDialog({
 
 /** Shown on every agent screen after a save found a newer draft. */
 export function ConflictBanner() {
+  const t = useT();
   const conflict = useAgent((s) => s.conflict);
   const dismiss = useAgent((s) => s.dismissConflict);
   if (!conflict) return null;
   return (
     <div className="px-6 pt-6">
-      <Banner tone="warning" title="This agent was changed somewhere else">
+      <Banner tone="warning" title={t("build.conflict.title")}>
         <span className="flex items-center justify-between gap-6">
-          The newest draft is loaded; your last edit was not saved. Make it again if you still need it.
+          {t("build.conflict.body")}
           <Button size="compact" onClick={dismiss}>
-            Dismiss
+            {t("build.conflict.dismiss")}
           </Button>
         </span>
       </Banner>

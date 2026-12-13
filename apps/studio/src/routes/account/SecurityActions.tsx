@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Banner, Button, Field, Input } from "@wakeel/ui";
 import { type FormEvent, useState } from "react";
 import { ApiError, api } from "../../api/client";
-import { useT } from "../../i18n";
+import { useProblemText, useT } from "../../i18n";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 
 /**
@@ -15,6 +15,7 @@ const codeOf = (e: unknown) => (e instanceof ApiError ? e.problem.code : undefin
 
 export function TurnOffTwoStep({ onSignInAgain, onDone }: { onSignInAgain: () => void; onDone: () => void }) {
   const t = useT();
+  const say = useProblemText();
   const qc = useQueryClient();
   const [password, setPassword] = useState("");
   const [needsPassword, setNeedsPassword] = useState(false);
@@ -43,9 +44,9 @@ export function TurnOffTwoStep({ onSignInAgain, onDone }: { onSignInAgain: () =>
       <h2 className="text-body font-semibold text-primary">{t("securityExtras.offTitle")}</h2>
       <p className="text-small text-secondary">{t("securityExtras.offBody")}</p>
       {stale && off.error instanceof ApiError ? (
-        <Banner tone="warning" title={off.error.problem.title}>
+        <Banner tone="warning" title={say(off.error.problem).title}>
           <div className="flex flex-col gap-4">
-            <span>{off.error.problem.fix}</span>
+            <span>{say(off.error.problem).fix}</span>
             <Button type="button" onClick={onSignInAgain}>
               {t("security.signInAgain")}
             </Button>
