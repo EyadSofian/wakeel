@@ -3,4 +3,5 @@ export * from "./Chart";
 export * from "./Frame";
 export * from "./Header";
 export * from "./model";
+export * from "./Utilities";
 export * from "./Widgets";
