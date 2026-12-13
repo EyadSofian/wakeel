@@ -67,4 +67,4 @@ Why this shape:
 - **Audit log is a Settings tab**, because only owners and admins have `audit.read`. The tab is hidden for everyone else.
 - With an agent open, the rail has 9 rows plus 2 headings: fewer than the ADR-089 reference's 11.
 
-The rail rows are an ADR-089 decision, so this change is written up as **ADR-099 (proposed)**.
+The rail rows are an ADR-089 decision, so this change is written up as **ADR-099** (accepted).
