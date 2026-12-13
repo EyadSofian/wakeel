@@ -82,6 +82,8 @@ export type ScreenState =
   | "secrets"
   | "secrets-rtl"
   | "secrets-empty"
+  // ADR-098: an auth screen with its form column scrolled to the end (the page itself never scrolls).
+  | "form-end"
   // Task 7.6: the Import bot dialog on the workspace home.
   | "import";
 
@@ -160,7 +162,7 @@ SCREENS.push(
   {
     id: "sign-in",
     route: "/sign-in",
-    states: ["default", "focus", "error", "rtl"],
+    states: ["default", "focus", "error", "rtl", "form-end"],
     sizes: AUTH_SIZES,
     mock: true,
     interactions: [],
@@ -173,7 +175,7 @@ SCREENS.push(
   {
     id: "sign-up",
     route: "/sign-up",
-    states: ["default", "focus", "error", "rtl"],
+    states: ["default", "focus", "error", "rtl", "form-end"],
     sizes: AUTH_SIZES,
     mock: true,
     interactions: [],
