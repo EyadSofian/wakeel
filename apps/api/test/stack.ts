@@ -237,7 +237,7 @@ export interface Browser {
   send(method: "POST" | "PATCH" | "PUT" | "DELETE", url: string, body?: unknown): Promise<InjectResponse>;
 }
 
-const cookieHeader = (raw: unknown) =>
+export const cookieHeader = (raw: unknown) =>
   (Array.isArray(raw) ? raw : typeof raw === "string" ? [raw] : []).map((c: string) => c.split(";")[0]).join("; ");
 
 export async function signUp(app: App, email = uniqueEmail(), name = "عضو Test"): Promise<Browser> {
@@ -248,13 +248,19 @@ export async function signUp(app: App, email = uniqueEmail(), name = "عضو Tes
     payload: { name, email, password: PASSWORD },
   });
   expect(res.statusCode, res.body).toBe(201);
-  const cookie = cookieHeader(res.headers["set-cookie"]);
-  const csrf = res.json().csrfToken as string;
-  return {
+  return asBrowser(app, {
     userId: res.json().user.id,
     email,
-    cookie,
-    csrf,
+    cookie: cookieHeader(res.headers["set-cookie"]),
+    csrf: res.json().csrfToken as string,
+  });
+}
+
+/** A browser for a session the suite already holds, such as one rotated by two-factor enrolment. */
+export function asBrowser(app: App, who: Pick<Browser, "userId" | "email" | "cookie" | "csrf">): Browser {
+  const { cookie, csrf } = who;
+  return {
+    ...who,
     get: (url) => app.inject({ method: "GET", url, headers: { cookie } }),
     send: (method, url, body) =>
       app.inject({

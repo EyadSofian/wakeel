@@ -105,6 +105,14 @@ export interface AuthService {
   disableTwoFactor(password: string | undefined, ctx: RequestContext): Promise<AuthResult<void>>;
   /** Answers a sign-in challenge with a TOTP code. */
   verifyTwoFactorCode(code: string, ctx: RequestContext): Promise<AuthResult<void>>;
+  /**
+   * ADR-103 §5: checks a TOTP code for the signed-in session and records, against this session
+   * only, that it was entered at `now`. Five wrong codes per person per fifteen minutes, then
+   * `rate_limited`: better-auth counts wrong codes only during sign-in, not from a live session.
+   */
+  confirmStepUp(code: string, ctx: RequestContext, now: Date): Promise<void>;
+  /** When this session last entered a step-up code, if it did within the last STEP_UP_SECONDS. */
+  steppedUpAt(sessionId: string): Promise<Date | undefined>;
   /** Answers a sign-in challenge with a recovery code, which is then spent. */
   verifyTwoFactorBackupCode(code: string, ctx: RequestContext): Promise<AuthResult<void>>;
   /** Which OAuth providers have credentials. Empty when none are configured. */
@@ -259,6 +267,9 @@ function mapTwoFactorError(e: unknown): AppError {
   return new AppError("two_factor_failed");
 }
 
+/** How long a step-up code is good for, in this session (ADR-103 §5). */
+export const STEP_UP_SECONDS = 5 * 60;
+
 export function createAuthService(options: AuthOptions): AuthService {
   const limiter = createSignInLimiter(options.redis, { maxFailures: options.signInFailuresPerMinute });
   /*
@@ -271,6 +282,14 @@ export function createAuthService(options: AuthOptions): AuthService {
     max: 3,
     windowSeconds: 3600,
   });
+  /* A six-digit code has a million values; five guesses per fifteen minutes keeps that out of reach. */
+  const stepUpFailures = createActionLimiter(options.redis, {
+    prefix: "step-up-failures",
+    max: 5,
+    windowSeconds: 900,
+  });
+  /** Keyed by a hash of the session id, so Redis never holds a value that names a session. */
+  const stepUpKey = (sessionId: string) => `auth:step-up:${createHash("sha256").update(sessionId).digest("hex")}`;
 
   /**
    * Sends, and reports a failure before rethrowing.
@@ -692,6 +711,26 @@ export function createAuthService(options: AuthOptions): AuthService {
       } catch (e) {
         throw mapTwoFactorError(e);
       }
+    },
+
+    async confirmStepUp(code, ctx, now) {
+      const { value: session } = await this.getSession(ctx);
+      if (!session) throw new AppError("unauthenticated");
+      await stepUpFailures.check(session.user.id);
+      try {
+        // For a session that already exists, better-auth checks the code and leaves the session
+        // as it is (verify-two-factor.ts in 1.7.23): no rotation, so no cookie to hand back.
+        await auth.api.verifyTOTP({ body: { code }, headers: forward(ctx) });
+      } catch (e) {
+        await stepUpFailures.record(session.user.id);
+        throw mapTwoFactorError(e);
+      }
+      await options.redis.set(stepUpKey(session.sessionId), String(now.getTime()), "EX", STEP_UP_SECONDS);
+    },
+
+    async steppedUpAt(sessionId) {
+      const at = await options.redis.get(stepUpKey(sessionId));
+      return at === null ? undefined : new Date(Number(at));
     },
 
     async verifyTwoFactorCode(code, ctx) {

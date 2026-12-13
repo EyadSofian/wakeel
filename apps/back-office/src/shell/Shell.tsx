@@ -42,6 +42,7 @@ import { api, isCode } from "../api/client";
 import { useMe } from "../api/session";
 import { ENDONYM, LOCALES, type Locale, type MessageKey, SHORT_NAME, useLocale, useT } from "../i18n";
 import { ErrorState, Loading } from "./States";
+import { StepUpProvider } from "./StepUp";
 
 /**
  * The Back Office shell: the gate, the sidebar, and the signed-in administrator.
@@ -299,9 +300,11 @@ export function Shell({ preload }: { preload?: () => void }) {
       <main className="wk-scroll min-h-0 flex-1 overflow-auto" lang={locale}>
         <FrameUtilitiesProvider value={<Utilities name={me.data.user?.name ?? ""} email={me.data.user?.email ?? ""} />}>
           <DashboardPage>
-            <Suspense fallback={<Loading />}>
-              <Outlet />
-            </Suspense>
+            <StepUpProvider>
+              <Suspense fallback={<Loading />}>
+                <Outlet />
+              </Suspense>
+            </StepUpProvider>
           </DashboardPage>
         </FrameUtilitiesProvider>
       </main>

@@ -12,12 +12,14 @@ import {
   SubscriptionList,
   type SubscriptionListQuery,
 } from "@wakeel/contracts/browser";
+import { useStepUpGate } from "../shell/StepUp";
 import { api } from "./client";
 
 export { type AdminMe, type AdminViewer, useMe } from "./session";
 
 /**
- * Every call the Back Office makes, typed, in one place.
+ * Every call the Back Office makes, typed, in one place. Every mutation goes through the step-up
+ * gate (ADR-103 §5), so a destructive action refused for a missing code asks for one and repeats.
  *
  * The shapes mirror what `/v1/admin/*` returns. They are hand-written rather than inferred because
  * the api's responses are built from repository rows and this is the contract the screens read; a
@@ -201,8 +203,9 @@ export const useAudit = (actorUserId?: string, targetWorkspaceId?: string, enabl
 /** Invalidates everything a workspace mutation can change, including the overview's counts. */
 function useWorkspaceMutation<TVars>(fn: (vars: TVars & { workspaceId: string }) => Promise<unknown>) {
   const client = useQueryClient();
+  const gate = useStepUpGate();
   return useMutation({
-    mutationFn: fn,
+    mutationFn: (vars: TVars & { workspaceId: string }) => gate(() => fn(vars)),
     onSuccess: (_data, vars) => {
       void client.invalidateQueries({ queryKey: ["workspace", (vars as { workspaceId: string }).workspaceId] });
       void client.invalidateQueries({ queryKey: ["workspaces"] });
@@ -240,8 +243,9 @@ export const useRevokeEntitlement = () =>
 
 function useAdminMutation<TVars>(fn: (vars: TVars) => Promise<unknown>) {
   const client = useQueryClient();
+  const gate = useStepUpGate();
   return useMutation({
-    mutationFn: fn,
+    mutationFn: (vars: TVars) => gate(() => fn(vars)),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ["admins"] });
       void client.invalidateQueries({ queryKey: ["overview"] });
@@ -277,8 +281,9 @@ export const usePlanHistory = (key: string) =>
 
 function usePlanMutation<TVars>(fn: (vars: TVars) => Promise<unknown>) {
   const client = useQueryClient();
+  const gate = useStepUpGate();
   return useMutation({
-    mutationFn: async (vars: TVars) => AdminPlan.parse(await fn(vars)),
+    mutationFn: async (vars: TVars) => AdminPlan.parse(await gate(() => fn(vars))),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ["plans"] });
       void client.invalidateQueries({ queryKey: ["audit"] });
@@ -309,9 +314,10 @@ export const useRetirePlan = () =>
 /** Deleting answers 204, so it skips the parse the other plan mutations do. */
 export function useDeletePlanDraft() {
   const client = useQueryClient();
+  const gate = useStepUpGate();
   return useMutation({
     mutationFn: ({ id, revision }: { id: string; revision: number }) =>
-      api.del(`/v1/admin/plans/versions/${id}`, { ifMatch: revision }),
+      gate(() => api.del(`/v1/admin/plans/versions/${id}`, { ifMatch: revision })),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ["plans"] });
       void client.invalidateQueries({ queryKey: ["audit"] });
@@ -361,9 +367,10 @@ export type UserAction = "suspend" | "unsuspend" | "sign-out";
 
 export function useUserAction() {
   const client = useQueryClient();
+  const gate = useStepUpGate();
   return useMutation({
     mutationFn: ({ userId, action, reason }: { userId: string; action: UserAction; reason: string }) =>
-      api.post(`/v1/admin/users/${userId}/${action}`, { reason }),
+      gate(() => api.post(`/v1/admin/users/${userId}/${action}`, { reason })),
     onSuccess: (_data, vars) => {
       void client.invalidateQueries({ queryKey: ["user", vars.userId] });
       void client.invalidateQueries({ queryKey: ["users"] });

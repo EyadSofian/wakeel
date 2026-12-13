@@ -16,6 +16,7 @@ import {
   PlatformOverview,
   PlatformUserList,
   PlatformWorkspaceList,
+  StepUpRequest,
   UserParams,
   WorkspaceParams,
 } from "@wakeel/contracts";
@@ -45,8 +46,9 @@ import {
 } from "@wakeel/db";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { adminChange, adminWorkspaceChange, requireAdmin } from "../admin";
+import { adminChange, adminWorkspaceChange, requireAdmin, requireStepUp } from "../admin";
 import { pathParams } from "../params";
+import { requestContext } from "../session";
 import type { StudioDeps } from "../studio";
 
 /**
@@ -126,6 +128,24 @@ export async function adminRoutes(app: FastifyInstance, deps: StudioDeps): Promi
         allPermissions: ADMIN_PERMISSIONS,
       }),
     );
+  });
+
+  /**
+   * Step-up (ADR-103 §5): a code from the administrator's authenticator, which makes this session
+   * able to take destructive actions for the next five minutes. Any administrator may do it; what
+   * they may then do is still decided by their role. The step-up itself is audited.
+   */
+  app.post("/v1/admin/step-up", async (request, reply) => {
+    const actor = await requireAdmin(deps, request, reply, "overview.read");
+    const { code } = StepUpRequest.parse(request.body);
+    const now = deps.now();
+    await deps.auth.confirmStepUp(code, requestContext(request), now);
+    await adminChange(
+      { deps, request, actor, permission: "overview.read" },
+      async () => now,
+      (at) => ({ action: "admin.step_up", targetType: "session", after: { at: at.toISOString() } }),
+    );
+    return reply.code(204).send();
   });
 
   app.get("/v1/admin/overview", async (request, reply) => {
@@ -327,6 +347,7 @@ export async function adminRoutes(app: FastifyInstance, deps: StudioDeps): Promi
 
   app.delete("/v1/admin/workspaces/:workspaceId/grants/:grantId", async (request, reply) => {
     const actor = await requireAdmin(deps, request, reply, "subscriptions.revoke");
+    await requireStepUp(deps, actor);
     const { workspaceId, grantId } = pathParams(GrantParams, request);
 
     await adminWorkspaceChange(
@@ -371,6 +392,7 @@ export async function adminRoutes(app: FastifyInstance, deps: StudioDeps): Promi
    */
   app.post("/v1/admin/admins", async (request, reply) => {
     const actor = await requireAdmin(deps, request, reply, "admins.write");
+    await requireStepUp(deps, actor);
     const body = GrantAdminRequest.parse(request.body);
     if (body.userId === actor.userId) throw new AppError("admin_forbidden");
 
@@ -396,6 +418,7 @@ export async function adminRoutes(app: FastifyInstance, deps: StudioDeps): Promi
 
   app.delete("/v1/admin/admins/:userId", async (request, reply) => {
     const actor = await requireAdmin(deps, request, reply, "admins.write");
+    await requireStepUp(deps, actor);
     const { userId } = pathParams(UserParams, request);
     if (userId === actor.userId) throw new AppError("admin_forbidden");
 

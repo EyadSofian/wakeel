@@ -152,6 +152,8 @@ describe("the lifecycle over HTTP", () => {
       sql`select action, permission from admin_audit_log where actor_user_id = ${billing.userId} order by created_at`,
     );
     expect(actions.rows).toEqual([
+      // The step-up (ADR-103 §5) is on the record too.
+      { action: "admin.step_up", permission: "overview.read" },
       { action: "plan.create", permission: "plans.write" },
       { action: "plan.update", permission: "plans.write" },
       { action: "plan.publish", permission: "plans.publish" },

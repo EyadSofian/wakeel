@@ -1,7 +1,7 @@
 import { AdminUserDetail, AppError, SessionsEnded, UserParams, UserReasonRequest } from "@wakeel/contracts";
 import { deleteSessionsForUser, platformUserDetail, suspendUser, unsuspendUser } from "@wakeel/db";
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { type AdminActor, adminChange, requireAdmin } from "../admin";
+import { type AdminActor, adminChange, requireAdmin, requireStepUp } from "../admin";
 import { pathParams } from "../params";
 import type { StudioDeps } from "../studio";
 
@@ -31,6 +31,7 @@ export async function adminUserRoutes(app: FastifyInstance, deps: StudioDeps): P
   /** Suspends the account and ends every session it has. Refuses a live administrator. */
   app.post("/v1/admin/users/:userId/suspend", async (request, reply) => {
     const actor = await requireAdmin(deps, request, reply, "users.write");
+    await requireStepUp(deps, actor);
     const userId = otherUser(request, actor);
     const { reason } = UserReasonRequest.parse(request.body);
     const { sessionsEnded } = await adminChange(
@@ -48,6 +49,7 @@ export async function adminUserRoutes(app: FastifyInstance, deps: StudioDeps): P
 
   app.post("/v1/admin/users/:userId/unsuspend", async (request, reply) => {
     const actor = await requireAdmin(deps, request, reply, "users.write");
+    await requireStepUp(deps, actor);
     const userId = otherUser(request, actor);
     const { reason } = UserReasonRequest.parse(request.body);
     await adminChange(

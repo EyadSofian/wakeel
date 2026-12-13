@@ -467,6 +467,12 @@ export const ERRORS = {
     title: "Two-factor authentication is required for administration",
     fix: "Turn on two-factor authentication in your account, then try again.",
   },
+  // ADR-103 §5: destructive Back Office actions need a code entered in the last five minutes.
+  admin_step_up_required: {
+    status: 403,
+    title: "Confirm it is you",
+    fix: "Enter the code from your authenticator app, then try again.",
+  },
   // ADR-103: admins.write reaches only roles within the granter's own authority.
   admin_role_ceiling: {
     status: 403,
