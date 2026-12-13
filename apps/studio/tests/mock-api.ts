@@ -376,6 +376,25 @@ export async function mockApi(
           })
         : json(route, 200, d.session);
     }
+    // Production offers Google only (PR #221): the sign-in screens draw exactly what this returns.
+    if (path === "/v1/auth/providers") return json(route, 200, { providers: ["google"] });
+    // The error shots of Take a Demo and Reset your password submit and meet a real problem.
+    if (path === "/v1/auth/sign-up")
+      return json(route, 409, {
+        ...internal,
+        status: 409,
+        code: "email_taken",
+        title: "An account with this email already exists",
+        fix: "Sign in instead, or use a different email.",
+      });
+    if (path === "/v1/auth/password/forgot")
+      return json(route, 429, {
+        ...internal,
+        status: 429,
+        code: "rate_limited",
+        title: "Too many requests",
+        fix: "Wait 60 seconds and try again.",
+      });
     if (path === "/v1/auth/sign-in") {
       return json(route, 401, {
         ...internal,

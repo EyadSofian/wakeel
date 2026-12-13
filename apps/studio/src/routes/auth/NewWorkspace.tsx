@@ -72,7 +72,7 @@ export function NewWorkspace() {
             />
           )}
         </Field>
-        <Button type="submit" variant="primary" size="large" className="wk-auth-cta" disabled={create.isPending}>
+        <Button type="submit" variant="primary" size="large" disabled={create.isPending}>
           {create.isPending ? t("auth.newWorkspace.pending") : t("auth.newWorkspace.submit")}
         </Button>
       </form>
@@ -92,13 +92,7 @@ function VerifyFirst() {
       <p className="text-content text-secondary">{t("auth.verifyRequired.body", { email })}</p>
       {resend.isSuccess ? <Banner tone="success" title={t("auth.verifyRequired.sent")} /> : null}
       {resend.isError ? <ProblemBanner error={resend.error} /> : null}
-      <Button
-        variant="primary"
-        size="large"
-        className="wk-auth-cta"
-        disabled={resend.isPending}
-        onClick={() => resend.mutate()}
-      >
+      <Button variant="primary" size="large" disabled={resend.isPending} onClick={() => resend.mutate()}>
         {resend.isPending ? t("auth.verifyRequired.pending") : t("auth.verifyRequired.resend")}
       </Button>
     </AuthLayout>

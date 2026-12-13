@@ -257,6 +257,9 @@
   --size-emulator-min: 340px;
   --size-emulator-max: 560px;
   --size-sign-in: 380px;
+  /* ADR-094 sign-in: the form card's width, and one loop of the brand panel's agent scene. */
+  --size-auth-form: 440px;
+  --auth-scene-loop: 10s;
   --size-page: 1200px;
   --size-picker: 320px;
   --size-picker-height: 420px;
@@ -302,50 +305,6 @@
   --shadow-halo: 0 0 0 3px var(--accent-border);
   --shadow-press: 0 1px 0 oklch(1 0 0 / 0.28) inset, 0 1px 2px oklch(0.21 0.02 275 / 0.2);
   --run-sweep: var(--brand-turquoise);
-  /* ADR-066 authentication surfaces. The scrim is a legibility layer over the brand artwork,
-     not decoration: WCAG 2.2 contrast on the brand panel depends on it. */
-  --auth-page-veil: oklch(0.97 0.005 220 / 0.08);
-  /* GitHub permits its mark in white or black; this is the higher-contrast one per theme. */
-  --auth-provider-mark: #000000;
-  --auth-brand-scrim: linear-gradient(
-    to bottom,
-    oklch(0.22 0.045 210 / 0.8) 0%,
-    oklch(0.22 0.045 210 / 0.42) 26%,
-    oklch(0.22 0.045 210 / 0.72) 54%,
-    oklch(0.22 0.045 210 / 0.86) 100%
-  );
-  --auth-brand-ink: var(--neutral-white);
-  --auth-brand-ink-muted: oklch(1 0 0 / 0.95);
-  /*
-   * The prompt box on the brand panel.
-   *
-   * Not --glass-surface. That one is built for a menu floating over the page, so it carries a
-   * near-opaque grey; laid on the brand artwork it reads as a slab covering the image rather
-   * than a pane in front of it. These are a white tint instead, light enough that the teal and
-   * the orange behind it stay the thing you see.
-   *
-   * One set for both themes, because the brand panel is the same dark artwork in both — which
-   * is why --auth-brand-ink is white in both as well.
-   */
-  --auth-prompt-surface: oklch(1 0 0 / 0.06);
-  --auth-prompt-highlight: oklch(1 0 0 / 0.22);
-  --auth-prompt-send: oklch(1 0 0 / 0.16);
-  /* Softer than --glass-blur: enough to settle the artwork, not enough to erase it. */
-  --auth-prompt-blur: 8px;
-  --auth-form-surface: oklch(1 0 0 / 0.97);
-  --auth-shell-shadow: 0 2px 6px -2px oklch(0.21 0.02 275 / 0.08), 0 28px 70px -20px oklch(0.21 0.02 275 / 0.3);
-  /*
-   * Auth call to action (ADR-066 E3). The owner asked for a lighter orange with white text, and
-   * those two pull against each other: lightening an orange lowers its contrast with white, not
-   * raises it. Brand #EC4D25 carries white at only 3.71:1, and every lighter shade is worse.
-   *
-   * This is the lightest derived orange that still clears 4.5:1 with white at normal text size —
-   * measured 4.66:1, hover 5.16:1. Brand orange itself is unchanged and still appears in the
-   * artwork and the rules.
-   */
-  --auth-cta-surface: color-mix(in srgb, var(--brand-orange) 86%, var(--neutral-950));
-  --auth-cta-surface-hover: color-mix(in srgb, var(--brand-orange) 80%, var(--neutral-950));
-  --auth-cta-ink: var(--neutral-white);
 
   /* §2.6 Motion for CSS transitions; must equal packages/ui/src/motion.ts (a test checks). */
   --duration-instant: 80ms;
@@ -473,18 +432,6 @@
     --meter-warning: var(--warning);
     --chart-fill: color-mix(in srgb, var(--brand-turquoise) 6%, transparent);
     --run-sweep: var(--brand-turquoise);
-    /* ADR-066 authentication surfaces, dark. */
-    --auth-page-veil: oklch(0.17 0.02 215 / 0.12);
-    --auth-provider-mark: var(--neutral-white);
-    --auth-brand-scrim: linear-gradient(
-      to bottom,
-      oklch(0.16 0.04 210 / 0.84) 0%,
-      oklch(0.16 0.04 210 / 0.46) 26%,
-      oklch(0.16 0.04 210 / 0.74) 54%,
-      oklch(0.16 0.04 210 / 0.88) 100%
-    );
-    --auth-form-surface: oklch(0.22 0.014 215 / 0.97);
-    --auth-shell-shadow: 0 2px 6px -2px oklch(0 0 0 / 0.4), 0 28px 70px -20px oklch(0 0 0 / 0.66);
   }
 }
 
@@ -557,18 +504,6 @@
   --meter-warning: var(--warning);
   --chart-fill: color-mix(in srgb, var(--brand-turquoise) 6%, transparent);
   --run-sweep: var(--brand-turquoise);
-  /* ADR-066 authentication surfaces, dark. */
-  --auth-page-veil: oklch(0.17 0.02 215 / 0.12);
-  --auth-provider-mark: var(--neutral-white);
-  --auth-brand-scrim: linear-gradient(
-    to bottom,
-    oklch(0.16 0.04 210 / 0.84) 0%,
-    oklch(0.16 0.04 210 / 0.46) 26%,
-    oklch(0.16 0.04 210 / 0.74) 54%,
-    oklch(0.16 0.04 210 / 0.88) 100%
-  );
-  --auth-form-surface: oklch(0.22 0.014 215 / 0.97);
-  --auth-shell-shadow: 0 2px 6px -2px oklch(0 0 0 / 0.4), 0 28px 70px -20px oklch(0 0 0 / 0.66);
 }
 
 /* §2.2: Arabic content gets more line height and no tracking; §2.7: one focus ring everywhere. */

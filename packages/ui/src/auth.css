@@ -1,225 +1,7 @@
 /*
- * Authentication shell (ADR-066). Every value is a token; the only new ones are the `--auth-*`
- * group below, which exists because the shared type scale stops at 24px and the approved auth
- * composition is larger than any in-product screen.
- *
- * Artwork continuity: one artwork, declared twice at `position: fixed; inset: 0` with the same
- * `cover` sizing — once for the page and once inside the brand panel, where the panel's rounded
- * `overflow: hidden` clips it. Both layers therefore resolve against the viewport and line up
- * exactly at any size, with no second asset to keep aligned and nothing to recompute on resize.
- * Neither layer may sit under a transformed ancestor, which would re-anchor the fixed position.
+ * Authentication screens (ADR-094, after ADR-066): the sign-in split, the agent scene on the brand
+ * panel, the provider button, the password meter and the entrance stagger. Every value is a token.
  */
-
-:root {
-  /* The one artwork layer, shared by the page and the brand panel. */
-  --auth-artwork: url("/auth/wakeelk-auth-artwork.webp");
-  --auth-shell-max: 1120px;
-  --auth-shell-min-height: 660px;
-  --auth-shell-radius: 24px;
-  --auth-panel-radius: 20px;
-  --auth-gutter: var(--space-9);
-  --auth-brand-mark: 44px;
-  --auth-card-mark: 32px;
-  --auth-card-max: 440px;
-
-  /* Type above the shared scale; auth only. */
-  --auth-font-size-display: 38px;
-  --auth-line-height-display: 44px;
-  --auth-font-size-hero: 32px;
-  --auth-line-height-hero: 40px;
-  --auth-font-size-lede: 15px;
-  --auth-line-height-lede: 24px;
-
-  /*
-   * How far the page's copy of the artwork is drained of colour behind the shell.
-   *
-   * It was 0.9 under a 22% near-white veil, which together read like a photograph left in the sun:
-   * the turquoise and orange the artwork is built around barely survived. Nothing is written on
-   * this layer — the brand panel carries its own scrim, and that is what the hero text's contrast
-   * depends on — so draining it bought no legibility, only flatness. The artwork now shows at its
-   * own saturation and the veil does only the small amount of work actually needed to keep the
-   * card reading as the front surface.
-   */
-  --auth-page-saturate: 1;
-  /*
-   * How the shared artwork is framed. Both layers read these, so they stay identical and the
-   * seam at the panel edge stays invisible. `cover` is the safe default for a phone; a wide
-   * window crops in a little so the flowing curve falls inside the brand panel rather than the
-   * flat corner of the artwork.
-   */
-  --auth-art-position: center;
-  --auth-art-size: cover;
-}
-
-@media (min-width: 921px) {
-  :root {
-    --auth-art-position: 56% 52%;
-    --auth-art-size: 150% auto;
-  }
-}
-
-/*
- * The auth colour tokens (`--auth-page-veil`, `--auth-brand-scrim`, `--auth-brand-ink`,
- * `--auth-form-surface`, `--auth-shell-shadow`) live in tokens.css with
- * every other colour, in all three theme selectors. Only that file defines colour.
- */
-:root[data-theme="dark"] {
-  --auth-page-saturate: 0.95;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --auth-page-saturate: 0.95;
-  }
-}
-
-/* ---- page ---- */
-
-.wk-auth {
-  position: relative;
-  display: grid;
-  min-height: 100dvh;
-  justify-items: center;
-  /*
-   * `safe center` is the whole trick (E1): the shell is centred while it fits, and falls back to
-   * the start edge only when it is taller than the viewport. Plain `center` would centre the
-   * overflow too, putting the top of the form above the scroll origin where it cannot be reached.
-   * Nothing is pinned to the top merely to avoid a scrollbar.
-   */
-  align-content: safe center;
-  padding: var(--space-9);
-  isolation: isolate;
-}
-
-.wk-auth-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  background: var(--auth-artwork) var(--auth-art-position) / var(--auth-art-size) no-repeat;
-  filter: saturate(var(--auth-page-saturate));
-  pointer-events: none;
-}
-
-.wk-auth-backdrop::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: var(--auth-page-veil);
-}
-
-/* ---- shell ---- */
-
-.wk-auth-shell {
-  display: grid;
-  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1fr);
-  width: 100%;
-  max-width: var(--auth-shell-max);
-  min-height: var(--auth-shell-min-height);
-  overflow: hidden;
-  border-radius: var(--auth-shell-radius);
-  background: var(--bg-surface);
-  box-shadow: var(--auth-shell-shadow);
-}
-
-/* ---- brand panel ---- */
-
-/*
- * The window onto the shared artwork. `background-attachment: fixed` resolves both the position
- * and the `cover` sizing against the viewport — exactly as `.wk-auth-backdrop` does — so the
- * artwork inside the panel continues the artwork behind the page with no second asset and nothing
- * to recompute on resize. It also paints only inside this box, which a fixed-position *element*
- * would not: `overflow: hidden` does not clip fixed descendants.
- */
-.wk-auth-brand {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-10);
-  overflow: hidden;
-  padding: var(--auth-gutter);
-  background: var(--auth-artwork) var(--auth-art-position) / var(--auth-art-size) no-repeat fixed;
-  color: var(--auth-brand-ink);
-}
-
-.wk-auth-brand-scrim {
-  position: absolute;
-  inset: 0;
-  background: var(--auth-brand-scrim);
-  pointer-events: none;
-}
-
-.wk-auth-brand > :not(.wk-auth-brand-scrim) {
-  position: relative;
-}
-
-/*
- * The headline block sits low in the panel but is not pinned to its floor. Pinning it left a gap
- * whose size depended on how many lines the copy wrapped to, so Arabic — which wraps shorter than
- * English — opened a hole in the middle of the panel. Centring inside a flexible row, biased
- * downwards, holds the same composition whatever the copy does.
- */
-.wk-auth-brand-copy {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  justify-content: center;
-  gap: var(--space-6);
-  padding-block-start: var(--space-10);
-}
-
-/*
- * The prompt box on the brand panel: a picture of the product, typed out.
- *
- * A fixed min-height, so the panel does not reflow as the line grows and shrinks — without it
- * the heading below jumps on every character. The caret is a block that blinks, which is the
- * one looping animation this file has and the reason HeroPrompt drops it entirely under
- * reduced motion.
- */
-.wk-auth-prompt {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  min-height: var(--size-control-lg);
-  /*
-   * Logical, not left and right. The first version used `padding: … … … var(--space-5)`, which
-   * puts the wide side on the left in both directions — so in Arabic the text sat tight against
-   * the start edge and the arrow had the room instead.
-   */
-  padding-block: var(--space-3);
-  padding-inline-start: var(--space-5);
-  padding-inline-end: var(--space-3);
-  /* No border: the tint and the top highlight are the edge. A hairline on artwork reads as a
-     control pasted on the image rather than a pane set into it. */
-  border-radius: var(--radius-lg);
-  /*
-   * A pane on the artwork (ADR-033), with its own tint rather than the app's floating glass:
-   * --glass-surface is a near-opaque grey meant for a menu over the page, and on this image it
-   * covered the artwork instead of showing it. A white tint and a soft blur leave the teal and
-   * the orange visible through the box, which is the whole point of it being here.
-   */
-  background-color: var(--auth-prompt-surface);
-  box-shadow: inset 0 1px 0 var(--auth-prompt-highlight);
-  -webkit-backdrop-filter: blur(var(--auth-prompt-blur)) saturate(var(--glass-saturate));
-  backdrop-filter: blur(var(--auth-prompt-blur)) saturate(var(--glass-saturate));
-}
-
-.wk-auth-prompt-text {
-  min-width: 0;
-  /* The brand panel's own ink, so the box belongs to the artwork rather than to the form. */
-  color: var(--auth-brand-ink);
-  font-size: var(--font-size-body);
-}
-
-.wk-auth-prompt-caret {
-  display: inline-block;
-  width: var(--size-hairline);
-  height: 1em;
-  margin-inline-start: var(--space-1);
-  background: var(--auth-brand-ink);
-  vertical-align: text-bottom;
-  animation: wk-auth-caret var(--wk-auth-caret-blink) step-end infinite;
-}
 
 @keyframes wk-auth-caret {
   0%,
@@ -229,186 +11,6 @@
   50% {
     opacity: 0;
   }
-}
-
-/* Belt and braces: the component already drops the caret, and the sheet refuses to blink it. */
-@media (prefers-reduced-motion: reduce) {
-  .wk-auth-prompt-caret {
-    animation: none;
-  }
-}
-
-.wk-auth-prompt-send {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: var(--size-control);
-  height: var(--size-control);
-  border-radius: var(--radius-full);
-  background: var(--auth-prompt-send);
-  color: var(--auth-brand-ink);
-}
-
-/* The lockup links home; it must not look like body copy that happens to be clickable. */
-/*
- * The lockup is the way home, and shows it with the cursor and nothing else.
- *
- * No underline, no border, no tint: it is a logo, and decorating it on hover makes it look
- * like body copy that happens to be a link. The focus ring is untouched — a keyboard user
- * still needs to see where they are.
- */
-.wk-auth-home {
-  display: flex;
-  /*
-   * Only as wide as its contents. The brand panel is a flex column, so a stretched child covered
-   * the full width and the whole line was clickable -- including the empty space beside the name.
-   */
-  align-self: flex-start;
-  align-items: center;
-  gap: var(--space-6);
-  color: inherit;
-  text-decoration: none;
-}
-
-.wk-auth-mark {
-  width: auto;
-  height: var(--auth-brand-mark);
-  object-fit: contain;
-}
-
-/* The deliberate bilingual lockup (ADR-066): Arabic name, English name beneath it. */
-.wk-auth-lockup-ar {
-  font-family: "IBM Plex Sans Arabic", var(--font-sans);
-  font-size: var(--auth-font-size-hero);
-  line-height: var(--auth-line-height-hero);
-  font-weight: var(--type-weight-semibold);
-  color: var(--auth-brand-ink);
-}
-
-.wk-auth-lockup-en {
-  font-size: var(--font-size-heading);
-  line-height: var(--line-height-heading);
-  font-weight: var(--type-weight-semibold);
-  letter-spacing: -0.01em;
-  color: var(--auth-brand-ink);
-}
-
-.wk-auth-rule {
-  width: var(--space-10);
-  height: 3px;
-  border-radius: var(--radius-full);
-  background: var(--brand-orange);
-}
-
-.wk-auth-hero-heading {
-  font-size: var(--auth-font-size-hero);
-  line-height: var(--auth-line-height-hero);
-  font-weight: var(--type-weight-semibold);
-  letter-spacing: -0.02em;
-  color: var(--auth-brand-ink);
-  text-wrap: balance;
-}
-
-.wk-auth-hero-description {
-  max-width: 38ch;
-  font-size: var(--auth-font-size-lede);
-  line-height: var(--auth-line-height-lede);
-  color: var(--auth-brand-ink-muted);
-}
-
-/* ---- form panel ---- */
-
-.wk-auth-form-panel {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-8);
-  padding: var(--auth-gutter);
-  background: var(--auth-form-surface);
-}
-
-/*
- * On a desktop the shell is as tall as the viewport allows and no taller, and the form scrolls
- * inside its own panel.
- *
- * Take a Demo has four fields where Sign In has two, so without this the whole shell grew, the
- * page scrolled, and the artwork slid away with it -- two screens that should feel like one place
- * behaving differently. Below 921px the brand panel is gone and the form *is* the page, where
- * ordinary page scrolling is what people expect and what assistive technology handles best, so
- * none of this applies there.
- */
-@media (min-width: 921px) {
-  .wk-auth-shell {
-    max-height: calc(100dvh - var(--space-9) * 2);
-  }
-
-  .wk-auth-form-panel {
-    /* A grid child will not shrink below its content without this, so overflow never engages. */
-    min-height: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
-}
-
-.wk-auth-form-body {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-}
-
-.wk-auth-form-column {
-  display: flex;
-  width: 100%;
-  max-width: var(--size-sign-in);
-  flex-direction: column;
-  gap: var(--space-8);
-}
-
-.wk-auth-heading {
-  font-size: var(--auth-font-size-display);
-  line-height: var(--auth-line-height-display);
-  font-weight: var(--type-weight-semibold);
-  letter-spacing: -0.02em;
-  color: var(--text-primary);
-  text-wrap: balance;
-}
-
-.wk-auth-subtitle {
-  font-size: var(--auth-font-size-lede);
-  line-height: var(--auth-line-height-lede);
-  color: var(--text-secondary);
-}
-
-/*
- * The auth call to action (VR-06). Scoped to these routes: ADR-054 keeps turquoise as the product's
- * action colour everywhere else, and this does not touch it. Reverting is one token.
- */
-.wk-auth-cta {
-  background: var(--auth-cta-surface);
-  color: var(--auth-cta-ink);
-}
-
-.wk-auth-cta:hover:not(:disabled) {
-  background: var(--auth-cta-surface-hover);
-}
-
-.wk-auth-cta:disabled:hover {
-  background: var(--auth-cta-surface);
-}
-
-/* ---- the card's top row (V8) ---- */
-
-/*
- * On desktop this row holds only the language and theme controls, pushed to the end edge. On a
- * phone the brand mark joins it at the start edge, because the brand panel that normally carries
- * the mark is not rendered there.
- */
-.wk-auth-form-top {
-  display: flex;
-  align-items: center;
-  gap: var(--space-5);
 }
 
 /*
@@ -421,6 +23,7 @@
  * Sign in does not carry one: its own link to Take a Demo is short enough to be in view, and a
  * second route to a screen one click away is noise.
  */
+
 .wk-auth-back {
   display: inline-flex;
   align-items: center;
@@ -438,6 +41,7 @@
 }
 
 /* The arrow points the way out, which is the other way round in Arabic. */
+
 .wk-auth-back svg {
   flex: none;
 }
@@ -454,6 +58,7 @@
  * rather than eight things landing at once. Because the two auth screens are separate routes, this
  * is also what plays when somebody moves between them.
  */
+
 @keyframes wk-auth-rise {
   from {
     opacity: 0;
@@ -472,25 +77,33 @@
 .wk-auth-enter > *:nth-child(1) {
   animation-delay: calc(var(--motion-stagger-step) * 0);
 }
+
 .wk-auth-enter > *:nth-child(2) {
   animation-delay: calc(var(--motion-stagger-step) * 1);
 }
+
 .wk-auth-enter > *:nth-child(3) {
   animation-delay: calc(var(--motion-stagger-step) * 2);
 }
+
 .wk-auth-enter > *:nth-child(4) {
   animation-delay: calc(var(--motion-stagger-step) * 3);
 }
+
 .wk-auth-enter > *:nth-child(5) {
   animation-delay: calc(var(--motion-stagger-step) * 4);
 }
+
 .wk-auth-enter > *:nth-child(6) {
   animation-delay: calc(var(--motion-stagger-step) * 5);
 }
+
 .wk-auth-enter > *:nth-child(7) {
   animation-delay: calc(var(--motion-stagger-step) * 6);
 }
+
 /* Past the eighth the stagger stops growing, so a long form does not keep the last field waiting. */
+
 .wk-auth-enter > *:nth-child(n + 8) {
   animation-delay: calc(var(--motion-stagger-step) * 7);
 }
@@ -499,27 +112,15 @@
  * Reduced motion gets none of it -- not a faster version. The content is present and still from
  * the first frame, which is what somebody who asked for less movement is asking for (§2.6).
  */
+
 @media (prefers-reduced-motion: reduce) {
   .wk-auth-enter > * {
     animation: none;
   }
 }
 
-.wk-auth-form-controls {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-inline-start: auto;
-}
-
-.wk-auth-card-mark {
-  display: none;
-  width: auto;
-  height: var(--auth-card-mark);
-  object-fit: contain;
-}
-
 /* The remember-me box. A real checkbox, tinted to the accent, with the shared focus ring. */
+
 .wk-auth-checkbox {
   width: var(--space-6);
   height: var(--space-6);
@@ -528,9 +129,8 @@
   cursor: pointer;
 }
 
-/* ---- social providers (ADR-066 §4) ---- */
-
 /* A rule with the label sitting in it. Hidden from assistive tech: the buttons name themselves. */
+
 .wk-auth-divider {
   display: flex;
   align-items: center;
@@ -548,6 +148,7 @@
 }
 
 /* The provider button: control height, so it is large enough for a finger. */
+
 .wk-auth-provider {
   display: flex;
   height: var(--size-control-lg);
@@ -578,6 +179,7 @@
  * than one of a pair of icons. Full width and labelled, with the gap token between mark and
  * label; the icon-only variant and the single-colour mask it needed are gone with GitHub.
  */
+
 .wk-auth-provider-wide {
   width: 100%;
   gap: var(--space-3);
@@ -585,190 +187,6 @@
   color: var(--text-primary);
   font-size: var(--font-size-body);
   font-weight: var(--font-weight-medium);
-}
-
-/* ---- field states (VR-05) ---- */
-
-/*
- * Chrome paints autofilled inputs with its own yellow and ignores `background-color`. The usual
- * fix is a very long inset shadow, which is what this is; `-webkit-text-fill-color` carries the
- * text colour because `color` is ignored too. Without it an autofilled field is unreadable in the
- * dark theme.
- */
-.wk-auth input:-webkit-autofill,
-.wk-auth input:-webkit-autofill:hover,
-.wk-auth input:-webkit-autofill:focus {
-  -webkit-text-fill-color: var(--text-primary);
-  -webkit-box-shadow: 0 0 0 1000px var(--bg-surface) inset;
-  caret-color: var(--text-primary);
-}
-
-/* A read-only field is legible but visibly not for typing, which `disabled` opacity would hide. */
-.wk-auth input:read-only:not([type="checkbox"]) {
-  background: var(--bg-subtle);
-  color: var(--text-secondary);
-  cursor: default;
-}
-
-/*
- * The border is 1px in every state, including invalid, so validation never reflows the form. The
- * invalid state is carried by colour plus the message the field already renders, never by width.
- */
-.wk-auth input,
-.wk-auth .wk-dropdown-trigger {
-  border-width: var(--size-hairline);
-}
-
-/* While a form is submitting its controls are inert; say so with the pointer as well as `disabled`. */
-.wk-auth form:has(button[type="submit"]:disabled) input {
-  cursor: progress;
-}
-
-/* ---- short desktop viewports (V7) ---- */
-
-/*
- * Create account has four fields, so at 768px of viewport height the fixed 660px shell plus the
- * page gutter pushed the page into scrolling. The gutter shrinks first, then the shell stops
- * enforcing a minimum and sizes to its content. Nothing is hidden and nothing is clipped: on a
- * genuinely short screen the page still scrolls, which is what a keyboard user needs.
- */
-@media (max-height: 860px) {
-  .wk-auth {
-    padding: var(--space-6);
-  }
-}
-
-@media (max-height: 780px) {
-  :root {
-    --auth-shell-min-height: auto;
-    --auth-gutter: var(--space-8);
-  }
-  .wk-auth {
-    padding: var(--space-5);
-  }
-  .wk-auth-form-body {
-    padding-block: var(--space-6);
-  }
-}
-
-/*
- * Create account at 720px of viewport height, which is what a 1920x1080 screen reports at the 150%
- * scaling Windows picks by default. The four-field form made the card 707px; with the page gutter
- * that is 731px in a 720px viewport, so the page scrolled by eleven. Eleven pixels of scroll is the
- * worst kind: too small to look deliberate, enough to put a bar down the side of a sign-up screen.
- *
- * The space comes back from the form side, which is the taller of the two panels here, and it is
- * taken from the gaps and the display size rather than from the card's padding, so the composition
- * stays as drawn instead of looking cramped at its edges. Below this the page still scrolls, and it
- * should: the alternative is content a keyboard cannot reach.
- */
-@media (max-height: 740px) {
-  :root {
-    --auth-font-size-display: 30px;
-    --auth-line-height-display: 36px;
-  }
-  .wk-auth-form-panel {
-    gap: var(--space-6);
-  }
-  .wk-auth-form-column {
-    gap: var(--space-7);
-  }
-  .wk-auth-form-body {
-    padding-block: var(--space-4);
-  }
-  /* The form declares this gap as a utility; at this height it is one step tighter. */
-  .wk-auth-form-column > form {
-    gap: var(--space-5);
-  }
-}
-
-/* ---- phones and small tablets (V8) ---- */
-
-/*
- * A different composition, not the desktop one scaled. The split shell collapses to a single card
- * floating on the full-screen artwork: the brand mark and the language and theme controls share
- * the card's top row, and the form follows directly. The large brand panel is dropped entirely —
- * on a phone it was an oversized marketing block sitting above the only thing the user came for.
- */
-@media (max-width: 920px) {
-  .wk-auth {
-    align-items: center;
-    padding: var(--space-6);
-  }
-  .wk-auth-shell {
-    grid-template-columns: minmax(0, 1fr);
-    width: 100%;
-    max-width: var(--auth-card-max);
-    min-height: auto;
-    border-radius: var(--auth-shell-radius);
-  }
-  .wk-auth-brand {
-    display: none;
-  }
-  .wk-auth-card-mark {
-    display: block;
-  }
-  .wk-auth-form-panel {
-    gap: var(--space-7);
-    padding: var(--space-8);
-  }
-  .wk-auth-form-body {
-    padding-block: 0;
-  }
-  .wk-auth-form-column {
-    max-width: 100%;
-  }
-  /* The display size is a desktop proportion; on a card it is simply too large. */
-  .wk-auth-heading {
-    font-size: var(--font-size-heading);
-    line-height: var(--line-height-heading);
-  }
-}
-
-/* The safe area matters once the card reaches the edges of the screen. */
-@media (max-width: 560px) {
-  .wk-auth {
-    padding: max(var(--space-5), env(safe-area-inset-top)) max(var(--space-5), env(safe-area-inset-right))
-      max(var(--space-5), env(safe-area-inset-bottom)) max(var(--space-5), env(safe-area-inset-left));
-  }
-  .wk-auth-form-panel {
-    padding: var(--space-7);
-  }
-}
-
-@media (max-width: 360px) {
-  .wk-auth {
-    padding: var(--space-4);
-  }
-  .wk-auth-form-panel {
-    padding: var(--space-6);
-  }
-}
-
-/*
- * Short and narrow at once is the on-screen keyboard. Tighten the stack rather than hide fields,
- * and let the page scroll so every control stays reachable.
- */
-@media (max-width: 920px) and (max-height: 620px) {
-  .wk-auth-form-panel {
-    gap: var(--space-6);
-  }
-  .wk-auth-form-column {
-    gap: var(--space-6);
-  }
-}
-
-/* Accessibility preferences. The scrim stays: it is what makes the brand copy readable. */
-@media (prefers-reduced-transparency: reduce) {
-  :root {
-    --auth-form-surface: var(--bg-surface);
-  }
-  .wk-auth-backdrop {
-    display: none;
-  }
-  .wk-auth {
-    background: var(--bg-canvas);
-  }
 }
 
 /* ---- password strength (PasswordStrength.tsx) ---- */
@@ -790,6 +208,7 @@
  * The meter. Its own box takes the track; the value comes from the vendor pseudo-elements, which
  * is the only way to colour a native meter and the reason each engine needs its own rule.
  */
+
 .wk-pw-meter {
   flex: 1;
   appearance: none;
@@ -819,6 +238,7 @@
 }
 
 /* Too short is the only band the server would refuse; the rest are advice. */
+
 .wk-pw-meter[data-band="tooShort"]::-webkit-meter-optimum-value,
 .wk-pw-meter[data-band="tooShort"]::-webkit-meter-suboptimum-value,
 .wk-pw-meter[data-band="tooShort"]::-webkit-meter-even-less-good-value,
@@ -901,6 +321,7 @@
  * The tooltip floats over the field below it, so it is a glass surface (ADR-033) rather than an
  * opaque block that would hide what the person is typing against.
  */
+
 .wk-pw-tip {
   position: absolute;
   inset-block-start: calc(100% + var(--space-2));
@@ -932,5 +353,605 @@
 @media (prefers-reduced-motion: reduce) {
   .wk-pw-fill {
     transition: none;
+  }
+}
+
+/* ================================================================================================
+ * ADR-094: sign-in and sign-up on the dashboard system. The form is one white card on the canvas;
+ * the brand panel is solid turquoise with an approved photo, true proof badges, three value lines
+ * and, on sign-up, the steps strip. No artwork, no gradient, no blur. Tokens only.
+ * ============================================================================================== */
+
+.wk-signin {
+  display: grid;
+  min-height: 100dvh;
+  grid-template-columns: minmax(0, 1fr);
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+}
+
+.wk-signin__form {
+  display: flex;
+  min-height: 100dvh;
+  min-width: 0;
+  flex-direction: column;
+  padding: var(--space-7) var(--space-6);
+}
+
+.wk-signin__top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+}
+
+.wk-signin__home {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-inline-end: auto;
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-size: var(--font-size-title);
+  font-weight: var(--type-weight-semibold);
+  line-height: var(--line-height-title);
+}
+
+.wk-signin__mark {
+  width: var(--size-tile-lg);
+  height: auto;
+}
+
+.wk-signin__controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.wk-signin__center {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  padding-block: var(--space-9);
+}
+
+.wk-signin__card {
+  display: flex;
+  width: 100%;
+  max-width: var(--size-auth-form);
+  flex-direction: column;
+  gap: var(--space-7);
+  padding: var(--space-9);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-xl);
+  background: var(--bg-surface);
+}
+
+.wk-signin__titles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.wk-signin__heading {
+  font-size: var(--font-size-display);
+  font-weight: var(--type-weight-semibold);
+  line-height: var(--line-height-display);
+}
+
+.wk-signin__subtitle {
+  color: var(--text-secondary);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
+}
+
+.wk-signin__brand {
+  display: none;
+}
+
+@media (min-width: 900px) {
+  .wk-signin {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .wk-signin__form {
+    padding: var(--space-8) var(--space-10);
+  }
+  .wk-signin__brand {
+    position: sticky;
+    display: flex;
+    min-height: calc(100dvh - 2 * var(--space-5));
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--space-10);
+    margin: var(--space-5);
+    margin-inline-start: 0;
+    padding: var(--space-9);
+    inset-block-start: var(--space-5);
+    border-radius: var(--radius-xl);
+    background: var(--dashboard-feature-surface);
+    color: var(--dashboard-feature-ink);
+  }
+}
+
+.wk-signin__pitch {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+}
+
+.wk-signin__pitch-heading {
+  font-size: var(--font-size-display);
+  font-weight: var(--type-weight-semibold);
+  line-height: var(--line-height-display);
+}
+
+.wk-signin__steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wk-signin__steps > li {
+  display: flex;
+  min-height: var(--size-card-media);
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-5);
+  padding: var(--space-6);
+  border: var(--size-hairline) solid var(--feature-line);
+  border-radius: var(--radius-lg);
+  font-size: var(--font-size-body);
+  font-weight: var(--type-weight-medium);
+  line-height: var(--line-height-body);
+}
+
+.wk-signin__steps > li[aria-current="step"] {
+  border-color: transparent;
+  background: var(--feature-chip);
+  color: var(--feature-chip-ink);
+}
+
+.wk-signin__step-number {
+  display: grid;
+  width: var(--size-tile-sm);
+  height: var(--size-tile-sm);
+  place-items: center;
+  border: var(--size-hairline) solid currentColor;
+  border-radius: var(--radius-full);
+  font-size: var(--font-size-micro);
+  font-weight: var(--type-weight-semibold);
+  line-height: var(--line-height-micro);
+}
+
+.wk-signin__steps > li[aria-current="step"] .wk-signin__step-number {
+  border-color: transparent;
+  background: var(--neutral-950);
+  color: var(--neutral-white);
+}
+
+.wk-signin__pitch-line {
+  max-width: var(--size-chat-column);
+  font-size: var(--font-size-content);
+  line-height: var(--line-height-content);
+}
+
+/*
+ * ADR-094 agent scene: a working agent drawn from the Studio's parts, on one timeline. A question
+ * arrives, the agent types, the wire to Knowledge draws and the card lights, the answer streams in,
+ * its source appears, and the loop starts again. Percentages are points on the one loop
+ * (`--auth-scene-loop`); with reduced motion everything rests on the last frame.
+ */
+
+.wk-scene {
+  position: relative;
+  height: var(--size-vibe-stage);
+  flex-shrink: 0;
+}
+
+.wk-scene__wires {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  overflow: visible;
+}
+
+:where([dir="rtl"]) .wk-scene__wires {
+  scale: -1 1;
+}
+
+.wk-scene__wire {
+  fill: none;
+  stroke: var(--feature-line);
+  stroke-linejoin: round;
+  stroke-width: var(--size-focus-ring);
+  vector-effect: non-scaling-stroke;
+}
+
+.wk-scene__wire--kb {
+  stroke: var(--neutral-950);
+  stroke-dasharray: 1;
+  animation: wk-scene-wire var(--auth-scene-loop) var(--ease-out) infinite;
+}
+
+.wk-scene__node {
+  position: absolute;
+  display: flex;
+  width: 34%;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  inset-block-start: calc(20% + var(--wk-row) * 30%);
+  inset-inline-end: 0;
+  translate: 0 -50%;
+  border-radius: var(--radius-lg);
+  background: var(--feature-chip);
+  box-shadow: var(--shadow-pop);
+  color: var(--feature-chip-ink);
+}
+
+.wk-scene__node--kb {
+  animation: wk-scene-lit var(--auth-scene-loop) var(--ease-out) infinite;
+}
+
+.wk-scene__node-tile {
+  display: grid;
+  width: var(--size-tile);
+  height: var(--size-tile);
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: var(--radius-md);
+  background: var(--neutral-950);
+  color: var(--brand-turquoise);
+}
+
+.wk-scene__node-tile > svg {
+  width: var(--size-icon);
+  height: var(--size-icon);
+}
+
+.wk-scene__node-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.wk-scene__node-title {
+  overflow: hidden;
+  font-size: var(--font-size-small);
+  font-weight: var(--type-weight-semibold);
+  line-height: var(--line-height-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wk-scene__node-kind {
+  overflow: hidden;
+  color: var(--neutral-600);
+  font-size: var(--font-size-micro);
+  line-height: var(--line-height-micro);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The agent: a dark card in both themes, the way the Studio's dark column is. It floats. */
+
+.wk-scene__agent {
+  position: absolute;
+  display: flex;
+  width: 60%;
+  flex-direction: column;
+  gap: var(--space-6);
+  padding: var(--space-6);
+  inset-block-start: 50%;
+  inset-inline-start: 0;
+  translate: 0 -50%;
+  border-radius: var(--radius-xl);
+  background: var(--neutral-950);
+  box-shadow: var(--shadow-modal);
+  color: var(--neutral-white);
+}
+
+.wk-scene__agent-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.wk-scene__agent-tile {
+  display: grid;
+  width: var(--size-tile);
+  height: var(--size-tile);
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: var(--radius-md);
+  background: var(--brand-turquoise);
+  color: var(--neutral-950);
+}
+
+.wk-scene__agent-tile > svg {
+  width: var(--size-icon-lg);
+  height: var(--size-icon-lg);
+}
+
+.wk-scene__agent-name {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  font-size: var(--font-size-body);
+  font-weight: var(--type-weight-semibold);
+  line-height: var(--line-height-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wk-scene__live {
+  display: inline-flex;
+  height: var(--size-tile-sm);
+  align-items: center;
+  gap: var(--space-2);
+  padding-inline: var(--space-4);
+  border-radius: var(--radius-full);
+  background: var(--neutral-800);
+  color: var(--brand-turquoise);
+  font-size: var(--font-size-micro);
+  font-weight: var(--type-weight-medium);
+  line-height: var(--line-height-micro);
+}
+
+.wk-scene__live::before {
+  width: var(--size-status-dot);
+  height: var(--size-status-dot);
+  border-radius: var(--radius-full);
+  background: var(--brand-turquoise);
+  content: "";
+}
+
+/* The conversation keeps its height through the loop: the typing dots and the answer share a cell. */
+
+.wk-scene__chat {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.wk-scene__bubble {
+  max-width: 86%;
+  margin: 0;
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-lg);
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+}
+
+.wk-scene__bubble--user {
+  justify-self: end;
+  border-end-end-radius: var(--radius-xs);
+  background: var(--neutral-800);
+  animation: wk-scene-user var(--auth-scene-loop) var(--ease-out) infinite;
+}
+
+.wk-scene__typing,
+.wk-scene__bubble--agent {
+  grid-row: 2;
+  grid-column: 1;
+  justify-self: start;
+}
+
+.wk-scene__bubble--agent {
+  border-end-start-radius: var(--radius-xs);
+  background: var(--brand-turquoise);
+  color: var(--neutral-950);
+  animation: wk-scene-answer var(--auth-scene-loop) var(--ease-out) infinite;
+}
+
+.wk-scene__reveal {
+  display: block;
+  animation: wk-scene-reveal var(--auth-scene-loop) linear infinite;
+}
+
+:where([dir="rtl"]) .wk-scene__reveal {
+  animation-name: wk-scene-reveal-rtl;
+}
+
+.wk-scene__typing {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  align-self: start;
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--neutral-800);
+  animation: wk-scene-typing var(--auth-scene-loop) var(--ease-out) infinite;
+}
+
+.wk-scene__typing > i {
+  width: var(--size-status-dot);
+  height: var(--size-status-dot);
+  border-radius: var(--radius-full);
+  background: var(--neutral-300);
+  animation: wk-scene-dot var(--run-loop) var(--ease-out) infinite;
+}
+
+.wk-scene__typing > i:nth-child(2) {
+  animation-delay: calc(var(--run-loop) / 6);
+}
+
+.wk-scene__typing > i:nth-child(3) {
+  animation-delay: calc(var(--run-loop) / 3);
+}
+
+.wk-scene__source {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--neutral-300);
+  font-size: var(--font-size-micro);
+  line-height: var(--line-height-micro);
+  animation: wk-scene-source var(--auth-scene-loop) var(--ease-out) infinite;
+}
+
+.wk-scene__source > svg {
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+  color: var(--brand-turquoise);
+}
+
+@keyframes wk-scene-user {
+  0%,
+  5% {
+    opacity: 0;
+    translate: 0 var(--travel);
+  }
+  10%,
+  88% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  95%,
+  100% {
+    opacity: 0;
+    translate: 0 0;
+  }
+}
+
+@keyframes wk-scene-typing {
+  0%,
+  12% {
+    opacity: 0;
+  }
+  15%,
+  28% {
+    opacity: 1;
+  }
+  31%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes wk-scene-dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+  }
+  30% {
+    opacity: 1;
+  }
+}
+
+@keyframes wk-scene-wire {
+  0%,
+  16% {
+    opacity: 1;
+    stroke-dashoffset: 1;
+  }
+  26%,
+  88% {
+    opacity: 1;
+    stroke-dashoffset: 0;
+  }
+  95%,
+  100% {
+    opacity: 0;
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes wk-scene-lit {
+  0%,
+  20% {
+    box-shadow: var(--shadow-pop);
+    translate: 0 -50%;
+  }
+  25%,
+  42% {
+    box-shadow:
+      0 0 0 var(--size-focus-ring) var(--neutral-950),
+      var(--shadow-lift);
+    translate: 0 calc(-50% + var(--lift));
+  }
+  48%,
+  100% {
+    box-shadow: var(--shadow-pop);
+    translate: 0 -50%;
+  }
+}
+
+@keyframes wk-scene-answer {
+  0%,
+  30% {
+    opacity: 0;
+  }
+  32%,
+  88% {
+    opacity: 1;
+  }
+  95%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes wk-scene-reveal {
+  0%,
+  32% {
+    clip-path: inset(0 100% 0 0);
+  }
+  56%,
+  100% {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes wk-scene-reveal-rtl {
+  0%,
+  32% {
+    clip-path: inset(0 0 0 100%);
+  }
+  56%,
+  100% {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes wk-scene-source {
+  0%,
+  58% {
+    opacity: 0;
+    translate: 0 var(--travel);
+  }
+  62%,
+  88% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  95%,
+  100% {
+    opacity: 0;
+    translate: 0 0;
+  }
+}
+
+/* Reduced motion: the scene rests on its last frame, the answer shown and its source under it. */
+
+@media (prefers-reduced-motion: reduce) {
+  .wk-scene__wire--kb,
+  .wk-scene__node--kb,
+  .wk-scene__bubble--user,
+  .wk-scene__bubble--agent,
+  .wk-scene__reveal,
+  .wk-scene__typing > i,
+  .wk-scene__source {
+    animation: none;
+  }
+  .wk-scene__wire--kb {
+    stroke-dashoffset: 0;
+  }
+  .wk-scene__typing {
+    animation: none;
+    opacity: 0;
   }
 }
