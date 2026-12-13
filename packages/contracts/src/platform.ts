@@ -325,8 +325,14 @@ export type VersionSummary = z.infer<typeof VersionSummary>;
 export const VersionResponse = VersionSummary.extend({ definition: z.record(z.string(), z.unknown()) });
 export type VersionResponse = z.infer<typeof VersionResponse>;
 
-/** `POST …/versions/{versionId}/restore`: which draft workflows the restore deleted. */
-export const RestoreResponse = z.object({ removedWorkflows: z.array(z.string()) });
+/**
+ * `POST …/versions/{versionId}/restore`: which draft workflows the restore deleted, and for an
+ * agent (ADR-099 §1) the draft revision the restored spec became.
+ */
+export const RestoreResponse = z.object({
+  removedWorkflows: z.array(z.string()),
+  rev: z.number().int().nonnegative().optional(),
+});
 export type RestoreResponse = z.infer<typeof RestoreResponse>;
 
 /* ------------------------------------------------------------------ */

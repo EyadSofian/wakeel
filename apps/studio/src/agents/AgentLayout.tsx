@@ -237,6 +237,7 @@ function PublishDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const publish = usePublishAgent(workspaceId, botId);
+  const navigate = useNavigate();
   const flush = useAgent((s) => s.flush);
   const setPublished = useAgent((s) => s.setPublished);
   const qc = useQueryClient();
@@ -277,9 +278,19 @@ function PublishDialog({
       }
       footer={
         done ? (
-          <Button variant="primary" onClick={() => close(false)}>
-            Done
-          </Button>
+          <>
+            <Button
+              onClick={() => {
+                close(false);
+                void navigate({ to: "/w/$workspaceId/b/$botId/versions", params: { workspaceId, botId } });
+              }}
+            >
+              View history
+            </Button>
+            <Button variant="primary" onClick={() => close(false)}>
+              Done
+            </Button>
+          </>
         ) : (
           <>
             <Button onClick={() => close(false)}>Cancel</Button>
