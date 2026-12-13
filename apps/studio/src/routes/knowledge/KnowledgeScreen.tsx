@@ -31,7 +31,13 @@ import {
 import { type FormEvent, useState } from "react";
 import { useAgentCrumbs } from "../../agents/Breadcrumb";
 import { api } from "../../api/client";
-import { knowledgePath, useKnowledgeBase, useKnowledgeBases, useKnowledgePage } from "../../api/knowledge";
+import {
+  downloadFile,
+  knowledgePath,
+  useKnowledgeBase,
+  useKnowledgeBases,
+  useKnowledgePage,
+} from "../../api/knowledge";
 import { useModels } from "../../api/models";
 import { AppShell } from "../../shell/AppShell";
 import { Page, PageHeader } from "../../shell/PageHeader";
@@ -263,6 +269,7 @@ function Sources({ path, workspaceId, botId }: { path: string; workspaceId: stri
   const [adding, setAdding] = useState(false);
   const [remove, setRemove] = useState<KnowledgeSourceSummary>();
   const sync = useKnowledgeWrite((id: string) => api("POST", `${path}/sources/${id}/sync`));
+  const download = useMutation({ mutationFn: (fileId: string) => downloadFile(workspaceId, fileId) });
   const del = useKnowledgeWrite(
     (s: KnowledgeSourceSummary) => api("DELETE", `${path}/sources/${s.id}`, undefined, { "if-match": s.revision }),
     () => setRemove(undefined),
@@ -277,6 +284,7 @@ function Sources({ path, workspaceId, botId }: { path: string; workspaceId: stri
         onMore={() => setAdding(true)}
       />
       {sync.isError && <ProblemBanner error={sync.error} />}
+      {download.isError && <ProblemBanner error={download.error} />}
       {sources.isError ? (
         <ProblemBanner error={sources.error} />
       ) : sources.isPending ? (
@@ -294,6 +302,7 @@ function Sources({ path, workspaceId, botId }: { path: string; workspaceId: stri
               syncing={sync.isPending && sync.variables === s.id}
               onSync={() => sync.mutate(s.id)}
               onRemove={() => setRemove(s)}
+              {...(s.fileId ? { onDownload: () => s.fileId && download.mutate(s.fileId) } : {})}
             />
           ))}
         </section>

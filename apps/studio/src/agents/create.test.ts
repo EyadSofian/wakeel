@@ -80,6 +80,7 @@ describe("vibe helpers", () => {
       error: null,
       lastFailure: null,
       stages: [],
+      fileId: null,
     });
     const running = knowledgeProgress([source("crawl", "syncing", 40, 12), source("file", "pending", 0, 0)]);
     expect(running).toMatchObject({ pagesFound: 40, pagesRead: 12, files: 1, filesRead: 0, settled: false });

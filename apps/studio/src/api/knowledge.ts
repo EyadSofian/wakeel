@@ -49,3 +49,15 @@ export function useKnowledgeBase(ws: string, bot: string, id: string | undefined
 export function useKnowledgeBases(ws: string, bot: string) {
   return useKnowledgePage<KnowledgeSummary>(knowledgePath(ws, bot), (raw) => Summary.parse(raw), Boolean(ws && bot));
 }
+
+/**
+ * Downloads an uploaded file (ADR-099 §7): the API answers a short-lived presigned link with the
+ * file's own name as the attachment name, and the browser saves it. Nothing passes through memory.
+ */
+export async function downloadFile(ws: string, fileId: string): Promise<void> {
+  const link = await api<{ url: string }>("GET", `/v1/workspaces/${ws}/files/${fileId}/download`);
+  const a = document.createElement("a");
+  a.href = link.url;
+  a.rel = "noopener";
+  a.click();
+}

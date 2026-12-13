@@ -7,10 +7,12 @@ import {
   mockAgentSettings,
   mockAudit,
   mockConversations,
+  mockKnowledgeFiles,
   mockSecurityOn,
   mockUsage,
   mockVersions,
 } from "./features-fixtures";
+import { mockApi } from "./mock-api";
 import { THEMES } from "./screens";
 
 /**
@@ -210,6 +212,40 @@ const SHOTS: Shot[] = [
     route: "/account/security",
     states: ["default", "rtl"],
     mock: mockSecurityOn,
+  },
+  {
+    // An uploaded file's card offers its original for download; a website's does not.
+    screen: "knowledge-file-download",
+    route: `/w/${WS}/b/${BOT}/knowledge/kb_01m9es2j2qzp9vvvrfg07epa02`,
+    states: ["default", "rtl"],
+    mock: mockKnowledgeFiles,
+    prepare: async (page) => {
+      await expect(page.getByRole("button", { name: /^Download / })).toBeVisible();
+    },
+  },
+  {
+    // Agency → Team: each client a person can open, with its role and a way to take it away.
+    screen: "agency-team-access",
+    route: `/w/${WS}/agency`,
+    states: ["default", "rtl"],
+    // The shared workspace mock serves the agency; it wins over the agent mock registered first.
+    mock: (page) => mockApi(page, "default"),
+    prepare: async (page) => {
+      await page.getByRole("button", { name: "Team" }).click();
+      await expect(page.getByRole("button", { name: /^Remove Sara's access/ })).toBeVisible();
+    },
+  },
+  {
+    // Removing it asks once and says what stays.
+    screen: "agency-revoke-access",
+    route: `/w/${WS}/agency`,
+    states: ["default"],
+    mock: (page) => mockApi(page, "default"),
+    prepare: async (page) => {
+      await page.getByRole("button", { name: "Team" }).click();
+      await page.getByRole("button", { name: /^Remove Sara's access/ }).click();
+      await expect(page.getByRole("dialog", { name: "Remove access to a client" })).toBeVisible();
+    },
   },
 ];
 

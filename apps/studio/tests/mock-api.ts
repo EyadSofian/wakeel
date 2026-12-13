@@ -458,7 +458,8 @@ export async function mockApi(
     if (state === "loading") return; // left pending on purpose
     if (state === "error") return json(route, 500, internal);
     if (path === `/v1/workspaces/${WS}`) return json(route, 200, d.workspace);
-    if (path.endsWith("/members")) return json(route, 200, { data: d.members, nextCursor: null });
+    // The workspace's members only: an agency's team has its own path and shape (below).
+    if (path === `/v1/workspaces/${WS}/members`) return json(route, 200, { data: d.members, nextCursor: null });
     if (path.endsWith("/invitations")) {
       return json(route, 200, { data: state === "empty" ? [] : d.invitations, nextCursor: null });
     }

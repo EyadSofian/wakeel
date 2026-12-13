@@ -103,6 +103,12 @@ test("a completed file attaches to its bot and search returns Arabic passages an
   expect(created.statusCode, created.body).toBe(201);
   const sourceId = created.json().id as string;
   expect(queued).toContainEqual({ workspaceId: ws, sourceId });
+  // ADR-099 §7: a file source names its file, so the Studio can offer the original for download.
+  const listed = (await member.get(`${url}/sources?limit=10`)).json().data;
+  expect(listed).toEqual([expect.objectContaining({ kind: "file", label: "سياسة.txt", fileId: file.id })]);
+  const download = await member.get(`${root}/files/${file.id}/download`);
+  expect(download.statusCode, download.body).toBe(200);
+  expect(download.json()).toMatchObject({ method: "GET", url: expect.any(String) });
   await stack.db.withWorkspace(ws, async (tx) => {
     await updateWorkspace(tx, { settings: { rerankModel: "bge-reranker-v2-m3" } });
     const doc = await upsertDocument(tx, { kbId, sourceId, uri: "fixture", title: file.name });
@@ -152,7 +158,13 @@ test("vibe's website read is a valid crawl source, queued for the worker and lis
   expect(queued).toContainEqual({ workspaceId: ws, sourceId: created.json().id });
   const listed = (await owner.get(`${sources}?limit=100`)).json().data;
   expect(listed).toEqual([
-    expect.objectContaining({ kind: "crawl", label: "https://engosoft.example/", documents: 0, ready: 0 }),
+    expect.objectContaining({
+      kind: "crawl",
+      label: "https://engosoft.example/",
+      documents: 0,
+      ready: 0,
+      fileId: null,
+    }),
   ]);
 });
 

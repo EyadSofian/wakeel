@@ -15,6 +15,7 @@ const source = (over: Partial<KnowledgeSourceSummary> = {}): KnowledgeSourceSumm
   error: null,
   lastFailure: null,
   stages: [],
+  fileId: null,
   ...over,
 });
 

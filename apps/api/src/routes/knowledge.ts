@@ -159,6 +159,7 @@ async function sourceSummary(tx: Tx, s: KbSource) {
     error: s.status === "failed" && sourceError.success ? failure(sourceError.data) : null,
     lastFailure: lastError.success ? { ...failure(lastError.data), stage: String(last.rows[0]?.["stage"]) } : null,
     stages: stages.rows,
+    fileId: c.kind === "file" ? c.fileId : null,
   });
 }
 
