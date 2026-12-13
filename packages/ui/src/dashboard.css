@@ -1480,6 +1480,11 @@
 .wk-dash-header__top > .wk-utilities {
   margin-inline-start: auto;
 }
+/* At the top of a page the line sits 16 px from the edge, not 32, so it reads as the page's bar and
+   not as an empty band above the title; its controls then line up with the Build bar's. */
+.wk-dash-page > .wk-dash-header:first-child:has(> .wk-dash-header__top) {
+  margin-block-start: calc(var(--space-6) - var(--space-9));
+}
 
 .wk-utilities {
   display: flex;
