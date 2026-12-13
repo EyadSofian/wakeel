@@ -6,12 +6,12 @@ import {
   Card,
   DashboardFrame,
   DashboardPage,
-  FRAME_CARD,
   FRAME_ITEM,
+  FrameAccountMenu,
+  FrameBrand,
   FrameGroup,
   FrameItemBody,
   FrameNav,
-  Monogram,
   useTheme,
 } from "@wakeel/ui";
 import {
@@ -19,9 +19,11 @@ import {
   Building2,
   CreditCard,
   Gauge,
-  Languages,
+  LockKeyhole,
+  LogOut,
   type LucideIcon,
   Moon,
+  PanelLeft,
   Plug,
   ScrollText,
   Settings,
@@ -30,9 +32,10 @@ import {
   Tags,
   Users,
 } from "lucide-react";
-import { isCode } from "../api/client";
+import { useSyncExternalStore } from "react";
+import { api, isCode } from "../api/client";
 import { useMe } from "../api/queries";
-import { ENDONYM, LOCALES, type MessageKey, useLocale, useT } from "../i18n";
+import { ENDONYM, LOCALES, type Locale, type MessageKey, useLocale, useT } from "../i18n";
 import { ErrorState, Loading } from "./States";
 
 /**
@@ -110,24 +113,96 @@ function Blocked({ title, body, action }: { title: string; body: string; action?
   );
 }
 
-/** The two controls every operator has: the theme, and the other language, named in itself. */
-function Preferences() {
+/** The column's folded state, remembered for this browser (as the Studio's is). */
+const RAIL_KEY = "wakeel-admin-sidebar";
+const railListeners = new Set<() => void>();
+
+function useRailCollapsed(): [boolean, () => void] {
+  const collapsed = useSyncExternalStore(
+    (notify) => {
+      railListeners.add(notify);
+      return () => railListeners.delete(notify);
+    },
+    () => {
+      try {
+        return localStorage.getItem(RAIL_KEY) === "collapsed";
+      } catch {
+        return false;
+      }
+    },
+    () => false,
+  );
+  const toggle = () => {
+    try {
+      localStorage.setItem(RAIL_KEY, collapsed ? "expanded" : "collapsed");
+    } catch {
+      // Without storage the choice lasts for this page only.
+    }
+    for (const notify of railListeners) notify();
+  };
+  return [collapsed, toggle];
+}
+
+/**
+ * The operator's menu (Eyad, 2026-12-13), the same menu as the Studio's: who is signed in, account
+ * security (two-step verification lives in the Studio), the way back to the Studio, the theme and
+ * the language, and sign out last.
+ */
+function AccountMenu({
+  name,
+  email,
+  role,
+  collapsed,
+}: {
+  name: string;
+  email: string;
+  role: string | null;
+  collapsed: boolean;
+}) {
   const t = useT();
   const { locale, setLocale } = useLocale();
   const [theme, toggleTheme] = useTheme();
-  const other = LOCALES.find((l) => l !== locale) ?? locale;
   return (
-    <>
-      <button type="button" className={FRAME_ITEM} onClick={toggleTheme}>
-        <FrameItemBody
-          icon={theme === "dark" ? <Sun /> : <Moon />}
-          label={theme === "dark" ? t("app.lightTheme") : t("app.darkTheme")}
-        />
-      </button>
-      <button type="button" className={FRAME_ITEM} lang={other} onClick={() => setLocale(other)}>
-        <FrameItemBody icon={<Languages />} label={ENDONYM[other]} />
-      </button>
-    </>
+    <FrameAccountMenu
+      label={t("app.menu")}
+      name={name}
+      email={email}
+      meta={role ?? undefined}
+      collapsed={collapsed}
+      entries={[
+        { key: "security", label: t("app.security"), icon: <LockKeyhole />, href: STUDIO_ACCOUNT },
+        { key: "studio", label: t("app.openStudio"), icon: <ArrowUpRight className="wk-flip-rtl" />, href: "/" },
+      ]}
+      choices={[
+        {
+          key: "theme",
+          label: t("app.theme"),
+          value: theme,
+          onChange: (next) => {
+            if (next !== theme) toggleTheme();
+          },
+          options: [
+            { value: "light", label: <Sun aria-hidden="true" />, title: t("app.light") },
+            { value: "dark", label: <Moon aria-hidden="true" />, title: t("app.dark") },
+          ],
+        },
+        {
+          key: "language",
+          label: t("app.language"),
+          value: locale,
+          onChange: (next) => setLocale(next as Locale),
+          options: LOCALES.map((l) => ({ value: l, label: ENDONYM[l], lang: l })),
+        },
+      ]}
+      signOut={{
+        label: t("app.signOut"),
+        icon: <LogOut className="wk-flip-rtl" />,
+        onSelect: () => {
+          // Signed out or not, the Studio's sign-in is where to go next.
+          void api.post("/v1/auth/sign-out").finally(() => window.location.assign(STUDIO_SIGN_IN));
+        },
+      }}
+    />
   );
 }
 
@@ -135,6 +210,7 @@ export function Shell() {
   const t = useT();
   const { locale } = useLocale();
   const me = useMe();
+  const [collapsed, toggleRail] = useRailCollapsed();
   const path = useRouterState({ select: (s) => s.location.pathname });
 
   if (me.isPending) {
@@ -180,40 +256,30 @@ export function Shell() {
 
   const allowed = new Set(me.data.permissions);
 
-  const person = me.data.user?.name || me.data.user?.email || "";
   return (
     <DashboardFrame
       nav={
         <FrameNav
           label={t("app.name")}
+          collapsed={collapsed}
           brand={
-            <>
-              <img src={BRAND.logo.mark} alt="" className="size-tile-sm object-contain" />
-              <span className="truncate" dir="auto">
-                {t("app.name")}
-              </span>
-            </>
+            <FrameBrand
+              mark={<img src={BRAND.logo.mark} alt="" />}
+              name={<span dir="auto">{t("app.name")}</span>}
+              collapsed={collapsed}
+              onToggle={toggleRail}
+              labels={{ expand: t("rail.expand"), collapse: t("rail.collapse") }}
+              expandIcon={<PanelLeft />}
+              collapseIcon={<PanelLeft />}
+            />
           }
           footer={
-            <>
-              <Preferences />
-              <a className={FRAME_ITEM} href="/">
-                <FrameItemBody icon={<ArrowUpRight className="wk-flip-rtl" />} label={t("app.openStudio")} />
-              </a>
-              <div className={`${FRAME_CARD} wk-frame-card--quiet`}>
-                <Monogram name={person} shape="round" />
-                <span className="wk-frame-card__text">
-                  <span className="wk-frame-card__title" dir="auto">
-                    {person}
-                  </span>
-                  {me.data.roleName === null ? null : (
-                    <span className="wk-frame-card__meta" dir="auto">
-                      {me.data.roleName}
-                    </span>
-                  )}
-                </span>
-              </div>
-            </>
+            <AccountMenu
+              name={me.data.user?.name ?? ""}
+              email={me.data.user?.email ?? ""}
+              role={me.data.roleName}
+              collapsed={collapsed}
+            />
           }
         >
           {/* `aria-current="page"` is what tells a screen reader where it is; the notch is the
@@ -222,7 +288,7 @@ export function Shell() {
             <FrameGroup key={group.label} label={t(group.label)}>
               {group.modules.map((m) => {
                 const Glyph = m.icon;
-                const body = <FrameItemBody icon={<Glyph />} label={t(m.label)} />;
+                const body = <FrameItemBody icon={<Glyph />} label={t(m.label)} collapsed={collapsed} />;
                 if (!allowed.has(m.needs)) {
                   return (
                     <span key={m.to} className={FRAME_ITEM} aria-disabled="true" title={t("nav.noPermission")}>
@@ -232,7 +298,13 @@ export function Shell() {
                 }
                 const current = m.to === "/" ? path === "/" : path.startsWith(m.to);
                 return (
-                  <Link key={m.to} to={m.to} className={FRAME_ITEM} aria-current={current ? "page" : undefined}>
+                  <Link
+                    key={m.to}
+                    to={m.to}
+                    className={FRAME_ITEM}
+                    aria-current={current ? "page" : undefined}
+                    title={collapsed ? t(m.label) : undefined}
+                  >
                     {body}
                   </Link>
                 );

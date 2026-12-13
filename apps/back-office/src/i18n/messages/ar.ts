@@ -16,10 +16,15 @@ export const ar: Record<MessageKey, string> = {
   "app.openStudio": "فتح الاستوديو",
   "app.themeLight": "التبديل إلى المظهر الفاتح",
   "app.themeDark": "التبديل إلى المظهر الداكن",
-  "app.lightTheme": "المظهر الفاتح",
-  "app.darkTheme": "المظهر الداكن",
   "app.theme": "المظهر",
   "app.language": "اللغة",
+  "app.menu": "الحساب",
+  "app.security": "أمان الحساب",
+  "app.light": "فاتح",
+  "app.dark": "داكن",
+  "app.signOut": "تسجيل الخروج",
+  "rail.expand": "توسيع الشريط الجانبي",
+  "rail.collapse": "طي الشريط الجانبي",
 
   // Navigation
   "nav.overview": "نظرة عامة",

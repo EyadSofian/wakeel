@@ -135,6 +135,29 @@ export function useStartSocialSignIn() {
   });
 }
 
+/**
+ * Whether the signed-in person administers the platform, so the account menu can offer the Back
+ * Office. Asked of `/v1/admin/me`, which answers 403 to everyone else. An administrator who still
+ * has to turn on two-step verification is an administrator too: the Back Office tells them what to
+ * do. This only decides a link; every Back Office request is checked again on the server.
+ */
+export function useAdminAccess() {
+  return useQuery({
+    queryKey: ["session", "admin"] as const,
+    queryFn: async () => {
+      try {
+        await api<unknown>("GET", "/v1/admin/me");
+        return true;
+      } catch (e) {
+        if (e instanceof ApiError && e.code === "admin_mfa_required") return true;
+        return false;
+      }
+    },
+    retry: false,
+    staleTime: 5 * 60_000,
+  });
+}
+
 /** Whether two-factor is on for the signed-in account (the Back Office requires it of admins). */
 export function useTwoFactorStatus() {
   return useQuery({

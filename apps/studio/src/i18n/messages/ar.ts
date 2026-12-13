@@ -189,4 +189,14 @@ export const ar: Record<MessageKey, string> = {
 
   "common.retry": "حاول مرة أخرى",
   "common.dismiss": "إغلاق",
+  "account.menu": "الحساب",
+  "account.security": "أمان الحساب",
+  "account.backOffice": "لوحة الإدارة",
+  "account.theme": "المظهر",
+  "account.light": "فاتح",
+  "account.dark": "داكن",
+  "account.language": "اللغة",
+  "account.signOut": "تسجيل الخروج",
+  "rail.expand": "توسيع الشريط الجانبي",
+  "rail.collapse": "طي الشريط الجانبي",
 };

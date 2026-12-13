@@ -203,6 +203,16 @@ export const en = {
   "common.unexpectedFix": "Reload the page and try again.",
   "common.retry": "Try again",
   "common.dismiss": "Dismiss",
+  "account.menu": "Account",
+  "account.security": "Account security",
+  "account.backOffice": "Back Office",
+  "account.theme": "Theme",
+  "account.light": "Light",
+  "account.dark": "Dark",
+  "account.language": "Language",
+  "account.signOut": "Sign out",
+  "rail.expand": "Expand the sidebar",
+  "rail.collapse": "Collapse the sidebar",
 } as const;
 
 /** Every key the application may ask for. */

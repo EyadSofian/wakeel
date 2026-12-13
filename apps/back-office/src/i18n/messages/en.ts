@@ -12,10 +12,15 @@ export const en = {
   "app.openStudio": "Open Studio",
   "app.themeLight": "Switch to the light theme",
   "app.themeDark": "Switch to the dark theme",
-  "app.lightTheme": "Light theme",
-  "app.darkTheme": "Dark theme",
   "app.theme": "Theme",
   "app.language": "Language",
+  "app.menu": "Account",
+  "app.security": "Account security",
+  "app.light": "Light",
+  "app.dark": "Dark",
+  "app.signOut": "Sign out",
+  "rail.expand": "Expand the sidebar",
+  "rail.collapse": "Collapse the sidebar",
 
   // Navigation
   "nav.overview": "Overview",
