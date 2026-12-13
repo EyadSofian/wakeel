@@ -6,13 +6,14 @@ import { type MessageKey, useT } from "../../i18n";
 import { AppShell } from "../../shell/AppShell";
 import { Page, PageHeader } from "../../shell/PageHeader";
 
-export type SettingsTab = "general" | "members" | "api-keys" | "models" | "audit";
+export type SettingsTab = "general" | "members" | "api-keys" | "models" | "billing" | "audit";
 
 const TABS: { id: SettingsTab; label: MessageKey }[] = [
   { id: "general", label: "workspace.settings.tab.general" },
   { id: "members", label: "workspace.settings.tab.members" },
   { id: "api-keys", label: "workspace.settings.tab.apiKeys" },
   { id: "models", label: "workspace.settings.tab.models" },
+  { id: "billing", label: "billing.tab" },
   { id: "audit", label: "audit.tab" },
 ];
 

@@ -8,6 +8,7 @@ import {
   AgentsHome,
   ApiKeys,
   AuditLog,
+  Billing,
   CreateAgent,
   General,
   Members,
@@ -117,5 +118,20 @@ export const modelsRoute = createRoute({
   component: function ModelsRoute() {
     const { workspaceId } = workspaceRoute.useParams();
     return <RequireSession>{() => <ModelsSettings workspaceId={workspaceId} />}</RequireSession>;
+  },
+});
+
+/**
+ * Settings → Billing (ADR-106). Polar sends a buyer back here with `?checkout=<id>`; the screen
+ * waits for the api to show the payment and then drops it. The parameter itself grants nothing.
+ */
+export const billingRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: "/settings/billing",
+  validateSearch: (search: Record<string, unknown>): { checkout?: string } =>
+    typeof search["checkout"] === "string" && search["checkout"] !== "" ? { checkout: search["checkout"] } : {},
+  component: function BillingRoute() {
+    const { workspaceId } = workspaceRoute.useParams();
+    return <RequireSession>{() => <Billing workspaceId={workspaceId} />}</RequireSession>;
   },
 });

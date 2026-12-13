@@ -234,6 +234,28 @@ describe("webhook", () => {
     expect(polar.portals.at(-1)).toBe(workspaceId);
   });
 
+  test("after a paid subscription ends, the owner can buy again", async () => {
+    const { owner, workspaceId } = await customerWorkspace(stack);
+    const started = new Date(Date.now() - 60_000).toISOString();
+    expect((await deliver(await subscriptionEvent(workspaceId, "monthly", { modified_at: started }))).statusCode).toBe(
+      200,
+    );
+    const ended = await subscriptionEvent(workspaceId, "monthly", {
+      status: "canceled",
+      ended_at: new Date().toISOString(),
+      modified_at: new Date().toISOString(),
+    });
+    expect((await deliver({ ...ended, type: "subscription.revoked" })).statusCode).toBe(200);
+
+    const billing = WorkspaceBilling.parse((await owner.get(`/v1/workspaces/${workspaceId}/billing`)).json());
+    expect(billing.subscription).toBeNull();
+    const again = await owner.send("POST", `/v1/workspaces/${workspaceId}/billing/checkout`, {
+      planKey: "starter",
+      interval: "monthly",
+    });
+    expect(again.statusCode).toBe(200);
+  });
+
   test("an event that matches no workspace is accepted, stored and not applied", async () => {
     const body = await subscriptionEvent(newId("ws"), "monthly");
     const res = await deliver(body);

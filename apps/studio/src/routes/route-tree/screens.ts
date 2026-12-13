@@ -32,6 +32,7 @@ export const KnowledgeScreen = lazyRouteComponent(() => import("../knowledge/Kno
 export const ModelsSettings = lazyRouteComponent(() => import("../settings/models/ModelsSettings"), "ModelsSettings");
 export const TablesScreen = lazyRouteComponent(() => import("../tables/TablesScreen"), "TablesScreen");
 export const AuditLog = lazyRouteComponent(() => import("../workspace/AuditLog"), "AuditLog");
+export const Billing = lazyRouteComponent(() => import("../workspace/Billing"), "Billing");
 export const UsageScreen = lazyRouteComponent(() => import("../workspace/UsageScreen"), "UsageScreen");
 export const ApiKeys = lazyRouteComponent(() => import("../workspace/ApiKeys"), "ApiKeys");
 export const General = lazyRouteComponent(() => import("../workspace/General"), "General");
@@ -61,6 +62,7 @@ export function preloadScreens(): void {
     TablesScreen,
     ApiKeys,
     AuditLog,
+    Billing,
     UsageScreen,
     General,
     Members,
