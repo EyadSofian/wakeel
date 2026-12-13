@@ -11,7 +11,7 @@ import {
   Subscription,
   SubscriptionList,
   type SubscriptionListQuery,
-} from "@wakeel/contracts";
+} from "@wakeel/contracts/browser";
 import { api, rememberCsrf } from "./client";
 
 /**

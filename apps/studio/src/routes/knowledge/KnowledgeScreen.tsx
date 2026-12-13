@@ -9,7 +9,7 @@ import {
   KnowledgeSourceSummary,
   type KnowledgeSummary,
   TestKnowledgeResult,
-} from "@wakeel/contracts";
+} from "@wakeel/contracts/browser";
 import {
   Badge,
   Button,

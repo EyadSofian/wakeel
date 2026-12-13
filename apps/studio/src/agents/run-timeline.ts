@@ -1,4 +1,4 @@
-import { AGENT_MAIN, type AgentRunEvent, type RunError, type RunTokens } from "@wakeel/contracts";
+import { AGENT_MAIN, type AgentRunEvent, type RunError, type RunTokens } from "@wakeel/contracts/browser";
 
 /**
  * A run as rows for the timeline (ADR-079 §3 "Runs"): one row per model step, tool call, knowledge

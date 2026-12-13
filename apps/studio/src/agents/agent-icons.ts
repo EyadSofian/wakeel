@@ -9,7 +9,7 @@ import {
   Table,
   TreeStructure,
 } from "@phosphor-icons/react";
-import type { AgentSpec, ToolKind } from "@wakeel/contracts";
+import type { AgentSpec, ToolKind } from "@wakeel/contracts/browser";
 import { ICONS } from "./appearance";
 import type { Selection } from "./model";
 

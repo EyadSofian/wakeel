@@ -8,8 +8,8 @@ import type {
   WorkspaceResponse,
   WorkspaceRole,
   WorkspaceSummary,
-} from "@wakeel/contracts";
-import { PublicPlansResponse, QuotaStatus } from "@wakeel/contracts";
+} from "@wakeel/contracts/browser";
+import { PublicPlansResponse, QuotaStatus } from "@wakeel/contracts/browser";
 import { ApiError, api, setCsrfToken } from "./client";
 
 /** Query keys and hooks for the Phase 1 Studio API (tasks 1.2–1.6). */

@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { BRIDGE_EVENT_TYPES, type StudioConnection } from "@wakeel/contracts";
+import { BRIDGE_EVENT_TYPES, type StudioConnection } from "@wakeel/contracts/browser";
 import {
   Badge,
   Button,

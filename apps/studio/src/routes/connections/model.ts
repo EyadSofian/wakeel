@@ -1,4 +1,4 @@
-import { BRIDGE_EVENT_TYPES, type BridgeDelivery, ERRORS, type StudioConnection } from "@wakeel/contracts";
+import { BRIDGE_EVENT_TYPES, type BridgeDelivery, ERRORS, type StudioConnection } from "@wakeel/contracts/browser";
 import type { Tone } from "@wakeel/ui";
 
 /** Pure helpers for the Connections screens (task 5.5, design system §5.11). */

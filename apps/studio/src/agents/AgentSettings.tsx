@@ -1,6 +1,6 @@
 import { DownloadSimple, Key, UploadSimple } from "@phosphor-icons/react";
 import { useNavigate } from "@tanstack/react-router";
-import { agentSecrets, type ConfigEnv, type ConfigVariableResponse } from "@wakeel/contracts";
+import { agentSecrets, type ConfigEnv, type ConfigVariableResponse } from "@wakeel/contracts/browser";
 import {
   Badge,
   Banner,

@@ -1,4 +1,4 @@
-import { BotMessagePayload, Citation, UserMessagePayload } from "@wakeel/contracts";
+import { BotMessagePayload, Citation, UserMessagePayload } from "@wakeel/contracts/browser";
 import { emptyTranscript, type Transcript, type TranscriptEntry } from "@wakeel/ui";
 import { z } from "zod";
 

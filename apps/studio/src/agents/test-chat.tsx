@@ -1,4 +1,4 @@
-import type { AgentRunEvent, BridgeEvent } from "@wakeel/contracts";
+import type { AgentRunEvent, BridgeEvent } from "@wakeel/contracts/browser";
 import {
   applyEvent,
   Button,

@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import type { SubscriptionRow, SubscriptionState } from "@wakeel/contracts";
+import type { SubscriptionRow, SubscriptionState } from "@wakeel/contracts/browser";
 import { Button, Field, HeaderSearch, Select, Table, Td, THead, Th, Tr } from "@wakeel/ui";
 import { Search } from "lucide-react";
 import { useState } from "react";

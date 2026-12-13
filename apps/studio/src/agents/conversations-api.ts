@@ -1,5 +1,5 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { ConversationHistoryPage, ConversationTranscriptPage } from "@wakeel/contracts";
+import { ConversationHistoryPage, ConversationTranscriptPage } from "@wakeel/contracts/browser";
 import { api } from "../api/client";
 import { agentKeys } from "./api";
 

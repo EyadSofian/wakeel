@@ -19,7 +19,7 @@ import {
   WarningCircle,
 } from "@phosphor-icons/react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import type { AgentActivity, AuditEntryResponse } from "@wakeel/contracts";
+import type { AgentActivity, AuditEntryResponse } from "@wakeel/contracts/browser";
 import {
   ADD_CARD,
   AddCardBody,

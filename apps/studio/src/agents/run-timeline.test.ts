@@ -1,4 +1,4 @@
-import type { AgentRunEvent } from "@wakeel/contracts";
+import type { AgentRunEvent } from "@wakeel/contracts/browser";
 import { describe, expect, test } from "vitest";
 import { fmtMs, graphNodeOf, liveStatus, timeline } from "./run-timeline";
 

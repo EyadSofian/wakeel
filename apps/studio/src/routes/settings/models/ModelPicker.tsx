@@ -1,4 +1,4 @@
-import type { ModelSummary } from "@wakeel/contracts";
+import type { ModelSummary } from "@wakeel/contracts/browser";
 import { Select } from "@wakeel/ui";
 import type { SelectHTMLAttributes } from "react";
 

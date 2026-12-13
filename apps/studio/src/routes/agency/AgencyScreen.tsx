@@ -7,7 +7,7 @@ import {
   type AgencyRole,
   AgencySummary,
   type ClientAccessRole,
-} from "@wakeel/contracts";
+} from "@wakeel/contracts/browser";
 import {
   Badge,
   Button,
