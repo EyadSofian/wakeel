@@ -492,30 +492,6 @@ describe("payments and invoices", () => {
       isInvoiceGenerated: true,
       customerId: `cus_${workspaceId}`,
       customerExternalId: workspaceId,
-      invoice: {
-        subtotalAmount: 20000,
-        discountAmount: 0,
-        taxAmount: 0,
-        billingName: "طه عارف",
-        billingAddress: {
-          line1: "Yarmook street 6",
-          line2: null,
-          postalCode: "11461",
-          city: "Riyadh",
-          state: null,
-          country: "SA",
-        },
-        customerName: "Taha",
-        customerEmail: "buyer@example.test",
-        items: [
-          {
-            label: "Wakeelk Starter, monthly",
-            amount: 20000,
-            start: "2026-12-14T00:00:00Z",
-            end: "2027-01-14T00:00:00Z",
-          },
-        ],
-      },
     };
     const theirs: PolarOrder = { ...mine, id: "ord_someone_else", customerId: "cus_other", customerExternalId: null };
     polar.orders.push(mine, theirs);
@@ -535,17 +511,9 @@ describe("payments and invoices", () => {
     const viewer = await memberWith(workspaceId, "viewer");
     expect((await viewer.get(`/v1/workspaces/${workspaceId}/billing/orders`)).statusCode).toBe(403);
 
-    // Wakeelk's own invoice: a PDF, as an attachment, for this workspace's order only.
-    const pdf = await owner.get(`/v1/workspaces/${workspaceId}/billing/orders/${mine.id}/invoice.pdf`);
-    expect(pdf.statusCode).toBe(200);
-    expect(pdf.headers["content-type"]).toBe("application/pdf");
-    expect(pdf.headers["content-disposition"]).toBe('attachment; filename="Wakeelk-invoice-WAK-0001.pdf"');
-    expect(pdf.rawPayload.subarray(0, 5).toString("latin1")).toBe("%PDF-");
-    expect((await owner.get(`/v1/workspaces/${workspaceId}/billing/orders/${theirs.id}/invoice.pdf`)).statusCode).toBe(
+    // Polar's invoice is the only one: Wakeelk serves no PDF of its own (Polar terms §10.1).
+    expect((await owner.get(`/v1/workspaces/${workspaceId}/billing/orders/${mine.id}/invoice.pdf`)).statusCode).toBe(
       404,
-    );
-    expect((await viewer.get(`/v1/workspaces/${workspaceId}/billing/orders/${mine.id}/invoice.pdf`)).statusCode).toBe(
-      403,
     );
 
     // The Back Office sees the same payments and invoice; a customer is not an administrator.
@@ -554,10 +522,23 @@ describe("payments and invoices", () => {
       (await billingAdmin.get(`/v1/admin/workspaces/${workspaceId}/billing/orders`)).json(),
     );
     expect(adminList.orders.map((o) => o.id)).toEqual([mine.id]);
-    const adminPdf = await billingAdmin.get(
-      `/v1/admin/workspaces/${workspaceId}/billing/orders/${mine.id}/invoice.pdf`,
+    polar.invoices.set(mine.id, "https://polar.sh/invoices/WAK-0001.pdf");
+    const adminInvoice = await billingAdmin.send(
+      "POST",
+      `/v1/admin/workspaces/${workspaceId}/billing/orders/${mine.id}/invoice`,
     );
-    expect(adminPdf.headers["content-type"]).toBe("application/pdf");
+    expect(BillingRedirect.parse(adminInvoice.json()).url).toBe("https://polar.sh/invoices/WAK-0001.pdf");
+    const adminOther = await billingAdmin.send(
+      "POST",
+      `/v1/admin/workspaces/${workspaceId}/billing/orders/${theirs.id}/invoice`,
+    );
+    expect(adminOther.statusCode).toBe(404);
+    expect(
+      (await owner.send("POST", `/v1/admin/workspaces/${workspaceId}/billing/orders/${mine.id}/invoice`)).statusCode,
+    ).toBe(403);
+    expect(
+      (await billingAdmin.get(`/v1/admin/workspaces/${workspaceId}/billing/orders/${mine.id}/invoice.pdf`)).statusCode,
+    ).toBe(404);
     expect((await owner.get(`/v1/admin/workspaces/${workspaceId}/billing/orders`)).statusCode).toBe(403);
   });
 });

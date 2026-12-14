@@ -68,10 +68,10 @@ export function useBillingOrders(ws: string, enabled: boolean, refetchInterval: 
 }
 
 /**
- * Opens Polar's own tax invoice for one order in a new tab (Polar is the merchant of record).
- * Wakeelk's own PDF is a plain same-origin link instead (`invoicePdfUrl`). The address is Polar's
- * and short-lived, so it is fetched on the click and never kept; `noopener` keeps Polar's page from
- * reaching back into the Studio.
+ * Opens the invoice for one order in a new tab: Polar's own, the only one there is. Polar is the
+ * merchant of record and its terms (§10.1) bar Wakeelk from issuing its own (ADR-106 amendment 11).
+ * The address is Polar's and short-lived, so it is fetched on the click and never kept; `noopener`
+ * keeps Polar's page from reaching back into the Studio.
  */
 export function useOrderInvoice(ws: string) {
   return useMutation({

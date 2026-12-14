@@ -32,7 +32,6 @@ import {
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { requireAdmin } from "../admin";
-import { invoiceFromOrder, renderInvoicePdf } from "../billing/invoice-pdf";
 import type { PolarClient, PolarCustomerRef, PolarOrder, PolarProduct } from "../billing/polar";
 import { verifyPolarSignature } from "../billing/signature";
 import { requireSession } from "../session";
@@ -155,14 +154,6 @@ export async function billingRoutes(app: FastifyInstance, deps: BillingRouteDeps
     return reply.header("cache-control", "no-store").send(BillingRedirect.parse({ url }));
   });
 
-  /** Wakeelk's own invoice for one of the workspace's orders, as a PDF (ADR-106 amendment 10). */
-  app.get("/v1/workspaces/:workspaceId/billing/orders/:orderId/invoice.pdf", async (request, reply) => {
-    const { workspaceId } = await requireMember(studio, request, reply, "workspace.update");
-    if (billing === undefined) throw notConfigured();
-    const order = await ownedOrder(studio, billing, workspaceId, OrderParams.parse(request.params).orderId);
-    return sendInvoice(reply, order);
-  });
-
   // The Back Office: every subscriber's payments and invoices (ADR-106 amendment 10) ---------------
 
   app.get("/v1/admin/workspaces/:workspaceId/billing/orders", async (request, reply) => {
@@ -174,12 +165,18 @@ export async function billingRoutes(app: FastifyInstance, deps: BillingRouteDeps
     return reply.header("cache-control", "no-store").send(BillingOrderList.parse({ orders: orders.map(listed) }));
   });
 
-  app.get("/v1/admin/workspaces/:workspaceId/billing/orders/:orderId/invoice.pdf", async (request, reply) => {
+  /*
+   * Polar's invoice for one subscriber's order, for support. There is no other: Polar is the seller,
+   * and its terms (§10.1) bar Wakeelk from issuing an invoice of its own (ADR-106 amendment 11).
+   */
+  app.post("/v1/admin/workspaces/:workspaceId/billing/orders/:orderId/invoice", async (request, reply) => {
     await requireAdmin(studio, request, reply, "subscriptions.read");
     if (billing === undefined) throw notConfigured();
     const { workspaceId, orderId } = AdminOrderParams.parse(request.params);
     const order = await ownedOrder(studio, billing, workspaceId, orderId);
-    return sendInvoice(reply, order);
+    const url = await billing.polar.invoiceUrl(order);
+    if (url === undefined) throw new AppError("billing_invoice_pending");
+    return reply.header("cache-control", "no-store").send(BillingRedirect.parse({ url }));
   });
 
   // Pay first, then sign up (ADR-077 §6) -------------------------------------------------------------
@@ -356,17 +353,6 @@ async function ownedOrder(
     throw new AppError("not_found");
   }
   return order;
-}
-
-async function sendInvoice(reply: FastifyReply, order: PolarOrder) {
-  const data = invoiceFromOrder(order);
-  const pdf = await renderInvoicePdf(data);
-  const file = `Wakeelk-invoice-${data.number.replace(/[^A-Za-z0-9-]/g, "")}.pdf`;
-  return reply
-    .header("cache-control", "private, no-store")
-    .header("content-disposition", `attachment; filename="${file}"`)
-    .type("application/pdf")
-    .send(pdf);
 }
 
 async function customerRef(studio: StudioDeps, workspaceId: string): Promise<PolarCustomerRef> {

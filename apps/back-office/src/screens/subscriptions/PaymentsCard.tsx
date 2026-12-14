@@ -1,35 +1,22 @@
 import type { BillingOrder } from "@wakeel/contracts/browser";
-import {
-  Badge,
-  Banner,
-  Button,
-  buttonClasses,
-  Card,
-  EmptyState,
-  Skeleton,
-  Table,
-  Td,
-  THead,
-  Th,
-  type Tone,
-  Tr,
-} from "@wakeel/ui";
+import { Badge, Banner, Button, Card, EmptyState, Skeleton, Table, Td, THead, Th, type Tone, Tr } from "@wakeel/ui";
 import { ApiError } from "@wakeel/web/api";
 import { Download, Receipt } from "lucide-react";
-import { isBillingOff, useBillingOrders } from "../../api/queries";
+import { isBillingOff, useBillingOrders, useOrderInvoice } from "../../api/queries";
 import { type MessageKey, useLocale, useT } from "../../i18n";
-import { formatMoney, invoiceHref, type OrderStatus, orderStatus } from "../../lib/money";
+import { formatMoney, type OrderStatus, orderStatus } from "../../lib/money";
 
 /**
- * A workspace's payments through Polar, each with Wakeelk's own invoice (ADR-106 amendment 10).
+ * A workspace's payments through Polar, each with Polar's invoice (ADR-106 amendment 11). Polar is
+ * the seller, and its terms (§10.1) bar Wakeelk from issuing an invoice of its own.
  *
  * Read with `subscriptions.read`. The list itself is the proof a workspace pays: an administrator's
  * subscription has none. When payments are off on the platform the api answers
  * `billing_not_configured`, which is a fact about the platform rather than a fault, so it is a quiet
  * note and not an error card.
  *
- * The invoice is a plain same-origin link with `download`: the browser fetches it with the
- * session cookie and saves the PDF the api names, with no script in between.
+ * The invoice's address is Polar's and short-lived, so it is asked for on the click and opened in a
+ * new tab; a failure is said on its own row, under the button that was pressed.
  */
 
 const ORDER_STATUS: Record<OrderStatus, { label: MessageKey; tone?: Tone }> = {
@@ -42,6 +29,9 @@ const ORDER_STATUS: Record<OrderStatus, { label: MessageKey; tone?: Tone }> = {
 export function PaymentsCard({ workspaceId }: { workspaceId: string }) {
   const t = useT();
   const orders = useBillingOrders(workspaceId);
+  const invoice = useOrderInvoice(workspaceId);
+  const failedId = invoice.isError ? (invoice.variables ?? null) : null;
+  const busyId = invoice.isPending ? (invoice.variables ?? null) : null;
   const off = orders.isError && isBillingOff(orders.error);
   // A table runs to the card's edges; a message keeps the card's padding.
   const table = !orders.isError && (orders.isPending || orders.data.length > 0);
@@ -63,7 +53,15 @@ export function PaymentsCard({ workspaceId }: { workspaceId: string }) {
           <PaymentsHead />
           <tbody>
             {orders.data.map((order) => (
-              <OrderRow key={order.id} workspaceId={workspaceId} order={order} />
+              <OrderRow
+                key={order.id}
+                order={order}
+                busy={busyId === order.id}
+                // One invoice opens at a time, so a second click cannot race the first.
+                disabled={busyId !== null}
+                error={failedId === order.id ? invoice.error : null}
+                onInvoice={() => invoice.mutate(order.id)}
+              />
             ))}
           </tbody>
         </Table>
@@ -98,6 +96,22 @@ function PaymentsFailed({ error, onRetry }: { error: unknown; onRetry: () => voi
   );
 }
 
+/** Why Polar's invoice did not open: the api's title, fix and request id. */
+function InvoiceFailed({ error }: { error: unknown }) {
+  const t = useT();
+  const problem = error instanceof ApiError && error.problem.status > 0 ? error.problem : undefined;
+  return (
+    <Banner tone="error" title={problem?.title ?? t("state.errorTitle")}>
+      {problem?.fix ? <span dir="auto">{problem.fix}</span> : null}
+      {problem?.requestId ? (
+        <span className="block text-small text-tertiary">
+          <bdi dir="ltr">{problem.requestId}</bdi>
+        </span>
+      ) : null}
+    </Banner>
+  );
+}
+
 function PaymentsHead() {
   const t = useT();
   return (
@@ -116,51 +130,74 @@ function PaymentsHead() {
   );
 }
 
-function OrderRow({ workspaceId, order }: { workspaceId: string; order: BillingOrder }) {
+function OrderRow({
+  order,
+  busy,
+  disabled,
+  error,
+  onInvoice,
+}: {
+  order: BillingOrder;
+  busy: boolean;
+  disabled: boolean;
+  error: unknown;
+  onInvoice: () => void;
+}) {
   const t = useT();
   const { formatDate } = useLocale();
   const status = orderStatus(order);
   const date = formatDate(order.createdAt, { dateStyle: "medium" });
   const tone = ORDER_STATUS[status].tone;
   return (
-    <Tr>
-      <Td className="whitespace-nowrap tabular-nums text-secondary">{date}</Td>
-      <Td className="max-w-0 truncate text-primary">
-        <span dir="auto">{order.description}</span>
-      </Td>
-      <Td className="whitespace-nowrap">
-        <span className="flex flex-col">
-          {/* Dollars in every language, written as Polar's receipt writes them. */}
-          <span dir="ltr" className="tabular-nums text-primary">
-            {formatMoney(order.totalAmount, order.currency)}
-          </span>
-          {status === "partiallyRefunded" ? (
-            <span className="text-small text-secondary">
-              {t("payments.refunded", { amount: `⁦${formatMoney(order.refundedAmount, order.currency)}⁩` })}
+    <>
+      <Tr>
+        <Td className="whitespace-nowrap tabular-nums text-secondary">{date}</Td>
+        <Td className="max-w-0 truncate text-primary">
+          <span dir="auto">{order.description}</span>
+        </Td>
+        <Td className="whitespace-nowrap">
+          <span className="flex flex-col">
+            {/* Dollars in every language, written as Polar's receipt writes them. */}
+            <span dir="ltr" className="tabular-nums text-primary">
+              {formatMoney(order.totalAmount, order.currency)}
             </span>
+            {status === "partiallyRefunded" ? (
+              <span className="text-small text-secondary">
+                {t("payments.refunded", { amount: `⁦${formatMoney(order.refundedAmount, order.currency)}⁩` })}
+              </span>
+            ) : null}
+          </span>
+        </Td>
+        <Td>
+          <Badge {...(tone === undefined ? {} : { tone })}>{t(ORDER_STATUS[status].label)}</Badge>
+        </Td>
+        <Td className="whitespace-nowrap text-secondary">
+          <span dir="ltr">{order.invoiceNumber ?? "—"}</span>
+        </Td>
+        <Td className="text-end">
+          {order.paid ? (
+            <Button
+              type="button"
+              size="compact"
+              variant="ghost"
+              icon={<Download />}
+              disabled={disabled}
+              aria-label={t("payments.downloadFor", { date })}
+              onClick={onInvoice}
+            >
+              {busy ? t("payments.opening") : t("payments.download")}
+            </Button>
           ) : null}
-        </span>
-      </Td>
-      <Td>
-        <Badge {...(tone === undefined ? {} : { tone })}>{t(ORDER_STATUS[status].label)}</Badge>
-      </Td>
-      <Td className="whitespace-nowrap text-secondary">
-        <span dir="ltr">{order.invoiceNumber ?? "—"}</span>
-      </Td>
-      <Td className="text-end">
-        {order.paid ? (
-          <a
-            href={invoiceHref(workspaceId, order.id)}
-            download
-            className={buttonClasses("ghost", "compact")}
-            aria-label={t("payments.downloadFor", { date })}
-          >
-            <Download className="size-icon" strokeWidth={1.5} aria-hidden="true" />
-            {t("payments.download")}
-          </a>
-        ) : null}
-      </Td>
-    </Tr>
+        </Td>
+      </Tr>
+      {error ? (
+        <tr className="border-b border-hairline last:border-b-0">
+          <td colSpan={6} className="px-7 pb-5">
+            <InvoiceFailed error={error} />
+          </td>
+        </tr>
+      ) : null}
+    </>
   );
 }
 

@@ -32,7 +32,3 @@ export function orderStatus(order: Pick<BillingOrder, "refundedAmount" | "totalA
   if (order.status === "partially_refunded") return "partiallyRefunded" as const;
   return order.paid ? ("paid" as const) : ("pending" as const);
 }
-
-/** The same-origin address of Wakeelk's own invoice for one order (the Back Office is under /admin). */
-export const invoiceHref = (workspaceId: string, orderId: string): string =>
-  `/v1/admin/workspaces/${encodeURIComponent(workspaceId)}/billing/orders/${encodeURIComponent(orderId)}/invoice.pdf`;

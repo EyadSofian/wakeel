@@ -132,6 +132,14 @@ Eyad asked for customers to be able to pay the next day. What was built differs 
    - An unpaid intent expires after 7 days. A paid one never expires, because the buyer has paid.
    - **Payments and invoices:** `GET /v1/workspaces/:id/billing/orders` lists the customer's Polar orders. `POST …/orders/:orderId/invoice` generates the invoice if needed and returns its URL. Both need `workspace.update` (owners and admins). Another customer's order is `not_found`. The token needs `orders:read` and `orders:write` for these.
 
+10. **Wakeelk's own invoice PDF (2026-12-14, PRs #317 and #318; withdrawn by amendment 11).** The api rendered a branded PDF for each Polar order on download (`invoice.pdf`, for the customer and the Back Office), beside Polar's invoice. The code cited "amendment 10", but this ADR never recorded it.
+
+11. **Polar's invoice is the only invoice (2026-12-14).** Polar's Master Services Terms §10.1 say the seller "shall not issue any invoice or make any demand for payment to any Buyer in a Transaction", because Polar is the seller (§4.1). Asked whether to remove the PDF and have every download open Polar's invoice, Eyad wrote "أيوه، ابدأ". So:
+    - The `invoice.pdf` routes are removed, for the customer and the Back Office, together with the renderer, its fonts and logo, and the `pdfkit` dependency. Both paths answer 404.
+    - Every "Download invoice" button, in the Studio's payments table, in the notice after a checkout, and in the Back Office, calls `POST …/orders/:orderId/invoice` and opens Polar's invoice in a new tab. The Back Office uses a new route, `POST /v1/admin/workspaces/:id/billing/orders/:orderId/invoice`, with `subscriptions.read`.
+    - Polar refuses to generate an invoice for an order with no billing name or address (422). The api answers `billing_invoice_needs_address`, and its fix sends the customer to Manage billing (Polar's portal). Polar's invoice cannot be changed once it is made.
+    - The Billing page and the payments table stay as they were. Only the invoice changed.
+
 ## Build order, when approved
 
 ADR-077's order, on Polar. Tests first throughout.
