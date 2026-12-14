@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
   ApiError,
   api,
+  apiPath,
   csrfHeaders,
   fieldErrors,
   ifMatch,
@@ -159,5 +160,21 @@ describe("helpers", () => {
     expect(csrfHeaders()).toEqual({});
     setCsrfToken("tok");
     expect(csrfHeaders()).toEqual({ "x-csrf-token": "tok" });
+  });
+});
+
+describe("apiPath", () => {
+  test("encodes every interpolated value as one path segment", () => {
+    expect(apiPath`/v1/admin/users/${"usr_1"}/suspend`).toBe("/v1/admin/users/usr_1/suspend");
+    // A value can never add a segment, a query or a fragment to the path it is put in.
+    expect(apiPath`/v1/admin/users/${"../admins"}`).toBe("/v1/admin/users/..%2Fadmins");
+    expect(apiPath`/v1/admin/plans/${"a?b#c"}/draft`).toBe("/v1/admin/plans/a%3Fb%23c/draft");
+    expect(apiPath`/v1/admin/subscriptions/${"sub 1"}/${"cancel"}`).toBe("/v1/admin/subscriptions/sub%201/cancel");
+  });
+
+  test("leaves the literal parts alone, and encodes Arabic and numbers", () => {
+    expect(apiPath`/v1/admin/plans/${"خطة"}`).toBe(`/v1/admin/plans/${encodeURIComponent("خطة")}`);
+    expect(apiPath`/v1/x/${42}`).toBe("/v1/x/42");
+    expect(apiPath`/v1/admin/admins`).toBe("/v1/admin/admins");
   });
 });

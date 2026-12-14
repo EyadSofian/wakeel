@@ -7,9 +7,9 @@ import type { Page, Route } from "@playwright/test";
  */
 export type MockState = "default" | "empty" | "loading" | "error";
 
-const json = (route: Route, status: number, body: unknown) =>
+export const json = (route: Route, status: number, body: unknown) =>
   route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
-const problem = {
+export const problem = {
   type: "about:blank",
   title: "Something went wrong on our side",
   status: 500,
@@ -18,9 +18,9 @@ const problem = {
   requestId: "req_01m9shots0000000000000000",
 };
 /** A valid ADR-012 id for `prefix`: the screens parse every response with the contracts' schemas. */
-const id = (prefix: string, n: number) => `${prefix}_01m9jhrgda85jdpatsg9p9x${String(n).padStart(3, "0")}`;
+export const id = (prefix: string, n: number) => `${prefix}_01m9jhrgda85jdpatsg9p9x${String(n).padStart(3, "0")}`;
 /** The signed-in operator. */
-const OPS = id("usr", 900);
+export const OPS = id("usr", 900);
 const at = (days: number) => new Date(Date.UTC(2026, 11, 10, 9) - days * 86_400_000).toISOString();
 
 const ALL = [
@@ -115,12 +115,12 @@ const LIMITS = {
     concurrentRuns: 25,
   },
 };
-const BUSINESS_V1 = plan("business", 1, "published", ["Business", "الأعمال"], 40_000, 456_000, LIMITS.business, {
+export const BUSINESS_V1 = plan("business", 1, "published", ["Business", "الأعمال"], 40_000, 456_000, LIMITS.business, {
   sortOrder: 20,
   tier: "advanced",
   caps: ["templates", "evaluations"],
 });
-const BUSINESS_V2 = plan(
+export const BUSINESS_V2 = plan(
   "business",
   2,
   "draft",
@@ -134,18 +134,18 @@ const BUSINESS_V2 = plan(
     caps: ["templates", "evaluations"],
   },
 );
-const STARTER = plan("starter", 1, "published", ["Starter", "البداية"], 20_000, 228_000, LIMITS.starter);
-const AGENCY = plan("agency", 1, "published", ["Agency", "الوكالات"], 60_000, 684_000, LIMITS.agency, {
+export const STARTER = plan("starter", 1, "published", ["Starter", "البداية"], 20_000, 228_000, LIMITS.starter);
+export const AGENCY = plan("agency", 1, "published", ["Agency", "الوكالات"], 60_000, 684_000, LIMITS.agency, {
   sortOrder: 30,
   tier: "premium",
   caps: ["agency", "templates", "evaluations", "whiteLabel"],
 });
-const ENTERPRISE = plan("enterprise", 1, "published", ["Enterprise", null], null, null, LIMITS.agency, {
+export const ENTERPRISE = plan("enterprise", 1, "published", ["Enterprise", null], null, null, LIMITS.agency, {
   isPublic: false,
   sortOrder: 40,
   tier: "premium",
 });
-const PILOT = plan("pilot_2025", 1, "retired", ["Pilot 2025", "تجربة 2025"], 0, null, LIMITS.starter, {
+export const PILOT = plan("pilot_2025", 1, "retired", ["Pilot 2025", "تجربة 2025"], 0, null, LIMITS.starter, {
   isPublic: false,
   sortOrder: 90,
   retiredReason: "The pilot programme ended.",
@@ -157,7 +157,7 @@ const family = (published: object | null, draft: object | null, latest: object, 
   latest,
   versionCount,
 });
-const PLAN_FAMILIES = [
+export const PLAN_FAMILIES = [
   family(STARTER, null, STARTER, 1),
   family(BUSINESS_V1, BUSINESS_V2, BUSINESS_V2, 2),
   family(AGENCY, null, AGENCY, 1),
@@ -169,7 +169,7 @@ const PLAN_FAMILIES = [
  * A subscription in the contract's shape (ADR-098 §4). `paid` makes it Polar's (ADR-106), renewing
  * or, with "cancelling", running to the period end and stopping.
  */
-const subscription = (
+export const subscription = (
   n: number,
   workspaceId: string,
   planKey: string,
@@ -195,7 +195,7 @@ const subscription = (
   provider: paid === undefined ? null : "polar",
   cancelAtPeriodEnd: paid === "cancelling",
 });
-const WS = (n: number) => `ws_01m9jhrgda85jdpatsg9p9x${String(n).padStart(3, "0")}`;
+export const WS = (n: number) => `ws_01m9jhrgda85jdpatsg9p9x${String(n).padStart(3, "0")}`;
 const SUBSCRIPTION_ROWS = [
   {
     workspaceId: WS(1),
@@ -272,9 +272,9 @@ const ORDERS = [
   invoiceNumber: invoice,
 }));
 
-const USR = (n: number) => `usr_01m9jhrgda85jdpatsg9p9x${String(n).padStart(3, "0")}`;
+export const USR = (n: number) => `usr_01m9jhrgda85jdpatsg9p9x${String(n).padStart(3, "0")}`;
 /** One person in the AdminUserDetail shape (ADR-098 §5). `suspended` shows the suspended state. */
-const userDetail = (suspended: boolean) => ({
+export const userDetail = (suspended: boolean) => ({
   id: USR(suspended ? 2 : 1),
   email: suspended ? "omar@nile.example" : "nour@oasis.example",
   name: suspended ? "Omar Fathy" : "نور حسن",

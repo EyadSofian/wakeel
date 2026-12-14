@@ -20,7 +20,7 @@ import {
   SubscriptionList,
   type SubscriptionListQuery,
 } from "@wakeel/contracts/browser";
-import { ApiError, api, ifMatch } from "@wakeel/web/api";
+import { ApiError, api, apiPath, ifMatch } from "@wakeel/web/api";
 import { shouldRetry } from "@wakeel/web/query";
 import type { z } from "zod";
 import { useStepUpGate } from "../shell/StepUp";
@@ -35,7 +35,8 @@ export { type AdminMe, type AdminViewer, useMe } from "./session";
  * Each answer is parsed with the contract schema the api parsed it with before sending
  * (`@wakeel/contracts`, admin-api.ts), and the types are inferred from those schemas. There is no
  * hand-written copy of a response here to drift: a change to a response is a change to its schema,
- * and dates arrive as `Date`.
+ * and dates arrive as `Date`. Ids in a path go through `apiPath`, which encodes each one as a
+ * single segment.
  */
 
 const qs = (params: Record<string, string | number | boolean | undefined>): string => {
@@ -78,7 +79,7 @@ export const useWorkspaces = (search: string, after?: string) =>
 export const useWorkspace = (workspaceId: string) =>
   useQuery({
     queryKey: keys.workspaces.detail(workspaceId),
-    queryFn: read(AdminWorkspaceState, `/v1/admin/workspaces/${workspaceId}`),
+    queryFn: read(AdminWorkspaceState, apiPath`/v1/admin/workspaces/${workspaceId}`),
   });
 
 /**
@@ -90,7 +91,7 @@ export const useBillingOrders = (workspaceId: string, enabled = true) =>
     enabled,
     queryKey: keys.workspaces.orders(workspaceId),
     queryFn: async () =>
-      BillingOrderList.parse(await api("GET", `/v1/admin/workspaces/${workspaceId}/billing/orders`)).orders,
+      BillingOrderList.parse(await api("GET", apiPath`/v1/admin/workspaces/${workspaceId}/billing/orders`)).orders,
     retry: (count, error) => !isBillingOff(error) && shouldRetry(count, error),
   });
 
@@ -144,27 +145,30 @@ function useWorkspaceMutation<TVars>(fn: (vars: TVars & { workspaceId: string })
 
 export const useActivateTrial = () =>
   useWorkspaceMutation<{ planKey: string; hours?: number }>(({ workspaceId, planKey, hours }) =>
-    api("POST", `/v1/admin/workspaces/${workspaceId}/trial`, { planKey, ...(hours === undefined ? {} : { hours }) }),
+    api("POST", apiPath`/v1/admin/workspaces/${workspaceId}/trial`, {
+      planKey,
+      ...(hours === undefined ? {} : { hours }),
+    }),
   );
 
 export const useExtendTrial = () =>
   useWorkspaceMutation<{ hours: number }>(({ workspaceId, hours }) =>
-    api("POST", `/v1/admin/workspaces/${workspaceId}/trial/extend`, { hours }),
+    api("POST", apiPath`/v1/admin/workspaces/${workspaceId}/trial/extend`, { hours }),
   );
 
 export const useTerminateTrial = () =>
   useWorkspaceMutation<{ reason: string }>(({ workspaceId, reason }) =>
-    api("POST", `/v1/admin/workspaces/${workspaceId}/trial/terminate`, { reason }),
+    api("POST", apiPath`/v1/admin/workspaces/${workspaceId}/trial/terminate`, { reason }),
   );
 
 export const useGrantEntitlement = () =>
   useWorkspaceMutation<{ planKey: string; planVersion: number; reason: string; expiresAt?: string }>(
-    ({ workspaceId, ...body }) => api("POST", `/v1/admin/workspaces/${workspaceId}/grants`, body),
+    ({ workspaceId, ...body }) => api("POST", apiPath`/v1/admin/workspaces/${workspaceId}/grants`, body),
   );
 
 export const useRevokeEntitlement = () =>
   useWorkspaceMutation<{ grantId: string }>(({ workspaceId, grantId }) =>
-    api("DELETE", `/v1/admin/workspaces/${workspaceId}/grants/${grantId}`),
+    api("DELETE", apiPath`/v1/admin/workspaces/${workspaceId}/grants/${grantId}`),
   );
 
 function useAdminMutation<TVars>(fn: (vars: TVars) => Promise<unknown>) {
@@ -183,7 +187,7 @@ export const useGrantAdmin = () =>
   useAdminMutation<{ userId: string; roleKey: string; note?: string }>((body) => api("POST", "/v1/admin/admins", body));
 
 export const useRevokeAdmin = () =>
-  useAdminMutation<{ userId: string }>(({ userId }) => api("DELETE", `/v1/admin/admins/${userId}`));
+  useAdminMutation<{ userId: string }>(({ userId }) => api("DELETE", apiPath`/v1/admin/admins/${userId}`));
 
 // Plans and pricing (ADR-098 §1) ------------------------------------------------------------------
 //
@@ -201,7 +205,7 @@ export const usePlans = (enabled = true) =>
 export const usePlanHistory = (key: string) =>
   useQuery({
     queryKey: keys.plans.history(key),
-    queryFn: async () => AdminPlanHistory.parse(await api("GET", `/v1/admin/plans/${key}`)).versions,
+    queryFn: async () => AdminPlanHistory.parse(await api("GET", apiPath`/v1/admin/plans/${key}`)).versions,
   });
 
 function usePlanMutation<TVars>(fn: (vars: TVars) => Promise<unknown>) {
@@ -218,21 +222,21 @@ function usePlanMutation<TVars>(fn: (vars: TVars) => Promise<unknown>) {
 export const useCreatePlan = () => usePlanMutation<CreatePlanRequest>((body) => api("POST", "/v1/admin/plans", body));
 
 export const useStartPlanVersion = () =>
-  usePlanMutation<{ key: string }>(({ key }) => api("POST", `/v1/admin/plans/${key}/draft`));
+  usePlanMutation<{ key: string }>(({ key }) => api("POST", apiPath`/v1/admin/plans/${key}/draft`));
 
 export const useSavePlanDraft = () =>
   usePlanMutation<{ id: string; revision: number; body: PlanDraftBody }>(({ id, revision, body }) =>
-    api("PUT", `/v1/admin/plans/versions/${id}`, body, ifMatch(revision)),
+    api("PUT", apiPath`/v1/admin/plans/versions/${id}`, body, ifMatch(revision)),
   );
 
 export const usePublishPlan = () =>
   usePlanMutation<{ id: string; revision: number }>(({ id, revision }) =>
-    api("POST", `/v1/admin/plans/versions/${id}/publish`, undefined, ifMatch(revision)),
+    api("POST", apiPath`/v1/admin/plans/versions/${id}/publish`, undefined, ifMatch(revision)),
   );
 
 export const useRetirePlan = () =>
   usePlanMutation<{ id: string; reason: string }>(({ id, reason }) =>
-    api("POST", `/v1/admin/plans/versions/${id}/retire`, { reason }),
+    api("POST", apiPath`/v1/admin/plans/versions/${id}/retire`, { reason }),
   );
 
 /** Deleting answers 204, so it skips the parse the other plan mutations do. */
@@ -241,7 +245,7 @@ export function useDeletePlanDraft() {
   const gate = useStepUpGate();
   return useMutation({
     mutationFn: ({ id, revision }: { id: string; revision: number }) =>
-      gate(() => api("DELETE", `/v1/admin/plans/versions/${id}`, undefined, ifMatch(revision))),
+      gate(() => api("DELETE", apiPath`/v1/admin/plans/versions/${id}`, undefined, ifMatch(revision))),
     onSuccess: () => {
       for (const key of [keys.plans.all, keys.audit.all]) void client.invalidateQueries({ queryKey: key });
     },
@@ -264,7 +268,7 @@ export const useSubscriptions = (query: Omit<SubscriptionListQuery, "limit">) =>
 
 export const useCreateSubscription = () =>
   useWorkspaceMutation<CreateSubscriptionRequest>(({ workspaceId, ...body }) =>
-    api("POST", `/v1/admin/workspaces/${workspaceId}/subscription`, body),
+    api("POST", apiPath`/v1/admin/workspaces/${workspaceId}/subscription`, body),
   );
 
 export type SubscriptionAction = "plan" | "extend" | "suspend" | "resume" | "cancel";
@@ -276,7 +280,7 @@ export const useSubscriptionAction = () =>
     subscription: Subscription;
     body: { reason: string; planKey?: string; days?: number };
   }>(({ action, subscription, body }) =>
-    api("POST", `/v1/admin/subscriptions/${subscription.id}/${action}`, body, ifMatch(subscription.revision)),
+    api("POST", apiPath`/v1/admin/subscriptions/${subscription.id}/${action}`, body, ifMatch(subscription.revision)),
   );
 
 // People (ADR-098 §5) -----------------------------------------------------------------------------
@@ -284,7 +288,7 @@ export const useSubscriptionAction = () =>
 export const useUser = (userId: string) =>
   useQuery({
     queryKey: keys.users.detail(userId),
-    queryFn: async () => AdminUserDetail.parse(await api("GET", `/v1/admin/users/${userId}`)),
+    queryFn: async () => AdminUserDetail.parse(await api("GET", apiPath`/v1/admin/users/${userId}`)),
   });
 
 export type UserAction = "suspend" | "unsuspend" | "sign-out";
@@ -294,7 +298,7 @@ export function useUserAction() {
   const gate = useStepUpGate();
   return useMutation({
     mutationFn: ({ userId, action, reason }: { userId: string; action: UserAction; reason: string }) =>
-      gate(() => api("POST", `/v1/admin/users/${userId}/${action}`, { reason })),
+      gate(() => api("POST", apiPath`/v1/admin/users/${userId}/${action}`, { reason })),
     onSuccess: () => {
       // The person's detail and the list both sit under `users.all`.
       for (const key of [keys.users.all, keys.audit.all]) void client.invalidateQueries({ queryKey: key });
