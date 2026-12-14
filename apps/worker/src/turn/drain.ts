@@ -646,6 +646,7 @@ class ConversationRun {
           code: agents.code(ctx),
           egress: agents.egress,
           secret: async (name) => config.values[name],
+          redact: config.secrets,
         },
         publish: this.deps.publish,
         appendOutbox: (tx, outbox) => this.#appendOutbox(tx, conversation, outbox),

@@ -141,7 +141,7 @@ describe("compiled tools", () => {
     ];
     h.ports.mcp.call = async (input) => {
       mcpCalls.push(input);
-      return { hits: 2 };
+      return { content: [{ type: "text", text: '{ "hits": 2 }' }] };
     };
     h.ports.code.run = async (input) => {
       codeRuns.push(input);

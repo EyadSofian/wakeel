@@ -1,5 +1,15 @@
-import type { AgentPorts, CheckpointStore, HttpRequest } from "@wakeel/agents";
-import { AppError, type Json, type ModelSpec, type PageMeta, type SecretRef } from "@wakeel/contracts";
+import { createHash } from "node:crypto";
+import {
+  type AgentPorts,
+  type CheckpointStore,
+  type HttpRequest,
+  type McpServer,
+  type McpServerTarget,
+  type McpSessionCache,
+  mcpClient,
+  mcpSessionCache,
+} from "@wakeel/agents";
+import { AppError, type Json, type ModelSpec, type PageMeta, type ToolHeaderValue } from "@wakeel/contracts";
 import {
   type Database,
   deleteCheckpointThread,
@@ -49,7 +59,14 @@ export interface AgentPortDeps {
   egress(request: EgressRequest): Promise<{ status: number; body: Uint8Array; headers: Record<string, string> }>;
   handoff(reason: string): Promise<void>;
   now(): Date;
+  /** The bot's secret values (the turn's redaction set); masked in MCP results (ADR-109 §3). */
+  redact?: readonly string[];
+  /** MCP sessions; the process-wide cache when absent. */
+  mcpSessions?: McpSessionCache;
 }
+
+/** One cache per worker process: a warm worker pays the MCP handshake once per server (ADR-109 §3). */
+const MCP_SESSIONS = mcpSessionCache({ ttlMs: 10 * 60_000 });
 
 export interface EgressRequest {
   workspaceId: string;
@@ -71,7 +88,16 @@ export function bodyAsJson(body: Uint8Array): Json {
   }
 }
 
-async function resolveHeaders(headers: Record<string, string | SecretRef>, secret: AgentPortDeps["secret"]) {
+/**
+ * Header values of a calling tool, HTTP or MCP, resolved in one place (ADR-109 §5): written values
+ * as they are, secrets from the bot's values. `secrets` collects the plaintext it read, so the
+ * caller can mask it. A new kind of header value (ADR-107's per-user credential) belongs here.
+ */
+export async function resolveHeaders(
+  headers: Record<string, ToolHeaderValue>,
+  secret: AgentPortDeps["secret"],
+  secrets: string[] = [],
+) {
   const out: Record<string, string> = {};
   for (const [name, value] of Object.entries(headers)) {
     if (typeof value === "string") out[name] = value;
@@ -79,9 +105,33 @@ async function resolveHeaders(headers: Record<string, string | SecretRef>, secre
       const plain = await secret(value.secret);
       if (plain === undefined) throw new AppError("agent_secret_missing", { key: value.secret });
       out[name] = plain;
+      secrets.push(plain);
     }
   }
   return out;
+}
+
+/** Each secret, and the credential inside an `Authorization`-style value, longest first. */
+function maskList(secrets: readonly string[]): string[] {
+  const all = new Set<string>();
+  for (const s of secrets) {
+    if (s.length >= 4) all.add(s);
+    const credential = /^(?:Bearer|Basic|Token)\s+(\S{4,})$/i.exec(s)?.[1];
+    if (credential) all.add(credential);
+  }
+  return [...all].sort((a, b) => b.length - a.length);
+}
+
+/** Every string inside `value` with the secrets replaced by •••. */
+export function maskValues<T>(value: T, secrets: readonly string[]): T {
+  if (secrets.length === 0) return value;
+  const walk = (v: unknown): unknown => {
+    if (typeof v === "string") return secrets.reduce((text, s) => text.split(s).join("•••"), v);
+    if (Array.isArray(v)) return v.map(walk);
+    if (typeof v === "object" && v !== null) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)]));
+    return v;
+  };
+  return walk(value) as T;
 }
 
 export function agentPorts(deps: AgentPortDeps, turn: AgentTurnContext): AgentPorts {
@@ -95,6 +145,48 @@ export function agentPorts(deps: AgentPortDeps, turn: AgentTurnContext): AgentPo
       steps.set(key, step);
     }
     return step;
+  };
+
+  // ADR-109 §3: an MCP server is reached only through egress, like an HTTP tool.
+  const mcp = mcpClient({
+    cache: deps.mcpSessions ?? MCP_SESSIONS,
+    send: async (request) => {
+      const response = await deps.egress({
+        workspaceId: turn.workspaceId,
+        url: request.url,
+        method: "POST",
+        headers: request.headers,
+        body: request.body,
+        timeoutMs: request.timeoutMs,
+        signal: request.signal,
+      });
+      return { status: response.status, headers: response.headers, body: Buffer.from(response.body).toString("utf8") };
+    },
+  });
+  const mcpTarget = async (
+    server: McpServer,
+    idempotencyKey?: string,
+  ): Promise<{ target: McpServerTarget; mask: string[] }> => {
+    const used: string[] = [];
+    const headers = await resolveHeaders(
+      { ...server.headers, ...(server.auth ? { Authorization: server.auth } : {}) },
+      deps.secret,
+      used,
+    );
+    if (server.auth) headers["Authorization"] = `Bearer ${headers["Authorization"]}`;
+    // A session belongs to one workspace, address and set of credentials; the key holds a hash, not them.
+    const key = createHash("sha256")
+      .update(JSON.stringify([turn.workspaceId, server.url, Object.entries(headers).sort()]))
+      .digest("hex");
+    return {
+      target: {
+        url: server.url,
+        headers: { ...headers, ...(idempotencyKey ? { "idempotency-key": idempotencyKey } : {}) },
+        timeoutMs: server.timeoutMs,
+        key,
+      },
+      mask: maskList([...used, ...(deps.redact ?? [])]),
+    };
   };
 
   return {
@@ -182,13 +274,20 @@ export function agentPorts(deps: AgentPortDeps, turn: AgentTurnContext): AgentPo
       },
     },
     mcp: {
-      // Remote MCP servers need an MCP client that speaks through egress; until it exists the
-      // Studio does not offer the tool, and a spec that has one fails clearly here.
-      list: async () => {
-        throw new AppError("agent_mcp_unavailable");
+      async list({ server, signal }) {
+        const { target } = await mcpTarget(server);
+        return (await mcp.listTools(target, signal)).tools;
       },
-      call: async () => {
-        throw new AppError("agent_mcp_unavailable");
+      async call({ server, tool, args, idempotencyKey, signal }) {
+        const { target, mask } = await mcpTarget(server, idempotencyKey);
+        try {
+          return maskValues(await mcp.callTool(target, tool, args, signal), mask);
+        } catch (err) {
+          // A server may repeat what it was sent in its error; the message reaches the trace.
+          if (err instanceof AppError && err.code === "agent_mcp_failed")
+            throw new AppError("agent_mcp_failed", maskValues(err.params, mask));
+          throw err;
+        }
       },
     },
     code: {

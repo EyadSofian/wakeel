@@ -1,0 +1,136 @@
+import { describe, expect, test } from "vitest";
+import { McpToolsRequest, McpToolsResponse } from "../src/agent-mcp";
+import { AgentSpec, agentSecrets, McpToolSpec, mcpToolName } from "../src/agent-spec";
+
+/** ADR-109: an MCP server on an agent, with the tools the builder ticked pinned in the spec. */
+
+const HASH = "a".repeat(64);
+const pin = (name: string, extra: Record<string, unknown> = {}) => ({
+  name,
+  description: `Reads ${name} from the Insights Hub.`,
+  inputSchema: { type: "object", properties: { period: { type: "string", enum: ["today", "this_month"] } } },
+  hash: HASH,
+  ...extra,
+});
+
+const insights = {
+  kind: "mcp",
+  name: "insights",
+  description: "Engosoft's marketing and sales figures (Insights Hub).",
+  url: "https://insights.example.com/mcp",
+  headers: { Authorization: { secret: "INSIGHTS_TOKEN" }, "X-Client": "wakeelk" },
+  allow: ["insights_read", "insights_list_surfaces"],
+  pinned: [pin("insights_read"), pin("insights_list_surfaces")],
+};
+
+const spec = (tools: unknown[]) => ({
+  specVersion: 1,
+  name: "مساعد",
+  instructions: "أنت مساعد موظفي الشركة. أجب من الأدوات فقط ولا تخترع أرقامًا.",
+  model: { id: "gpt-6.1-terra" },
+  tools,
+});
+
+const issuePaths = (input: unknown) => {
+  const result = AgentSpec.safeParse(input);
+  return result.success ? [] : result.error.issues.map((i) => i.path.join("."));
+};
+
+describe("McpToolSpec", () => {
+  test("parses a server with headers and pins, and fills the result and time limits", () => {
+    const tool = McpToolSpec.parse(insights);
+    expect(tool.resultChars).toBe(6000);
+    expect(tool.timeoutMs).toBe(10_000);
+    expect(tool.pinned.map((p) => p.name)).toEqual(["insights_read", "insights_list_surfaces"]);
+    expect(tool.headers["X-Client"]).toBe("wakeelk");
+  });
+
+  test("a spec written before pinning (bearer auth, no pins, no headers) still parses", () => {
+    const old = {
+      kind: "mcp",
+      name: "docs",
+      description: "Company docs server.",
+      url: "https://mcp.example.com",
+      auth: { secret: "DOCS_TOKEN" },
+      allow: ["search"],
+    };
+    const tool = McpToolSpec.parse(old);
+    expect(tool.pinned).toEqual([]);
+    expect(tool.headers).toEqual({});
+    expect(AgentSpec.safeParse(spec([old])).success).toBe(true);
+  });
+
+  test.each([
+    [
+      "a pin for a tool that is not allowed",
+      { pinned: [pin("insights_read"), pin("insights_refresh_data")] },
+      "tools.0.pinned.1.name",
+    ],
+    ["the same tool pinned twice", { pinned: [pin("insights_read"), pin("insights_read")] }, "tools.0.pinned.1.name"],
+    ["a hash that is not SHA-256 hex", { pinned: [pin("insights_read", { hash: "abc" })] }, "tools.0.pinned.0.hash"],
+    [
+      "a pinned schema outside the subset",
+      { pinned: [pin("insights_read", { inputSchema: { type: "object", oneOf: [] } })] },
+      "tools.0.pinned.0.inputSchema",
+    ],
+    ["a result limit above the model's cap", { resultChars: 50_000 }, "tools.0.resultChars"],
+    ["a time limit above egress's ceiling", { timeoutMs: 60_000 }, "tools.0.timeoutMs"],
+    ["a plain-http address", { url: "http://insights.example.com/mcp" }, "tools.0.url"],
+    ["the same tool allowed twice", { allow: ["insights_read", "insights_read"], pinned: [] }, "tools.0.allow.1"],
+  ])("rejects %s", (_name, change, path) => {
+    const paths = issuePaths(spec([{ ...insights, ...change }]));
+    expect(paths.some((p) => p.startsWith(path))).toBe(true);
+  });
+
+  test("a server tool's model-facing name cannot collide with another tool", () => {
+    const clash = {
+      kind: "http",
+      name: "insights_insights_read",
+      description: "Reads a report from the hub directly.",
+      method: "GET",
+      url: "https://insights.example.com/api/read",
+    };
+    expect(issuePaths(spec([insights, clash]))).toContain("tools.1.name");
+  });
+});
+
+describe("mcpToolName", () => {
+  test("joins the declared name and the server's name, lower snake case, at most 64 characters", () => {
+    expect(mcpToolName("insights", "insights_read")).toBe("insights_insights_read");
+    expect(mcpToolName("qodo", "HR.Employee-Profile")).toBe("qodo_hr_employee_profile");
+    expect(mcpToolName("qodo", "x".repeat(100))).toHaveLength(64);
+  });
+});
+
+describe("agentSecrets", () => {
+  test("lists secrets in MCP headers and bearer auth with the tools that read them", () => {
+    const withAuth = {
+      ...insights,
+      name: "pulse",
+      auth: { secret: "PULSE_TOKEN" },
+      headers: {},
+      pinned: [],
+      allow: ["pulse_overview"],
+    };
+    expect(agentSecrets({ tools: McpToolSpec.array().parse([insights, withAuth]) })).toEqual([
+      { name: "INSIGHTS_TOKEN", tools: ["insights"] },
+      { name: "PULSE_TOKEN", tools: ["pulse"] },
+    ]);
+  });
+});
+
+describe("Load tools route shapes", () => {
+  test("the request takes the address and headers the inspector holds", () => {
+    const body = McpToolsRequest.parse({ url: insights.url, headers: insights.headers });
+    expect(body.timeoutMs).toBe(10_000);
+    expect(McpToolsRequest.safeParse({ url: "http://10.0.0.1/mcp" }).success).toBe(false);
+  });
+
+  test("the response is the server and its tools, ready to pin", () => {
+    const res = McpToolsResponse.parse({
+      server: { name: "insights-hub", version: "2.1.0" },
+      tools: [pin("insights_read"), pin("أداة_عربية", { description: "تقرأ الأرقام من لوحة التسويق." })],
+    });
+    expect(res.tools).toHaveLength(2);
+  });
+});
