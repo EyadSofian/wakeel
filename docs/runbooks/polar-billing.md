@@ -46,3 +46,10 @@ A checkout is refused unless the product has exactly one live fixed price equal 
 - **Endpoint disabled by Polar.** After 10 failed deliveries in a row Polar disables the endpoint and emails the members. Fix the cause (usually a wrong secret or the api down), re-enable it in Settings → Webhooks, and redeliver the skipped events (kept 90 days).
 - **Rotating the webhook secret.** Polar's "Reset secret" invalidates the old one at once. Set the new `POLAR_WEBHOOK_SECRET` and restart the api straight after. Events that fail in between are retried by Polar.
 - **A customer cancels.** They do it in Polar's portal (Settings → Billing → Manage billing). The plan keeps working until the period ends, then the workspace returns to free.
+
+## Pay first, then sign up
+
+A visitor can buy from the pricing page without an account (ADR-106 amendment 9). After paying they land on `/billing/welcome`, sign up or sign in, and pick the workspace the plan is for.
+
+- **Paid but never claimed.** Find these with `select id, plan_key, paid_at from checkout_intents where paid_at is not null and claimed_at is null order by paid_at;`. The buyer paid from a browser that holds the claim cookie. If they lost it (different device, cleared cookies), confirm who they are from Polar's order and the email they write from. Then an operator can set the workspace: there is no Back Office action for this yet, so it is a support task.
+- **Token scopes.** Checkout and portal need `checkouts:write`, `customer_sessions:write` and `products:read`. Payments and invoices need `orders:read` and `orders:write`. Linking the Polar customer to the workspace after a claim needs `customers:write`; without it the link is skipped and logged, and nothing else breaks.

@@ -123,6 +123,15 @@ Eyad asked for customers to be able to pay the next day. What was built differs 
 7. **Status mapping**, in `polarSubscriptionState`: `active`, `trialing`, `past_due` → `active` (past due runs into the existing 14-day grace, then lapses); `canceled` not yet ended → `active` to `ends_at` with `cancelAtPeriodEnd`; ended, `unpaid`, `incomplete_expired`, `trial_ended` → `cancelled`; `paused` → `suspended`; `incomplete` grants nothing.
 8. **Optional configuration.** Without both `POLAR_ACCESS_TOKEN` and `POLAR_WEBHOOK_SECRET` the api starts and payments are off; `POLAR_ENVIRONMENT` defaults to `sandbox`. Setup is in `docs/runbooks/polar-billing.md`.
 
+9. **Pay first, then sign up (2026-12-14, Eyad: after payment the buyer must land in their own workspace with the plan on).** Builds ADR-077 §6, which amendment 5 had deferred:
+   - The pricing page calls `POST /v1/billing/checkout-intents` with no session. The api mints `cki_…` and a 32-byte secret and stores only the secret's SHA-256 (migration `0040_checkout_intents.sql`, a platform table, column `claimed_workspace_id`). The secret goes back in an HttpOnly, `SameSite=Lax`, `Secure` cookie, `wakeel_checkout`, never in a URL. It is the browser-held secret ADR-077 asked for, kept out of JavaScript. Polar gets only the intent id, in the checkout metadata it copies to the subscription. The route allows 10 intents per address per 10 minutes, in process.
+   - Polar returns the buyer to `/billing/welcome` in the Studio. The redirect grants nothing.
+   - The webhook finds no workspace for a pay-first subscription (no external id), so it holds the newest state on the intent, under the same high-water mark, and reports `held`.
+   - The buyer signs up or signs in, picks or creates a workspace they own, and `POST /v1/workspaces/:id/billing/claim` (`billing.manage`, owner only) writes the subscription row from the held state exactly as a webhook would, in one transaction with marking the intent claimed. A second claim to the same workspace is a no-op; to another it is `billing_claim_taken`. The email on the receipt is never used.
+   - After the claim the api sets the workspace id as Polar's external id on the customer. This is best effort and needs the `customers:write` scope. `subscriptions.provider_customer_id` makes renewals, the portal and the order list work without it.
+   - An unpaid intent expires after 7 days. A paid one never expires, because the buyer has paid.
+   - **Payments and invoices:** `GET /v1/workspaces/:id/billing/orders` lists the customer's Polar orders. `POST …/orders/:orderId/invoice` generates the invoice if needed and returns its URL. Both need `workspace.update` (owners and admins). Another customer's order is `not_found`. The token needs `orders:read` and `orders:write` for these.
+
 ## Build order, when approved
 
 ADR-077's order, on Polar. Tests first throughout.
