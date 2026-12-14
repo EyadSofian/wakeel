@@ -27,9 +27,9 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 
 <!-- BEGIN GENERATED: pnpm licences --write -->
 
-516 packages installed by `pnpm install` (runtime and development), not counting platform builds.
+515 packages installed by `pnpm install` (runtime and development), not counting platform builds.
 
-### MIT (363)
+### MIT (362)
 
 - @acemir/cssom 0.9.33
 - @babel/helper-string-parser 7.29.14 — https://babel.dev/docs/en/next/babel-helper-string-parser
@@ -229,7 +229,6 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - fast-querystring 1.1.2
 - fastify 5.12.8 — https://fastify.dev/
 - fdir 6.5.0 — https://github.com/thecodrr/fdir#readme
-- fflate 0.8.4 — https://101arrowz.github.io/fflate
 - find-my-way 9.10.0 — https://github.com/delvedor/find-my-way#readme
 - framer-motion 14.13.0
 - fs-constants 1.0.0 — https://github.com/mafintosh/fs-constants
