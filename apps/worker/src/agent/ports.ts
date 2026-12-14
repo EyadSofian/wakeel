@@ -6,6 +6,8 @@ import {
   type McpServer,
   type McpServerTarget,
   type McpSessionCache,
+  maskList,
+  maskValues,
   mcpClient,
   mcpSessionCache,
 } from "@wakeel/agents";
@@ -109,29 +111,6 @@ export async function resolveHeaders(
     }
   }
   return out;
-}
-
-/** Each secret, and the credential inside an `Authorization`-style value, longest first. */
-function maskList(secrets: readonly string[]): string[] {
-  const all = new Set<string>();
-  for (const s of secrets) {
-    if (s.length >= 4) all.add(s);
-    const credential = /^(?:Bearer|Basic|Token)\s+(\S{4,})$/i.exec(s)?.[1];
-    if (credential) all.add(credential);
-  }
-  return [...all].sort((a, b) => b.length - a.length);
-}
-
-/** Every string inside `value` with the secrets replaced by •••. */
-export function maskValues<T>(value: T, secrets: readonly string[]): T {
-  if (secrets.length === 0) return value;
-  const walk = (v: unknown): unknown => {
-    if (typeof v === "string") return secrets.reduce((text, s) => text.split(s).join("•••"), v);
-    if (Array.isArray(v)) return v.map(walk);
-    if (typeof v === "object" && v !== null) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)]));
-    return v;
-  };
-  return walk(value) as T;
 }
 
 export function agentPorts(deps: AgentPortDeps, turn: AgentTurnContext): AgentPorts {

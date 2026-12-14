@@ -28,6 +28,8 @@ export {
   type McpSend,
   type McpServerTarget,
   type McpSessionCache,
+  maskList,
+  maskValues,
   mcpClient,
   mcpResultForModel,
   mcpSessionCache,

@@ -66,8 +66,8 @@ export interface AppOptions {
   knowledge?: KnowledgeDeps;
   /** Which providers the platform has keys for (ADR-088); names only, never a key. */
   models?: ModelRouteDeps["platform"];
-  /** Studio v2 agents (ADR-079): the model layer the Architect drafts with. */
-  agents?: { llm: AgentRoutesDeps["llm"] };
+  /** Studio v2 agents (ADR-079): the model layer the Architect drafts with, and MCP through egress (ADR-109). */
+  agents?: { llm: AgentRoutesDeps["llm"]; mcpEgress?: AgentRoutesDeps["mcpEgress"] };
   evals?: EvalRoutesDeps;
   /** The Studio API (sign-in, workspaces, members); mounted for roles studio and all. */
   studio?: Omit<StudioDeps, "now"> & { now?: () => Date };
@@ -206,6 +206,7 @@ export function buildApp(options: AppOptions) {
         studio: { ...options.studio, now: options.studio.now ?? (() => new Date()) },
         bridge: { ...options.bridge, now: options.bridge.now ?? (() => new Date()) },
         llm: options.agents.llm,
+        ...(options.agents.mcpEgress ? { mcpEgress: options.agents.mcpEgress } : {}),
       });
     void app.register(emulatorRoutes, {
       studio: { ...options.studio, now: options.studio.now ?? (() => new Date()) },
