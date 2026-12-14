@@ -80,6 +80,9 @@ const day = (d: Date) =>
 const shortDay = (d: Date) =>
   new Intl.DateTimeFormat("en-US", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" }).format(d);
 
+/** The seller block under Wakeelk's name: where it trades and how to reach it, never a person's name. */
+export const sellerLines = (): string[] => [BRAND.country, BRAND.contactEmail, BRAND.domain];
+
 /** Renders the invoice and resolves with the PDF's bytes. */
 export function renderInvoicePdf(data: InvoiceData): Promise<Buffer> {
   const doc = new PDFDocument({
@@ -143,7 +146,7 @@ export function renderInvoicePdf(data: InvoiceData): Promise<Buffer> {
   const col2 = left + width / 2;
   text(BRAND.name, left, y, { bold: true });
   text("Bill to", col2, y, { bold: true });
-  const seller = [`Operated by ${BRAND.operator.legalName}`, BRAND.operator.country, BRAND.contactEmail, BRAND.domain];
+  const seller = sellerLines();
   const a = data.billTo.address;
   const buyer = [
     data.billTo.name,
@@ -200,8 +203,12 @@ export function renderInvoicePdf(data: InvoiceData): Promise<Buffer> {
   const tx = left + width / 2;
   const totals: [string, string, boolean][] = [["Subtotal", money(data.subtotal, cur), false]];
   if (data.discount > 0) totals.push(["Discount", `−${money(data.discount, cur)}`, false]);
-  if (data.tax > 0) totals.push(["Tax", money(data.tax, cur), false]);
+  // Polar prices can include tax (Saudi VAT, for one): then the total equals the subtotal, and a
+  // plain "Tax" row between them reads as if it were missing from the sum.
+  const taxIncluded = data.tax > 0 && data.total === data.subtotal - data.discount;
+  if (data.tax > 0 && !taxIncluded) totals.push(["Tax", money(data.tax, cur), false]);
   totals.push(["Total", money(data.total, cur), false]);
+  if (taxIncluded) totals.push(["Includes tax", money(data.tax, cur), false]);
   if (data.refunded > 0) totals.push(["Refunded", `−${money(data.refunded, cur)}`, false]);
   totals.push([data.paid ? "Amount paid" : "Amount due", `${money(data.total - data.refunded, cur)} ${cur}`, true]);
   for (const [k, v, strong] of totals) {

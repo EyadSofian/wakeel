@@ -24,10 +24,10 @@ export const BRAND = {
   contactEmail: "contact@wakeelk.org",
   category: "AI Agent Platform",
   /**
-   * Who sells, as the terms state it (apps/marketing legalIdentity, owner-confirmed 2026-12-01): a
-   * sole trader in Egypt. Printed on invoices next to Polar, the merchant of record (ADR-106).
+   * Where Wakeelk trades from, printed under its name on invoices next to Polar, the merchant of
+   * record (ADR-106). No person's name goes on an invoice: Eyad, 2026-12-14.
    */
-  operator: { legalName: "Mohamed Farag El Metwally Farag", country: "Egypt" },
+  country: "Egypt",
   /** The approved artwork is PNG; mark and favicon are cropped display variants. */
   logo: {
     primary: "/brand/wakeelk-logo.png",
