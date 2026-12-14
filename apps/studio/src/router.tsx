@@ -16,6 +16,7 @@ import {
   versionsRoute,
 } from "./routes/route-tree/agent";
 import {
+  billingWelcomeRoute,
   forgotPasswordRoute,
   inviteRoute,
   newWorkspaceRoute,
@@ -96,6 +97,7 @@ export const router = createRouter({
     newWorkspaceRoute,
     securityRoute,
     inviteRoute,
+    billingWelcomeRoute,
     workspaceRoute.addChildren([
       homeRoute,
       newAgentRoute,

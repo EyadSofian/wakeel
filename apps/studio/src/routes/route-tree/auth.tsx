@@ -1,11 +1,12 @@
 // The routes outside a workspace: sign-in and sign-up, password recovery, email verification,
-// account security, a new workspace and accepting an invite.
+// account security, a new workspace, accepting an invite and claiming a plan paid before signing up.
 import { createRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { RequireSession } from "../../shell/RequireSession";
 import { rootRoute } from "./root";
 import {
   AcceptInvite,
+  BillingWelcome,
   ForgotPassword,
   NewWorkspace,
   ResetPassword,
@@ -103,4 +104,17 @@ export const inviteRoute = createRoute({
     const { token } = inviteRoute.useParams();
     return <RequireSession>{() => <AcceptInvite token={token} />}</RequireSession>;
   },
+});
+
+/**
+ * Where Polar sends a buyer who paid from the pricing page (ADR-106 amendment 9). Open to anyone: a
+ * buyer without an account is shown the way to one. Polar appends `?checkout=<id>`; it is accepted so
+ * the address is valid, and ignored, because the redirect proves nothing.
+ */
+export const billingWelcomeRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/billing/welcome",
+  validateSearch: (search: Record<string, unknown>): { checkout?: string } =>
+    typeof search["checkout"] === "string" && search["checkout"] !== "" ? { checkout: search["checkout"] } : {},
+  component: BillingWelcome,
 });

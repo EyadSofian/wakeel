@@ -1,11 +1,27 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { BRAND } from "@wakeel/config/brand";
-import type { PlanInterval, PublicPlan, WorkspaceBilling } from "@wakeel/contracts/browser";
-import { Badge, Banner, Button, buttonClasses, Card, EmptyCard, SEGMENT_ITEM, Skeleton, type Tone } from "@wakeel/ui";
-import { Check, CreditCard } from "lucide-react";
+import type { BillingOrder, PlanInterval, PublicPlan, WorkspaceBilling } from "@wakeel/contracts/browser";
+import {
+  Badge,
+  Banner,
+  Button,
+  buttonClasses,
+  Card,
+  EmptyCard,
+  EmptyState,
+  SEGMENT_ITEM,
+  Skeleton,
+  Table,
+  Td,
+  THead,
+  Th,
+  type Tone,
+  Tr,
+} from "@wakeel/ui";
+import { Check, CreditCard, Download, Receipt } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { useBilling, useBillingCheckout, useBillingPortal } from "../../api/billing";
+import { useBilling, useBillingCheckout, useBillingOrders, useBillingPortal, useOrderInvoice } from "../../api/billing";
 import { keys, useMembers, usePublicPlans, useWorkspace } from "../../api/queries";
 import { type MessageKey, useLocale, useT } from "../../i18n";
 import { ProblemBanner } from "../../shell/ProblemBanner";
@@ -15,10 +31,13 @@ import {
   checkoutPhase,
   checkoutPollInterval,
   formatMoney,
+  type OrderStatus,
+  orderStatus,
   type PeriodLine,
   periodLine,
   planName,
   priceView,
+  showsPayments,
 } from "./billing-model";
 import { SettingsLayout } from "./SettingsLayout";
 
@@ -48,6 +67,13 @@ const TIER: Record<PublicPlan["capabilities"]["modelTier"], MessageKey> = {
   premium: "agentsHome.plan.tier.premium",
 };
 
+const ORDER_STATUS: Record<OrderStatus, { label: MessageKey; tone?: Tone }> = {
+  paid: { label: "billing.payments.status.paid", tone: "success" },
+  refunded: { label: "billing.payments.status.refunded" },
+  partiallyRefunded: { label: "billing.payments.status.partiallyRefunded" },
+  pending: { label: "billing.payments.status.pending", tone: "warning" },
+};
+
 const icon = "size-icon shrink-0";
 
 /**
@@ -70,6 +96,7 @@ export function Billing({ workspaceId }: { workspaceId: string }) {
 
   const workspace = useWorkspace(workspaceId);
   const canManage = workspace.data?.permissions.includes("billing.manage") ?? false;
+  const canReadPayments = workspace.data?.permissions.includes("workspace.update") ?? false;
   const plans = usePublicPlans();
 
   // The phase reads the time of the api's last answer, so it moves only when the api has spoken.
@@ -125,6 +152,7 @@ export function Billing({ workspaceId }: { workspaceId: string }) {
               onManage={() => portal.mutate()}
             />
             {portal.isError ? <ProblemBanner error={portal.error} /> : null}
+            {showsPayments(billing.data, canReadPayments) ? <Payments workspaceId={workspaceId} /> : null}
             {canCheckout(billing.data) ? (
               <Plans
                 workspaceId={workspaceId}
@@ -460,5 +488,175 @@ function PlanCard({
         )}
       </div>
     </Card>
+  );
+}
+
+/**
+ * Payments (ADR-106): each Polar order with its amount, its state and its invoice. Owners and admins
+ * only (`workspace.update`, which the api checks too). Changing the card or cancelling stays in
+ * Polar's portal, behind "Manage billing" above.
+ */
+function Payments({ workspaceId }: { workspaceId: string }) {
+  const t = useT();
+  const orders = useBillingOrders(workspaceId, true);
+  const invoice = useOrderInvoice(workspaceId);
+  const failedId = invoice.isError ? (invoice.variables ?? null) : null;
+  const busyId = invoice.isPending ? (invoice.variables ?? null) : null;
+
+  // A table runs to the card's edges; a message keeps the card's padding.
+  const table = !orders.isError && (orders.isPending || orders.data.length > 0);
+  return (
+    <Card title={t("billing.payments.title")} icon={<Receipt />} flush={table} busy={orders.isPending}>
+      {orders.isError ? (
+        <ProblemBanner error={orders.error} />
+      ) : orders.isPending ? (
+        <PaymentsSkeleton />
+      ) : orders.data.length === 0 ? (
+        <EmptyState title={t("billing.payments.empty.title")} detail={t("billing.payments.empty.detail")} />
+      ) : (
+        <Table label={t("billing.payments.title")}>
+          <PaymentsHead />
+          <tbody>
+            {orders.data.map((order) => (
+              <OrderRow
+                key={order.id}
+                order={order}
+                busy={busyId === order.id}
+                // One invoice opens at a time, so a second click cannot race the first.
+                disabled={busyId !== null}
+                error={failedId === order.id ? invoice.error : null}
+                onInvoice={() => invoice.mutate(order.id)}
+              />
+            ))}
+          </tbody>
+        </Table>
+      )}
+    </Card>
+  );
+}
+
+function PaymentsHead() {
+  const t = useT();
+  return (
+    <THead>
+      <tr>
+        <Th>{t("billing.payments.date")}</Th>
+        <Th className="w-full">{t("billing.payments.description")}</Th>
+        <Th>{t("billing.payments.amount")}</Th>
+        <Th>{t("billing.payments.status")}</Th>
+        <Th>
+          <span className="sr-only">{t("billing.payments.invoiceColumn")}</span>
+        </Th>
+      </tr>
+    </THead>
+  );
+}
+
+function OrderRow({
+  order,
+  busy,
+  disabled,
+  error,
+  onInvoice,
+}: {
+  order: BillingOrder;
+  busy: boolean;
+  disabled: boolean;
+  error: unknown;
+  onInvoice: () => void;
+}) {
+  const t = useT();
+  const { formatDate } = useLocale();
+  const status = orderStatus(order);
+  const currency = order.currency.toUpperCase();
+  const date = formatDate(order.createdAt, { dateStyle: "medium" });
+  return (
+    <>
+      <Tr>
+        <Td className="text-secondary">{date}</Td>
+        <Td className="max-w-0 truncate text-primary">
+          <span dir="auto">{order.description}</span>
+        </Td>
+        <Td>
+          <span className="flex flex-col">
+            {/* US dollars in every language, written as Polar's receipt writes them. */}
+            <span dir="ltr" className="text-primary">
+              {formatMoney(order.totalAmount, currency)}
+            </span>
+            {status === "partiallyRefunded" ? (
+              <span className="text-small text-secondary">
+                {t("billing.payments.refunded", {
+                  amount: `\u2066${formatMoney(order.refundedAmount, currency)}\u2069`,
+                })}
+              </span>
+            ) : null}
+          </span>
+        </Td>
+        <Td>
+          <Badge {...(ORDER_STATUS[status].tone === undefined ? {} : { tone: ORDER_STATUS[status].tone })}>
+            {t(ORDER_STATUS[status].label)}
+          </Badge>
+        </Td>
+        <Td className="text-end">
+          {order.paid ? (
+            <Button
+              size="compact"
+              variant="ghost"
+              icon={<Download />}
+              disabled={disabled}
+              aria-label={t("billing.payments.downloadFor", { date })}
+              onClick={onInvoice}
+            >
+              {busy ? t("billing.opening") : t("billing.payments.download")}
+            </Button>
+          ) : null}
+        </Td>
+      </Tr>
+      {/* A failed invoice is said on its own row, under the button that was pressed. */}
+      {error ? (
+        <tr className="border-b border-hairline last:border-b-0">
+          <td colSpan={5} className="px-7 pb-5">
+            <ProblemBanner error={error} />
+          </td>
+        </tr>
+      ) : null}
+    </>
+  );
+}
+
+/** The table's shape while the api answers: a header and three rows. */
+function PaymentsSkeleton() {
+  const t = useT();
+  return (
+    // The card says it is busy; the table stays a direct child so the card's flush edges apply.
+    <>
+      <span role="status" className="sr-only">
+        {t("billing.payments.loading")}
+      </span>
+      <Table label={t("billing.payments.title")}>
+        <PaymentsHead />
+        <tbody aria-hidden="true">
+          {[0, 1, 2].map((i) => (
+            <Tr key={i}>
+              <Td>
+                <Skeleton className="h-4 w-11" />
+              </Td>
+              <Td>
+                <Skeleton className="h-4 w-widget-min" />
+              </Td>
+              <Td>
+                <Skeleton className="h-4 w-10" />
+              </Td>
+              <Td>
+                <Skeleton className="h-4 w-10" />
+              </Td>
+              <Td>
+                <Skeleton className="h-4 w-11" />
+              </Td>
+            </Tr>
+          ))}
+        </tbody>
+      </Table>
+    </>
   );
 }

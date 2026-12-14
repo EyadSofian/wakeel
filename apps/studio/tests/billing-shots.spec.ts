@@ -135,7 +135,65 @@ const SHOTS: Shot[] = [
       await page.mouse.move(0, 0);
     },
   },
+  {
+    // Payments under a Polar plan, scrolled to the table: one row per state, the refund under its amount.
+    screen: "billing-payments",
+    scenario: "polar",
+    states: ["default", "rtl"],
+    prepare: async (page) => {
+      await showPayments(page);
+    },
+  },
+  {
+    // A Polar plan with no orders yet.
+    screen: "billing-payments-empty",
+    scenario: "payments-empty",
+    states: ["default", "rtl"],
+    prepare: async (page) => {
+      await showPayments(page);
+    },
+  },
+  {
+    // The orders have not answered: the table's shape.
+    screen: "billing-payments-loading",
+    scenario: "payments-loading",
+    states: ["default"],
+    prepare: async (page) => {
+      await showPayments(page);
+    },
+  },
+  {
+    // The orders read failed: the api's title and fix where the table would be.
+    screen: "billing-payments-error",
+    scenario: "payments-error",
+    states: ["default"],
+    prepare: async (page) => {
+      await expect(page.getByRole("alert")).toBeVisible({ timeout: 10_000 });
+      await showPayments(page);
+    },
+  },
+  {
+    // Polar is still preparing an invoice: the fix on that row, in either language.
+    screen: "billing-invoice-pending",
+    scenario: "invoice-pending",
+    states: ["default", "rtl"],
+    prepare: async (page) => {
+      await showPayments(page);
+      await page
+        .getByRole("button", { name: await say(page, "billing.payments.download"), exact: false })
+        .first()
+        .click();
+      await expect(page.getByRole("alert")).toBeVisible();
+      await page.mouse.move(0, 0);
+    },
+  },
 ];
+
+/** Brings the Payments section to the top of the scrolling page. */
+const showPayments = async (page: Page) => {
+  const heading = page.getByRole("heading", { name: await say(page, "billing.payments.title") });
+  await heading.evaluate((el) => el.scrollIntoView({ block: "start" }));
+};
 
 const only = process.env["REVIEW_SCREEN"];
 
@@ -156,7 +214,8 @@ for (const shot of SHOTS.filter((s) => !only || s.screen.startsWith(only))) {
           if (shot.scenario === "checkout-late") await page.clock.install({ time: SHOT_TIME });
           else await page.clock.setFixedTime(SHOT_TIME);
           await page.goto(`${ROUTE}${shot.query ?? ""}`);
-          if (state !== "loading") await page.waitForLoadState("networkidle");
+          // A request that never answers keeps the network busy, so those shots wait for the heading.
+          if (state !== "loading" && shot.scenario !== "payments-loading") await page.waitForLoadState("networkidle");
           else await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
           await page.evaluate(() => document.fonts.ready);
           await shot.prepare?.(page, state);

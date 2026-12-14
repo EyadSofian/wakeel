@@ -1,4 +1,4 @@
-import type { PlanInterval, PlanPrices, PublicPlan, WorkspaceBilling } from "@wakeel/contracts/browser";
+import type { BillingOrder, PlanInterval, PlanPrices, PublicPlan, WorkspaceBilling } from "@wakeel/contracts/browser";
 
 /**
  * The decisions behind Settings → Billing (ADR-106), kept apart from the screen so they are tested
@@ -122,4 +122,27 @@ export function planName(key: string, plans: readonly PublicPlan[] | undefined, 
   const plan = plans?.find((p) => p.key === key);
   if (plan === undefined) return `${key.charAt(0).toUpperCase()}${key.slice(1).replaceAll("_", " ")}`;
   return locale === "ar" && plan.nameAr ? plan.nameAr : plan.name;
+}
+
+/** How one payment reads in the Payments table. */
+export type OrderStatus = "paid" | "refunded" | "partiallyRefunded" | "pending";
+
+/**
+ * A Polar order's state, from its amounts first and its status word second: a refund shows even if
+ * Polar names a new status, and an order not yet paid never offers an invoice.
+ */
+export function orderStatus(order: BillingOrder): OrderStatus {
+  if (order.refundedAmount > 0 && order.refundedAmount >= order.totalAmount) return "refunded";
+  if (order.refundedAmount > 0) return "partiallyRefunded";
+  if (order.status === "refunded") return "refunded";
+  if (order.status === "partially_refunded") return "partiallyRefunded";
+  return order.paid ? "paid" : "pending";
+}
+
+/**
+ * Whether Settings → Billing lists payments: only a workspace that pays (or paid) through Polar has
+ * any, and only an owner or admin (`workspace.update`) may read them; the api enforces both.
+ */
+export function showsPayments(billing: WorkspaceBilling | undefined, canRead: boolean): boolean {
+  return canRead && billing?.configured === true && billing.subscription?.provider === "polar";
 }

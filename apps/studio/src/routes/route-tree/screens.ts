@@ -14,6 +14,7 @@ export const ResetPassword = lazyRouteComponent(() => import("../auth/PasswordRe
 export const VerifyEmail = lazyRouteComponent(() => import("../auth/VerifyEmail"), "VerifyEmail");
 export const NewWorkspace = lazyRouteComponent(() => import("../auth/NewWorkspace"), "NewWorkspace");
 export const AcceptInvite = lazyRouteComponent(() => import("../auth/AcceptInvite"), "AcceptInvite");
+export const BillingWelcome = lazyRouteComponent(() => import("../billing/BillingWelcome"), "BillingWelcome");
 export const AgentLayout = lazyRouteComponent(() => import("../../agents/AgentLayout"), "AgentLayout");
 export const AgentsHome = lazyRouteComponent(() => import("../../agents/AgentsHome"), "AgentsHome");
 export const BuildScreen = lazyRouteComponent(() => import("../../agents/BuildScreen"), "BuildScreen");
