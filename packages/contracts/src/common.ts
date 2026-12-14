@@ -58,6 +58,7 @@ export const AgencyId = entityId("agy");
 export const AgencyMemberId = entityId("agm");
 /** ADR-098: a workspace's subscription. */
 export const SubscriptionId = entityId("sub");
+export const CheckoutIntentId = entityId("cki");
 
 export const WorkflowId = elementId("wf");
 export const NodeId = elementId("node");

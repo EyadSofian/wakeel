@@ -598,6 +598,26 @@ export const ERRORS = {
     title: "This webhook is not signed by Polar",
     fix: "Check POLAR_WEBHOOK_SECRET against the endpoint in Polar's settings.",
   },
+  billing_claim_missing: {
+    status: 404,
+    title: "There is no purchase to claim in this browser",
+    fix: "Open the link from the browser you paid in, or write to {contactEmail} with the email on your receipt.",
+  },
+  billing_claim_waiting: {
+    status: 409,
+    title: "Your payment has not been confirmed yet",
+    fix: "Wait a few seconds; this page checks again by itself.",
+  },
+  billing_claim_taken: {
+    status: 409,
+    title: "This purchase is already in use by a workspace",
+    fix: "Open that workspace's Billing page, or write to {contactEmail}.",
+  },
+  billing_invoice_pending: {
+    status: 409,
+    title: "The invoice is being prepared",
+    fix: "Try again in a minute.",
+  },
   billing_event_unmatched: {
     status: 422,
     title: "A Polar subscription could not be matched to a plan and workspace",
