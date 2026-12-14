@@ -81,10 +81,11 @@ const shortDay = (d: Date) =>
   new Intl.DateTimeFormat("en-US", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" }).format(d);
 
 /**
- * The seller block under Wakeelk's name: empty. No person, address or country goes on an invoice
- * (Eyad, 2026-12-14); Polar, named under the amount, is the merchant of record and holds the rest.
+ * The seller block under Wakeelk's name: the contact email and nothing else. No person, address or
+ * country goes on an invoice (Eyad, 2026-12-14); Polar, named under the amount, is the merchant of
+ * record and holds the rest.
  */
-export const sellerLines = (): string[] => [];
+export const sellerLines = (): string[] => [BRAND.contactEmail];
 
 /** Renders the invoice and resolves with the PDF's bytes. */
 export function renderInvoicePdf(data: InvoiceData): Promise<Buffer> {

@@ -42,7 +42,7 @@ describe("renderInvoicePdf", () => {
     expect(pdf.length).toBeGreaterThan(5_000);
   });
 
-  test("the seller is Wakeelk alone: no person, address, country or contact under it", () => {
-    expect(sellerLines()).toEqual([]);
+  test("under Wakeelk only the contact email: no person, address or country", () => {
+    expect(sellerLines()).toEqual(["contact@wakeelk.org"]);
   });
 });
