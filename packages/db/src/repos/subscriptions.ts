@@ -446,5 +446,6 @@ function fromJson(j: Record<string, unknown>): Row {
     providerSubscriptionId: (j["provider_subscription_id"] as string | null) ?? null,
     providerModifiedAt: date(j["provider_modified_at"]),
     cancelAtPeriodEnd: j["cancel_at_period_end"] === true,
+    providerCustomerId: (j["provider_customer_id"] as string | null) ?? null,
   };
 }

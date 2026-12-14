@@ -1,4 +1,9 @@
-import { FALLBACK_PUBLIC_PLANS, type PlanPrices, type WorkspaceBilling } from "@wakeel/contracts/browser";
+import {
+  type BillingOrder,
+  FALLBACK_PUBLIC_PLANS,
+  type PlanPrices,
+  type WorkspaceBilling,
+} from "@wakeel/contracts/browser";
 import { describe, expect, test } from "vitest";
 import {
   buyingPaused,
@@ -8,9 +13,12 @@ import {
   checkoutPhase,
   checkoutPollInterval,
   formatMoney,
+  type OrderStatus,
+  orderStatus,
   periodLine,
   planName,
   priceView,
+  showsPayments,
 } from "./billing-model";
 
 const prices = (monthly: number | null, annual: number | null | "none"): PlanPrices => ({
@@ -128,5 +136,51 @@ describe("planName", () => {
   });
   test("a plan not on sale shows its key, readable", () => {
     expect(planName("pilot_plus", plans, "en")).toBe("Pilot plus");
+  });
+});
+
+describe("orderStatus", () => {
+  const order = (over: Partial<BillingOrder>): BillingOrder => ({
+    id: "ord_1",
+    createdAt: new Date("2026-12-01T00:00:00Z"),
+    description: "Business (monthly)",
+    totalAmount: 20_000,
+    refundedAmount: 0,
+    currency: "usd",
+    status: "paid",
+    paid: true,
+    invoiceNumber: "WK-0001",
+    ...over,
+  });
+
+  test.each<[string, Partial<BillingOrder>, OrderStatus]>([
+    ["paid", {}, "paid"],
+    ["not paid yet", { paid: false, status: "pending", invoiceNumber: null }, "pending"],
+    ["refunded in full", { refundedAmount: 20_000, status: "refunded" }, "refunded"],
+    ["refunded in part", { refundedAmount: 5_000, status: "partially_refunded" }, "partiallyRefunded"],
+    // The amounts decide, so a status word Polar adds later cannot hide a refund.
+    ["refund in the amounts, unknown word", { refundedAmount: 5_000, status: "adjusted" }, "partiallyRefunded"],
+    ["refunded word with a full refund amount", { refundedAmount: 20_000, status: "paid" }, "refunded"],
+    ["a free order is paid, not refunded", { totalAmount: 0, refundedAmount: 0 }, "paid"],
+  ])("%s", (_name, over, status) => {
+    expect(orderStatus(order(over))).toBe(status);
+  });
+});
+
+describe("showsPayments", () => {
+  const billing = (sub: WorkspaceBilling["subscription"], configured = true): WorkspaceBilling => ({
+    configured,
+    subscription: sub,
+  });
+  test.each<[string, WorkspaceBilling | undefined, boolean, boolean]>([
+    ["paying through Polar, may read", billing(subscription()), true, true],
+    ["a cancelled Polar plan keeps its history", billing(subscription({ status: "cancelled" })), true, true],
+    ["paying through Polar, may not read", billing(subscription()), false, false],
+    ["arranged by our team", billing(subscription({ provider: null })), true, false],
+    ["nothing paid", billing(null), true, false],
+    ["payments off on this deployment", billing(subscription(), false), true, false],
+    ["no answer yet", undefined, true, false],
+  ])("%s", (_name, b, canRead, shown) => {
+    expect(showsPayments(b, canRead)).toBe(shown);
   });
 });

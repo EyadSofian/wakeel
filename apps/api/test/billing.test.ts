@@ -1,7 +1,7 @@
-import { BillingRedirect, newId, WorkspaceBilling } from "@wakeel/contracts";
+import { BillingClaim, BillingOrderList, BillingRedirect, newId, WorkspaceBilling } from "@wakeel/contracts";
 import { priceForSale, sql } from "@wakeel/db";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import type { CreateCheckoutInput, PolarClient, PolarProduct } from "../src/billing/polar";
+import type { CreateCheckoutInput, PolarClient, PolarOrder, PolarProduct } from "../src/billing/polar";
 import { signPolarWebhook } from "../src/billing/signature";
 import { customerWorkspace } from "./admin-helpers";
 import { type Browser, STUDIO, type Stack, signUp, startStack } from "./stack";
@@ -18,18 +18,30 @@ function fakePolar() {
   const products = new Map<string, PolarProduct>();
   const checkouts: CreateCheckoutInput[] = [];
   const portals: string[] = [];
+  const orders: PolarOrder[] = [];
+  const linked: [string, string][] = [];
+  const invoices = new Map<string, string | undefined>();
   const client: PolarClient = {
     productForPlanPrice: async (planPriceId) => products.get(planPriceId),
     createCheckout: async (input) => {
       checkouts.push(input);
       return { url: `https://polar.sh/checkout/polar_c_${checkouts.length}` };
     },
-    createPortalSession: async ({ externalCustomerId }) => {
-      portals.push(externalCustomerId);
+    createPortalSession: async (ref) => {
+      portals.push("customerId" in ref ? ref.customerId : ref.externalCustomerId);
       return { url: `https://polar.sh/wakeelk/portal?customer_session_token=t_${portals.length}` };
     },
+    listOrders: async (ref) =>
+      orders.filter((o) =>
+        "customerId" in ref ? o.customerId === ref.customerId : o.customerExternalId === ref.externalCustomerId,
+      ),
+    getOrder: async (id) => orders.find((o) => o.id === id),
+    invoiceUrl: async (order) => invoices.get(order.id),
+    linkCustomer: async (customerId, externalId) => {
+      linked.push([customerId, externalId]);
+    },
   };
-  return { client, products, checkouts, portals };
+  return { client, products, checkouts, portals, orders, linked, invoices };
 }
 
 const polar = fakePolar();
@@ -231,7 +243,8 @@ describe("webhook", () => {
     const portal = await owner.send("POST", `/v1/workspaces/${workspaceId}/billing/portal`);
     expect(portal.statusCode).toBe(200);
     expect(BillingRedirect.parse(portal.json()).url).toMatch(/^https:\/\/polar\.sh\//);
-    expect(polar.portals.at(-1)).toBe(workspaceId);
+    // The portal finds the customer by the id Polar reported with the subscription.
+    expect(polar.portals.at(-1)).toBe("cus_1");
   });
 
   test("after a paid subscription ends, the owner can buy again", async () => {
@@ -283,5 +296,201 @@ describe("the JSON parser elsewhere is untouched", () => {
     const res = await owner.send("POST", `/v1/workspaces/${workspaceId}/billing/checkout`, { planKey: "Not A Key" });
     expect(res.statusCode).toBe(400);
     expect(res.json().code).toBe("validation_failed");
+  });
+});
+
+// Pay first, then sign up (ADR-077 §6) -------------------------------------------------------------
+
+const COOKIE = "wakeel_checkout";
+
+/** The intent cookie the api set, as `name=value`. */
+function intentCookieFrom(setCookie: unknown): string {
+  const all = Array.isArray(setCookie) ? setCookie : [String(setCookie)];
+  const found = all.find((c: string) => c.startsWith(`${COOKIE}=`)) as string | undefined;
+  if (found === undefined) throw new Error("no intent cookie");
+  return found.split(";")[0] as string;
+}
+
+/** A request as `browser`, plus the intent cookie. */
+function withIntent(browser: Browser, intent: string, method: "GET" | "POST", url: string, body?: unknown) {
+  return stack.app.inject({
+    method,
+    url,
+    headers: {
+      cookie: [browser.cookie, intent].filter(Boolean).join("; "),
+      origin: STUDIO,
+      ...(method === "POST" ? { "x-csrf-token": browser.csrf } : {}),
+    },
+    ...(body === undefined ? {} : { payload: body as object }),
+  });
+}
+
+async function openPayFirst(): Promise<{ intent: string; intentId: string }> {
+  const res = await stack.app.inject({
+    method: "POST",
+    url: "/v1/billing/checkout-intents",
+    headers: { origin: STUDIO, "content-type": "application/json" },
+    payload: { planKey: "starter", interval: "monthly" },
+  });
+  expect(res.statusCode).toBe(200);
+  const intent = intentCookieFrom(res.headers["set-cookie"]);
+  return { intent, intentId: String(polar.checkouts.at(-1)?.metadata["intentId"]) };
+}
+
+/** Polar's subscription event for a pay-first purchase: no external id, the intent in the metadata. */
+async function payFirstEvent(intentId: string, subId: string, over: Record<string, unknown> = {}) {
+  const body = await subscriptionEvent("ws_unused", "monthly", {
+    id: subId,
+    customer: { id: `cus_${subId}`, external_id: null, email: "buyer@example.test" },
+    metadata: { intentId },
+    ...over,
+  });
+  return body;
+}
+
+describe("pay first, then sign up", () => {
+  test("a visitor opens a checkout with no account; the cookie holds the claim, Polar only the id", async () => {
+    const res = await stack.app.inject({
+      method: "POST",
+      url: "/v1/billing/checkout-intents",
+      headers: { origin: STUDIO, "content-type": "application/json" },
+      payload: { planKey: "starter", interval: "monthly" },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(BillingRedirect.parse(res.json()).url).toMatch(/^https:\/\/polar\.sh\//);
+    const setCookie = String(res.headers["set-cookie"]);
+    expect(setCookie).toMatch(
+      /^wakeel_checkout=cki_[0-9a-z]{26}\.[A-Za-z0-9_-]{43}; Path=\/; HttpOnly; SameSite=Lax; Max-Age=604800; Secure$/,
+    );
+    const sent = polar.checkouts.at(-1);
+    expect(sent).toMatchObject({
+      externalCustomerId: null,
+      customerEmail: null,
+      successUrl: `${STUDIO}/billing/welcome?checkout={CHECKOUT_ID}`,
+    });
+    expect(String(sent?.metadata["intentId"])).toMatch(/^cki_/);
+    // The secret never leaves the browser's cookie.
+    const secret = setCookie.split(";")[0]?.split(".")[1] as string;
+    expect(JSON.stringify(sent)).not.toContain(secret);
+  });
+
+  test("paid, then claimed by a new owner for a workspace: Starter turns on and Polar's customer is linked", async () => {
+    const { intent, intentId } = await openPayFirst();
+    const { owner, workspaceId } = await customerWorkspace(stack);
+
+    expect(BillingClaim.parse((await withIntent(owner, intent, "GET", "/v1/billing/claim")).json())).toEqual({
+      state: "waiting",
+      planKey: "starter",
+      interval: "monthly",
+    });
+    const early = await withIntent(owner, intent, "POST", `/v1/workspaces/${workspaceId}/billing/claim`);
+    expect(early.json().code).toBe("billing_claim_waiting");
+
+    const subId = `pf_${workspaceId}`;
+    expect((await deliver(await payFirstEvent(intentId, subId))).statusCode).toBe(200);
+    expect(BillingClaim.parse((await withIntent(owner, intent, "GET", "/v1/billing/claim")).json()).state).toBe(
+      "ready",
+    );
+
+    const claimed = await withIntent(owner, intent, "POST", `/v1/workspaces/${workspaceId}/billing/claim`);
+    expect(claimed.statusCode).toBe(200);
+    expect(WorkspaceBilling.parse(claimed.json()).subscription).toMatchObject({
+      planKey: "starter",
+      provider: "polar",
+    });
+    expect(String(claimed.headers["set-cookie"])).toMatch(
+      /^wakeel_checkout=; Path=\/; HttpOnly; SameSite=Lax; Max-Age=0/,
+    );
+    expect(polar.linked.at(-1)).toEqual([`cus_${subId}`, workspaceId]);
+
+    // Same claim again: nothing changes. The browser now reads it as claimed.
+    expect((await withIntent(owner, intent, "POST", `/v1/workspaces/${workspaceId}/billing/claim`)).statusCode).toBe(
+      200,
+    );
+    expect(BillingClaim.parse((await withIntent(owner, intent, "GET", "/v1/billing/claim")).json())).toMatchObject({
+      state: "claimed",
+      workspaceId,
+    });
+
+    // A renewal still has no external id in this test; it lands on the claimed workspace's row.
+    const later = new Date(Date.now() + 1000).toISOString();
+    const renewal = await payFirstEvent(intentId, subId, { modified_at: later, cancel_at_period_end: true });
+    expect((await deliver(renewal)).statusCode).toBe(200);
+    const after = WorkspaceBilling.parse((await owner.get(`/v1/workspaces/${workspaceId}/billing`)).json());
+    expect(after.subscription?.cancelAtPeriodEnd).toBe(true);
+  });
+
+  test("a purchase can be claimed once, only with the cookie, and only into a workspace the caller owns", async () => {
+    const { intent, intentId } = await openPayFirst();
+    await deliver(await payFirstEvent(intentId, `pf_once_${intentId}`));
+    const a = await customerWorkspace(stack);
+    const b = await customerWorkspace(stack);
+
+    const noCookie = await a.owner.send("POST", `/v1/workspaces/${a.workspaceId}/billing/claim`);
+    expect(noCookie.json().code).toBe("billing_claim_missing");
+    const forged = await withIntent(
+      a.owner,
+      `${intent.split(".")[0]}.${"A".repeat(43)}`,
+      "POST",
+      `/v1/workspaces/${a.workspaceId}/billing/claim`,
+    );
+    expect(forged.json().code).toBe("billing_claim_missing");
+
+    const admin = await memberWith(a.workspaceId, "admin");
+    expect((await withIntent(admin, intent, "POST", `/v1/workspaces/${a.workspaceId}/billing/claim`)).statusCode).toBe(
+      403,
+    );
+
+    expect(
+      (await withIntent(a.owner, intent, "POST", `/v1/workspaces/${a.workspaceId}/billing/claim`)).statusCode,
+    ).toBe(200);
+    const second = await withIntent(b.owner, intent, "POST", `/v1/workspaces/${b.workspaceId}/billing/claim`);
+    expect(second.json().code).toBe("billing_claim_taken");
+    // Someone else holding the cookie learns nothing about whose workspace it went to.
+    expect(BillingClaim.parse((await withIntent(b.owner, intent, "GET", "/v1/billing/claim")).json())).toEqual({
+      state: "none",
+    });
+  });
+});
+
+describe("payments and invoices", () => {
+  test("an owner sees the workspace's orders and gets its invoices; another workspace's order is not found", async () => {
+    const { owner, workspaceId } = await customerWorkspace(stack);
+    await deliver(
+      await subscriptionEvent(workspaceId, "monthly", {
+        customer: { id: `cus_${workspaceId}`, external_id: workspaceId },
+      }),
+    );
+    const mine: PolarOrder = {
+      id: `ord_${workspaceId}`,
+      createdAt: new Date().toISOString(),
+      description: "Wakeelk Starter, monthly",
+      totalAmount: 20000,
+      refundedAmount: 0,
+      currency: "usd",
+      status: "paid",
+      paid: true,
+      invoiceNumber: "WAK-0001",
+      isInvoiceGenerated: true,
+      customerId: `cus_${workspaceId}`,
+      customerExternalId: workspaceId,
+    };
+    const theirs: PolarOrder = { ...mine, id: "ord_someone_else", customerId: "cus_other", customerExternalId: null };
+    polar.orders.push(mine, theirs);
+    polar.invoices.set(mine.id, "https://polar.sh/invoices/WAK-0001.pdf");
+
+    const list = BillingOrderList.parse((await owner.get(`/v1/workspaces/${workspaceId}/billing/orders`)).json());
+    expect(list.orders.map((o) => o.id)).toEqual([mine.id]);
+    const invoice = await owner.send("POST", `/v1/workspaces/${workspaceId}/billing/orders/${mine.id}/invoice`);
+    expect(BillingRedirect.parse(invoice.json()).url).toBe("https://polar.sh/invoices/WAK-0001.pdf");
+    const other = await owner.send("POST", `/v1/workspaces/${workspaceId}/billing/orders/${theirs.id}/invoice`);
+    expect(other.statusCode).toBe(404);
+
+    polar.invoices.set(mine.id, undefined);
+    const pending = await owner.send("POST", `/v1/workspaces/${workspaceId}/billing/orders/${mine.id}/invoice`);
+    expect(pending.json().code).toBe("billing_invoice_pending");
+
+    const viewer = await memberWith(workspaceId, "viewer");
+    expect((await viewer.get(`/v1/workspaces/${workspaceId}/billing/orders`)).statusCode).toBe(403);
   });
 });

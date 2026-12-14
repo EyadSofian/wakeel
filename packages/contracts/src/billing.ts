@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { HttpsUrl, PlanPriceId, WorkspaceId } from "./common";
+import { CheckoutIntentId, HttpsUrl, PlanPriceId, WorkspaceId } from "./common";
 import { PlanInterval, PlanKey } from "./plans";
 import { SubscriptionStatus } from "./subscriptions";
 
@@ -49,6 +49,48 @@ export function billingReturnUrl(studioOrigin: string, workspaceId: string, chec
   const base = `${studioOrigin}/w/${encodeURIComponent(workspaceId)}/settings/billing`;
   return checkout ? `${base}?checkout={CHECKOUT_ID}` : base;
 }
+
+// Pay first, then sign up (ADR-077 §6, ADR-106 amendment 9) ----------------------------------------
+
+/** The cookie that holds a pay-first buyer's claim, `<intentId>.<secret>`. HttpOnly; never in a URL. */
+export const CHECKOUT_INTENT_COOKIE = "wakeel_checkout";
+
+/** Where Polar sends a buyer who paid from the pricing page. The Studio page claims the purchase. */
+export function billingWelcomeUrl(studioOrigin: string): string {
+  return `${studioOrigin}/billing/welcome?checkout={CHECKOUT_ID}`;
+}
+
+/**
+ * Where this browser's pay-first purchase stands, for the signed-in person.
+ * - `none`: no purchase in this browser, or it is not theirs to see.
+ * - `waiting`: checkout opened; Polar has not yet reported a paid subscription.
+ * - `ready`: paid and not yet given to a workspace. The person picks or creates one they own.
+ * - `claimed`: already given to `workspaceId`.
+ */
+export const BillingClaim = z.discriminatedUnion("state", [
+  z.object({ state: z.literal("none") }),
+  z.object({ state: z.literal("waiting"), planKey: PlanKey, interval: PlanInterval }),
+  z.object({ state: z.literal("ready"), planKey: PlanKey, interval: PlanInterval }),
+  z.object({ state: z.literal("claimed"), planKey: PlanKey, interval: PlanInterval, workspaceId: WorkspaceId }),
+]);
+export type BillingClaim = z.infer<typeof BillingClaim>;
+
+/** One payment, as the Studio's billing page lists it. Amounts in cents. */
+export const BillingOrder = z.object({
+  id: z.string().min(1),
+  createdAt: z.coerce.date(),
+  description: z.string(),
+  totalAmount: z.number().int(),
+  refundedAmount: z.number().int(),
+  currency: z.string().min(3).max(3),
+  status: z.string(),
+  paid: z.boolean(),
+  invoiceNumber: z.string().nullable(),
+});
+export type BillingOrder = z.infer<typeof BillingOrder>;
+
+export const BillingOrderList = z.object({ orders: z.array(BillingOrder) });
+export type BillingOrderList = z.infer<typeof BillingOrderList>;
 
 // Polar's webhook payloads ------------------------------------------------------------------------
 
@@ -163,6 +205,12 @@ export function polarSubscriptionState(sub: PolarSubscription): PolarSubscriptio
 /** The plan price a Polar product sells, from the metadata the product was created with. */
 export function polarPlanPriceId(sub: PolarSubscription): string | undefined {
   const parsed = PlanPriceId.safeParse(sub.product.metadata["planPriceId"]);
+  return parsed.success ? parsed.data : undefined;
+}
+
+/** The pay-first intent the checkout was opened for, from the metadata Polar copies to the subscription. */
+export function polarIntentId(sub: PolarSubscription): string | undefined {
+  const parsed = CheckoutIntentId.safeParse(sub.metadata["intentId"]);
   return parsed.success ? parsed.data : undefined;
 }
 

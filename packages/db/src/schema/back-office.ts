@@ -254,9 +254,36 @@ export const subscriptions = pgTable(
     /** The newest provider state applied; an older or equal event changes nothing. */
     providerModifiedAt: at("provider_modified_at"),
     cancelAtPeriodEnd: boolean("cancel_at_period_end").notNull().default(false),
+    /** ADR-106 (migration 0040): the provider's customer, for a buyer who paid before signing up. */
+    providerCustomerId: text("provider_customer_id"),
   },
   (t) => [index("subscriptions_owner_idx").on(t.ownerKind, t.ownerId, t.createdAt)],
 );
+
+// Checkout intents (migration 0040, ADR-077 §6, ADR-106) -----------------------------------------
+
+/**
+ * Platform table: a checkout opened from the pricing page before sign-up. The secret is stored only
+ * as a hash. Read and written only by the billing routes.
+ */
+export const checkoutIntents = pgTable("checkout_intents", {
+  id: text("id").primaryKey(),
+  secretHash: text("secret_hash").notNull(),
+  planKey: text("plan_key").notNull(),
+  planVersion: integer("plan_version").notNull(),
+  interval: text("interval").notNull(),
+  planPriceId: text("plan_price_id").notNull(),
+  createdAt: createdAt(),
+  expiresAt: at("expires_at").notNull(),
+  providerSubscriptionId: text("provider_subscription_id"),
+  providerCustomerId: text("provider_customer_id"),
+  providerModifiedAt: at("provider_modified_at"),
+  subscriptionPayload: jsonb("subscription_payload"),
+  paidAt: at("paid_at"),
+  claimedAt: at("claimed_at"),
+  claimedBy: text("claimed_by"),
+  workspaceId: text("claimed_workspace_id"),
+});
 
 // Billing events (migration 0039, ADR-106) ---------------------------------------------------------
 

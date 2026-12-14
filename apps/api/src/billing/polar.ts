@@ -20,9 +20,10 @@ export interface PolarProduct {
 
 export interface CreateCheckoutInput {
   productId: string;
-  /** The workspace id: Polar creates or finds its customer by it. */
-  externalCustomerId: string;
-  customerEmail: string;
+  /** The workspace id: Polar creates or finds its customer by it. Null for a pay-first checkout. */
+  externalCustomerId: string | null;
+  /** Prefilled for a signed-in owner; null lets a pay-first buyer type their own. */
+  customerEmail: string | null;
   customerName: string | null;
   customerIpAddress: string | null;
   metadata: Record<string, string | number | boolean>;
@@ -30,12 +31,37 @@ export interface CreateCheckoutInput {
   returnUrl: string;
 }
 
+/** Who a customer call is about: Polar's own customer id, or the workspace id as its external id. */
+export type PolarCustomerRef = { customerId: string } | { externalCustomerId: string };
+
+export interface PolarOrder {
+  id: string;
+  createdAt: string;
+  description: string;
+  totalAmount: number;
+  refundedAmount: number;
+  currency: string;
+  status: string;
+  paid: boolean;
+  invoiceNumber: string | null;
+  isInvoiceGenerated: boolean;
+  customerId: string;
+  customerExternalId: string | null;
+}
+
 export interface PolarClient {
   /** The live product whose metadata names this plan price, or undefined. */
   productForPlanPrice(planPriceId: string): Promise<PolarProduct | undefined>;
   createCheckout(input: CreateCheckoutInput): Promise<{ url: string }>;
-  /** A portal link for the workspace's customer, or undefined when Polar has no such customer. */
-  createPortalSession(input: { externalCustomerId: string; returnUrl: string }): Promise<{ url: string } | undefined>;
+  /** A portal link for the customer, or undefined when Polar has no such customer. */
+  createPortalSession(input: PolarCustomerRef & { returnUrl: string }): Promise<{ url: string } | undefined>;
+  /** The customer's orders, newest first (at most 100). */
+  listOrders(customer: PolarCustomerRef): Promise<PolarOrder[]>;
+  getOrder(orderId: string): Promise<PolarOrder | undefined>;
+  /** The invoice's URL, asking Polar to generate it first when it does not exist; undefined while it is being made. */
+  invoiceUrl(order: PolarOrder): Promise<string | undefined>;
+  /** Sets the workspace id as Polar's external id on a customer that has none (a pay-first buyer). */
+  linkCustomer(customerId: string, externalId: string): Promise<void>;
 }
 
 export const POLAR_API_VERSION = "2026-10";
@@ -59,6 +85,40 @@ const Product = z.object({
 const ProductList = z.object({ items: z.array(Product) });
 const Checkout = z.object({ url: z.url({ protocol: /^https$/ }) });
 const CustomerSession = z.object({ customer_portal_url: z.url({ protocol: /^https$/ }) });
+const Order = z.object({
+  id: z.string(),
+  created_at: z.string(),
+  description: z.string().default(""),
+  total_amount: z.number().int(),
+  refunded_amount: z.number().int().default(0),
+  currency: z.string(),
+  status: z.string(),
+  paid: z.boolean(),
+  invoice_number: z.string().nullable().default(null),
+  is_invoice_generated: z.boolean().default(false),
+  customer_id: z.string(),
+  customer: z.object({ external_id: z.string().nullable().optional() }).default({ external_id: null }),
+});
+const OrderList = z.object({ items: z.array(Order) });
+const Invoice = z.object({ url: z.url({ protocol: /^https$/ }) });
+
+const toOrder = (o: z.infer<typeof Order>): PolarOrder => ({
+  id: o.id,
+  createdAt: o.created_at,
+  description: o.description,
+  totalAmount: o.total_amount,
+  refundedAmount: o.refunded_amount,
+  currency: o.currency,
+  status: o.status,
+  paid: o.paid,
+  invoiceNumber: o.invoice_number,
+  isInvoiceGenerated: o.is_invoice_generated,
+  customerId: o.customer_id,
+  customerExternalId: o.customer.external_id ?? null,
+});
+
+const customerBody = (ref: PolarCustomerRef) =>
+  "customerId" in ref ? { customer_id: ref.customerId } : { external_customer_id: ref.externalCustomerId };
 
 export interface PolarHttpOptions {
   accessToken: string;
@@ -75,7 +135,7 @@ export function polarHttpClient(options: PolarHttpOptions): PolarClient {
   const base = BASE_URL[options.environment];
   const timeoutMs = options.timeoutMs ?? 10_000;
 
-  async function call(method: "GET" | "POST", path: string, body?: unknown): Promise<Response> {
+  async function call(method: "GET" | "POST" | "PATCH", path: string, body?: unknown): Promise<Response> {
     let res: Response;
     try {
       res = await doFetch(`${base}${path}`, {
@@ -138,8 +198,8 @@ export function polarHttpClient(options: PolarHttpOptions): PolarClient {
       const path = "/v1/checkouts/";
       const res = await call("POST", path, {
         products: [input.productId],
-        external_customer_id: input.externalCustomerId,
-        customer_email: input.customerEmail,
+        ...(input.externalCustomerId ? { external_customer_id: input.externalCustomerId } : {}),
+        ...(input.customerEmail ? { customer_email: input.customerEmail } : {}),
         ...(input.customerName ? { customer_name: input.customerName } : {}),
         ...(input.customerIpAddress ? { customer_ip_address: input.customerIpAddress } : {}),
         metadata: input.metadata,
@@ -152,14 +212,50 @@ export function polarHttpClient(options: PolarHttpOptions): PolarClient {
 
     async createPortalSession(input) {
       const path = "/v1/customer-sessions/";
-      const res = await call("POST", path, {
-        external_customer_id: input.externalCustomerId,
-        return_url: input.returnUrl,
-      });
+      const res = await call("POST", path, { ...customerBody(input), return_url: input.returnUrl });
       // Polar answers 404 or 422 when no customer has this external id yet.
       if (res.status === 404 || res.status === 422) return undefined;
       const session = await json(res, path, CustomerSession);
       return { url: session.customer_portal_url };
+    },
+
+    async listOrders(customer) {
+      const query = new URLSearchParams({ limit: "100", sorting: "-created_at" });
+      if ("customerId" in customer) query.set("customer_id", customer.customerId);
+      else query.set("external_customer_id", customer.externalCustomerId);
+      const list = await json(await call("GET", `/v1/orders/?${query.toString()}`), "/v1/orders/", OrderList);
+      return list.items.map(toOrder);
+    },
+
+    async getOrder(orderId) {
+      const path = `/v1/orders/${encodeURIComponent(orderId)}`;
+      const res = await call("GET", path);
+      if (res.status === 404 || res.status === 422) return undefined;
+      return toOrder(await json(res, "/v1/orders/{id}", Order));
+    },
+
+    async invoiceUrl(order) {
+      const path = `/v1/orders/${encodeURIComponent(order.id)}/invoice`;
+      if (!order.isInvoiceGenerated) {
+        const made = await call("POST", path);
+        // 202: Polar is generating it. A 409 means it already exists.
+        if (!made.ok && made.status !== 409) {
+          options.onFailure?.({ path: "/v1/orders/{id}/invoice", status: made.status });
+          throw new AppError("billing_provider_failed");
+        }
+      }
+      const res = await call("GET", path);
+      if (res.status === 404 || res.status === 409 || res.status === 425) return undefined;
+      return (await json(res, "/v1/orders/{id}/invoice", Invoice)).url;
+    },
+
+    async linkCustomer(customerId, externalId) {
+      const path = `/v1/customers/${encodeURIComponent(customerId)}`;
+      const res = await call("PATCH", path, { external_id: externalId });
+      if (!res.ok) {
+        options.onFailure?.({ path: "/v1/customers/{id}", status: res.status });
+        throw new AppError("billing_provider_failed");
+      }
     },
   };
 }

@@ -1,5 +1,12 @@
 import type { Page } from "@playwright/test";
-import type { PublicPlan, WorkspaceBilling, WorkspaceResponse } from "@wakeel/contracts/browser";
+import type {
+  BillingClaim,
+  BillingOrder,
+  PublicPlan,
+  WorkspaceBilling,
+  WorkspaceResponse,
+  WorkspaceSummary,
+} from "@wakeel/contracts/browser";
 import { FALLBACK_PUBLIC_PLANS } from "@wakeel/contracts/browser";
 import { json, problem, WS } from "./agents-fixtures";
 
@@ -20,7 +27,12 @@ export type BillingScenario =
   | "checkout-done"
   | "checkout-late"
   | "checkout-failed"
-  | "yearly-mix";
+  | "yearly-mix"
+  // Payments (Polar orders) under a Polar plan.
+  | "payments-empty"
+  | "payments-loading"
+  | "payments-error"
+  | "invoice-pending";
 
 export type BillingState = "default" | "empty" | "loading" | "error";
 
@@ -115,6 +127,10 @@ function billing(scenario: BillingScenario): WorkspaceBilling {
       return { configured: false, subscription: null };
     case "polar":
     case "checkout-done":
+    case "payments-empty":
+    case "payments-loading":
+    case "payments-error":
+    case "invoice-pending":
       return { configured: true, subscription: sub({}) };
     case "polar-ending":
       return { configured: true, subscription: sub({ interval: "annual", cancelAtPeriodEnd: true }) };
@@ -123,6 +139,41 @@ function billing(scenario: BillingScenario): WorkspaceBilling {
     default:
       return { configured: true, subscription: null };
   }
+}
+
+/**
+ * Polar orders, newest first: one of each state the table names. The Arabic set mixes an Arabic
+ * product name with Polar's English interval, as a bilingual catalogue would.
+ */
+function orders(rtl: boolean): BillingOrder[] {
+  const business = rtl ? "باقة الأعمال (Business) — شهري" : "Business plan, monthly";
+  const order = (n: number, createdAt: string, over: Partial<BillingOrder>): BillingOrder => ({
+    id: `ord_shot_000${n}`,
+    createdAt: new Date(createdAt),
+    description: business,
+    totalAmount: 20_000,
+    refundedAmount: 0,
+    currency: "usd",
+    status: "paid",
+    paid: true,
+    invoiceNumber: `WK-2026-000${n}`,
+    ...over,
+  });
+  return [
+    order(5, "2026-12-10T09:12:00.000Z", { status: "pending", paid: false, invoiceNumber: null }),
+    order(4, "2026-11-10T09:12:00.000Z", {}),
+    order(3, "2026-10-10T09:12:00.000Z", { refundedAmount: 5_000, status: "partially_refunded" }),
+    order(2, "2026-09-10T09:12:00.000Z", {
+      description: rtl ? "باقة البداية (Starter) — شهري" : "Starter plan, monthly",
+      totalAmount: 4_900,
+      refundedAmount: 4_900,
+      status: "refunded",
+    }),
+    order(1, "2026-08-10T09:12:00.000Z", {
+      description: rtl ? "باقة البداية (Starter) — شهري" : "Starter plan, monthly",
+      totalAmount: 4_900,
+    }),
+  ];
 }
 
 /** A scenario that starts on the return from Polar. */
@@ -155,6 +206,24 @@ export async function mockBilling(page: Page, scenario: BillingScenario, state: 
       if (state === "error") return json(route, 500, problem);
       return json(route, 200, billing(scenario));
     }
+    if (method === "GET" && path.endsWith("/billing/orders")) {
+      if (scenario === "payments-loading") return;
+      if (scenario === "payments-error") return json(route, 500, problem);
+      return json(route, 200, { orders: scenario === "payments-empty" ? [] : orders(rtl) });
+    }
+    if (method === "POST" && path.endsWith("/invoice")) {
+      if (scenario === "invoice-pending")
+        return json(route, 409, {
+          type: "about:blank",
+          status: 409,
+          code: "billing_invoice_pending",
+          title: "The invoice is being prepared",
+          fix: "Try again in a minute.",
+          requestId: "req_01m9es2j2qzp9vvvrfg07epa10",
+        });
+      // Never answers: the shot shows the button while the invoice opens.
+      return;
+    }
     if (method === "POST" && path.endsWith("/checkout")) {
       if (scenario === "checkout-failed")
         return json(route, 502, {
@@ -169,5 +238,99 @@ export async function mockBilling(page: Page, scenario: BillingScenario, state: 
       return;
     }
     return route.fallback();
+  });
+}
+
+// Pay first, then sign up: /billing/welcome (ADR-106 amendment 9) ---------------------------------------
+
+export type WelcomeScenario =
+  | "signed-out"
+  | "loading"
+  | "error"
+  | "waiting"
+  | "late"
+  | "ready-none"
+  | "ready-one"
+  | "ready-two"
+  | "claim-error"
+  | "none"
+  | "claimed";
+
+const OWNED: WorkspaceSummary[] = [
+  { id: WS, name: "Oasis Store", slug: "oasis", role: "owner" },
+  {
+    id: "ws_01m7a256m0a13warwhczsjhx9h",
+    name: "Oasis Wholesale and Distribution Partners",
+    slug: "oasis-wholesale",
+    role: "owner",
+  },
+];
+const OWNED_AR: WorkspaceSummary[] = [
+  { id: WS, name: "متجر الواحة", slug: "oasis", role: "owner" },
+  { id: "ws_01m7a256m0a13warwhczsjhx9h", name: "الواحة للجملة Wholesale", slug: "oasis-wholesale", role: "owner" },
+];
+/** A workspace the buyer only builds in: never offered, and the page says why. */
+const NOT_OWNED: WorkspaceSummary = {
+  id: "ws_01m7a256m0a13warwhczsjhx9j",
+  name: "Nile Clinics",
+  slug: "nile-clinics",
+  role: "builder",
+};
+
+function welcomeWorkspaces(scenario: WelcomeScenario, rtl: boolean): WorkspaceSummary[] {
+  const owned = rtl ? OWNED_AR : OWNED;
+  if (scenario === "ready-none") return [];
+  if (scenario === "ready-one" || scenario === "claim-error") return [owned[0] as WorkspaceSummary];
+  return [...owned, NOT_OWNED];
+}
+
+function claimFor(scenario: WelcomeScenario): BillingClaim {
+  const plan = { planKey: "business", interval: "monthly" as const };
+  switch (scenario) {
+    case "waiting":
+    case "late":
+      return { state: "waiting", ...plan };
+    case "none":
+      return { state: "none" };
+    case "claimed":
+      return { state: "claimed", ...plan, workspaceId: WS };
+    default:
+      return { state: "ready", ...plan };
+  }
+}
+
+/**
+ * `GET /v1/billing/claim`, the buyer's workspaces, the catalogue and the claim itself, registered
+ * after `mockApi` (which answers the session, signed in or not). `loading` never answers the claim;
+ * `error` fails it; `claim-error` refuses the claim as already used by another workspace.
+ */
+export async function mockWelcome(page: Page, scenario: WelcomeScenario, rtl: boolean) {
+  await page.route("**/v1/plans", (route) => json(route, 200, { plans: catalogue("unpaid") }));
+  await page.route("**/v1/workspaces", (route) =>
+    route.request().method() === "GET"
+      ? json(route, 200, { data: welcomeWorkspaces(scenario, rtl), nextCursor: null })
+      : route.fallback(),
+  );
+  await page.route("**/v1/billing/claim", (route) => {
+    if (scenario === "loading") return;
+    // Written from the contract's template, as the api writes it, so the Arabic interface translates it.
+    if (scenario === "error")
+      return json(route, 500, {
+        ...problem,
+        fix: "Try again. If it continues, contact support with request id req_01m9es2j2qzp9vvvrfg07epa08.",
+      });
+    return json(route, 200, claimFor(scenario));
+  });
+  await page.route(`**/v1/workspaces/*/billing/claim`, (route) => {
+    if (scenario === "claim-error")
+      return json(route, 409, {
+        type: "about:blank",
+        status: 409,
+        code: "billing_claim_taken",
+        title: "This purchase is already in use by a workspace",
+        fix: "Open that workspace's Billing page, or write to contact@wakeelk.org.",
+        requestId: "req_01m9es2j2qzp9vvvrfg07epa11",
+      });
+    return json(route, 200, billing("polar"));
   });
 }

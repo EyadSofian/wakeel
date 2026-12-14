@@ -472,6 +472,22 @@ export const ERRORS_AR: Record<ErrorCode, { title: string; fix: string }> = {
     title: "هذا الـ webhook غير موقّع من Polar",
     fix: "طابِق POLAR_WEBHOOK_SECRET مع نقطة النهاية في إعدادات Polar.",
   },
+  billing_claim_missing: {
+    title: "لا توجد عملية شراء لتفعيلها في هذا المتصفح",
+    fix: "افتح الرابط من المتصفح الذي دفعت منه، أو راسل {contactEmail} بالبريد المكتوب على إيصالك.",
+  },
+  billing_claim_waiting: {
+    title: "لم يتأكد دفعك بعد",
+    fix: "انتظر بضع ثوانٍ، فهذه الصفحة تتحقق مجددًا من تلقاء نفسها.",
+  },
+  billing_claim_taken: {
+    title: "عملية الشراء هذه مستخدمة بالفعل في مساحة عمل",
+    fix: "افتح صفحة الفوترة في تلك المساحة، أو راسل {contactEmail}.",
+  },
+  billing_invoice_pending: {
+    title: "الفاتورة قيد التجهيز",
+    fix: "حاول مرة أخرى بعد دقيقة.",
+  },
   billing_event_unmatched: {
     title: "تعذّرت مطابقة اشتراك Polar مع باقة ومساحة عمل",
     fix: "راجع بيانات planPriceId الوصفية للمنتج والمعرّف الخارجي للعميل، ثم أعد إرسال الحدث من Polar.",

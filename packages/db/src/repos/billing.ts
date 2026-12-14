@@ -1,9 +1,12 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import {
   AppError,
+  type BillingClaim,
   newId,
   type PlanInterval,
   PolarSubscription,
   type PolarWebhookEnvelope,
+  polarIntentId,
   polarInterval,
   polarPlanPriceId,
   polarSubscriptionState,
@@ -11,9 +14,9 @@ import {
   type SubscriptionStatus,
   type WorkspaceBilling,
 } from "@wakeel/contracts";
-import { and, eq, ne } from "drizzle-orm";
+import { and, desc, eq, ne } from "drizzle-orm";
 import type { PlatformDb, Tx } from "../client";
-import { billingEvents, planPrices, plans, subscriptions } from "../schema/back-office";
+import { billingEvents, checkoutIntents, planPrices, plans, subscriptions } from "../schema/back-office";
 import { workspaces } from "../schema/platform";
 import { pgError } from "./errors";
 
@@ -117,10 +120,14 @@ export async function workspaceBilling(db: Db, workspaceId: string): Promise<Wor
   };
 }
 
-/** Whether the workspace has ever had a subscription paid through Polar, so a portal session exists. */
-export async function hasPolarCustomer(db: Db, workspaceId: string): Promise<boolean> {
+/**
+ * The workspace's Polar customer, from its newest subscription paid through Polar: `customerId` when
+ * Polar reported it, else only that one exists (the workspace id is then Polar's external id).
+ * Undefined when the workspace has never paid through Polar.
+ */
+export async function polarCustomerOf(db: Db, workspaceId: string): Promise<{ customerId: string | null } | undefined> {
   const [row] = await db
-    .select({ id: subscriptions.id })
+    .select({ customerId: subscriptions.providerCustomerId })
     .from(subscriptions)
     .where(
       and(
@@ -129,13 +136,19 @@ export async function hasPolarCustomer(db: Db, workspaceId: string): Promise<boo
         eq(subscriptions.provider, "polar"),
       ),
     )
+    .orderBy(desc(subscriptions.createdAt))
     .limit(1);
-  return row !== undefined;
+  return row === undefined ? undefined : { customerId: row.customerId };
+}
+
+/** Whether the workspace has ever had a subscription paid through Polar, so a portal session exists. */
+export async function hasPolarCustomer(db: Db, workspaceId: string): Promise<boolean> {
+  return (await polarCustomerOf(db, workspaceId)) !== undefined;
 }
 
 export type BillingEventOutcome =
   /** Applied to a subscription, or recorded with nothing to apply. */
-  | { outcome: "processed"; applied: "applied" | "stale" | "ignored" | "not_subscription" }
+  | { outcome: "processed"; applied: "applied" | "held" | "stale" | "ignored" | "not_subscription" }
   /** Already processed under the same delivery id: Polar retried or redelivered it. */
   | { outcome: "duplicate" }
   /** Stored, not applied: `errorCode` says why. Redelivering the event from Polar retries it. */
@@ -176,7 +189,7 @@ export async function receivePolarEvent(db: Db, input: ReceivePolarEventInput): 
         .for("update");
       if (stored?.processedAt != null) return { outcome: "duplicate" } as const;
 
-      let applied: "applied" | "stale" | "ignored" | "not_subscription" = "not_subscription";
+      let applied: "applied" | "held" | "stale" | "ignored" | "not_subscription" = "not_subscription";
       if (envelope.type.startsWith("subscription.")) {
         const parsed = PolarSubscription.safeParse(envelope.data);
         if (!parsed.success) throw new AppError("billing_event_unmatched");
@@ -211,7 +224,9 @@ async function applyPolarSubscription(
   tx: Tx,
   sub: PolarSubscription,
   now: Date,
-): Promise<"applied" | "stale" | "ignored"> {
+  /** Set by a claim: the workspace the buyer chose for a pay-first purchase. */
+  claimedFor?: string,
+): Promise<"applied" | "held" | "stale" | "ignored"> {
   const modifiedAt = sub.modified_at ?? sub.created_at;
   const [existing] = await tx
     .select()
@@ -225,7 +240,18 @@ async function applyPolarSubscription(
   const state = polarSubscriptionState(sub);
   if (state.kind === "ignore") return "ignored";
 
-  const workspaceId = polarWorkspaceId(sub);
+  // Which workspace: the claim's choice, else Polar's external id (set by an in-Studio checkout or by
+  // linking after a claim), else the row this subscription already has (renewals of a pay-first
+  // purchase), else a pay-first intent, which holds the state until the buyer claims it.
+  let workspaceId = claimedFor ?? polarWorkspaceId(sub) ?? existing?.ownerId;
+  if (workspaceId === undefined) {
+    const intentId = polarIntentId(sub);
+    if (intentId !== undefined) {
+      const held = await holdOnIntent(tx, intentId, sub, modifiedAt, now);
+      if (held.kind === "held") return "held";
+      if (held.kind === "claimed") workspaceId = held.workspaceId;
+    }
+  }
   if (workspaceId === undefined || (existing !== undefined && existing.ownerId !== workspaceId)) {
     throw new AppError("billing_event_unmatched");
   }
@@ -248,6 +274,7 @@ async function applyPolarSubscription(
     currentPeriodEnd: state.currentPeriodEnd,
     cancelAtPeriodEnd: state.cancelAtPeriodEnd,
     providerModifiedAt: modifiedAt,
+    providerCustomerId: sub.customer.id,
     suspendedAt: status === "suspended" ? (existing?.suspendedAt ?? now) : null,
     suspendedBy: null,
     suspendedReason: status === "suspended" ? PAUSED_REASON : null,
@@ -287,6 +314,130 @@ async function applyPolarSubscription(
   if (status !== "cancelled") await setCachedPlan(tx, workspaceId, price.planKey, now);
   else if (wasLive) await setCachedPlan(tx, workspaceId, "free", now);
   return "applied";
+}
+
+/**
+ * Holds a pay-first subscription's newest state on its intent until the buyer claims it (ADR-077 §6).
+ * An intent already claimed hands back its workspace, so the caller applies the event there.
+ */
+async function holdOnIntent(
+  tx: Tx,
+  intentId: string,
+  sub: PolarSubscription,
+  modifiedAt: Date,
+  now: Date,
+): Promise<{ kind: "none" } | { kind: "held" } | { kind: "claimed"; workspaceId: string }> {
+  const [intent] = await tx.select().from(checkoutIntents).where(eq(checkoutIntents.id, intentId)).for("update");
+  if (intent === undefined) return { kind: "none" };
+  if (intent.workspaceId !== null) return { kind: "claimed", workspaceId: intent.workspaceId };
+  if (polarPlanPriceId(sub) !== intent.planPriceId) throw new AppError("billing_event_unmatched");
+  if (intent.providerSubscriptionId !== null && intent.providerSubscriptionId !== sub.id) {
+    throw new AppError("billing_event_unmatched");
+  }
+  if (intent.providerModifiedAt !== null && intent.providerModifiedAt.getTime() >= modifiedAt.getTime()) {
+    return { kind: "held" };
+  }
+  await tx
+    .update(checkoutIntents)
+    .set({
+      providerSubscriptionId: sub.id,
+      providerCustomerId: sub.customer.id,
+      providerModifiedAt: modifiedAt,
+      subscriptionPayload: sub,
+      paidAt: intent.paidAt ?? now,
+    })
+    .where(eq(checkoutIntents.id, intentId));
+  return { kind: "held" };
+}
+
+// Pay-first intents ---------------------------------------------------------------------------------
+
+/** How long an unpaid intent may still be paid and claimed. A paid one never expires: the buyer paid. */
+export const CHECKOUT_INTENT_DAYS = 7;
+
+export const hashIntentSecret = (secret: string): string => createHash("sha256").update(secret, "utf8").digest("hex");
+
+export interface CreateCheckoutIntentInput {
+  id: string;
+  /** The secret's SHA-256, hex. The secret itself is never stored. */
+  secretHash: string;
+  price: PriceForSale;
+  now: Date;
+}
+
+export async function createCheckoutIntent(db: Db, input: CreateCheckoutIntentInput): Promise<void> {
+  await db.insert(checkoutIntents).values({
+    id: input.id,
+    secretHash: input.secretHash,
+    planKey: input.price.planKey,
+    planVersion: input.price.planVersion,
+    interval: input.price.interval,
+    planPriceId: input.price.planPriceId,
+    createdAt: input.now,
+    expiresAt: new Date(input.now.getTime() + CHECKOUT_INTENT_DAYS * 86_400_000),
+  });
+}
+
+type IntentRow = typeof checkoutIntents.$inferSelect;
+
+/** The intent when `secret` is its secret, else undefined. Never says which part was wrong. */
+async function intentWithSecret(
+  db: Db,
+  intentId: string,
+  secret: string,
+  lock: boolean,
+): Promise<IntentRow | undefined> {
+  const query = db.select().from(checkoutIntents).where(eq(checkoutIntents.id, intentId));
+  const [row] = lock ? await query.for("update") : await query;
+  if (row === undefined) return undefined;
+  const given = Buffer.from(hashIntentSecret(secret), "hex");
+  const stored = Buffer.from(row.secretHash, "hex");
+  return given.length === stored.length && timingSafeEqual(given, stored) ? row : undefined;
+}
+
+/** Where this browser's purchase stands, for `userId` (BillingClaim). */
+export async function checkoutIntentState(
+  db: Db,
+  input: { intentId: string; secret: string; userId: string; now: Date },
+): Promise<BillingClaim> {
+  const row = await intentWithSecret(db, input.intentId, input.secret, false);
+  if (row === undefined) return { state: "none" };
+  const plan = { planKey: row.planKey, interval: row.interval as PlanInterval };
+  if (row.workspaceId !== null) {
+    return row.claimedBy === input.userId
+      ? { state: "claimed", ...plan, workspaceId: row.workspaceId }
+      : { state: "none" };
+  }
+  if (row.paidAt !== null) return { state: "ready", ...plan };
+  return row.expiresAt.getTime() > input.now.getTime() ? { state: "waiting", ...plan } : { state: "none" };
+}
+
+/**
+ * Gives a paid pay-first purchase to a workspace the caller owns (the route checks ownership), in one
+ * transaction: the subscription row is written from the held state exactly as a webhook would, and
+ * the intent is marked claimed. A second claim for the same workspace is a no-op; for another
+ * workspace it is `billing_claim_taken`. Returns Polar's customer id, for linking it afterwards.
+ */
+export async function claimCheckoutIntent(
+  db: Db,
+  input: { intentId: string; secret: string; userId: string; workspaceId: string; now: Date },
+): Promise<{ providerCustomerId: string | null }> {
+  return db.transaction(async (tx) => {
+    const row = await intentWithSecret(tx, input.intentId, input.secret, true);
+    if (row === undefined) throw new AppError("billing_claim_missing");
+    if (row.workspaceId !== null) {
+      if (row.workspaceId === input.workspaceId) return { providerCustomerId: row.providerCustomerId };
+      throw new AppError("billing_claim_taken");
+    }
+    if (row.paidAt === null || row.subscriptionPayload === null) throw new AppError("billing_claim_waiting");
+    const sub = PolarSubscription.parse(row.subscriptionPayload);
+    await applyPolarSubscription(tx, sub, input.now, input.workspaceId);
+    await tx
+      .update(checkoutIntents)
+      .set({ claimedAt: input.now, claimedBy: input.userId, workspaceId: input.workspaceId })
+      .where(eq(checkoutIntents.id, input.intentId));
+    return { providerCustomerId: row.providerCustomerId };
+  });
 }
 
 /**

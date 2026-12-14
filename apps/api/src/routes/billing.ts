@@ -1,17 +1,37 @@
+import { randomBytes } from "node:crypto";
 import { BRAND } from "@wakeel/config";
 import {
   AppError,
   BillingCheckoutRequest,
+  BillingClaim,
+  BillingOrderList,
   BillingRedirect,
   billingReturnUrl,
+  billingWelcomeUrl,
+  CHECKOUT_INTENT_COOKIE,
+  CheckoutIntentId,
+  newId,
   PolarWebhookEnvelope,
   polarInterval,
   WorkspaceBilling,
 } from "@wakeel/contracts";
-import { hasPolarCustomer, priceForSale, receivePolarEvent, workspaceBilling } from "@wakeel/db";
-import type { FastifyInstance } from "fastify";
-import type { PolarClient, PolarProduct } from "../billing/polar";
+import {
+  CHECKOUT_INTENT_DAYS,
+  checkoutIntentState,
+  claimCheckoutIntent,
+  createCheckoutIntent,
+  hashIntentSecret,
+  type PriceForSale,
+  polarCustomerOf,
+  priceForSale,
+  receivePolarEvent,
+  workspaceBilling,
+} from "@wakeel/db";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import { z } from "zod";
+import type { PolarClient, PolarCustomerRef, PolarOrder, PolarProduct } from "../billing/polar";
 import { verifyPolarSignature } from "../billing/signature";
+import { requireSession } from "../session";
 import { requireMember, type StudioDeps } from "../studio";
 
 /**
@@ -97,14 +117,144 @@ export async function billingRoutes(app: FastifyInstance, deps: BillingRouteDeps
   app.post("/v1/workspaces/:workspaceId/billing/portal", async (request, reply) => {
     const { workspaceId } = await requireMember(studio, request, reply, "billing.manage");
     if (billing === undefined) throw notConfigured();
-    if (!(await hasPolarCustomer(studio.db.platform, workspaceId))) throw new AppError("billing_no_customer");
+    const customer = await customerRef(studio, workspaceId);
     const portal = await billing.polar.createPortalSession({
-      externalCustomerId: workspaceId,
+      ...customer,
       returnUrl: billingReturnUrl(studio.studioOrigin, workspaceId, false),
     });
     if (portal === undefined) throw new AppError("billing_no_customer");
     // A portal link carries a temporary token: never cached.
     return reply.header("cache-control", "no-store").send(BillingRedirect.parse(portal));
+  });
+
+  // Payments and invoices ------------------------------------------------------------------------
+
+  app.get("/v1/workspaces/:workspaceId/billing/orders", async (request, reply) => {
+    const { workspaceId } = await requireMember(studio, request, reply, "workspace.update");
+    if (billing === undefined) throw notConfigured();
+    const customer = await polarCustomerOf(studio.db.platform, workspaceId);
+    const orders = customer === undefined ? [] : await billing.polar.listOrders(toRef(customer, workspaceId));
+    const body = BillingOrderList.parse({
+      orders: orders.map((o) => ({
+        id: o.id,
+        createdAt: o.createdAt,
+        description: o.description,
+        totalAmount: o.totalAmount,
+        refundedAmount: o.refundedAmount,
+        currency: o.currency,
+        status: o.status,
+        paid: o.paid,
+        invoiceNumber: o.invoiceNumber,
+      })),
+    });
+    return reply.header("cache-control", "no-store").send(body);
+  });
+
+  app.post("/v1/workspaces/:workspaceId/billing/orders/:orderId/invoice", async (request, reply) => {
+    const { workspaceId } = await requireMember(studio, request, reply, "workspace.update");
+    if (billing === undefined) throw notConfigured();
+    const { orderId } = OrderParams.parse(request.params);
+    const customer = await polarCustomerOf(studio.db.platform, workspaceId);
+    const order = customer === undefined ? undefined : await billing.polar.getOrder(orderId);
+    // Another customer's order is "not found", never "forbidden", so ids cannot be probed.
+    if (order === undefined || customer === undefined || !ownsOrder(order, customer, workspaceId)) {
+      throw new AppError("not_found");
+    }
+    const url = await billing.polar.invoiceUrl(order);
+    if (url === undefined) throw new AppError("billing_invoice_pending");
+    return reply.header("cache-control", "no-store").send(BillingRedirect.parse({ url }));
+  });
+
+  // Pay first, then sign up (ADR-077 §6) -------------------------------------------------------------
+
+  /*
+   * Public: the pricing page opens a checkout before anyone signs in. The secret that will let this
+   * browser claim the purchase goes into an HttpOnly cookie and is stored only as a hash; Polar gets
+   * the intent's id in the metadata, never the secret. A small per-address limit keeps the route from
+   * being used to spend Polar's rate limit.
+   */
+  const limiter = intentLimiter(studio.now);
+  app.post("/v1/billing/checkout-intents", async (request, reply) => {
+    if (billing === undefined) throw notConfigured();
+    if (!limiter(request.ip)) throw new AppError("rate_limited", { retryAfter: "600" });
+    const input = BillingCheckoutRequest.parse(request.body);
+    const price = await priceForSale(studio.db.platform, input.planKey, input.interval);
+    const product = await sellingProduct(billing, request, price, input.interval);
+    const now = studio.now();
+    const id = newId("cki");
+    const secret = randomBytes(32).toString("base64url");
+    await createCheckoutIntent(studio.db.platform, { id, secretHash: hashIntentSecret(secret), price, now });
+    const checkout = await billing.polar.createCheckout({
+      productId: product.id,
+      externalCustomerId: null,
+      customerEmail: null,
+      customerName: null,
+      customerIpAddress: request.ip || null,
+      metadata: {
+        intentId: id,
+        planKey: price.planKey,
+        planVersion: price.planVersion,
+        interval: price.interval,
+        planPriceId: price.planPriceId,
+      },
+      successUrl: billingWelcomeUrl(studio.studioOrigin),
+      returnUrl: `${studio.studioOrigin}/pricing/`,
+    });
+    setIntentCookie(reply, studio.studioOrigin, `${id}.${secret}`, CHECKOUT_INTENT_DAYS * 86_400);
+    request.log.info({ intentId: id, planPriceId: price.planPriceId }, "pay-first checkout created");
+    return reply.header("cache-control", "no-store").send(BillingRedirect.parse(checkout));
+  });
+
+  /** Where this browser's purchase stands, for the signed-in person. */
+  app.get("/v1/billing/claim", async (request, reply) => {
+    const session = await requireSession(studio.auth, studio.studioOrigin, request, reply);
+    const held = intentCookie(request);
+    const body: BillingClaim =
+      held === undefined
+        ? { state: "none" }
+        : await checkoutIntentState(studio.db.platform, { ...held, userId: session.user.id, now: studio.now() });
+    return reply.header("cache-control", "no-store").send(BillingClaim.parse(body));
+  });
+
+  /**
+   * Gives this browser's paid purchase to a workspace the caller owns. Needs the cookie (the browser
+   * that paid) and an owner's session; the email on the receipt is never used.
+   */
+  app.post("/v1/workspaces/:workspaceId/billing/claim", async (request, reply) => {
+    const { workspaceId, session } = await requireMember(studio, request, reply, "billing.manage");
+    const held = intentCookie(request);
+    if (held === undefined) throw new AppError("billing_claim_missing", { contactEmail: BRAND.contactEmail });
+    let claimed: { providerCustomerId: string | null };
+    try {
+      claimed = await claimCheckoutIntent(studio.db.platform, {
+        ...held,
+        userId: session.user.id,
+        workspaceId,
+        now: studio.now(),
+      });
+    } catch (error) {
+      if (
+        error instanceof AppError &&
+        (error.code === "billing_claim_missing" || error.code === "billing_claim_taken")
+      ) {
+        throw new AppError(error.code, { contactEmail: BRAND.contactEmail });
+      }
+      throw error;
+    }
+    setIntentCookie(reply, studio.studioOrigin, "", 0);
+    // Best effort: with the workspace as Polar's external id, Polar's own pages and later events name it.
+    // Renewals and the portal already work without it, through the stored customer id.
+    if (billing !== undefined && claimed.providerCustomerId !== null) {
+      await billing.polar.linkCustomer(claimed.providerCustomerId, workspaceId).catch((err: unknown) => {
+        request.log.warn({ err, workspaceId }, "polar customer not linked to the workspace");
+      });
+    }
+    request.log.info({ workspaceId, intentId: held.intentId }, "pay-first purchase claimed");
+    const body = WorkspaceBilling.parse({
+      configured: billing !== undefined,
+      subscription: await workspaceBilling(studio.db.platform, workspaceId),
+    });
+    return reply.header("cache-control", "no-store").send(body);
   });
 
   // The webhook needs the exact bytes Polar signed, so it lives in its own scope with a parser that
@@ -153,6 +303,89 @@ export async function billingRoutes(app: FastifyInstance, deps: BillingRouteDeps
       return reply.code(200).send({ received: true });
     });
   });
+}
+
+const OrderParams = z.object({
+  orderId: z
+    .string()
+    .min(1)
+    .max(100)
+    .regex(/^[A-Za-z0-9_-]+$/),
+});
+
+async function customerRef(studio: StudioDeps, workspaceId: string): Promise<PolarCustomerRef> {
+  const customer = await polarCustomerOf(studio.db.platform, workspaceId);
+  if (customer === undefined) throw new AppError("billing_no_customer");
+  return toRef(customer, workspaceId);
+}
+
+const toRef = (customer: { customerId: string | null }, workspaceId: string): PolarCustomerRef =>
+  customer.customerId !== null ? { customerId: customer.customerId } : { externalCustomerId: workspaceId };
+
+const ownsOrder = (order: PolarOrder, customer: { customerId: string | null }, workspaceId: string): boolean =>
+  customer.customerId !== null ? order.customerId === customer.customerId : order.customerExternalId === workspaceId;
+
+/** The live Polar product that sells exactly this catalogue price, or `plan_not_for_sale_online`. */
+async function sellingProduct(
+  billing: BillingDeps,
+  request: FastifyRequest,
+  price: PriceForSale,
+  interval: "monthly" | "annual",
+): Promise<PolarProduct> {
+  const product = await billing.polar.productForPlanPrice(price.planPriceId);
+  if (product === undefined || !sells(product, price.amountCents, price.currency, interval)) {
+    request.log.error(
+      { planPriceId: price.planPriceId, productId: product?.id ?? null },
+      "polar product missing or does not match the plan price",
+    );
+    throw new AppError("plan_not_for_sale_online", { key: price.planKey });
+  }
+  return product;
+}
+
+/** `<intentId>.<secret>` from the cookie, or undefined. */
+function intentCookie(request: FastifyRequest): { intentId: string; secret: string } | undefined {
+  const header = request.headers.cookie;
+  if (typeof header !== "string") return undefined;
+  for (const part of header.split(";")) {
+    const eq = part.indexOf("=");
+    if (eq < 0 || part.slice(0, eq).trim() !== CHECKOUT_INTENT_COOKIE) continue;
+    const value = decodeURIComponent(part.slice(eq + 1).trim());
+    const dot = value.indexOf(".");
+    const intentId = value.slice(0, dot);
+    const secret = value.slice(dot + 1);
+    if (dot > 0 && CheckoutIntentId.safeParse(intentId).success && /^[A-Za-z0-9_-]{43}$/.test(secret)) {
+      return { intentId, secret };
+    }
+  }
+  return undefined;
+}
+
+function setIntentCookie(reply: FastifyReply, studioOrigin: string, value: string, maxAgeSeconds: number): void {
+  const secure = studioOrigin.startsWith("https://") ? "; Secure" : "";
+  reply.header(
+    "set-cookie",
+    `${CHECKOUT_INTENT_COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSeconds}${secure}`,
+  );
+}
+
+/** At most 10 pay-first checkouts per address per 10 minutes, in this process. */
+function intentLimiter(now: () => Date): (ip: string) => boolean {
+  const WINDOW_MS = 600_000;
+  const LIMIT = 10;
+  const seen = new Map<string, number[]>();
+  return (ip) => {
+    const t = now().getTime();
+    const recent = (seen.get(ip) ?? []).filter((at) => t - at < WINDOW_MS);
+    if (recent.length >= LIMIT) {
+      seen.set(ip, recent);
+      return false;
+    }
+    recent.push(t);
+    seen.set(ip, recent);
+    if (seen.size > 10_000) seen.clear();
+    return true;
+  };
 }
 
 /** Whether a Polar product sells exactly this price: one live fixed price, same amount and currency. */
