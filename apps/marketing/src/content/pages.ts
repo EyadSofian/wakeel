@@ -89,7 +89,7 @@ const en = {
       "Model usage is in your plan. Inbox, channel and messaging fees, such as WhatsApp conversation charges, are billed by those providers under their own terms.",
     buyTitle: "How to buy",
     buyBody:
-      "Online checkout is not active yet. Book a demo or write to us, and we will confirm the order, limits and terms in writing before any payment.",
+      "Sign up, create a workspace, and the workspace owner chooses a plan in Settings, Billing and pays by card. Polar takes the payment as merchant of record. For Enterprise or invoiced billing, write to us.",
     faqTitle: "Pricing questions",
     compareTitle: "Compare the plans",
     compareLead: "Allowances are per month. Planned features are marked and are not part of a plan until they ship.",
@@ -302,7 +302,8 @@ const ar: PageCopy = {
     othersBody:
       "استخدام النماذج داخل باقتك. أما رسوم الصناديق والقنوات والرسائل مثل محادثات واتساب فيحاسبك عليها مزودوها وفق شروطهم.",
     buyTitle: "طريقة الشراء",
-    buyBody: "الدفع الإلكتروني غير مفعّل بعد. احجز عرضًا أو راسلنا، وسنؤكد الطلب والحدود والشروط كتابيًا قبل أي دفع.",
+    buyBody:
+      "سجّل وأنشئ مساحة عمل، ثم يختار مالك المساحة الباقة من الإعدادات ثم الفوترة ويدفع بالبطاقة. تتولى Polar تحصيل الدفعة بصفتها التاجر المسجّل. وللباقة المؤسسية أو الدفع بفاتورة راسلنا.",
     faqTitle: "أسئلة عن الأسعار",
     compareTitle: "قارن بين الباقات",
     compareLead: "الحدود شهرية. الميزات الموسومة بـ«قريبًا» ليست جزءًا من الباقة حتى إطلاقها.",

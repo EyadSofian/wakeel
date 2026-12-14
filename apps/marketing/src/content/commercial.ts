@@ -99,7 +99,7 @@ export const legalIdentity = {
   entityType: "sole_trader",
   /** Confirmed 2026-12-01. */
   country: "Egypt",
-  /** L2 — **OWNER REQUIRED** only if Paddle asks for it during verification. Not published otherwise. */
+  /** L2 — **OWNER REQUIRED** only if Polar asks for it during review. Not published otherwise. */
   businessAddress: null as string | null,
   /** L3 — drafted from `country` and awaiting the owner's approval with the rest of the text. */
   governingLaw: "Egypt",
@@ -201,8 +201,8 @@ export const ownerDecisions = {
   },
   /** C1: written confirmation that the Standard capabilities above are commercially included. */
   standardEntitlementsApproved: false,
-  /** C6: billing provider and merchant of record. Owner named Paddle on 2026-12-01. */
-  billingProvider: "paddle" as "paddle" | "creem" | "other" | null,
+  /** C6: billing provider and merchant of record. Paddle on 2026-12-01; Polar from 2026-12-14 (ADR-106). */
+  billingProvider: "polar" as "polar" | "paddle" | "creem" | "other" | null,
   /** C7: refund and cancellation terms approved by the owner and reviewed. */
   get refundTermsApproved(): boolean {
     return legalTerms.refundWindowDays !== null && legalTerms.cancellationTakesEffect !== null;

@@ -207,10 +207,10 @@ describe("the Arabic pages stay honest about the text's language", () => {
   });
 });
 
-describe("what Paddle's domain review looks for", () => {
+describe("what the merchant of record's review looks for (Polar, ADR-106)", () => {
   const text = allText();
 
-  test("Paddle is named as merchant of record in the terms and the refunds policy", () => {
+  test("Polar is named as merchant of record in the terms and the refunds policy", () => {
     for (const slug of ["terms", "refunds"]) {
       const body =
         legalDocs
@@ -218,7 +218,7 @@ describe("what Paddle's domain review looks for", () => {
           ?.sections.flatMap((s) => s.body)
           .join(" ") ?? "";
       expect(body, `${slug} must name the merchant of record`).toMatch(/merchant of record/i);
-      expect(body, `${slug} must name Paddle`).toContain("Paddle");
+      expect(body, `${slug} must name Polar`).toContain("Polar");
     }
   });
 
@@ -226,7 +226,7 @@ describe("what Paddle's domain review looks for", () => {
     expect(text).toMatch(/never receive or store your card details/i);
   });
 
-  test("the four policies Paddle requires all exist", () => {
+  test("the four policies a merchant of record expects all exist", () => {
     for (const slug of ["terms", "privacy", "refunds", "acceptable-use"]) {
       expect(legalDocs.map((d) => d.slug)).toContain(slug);
     }
@@ -240,7 +240,7 @@ describe("what Paddle's domain review looks for", () => {
     }
   });
 
-  test("the acceptable use policy rules out the activity Paddle prohibits", () => {
+  test("the acceptable use policy rules out bulk messaging", () => {
     const aup = legalDocs.find((d) => d.slug === "acceptable-use");
     const body = aup?.sections.flatMap((s) => [...s.body, ...(s.list ?? [])]).join(" ") ?? "";
     expect(body).toMatch(/bulk/i);
@@ -250,18 +250,18 @@ describe("what Paddle's domain review looks for", () => {
   test("the privacy policy names the services that process customer data", () => {
     const privacy = legalDocs.find((d) => d.slug === "privacy");
     const body = privacy?.sections.flatMap((s) => [...s.body, ...(s.list ?? [])]).join(" ") ?? "";
-    for (const service of ["Railway", "Resend", "Paddle"]) {
+    for (const service of ["Railway", "Resend", "Polar"]) {
       expect(body, `privacy must name ${service}`).toContain(service);
     }
   });
 });
 
 /**
- * What Paddle's domain review looks for (https://www.paddle.com/help/start/account-verification/what-is-domain-approval
- * and its seller-policy guidance, read 2026-12-01). These pin the minimums so a later edit cannot
- * quietly remove one and cost the account a second review.
+ * The minimums a merchant-of-record review looks for. First pinned for Paddle's domain review
+ * (2026-12-01); the provider became Polar on 2026-12-14 (ADR-106) and the minimums stay, so a later
+ * edit cannot quietly remove one and cost the account a second review.
  */
-describe("Paddle's minimums are present", () => {
+describe("the merchant of record's minimums are present", () => {
   const text = allText();
   const doc = (slug: string) =>
     legalDocs
@@ -269,10 +269,12 @@ describe("Paddle's minimums are present", () => {
       ?.sections.flatMap((s) => [...s.body, ...(s.list ?? [])])
       .join("\n") ?? "";
 
-  test("the terms name Paddle as reseller and Merchant of Record", () => {
+  test("the terms name Polar as reseller and Merchant of Record, and Paddle is gone", () => {
     expect(doc("terms")).toMatch(
-      /online reseller Paddle\.com\. Paddle\.com is the Merchant of Record for all our orders/,
+      /online reseller Polar Software, Inc\. \(Polar\)\. Polar is the Merchant of Record for all our orders/,
     );
+    expect(doc("terms")).toContain("polar.sh/legal/checkout-buyer-terms");
+    expect(text).not.toMatch(/paddle/i);
   });
 
   test("the terms cover acceptance, IP, availability, suspension, takedown and liability", () => {
@@ -292,9 +294,9 @@ describe("Paddle's minimums are present", () => {
     expect(t).toContain("contact@wakeelk.org");
   });
 
-  test("the privacy policy names Paddle, states legal bases, transfers and rights", () => {
+  test("the privacy policy names Polar, states legal bases, transfers and rights", () => {
     const p = doc("privacy");
-    expect(p).toMatch(/Paddle/);
+    expect(p).toMatch(/Polar/);
     expect(p).toMatch(/Basis:/);
     expect(p).toMatch(/other countries/i);
     expect(p).toMatch(/portable format/i);
@@ -302,11 +304,11 @@ describe("Paddle's minimums are present", () => {
     expect(p).toMatch(/complain to the data protection authority/i);
   });
 
-  test("the refund window is inside Paddle's 14 to 90 days and nothing says 'no refunds'", () => {
+  test("the refund window is 14 to 90 days and nothing says 'no refunds'", () => {
     expect(legalTerms.refundWindowDays).toBeGreaterThanOrEqual(14);
     expect(legalTerms.refundWindowDays).toBeLessThanOrEqual(90);
     expect(text).not.toMatch(/all sales are final|no refunds|non-?refundable/i);
-    expect(doc("refunds")).toMatch(/paddle\.net/);
+    expect(doc("refunds")).toMatch(/support@polar\.sh/);
   });
 
   test("a suspended workspace is not a ground for refusing a refund", () => {
