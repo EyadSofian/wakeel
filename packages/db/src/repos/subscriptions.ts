@@ -206,6 +206,8 @@ async function mutate(
   allowed: readonly SubscriptionStatus[],
   change: (tx: Tx, row: Row) => Promise<Partial<typeof subscriptions.$inferInsert>>,
   now: Date,
+  /** True for the changes that belong to the payment provider when there is one. */
+  polarOwned = false,
 ): Promise<Changed> {
   return db.transaction(async (tx) => {
     const [row] = await tx.select().from(subscriptions).where(eq(subscriptions.id, id)).for("update");
@@ -213,6 +215,9 @@ async function mutate(
     if (row.revision !== revision) throw new AppError("revision_conflict");
     if (!allowed.includes(row.status as SubscriptionStatus))
       throw new AppError("subscription_state", { status: row.status });
+    // ADR-106: Polar bills a paid subscription. Changing its plan, period or end here would not
+    // reach Polar, which would keep charging. Suspend and resume only stop or restart the service.
+    if (row.provider !== null && polarOwned) throw new AppError("subscription_paid_through_polar");
     const set = await change(tx, row);
     const [updated] = await tx
       .update(subscriptions)
@@ -239,6 +244,7 @@ export function changeSubscriptionPlan(
       return { planKey: input.planKey, planVersion };
     },
     input.now,
+    true,
   );
 }
 
@@ -260,6 +266,7 @@ export function extendSubscription(
       return { currentPeriodEnd: new Date(from + input.days * DAY_MS) };
     },
     input.now,
+    true,
   );
 }
 
@@ -303,6 +310,7 @@ export function cancelSubscription(
       return { status: "cancelled", cancelledAt: input.now, cancelledBy: input.by, cancelledReason: input.reason };
     },
     input.now,
+    true,
   );
 }
 

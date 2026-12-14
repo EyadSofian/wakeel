@@ -338,6 +338,7 @@ export async function mockApi(page: Page, state: MockState): Promise<void> {
         verifiedUsers: empty ? 0 : 1102,
         workspaces: empty ? 0 : 436,
         activeTrials: empty ? 0 : 27,
+        paidSubscriptions: empty ? 0 : 12,
         admins: empty ? 0 : 6,
       });
     if (path === "/v1/admin/overview/activity") {

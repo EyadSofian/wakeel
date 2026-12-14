@@ -88,3 +88,7 @@ Result: pass (all 19) on pass 2.
 - The Payments card's skeleton (loading while the rest of the page has answered) has no shot; the mock cannot hold one request open while the page waits for network idle.
 - The step-up code dialog over Extend demo or End demo is not shot; it is the shared gate already shot as `step-up` on the user screen.
 - No motion recording: nothing here adds motion beyond the shared Dialog.
+
+## Addendum: paying subscribers on the Overview
+
+A sixth figure, "Paying subscribers", joined the Overview (live subscriptions paid through Polar). Re-shot `overview` (20 shots). First pass at 1280: the sixth tile fell onto a row of its own (fail, check 5 alignment). Fixed with a Back Office grid of three per row below 1400 px and six above; second pass: 1280 shows two even rows of three in English and Arabic, 1440 one row of six.

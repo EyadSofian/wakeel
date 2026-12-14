@@ -75,6 +75,7 @@ export const ar: Record<MessageKey, string> = {
   "overview.verifiedUsers": "عناوين مؤكّدة",
   "overview.workspaces": "مساحات العمل",
   "overview.activeTrials": "تجارب جارية",
+  "overview.paidSubscriptions": "مشتركون يدفعون",
   "overview.admins": "المسؤولون",
   "overview.greeting.morning": "صباح الخير، {name}",
   "overview.greeting.afternoon": "طاب يومك، {name}",

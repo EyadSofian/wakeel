@@ -73,6 +73,7 @@ export const en = {
   "overview.verifiedUsers": "Confirmed addresses",
   "overview.workspaces": "Workspaces",
   "overview.activeTrials": "Demos running",
+  "overview.paidSubscriptions": "Paying subscribers",
   "overview.admins": "Administrators",
   "overview.greeting.morning": "Good morning, {name}",
   "overview.greeting.afternoon": "Good afternoon, {name}",
