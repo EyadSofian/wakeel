@@ -55,6 +55,8 @@ export function toSubscription(row: Row): Subscription {
     revision: row.revision,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
+    provider: row.provider === "polar" ? "polar" : null,
+    cancelAtPeriodEnd: row.cancelAtPeriodEnd,
   };
 }
 
