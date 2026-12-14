@@ -122,14 +122,17 @@ export const modelsRoute = createRoute({
 });
 
 /**
- * Settings → Billing (ADR-106). Polar sends a buyer back here with `?checkout=<id>`; the screen
- * waits for the api to show the payment and then drops it. The parameter itself grants nothing.
+ * Settings → Billing (ADR-106). Polar sends a buyer back here with `?checkout=<id>`, and
+ * `/billing/welcome` with `?claimed=true` after a pay-first purchase is claimed; the screen waits for
+ * the api to show the payment, offers its invoice, and drops the parameter. Neither grants anything.
  */
 export const billingRoute = createRoute({
   getParentRoute: () => workspaceRoute,
   path: "/settings/billing",
-  validateSearch: (search: Record<string, unknown>): { checkout?: string } =>
-    typeof search["checkout"] === "string" && search["checkout"] !== "" ? { checkout: search["checkout"] } : {},
+  validateSearch: (search: Record<string, unknown>): { checkout?: string; claimed?: true } => ({
+    ...(typeof search["checkout"] === "string" && search["checkout"] !== "" ? { checkout: search["checkout"] } : {}),
+    ...(search["claimed"] === true || search["claimed"] === "true" ? { claimed: true as const } : {}),
+  }),
   component: function BillingRoute() {
     const { workspaceId } = workspaceRoute.useParams();
     return <RequireSession>{() => <Billing workspaceId={workspaceId} />}</RequireSession>;

@@ -108,11 +108,54 @@ export const checkoutPollInterval = (phase: CheckoutPhase): number | false =>
  */
 export const buyingPaused = (phase: CheckoutPhase): boolean => phase === "waiting" || phase === "late";
 
+type Subscription = NonNullable<WorkspaceBilling["subscription"]>;
+
+/**
+ * The current plan's state in one word, the badge beside its name: the customer reads first whether
+ * they are paying and whether it will go on. `cancels` is a Polar plan cancelled in the portal that
+ * runs to the end of what was paid; once that end has passed it reads as `ended` even before Polar's
+ * webhook marks it so, because nothing more will be charged either way.
+ */
+export type PlanState = "active" | "cancels" | "ended" | "suspended";
+
+export function planState(subscription: Subscription, now: number): PlanState {
+  if (subscription.status === "cancelled") return "ended";
+  if (subscription.status === "suspended") return "suspended";
+  if (subscription.provider !== "polar" || !subscription.cancelAtPeriodEnd) return "active";
+  return subscription.currentPeriodEnd.getTime() <= now ? "ended" : "cancels";
+}
+
+/**
+ * The demo (trial) the current-plan card shows, or null. A paid plan that is still live wins over a
+ * demo; a demo shows only while it runs (the api sends it only then, and the clock is checked again
+ * so a page left open does not keep a demo that has ended).
+ */
+export function shownDemo(billing: WorkspaceBilling | undefined, now: number): WorkspaceBilling["trial"] {
+  const trial = billing?.trial ?? null;
+  if (trial === null || trial.endsAt.getTime() <= now) return null;
+  const sub = billing?.subscription ?? null;
+  if (sub !== null && planState(sub, now) !== "ended") return null;
+  return trial;
+}
+
+/**
+ * How much of a demo is left, as people read it: whole days, then whole hours, then "less than an
+ * hour". Rounded down, so the line never promises more time than is left.
+ */
+export type DemoLeft = { unit: "days" | "hours"; count: number } | { unit: "soon" };
+
+export function demoLeft(endsAt: Date, now: number): DemoLeft {
+  const hours = Math.floor((endsAt.getTime() - now) / 3_600_000);
+  if (hours < 1) return { unit: "soon" };
+  if (hours < 24) return { unit: "hours", count: hours };
+  return { unit: "days", count: Math.floor(hours / 24) };
+}
+
 /** Which line under the current plan says when it renews or stops. */
 export type PeriodLine = "renews" | "ends" | "ended" | "runsUntil";
 
-export function periodLine(subscription: NonNullable<WorkspaceBilling["subscription"]>): PeriodLine {
-  if (subscription.status === "cancelled") return "ended";
+export function periodLine(subscription: Subscription, now: number): PeriodLine {
+  if (planState(subscription, now) === "ended") return "ended";
   if (subscription.provider === null) return "runsUntil";
   return subscription.cancelAtPeriodEnd ? "ends" : "renews";
 }
@@ -146,3 +189,25 @@ export function orderStatus(order: BillingOrder): OrderStatus {
 export function showsPayments(billing: WorkspaceBilling | undefined, canRead: boolean): boolean {
   return canRead && billing?.configured === true && billing.subscription?.provider === "polar";
 }
+
+/** How long after a payment its order still counts as the one just made. */
+export const FRESH_ORDER_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * The invoice line after a payment (back from Polar, or a pay-first purchase just claimed): the
+ * newest order once Polar lists it as paid, or `soon` until then. An order older than a day is an
+ * earlier payment, never the one just made, so its invoice is not offered as "ready".
+ */
+export type FreshInvoice = { kind: "ready"; order: BillingOrder } | { kind: "soon" };
+
+export function freshInvoice(orders: readonly BillingOrder[] | undefined, now: number): FreshInvoice {
+  const newest = orders?.[0];
+  if (newest === undefined || !newest.paid || now - newest.createdAt.getTime() > FRESH_ORDER_MS) {
+    return { kind: "soon" };
+  }
+  return { kind: "ready", order: newest };
+}
+
+/** Wakeelk's own invoice for one order, a PDF the api renders (ADR-106 amendment 10). Same origin. */
+export const invoicePdfUrl = (workspaceId: string, orderId: string): string =>
+  `/v1/workspaces/${encodeURIComponent(workspaceId)}/billing/orders/${encodeURIComponent(orderId)}/invoice.pdf`;

@@ -19,7 +19,7 @@ import {
   type Tone,
   Tr,
 } from "@wakeel/ui";
-import { Check, CreditCard, Download, Receipt } from "lucide-react";
+import { Check, CreditCard, Download, ExternalLink, Receipt } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useBilling, useBillingCheckout, useBillingOrders, useBillingPortal, useOrderInvoice } from "../../api/billing";
 import { keys, useMembers, usePublicPlans, useWorkspace } from "../../api/queries";
@@ -27,26 +27,38 @@ import { type MessageKey, useLocale, useT } from "../../i18n";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 import {
   buyingPaused,
+  CHECKOUT_POLL_MS,
+  CHECKOUT_WAIT_MS,
   canCheckout,
   checkoutPhase,
   checkoutPollInterval,
+  type DemoLeft,
+  demoLeft,
+  type FreshInvoice,
   formatMoney,
+  freshInvoice,
+  invoicePdfUrl,
   type OrderStatus,
   orderStatus,
   type PeriodLine,
+  type PlanState,
   periodLine,
   planName,
+  planState,
   priceView,
+  shownDemo,
   showsPayments,
 } from "./billing-model";
 import { SettingsLayout } from "./SettingsLayout";
 
 type Subscription = NonNullable<WorkspaceBilling["subscription"]>;
 
-const STATUS: Record<Subscription["status"], { label: MessageKey; tone: Tone }> = {
+/** The badge beside the plan's name: whether it is paid for and whether it goes on. */
+const STATE: Record<PlanState, { label: MessageKey; tone?: Tone }> = {
   active: { label: "billing.status.active", tone: "success" },
+  cancels: { label: "billing.status.cancels", tone: "warning" },
+  ended: { label: "billing.status.ended" },
   suspended: { label: "billing.status.suspended", tone: "warning" },
-  cancelled: { label: "billing.status.cancelled", tone: "info" },
 };
 
 const PERIOD: Record<PeriodLine, MessageKey> = {
@@ -82,8 +94,10 @@ const icon = "size-icon shrink-0";
  * enforces that. A workspace already paying through Polar changes its plan in the portal: the api
  * refuses a second checkout, so no buy button is shown then.
  *
- * Polar sends the buyer back with `?checkout=`. That proves nothing, so the screen asks the api
- * again every few seconds until the subscription is Polar's, for a minute at most, and says which.
+ * Polar sends the buyer back with `?checkout=`, and `/billing/welcome` sends a pay-first buyer here
+ * with `?claimed=true` once the purchase is the workspace's. Neither proves anything, so the screen
+ * asks the api again every few seconds until the subscription is Polar's, for a minute at most, and
+ * says which; then it offers the new payment's invoice as soon as Polar lists the order.
  */
 export function Billing({ workspaceId }: { workspaceId: string }) {
   const t = useT();
@@ -91,7 +105,7 @@ export function Billing({ workspaceId }: { workspaceId: string }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const search = useSearch({ from: "/w/$workspaceId/settings/billing" });
-  const [returned] = useState(() => search.checkout !== undefined);
+  const [returned] = useState(() => search.checkout !== undefined || search.claimed === true);
   const [startedAt] = useState(() => Date.now());
 
   const workspace = useWorkspace(workspaceId);
@@ -108,10 +122,10 @@ export function Billing({ workspaceId }: { workspaceId: string }) {
 
   // Once the api has answered either way, the address no longer carries the checkout.
   useEffect(() => {
-    if ((phase === "done" || phase === "late") && search.checkout !== undefined) {
+    if ((phase === "done" || phase === "late") && (search.checkout !== undefined || search.claimed !== undefined)) {
       void navigate({ to: "/w/$workspaceId/settings/billing", params: { workspaceId }, search: {}, replace: true });
     }
-  }, [phase, search.checkout, navigate, workspaceId]);
+  }, [phase, search.checkout, search.claimed, navigate, workspaceId]);
   useEffect(() => {
     if (phase === "done") void qc.invalidateQueries({ queryKey: keys.quota(workspaceId) });
   }, [phase, qc, workspaceId]);
@@ -131,12 +145,28 @@ export function Billing({ workspaceId }: { workspaceId: string }) {
 
   const subscription = billing.data?.subscription ?? null;
   const name = (key: string) => planName(key, plans.data, locale);
+  const demo = shownDemo(billing.data, Date.now());
+
+  // The payment just made, for its invoice: only after a confirmed return, and only for those who
+  // may read payments. Polar can list the order a little after the subscription, so the list is
+  // asked again every few seconds until it shows, for a minute at most.
+  const paid = phase === "done" && showsPayments(billing.data, canReadPayments);
+  const [invoicePoll, setInvoicePoll] = useState<number | false>(false);
+  const orders = useBillingOrders(workspaceId, paid, invoicePoll);
+  const fresh = paid ? freshInvoice(orders.data, Date.now()) : null;
+  const waitingForOrder = fresh?.kind === "soon" && orders.dataUpdatedAt - startedAt < CHECKOUT_WAIT_MS;
+  useEffect(() => setInvoicePoll(waitingForOrder ? CHECKOUT_POLL_MS : false), [waitingForOrder]);
 
   return (
     <SettingsLayout workspaceId={workspaceId} tab="billing">
       <div className="flex flex-col gap-7">
         <p className="text-body text-secondary">{t("billing.description")}</p>
-        <CheckoutNotice phase={phase} planName={subscription ? name(subscription.planKey) : ""} />
+        <CheckoutNotice
+          phase={phase}
+          planName={subscription ? name(subscription.planKey) : ""}
+          workspaceId={workspaceId}
+          invoice={fresh}
+        />
         {billing.isError ? (
           <ProblemBanner error={billing.error} />
         ) : billing.isPending ? (
@@ -146,6 +176,7 @@ export function Billing({ workspaceId }: { workspaceId: string }) {
             <CurrentPlan
               subscription={subscription}
               name={subscription ? name(subscription.planKey) : ""}
+              demo={demo === null ? null : { name: name(demo.planKey), endsAt: demo.endsAt }}
               canManage={canManage}
               canChoose={billing.data.configured && (plans.data?.length ?? 0) > 0 && !buyingPaused(phase)}
               portalBusy={portal.isPending || portal.isSuccess}
@@ -211,15 +242,50 @@ function PlanSkeletons() {
   );
 }
 
-/** What the screen knows after Polar sent the buyer back: still waiting, paid, or not yet. */
-function CheckoutNotice({ phase, planName: plan }: { phase: ReturnType<typeof checkoutPhase>; planName: string }) {
+/**
+ * What the screen knows after Polar sent the buyer back: still waiting, paid, or not yet. Once paid,
+ * the new payment's invoice is one click away, so the buyer leaves with proof of what they paid.
+ */
+function CheckoutNotice({
+  phase,
+  planName: plan,
+  workspaceId,
+  invoice,
+}: {
+  phase: ReturnType<typeof checkoutPhase>;
+  planName: string;
+  workspaceId: string;
+  /** Null when the person may not read payments, or the plan is not Polar's. */
+  invoice: FreshInvoice | null;
+}) {
   const t = useT();
+  const { formatDate } = useLocale();
   if (phase === "waiting")
     return <Banner title={t("billing.checkout.waitingTitle")}>{t("billing.checkout.waitingBody")}</Banner>;
   if (phase === "done")
     return (
       <Banner tone="success" title={t("billing.checkout.doneTitle", { name: plan })}>
-        {t("billing.checkout.doneBody")}
+        <div className="flex flex-col gap-4">
+          <p>{t("billing.checkout.doneBody")}</p>
+          {invoice === null ? null : invoice.kind === "ready" ? (
+            <div className="flex flex-wrap items-center gap-4">
+              <p className="font-medium text-primary">{t("billing.invoiceReady.title")}</p>
+              <a
+                className={buttonClasses("secondary", "compact")}
+                href={invoicePdfUrl(workspaceId, invoice.order.id)}
+                download
+                aria-label={t("billing.payments.downloadFor", {
+                  date: formatDate(invoice.order.createdAt, { dateStyle: "medium" }),
+                })}
+              >
+                <Download aria-hidden="true" />
+                {t("billing.payments.download")}
+              </a>
+            </div>
+          ) : (
+            <p>{t("billing.invoiceReady.soon")}</p>
+          )}
+        </div>
       </Banner>
     );
   if (phase === "late")
@@ -234,6 +300,7 @@ function CheckoutNotice({ phase, planName: plan }: { phase: ReturnType<typeof ch
 function CurrentPlan({
   subscription,
   name,
+  demo,
   canManage,
   canChoose,
   portalBusy,
@@ -241,6 +308,8 @@ function CurrentPlan({
 }: {
   subscription: Subscription | null;
   name: string;
+  /** A running demo with no live paid plan; it replaces the plan shown. */
+  demo: { name: string; endsAt: Date } | null;
   canManage: boolean;
   canChoose: boolean;
   portalBusy: boolean;
@@ -249,6 +318,9 @@ function CurrentPlan({
   const t = useT();
   const { formatDate } = useLocale();
   const polar = subscription?.provider === "polar";
+  const now = Date.now();
+  const current = subscription === null ? null : planState(subscription, now);
+  const state = current === null ? null : STATE[current];
   return (
     <Card
       title={t("billing.current.title")}
@@ -261,7 +333,28 @@ function CurrentPlan({
         ) : null
       }
     >
-      {subscription === null ? (
+      {demo !== null ? (
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center gap-4">
+            <p dir="auto" className="text-heading text-primary">
+              {demo.name}
+            </p>
+            <Badge>{t("billing.status.demo")}</Badge>
+          </div>
+          <p className="text-body text-secondary">
+            <span className="tabular-nums">
+              {t("billing.demo.ends", { date: formatDate(demo.endsAt, { dateStyle: "long", timeStyle: "short" }) })}
+            </span>
+            {" · "}
+            <span className="tabular-nums">{demoLeftText(demoLeft(demo.endsAt, now), t)}</span>
+          </p>
+          {canManage && !canChoose ? null : (
+            <p className="text-small text-tertiary">
+              {t(canManage ? "billing.demo.detail" : "billing.demo.detailReadOnly")}
+            </p>
+          )}
+        </div>
+      ) : subscription === null ? (
         <div className="flex flex-col gap-2">
           <p className="text-content font-medium text-primary">{t("billing.current.none")}</p>
           <p className="text-body text-secondary">
@@ -274,20 +367,25 @@ function CurrentPlan({
             <p dir="auto" className="text-heading text-primary">
               {name}
             </p>
-            <Badge tone={STATUS[subscription.status].tone}>{t(STATUS[subscription.status].label)}</Badge>
+            {state === null ? null : (
+              <Badge {...(state.tone === undefined ? {} : { tone: state.tone })}>
+                {t(state.label, { date: formatDate(subscription.currentPeriodEnd, { dateStyle: "medium" }) })}
+              </Badge>
+            )}
           </div>
           <p className="text-body text-secondary">
             {t(subscription.interval === "monthly" ? "billing.interval.monthly" : "billing.interval.annual")}
             {" · "}
             <span className="tabular-nums">
-              {t(PERIOD[periodLine(subscription)], {
+              {t(PERIOD[periodLine(subscription, now)], {
                 date: formatDate(subscription.currentPeriodEnd, { dateStyle: "long" }),
               })}
             </span>
           </p>
           <p className="text-small text-tertiary">
             {polar
-              ? canManage
+              ? // An ended plan has nothing left to cancel or change: the portal stays for its history.
+                canManage && current !== "ended"
                 ? `${t("billing.source.polar")} ${t("billing.manageHelp")}`
                 : t("billing.source.polar")
               : t(canManage ? "billing.source.manual" : "billing.source.manualReadOnly")}
@@ -296,6 +394,11 @@ function CurrentPlan({
       )}
     </Card>
   );
+}
+
+function demoLeftText(left: DemoLeft, t: ReturnType<typeof useT>): string {
+  if (left.unit === "soon") return t("billing.demo.leftSoon");
+  return t(left.unit === "days" ? "billing.demo.leftDays" : "billing.demo.leftHours", { count: left.count });
 }
 
 function Plans({
@@ -522,10 +625,11 @@ function Payments({ workspaceId }: { workspaceId: string }) {
                 key={order.id}
                 order={order}
                 busy={busyId === order.id}
-                // One invoice opens at a time, so a second click cannot race the first.
+                // One Polar invoice opens at a time, so a second click cannot race the first.
                 disabled={busyId !== null}
                 error={failedId === order.id ? invoice.error : null}
-                onInvoice={() => invoice.mutate(order.id)}
+                pdfUrl={invoicePdfUrl(workspaceId, order.id)}
+                onPolarInvoice={() => invoice.mutate(order.id)}
               />
             ))}
           </tbody>
@@ -552,18 +656,25 @@ function PaymentsHead() {
   );
 }
 
+/**
+ * One payment. Its invoice is Wakeelk's own PDF, a plain same-origin download that works the moment
+ * the order is paid and any time after; Polar's tax invoice stays beside it as the smaller action,
+ * because Polar is the merchant of record and some buyers' accountants need its document.
+ */
 function OrderRow({
   order,
   busy,
   disabled,
   error,
-  onInvoice,
+  pdfUrl,
+  onPolarInvoice,
 }: {
   order: BillingOrder;
   busy: boolean;
   disabled: boolean;
   error: unknown;
-  onInvoice: () => void;
+  pdfUrl: string;
+  onPolarInvoice: () => void;
 }) {
   const t = useT();
   const { formatDate } = useLocale();
@@ -599,16 +710,28 @@ function OrderRow({
         </Td>
         <Td className="text-end">
           {order.paid ? (
-            <Button
-              size="compact"
-              variant="ghost"
-              icon={<Download />}
-              disabled={disabled}
-              aria-label={t("billing.payments.downloadFor", { date })}
-              onClick={onInvoice}
-            >
-              {busy ? t("billing.opening") : t("billing.payments.download")}
-            </Button>
+            <span className="flex items-center justify-end gap-2">
+              <a
+                className={buttonClasses("secondary", "compact")}
+                href={pdfUrl}
+                download
+                aria-label={t("billing.payments.downloadFor", { date })}
+              >
+                <Download aria-hidden="true" />
+                {t("billing.payments.download")}
+              </a>
+              <Button
+                size="compact"
+                variant="ghost"
+                // The arrow points out of the page, toward the reading direction's end.
+                icon={<ExternalLink className="wk-flip-rtl" />}
+                disabled={disabled}
+                aria-label={t("billing.payments.polarInvoiceFor", { date })}
+                onClick={onPolarInvoice}
+              >
+                {busy ? t("billing.opening") : t("billing.payments.polarInvoice")}
+              </Button>
+            </span>
           ) : null}
         </Td>
       </Tr>

@@ -229,6 +229,7 @@ export const en = {
   "common.dismiss": "Dismiss",
   "account.menu": "Account",
   "account.security": "Account security",
+  "account.billing": "Subscription and invoices",
   "account.backOffice": "Back Office",
   "account.language": "Language",
   "account.toLight": "Switch to the light theme",

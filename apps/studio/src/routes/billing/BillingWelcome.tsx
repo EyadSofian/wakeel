@@ -101,9 +101,15 @@ function Claim() {
   if (data === undefined || phase === "loading") return <Checking />;
   if (data.state === "none") return <NoPurchase />;
   if (data.state === "claimed") {
-    // Already given (here a moment ago, or earlier): the workspace's billing page says the rest.
+    // Already given (here a moment ago, or earlier): the workspace's billing page says the rest,
+    // and offers the payment's invoice as soon as Polar lists it.
     return (
-      <Navigate to="/w/$workspaceId/settings/billing" params={{ workspaceId: data.workspaceId }} search={{}} replace />
+      <Navigate
+        to="/w/$workspaceId/settings/billing"
+        params={{ workspaceId: data.workspaceId }}
+        search={{ claimed: true }}
+        replace
+      />
     );
   }
   const name = planName(data.planKey, plans.data, locale);

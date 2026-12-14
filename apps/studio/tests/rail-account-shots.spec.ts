@@ -8,7 +8,8 @@ import { THEMES } from "./screens";
  * of the column to the top bar. No Collapse row at the bottom: expanded, a fold button at the brand
  * row's end; collapsed, the mark turns into the expand icon on hover and unfolds the column. In the
  * bar, the theme is one icon button, the language a two-way switch, and the avatar opens the menu:
- * the person, account security, the Back Office for administrators, and sign out last. It drops
+ * the person, account security, the subscription and its invoices, the Back Office for
+ * administrators, and sign out last. It drops
  * below the avatar at the bar's end, top right in English and top left in Arabic, whether the
  * column is folded or not.
  */
@@ -76,8 +77,11 @@ test("the menu works from the keyboard", async ({ page }) => {
   await expect(items.first()).toBeFocused();
   await expect(items.first()).toHaveText("Account security");
   await page.keyboard.press("ArrowDown");
-  await expect(items.nth(1)).toHaveText("Back Office");
+  await expect(items.nth(1)).toHaveText("Subscription and invoices");
   await expect(items.nth(1)).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(items.nth(2)).toHaveText("Back Office");
+  await expect(items.nth(2)).toBeFocused();
   await page.keyboard.press("End");
   await expect(items.last()).toBeFocused();
   await page.keyboard.press("ArrowDown");
@@ -138,4 +142,12 @@ test("no Collapse row; the brand folds and unfolds, and the choice is kept", asy
   await unfold.press("Enter");
   await expect(nav).not.toHaveAttribute("data-collapsed", "true");
   await expect(nav.getByRole("button", { name: "Collapse the sidebar" })).toBeFocused();
+});
+
+test("Subscription and invoices opens the workspace's Billing page", async ({ page }) => {
+  await open(page, { theme: "light", collapsed: false, rtl: false });
+  await page.locator(".wk-account__avatar").click();
+  await page.getByRole("menuitem", { name: "Subscription and invoices" }).click();
+  await expect(page).toHaveURL(new RegExp(`/w/${WS}/settings/billing$`));
+  await expect(page.getByRole("menu")).toHaveCount(0);
 });

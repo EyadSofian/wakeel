@@ -12,12 +12,19 @@ import {
   canCheckout,
   checkoutPhase,
   checkoutPollInterval,
+  demoLeft,
+  FRESH_ORDER_MS,
   formatMoney,
+  freshInvoice,
+  invoicePdfUrl,
   type OrderStatus,
   orderStatus,
+  type PlanState,
   periodLine,
   planName,
+  planState,
   priceView,
+  shownDemo,
   showsPayments,
 } from "./billing-model";
 
@@ -26,6 +33,9 @@ const prices = (monthly: number | null, annual: number | null | "none"): PlanPri
   monthly: { amountCents: monthly, contactSales: monthly === null },
   annual: annual === "none" ? null : { amountCents: annual, contactSales: annual === null },
 });
+
+const NOW = new Date("2026-12-14T12:00:00Z").getTime();
+const AFTER_END = new Date("2027-01-14T00:00:00Z").getTime();
 
 const subscription = (
   over: Partial<NonNullable<WorkspaceBilling["subscription"]>> = {},
@@ -76,17 +86,17 @@ describe("formatMoney", () => {
 describe("canCheckout", () => {
   test("not before the answer, not over a Polar subscription, otherwise yes", () => {
     expect(canCheckout(undefined)).toBe(false);
-    expect(canCheckout({ configured: true, subscription: null })).toBe(true);
-    expect(canCheckout({ configured: true, subscription: subscription({ provider: null }) })).toBe(true);
-    expect(canCheckout({ configured: true, subscription: subscription() })).toBe(false);
+    expect(canCheckout({ configured: true, subscription: null, trial: null })).toBe(true);
+    expect(canCheckout({ configured: true, subscription: subscription({ provider: null }), trial: null })).toBe(true);
+    expect(canCheckout({ configured: true, subscription: subscription(), trial: null })).toBe(false);
   });
 });
 
 describe("checkoutPhase", () => {
   const start = 1_000_000;
-  const unpaid: WorkspaceBilling = { configured: true, subscription: null };
-  const manual: WorkspaceBilling = { configured: true, subscription: subscription({ provider: null }) };
-  const paid: WorkspaceBilling = { configured: true, subscription: subscription() };
+  const unpaid: WorkspaceBilling = { configured: true, subscription: null, trial: null };
+  const manual: WorkspaceBilling = { configured: true, subscription: subscription({ provider: null }), trial: null };
+  const paid: WorkspaceBilling = { configured: true, subscription: subscription(), trial: null };
 
   test("nothing to say without the return from Polar", () => {
     expect(checkoutPhase(paid, false, start, start)).toBe("none");
@@ -123,7 +133,25 @@ describe("periodLine", () => {
     [subscription({ status: "cancelled" }), "ended"],
     [subscription({ status: "cancelled", provider: null }), "ended"],
   ] as const)("%o is %s", (s, line) => {
-    expect(periodLine(s)).toBe(line);
+    expect(periodLine(s, NOW)).toBe(line);
+  });
+  test("a cancelled Polar plan whose paid period is over reads as ended", () => {
+    expect(periodLine(subscription({ cancelAtPeriodEnd: true }), AFTER_END)).toBe("ended");
+  });
+});
+
+describe("planState", () => {
+  test.each<[string, NonNullable<WorkspaceBilling["subscription"]>, number, PlanState]>([
+    ["paying and renewing", subscription(), NOW, "active"],
+    ["cancelled in the portal, still paid for", subscription({ cancelAtPeriodEnd: true }), NOW, "cancels"],
+    ["cancelled in the portal, period over", subscription({ cancelAtPeriodEnd: true }), AFTER_END, "ended"],
+    ["cancelled", subscription({ status: "cancelled" }), NOW, "ended"],
+    ["suspended by the Back Office", subscription({ status: "suspended" }), NOW, "suspended"],
+    ["arranged by our team", subscription({ provider: null }), NOW, "active"],
+    // Only Polar's portal cancels at the period end; an arranged plan's end is the Back Office's.
+    ["arranged, flagged to end", subscription({ provider: null, cancelAtPeriodEnd: true }), NOW, "active"],
+  ])("%s", (_name, s, now, state) => {
+    expect(planState(s, now)).toBe(state);
   });
 });
 
@@ -171,6 +199,7 @@ describe("showsPayments", () => {
   const billing = (sub: WorkspaceBilling["subscription"], configured = true): WorkspaceBilling => ({
     configured,
     subscription: sub,
+    trial: null,
   });
   test.each<[string, WorkspaceBilling | undefined, boolean, boolean]>([
     ["paying through Polar, may read", billing(subscription()), true, true],
@@ -182,5 +211,80 @@ describe("showsPayments", () => {
     ["no answer yet", undefined, true, false],
   ])("%s", (_name, b, canRead, shown) => {
     expect(showsPayments(b, canRead)).toBe(shown);
+  });
+});
+
+describe("freshInvoice", () => {
+  const order = (over: Partial<BillingOrder>): BillingOrder => ({
+    id: "ord_new",
+    createdAt: new Date(NOW - 5 * 60_000),
+    description: "Business (monthly)",
+    totalAmount: 20_000,
+    refundedAmount: 0,
+    currency: "usd",
+    status: "paid",
+    paid: true,
+    invoiceNumber: "WK-0002",
+    ...over,
+  });
+  test("the newest order, paid minutes ago, is ready", () => {
+    const newest = order({});
+    expect(freshInvoice([newest, order({ id: "ord_old", createdAt: new Date("2026-11-14T00:00:00Z") })], NOW)).toEqual({
+      kind: "ready",
+      order: newest,
+    });
+  });
+  test.each<[string, BillingOrder[] | undefined]>([
+    ["no answer yet", undefined],
+    ["Polar lists no order yet", []],
+    ["the newest is not paid yet", [order({ paid: false, status: "pending", invoiceNumber: null })]],
+    // The order just paid is not listed yet: an older payment's invoice is not the one to offer.
+    ["only an earlier payment", [order({ createdAt: new Date(NOW - FRESH_ORDER_MS - 1) })]],
+  ])("%s: soon", (_name, orders) => {
+    expect(freshInvoice(orders, NOW)).toEqual({ kind: "soon" });
+  });
+});
+
+describe("invoicePdfUrl", () => {
+  test("the api's same-origin PDF route, with the ids encoded", () => {
+    expect(invoicePdfUrl("ws_1", "ord/1")).toBe("/v1/workspaces/ws_1/billing/orders/ord%2F1/invoice.pdf");
+  });
+});
+
+describe("shownDemo", () => {
+  const trial = { planKey: "business", endsAt: new Date(NOW + 36 * 3_600_000) };
+  const billing = (sub: WorkspaceBilling["subscription"], t: WorkspaceBilling["trial"]): WorkspaceBilling => ({
+    configured: true,
+    subscription: sub,
+    trial: t,
+  });
+  test.each<[string, WorkspaceBilling | undefined, WorkspaceBilling["trial"]]>([
+    ["a running demo, nothing paid", billing(null, trial), trial],
+    ["no demo", billing(null, null), null],
+    ["a paid plan wins over the demo", billing(subscription(), trial), null],
+    ["a plan arranged by our team wins too", billing(subscription({ provider: null }), trial), null],
+    [
+      "a plan cancelled in the portal but still paid for wins",
+      billing(subscription({ cancelAtPeriodEnd: true }), trial),
+      null,
+    ],
+    ["an ended plan gives way to a running demo", billing(subscription({ status: "cancelled" }), trial), trial],
+    ["a demo whose end has passed is not shown", billing(null, { ...trial, endsAt: new Date(NOW - 1) }), null],
+    ["no answer yet", undefined, null],
+  ])("%s", (_name, b, shown) => {
+    expect(shownDemo(b, NOW)).toEqual(shown);
+  });
+});
+
+describe("demoLeft", () => {
+  const at = (hours: number) => new Date(NOW + hours * 3_600_000);
+  test.each([
+    [47.9, { unit: "days", count: 1 }],
+    [48, { unit: "days", count: 2 }],
+    [23.9, { unit: "hours", count: 23 }],
+    [1, { unit: "hours", count: 1 }],
+    [0.5, { unit: "soon" }],
+  ] as const)("%s hours left reads %o", (hours, left) => {
+    expect(demoLeft(at(hours), NOW)).toEqual(left);
   });
 });

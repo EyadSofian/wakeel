@@ -84,10 +84,22 @@ const SHOTS: Shot[] = [
     states: ["default", "rtl"],
   },
   {
-    // Cancelled in Polar's portal, running to the end of the paid year.
+    // Cancelled in Polar's portal, running to the end of the paid year: "Cancels on" and the date.
     screen: "billing-polar-ending",
     scenario: "polar-ending",
-    states: ["default"],
+    states: ["default", "rtl"],
+  },
+  {
+    // A Polar plan that has ended: said plainly, and its payments and invoices stay readable.
+    screen: "billing-polar-ended",
+    scenario: "polar-ended",
+    states: ["default", "rtl"],
+  },
+  {
+    // A running demo: its plan, "Demo", when it ends and how long is left; the plans stay buyable.
+    screen: "billing-demo",
+    scenario: "demo",
+    states: ["default", "rtl"],
   },
   {
     // A plan our team arranged: shown, and paying online replaces it.
@@ -104,12 +116,30 @@ const SHOTS: Shot[] = [
   },
   {
     // Back from Polar after the webhook: the api says Polar, and the address drops the checkout.
+    // Polar lists no paid order from today yet, so the invoice "will appear here in a moment".
     screen: "billing-checkout-done",
     scenario: "checkout-done",
     query: CHECKOUT_RETURN,
-    states: ["default"],
+    states: ["default", "rtl"],
     prepare: async (page) => {
       await expect(page).toHaveURL(new RegExp(`${ROUTE}$`));
+      await expect(page.getByText(await say(page, "billing.invoiceReady.soon"))).toBeVisible();
+    },
+  },
+  {
+    // Back from Polar, and the order just paid is listed: its invoice, one click away.
+    screen: "billing-checkout-invoice",
+    scenario: "checkout-invoice",
+    query: CHECKOUT_RETURN,
+    states: ["default", "rtl"],
+    prepare: async (page) => {
+      await expect(page).toHaveURL(new RegExp(`${ROUTE}$`));
+      const ready = page.getByRole("status").filter({ hasText: await say(page, "billing.invoiceReady.title") });
+      await expect(ready).toBeVisible();
+      // Wakeelk's own PDF for the newest order, same origin, downloaded rather than opened.
+      const link = ready.getByRole("link", { name: await say(page, "billing.payments.download"), exact: false });
+      await expect(link).toHaveAttribute("href", `/v1/workspaces/${WS}/billing/orders/ord_shot_0006/invoice.pdf`);
+      await expect(link).toHaveAttribute("download", "");
     },
   },
   {
@@ -180,7 +210,7 @@ const SHOTS: Shot[] = [
     prepare: async (page) => {
       await showPayments(page);
       await page
-        .getByRole("button", { name: await say(page, "billing.payments.download"), exact: false })
+        .getByRole("button", { name: await say(page, "billing.payments.polarInvoice"), exact: false })
         .first()
         .click();
       await expect(page.getByRole("alert")).toBeVisible();
