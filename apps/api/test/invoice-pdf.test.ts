@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { type InvoiceData, renderInvoicePdf } from "../src/billing/invoice-pdf";
+import { type InvoiceData, renderInvoicePdf, sellerLines } from "../src/billing/invoice-pdf";
 
 /** Wakeelk's invoice PDF (ADR-106 amendment 10): it renders, in Latin and Arabic, from Polar's figures. */
 
@@ -40,5 +40,9 @@ describe("renderInvoicePdf", () => {
       refunded: 115,
     });
     expect(pdf.length).toBeGreaterThan(5_000);
+  });
+
+  test("under Wakeelk only the contact email: no person, address or country", () => {
+    expect(sellerLines()).toEqual(["contact@wakeelk.org"]);
   });
 });
