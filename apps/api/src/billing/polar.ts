@@ -47,6 +47,24 @@ export interface PolarOrder {
   isInvoiceGenerated: boolean;
   customerId: string;
   customerExternalId: string | null;
+  /** What an invoice needs; amounts in cents, as Polar reports them. */
+  invoice: {
+    subtotalAmount: number;
+    discountAmount: number;
+    taxAmount: number;
+    billingName: string | null;
+    billingAddress: {
+      line1: string | null;
+      line2: string | null;
+      postalCode: string | null;
+      city: string | null;
+      state: string | null;
+      country: string | null;
+    } | null;
+    customerName: string | null;
+    customerEmail: string | null;
+    items: { label: string; amount: number; start: string | null; end: string | null }[];
+  };
 }
 
 export interface PolarClient {
@@ -97,7 +115,38 @@ const Order = z.object({
   invoice_number: z.string().nullable().default(null),
   is_invoice_generated: z.boolean().default(false),
   customer_id: z.string(),
-  customer: z.object({ external_id: z.string().nullable().optional() }).default({ external_id: null }),
+  customer: z
+    .object({
+      external_id: z.string().nullable().optional(),
+      email: z.string().nullable().optional(),
+      name: z.string().nullable().optional(),
+    })
+    .default({ external_id: null }),
+  subtotal_amount: z.number().int().default(0),
+  discount_amount: z.number().int().default(0),
+  tax_amount: z.number().int().default(0),
+  billing_name: z.string().nullable().default(null),
+  billing_address: z
+    .object({
+      line1: z.string().nullable().optional(),
+      line2: z.string().nullable().optional(),
+      postal_code: z.string().nullable().optional(),
+      city: z.string().nullable().optional(),
+      state: z.string().nullable().optional(),
+      country: z.string().nullable().optional(),
+    })
+    .nullable()
+    .default(null),
+  items: z
+    .array(
+      z.object({
+        label: z.string(),
+        amount: z.number().int(),
+        start_timestamp: z.string().nullable().optional(),
+        end_timestamp: z.string().nullable().optional(),
+      }),
+    )
+    .default([]),
 });
 const OrderList = z.object({ items: z.array(Order) });
 const Invoice = z.object({ url: z.url({ protocol: /^https$/ }) });
@@ -115,6 +164,31 @@ const toOrder = (o: z.infer<typeof Order>): PolarOrder => ({
   isInvoiceGenerated: o.is_invoice_generated,
   customerId: o.customer_id,
   customerExternalId: o.customer.external_id ?? null,
+  invoice: {
+    subtotalAmount: o.subtotal_amount,
+    discountAmount: o.discount_amount,
+    taxAmount: o.tax_amount,
+    billingName: o.billing_name,
+    billingAddress:
+      o.billing_address === null
+        ? null
+        : {
+            line1: o.billing_address.line1 ?? null,
+            line2: o.billing_address.line2 ?? null,
+            postalCode: o.billing_address.postal_code ?? null,
+            city: o.billing_address.city ?? null,
+            state: o.billing_address.state ?? null,
+            country: o.billing_address.country ?? null,
+          },
+    customerName: o.customer.name ?? null,
+    customerEmail: o.customer.email ?? null,
+    items: o.items.map((i) => ({
+      label: i.label,
+      amount: i.amount,
+      start: i.start_timestamp ?? null,
+      end: i.end_timestamp ?? null,
+    })),
+  },
 });
 
 const customerBody = (ref: PolarCustomerRef) =>

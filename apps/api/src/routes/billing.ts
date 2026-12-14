@@ -14,6 +14,7 @@ import {
   PolarWebhookEnvelope,
   polarInterval,
   WorkspaceBilling,
+  WorkspaceId,
 } from "@wakeel/contracts";
 import {
   CHECKOUT_INTENT_DAYS,
@@ -29,6 +30,8 @@ import {
 } from "@wakeel/db";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
+import { requireAdmin } from "../admin";
+import { invoiceFromOrder, renderInvoicePdf } from "../billing/invoice-pdf";
 import type { PolarClient, PolarCustomerRef, PolarOrder, PolarProduct } from "../billing/polar";
 import { verifyPolarSignature } from "../billing/signature";
 import { requireSession } from "../session";
@@ -134,35 +137,45 @@ export async function billingRoutes(app: FastifyInstance, deps: BillingRouteDeps
     if (billing === undefined) throw notConfigured();
     const customer = await polarCustomerOf(studio.db.platform, workspaceId);
     const orders = customer === undefined ? [] : await billing.polar.listOrders(toRef(customer, workspaceId));
-    const body = BillingOrderList.parse({
-      orders: orders.map((o) => ({
-        id: o.id,
-        createdAt: o.createdAt,
-        description: o.description,
-        totalAmount: o.totalAmount,
-        refundedAmount: o.refundedAmount,
-        currency: o.currency,
-        status: o.status,
-        paid: o.paid,
-        invoiceNumber: o.invoiceNumber,
-      })),
-    });
+    const body = BillingOrderList.parse({ orders: orders.map(listed) });
     return reply.header("cache-control", "no-store").send(body);
   });
 
   app.post("/v1/workspaces/:workspaceId/billing/orders/:orderId/invoice", async (request, reply) => {
     const { workspaceId } = await requireMember(studio, request, reply, "workspace.update");
     if (billing === undefined) throw notConfigured();
-    const { orderId } = OrderParams.parse(request.params);
-    const customer = await polarCustomerOf(studio.db.platform, workspaceId);
-    const order = customer === undefined ? undefined : await billing.polar.getOrder(orderId);
     // Another customer's order is "not found", never "forbidden", so ids cannot be probed.
-    if (order === undefined || customer === undefined || !ownsOrder(order, customer, workspaceId)) {
-      throw new AppError("not_found");
-    }
+    const order = await ownedOrder(studio, billing, workspaceId, OrderParams.parse(request.params).orderId);
     const url = await billing.polar.invoiceUrl(order);
     if (url === undefined) throw new AppError("billing_invoice_pending");
     return reply.header("cache-control", "no-store").send(BillingRedirect.parse({ url }));
+  });
+
+  /** Wakeelk's own invoice for one of the workspace's orders, as a PDF (ADR-106 amendment 10). */
+  app.get("/v1/workspaces/:workspaceId/billing/orders/:orderId/invoice.pdf", async (request, reply) => {
+    const { workspaceId } = await requireMember(studio, request, reply, "workspace.update");
+    if (billing === undefined) throw notConfigured();
+    const order = await ownedOrder(studio, billing, workspaceId, OrderParams.parse(request.params).orderId);
+    return sendInvoice(reply, order);
+  });
+
+  // The Back Office: every subscriber's payments and invoices (ADR-106 amendment 10) ---------------
+
+  app.get("/v1/admin/workspaces/:workspaceId/billing/orders", async (request, reply) => {
+    await requireAdmin(studio, request, reply, "subscriptions.read");
+    if (billing === undefined) throw notConfigured();
+    const { workspaceId } = AdminWorkspaceParams.parse(request.params);
+    const customer = await polarCustomerOf(studio.db.platform, workspaceId);
+    const orders = customer === undefined ? [] : await billing.polar.listOrders(toRef(customer, workspaceId));
+    return reply.header("cache-control", "no-store").send(BillingOrderList.parse({ orders: orders.map(listed) }));
+  });
+
+  app.get("/v1/admin/workspaces/:workspaceId/billing/orders/:orderId/invoice.pdf", async (request, reply) => {
+    await requireAdmin(studio, request, reply, "subscriptions.read");
+    if (billing === undefined) throw notConfigured();
+    const { workspaceId, orderId } = AdminOrderParams.parse(request.params);
+    const order = await ownedOrder(studio, billing, workspaceId, orderId);
+    return sendInvoice(reply, order);
   });
 
   // Pay first, then sign up (ADR-077 §6) -------------------------------------------------------------
@@ -305,13 +318,52 @@ export async function billingRoutes(app: FastifyInstance, deps: BillingRouteDeps
   });
 }
 
-const OrderParams = z.object({
-  orderId: z
-    .string()
-    .min(1)
-    .max(100)
-    .regex(/^[A-Za-z0-9_-]+$/),
+const OrderId = z
+  .string()
+  .min(1)
+  .max(100)
+  .regex(/^[A-Za-z0-9_-]+$/);
+const OrderParams = z.object({ orderId: OrderId });
+const AdminWorkspaceParams = z.object({ workspaceId: WorkspaceId });
+const AdminOrderParams = z.object({ workspaceId: WorkspaceId, orderId: OrderId });
+
+const listed = (o: PolarOrder) => ({
+  id: o.id,
+  createdAt: o.createdAt,
+  description: o.description,
+  totalAmount: o.totalAmount,
+  refundedAmount: o.refundedAmount,
+  currency: o.currency,
+  status: o.status,
+  paid: o.paid,
+  invoiceNumber: o.invoiceNumber,
 });
+
+/** The order when it belongs to the workspace's Polar customer; anyone else's is `not_found`. */
+async function ownedOrder(
+  studio: StudioDeps,
+  billing: BillingDeps,
+  workspaceId: string,
+  orderId: string,
+): Promise<PolarOrder> {
+  const customer = await polarCustomerOf(studio.db.platform, workspaceId);
+  const order = customer === undefined ? undefined : await billing.polar.getOrder(orderId);
+  if (order === undefined || customer === undefined || !ownsOrder(order, customer, workspaceId)) {
+    throw new AppError("not_found");
+  }
+  return order;
+}
+
+async function sendInvoice(reply: FastifyReply, order: PolarOrder) {
+  const data = invoiceFromOrder(order);
+  const pdf = await renderInvoicePdf(data);
+  const file = `Wakeelk-invoice-${data.number.replace(/[^A-Za-z0-9-]/g, "")}.pdf`;
+  return reply
+    .header("cache-control", "private, no-store")
+    .header("content-disposition", `attachment; filename="${file}"`)
+    .type("application/pdf")
+    .send(pdf);
+}
 
 async function customerRef(studio: StudioDeps, workspaceId: string): Promise<PolarCustomerRef> {
   const customer = await polarCustomerOf(studio.db.platform, workspaceId);
