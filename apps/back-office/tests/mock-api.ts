@@ -165,8 +165,18 @@ const PLAN_FAMILIES = [
   family(null, null, PILOT, 1),
 ];
 
-/** A subscription in the contract's shape (ADR-098 §4). */
-const subscription = (n: number, workspaceId: string, planKey: string, status: string, endsInDays: number) => ({
+/**
+ * A subscription in the contract's shape (ADR-098 §4). `paid` makes it Polar's (ADR-106), renewing
+ * or, with "cancelling", running to the period end and stopping.
+ */
+const subscription = (
+  n: number,
+  workspaceId: string,
+  planKey: string,
+  status: string,
+  endsInDays: number,
+  paid?: "renewing" | "cancelling",
+) => ({
   id: `sub_01m9jhrgda85jdpatsg9p9x${String(n).padStart(3, "0")}`,
   workspaceId,
   planKey,
@@ -182,6 +192,8 @@ const subscription = (n: number, workspaceId: string, planKey: string, status: s
   revision: 2,
   createdAt: at(30),
   updatedAt: at(2),
+  provider: paid === undefined ? null : "polar",
+  cancelAtPeriodEnd: paid === "cancelling",
 });
 const WS = (n: number) => `ws_01m9jhrgda85jdpatsg9p9x${String(n).padStart(3, "0")}`;
 const SUBSCRIPTION_ROWS = [
@@ -190,7 +202,7 @@ const SUBSCRIPTION_ROWS = [
     workspaceName: "Oasis Store",
     workspaceSlug: "oasis",
     state: "active",
-    subscription: subscription(1, WS(1), "business", "active", 60),
+    subscription: subscription(1, WS(1), "business", "active", 60, "renewing"),
     trial: null,
   },
   {
@@ -198,7 +210,7 @@ const SUBSCRIPTION_ROWS = [
     workspaceName: "عيادة الرياض",
     workspaceSlug: "riyadh-clinic",
     state: "expiring",
-    subscription: subscription(2, WS(2), "starter", "active", 6),
+    subscription: subscription(2, WS(2), "starter", "active", 6, "cancelling"),
     trial: null,
   },
   {
@@ -218,6 +230,14 @@ const SUBSCRIPTION_ROWS = [
     trial: { planKey: "business", endsAt: at(-1) },
   },
   {
+    workspaceId: WS(7),
+    workspaceName: "مكتبة الإسكندرية الرقمية",
+    workspaceSlug: "alex-library",
+    state: "trialing",
+    subscription: null,
+    trial: { planKey: "starter", endsAt: at(-6) },
+  },
+  {
     workspaceId: WS(5),
     workspaceName: "Cairo Tutors",
     workspaceSlug: "cairo-tutors",
@@ -234,6 +254,23 @@ const SUBSCRIPTION_ROWS = [
     trial: null,
   },
 ];
+
+/** Polar orders in the BillingOrder shape, newest first: paid, partly refunded and refunded. */
+const ORDERS = [
+  ["Business plan, monthly", 40_000, 0, "paid", "WK-2026-0042"],
+  ["Business plan, monthly", 40_000, 10_000, "partially_refunded", "WK-2026-0031"],
+  ["Starter plan, monthly", 20_000, 20_000, "refunded", "WK-2026-0017"],
+].map(([description, total, refunded, status, invoice], i) => ({
+  id: `ord_shots_${i}`,
+  createdAt: at(i * 30),
+  description,
+  totalAmount: total,
+  refundedAmount: refunded,
+  currency: "usd",
+  status,
+  paid: true,
+  invoiceNumber: invoice,
+}));
 
 const USR = (n: number) => `usr_01m9jhrgda85jdpatsg9p9x${String(n).padStart(3, "0")}`;
 /** One person in the AdminUserDetail shape (ADR-098 §5). `suspended` shows the suspended state. */
@@ -363,25 +400,50 @@ export async function mockApi(page: Page, state: MockState): Promise<void> {
               createdAt: at(60 - i * 10),
             })),
       });
-    if (path.startsWith("/v1/admin/workspaces/"))
+    // Payments (ADR-106 amendment 10): ws_0 pays through Polar; ws_off is a platform without
+    // payments; ws_payfail's payments fail on their own; every other workspace has paid nothing.
+    const orders = /^\/v1\/admin\/workspaces\/([^/]+)\/billing\/orders$/.exec(path);
+    if (orders) {
+      if (orders[1] === "ws_off")
+        return json(route, 503, {
+          ...problem,
+          title: "Payments are not available yet",
+          status: 503,
+          code: "billing_not_configured",
+          fix: "Contact hello@example.com to subscribe, and we will set up your plan.",
+        });
+      if (orders[1] === "ws_payfail") return json(route, 500, problem);
+      return json(route, 200, { orders: orders[1] === "ws_0" ? ORDERS : [] });
+    }
+    if (path.startsWith("/v1/admin/workspaces/")) {
+      // ws_demo is on a running demo with no subscription; the others have a subscription and their
+      // demo converted when they took it.
+      const demo = path.endsWith("/ws_demo");
       return json(route, 200, {
-        entitlement: { planKey: "business", source: "subscription", trialEndsAt: null },
+        entitlement: { planKey: "business", source: demo ? "trial" : "subscription", trialEndsAt: null },
         trial: {
           id: id("trl", 1),
           workspaceId: WS(1),
           planKey: "business",
-          status: "active",
+          status: demo ? "active" : "converted",
           startedAt: at(8),
-          endsAt: at(-6),
-          originalEndsAt: at(-6),
-          extendedSeconds: 0,
-          extensionCount: 0,
+          endsAt: at(-1),
+          originalEndsAt: at(-1),
+          extendedSeconds: demo ? 86_400 : 0,
+          extensionCount: demo ? 1 : 0,
         },
         grants: [],
-        subscription: subscription(1, WS(1), "business", "active", 60),
+        // Where payments are off, an administrator set the subscription; nobody paid for it.
+        subscription: demo
+          ? null
+          : subscription(1, WS(1), "business", "active", 60, path.endsWith("/ws_off") ? undefined : "renewing"),
       });
-    if (path === "/v1/admin/subscriptions")
-      return json(route, 200, { hasMore: false, rows: empty ? [] : SUBSCRIPTION_ROWS });
+    }
+    if (path === "/v1/admin/subscriptions") {
+      const asked = url.searchParams.get("state");
+      const rows = SUBSCRIPTION_ROWS.filter((r) => asked === null || r.state === asked);
+      return json(route, 200, { hasMore: false, rows: empty ? [] : rows });
+    }
     if (path === "/v1/admin/plans") return json(route, 200, { plans: empty ? [] : PLAN_FAMILIES });
     if (path === "/v1/admin/plans/business")
       return json(route, 200, { key: "business", versions: [BUSINESS_V2, BUSINESS_V1] });
