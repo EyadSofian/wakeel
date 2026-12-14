@@ -488,6 +488,10 @@ export const ERRORS_AR: Record<ErrorCode, { title: string; fix: string }> = {
     title: "الفاتورة قيد التجهيز",
     fix: "حاول مرة أخرى بعد دقيقة.",
   },
+  billing_invoice_needs_address: {
+    title: "يحتاج Polar إلى اسم وعنوان للفوترة قبل إصدار هذه الفاتورة",
+    fix: "أضفهما من «إدارة الفوترة»، ثم نزّل الفاتورة مرة أخرى.",
+  },
   subscription_paid_through_polar: {
     title: "هذا الاشتراك مدفوع عبر Polar",
     fix: "غيّره أو مدّده أو ألغه من Polar الذي يحاسب العميل؛ أما الإيقاف والاستئناف فيعملان من هنا.",

@@ -136,10 +136,11 @@ const SHOTS: Shot[] = [
       await expect(page).toHaveURL(new RegExp(`${ROUTE}$`));
       const ready = page.getByRole("status").filter({ hasText: await say(page, "billing.invoiceReady.title") });
       await expect(ready).toBeVisible();
-      // Wakeelk's own PDF for the newest order, same origin, downloaded rather than opened.
-      const link = ready.getByRole("link", { name: await say(page, "billing.payments.download"), exact: false });
-      await expect(link).toHaveAttribute("href", `/v1/workspaces/${WS}/billing/orders/ord_shot_0006/invoice.pdf`);
-      await expect(link).toHaveAttribute("download", "");
+      // Polar's invoice for the newest order, asked for on the click; Wakeelk issues none of its own.
+      await expect(
+        ready.getByRole("button", { name: await say(page, "billing.payments.download"), exact: false }),
+      ).toBeVisible();
+      await expect(ready.getByRole("link")).toHaveCount(0);
     },
   },
   {
@@ -210,7 +211,7 @@ const SHOTS: Shot[] = [
     prepare: async (page) => {
       await showPayments(page);
       await page
-        .getByRole("button", { name: await say(page, "billing.payments.polarInvoice"), exact: false })
+        .getByRole("button", { name: await say(page, "billing.payments.download"), exact: false })
         .first()
         .click();
       await expect(page.getByRole("alert")).toBeVisible();

@@ -459,6 +459,7 @@ export const ar: Record<MessageKey, string> = {
   "payments.invoice": "ملف الفاتورة",
   "payments.download": "تنزيل",
   "payments.downloadFor": "تنزيل فاتورة {date}",
+  "payments.opening": "جارٍ الفتح…",
   "payments.refunded": "استُرد {amount}",
   "payments.status.paid": "مدفوع",
   "payments.status.refunded": "مُسترد",

@@ -207,7 +207,3 @@ export function freshInvoice(orders: readonly BillingOrder[] | undefined, now: n
   }
   return { kind: "ready", order: newest };
 }
-
-/** Wakeelk's own invoice for one order, a PDF the api renders (ADR-106 amendment 10). Same origin. */
-export const invoicePdfUrl = (workspaceId: string, orderId: string): string =>
-  `/v1/workspaces/${encodeURIComponent(workspaceId)}/billing/orders/${encodeURIComponent(orderId)}/invoice.pdf`;

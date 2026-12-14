@@ -16,7 +16,6 @@ import {
   FRESH_ORDER_MS,
   formatMoney,
   freshInvoice,
-  invoicePdfUrl,
   type OrderStatus,
   orderStatus,
   type PlanState,
@@ -242,12 +241,6 @@ describe("freshInvoice", () => {
     ["only an earlier payment", [order({ createdAt: new Date(NOW - FRESH_ORDER_MS - 1) })]],
   ])("%s: soon", (_name, orders) => {
     expect(freshInvoice(orders, NOW)).toEqual({ kind: "soon" });
-  });
-});
-
-describe("invoicePdfUrl", () => {
-  test("the api's same-origin PDF route, with the ids encoded", () => {
-    expect(invoicePdfUrl("ws_1", "ord/1")).toBe("/v1/workspaces/ws_1/billing/orders/ord%2F1/invoice.pdf");
   });
 });
 

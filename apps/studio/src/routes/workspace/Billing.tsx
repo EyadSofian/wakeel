@@ -19,7 +19,7 @@ import {
   type Tone,
   Tr,
 } from "@wakeel/ui";
-import { Check, CreditCard, Download, ExternalLink, Receipt } from "lucide-react";
+import { Check, CreditCard, Download, Receipt } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useBilling, useBillingCheckout, useBillingOrders, useBillingPortal, useOrderInvoice } from "../../api/billing";
 import { keys, useMembers, usePublicPlans, useWorkspace } from "../../api/queries";
@@ -37,7 +37,6 @@ import {
   type FreshInvoice,
   formatMoney,
   freshInvoice,
-  invoicePdfUrl,
   type OrderStatus,
   orderStatus,
   type PeriodLine,
@@ -244,7 +243,8 @@ function PlanSkeletons() {
 
 /**
  * What the screen knows after Polar sent the buyer back: still waiting, paid, or not yet. Once paid,
- * the new payment's invoice is one click away, so the buyer leaves with proof of what they paid.
+ * the new payment's invoice is one click away, so the buyer leaves with proof of what they paid. The
+ * invoice is Polar's: Polar is the seller, and its terms (§10.1) bar Wakeelk from issuing its own.
  */
 function CheckoutNotice({
   phase,
@@ -260,6 +260,7 @@ function CheckoutNotice({
 }) {
   const t = useT();
   const { formatDate } = useLocale();
+  const opening = useOrderInvoice(workspaceId);
   if (phase === "waiting")
     return <Banner title={t("billing.checkout.waitingTitle")}>{t("billing.checkout.waitingBody")}</Banner>;
   if (phase === "done")
@@ -270,17 +271,19 @@ function CheckoutNotice({
           {invoice === null ? null : invoice.kind === "ready" ? (
             <div className="flex flex-wrap items-center gap-4">
               <p className="font-medium text-primary">{t("billing.invoiceReady.title")}</p>
-              <a
-                className={buttonClasses("secondary", "compact")}
-                href={invoicePdfUrl(workspaceId, invoice.order.id)}
-                download
+              <Button
+                size="compact"
+                variant="secondary"
+                icon={<Download />}
+                disabled={opening.isPending}
                 aria-label={t("billing.payments.downloadFor", {
                   date: formatDate(invoice.order.createdAt, { dateStyle: "medium" }),
                 })}
+                onClick={() => opening.mutate(invoice.order.id)}
               >
-                <Download aria-hidden="true" />
-                {t("billing.payments.download")}
-              </a>
+                {opening.isPending ? t("billing.opening") : t("billing.payments.download")}
+              </Button>
+              {opening.isError ? <ProblemBanner error={opening.error} /> : null}
             </div>
           ) : (
             <p>{t("billing.invoiceReady.soon")}</p>
@@ -628,8 +631,7 @@ function Payments({ workspaceId }: { workspaceId: string }) {
                 // One Polar invoice opens at a time, so a second click cannot race the first.
                 disabled={busyId !== null}
                 error={failedId === order.id ? invoice.error : null}
-                pdfUrl={invoicePdfUrl(workspaceId, order.id)}
-                onPolarInvoice={() => invoice.mutate(order.id)}
+                onInvoice={() => invoice.mutate(order.id)}
               />
             ))}
           </tbody>
@@ -657,24 +659,21 @@ function PaymentsHead() {
 }
 
 /**
- * One payment. Its invoice is Wakeelk's own PDF, a plain same-origin download that works the moment
- * the order is paid and any time after; Polar's tax invoice stays beside it as the smaller action,
- * because Polar is the merchant of record and some buyers' accountants need its document.
+ * One payment, with its invoice. The invoice is Polar's own: Polar is the merchant of record and its
+ * terms (§10.1) bar Wakeelk from issuing an invoice for a sale made through it (ADR-106 amendment 11).
  */
 function OrderRow({
   order,
   busy,
   disabled,
   error,
-  pdfUrl,
-  onPolarInvoice,
+  onInvoice,
 }: {
   order: BillingOrder;
   busy: boolean;
   disabled: boolean;
   error: unknown;
-  pdfUrl: string;
-  onPolarInvoice: () => void;
+  onInvoice: () => void;
 }) {
   const t = useT();
   const { formatDate } = useLocale();
@@ -710,28 +709,16 @@ function OrderRow({
         </Td>
         <Td className="text-end">
           {order.paid ? (
-            <span className="flex items-center justify-end gap-2">
-              <a
-                className={buttonClasses("secondary", "compact")}
-                href={pdfUrl}
-                download
-                aria-label={t("billing.payments.downloadFor", { date })}
-              >
-                <Download aria-hidden="true" />
-                {t("billing.payments.download")}
-              </a>
-              <Button
-                size="compact"
-                variant="ghost"
-                // The arrow points out of the page, toward the reading direction's end.
-                icon={<ExternalLink className="wk-flip-rtl" />}
-                disabled={disabled}
-                aria-label={t("billing.payments.polarInvoiceFor", { date })}
-                onClick={onPolarInvoice}
-              >
-                {busy ? t("billing.opening") : t("billing.payments.polarInvoice")}
-              </Button>
-            </span>
+            <Button
+              size="compact"
+              variant="secondary"
+              icon={<Download />}
+              disabled={disabled}
+              aria-label={t("billing.payments.downloadFor", { date })}
+              onClick={onInvoice}
+            >
+              {busy ? t("billing.opening") : t("billing.payments.download")}
+            </Button>
           ) : null}
         </Td>
       </Tr>

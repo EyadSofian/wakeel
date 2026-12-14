@@ -9,6 +9,7 @@ import {
   AdminUserDetail,
   AdminWorkspaceState,
   BillingOrderList,
+  BillingRedirect,
   type CreatePlanRequest,
   type CreateSubscriptionRequest,
   type PlanDraftBody,
@@ -92,6 +93,25 @@ export const useBillingOrders = (workspaceId: string, enabled = true) =>
     queryFn: async () =>
       BillingOrderList.parse(await api("GET", `/v1/admin/workspaces/${workspaceId}/billing/orders`)).orders,
     retry: (count, error) => !isBillingOff(error) && shouldRetry(count, error),
+  });
+
+/**
+ * Opens Polar's invoice for one subscriber's order in a new tab. It is the only invoice: Polar is the
+ * seller, and its terms (§10.1) bar Wakeelk from issuing one (ADR-106 amendment 11). The address is
+ * short-lived, so it is fetched on the click and never kept; `noopener` keeps Polar's page out.
+ */
+export const useOrderInvoice = (workspaceId: string) =>
+  useMutation({
+    mutationFn: async (orderId: string) =>
+      BillingRedirect.parse(
+        await api(
+          "POST",
+          `/v1/admin/workspaces/${encodeURIComponent(workspaceId)}/billing/orders/${encodeURIComponent(orderId)}/invoice`,
+        ),
+      ),
+    onSuccess: ({ url }) => {
+      window.open(url, "_blank", "noopener");
+    },
   });
 
 /** Whether an error says payments are not set up on this platform. */

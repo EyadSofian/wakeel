@@ -462,6 +462,7 @@ export const en = {
   "payments.invoice": "Invoice file",
   "payments.download": "Download",
   "payments.downloadFor": "Download the invoice for {date}",
+  "payments.opening": "Opening…",
   "payments.refunded": "{amount} refunded",
   "payments.status.paid": "Paid",
   "payments.status.refunded": "Refunded",

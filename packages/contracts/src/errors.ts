@@ -618,6 +618,11 @@ export const ERRORS = {
     title: "The invoice is being prepared",
     fix: "Try again in a minute.",
   },
+  billing_invoice_needs_address: {
+    status: 422,
+    title: "Polar needs a billing name and address before it can issue this invoice",
+    fix: "Add them under Manage billing, then download the invoice again.",
+  },
   subscription_paid_through_polar: {
     status: 409,
     title: "This subscription is paid through Polar",

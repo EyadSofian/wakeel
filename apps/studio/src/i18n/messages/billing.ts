@@ -82,8 +82,6 @@ export const billingEn = {
   "billing.payments.status.pending": "Pending",
   "billing.payments.download": "Download invoice",
   "billing.payments.downloadFor": "Download invoice for {date}",
-  "billing.payments.polarInvoice": "Polar tax invoice",
-  "billing.payments.polarInvoiceFor": "Polar tax invoice for {date}",
   "billing.payments.empty.title": "No payments yet",
   "billing.payments.empty.detail": "Each payment made through Polar appears here with its invoice.",
 

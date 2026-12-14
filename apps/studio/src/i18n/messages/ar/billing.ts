@@ -85,8 +85,6 @@ export const billingAr: Record<keyof typeof billingEn, string> = {
   "billing.payments.status.partiallyRefunded": "مستردة جزئيًا",
   "billing.payments.status.pending": "قيد الانتظار",
   "billing.payments.download": "تنزيل الفاتورة",
-  "billing.payments.polarInvoice": "فاتورة Polar الضريبية",
-  "billing.payments.polarInvoiceFor": "فاتورة Polar الضريبية بتاريخ {date}",
   "billing.payments.downloadFor": "تنزيل الفاتورة بتاريخ {date}",
   "billing.payments.empty.title": "لا توجد مدفوعات بعد",
   "billing.payments.empty.detail": "تظهر هنا كل دفعة تتم عبر Polar مع فاتورتها.",
