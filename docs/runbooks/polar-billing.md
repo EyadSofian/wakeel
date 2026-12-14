@@ -46,3 +46,7 @@ A checkout is refused unless the product has exactly one live fixed price equal 
 - **Endpoint disabled by Polar.** After 10 failed deliveries in a row Polar disables the endpoint and emails the members. Fix the cause (usually a wrong secret or the api down), re-enable it in Settings → Webhooks, and redeliver the skipped events (kept 90 days).
 - **Rotating the webhook secret.** Polar's "Reset secret" invalidates the old one at once. Set the new `POLAR_WEBHOOK_SECRET` and restart the api straight after. Events that fail in between are retried by Polar.
 - **A customer cancels.** They do it in Polar's portal (Settings → Billing → Manage billing). The plan keeps working until the period ends, then the workspace returns to free.
+
+## Promotion codes
+
+Polar's checkout shows a discount-code field. Create codes in Polar (Products → Discounts, or `polar discounts create`), always limited to the products and the number of uses you mean. A code lowers what Polar charges; the plan the workspace gets is still the product's plan. The owner's end-to-end test on 2026-12-14 used a single-use code that took Starter's first month to $1.

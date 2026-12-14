@@ -145,7 +145,9 @@ export function polarHttpClient(options: PolarHttpOptions): PolarClient {
         metadata: input.metadata,
         success_url: input.successUrl,
         return_url: input.returnUrl,
-        allow_discount_codes: false,
+        // Promotion codes are created in Polar (Products → Discounts) and limited there; the price
+        // the code applies to is still the catalogue's, checked above.
+        allow_discount_codes: true,
       });
       return json(res, path, Checkout);
     },
