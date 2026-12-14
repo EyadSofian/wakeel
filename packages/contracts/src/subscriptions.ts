@@ -101,6 +101,10 @@ export const Subscription = z.object({
   revision: z.number().int().min(1),
   createdAt: z.coerce.date(),
   updatedAt: z.coerce.date(),
+  /** ADR-106: null when an administrator set it; "polar" when paid through Polar. */
+  provider: z.enum(["polar"]).nullable().default(null),
+  /** Paid through Polar and cancelled by the customer: runs to the period end, then stops. */
+  cancelAtPeriodEnd: z.boolean().default(false),
 });
 export type Subscription = z.infer<typeof Subscription>;
 

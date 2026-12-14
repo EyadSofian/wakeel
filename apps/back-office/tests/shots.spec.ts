@@ -20,6 +20,13 @@ async function askForStepUp(page: Page) {
   await expect(page.getByRole("dialog", { name: /^(Confirm it is you|أكّد هويتك)$/ })).toBeVisible();
 }
 
+/** Scrolls the workspace page down to its Payments card, which sits below the subscription. */
+async function showPayments(page: Page) {
+  await page
+    .getByRole("heading", { name: /^(Payments|المدفوعات)$/ })
+    .evaluate((h) => h.closest("section")?.scrollIntoView({ block: "center" }));
+}
+
 const SCREENS: {
   id: string;
   route: string;
@@ -99,6 +106,37 @@ const SCREENS: {
   { id: "plan", route: "/admin/plans/business", states: ["default", "loading", "error", "rtl"] },
   { id: "plan-publish", route: "/admin/plans/business", states: ["default", "rtl"], open: /^(Publish|نشر)$/ },
   { id: "subscriptions", route: "/admin/subscriptions", states: LISTS },
+  // p35-5: demos read as Demo, with when they end and Extend demo / End demo on the row.
+  { id: "subscriptions-demos", route: "/admin/subscriptions?state=trialing", states: ["default", "empty", "rtl"] },
+  {
+    id: "subscriptions-extend",
+    route: "/admin/subscriptions?state=trialing",
+    states: ["default", "rtl"],
+    open: /^(Extend the demo of Delta Foods|تمديد تجربة Delta Foods)$/,
+  },
+  {
+    id: "subscriptions-end",
+    route: "/admin/subscriptions?state=trialing",
+    states: ["default", "rtl"],
+    open: /^(End the demo of Delta Foods|إنهاء تجربة Delta Foods)$/,
+    act: async (page) => {
+      await page.getByRole("dialog").getByRole("textbox").fill("The customer asked to stop the demo.");
+    },
+  },
+  // Payments through Polar on the workspace's page (ADR-106 amendment 10).
+  { id: "workspace-demo", route: "/admin/workspaces/ws_demo", states: ["default", "rtl"], act: showPayments },
+  { id: "workspace-payments", route: "/admin/workspaces/ws_0", states: ["default", "rtl"], act: showPayments },
+  { id: "workspace-payments-off", route: "/admin/workspaces/ws_off", states: ["default", "rtl"], act: showPayments },
+  {
+    id: "workspace-payments-error",
+    route: "/admin/workspaces/ws_payfail",
+    states: ["default", "rtl"],
+    act: async (page) => {
+      // A 500 is retried twice before it is shown; shoot the problem, not the skeleton.
+      await expect(page.getByText("Something went wrong on our side").first()).toBeVisible({ timeout: 10_000 });
+      await showPayments(page);
+    },
+  },
   { id: "workspace-suspend", route: "/admin/workspaces/ws_0", states: ["default", "rtl"], open: /^(Suspend|تعليق)$/ },
 ];
 const ONLY = process.env["REVIEW_SCREEN"];

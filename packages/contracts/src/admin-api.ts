@@ -55,6 +55,8 @@ export const PlatformOverview = z.object({
   verifiedUsers: z.number().int().min(0),
   workspaces: z.number().int().min(0),
   activeTrials: z.number().int().min(0),
+  /** ADR-106: live subscriptions paid through Polar. */
+  paidSubscriptions: z.number().int().min(0).default(0),
   admins: z.number().int().min(0),
 });
 export type PlatformOverview = z.infer<typeof PlatformOverview>;

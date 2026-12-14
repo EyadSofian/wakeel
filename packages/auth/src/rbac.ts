@@ -31,6 +31,8 @@ export const PERMISSIONS = {
 
   "audit.read": ["owner", "admin"],
   "usage.read": ["owner", "admin"],
+  // ADR-106: paying is the owner's; a subscription outlives any one admin.
+  "billing.manage": ["owner"],
 
   "bot.read": ["owner", "admin", "builder", "viewer"],
   "bot.create": ["owner", "admin", "builder"],

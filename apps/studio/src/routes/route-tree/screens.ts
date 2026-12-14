@@ -14,6 +14,7 @@ export const ResetPassword = lazyRouteComponent(() => import("../auth/PasswordRe
 export const VerifyEmail = lazyRouteComponent(() => import("../auth/VerifyEmail"), "VerifyEmail");
 export const NewWorkspace = lazyRouteComponent(() => import("../auth/NewWorkspace"), "NewWorkspace");
 export const AcceptInvite = lazyRouteComponent(() => import("../auth/AcceptInvite"), "AcceptInvite");
+export const BillingWelcome = lazyRouteComponent(() => import("../billing/BillingWelcome"), "BillingWelcome");
 export const AgentLayout = lazyRouteComponent(() => import("../../agents/AgentLayout"), "AgentLayout");
 export const AgentsHome = lazyRouteComponent(() => import("../../agents/AgentsHome"), "AgentsHome");
 export const BuildScreen = lazyRouteComponent(() => import("../../agents/BuildScreen"), "BuildScreen");
@@ -32,6 +33,7 @@ export const KnowledgeScreen = lazyRouteComponent(() => import("../knowledge/Kno
 export const ModelsSettings = lazyRouteComponent(() => import("../settings/models/ModelsSettings"), "ModelsSettings");
 export const TablesScreen = lazyRouteComponent(() => import("../tables/TablesScreen"), "TablesScreen");
 export const AuditLog = lazyRouteComponent(() => import("../workspace/AuditLog"), "AuditLog");
+export const Billing = lazyRouteComponent(() => import("../workspace/Billing"), "Billing");
 export const UsageScreen = lazyRouteComponent(() => import("../workspace/UsageScreen"), "UsageScreen");
 export const ApiKeys = lazyRouteComponent(() => import("../workspace/ApiKeys"), "ApiKeys");
 export const General = lazyRouteComponent(() => import("../workspace/General"), "General");
@@ -61,6 +63,7 @@ export function preloadScreens(): void {
     TablesScreen,
     ApiKeys,
     AuditLog,
+    Billing,
     UsageScreen,
     General,
     Members,

@@ -9,13 +9,13 @@
  * committed.
  *
  * This value is **public**. It appears in the terms of service and the privacy policy, because a
- * reader of a contract has to be able to see who they are contracting with, and Paddle's domain
+ * reader of a contract has to be able to see who they are contracting with, and the merchant of record's
  * review requires the sole proprietor's name in the terms. It is not a secret and does not belong
  * in an environment variable: an environment variable would mean the published terms differ between
  * a local build and production, which is the one thing a contract may not do.
  *
  * Nothing else about the operator is published by this script. An address goes in
- * `legalIdentity.businessAddress` only if Paddle asks for one, and no identity document, tax number
+ * `legalIdentity.businessAddress` only if the merchant of record (Polar) asks for one, and no identity document, tax number
  * or registration number belongs in this repository at all.
  */
 
@@ -55,7 +55,7 @@ async function main(): Promise<void> {
   console.log("This name is PUBLISHED. It will appear in:");
   console.log("  • the terms of service, at wakeelk.org/legal/terms/");
   console.log("  • the privacy policy, at wakeelk.org/legal/privacy/");
-  console.log("Paddle's domain review requires the sole proprietor's name in the terms.\n");
+  console.log("The merchant of record's review (Polar) needs the sole proprietor's name in the terms.\n");
   console.log("Enter it exactly as it must appear in a contract. Nothing else about you is published.\n");
 
   const rl = createInterface({ input: process.stdin, output: process.stdout });

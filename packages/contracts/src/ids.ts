@@ -60,6 +60,8 @@ export const ENTITY_PREFIXES = [
   "agm",
   // ADR-098: subscriptions without a payment provider.
   "sub",
+  // ADR-077 §6, ADR-106: a checkout opened before sign-up, claimed afterwards.
+  "cki",
 ] as const;
 export type EntityPrefix = (typeof ENTITY_PREFIXES)[number];
 

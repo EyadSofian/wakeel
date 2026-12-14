@@ -17,7 +17,17 @@ import {
   Tr,
   WidgetGrid,
 } from "@wakeel/ui";
-import { BadgeCheck, Building2, FlaskConical, Layers, ScrollText, ShieldCheck, UserPlus, Users } from "lucide-react";
+import {
+  BadgeCheck,
+  Building2,
+  CreditCard,
+  FlaskConical,
+  Layers,
+  ScrollText,
+  ShieldCheck,
+  UserPlus,
+  Users,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { useAudit, useMe, useOverview, useOverviewActivity } from "../api/queries";
 import { useLocale, useT } from "../i18n";
@@ -71,6 +81,12 @@ export function Overview() {
     { label: t("overview.verifiedUsers"), value: overview.data?.verifiedUsers, icon: <BadgeCheck />, tone: "accent" },
     { label: t("overview.workspaces"), value: overview.data?.workspaces, icon: <Building2 />, tone: "accent" },
     { label: t("overview.activeTrials"), value: overview.data?.activeTrials, icon: <FlaskConical />, tone: "neutral" },
+    {
+      label: t("overview.paidSubscriptions"),
+      value: overview.data?.paidSubscriptions,
+      icon: <CreditCard />,
+      tone: "accent",
+    },
     { label: t("overview.admins"), value: overview.data?.admins, icon: <ShieldCheck />, tone: "neutral" },
   ];
   const days = signupDays(activity.data, locale);
@@ -89,19 +105,21 @@ export function Overview() {
       {overview.isError ? (
         <ErrorState error={overview.error} onRetry={() => void overview.refetch()} />
       ) : (
-        <WidgetGrid>
-          {tiles.map((tile) => (
-            <StatCard
-              key={tile.label}
-              icon={tile.icon}
-              tone={tile.tone}
-              value={tile.value ?? 0}
-              caption={tile.label}
-              loading={overview.isPending}
-              locale={locale}
-            />
-          ))}
-        </WidgetGrid>
+        <div className="bo-overview-stats">
+          <WidgetGrid>
+            {tiles.map((tile) => (
+              <StatCard
+                key={tile.label}
+                icon={tile.icon}
+                tone={tile.tone}
+                value={tile.value ?? 0}
+                caption={tile.label}
+                loading={overview.isPending}
+                locale={locale}
+              />
+            ))}
+          </WidgetGrid>
+        </div>
       )}
 
       {overview.isError ? null : activity.isError ? (

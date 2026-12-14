@@ -3,6 +3,7 @@ export * from "./agencies";
 export * from "./agents";
 export * from "./api-keys";
 export * from "./audit";
+export * from "./billing";
 export * from "./bots";
 export * from "./bridge";
 export * from "./config-vars";
