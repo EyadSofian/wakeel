@@ -1,8 +1,10 @@
-import { ArrowRight, Check, Clock } from "lucide-react";
+import { BRAND } from "@wakeel/config/brand";
+import { ArrowRight, Check, CircleAlert, Clock } from "lucide-react";
 import { animate, inView } from "motion";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { type CheckoutProblem, checkoutMessage, openCheckout, sellsOnline } from "../../content/checkout";
 import type { Billing } from "../../content/commercial";
-import { useLivePlans } from "../../content/live-plans";
+import { useLiveCatalog } from "../../content/live-plans";
 import { useStrings } from "../../content/localized";
 import { type PlanView, planViews } from "../../content/plan-view";
 import { bookText, planName, sheetText, tx } from "../../content/plans";
@@ -52,7 +54,62 @@ function Price({ plan, billing }: { plan: PlanView; billing: Billing }) {
   );
 }
 
-function PlanColumn({ plan, billing }: { plan: PlanView; billing: Billing }) {
+/** Buying one plan from its column: null when the plan is not sold online for this period. */
+export interface BuyAction {
+  onBuy: () => void;
+  /** A checkout is opening, from this column or another: every buy button waits. */
+  busy: boolean;
+  /** This column's checkout is the one opening. */
+  opening: boolean;
+  problem: { title: string; fix: string } | null;
+}
+
+/**
+ * The column's actions. Sold online: "Buy <plan>" first and the plan's own call to action second.
+ * Otherwise (Enterprise, or before the live catalogue has answered): only the plan's own.
+ */
+export function PlanActions({ plan, buy }: { plan: PlanView; buy: BuyAction | null }) {
+  const l = useLocale();
+  const t = useStrings().pricing;
+  const contact = (
+    <Button
+      href={localePath(l, `/contact/?topic=${plan.cta.topic}`)}
+      variant={buy === null && plan.featured ? "primary" : "secondary"}
+      className={buy === null ? "mk-sheet__cta" : undefined}
+    >
+      {tx(l, plan.cta.label)}
+    </Button>
+  );
+  return (
+    <div className="mk-sheet__actions">
+      {buy === null ? (
+        contact
+      ) : (
+        <>
+          <Button
+            onClick={buy.onBuy}
+            busy={buy.busy}
+            variant={plan.featured ? "primary" : "ink"}
+            className="mk-sheet__cta"
+          >
+            {buy.opening ? t.opening : t.buy(tx(l, plan.name))}
+          </Button>
+          {contact}
+          {buy.problem === null ? null : (
+            <div className="mk-sheet__problem" role="alert">
+              <CircleAlert size={16} strokeWidth={2} aria-hidden="true" />
+              <p>
+                <strong>{buy.problem.title}</strong> {buy.problem.fix}
+              </p>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function PlanColumn({ plan, billing, buy }: { plan: PlanView; billing: Billing; buy: BuyAction | null }) {
   const l = useLocale();
   const t = useStrings().pricing;
   const n = (v: number) => new Intl.NumberFormat(l === "ar" ? "ar-EG" : "en-US").format(v);
@@ -66,13 +123,7 @@ function PlanColumn({ plan, billing }: { plan: PlanView; billing: Billing }) {
         <p className="mk-sheet__audience">{tx(l, plan.audience)}</p>
       </header>
       <Price plan={plan} billing={billing} />
-      <Button
-        href={localePath(l, `/contact/?topic=${plan.cta.topic}`)}
-        variant={plan.featured ? "primary" : "secondary"}
-        className="mk-sheet__cta"
-      >
-        {tx(l, plan.cta.label)}
-      </Button>
+      <PlanActions plan={plan} buy={buy} />
       <dl className="mk-sheet__allowances">
         {plan.allowances.map((a) => (
           <div key={a.label.en}>
@@ -109,10 +160,46 @@ function PlanColumn({ plan, billing }: { plan: PlanView; billing: Billing }) {
   );
 }
 
+/**
+ * The click handler behind every "Buy" button: one checkout at a time, the problem kept beside the
+ * plan that asked. Coming back from Polar with the browser's Back button restores the page from the
+ * back/forward cache, so the waiting state is cleared then too.
+ */
+function useCheckout() {
+  const [opening, setOpening] = useState<string | null>(null);
+  const [failed, setFailed] = useState<{ planKey: string; problem: CheckoutProblem } | null>(null);
+  useEffect(() => {
+    const restored = (e: PageTransitionEvent) => {
+      if (e.persisted) setOpening(null);
+    };
+    window.addEventListener("pageshow", restored);
+    return () => window.removeEventListener("pageshow", restored);
+  }, []);
+  const buy = useCallback(
+    (planKey: string, interval: Billing) => {
+      if (opening !== null) return;
+      setOpening(planKey);
+      setFailed(null);
+      void openCheckout(
+        { planKey, interval },
+        { fetch: (...args) => fetch(...args), assign: (url) => window.location.assign(url) },
+      ).then((problem) => {
+        // Success leaves the button waiting: the browser is already on its way to Polar.
+        if (problem === null) return;
+        setOpening(null);
+        setFailed({ planKey, problem });
+      });
+    },
+    [opening],
+  );
+  return { opening, failed, buy };
+}
+
 export function PricingPlans() {
   const l = useLocale();
   const t = useStrings().pricing;
-  const plans = planViews(useLivePlans());
+  const { plans: livePlans, live } = useLiveCatalog();
+  const plans = planViews(livePlans);
   // The toggle names the largest annual saving on the sheet, from the catalogue's prices.
   const saving = Math.max(0, ...plans.map((p) => livePriceView(p.price, "annual")?.discountPercent ?? 0));
   const [billing, setBilling] = useState<Billing>("monthly");
@@ -123,6 +210,7 @@ export function PricingPlans() {
   const turning = useRef(false);
   const rtl = l === "ar";
   const annual = billing === "annual";
+  const checkout = useCheckout();
 
   useEffect(() => {
     if (!thumb.current) return;
@@ -223,9 +311,35 @@ export function PricingPlans() {
 
       <div ref={sheet} className="mk-sheet">
         {plans.map((p) => (
-          <PlanColumn key={p.id} plan={p} billing={shown} />
+          <PlanColumn
+            key={p.id}
+            plan={p}
+            billing={shown}
+            // Only plans the live catalogue sells for the chosen period: never a key or a price the
+            // page only knows from its seeded copy. The chosen period, not the one the figures still
+            // show while they turn, so a click straight after the switch buys what was chosen.
+            buy={
+              live && sellsOnline(p.price, billing)
+                ? {
+                    onBuy: () => checkout.buy(p.id, billing),
+                    busy: checkout.opening !== null,
+                    opening: checkout.opening === p.id,
+                    problem:
+                      checkout.failed?.planKey === p.id
+                        ? checkoutMessage(checkout.failed.problem, t.checkout, l, {
+                            planName: tx(l, p.name),
+                            email: BRAND.contactEmail,
+                          })
+                        : null,
+                  }
+                : null
+            }
+          />
         ))}
       </div>
+      {live && plans.some((p) => sellsOnline(p.price, billing)) ? (
+        <p className="mk-pricing__pay mk-small mk-muted">{t.payNote}</p>
+      ) : null}
 
       <section className="mk-enterprise" aria-labelledby="enterprise-strip-title">
         <div className="mk-enterprise__copy">
