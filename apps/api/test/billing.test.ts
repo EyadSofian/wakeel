@@ -1,5 +1,5 @@
 import { BillingClaim, BillingOrderList, BillingRedirect, newId, WorkspaceBilling } from "@wakeel/contracts";
-import { priceForSale, sql } from "@wakeel/db";
+import { activateTrial, priceForSale, sql } from "@wakeel/db";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import type { CreateCheckoutInput, PolarClient, PolarOrder, PolarProduct } from "../src/billing/polar";
 import { signPolarWebhook } from "../src/billing/signature";
@@ -202,7 +202,25 @@ describe("checkout", () => {
     expect(res.statusCode).toBe(503);
     expect(res.json().code).toBe("billing_not_configured");
     const read = WorkspaceBilling.parse((await owner.get(`/v1/workspaces/${workspaceId}/billing`)).json());
-    expect(read).toEqual({ configured: false, subscription: null });
+    expect(read).toEqual({ configured: false, subscription: null, trial: null });
+  });
+});
+
+describe("demo", () => {
+  test("a running demo is part of the workspace's billing, for every member to see", async () => {
+    const { owner, workspaceId } = await customerWorkspace(stack);
+    await stack.db.withWorkspace(workspaceId, (tx) =>
+      activateTrial(tx, {
+        planKey: "business",
+        seconds: 48 * 3600,
+        createdBy: owner.userId,
+        subjects: [{ kind: "user", subject: owner.userId }],
+      }),
+    );
+    const billing = WorkspaceBilling.parse((await owner.get(`/v1/workspaces/${workspaceId}/billing`)).json());
+    expect(billing.subscription).toBeNull();
+    expect(billing.trial?.planKey).toBe("business");
+    expect(billing.trial?.endsAt.getTime()).toBeGreaterThan(Date.now() + 47 * 3600_000);
   });
 });
 

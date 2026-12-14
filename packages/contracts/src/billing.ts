@@ -41,6 +41,8 @@ export const WorkspaceBilling = z.object({
       cancelAtPeriodEnd: z.boolean(),
     })
     .nullable(),
+  /** A running demo (trial): what it grants and when it stops. Null when there is none. */
+  trial: z.object({ planKey: PlanKey, endsAt: z.coerce.date() }).nullable().default(null),
 });
 export type WorkspaceBilling = z.infer<typeof WorkspaceBilling>;
 

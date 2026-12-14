@@ -21,6 +21,7 @@ import {
   checkoutIntentState,
   claimCheckoutIntent,
   createCheckoutIntent,
+  getTrial,
   hashIntentSecret,
   type PriceForSale,
   polarCustomerOf,
@@ -69,9 +70,12 @@ export async function billingRoutes(app: FastifyInstance, deps: BillingRouteDeps
 
   app.get("/v1/workspaces/:workspaceId/billing", async (request, reply) => {
     const { workspaceId } = await requireMember(studio, request, reply, "workspace.read");
+    const trial = await studio.db.withWorkspace(workspaceId, (tx) => getTrial(tx, "active"));
+    const now = studio.now();
     const body = WorkspaceBilling.parse({
       configured: billing !== undefined,
       subscription: await workspaceBilling(studio.db.platform, workspaceId),
+      trial: trial !== undefined && trial.endsAt > now ? { planKey: trial.planKey, endsAt: trial.endsAt } : null,
     });
     return reply.header("cache-control", "no-store").send(body);
   });
