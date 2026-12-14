@@ -1,12 +1,12 @@
 import { type AdminPlan, type PlanInterval, type Subscription, subscriptionPhase } from "@wakeel/contracts/browser";
-import { Button, Card, Dialog, Field, Input, Select, Textarea } from "@wakeel/ui";
+import { Banner, Button, Card, Dialog, Field, Input, Select, Textarea } from "@wakeel/ui";
 import { CreditCard } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { type SubscriptionAction, useCreateSubscription, useSubscriptionAction } from "../../api/queries";
 import { type MessageKey, useLocale, useT } from "../../i18n";
 import { ErrorState } from "../../shell/States";
 import { PlanPicker } from "../plans/PlanPicker";
-import { StateBadge, usePlanLabel } from "./parts";
+import { StateBadge, usePeriodLine, usePlanLabel } from "./parts";
 
 /**
  * A workspace's subscription and the actions that change it (ADR-098 §4).
@@ -41,6 +41,7 @@ export function SubscriptionCard({
   const t = useT();
   const { formatDate } = useLocale();
   const planLabel = usePlanLabel();
+  const periodLine = usePeriodLine();
   const [mode, setMode] = useState<Mode | null>(null);
   const date = (d: Date) => formatDate(d, { dateStyle: "medium" });
 
@@ -81,7 +82,7 @@ export function SubscriptionCard({
       {subscription === null ? (
         <p className="text-body text-secondary">{t("subs.noSubscription")}</p>
       ) : (
-        <dl className="grid grid-cols-4 gap-6">
+        <dl className="grid grid-cols-3 gap-6">
           <Fact label={t("subs.plan")}>{planLabel(subscription.planKey, subscription.planVersion)}</Fact>
           <Fact label={t("subs.state")}>
             <StateBadge state={subscriptionPhase(subscription, new Date())} />
@@ -97,8 +98,14 @@ export function SubscriptionCard({
               })}
             </span>
           </Fact>
+          <Fact label={t("subs.payment")}>
+            {t(subscription.provider === "polar" ? "subs.paidPolar" : "subs.setByAdmin")}
+          </Fact>
+          <Fact label={t("subs.next")}>
+            <span className="tabular-nums">{periodLine(subscription)}</span>
+          </Fact>
           {subscription.suspendedReason === null ? null : (
-            <div className="col-span-4">
+            <div className="col-span-3">
               <Fact label={t("subs.suspendedWhy")}>
                 <span dir="auto">{subscription.suspendedReason}</span>
               </Fact>
@@ -106,6 +113,13 @@ export function SubscriptionCard({
           )}
         </dl>
       )}
+      {/* The admin actions change Wakeelk's record only; Polar keeps charging until the customer
+          changes the subscription in Polar's portal. An operator must know that before pressing. */}
+      {subscription?.provider === "polar" && subscription.status !== "cancelled" && canWrite ? (
+        <Banner tone="info" title={t("subs.polarNoteTitle")}>
+          {t("subs.polarNote")}
+        </Banner>
+      ) : null}
       {mode === null ? null : (
         <SubscriptionDialog
           mode={mode}

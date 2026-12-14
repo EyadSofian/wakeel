@@ -33,6 +33,8 @@ export const keys = {
     all: root.workspaces,
     list: (search: string, after: string | undefined) => [...root.workspaces, "list", search, after ?? ""] as const,
     detail: (workspaceId: string) => [...root.workspaces, "detail", workspaceId] as const,
+    /** Under the workspace root, so any change to the workspace reads its payments again. */
+    orders: (workspaceId: string) => [...root.workspaces, "orders", workspaceId] as const,
   },
   admins: {
     all: root.admins,

@@ -27,9 +27,9 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 
 <!-- BEGIN GENERATED: pnpm licences --write -->
 
-515 packages installed by `pnpm install` (runtime and development), not counting platform builds.
+526 packages installed by `pnpm install` (runtime and development), not counting platform builds.
 
-### MIT (362)
+### MIT (373)
 
 - @acemir/cssom 0.9.33
 - @babel/helper-string-parser 7.29.14 — https://babel.dev/docs/en/next/babel-helper-string-parser
@@ -140,6 +140,7 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - @types/json-schema 7.0.15 — https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/json-schema
 - @types/node 18.19.130 — https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/node
 - @types/node 22.20.5 — https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/node
+- @types/pdfkit 0.17.7 — https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/pdfkit
 - @types/pg 8.23.1 — https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/pg
 - @types/react 19.3.0 — https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/react
 - @types/react-dom 19.3.0 — https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/react-dom
@@ -182,6 +183,7 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - bl 4.1.0 — https://github.com/rvagg/bl
 - bowser 2.15.0 — https://github.com/bowser-js/bowser
 - brace-expansion 2.1.8 — https://github.com/juliangruber/brace-expansion
+- brotli 2.2.0 — https://github.com/devongovett/brotli.js
 - buffer 5.7.1 — https://github.com/feross/buffer
 - buffer 6.0.3 — https://github.com/feross/buffer
 - buffer-crc32 1.0.0 — https://github.com/brianloveswords/buffer-crc32
@@ -205,6 +207,7 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - defu 6.1.7
 - dequal 2.0.3
 - detect-node-es 1.1.0 — https://github.com/thekashey/detect-node
+- dfa 2.0.0 — https://github.com/devongovett/dfa#readme
 - docker-compose 1.5.0 — https://pdmlab.github.io/docker-compose/
 - dom-serializer 2.0.0
 - dom-serializer 3.1.1
@@ -229,7 +232,9 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - fast-querystring 1.1.2
 - fastify 5.12.8 — https://fastify.dev/
 - fdir 6.5.0 — https://github.com/thecodrr/fdir#readme
+- fflate 0.8.4 — https://101arrowz.github.io/fflate
 - find-my-way 9.10.0 — https://github.com/delvedor/find-my-way#readme
+- fontkit 3.0.0
 - framer-motion 14.13.0
 - fs-constants 1.0.0 — https://github.com/mafintosh/fs-constants
 - get-nonce 1.0.1 — https://github.com/theKashey/get-nonce
@@ -255,6 +260,7 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - langchain 1.6.11 — https://github.com/langchain-ai/langchainjs/tree/main/libs/langchain/
 - langsmith 0.14.6
 - lazystream 1.0.1 — https://github.com/jpommerening/node-lazystream
+- linebreak 2.2.0 — https://github.com/devongovett/linebreaker
 - lodash 4.18.1 — https://lodash.com/
 - lodash.camelcase 4.3.0 — https://lodash.com/
 - luxon 3.7.2
@@ -288,6 +294,7 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - p-timeout 3.2.0
 - p-timeout 7.0.2
 - path-key 3.1.1
+- pdfkit 0.21.0 — http://pdfkit.org/
 - pg 8.23.1 — https://github.com/brianc/node-postgres
 - pg-cloudflare 1.4.1
 - pg-connection-string 2.14.1 — https://github.com/brianc/node-postgres/tree/master/packages/pg-connection-string
@@ -299,6 +306,7 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - pino 10.4.0 — https://getpino.io
 - pino-abstract-transport 3.0.0 — https://github.com/pinojs/pino-abstract-transport#readme
 - pino-std-serializers 7.1.0 — https://github.com/pinojs/pino-std-serializers#readme
+- png-js 3.0.0
 - postcss 8.5.32 — https://postcss.org/
 - postgres-array 2.0.0
 - postgres-bytea 1.0.1
@@ -324,6 +332,7 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - redis-errors 1.2.0 — https://github.com/NodeRedis/redis-errors#readme
 - require-directory 2.1.1 — https://github.com/troygoode/node-require-directory/
 - require-from-string 2.0.2
+- restructure 3.0.2 — https://github.com/devongovett/restructure
 - ret 0.5.1
 - retry 0.12.0 — https://github.com/tim-kos/node-retry
 - reusify 1.1.0 — https://github.com/mcollina/reusify#readme
@@ -377,6 +386,8 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - undici 8.12.4 — https://undici.nodejs.org
 - undici-types 5.26.5 — https://undici.nodejs.org
 - undici-types 6.21.0 — https://undici.nodejs.org
+- unicode-properties 2.0.2 — https://github.com/devongovett/unicode-properties
+- unicode-trie 3.0.0 — https://github.com/devongovett/unicode-trie
 - uqr 0.1.3 — https://github.com/unjs/uqr#readme
 - use-callback-ref 1.3.3
 - use-sidecar 1.1.3 — https://github.com/theKashey/use-sidecar

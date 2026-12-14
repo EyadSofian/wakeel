@@ -488,6 +488,10 @@ export const ERRORS_AR: Record<ErrorCode, { title: string; fix: string }> = {
     title: "الفاتورة قيد التجهيز",
     fix: "حاول مرة أخرى بعد دقيقة.",
   },
+  subscription_paid_through_polar: {
+    title: "هذا الاشتراك مدفوع عبر Polar",
+    fix: "غيّره أو مدّده أو ألغه من Polar الذي يحاسب العميل؛ أما الإيقاف والاستئناف فيعملان من هنا.",
+  },
   billing_event_unmatched: {
     title: "تعذّرت مطابقة اشتراك Polar مع باقة ومساحة عمل",
     fix: "راجع بيانات planPriceId الوصفية للمنتج والمعرّف الخارجي للعميل، ثم أعد إرسال الحدث من Polar.",

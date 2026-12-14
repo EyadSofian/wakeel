@@ -216,6 +216,7 @@ export const ar: Record<MessageKey, string> = {
   "common.dismiss": "إغلاق",
   "account.menu": "الحساب",
   "account.security": "أمان الحساب",
+  "account.billing": "الاشتراك والفواتير",
   "account.backOffice": "لوحة الإدارة",
   "account.language": "اللغة",
   "account.toLight": "التبديل إلى المظهر الفاتح",

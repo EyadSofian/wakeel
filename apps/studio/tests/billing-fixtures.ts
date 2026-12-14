@@ -22,9 +22,14 @@ export type BillingScenario =
   | "not-configured"
   | "polar"
   | "polar-ending"
+  | "polar-ended"
   | "manual"
+  // A running demo (trial) and nothing paid: the plans stay buyable.
+  | "demo"
   | "checkout-waiting"
   | "checkout-done"
+  // Back from Polar, and Polar already lists the order just paid: its invoice is ready.
+  | "checkout-invoice"
   | "checkout-late"
   | "checkout-failed"
   | "yearly-mix"
@@ -111,7 +116,18 @@ function catalogue(scenario: BillingScenario): PublicPlan[] {
 
 const PERIOD_END = new Date("2027-01-10T00:00:00.000Z");
 
+/** The demo runs out a day and a half after the shots' clock. */
+const DEMO_ENDS = new Date("2026-12-11T22:00:00.000Z");
+
 function billing(scenario: BillingScenario): WorkspaceBilling {
+  const state = paidState(scenario);
+  return { ...state, trial: state.trial ?? null };
+}
+
+/** Every scenario but `demo` has no demo running, so `trial` is left out there and filled as null. */
+function paidState(
+  scenario: BillingScenario,
+): Omit<WorkspaceBilling, "trial"> & Partial<Pick<WorkspaceBilling, "trial">> {
   const sub = (over: Partial<NonNullable<WorkspaceBilling["subscription"]>>) => ({
     planKey: "business",
     planVersion: 1,
@@ -127,6 +143,7 @@ function billing(scenario: BillingScenario): WorkspaceBilling {
       return { configured: false, subscription: null };
     case "polar":
     case "checkout-done":
+    case "checkout-invoice":
     case "payments-empty":
     case "payments-loading":
     case "payments-error":
@@ -134,6 +151,13 @@ function billing(scenario: BillingScenario): WorkspaceBilling {
       return { configured: true, subscription: sub({}) };
     case "polar-ending":
       return { configured: true, subscription: sub({ interval: "annual", cancelAtPeriodEnd: true }) };
+    case "polar-ended":
+      return {
+        configured: true,
+        subscription: sub({ status: "cancelled", currentPeriodEnd: new Date("2026-11-10T00:00:00.000Z") }),
+      };
+    case "demo":
+      return { configured: true, subscription: null, trial: { planKey: "business", endsAt: DEMO_ENDS } };
     case "manual":
       return { configured: true, subscription: sub({ planKey: "starter", interval: "annual", provider: null }) };
     default:
@@ -145,7 +169,7 @@ function billing(scenario: BillingScenario): WorkspaceBilling {
  * Polar orders, newest first: one of each state the table names. The Arabic set mixes an Arabic
  * product name with Polar's English interval, as a bilingual catalogue would.
  */
-function orders(rtl: boolean): BillingOrder[] {
+function orders(rtl: boolean, scenario: BillingScenario): BillingOrder[] {
   const business = rtl ? "باقة الأعمال (Business) — شهري" : "Business plan, monthly";
   const order = (n: number, createdAt: string, over: Partial<BillingOrder>): BillingOrder => ({
     id: `ord_shot_000${n}`,
@@ -159,6 +183,8 @@ function orders(rtl: boolean): BillingOrder[] {
     invoiceNumber: `WK-2026-000${n}`,
     ...over,
   });
+  if (scenario === "checkout-invoice")
+    return [order(6, "2026-12-10T09:58:00.000Z", {}), order(4, "2026-11-10T09:12:00.000Z", {})];
   return [
     order(5, "2026-12-10T09:12:00.000Z", { status: "pending", paid: false, invoiceNumber: null }),
     order(4, "2026-11-10T09:12:00.000Z", {}),
@@ -186,7 +212,8 @@ export const CHECKOUT_RETURN = "?checkout=chk_shot_0001";
 export async function mockBilling(page: Page, scenario: BillingScenario, state: BillingState, rtl: boolean) {
   await page.route(`**/v1/workspaces/${WS}`, (route) => json(route, 200, workspace(rtl, scenario === "viewer")));
   // The frame names the plan the workspace is on; keep it the plan this screen shows.
-  const plan = billing(scenario).subscription?.planKey ?? "trial";
+  const paid = billing(scenario);
+  const plan = paid.subscription?.planKey ?? paid.trial?.planKey ?? "trial";
   await page.route(`**/v1/workspaces/${WS}/quota`, (route) =>
     json(route, 200, {
       planKey: plan,
@@ -209,7 +236,7 @@ export async function mockBilling(page: Page, scenario: BillingScenario, state: 
     if (method === "GET" && path.endsWith("/billing/orders")) {
       if (scenario === "payments-loading") return;
       if (scenario === "payments-error") return json(route, 500, problem);
-      return json(route, 200, { orders: scenario === "payments-empty" ? [] : orders(rtl) });
+      return json(route, 200, { orders: scenario === "payments-empty" ? [] : orders(rtl, scenario) });
     }
     if (method === "POST" && path.endsWith("/invoice")) {
       if (scenario === "invoice-pending")

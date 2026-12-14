@@ -618,6 +618,11 @@ export const ERRORS = {
     title: "The invoice is being prepared",
     fix: "Try again in a minute.",
   },
+  subscription_paid_through_polar: {
+    status: 409,
+    title: "This subscription is paid through Polar",
+    fix: "Change, extend or cancel it in Polar, which bills the customer; suspending and resuming work here.",
+  },
   billing_event_unmatched: {
     status: 422,
     title: "A Polar subscription could not be matched to a plan and workspace",

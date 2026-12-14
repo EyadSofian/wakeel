@@ -79,6 +79,10 @@ const workspaceRoute = createRoute({
 const subscriptionsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/subscriptions",
+  // `?state=trialing` lists every demo, so the overview can link straight to them. The screen checks
+  // the value against the contract; anything else reads as no filter.
+  validateSearch: (search: Record<string, unknown>): { state?: string } =>
+    typeof search["state"] === "string" ? { state: search["state"] } : {},
   component: SubscriptionsList,
 });
 const plansRoute = createRoute({ getParentRoute: () => rootRoute, path: "/plans", component: PlansList });

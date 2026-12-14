@@ -2,16 +2,22 @@ import { type AppError, type CreatePlanRequest, newId, type PolarWebhookEnvelope
 import { afterAll, beforeAll, describe, expect, inject, test } from "vitest";
 import {
   billingEvent,
+  cancelSubscription,
+  changeSubscriptionPlan,
   createDatabase,
   createPlan,
   createSubscription,
   createWorkspace,
   type Database,
+  extendSubscription,
   hasPolarCustomer,
+  platformOverview,
   priceForSale,
   publishPlan,
   receivePolarEvent,
+  resumeSubscription,
   sql,
+  suspendSubscription,
   workspaceBilling,
 } from "../src/index";
 
@@ -292,5 +298,47 @@ describe("receivePolarEvent", () => {
     expect(await workspaceBilling(db.platform, ws)).toBeNull();
     const order = event(ws, planPriceId, {}, "order.paid");
     expect(await receive(order)).toEqual({ outcome: "processed", applied: "not_subscription" });
+  });
+});
+
+describe("a subscription paid through Polar in the Back Office", () => {
+  test("plan, period and cancellation stay with Polar; suspend and resume work; it is counted as paid", async () => {
+    const ws = await workspace();
+    const { planPriceId } = await priceForSale(db.platform, SELL, "monthly");
+    await receive(event(ws, planPriceId, { id: `guard-${ws}` }));
+    const row = await db.platform.execute<{ id: string; revision: number }>(
+      sql`select id, revision from subscriptions where owner_id = ${ws} and provider = 'polar'`,
+    );
+    const { id } = row.rows[0] as { id: string; revision: number };
+    const code = (p: Promise<unknown>) =>
+      p.then(
+        () => "resolved",
+        (e: unknown) => (e as AppError).code,
+      );
+    const before = (await platformOverview(db.platform)).paidSubscriptions;
+    expect(before).toBeGreaterThan(0);
+
+    expect(await code(changeSubscriptionPlan(db.platform, { id, revision: 1, planKey: MANUAL, now: NOW }))).toBe(
+      "subscription_paid_through_polar",
+    );
+    expect(await code(extendSubscription(db.platform, { id, revision: 1, days: 10, now: NOW }))).toBe(
+      "subscription_paid_through_polar",
+    );
+    expect(
+      await code(
+        cancelSubscription(db.platform, { id, revision: 1, by: admin, reason: "Testing the guard", now: NOW }),
+      ),
+    ).toBe("subscription_paid_through_polar");
+
+    const suspended = await suspendSubscription(db.platform, {
+      id,
+      revision: 1,
+      by: admin,
+      reason: "Abuse review",
+      now: NOW,
+    });
+    expect(suspended.after.status).toBe("suspended");
+    const resumed = await resumeSubscription(db.platform, { id, revision: 2, now: NOW });
+    expect(resumed.after.status).toBe("active");
   });
 });

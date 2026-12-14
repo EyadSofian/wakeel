@@ -417,6 +417,8 @@ export interface PlatformOverview {
   verifiedUsers: number;
   workspaces: number;
   activeTrials: number;
+  /** ADR-106: live subscriptions paid through Polar. */
+  paidSubscriptions: number;
   admins: number;
 }
 
@@ -427,6 +429,7 @@ export async function platformOverview(db: NodePgDatabase): Promise<PlatformOver
     verified_users: number;
     workspaces: number;
     active_trials: number;
+    paid_subscriptions: number;
     admins: number;
   }>(sql`
     select
@@ -434,6 +437,7 @@ export async function platformOverview(db: NodePgDatabase): Promise<PlatformOver
       (select count(*)::int from users where email_verified) as verified_users,
       (select count(*)::int from workspaces) as workspaces,
       (select count(*)::int from lookup.active_trials() where ends_at > now()) as active_trials,
+      (select count(*)::int from subscriptions where provider = 'polar' and status <> 'cancelled') as paid_subscriptions,
       (select count(*)::int from platform_admins where revoked_at is null) as admins
   `);
   const row = (result.rows as Record<string, number | undefined>[])[0];
@@ -442,6 +446,7 @@ export async function platformOverview(db: NodePgDatabase): Promise<PlatformOver
     verifiedUsers: row?.["verified_users"] ?? 0,
     workspaces: row?.["workspaces"] ?? 0,
     activeTrials: row?.["active_trials"] ?? 0,
+    paidSubscriptions: row?.["paid_subscriptions"] ?? 0,
     admins: row?.["admins"] ?? 0,
   };
 }

@@ -54,18 +54,24 @@ export function useBillingPortal(ws: string) {
 
 // Payments ----------------------------------------------------------------------------------------
 
-/** The workspace's Polar orders, newest first as Polar lists them. Owners and admins only. */
-export function useBillingOrders(ws: string, enabled: boolean) {
+/**
+ * The workspace's Polar orders, newest first as Polar lists them. Owners and admins only.
+ * `refetchInterval` is the screen's: it polls only while a payment just made is not listed yet.
+ */
+export function useBillingOrders(ws: string, enabled: boolean, refetchInterval: number | false = false) {
   return useQuery({
     queryKey: billingKeys.orders(ws),
     queryFn: async () => BillingOrderList.parse(await api("GET", `/v1/workspaces/${ws}/billing/orders`)).orders,
     enabled,
+    refetchInterval,
   });
 }
 
 /**
- * Opens one order's invoice in a new tab. The address is Polar's and short-lived, so it is fetched
- * on the click and never kept; `noopener` keeps Polar's page from reaching back into the Studio.
+ * Opens Polar's own tax invoice for one order in a new tab (Polar is the merchant of record).
+ * Wakeelk's own PDF is a plain same-origin link instead (`invoicePdfUrl`). The address is Polar's
+ * and short-lived, so it is fetched on the click and never kept; `noopener` keeps Polar's page from
+ * reaching back into the Studio.
  */
 export function useOrderInvoice(ws: string) {
   return useMutation({
