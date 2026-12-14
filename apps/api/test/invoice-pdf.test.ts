@@ -42,8 +42,7 @@ describe("renderInvoicePdf", () => {
     expect(pdf.length).toBeGreaterThan(5_000);
   });
 
-  test("the seller block names no person, only Wakeelk's country and contacts", () => {
-    expect(sellerLines()).toEqual(["Egypt", "contact@wakeelk.org", "wakeelk.org"]);
-    expect(sellerLines().join(" ")).not.toMatch(/operated by|farag/i);
+  test("the seller is Wakeelk alone: no person, address, country or contact under it", () => {
+    expect(sellerLines()).toEqual([]);
   });
 });

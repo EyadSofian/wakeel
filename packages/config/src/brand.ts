@@ -23,11 +23,6 @@ export const BRAND = {
    */
   contactEmail: "contact@wakeelk.org",
   category: "AI Agent Platform",
-  /**
-   * Where Wakeelk trades from, printed under its name on invoices next to Polar, the merchant of
-   * record (ADR-106). No person's name goes on an invoice: Eyad, 2026-12-14.
-   */
-  country: "Egypt",
   /** The approved artwork is PNG; mark and favicon are cropped display variants. */
   logo: {
     primary: "/brand/wakeelk-logo.png",
