@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "devDependencies": {
+    "@langchain/core": "1.5.4",
+    "@wakeel/agents": "workspace:*",
     "@wakeel/auth": "workspace:*",
     "@wakeel/bridge": "workspace:*",
     "@wakeel/config": "workspace:*",
