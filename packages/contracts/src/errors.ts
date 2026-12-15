@@ -409,6 +409,12 @@ export const ERRORS = {
     title: 'The secret "{key}" is not set',
     fix: "Add it in Variables → Secrets for this agent, then try again.",
   },
+  // ADR-107 §2: a tool forwards the end user's credential, and the host app sent none (or it expired).
+  agent_credential_missing: {
+    status: 409,
+    title: "This person is not signed in to the app this tool calls",
+    fix: "Ask the person to sign in again in the app, then retry.",
+  },
   agent_code_failed: {
     status: 422,
     title: "The code tool failed: {message}",

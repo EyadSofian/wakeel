@@ -539,7 +539,9 @@ components:
           description: BCP 47 tag such as `ar-EG`.
         attributes:
           type: object
-          description: Free-form data readable by the bot as `user.attributes.*`. At most 16 KB.
+          description: >-
+            Free-form data readable by the bot as `user.attributes.*`. An agent's model reads it as
+            context about the user (ADR-107). At most 16 KB.
           additionalProperties: true
         groups:
           type: array
@@ -549,6 +551,33 @@ components:
             The groups this user belongs to in your system (ADR-087). Knowledge documents with access
             groups are searched only for users holding one of them. Replaces the stored list; `[]`
             clears it. Not readable by the bot.
+        credential:
+          oneOf:
+            - $ref: "#/components/schemas/EndUserCredential"
+            - type: "null"
+          description: >-
+            ADR-107: an opaque token that proves who this user is to your own API, for example a
+            short-lived signed identity. Stored encrypted and never returned. The agent's model never
+            sees it; HTTP tools send it only in a header whose value is `{ "endUser": "credential" }`.
+            Send it again to refresh it (with every message is fine); `null` deletes it. Everything
+            else in `UserData` and in `metadata` may be read by the model, so never put a secret there.
+
+    EndUserCredential:
+      type: object
+      required: [value]
+      properties:
+        value:
+          type: string
+          minLength: 1
+          maxLength: 4096
+          pattern: "^[\\x21-\\x7e]+$"
+          description: The token as it is, visible ASCII without spaces.
+        expiresAt:
+          type: string
+          format: date-time
+          description: >-
+            When the token stops being used. Default 12 hours from now; it must be in the future and
+            at most 24 hours ahead, otherwise the request fails with `validation_failed`.
 
     User:
       type: object
@@ -580,7 +609,9 @@ components:
           description: Your id for this message. Used for de-duplication when no `Idempotency-Key` is sent.
         metadata:
           type: object
-          description: Opaque data available to the bot as `event.metadata`. At most 8 KB.
+          description: >-
+            Opaque data available to the bot as `event.metadata`. An agent's model reads the newest
+            message's metadata as context, for example the page the user is on (ADR-107). At most 8 KB.
           additionalProperties: true
 
     SendEventRequest:

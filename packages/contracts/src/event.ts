@@ -8,6 +8,17 @@ export const API_VERSION = "2026-11-01" as const;
 /* Inbound: bridge → platform                                          */
 /* ------------------------------------------------------------------ */
 
+/** ADR-107 §2: visible ASCII only, so the value can travel in an HTTP header as it is. */
+export const EndUserCredential = z.object({
+  value: z
+    .string()
+    .min(1)
+    .max(4096)
+    .regex(/^[\x21-\x7e]+$/, "Use the token as it is: visible ASCII characters, no spaces"),
+  expiresAt: IsoDateTime.optional(),
+});
+export type EndUserCredential = z.infer<typeof EndUserCredential>;
+
 /** Data about the end user, merged into the stored user on every call (like Botpress `updateUser`). */
 export const UserData = z.object({
   name: z.string().max(200).optional(),
@@ -22,6 +33,13 @@ export const UserData = z.object({
    * present; `[]` clears it. Not readable by the bot.
    */
   groups: z.array(z.string().trim().min(1).max(100)).max(50).optional(),
+  /**
+   * ADR-107 §2: an opaque token that proves who the user is to the tenant's own API (for example a
+   * short-lived signed identity). Stored sealed, never returned, never shown to the model; HTTP tools
+   * forward it only in a header that asks for it. Lasts until `expiresAt` (default 12 hours, at most
+   * 24). `null` deletes it.
+   */
+  credential: EndUserCredential.nullable().optional(),
 });
 export type UserData = z.infer<typeof UserData>;
 
