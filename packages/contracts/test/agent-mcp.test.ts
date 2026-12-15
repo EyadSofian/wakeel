@@ -129,7 +129,18 @@ describe("an HTTP tool's own time limit (ADR-109 §1, approved for HTTP tools)",
   });
 
   test("keeps 10 s by default and may wait up to 180 s when the turn allows it", () => {
-    const parsed = AgentSpec.parse({ ...http(10_000), tools: [{ ...http(10_000).tools[0], timeoutMs: undefined }] });
+    const parsed = AgentSpec.parse({
+      ...http(10_000),
+      tools: [
+        {
+          kind: "http",
+          name: "creatives_report",
+          description: "Builds the creatives report for a period; slow.",
+          method: "GET",
+          url: "https://insights.example.com/api/ads-creatives",
+        },
+      ],
+    });
     expect(parsed.tools[0]?.kind === "http" && parsed.tools[0].timeoutMs).toBe(10_000);
     expect(AgentSpec.safeParse(http(180_000)).success).toBe(true);
   });
