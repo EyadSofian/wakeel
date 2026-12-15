@@ -64,9 +64,17 @@ describe("callers", () => {
   });
 
   test("a caller cannot raise the limits", async () => {
-    const reply = await callEgress(h, { url: "http://public.test/ok", timeoutMs: EGRESS_LIMITS.timeoutMs + 1 });
+    // ADR-109: an agent's slow tool may ask for up to maxTimeoutMs; nothing may ask for more.
+    const reply = await callEgress(h, { url: "http://public.test/ok", timeoutMs: EGRESS_LIMITS.maxTimeoutMs + 1 });
     expect(reply.status).toBe(400);
     expect(reply.json.errors[0].path).toBe("timeoutMs");
+  });
+
+  test("a request may wait up to the ceiling, and the default stays the guest limit", async () => {
+    expect(EGRESS_LIMITS.maxTimeoutMs).toBe(180_000);
+    expect(EGRESS_LIMITS.timeoutMs).toBe(10_000);
+    const reply = await callEgress(h, { url: "http://public.test/ok", timeoutMs: EGRESS_LIMITS.maxTimeoutMs });
+    expect(reply.status).toBe(200);
   });
 });
 

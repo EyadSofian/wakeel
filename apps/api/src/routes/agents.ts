@@ -1,4 +1,4 @@
-import { draftAgent } from "@wakeel/agents";
+import { draftAgent, maskList, maskValues, mcpClient, pinTool } from "@wakeel/agents";
 import { SSE_HEADERS } from "@wakeel/bridge";
 import {
   ACTIVITY_DAYS,
@@ -13,6 +13,8 @@ import {
   FIELD_ERRORS,
   fill,
   type Json,
+  McpToolsRequest,
+  McpToolsResponse,
   TurnId,
   tierAllows,
   UserData,
@@ -34,6 +36,7 @@ import {
   listDocuments,
   listKnowledgeBases,
   listTurnEvents,
+  loadConfigEnv,
   publishAgent,
   purgeAt,
   saveAgentDraft,
@@ -45,6 +48,7 @@ import { turnKnowledge } from "@wakeel/retrieval/service";
 import { audit } from "@wakeel/telemetry";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
+import type { McpEgress } from "../mcp-egress";
 import { etag, expectedRevision } from "../revision";
 import { auditActor, requireMember, type StudioDeps } from "../studio";
 import type { BridgeContext } from "./bridge/auth";
@@ -59,13 +63,16 @@ import { type BridgeDeps, inbound } from "./bridge/index";
  * - publish the draft as a version;
  * - the test chat: approvals for paused actions and the live run events (SSE), next to the
  *   emulator's message route, on the builder's own draft connection;
- * - Runs: recent turns and each turn's events.
+ * - Runs: recent turns and each turn's events;
+ * - "Load tools" for an MCP server, through egress (ADR-109 §4).
  */
 
 export interface AgentRoutesDeps {
   studio: StudioDeps;
   bridge: BridgeDeps;
   llm: Pick<LlmClient, "chatModel" | "embed" | "rerank">;
+  /** MCP servers through egress (ADR-109 §4); absent, "Load tools" says egress is not set up. */
+  mcpEgress?: McpEgress;
 }
 
 /**
@@ -256,6 +263,49 @@ export async function agentRoutes(app: FastifyInstance, deps: AgentRoutesDeps): 
     return reply
       .header("etag", etag(draft.rev))
       .send({ botId, rev: draft.rev, spec: draft.spec, updatedAt: draft.updatedAt.toISOString() });
+  });
+
+  // ADR-109 §4: the server's tools, ready to pin. Secrets come from the draft values, the server is
+  // reached only through egress, and nothing is stored: the spec changes when the builder saves.
+  app.post(`${ws}/bots/:botId/agent/mcp/tools`, async (request, reply) => {
+    const member = await requireMember(studio, request, reply, "bot.update");
+    const { botId } = BotParams.parse(request.params);
+    const body = McpToolsRequest.parse(request.body);
+    const config = await studio.db.withWorkspace(member.workspaceId, async (tx) => {
+      await getAgentDraft(tx, botId);
+      return loadConfigEnv(tx, studio.keyring, member.workspaceId, botId, "draft");
+    });
+    const headers: Record<string, string> = {};
+    const used: string[] = [];
+    const wanted = { ...body.headers, ...(body.auth ? { Authorization: body.auth } : {}) };
+    for (const [name, value] of Object.entries(wanted)) {
+      if (typeof value === "string") headers[name] = value;
+      else {
+        const plain = config.values[value.secret];
+        if (plain === undefined) throw new AppError("agent_secret_missing", { key: value.secret });
+        headers[name] = plain;
+        used.push(plain);
+      }
+    }
+    if (body.auth) headers["Authorization"] = `Bearer ${headers["Authorization"]}`;
+    const mask = maskList([...used, ...config.secrets]);
+    if (!deps.mcpEgress)
+      throw new AppError("agent_mcp_failed", { host: new URL(body.url).host, message: "egress is not set up" });
+    const client = mcpClient({ send: deps.mcpEgress(member.workspaceId) });
+    try {
+      const listed = await client.listTools(
+        { url: body.url, headers, timeoutMs: body.timeoutMs, key: "studio" },
+        AbortSignal.timeout(body.timeoutMs * 4),
+      );
+      return reply.send(
+        McpToolsResponse.parse(maskValues({ server: listed.server, tools: listed.tools.map(pinTool) }, mask)),
+      );
+    } catch (err) {
+      // A server may repeat the credential it was sent in its error, and the error reaches the Studio.
+      if (err instanceof AppError && err.code === "agent_mcp_failed")
+        throw new AppError("agent_mcp_failed", maskValues(err.params, mask));
+      throw err;
+    }
   });
 
   app.post(`${ws}/bots/:botId/agent/architect`, async (request, reply) => {

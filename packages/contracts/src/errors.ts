@@ -420,10 +420,11 @@ export const ERRORS = {
     title: "The code tool failed: {message}",
     fix: "Open the tool in the agent and fix its code, then test it again.",
   },
-  agent_mcp_unavailable: {
-    status: 501,
-    title: "MCP servers are not available yet",
-    fix: "Use an HTTP tool for this service for now.",
+  // ADR-109: a remote MCP server, reached through egress, failed or answered outside the protocol.
+  agent_mcp_failed: {
+    status: 502,
+    title: "The MCP server at {host} failed: {message}",
+    fix: "Check the server's address and headers in the agent's MCP tool, then load its tools again.",
   },
   agent_not_found: {
     status: 404,

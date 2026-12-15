@@ -110,7 +110,7 @@ export function harness(opts: { hits?: KnowledgeHit[]; httpStatus?: number } = {
           return { status: opts.httpStatus ?? 201, body: { id: "lead_1" } };
         },
       },
-      mcp: { list: async () => [], call: async () => null },
+      mcp: { list: async () => [], call: async () => ({ content: [] }) },
       code: { run: async () => null },
       handoff: async ({ reason, summary }) => {
         h.handoffs.push({ reason, summary });

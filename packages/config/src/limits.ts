@@ -61,6 +61,11 @@ export const WORKER_LIMITS = {
  */
 export const EGRESS_LIMITS = {
   timeoutMs: LIMITS.fetchTimeoutMs,
+  /**
+   * The most a caller may ask for (ADR-109): an agent's slow tool that its builder allowed to wait.
+   * The sandbox's guest `fetch` keeps `timeoutMs` and clamps to it itself.
+   */
+  maxTimeoutMs: LIMITS.toolTimeoutMs,
   responseBytes: LIMITS.fetchResponseBytes,
   redirects: LIMITS.fetchRedirects,
   /** Decoded request body a caller may send out. */

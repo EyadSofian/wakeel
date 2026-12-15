@@ -70,7 +70,7 @@ export async function startStack(
     bridge?: boolean;
     knowledge?: KnowledgeDeps;
     /** Studio v2 agents: the model layer the Architect drafts with (a fake in tests). */
-    agents?: { llm: AgentRoutesDeps["llm"] };
+    agents?: { llm: AgentRoutesDeps["llm"]; mcpEgress?: AgentRoutesDeps["mcpEgress"] };
     /** Overrides the in-process transport. Only the sandbox end-to-end suite passes one. */
     email?: EmailService;
     /**

@@ -337,9 +337,9 @@ export const ERRORS_AR: Record<ErrorCode, { title: string; fix: string }> = {
     title: "فشلت أداة الشيفرة: {message}",
     fix: "افتح الأداة في الوكيل وأصلح شيفرتها، ثم اختبرها مرة أخرى.",
   },
-  agent_mcp_unavailable: {
-    title: "خوادم MCP غير متاحة بعد",
-    fix: "استخدم حاليًا أداة HTTP لهذه الخدمة.",
+  agent_mcp_failed: {
+    title: "فشل خادم MCP على {host}: {message}",
+    fix: "راجع عنوان الخادم وترويساته في أداة MCP الخاصة بالوكيل، ثم حمّل أدواته من جديد.",
   },
   agent_not_found: {
     title: "هذا البوت ليس وكيلًا",

@@ -173,6 +173,8 @@ export const LIMITS = {
   inboundTextBytes: 16 * 1024,
   userAttributesBytes: 16 * 1024,
   fetchTimeoutMs: 10_000,
+  /** The longest one agent tool call may wait, when the builder sets it per tool (ADR-109 §1). */
+  toolTimeoutMs: 180_000,
   fetchResponseBytes: 5 * 1024 * 1024,
   fetchRedirects: 5,
 } as const;
