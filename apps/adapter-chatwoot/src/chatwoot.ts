@@ -13,9 +13,14 @@ export interface ChatwootClient {
   assign(conversationId: number, to: { teamId?: number; assigneeId?: number }): Promise<void>;
   addLabels(conversationId: number, labels: string[]): Promise<void>;
   typing(conversationId: number, state: "on" | "off"): Promise<void>;
+  /** The conversation's status and labels (ADR-110 §2 reads them before the inactivity note). */
+  conversation(conversationId: number): Promise<{ status?: string; labels: string[] }>;
 }
 
-export function chatwootClient(pair: Pair, http: HttpCall): ChatwootClient {
+export function chatwootClient(
+  pair: Pick<Pair, "chatwootBaseUrl" | "chatwootAccountId" | "chatwootToken">,
+  http: HttpCall,
+): ChatwootClient {
   const base = `${pair.chatwootBaseUrl}/api/v1/accounts/${pair.chatwootAccountId}/conversations`;
   const headers = { api_access_token: pair.chatwootToken };
   const post = async (path: string, body: unknown) => {
@@ -34,6 +39,25 @@ export function chatwootClient(pair: Pair, http: HttpCall): ChatwootClient {
     assign: (id, to) =>
       post(`/${id}/assignments`, to.assigneeId ? { assignee_id: to.assigneeId } : { team_id: to.teamId }),
     addLabels: (id, labels) => post(`/${id}/labels`, { labels }),
+    async conversation(id) {
+      let response: { status: number; body: unknown } = { status: 0, body: undefined };
+      try {
+        response = await http({ method: "GET", url: `${base}/${id}`, headers, timeoutMs: 15_000 });
+      } catch {
+        // Unreachable: reported below as status 0.
+      }
+      if (response.status < 200 || response.status >= 300) throw new UpstreamError("chatwoot", response.status, "/:id");
+      // Some Chatwoot versions wrap the conversation in `payload`.
+      const raw = (response.body ?? {}) as { payload?: unknown };
+      const c = (raw.payload && typeof raw.payload === "object" ? raw.payload : raw) as {
+        status?: unknown;
+        labels?: unknown;
+      };
+      return {
+        ...(typeof c.status === "string" ? { status: c.status } : {}),
+        labels: Array.isArray(c.labels) ? c.labels.filter((l): l is string => typeof l === "string") : [],
+      };
+    },
     async typing(id, state) {
       // Best effort (spec §4): a typing indicator is never worth a retry or an error.
       await post(`/${id}/toggle_typing_status`, { typing_status: state }).catch(() => undefined);
