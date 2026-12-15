@@ -1,6 +1,6 @@
 import { AppError, newRequestId, REQUEST_ID_PATTERN } from "@wakeel/contracts";
 import { type Logger, METRICS_CONTENT_TYPE, renderMetrics } from "@wakeel/telemetry";
-import Fastify from "fastify";
+import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
 import { PROBLEM_CONTENT_TYPE, toAppError, toProblem } from "./problem";
 import { adminRoutes } from "./routes/admin";
 import { adminUserRoutes } from "./routes/admin-users";
@@ -80,6 +80,8 @@ export interface AppOptions {
 }
 
 const REQUEST_ID_HEADER = "x-request-id";
+/** Longest path segment the router accepts: one more than the Bridge's 255-character ids, so 256 still reaches the route and gets its own answer. */
+const MAX_PATH_PARAM = 256;
 
 /**
  * The api service (architecture §1.1): one Fastify instance; `role` selects which route groups mount
@@ -99,6 +101,17 @@ export function buildApp(options: AppOptions) {
     },
     return503OnClosing: true,
     trustProxy: options.trustProxy ?? false,
+    // The Bridge contract allows caller ids of up to 255 characters in a path; the router's default
+    // of 100 refused ids it publishes as valid.
+    routerOptions: { maxParamLength: MAX_PATH_PARAM },
+    // The router's own refusals (a segment longer than any id, broken percent-encoding) answer with
+    // a problem document like every other failure, and without echoing the path back.
+    frameworkErrors: (error, request: FastifyRequest, reply: FastifyReply) => {
+      const code = error.code === "FST_ERR_MAX_PARAM_LENGTH" ? "not_found" : "validation_failed";
+      const problem = toProblem(new AppError(code), request.id);
+      request.log.info({ code: problem.code, status: problem.status, cause: error.code }, "request rejected");
+      return reply.code(problem.status).header("X-Request-Id", request.id).type(PROBLEM_CONTENT_TYPE).send(problem);
+    },
   });
 
   app.addHook("onRequest", async (request, reply) => {

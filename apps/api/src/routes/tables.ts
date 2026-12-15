@@ -11,6 +11,7 @@ import { createTable, deleteTable, getTable, listTables, type TableScope, type T
 import { indexTokens } from "@wakeel/retrieval";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
+import { pathParams } from "../params";
 import { requireMember, type StudioDeps } from "../studio";
 
 const scope = z.object({ botId: BotId, tableId: TableId });
@@ -42,20 +43,19 @@ export async function tableRoutes(app: FastifyInstance, deps: StudioDeps) {
       reply,
       request.method === "GET" ? "bot.read" : "bot.update",
     );
-    const parsed = scope.safeParse(request.params);
-    if (!parsed.success) throw new AppError("not_found");
-    return deps.db.withWorkspace(workspaceId, (tx) => action(tx, parsed.data));
+    const p = pathParams(scope, request);
+    return deps.db.withWorkspace(workspaceId, (tx) => action(tx, p));
   }
   app.get(root, async (request, reply) => {
     const { workspaceId } = await requireMember(deps, request, reply, "bot.read");
-    const { botId } = parent.parse(request.params);
+    const { botId } = pathParams(parent, request);
     const { cursor, limit } = page.parse(request.query);
     const data = await deps.db.withWorkspace(workspaceId, (tx) => listTables(tx, botId, cursor, limit));
     return ListTableSchemasResponse.parse(data);
   });
   app.post(root, async (request, reply) => {
     const { workspaceId } = await requireMember(deps, request, reply, "bot.update");
-    const { botId } = parent.parse(request.params);
+    const { botId } = pathParams(parent, request);
     const body = NewTableRequest.parse(request.body);
     const table = TableSchemaResponse.parse(
       await deps.db.withWorkspace(workspaceId, (tx) => createTable(tx, botId, body)),

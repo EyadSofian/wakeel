@@ -49,6 +49,7 @@ import { audit } from "@wakeel/telemetry";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { McpEgress } from "../mcp-egress";
+import { pathParams } from "../params";
 import { etag, expectedRevision } from "../revision";
 import { auditActor, requireMember, type StudioDeps } from "../studio";
 import type { BridgeContext } from "./bridge/auth";
@@ -232,7 +233,7 @@ export async function agentRoutes(app: FastifyInstance, deps: AgentRoutesDeps): 
 
   app.get(`${ws}/bots/:botId/agent`, async (request, reply) => {
     const member = await requireMember(studio, request, reply, "bot.read");
-    const { botId } = BotParams.parse(request.params);
+    const { botId } = pathParams(BotParams, request);
     const view = await studio.db.withWorkspace(member.workspaceId, async (tx) => {
       const bot = await getBot(tx, botId);
       const draft = await getAgentDraft(tx, botId).catch((error: unknown) => {
@@ -253,7 +254,7 @@ export async function agentRoutes(app: FastifyInstance, deps: AgentRoutesDeps): 
 
   app.put(`${ws}/bots/:botId/agent`, async (request, reply) => {
     const member = await requireMember(studio, request, reply, "bot.update");
-    const { botId } = BotParams.parse(request.params);
+    const { botId } = pathParams(BotParams, request);
     const expectedRev = expectedRevision(request);
     const { spec } = SaveAgentBody.parse(request.body);
     const draft = await studio.db.withWorkspace(member.workspaceId, async (tx) => {
@@ -269,7 +270,7 @@ export async function agentRoutes(app: FastifyInstance, deps: AgentRoutesDeps): 
   // reached only through egress, and nothing is stored: the spec changes when the builder saves.
   app.post(`${ws}/bots/:botId/agent/mcp/tools`, async (request, reply) => {
     const member = await requireMember(studio, request, reply, "bot.update");
-    const { botId } = BotParams.parse(request.params);
+    const { botId } = pathParams(BotParams, request);
     const body = McpToolsRequest.parse(request.body);
     const config = await studio.db.withWorkspace(member.workspaceId, async (tx) => {
       await getAgentDraft(tx, botId);
@@ -310,7 +311,7 @@ export async function agentRoutes(app: FastifyInstance, deps: AgentRoutesDeps): 
 
   app.post(`${ws}/bots/:botId/agent/architect`, async (request, reply) => {
     const member = await requireMember(studio, request, reply, "bot.update");
-    const { botId } = BotParams.parse(request.params);
+    const { botId } = pathParams(BotParams, request);
     const expectedRev = expectedRevision(request);
     const body = ArchitectBody.parse(request.body);
     const context = await studio.db.withWorkspace(member.workspaceId, async (tx) => {
@@ -365,7 +366,7 @@ export async function agentRoutes(app: FastifyInstance, deps: AgentRoutesDeps): 
 
   app.post(`${ws}/bots/:botId/agent/publish`, async (request, reply) => {
     const member = await requireMember(studio, request, reply, "bot.publish");
-    const { botId } = BotParams.parse(request.params);
+    const { botId } = pathParams(BotParams, request);
     const body = PublishBody.parse(request.body);
     const version = await studio.db.withWorkspace(member.workspaceId, async (tx) => {
       const published = await publishAgent(tx, {
@@ -389,7 +390,7 @@ export async function agentRoutes(app: FastifyInstance, deps: AgentRoutesDeps): 
   /** The builder's draft connection for this bot, as a Bridge context (the emulator's, ADR-025). */
   async function testContext(request: FastifyRequest, reply: FastifyReply): Promise<BridgeContext & { botId: string }> {
     const member = await requireMember(studio, request, reply, "bot.update");
-    const { botId } = TestParams.parse(request.params);
+    const { botId } = pathParams(TestParams, request);
     const connection = await studio.db.withWorkspace(member.workspaceId, async (tx) => {
       await getAgentDraft(tx, botId);
       return ensureEmulatorConnection(tx, { botId, sessionId: member.session.sessionId });
@@ -416,7 +417,7 @@ export async function agentRoutes(app: FastifyInstance, deps: AgentRoutesDeps): 
    */
   app.get(`${ws}/bots/:botId/agent/test/:externalConversationId/events`, async (request, reply) => {
     const ctx = await testContext(request, reply);
-    const { externalConversationId } = TestParams.parse(request.params);
+    const { externalConversationId } = pathParams(TestParams, request);
     // The Studio opens this stream as it sends the first message, which is what creates the
     // conversation: wait for it briefly instead of refusing.
     let conversation: Awaited<ReturnType<typeof findConversation>>;
@@ -453,7 +454,7 @@ export async function agentRoutes(app: FastifyInstance, deps: AgentRoutesDeps): 
 
   app.get(`${ws}/bots/:botId/agent/runs`, async (request, reply) => {
     const member = await requireMember(studio, request, reply, "conversation.read");
-    const { botId } = BotParams.parse(request.params);
+    const { botId } = pathParams(BotParams, request);
     const query = RunsQuery.parse(request.query);
     const runs = await studio.db.withWorkspace(member.workspaceId, (tx) =>
       listAgentRuns(tx, {
@@ -469,7 +470,7 @@ export async function agentRoutes(app: FastifyInstance, deps: AgentRoutesDeps): 
 
   app.get(`${ws}/bots/:botId/agent/runs/:turnId`, async (request, reply) => {
     const member = await requireMember(studio, request, reply, "conversation.read");
-    const { botId, turnId } = RunParams.parse(request.params);
+    const { botId, turnId } = pathParams(RunParams, request);
     return studio.db.withWorkspace(member.workspaceId, async (tx) => {
       const events = await listTurnEvents(tx, turnId);
       const first = await tx.execute(

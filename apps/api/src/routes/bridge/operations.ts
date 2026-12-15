@@ -14,10 +14,11 @@ import {
 } from "@wakeel/db";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
+import { bridgePathParam, pathParams } from "../../params";
 import type { BridgeContext } from "./auth";
 import { type BridgeDeps, ExternalId } from "./index";
 import { conversationView } from "./views";
-import { deliveriesPage, replay, sendTestEvent } from "./webhook-tools";
+import { deliveriesPage, ReplayParams, replay, sendTestEvent } from "./webhook-tools";
 
 /**
  * The rest of the Bridge API: listConversationEvents, endConversation, submitToolResult,
@@ -35,8 +36,7 @@ const ToolResultBody = z.object({
 });
 const ReleaseBody = z.object({ note: z.string().max(2_000).optional() }).default({});
 
-const externalIdOf = (request: FastifyRequest) =>
-  ExternalId.parse((request.params as { externalConversationId: string }).externalConversationId);
+const externalIdOf = (request: FastifyRequest) => bridgePathParam(request, "externalConversationId", ExternalId);
 
 export async function bridgeOperationRoutes(
   app: FastifyInstance,
@@ -154,7 +154,7 @@ export async function bridgeOperationRoutes(
 
   app.post(`${PREFIX}/deliveries/:eventId/replay`, async (request, reply) => {
     const ctx = await auth(request);
-    await replay(deps, ctx.workspaceId, ctx.connection.id, (request.params as { eventId: string }).eventId);
+    await replay(deps, ctx.workspaceId, ctx.connection.id, pathParams(ReplayParams, request).eventId);
     return reply.code(202).send();
   });
 

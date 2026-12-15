@@ -28,6 +28,7 @@ import {
 } from "@wakeel/db";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { pathParams } from "../params";
 import { requirePermission, type StudioDeps } from "../studio";
 
 export interface EvalRoutesDeps {
@@ -48,39 +49,39 @@ export async function evalRoutes(
   const root = "/v1/workspaces/:workspaceId/bots/:botId/evals";
   app.get(`${root}/publish-status`, async (req, reply) => {
     const { workspaceId } = await requirePermission(studio, req, reply, "bot.read");
-    const { botId } = bot.parse(req.params);
+    const { botId } = pathParams(bot, req);
     return studio.db.withWorkspace(workspaceId, async (tx) =>
       evalPublishStatus(tx, botId, await assembleDraft(tx, botId)),
     );
   });
   app.get(`${root}/suites`, async (req, reply) => {
     const { workspaceId } = await requirePermission(studio, req, reply, "eval.run");
-    const { botId } = bot.parse(req.params);
+    const { botId } = pathParams(bot, req);
     const query = z.object({ cursor: EvalSuiteId.optional(), limit }).parse(req.query);
     return studio.db.withWorkspace(workspaceId, (tx) => listEvalSuites(tx, botId, query.cursor, query.limit));
   });
   app.post(`${root}/suites`, async (req, reply) => {
     const { workspaceId } = await requirePermission(studio, req, reply, "eval.run");
-    const { botId } = bot.parse(req.params);
+    const { botId } = pathParams(bot, req);
     const { name } = NewEvalSuite.parse(req.body);
     const result = await studio.db.withWorkspace(workspaceId, (tx) => createEvalSuite(tx, botId, name));
     return reply.code(201).header("etag", `"${result.revision}"`).send(EvalSuite.parse(result));
   });
   app.get(`${root}/suites/:suiteId`, async (req, reply) => {
     const { workspaceId } = await requirePermission(studio, req, reply, "eval.run");
-    const { botId, suiteId } = suite.parse(req.params);
+    const { botId, suiteId } = pathParams(suite, req);
     return suiteDetail.parse(await studio.db.withWorkspace(workspaceId, (tx) => getEvalSuite(tx, botId, suiteId)));
   });
   app.post(`${root}/suites/:suiteId/cases`, async (req, reply) => {
     const { workspaceId } = await requirePermission(studio, req, reply, "eval.run");
-    const { botId, suiteId } = suite.parse(req.params);
+    const { botId, suiteId } = pathParams(suite, req);
     const body = EvalCase.parse(req.body);
     const result = await studio.db.withWorkspace(workspaceId, (tx) => saveEvalCase(tx, botId, suiteId, body));
     return reply.code(201).header("etag", `"${result.revision}"`).send(EvalCaseEntry.parse(result));
   });
   app.put(`${root}/suites/:suiteId/cases/:caseId`, async (req, reply) => {
     const { workspaceId } = await requirePermission(studio, req, reply, "eval.run");
-    const { botId, suiteId, caseId } = item.parse(req.params);
+    const { botId, suiteId, caseId } = pathParams(item, req);
     const tag = req.headers["if-match"];
     const match = typeof tag === "string" ? /^"(\d{1,9})"$/.exec(tag) : null;
     if (!match) throw new AppError("validation_failed", {}, { detail: "Send the edited case revision in If-Match." });
@@ -92,13 +93,13 @@ export async function evalRoutes(
   });
   app.get(`${root}/suites/:suiteId/runs`, async (req, reply) => {
     const { workspaceId } = await requirePermission(studio, req, reply, "eval.run");
-    const { botId, suiteId } = suite.parse(req.params);
+    const { botId, suiteId } = pathParams(suite, req);
     const query = z.object({ cursor: EvalRunId.optional(), limit }).parse(req.query);
     return studio.db.withWorkspace(workspaceId, (tx) => listEvalRuns(tx, botId, suiteId, query.cursor, query.limit));
   });
   app.post(`${root}/suites/:suiteId/runs`, async (req, reply) => {
     const { workspaceId } = await requirePermission(studio, req, reply, "eval.run");
-    const { botId, suiteId } = suite.parse(req.params);
+    const { botId, suiteId } = pathParams(suite, req);
     const target = EvalTarget.parse(req.body);
     const created = await studio.db.withWorkspace(workspaceId, (tx) => createEvalRun(tx, botId, suiteId, target));
     await queue
@@ -108,14 +109,14 @@ export async function evalRoutes(
   });
   app.get(`${root}/runs/:runId`, async (req, reply) => {
     const { workspaceId } = await requirePermission(studio, req, reply, "eval.run");
-    const { botId, runId } = run.parse(req.params);
+    const { botId, runId } = pathParams(run, req);
     return reply
       .header("cache-control", "no-store")
       .send(EvalRunDetail.parse(await studio.db.withWorkspace(workspaceId, (tx) => getEvalRun(tx, botId, runId))));
   });
   app.get(`${root}/runs/:runId/turns/:turnId/messages`, async (req, reply) => {
     const { workspaceId } = await requirePermission(studio, req, reply, "eval.run");
-    const { botId, runId, turnId } = runTurn.parse(req.params);
+    const { botId, runId, turnId } = pathParams(runTurn, req);
     const data = await studio.db.withWorkspace(workspaceId, async (tx) => {
       const result = await getEvalRun(tx, botId, runId);
       const turn = result.results.flatMap((item) => item.result.turns).find((item) => item.turnId === turnId);

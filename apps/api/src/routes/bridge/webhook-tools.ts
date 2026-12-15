@@ -31,7 +31,8 @@ const DeliveriesQuery = z.object({
   limit: z.coerce.number().int().min(1).max(API_LIMITS.pageSizeMax).default(API_LIMITS.pageSizeDefault),
   cursor: z.string().optional(),
 });
-const EventIdParam = z.string().regex(/^evt_[0-9a-z]{26}$/);
+/** `:eventId` of a replay: an outbox row's ULID under the `evt_` prefix (envelope.ts). */
+export const ReplayParams = z.object({ eventId: z.string().regex(/^evt_[0-9a-z]{26}$/) });
 
 /** The test event's stand-in conversation and user (ADR-029 §4): it belongs to no real conversation. */
 export const TEST_CONVERSATION = { id: `conv_${"0".repeat(26)}`, externalId: "wakeel_test" } as const;
@@ -61,12 +62,9 @@ export async function replay(
   deps: { db: Database; now: () => Date; enqueueWebhook(conversationId: string): Promise<void> },
   workspaceId: string,
   connectionId: string,
-  rawEventId: string,
+  eventId: string,
 ): Promise<void> {
-  const parsed = EventIdParam.safeParse(rawEventId);
-  if (!parsed.success) throw new AppError("not_found");
-  // An event id is its outbox row's ULID under the `evt_` prefix (envelope.ts).
-  const outboxEventId = `out_${parsed.data.slice("evt_".length)}`;
+  const outboxEventId = `out_${eventId.slice("evt_".length)}`;
   const replayed = await deps.db.withWorkspace(workspaceId, (tx) =>
     replayDelivery(tx, { connectionId, outboxEventId, at: deps.now() }),
   );
