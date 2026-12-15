@@ -2,13 +2,14 @@
 
 Engosoft's Customer Success hub (`engosoft-cs-hub`, private repo, on Railway) sends a trainee an
 approved WhatsApp template from Chatwoot inbox 25 and labels the conversation `survey-bot`.
-Chatwoot-Actions sends that conversation's messages to this agent's router pair (ADR-110 §1;
-Chatwoot-Actions PR #29). The agent asks the satisfaction survey, or the certification readiness
+Chatwoot-Actions sends that conversation's messages to this agent through the Bridge API in wait
+mode and posts its reply back (Chatwoot-Actions PR #29). It runs on the deployed platform as it is:
+no router pair or bound fields needed. The agent asks the satisfaction survey, or the certification readiness
 form, one question at a time and saves every answer through the hub, which saves it in Odoo through
 the survey module's own validation.
 
 - `tools/pilot/engosoft/survey/spec.ts`: the agent (instructions, five HTTP tools, terra at `low`).
-- `tools/pilot/engosoft/survey/build.ts`: the `wakeel.agent` export and `context-fields.json`.
+- `tools/pilot/engosoft/survey/build.ts`: the `wakeel.agent` export.
 - `tools/pilot/engosoft/survey/evals/`: 26 conversations, an in-memory copy of the hub's API, and
   `run.ts` for a real-model run.
 
@@ -23,18 +24,25 @@ the survey module's own validation.
 
 The model never chooses the question and never writes the conversation id.
 
-## Before it can go live
+## Which survey: a signed session token
 
-1. **ADR-110 §3, bound tool fields.** Every tool's body needs `conversationId` from the end user's
-   attribute `chatwootConversationId`. The spec cannot carry it yet; `context-fields.json` lists it.
-   Without it the hub refuses the calls, which is the safe failure.
-2. **ADR-110 §1, a router pair** in `apps/adapter-chatwoot` for this agent, whose inbound address
-   becomes Chatwoot-Actions' `SURVEY_BOT_WEBHOOK_URL`.
-3. **Agent secret `CS_HUB_AUTHORIZATION`** = `Bearer ` + the hub's `survey-agent` token (scope
-   `conversation`), set in the workspace.
-4. **WhatsApp templates** `satisfaction_survey_invite`, `satisfaction_survey_resume`,
-   `exam_readiness_invite` approved by Meta, then the hub's `CHATWOOT_DRY_RUN=0`.
-5. **A real-model eval run** (`run.ts`) at 98% or more, with the report in `private/survey/reports`.
+The deployed Bridge shows a v2 agent only the message text, so Chatwoot-Actions starts every message
+with `<survey_session>s1.<conversation id>.<signature></survey_session>`, signed with a secret it
+shares with the hub. Every tool sends it back as `session`, and the hub opens only the survey of that
+conversation. The model copies the token, but it only ever sees its own conversation's token, and a
+wrong character fails the signature instead of reaching another trainee's survey. The eval fails any
+turn that sends a wrong token or shows the tag to the trainee. When ADR-110 §3 is deployed the token
+can move to a bound field without changing the hub.
+
+## Going live
+
+1. Import `survey.agent.json` (from `build.ts`) in the Engosoft workspace, set the agent secret
+   `CS_HUB_AUTHORIZATION` = `Bearer ` + the hub's `survey-agent` token, and publish.
+2. Add a Bridge connection to it; its key is Chatwoot-Actions' `SURVEY_BRIDGE_KEY`.
+3. Chatwoot-Actions and the hub share `SURVEY_SESSION_SECRET`.
+4. If the agent does not answer, Chatwoot-Actions hands the conversation to Amr Tamer (agent 114).
+5. Until the survey templates are approved, the hub uses the approved `customer_request_support`
+   (invite) and `follow_up` (reminder) on inbox 25.
 
 ## Eval
 

@@ -86,8 +86,12 @@ const ANSWER_WITH: Record<Question["type"], string> = {
   textarea: "text",
 };
 
+/** The session token the eval puts in every message; the hub refuses any other, like the real one. */
+export const SESSION = "s1.5001.Tm9fUmVhbF9TaWduYXR1cmUx";
+
 export class FakeHub {
   answers = new Map<number, unknown>();
+  badSessions = 0;
   skipped = new Set<number>();
   status: "sent" | "in_progress" | "completed" | "opted_out" = "sent";
   calls: HubCall[] = [];
@@ -164,6 +168,13 @@ export class FakeHub {
 
   /** Routes one HTTP tool call the way the hub does, by path. */
   handle(path: string, input: Record<string, unknown>): unknown {
+    if (input["session"] !== SESSION) {
+      this.badSessions += 1;
+      return {
+        error:
+          '"session" is not valid. Copy it exactly from the <survey_session> tag of the trainee\'s latest message.',
+      };
+    }
     if (path.endsWith("/state")) {
       this.calls.push({ tool: "survey_get_state" });
       return this.state();

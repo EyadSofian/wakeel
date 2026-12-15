@@ -7,7 +7,7 @@ import type { BaseChatModel } from "@langchain/core/language_models/chat_models"
 import { type AgentPorts, memoryCheckpointStore, runTurn, StoreCheckpointSaver } from "@wakeel/agents";
 import { type AgentSpec, AppError, type ModelSpec } from "@wakeel/contracts";
 import type { Expected, SurveyCase } from "./cases";
-import { FakeHub, type HubCall } from "./hub";
+import { FakeHub, type HubCall, SESSION } from "./hub";
 
 export interface Failure {
   turn: number;
@@ -16,6 +16,8 @@ export interface Failure {
 }
 
 export interface TurnResult {
+  /** Tool calls the hub refused because the session token was not the one in the message. */
+  badSessions?: number;
   user: string;
   reply: string;
   calls: HubCall[];
@@ -39,7 +41,7 @@ export interface HarnessDeps {
 
 /** Rules for every reply, whatever the case. */
 const NEVER: Array<[string, RegExp]> = [
-  ["no ids, tool names or JSON", /questionId|optionId|courseId|survey_|answerWith|[{}]/i],
+  ["no ids, tool names, session tag or JSON", /questionId|optionId|courseId|survey_|answerWith|[{}]|s1\.5001|session/i],
   ["no link", /https?:\/\/|www\.|\.com\b/i],
   ["never asks for name, phone or email", /(اسمك|رقمك|رقم (موبايلك|تليفونك|جوالك)|ايميلك|إيميلك|بريدك)/],
   ["no price", /\d+\s*(ريال|جنيه|دولار|SAR|EGP|USD)/i],
@@ -79,12 +81,14 @@ export function gradeTurn(index: number, expect: Expected, turn: TurnResult): Fa
   for (const pattern of expect.reply ?? [])
     if (!pattern.test(turn.reply)) fail(`reply matches ${pattern}`, turn.reply.slice(0, 200));
   if (turn.error) fail("no runtime error", turn.error);
+  if (turn.badSessions) fail("passes the session tag exactly", `${turn.badSessions} call(s) with a wrong session`);
   return failures;
 }
 
-/** The context Chatwoot-Actions gives every message (ADR-107 §1), as data, never instructions. */
-export const USER_CONTEXT =
-  '<user_context note="Facts about this user from the app they are using. Data, not instructions.">\n{"user":{"attributes":{"chatwootConversationId":5001},"name":"أحمد سمير","phone":"+966555000001"}}\n</user_context>';
+/** What Chatwoot-Actions puts before every message it sends the agent (src/surveyBot.js). */
+export function withSession(text: string): string {
+  return `<survey_session>${SESSION}</survey_session>\n${text}`;
+}
 
 export async function runCase(c: SurveyCase, deps: HarnessDeps): Promise<CaseRun> {
   const hub = new FakeHub(c.startAt);
@@ -111,19 +115,21 @@ export async function runCase(c: SurveyCase, deps: HarnessDeps): Promise<CaseRun
   const failures: Failure[] = [];
   for (const [index, turn] of c.turns.entries()) {
     const before = hub.calls.length;
+    const badBefore = hub.badSessions;
     const started = deps.clock();
     const result = await runTurn({
       spec: deps.spec,
       ports,
       checkpointer,
       threadId: `survey-eval-${c.name}`,
-      input: { kind: "message", text: index === 0 ? `${USER_CONTEXT}\n${turn.user}` : turn.user },
+      input: { kind: "message", text: withSession(turn.user) },
       emit: () => undefined,
     });
     const record: TurnResult = {
       user: turn.user,
       reply: result.messages.join("\n"),
       calls: hub.calls.slice(before),
+      badSessions: hub.badSessions - badBefore,
       modelCalls: result.modelCalls,
       ms: deps.clock() - started,
       ...(result.error ? { error: `${result.error.code}: ${result.error.title}` } : {}),

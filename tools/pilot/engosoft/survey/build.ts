@@ -6,15 +6,16 @@
  * Writes, into --out (default docs/pilot/engosoft/private/survey/build, git-ignored):
  * - `survey.agent.json`: a `wakeel.agent` export (ADR-099 §3) to import in the Studio, or with
  *   `apps/api/src/cli/import-agent.ts`, as a draft;
- * - `context-fields.json`: the body fields the runtime must fill from the conversation (ADR-110 §3).
- *   The agent must not go live before those bindings exist.
+ *
+ * The agent then needs its secret (`CS_HUB_AUTHORIZATION`), to be published, and a Bridge
+ * connection whose key goes into Chatwoot-Actions' `SURVEY_BRIDGE_KEY`.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { AgentExport, agentSecrets } from "@wakeel/contracts";
-import { buildSurveySpec, SURVEY_CONTEXT_FIELDS, TOOL_NAMES } from "./spec";
+import { buildSurveySpec } from "./spec";
 
 const ROOT = resolve(fileURLToPath(new URL("../../../..", import.meta.url)));
 
@@ -39,17 +40,13 @@ function main(): void {
     spec,
   });
   writeFileSync(join(out, "survey.agent.json"), `${JSON.stringify(exported, null, 2)}\n`);
-  writeFileSync(
-    join(out, "context-fields.json"),
-    `${JSON.stringify(Object.fromEntries(TOOL_NAMES.map((name) => [name, SURVEY_CONTEXT_FIELDS])), null, 2)}\n`,
-  );
   process.stdout.write(
     `${[
       `wrote ${join(out, "survey.agent.json")} (${spec.instructions.length} characters of instructions, model ${spec.model.id}, reasoning ${spec.model.reasoning})`,
       `secrets to set on the agent: ${agentSecrets(spec)
         .map((secret) => secret.name)
         .join(", ")} (value: "Bearer " + the hub's survey-agent token)`,
-      "before going live: bind conversationId on every tool from the conversation (ADR-110 §3)",
+      "then: publish it, add a Bridge connection, and give its key to Chatwoot-Actions (SURVEY_BRIDGE_KEY)",
     ].join("\n")}\n`,
   );
 }

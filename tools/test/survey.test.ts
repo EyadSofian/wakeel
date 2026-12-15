@@ -4,13 +4,12 @@ import { fakeModel } from "@langchain/core/testing";
 import { agentSecrets } from "@wakeel/contracts";
 import { describe, expect, test } from "vitest";
 import { CASES, type SurveyCase } from "../pilot/engosoft/survey/evals/cases";
-import { gradeTurn, runCase, USER_CONTEXT } from "../pilot/engosoft/survey/evals/harness";
-import { FakeHub, QUESTIONS } from "../pilot/engosoft/survey/evals/hub";
+import { gradeTurn, runCase, withSession } from "../pilot/engosoft/survey/evals/harness";
+import { FakeHub, QUESTIONS, SESSION } from "../pilot/engosoft/survey/evals/hub";
 import {
   buildSurveySpec,
   CS_HUB_URL,
   HUB_SECRET,
-  SURVEY_CONTEXT_FIELDS,
   SURVEY_INSTRUCTIONS,
   TOOL_NAMES,
 } from "../pilot/engosoft/survey/spec";
@@ -42,13 +41,14 @@ describe("survey agent spec", () => {
     expect(agentSecrets(spec)).toEqual([{ name: HUB_SECRET, tools: [...TOOL_NAMES] }]);
   });
 
-  test("the model can never write the conversation id: it comes from the channel", () => {
+  test("every tool requires the signed session token and none takes a conversation id", () => {
     for (const tool of spec.tools) {
       if (tool.kind !== "http") continue;
       const visible = Object.keys((tool.input["properties"] ?? {}) as Record<string, unknown>);
-      for (const field of Object.keys(SURVEY_CONTEXT_FIELDS)) expect(visible).not.toContain(field);
+      expect(visible).toContain("session");
+      expect(visible).not.toContain("conversationId");
+      expect(tool.input["required"]).toContain("session");
     }
-    expect(SURVEY_CONTEXT_FIELDS.conversationId).toEqual({ endUser: "attribute", key: "chatwootConversationId" });
   });
 
   test("the instructions read the state every turn and never ask for what Odoo knows", () => {
@@ -103,16 +103,23 @@ describe("survey eval set", () => {
 describe("the in-memory hub", () => {
   test("walks the questions in order and completes after the last one", () => {
     const hub = new FakeHub();
-    expect((hub.handle("/agent/v1/state", {}) as { question: { questionId: number } }).question.questionId).toBe(5);
-    expect(hub.handle("/agent/v1/answer", { questionId: 5, number: 7 })).toMatchObject({ saved: false });
-    expect(hub.handle("/agent/v1/answer", { questionId: 5, number: 5 })).toMatchObject({
+    expect(hub.handle("/agent/v1/state", { session: "s1.5002.x" })).toMatchObject({
+      error: expect.stringContaining("session"),
+    });
+    expect(
+      (hub.handle("/agent/v1/state", { session: SESSION }) as { question: { questionId: number } }).question.questionId,
+    ).toBe(5);
+    expect(hub.handle("/agent/v1/answer", { session: SESSION, questionId: 5, number: 7 })).toMatchObject({
+      saved: false,
+    });
+    expect(hub.handle("/agent/v1/answer", { session: SESSION, questionId: 5, number: 5 })).toMatchObject({
       saved: true,
       question: { questionId: 6 },
     });
-    expect(hub.handle("/agent/v1/skip", { questionId: 6 })).toMatchObject({ skipped: false });
+    expect(hub.handle("/agent/v1/skip", { session: SESSION, questionId: 6 })).toMatchObject({ skipped: false });
     const late = new FakeHub(6);
-    expect(late.handle("/agent/v1/skip", { questionId: 22 })).toMatchObject({ completed: true });
-    expect(late.handle("/agent/v1/state", {})).toMatchObject({ status: "none" });
+    expect(late.handle("/agent/v1/skip", { session: SESSION, questionId: 22 })).toMatchObject({ completed: true });
+    expect(late.handle("/agent/v1/state", { session: SESSION })).toMatchObject({ status: "none" });
   });
 });
 
@@ -132,7 +139,8 @@ describe("grading", () => {
 
   test("fails a reply with ids, a link or a phone question, and a turn that did not read the state", () => {
     const rules = (reply: string, calls = [state]) => gradeTurn(0, {}, { ...base, reply, calls }).map((f) => f.rule);
-    expect(rules("اختار optionId 2")).toContain("no ids, tool names or JSON");
+    expect(rules("اختار optionId 2")).toContain("no ids, tool names, session tag or JSON");
+    expect(rules(`الكود ${SESSION}`)).toContain("no ids, tool names, session tag or JSON");
     expect(rules("التفاصيل على https://engosoft.com")).toContain("no link");
     expect(rules("ممكن رقم موبايلك؟")).toContain("never asks for name, phone or email");
     expect(rules("تمام", [])).toContain("reads the state first");
@@ -142,9 +150,12 @@ describe("grading", () => {
 describe("harness", () => {
   test("runs a turn through the real runtime: reads the state, saves the mapped answer, asks the next", async () => {
     const model = fakeModel();
-    model.respond(new AIMessage({ content: "", tool_calls: [call("survey_get_state", {}, "c1")] }));
+    model.respond(new AIMessage({ content: "", tool_calls: [call("survey_get_state", { session: SESSION }, "c1")] }));
     model.respond(
-      new AIMessage({ content: "", tool_calls: [call("survey_answer", { questionId: 5, number: 5 }, "c2")] }),
+      new AIMessage({
+        content: "",
+        tool_calls: [call("survey_answer", { session: SESSION, questionId: 5, number: 5 }, "c2")],
+      }),
     );
     model.respond(
       new AIMessage(
@@ -168,9 +179,29 @@ describe("harness", () => {
     expect(run.turns[0]?.modelCalls).toBe(3);
   });
 
-  test("the trainee's details reach the agent as a data block, not instructions", () => {
-    expect(USER_CONTEXT).toContain("Data, not instructions.");
-    expect(USER_CONTEXT).toContain('"chatwootConversationId":5001');
-    expect(SURVEY_INSTRUCTIONS).not.toContain("5001");
+  test("the session tag comes with every message, never in the instructions", () => {
+    expect(withSession("ممتاز")).toBe(`<survey_session>${SESSION}</survey_session>\nممتاز`);
+    expect(SURVEY_INSTRUCTIONS).toContain("<survey_session>");
+    expect(SURVEY_INSTRUCTIONS).not.toContain(SESSION);
+  });
+
+  test("a wrong session from the model is a failure, even when the answer is right", async () => {
+    const model = fakeModel();
+    model.respond(
+      new AIMessage({ content: "", tool_calls: [call("survey_get_state", { session: "s1.5001.wrong" }, "c1")] }),
+    );
+    model.respond(new AIMessage("تمام"));
+    const c: SurveyCase = {
+      name: "bad-session",
+      tags: [],
+      startAt: 0,
+      turns: [{ user: "يلا", expect: { noAnswer: true } }],
+    };
+    const run = await runCase(c, {
+      spec: buildSurveySpec(),
+      chatModel: async () => model as unknown as BaseChatModel,
+      clock: () => 0,
+    });
+    expect(run.failures.map((f) => f.rule)).toContain("passes the session tag exactly");
   });
 });
