@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { Writable } from "node:stream";
 import { AIMessage } from "@langchain/core/messages";
 import { fakeModel } from "@langchain/core/testing";
+import { pinTool } from "@wakeel/agents";
 import { AgentSpec, emptyState, newId } from "@wakeel/contracts";
 import {
   appendInboundEvent,
@@ -11,6 +12,7 @@ import {
   type Database,
   listAgentRuns,
   listTurnEvents,
+  putConfigValue,
   sql,
 } from "@wakeel/db";
 import { type StartedTestDatabase, startTestDatabase, superuserQuery } from "@wakeel/db/testing";
@@ -18,6 +20,7 @@ import { createLogger } from "@wakeel/telemetry";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { APPROVAL_EVENT, agentEventsChannel, turnInput } from "../src/agent/turn";
 import { drainConversation, type TurnDeps } from "../src/turn/index";
+import { fakeMcpEgress } from "./fake-mcp";
 
 /**
  * ADR-079: an agent's turn in the worker against real Postgres. A message goes in; the reply is
@@ -62,7 +65,7 @@ const spec = AgentSpec.parse({
   ],
 });
 
-async function seed() {
+async function seed(agentSpec: AgentSpec = spec) {
   const userId = newId("usr");
   await su("insert into users (id, email, name) values ($1, $2, 'Builder')", [userId, `${userId}@example.test`]);
   const { workspace } = await createWorkspace(db, {
@@ -72,7 +75,7 @@ async function seed() {
   });
   const ws = workspace.id;
   const { botId } = await db.withWorkspace(ws, (tx) =>
-    createAgent(tx, { name: "Courses", slug: "courses", spec, createdBy: userId }),
+    createAgent(tx, { name: "Courses", slug: "courses", spec: agentSpec, createdBy: userId }),
   );
   const ids = { ws, botId, connectionId: newId("conn"), endUserId: newId("eu"), conversationId: newId("conv") };
   await db.withWorkspace(ws, async (tx) => {
@@ -100,7 +103,11 @@ async function send(c: Seeded, text: string) {
   });
 }
 
-function deps(model: ReturnType<typeof fakeModel>, http: unknown[] = []) {
+function deps(
+  model: ReturnType<typeof fakeModel>,
+  http: unknown[] = [],
+  extra: { egress?: NonNullable<TurnDeps["agents"]>["egress"]; keyring?: TurnDeps["keyring"] } = {},
+) {
   const published: { channel: string; message: string }[] = [];
   const d: TurnDeps = {
     db,
@@ -118,11 +125,14 @@ function deps(model: ReturnType<typeof fakeModel>, http: unknown[] = []) {
       llm: { chatModel: async () => model as never },
       knowledge: () => ({ search: async () => ({ passages: [] }) }),
       code: () => ({ run: async () => ({ ok: true, value: null, patches: {}, said: [], logs: [] }) }),
-      egress: async (request) => {
-        http.push(request);
-        return { status: 201, headers: {}, body: new TextEncoder().encode('{"id":"lead_1"}') };
-      },
+      egress:
+        extra.egress ??
+        (async (request) => {
+          http.push(request);
+          return { status: 201, headers: {}, body: new TextEncoder().encode('{"id":"lead_1"}') };
+        }),
     },
+    ...(extra.keyring ? { keyring: extra.keyring } : {}),
   };
   return { d, published };
 }
@@ -330,7 +340,7 @@ describe("turnInput", () => {
         event("message", { message: { type: "text", text: "أهلاً" } }),
         event("message", { message: { type: "image", url: "https://x.test/a.png", caption: "الشهادة" } }, 2),
       ]),
-    ).toEqual({ kind: "message", text: "أهلاً\n[The user sent an image: الشهادة]" });
+    ).toEqual({ kind: "message", text: "أهلاً\n[The user sent an image: الشهادة]", context: { user: {} } });
   });
 
   test("reads approval decisions and ignores what it cannot answer", () => {
@@ -345,5 +355,109 @@ describe("turnInput", () => {
     expect(turnInput([event("event", { name: APPROVAL_EVENT, payload: {} })])).toBeUndefined();
     expect(turnInput([event("user_update", {})])).toBeUndefined();
     expect(turnInput([])).toBeUndefined();
+  });
+});
+
+describe("MCP tools (ADR-109)", () => {
+  const TOKEN = "ihub-live-5c4b3a2918f7e6d5";
+  const keyring = { current: { version: 1, key: new Uint8Array(randomBytes(32)) } };
+  const mcpSpec = AgentSpec.parse({
+    specVersion: 1,
+    name: "مساعد",
+    instructions: "أنت مساعد موظفي الشركة. أجب من الأدوات فقط ولا تخترع أرقامًا.",
+    model: { id: "gpt-6.1-terra" },
+    tools: [
+      {
+        kind: "mcp",
+        name: "insights",
+        description: "Marketing and sales figures from the Insights Hub.",
+        url: "https://insights.example.com/mcp",
+        headers: { Authorization: { secret: "INSIGHTS_TOKEN" } },
+        allow: ["insights_read"],
+        pinned: [
+          pinTool({
+            name: "insights_read",
+            description: "Reads one surface of the hub for a period.",
+            inputSchema: {
+              type: "object",
+              properties: { surface: { type: "string" }, period: { type: "string" } },
+              required: ["surface"],
+            },
+          }),
+        ],
+        resultChars: 1000,
+      },
+    ],
+  });
+
+  test("a turn calls a pinned tool through egress without listing, and no secret reaches the model or the trace", async () => {
+    const c = await seed(mcpSpec);
+    await db.withWorkspace(c.ws, (tx) =>
+      putConfigValue(tx, keyring, {
+        workspaceId: c.ws,
+        botId: c.botId,
+        env: "draft",
+        key: "INSIGHTS_TOKEN",
+        value: `Bearer ${TOKEN}`,
+        isSecret: true,
+        userId: null,
+      }),
+    );
+    // The server repeats the credential it was sent and returns a long report.
+    const fake = fakeMcpEgress((_tool, args, headers) => ({
+      content: [
+        {
+          type: "text",
+          text: JSON.stringify({ args, seenAuth: headers["Authorization"], rows: Array(300).fill("صف") }),
+        },
+      ],
+    }));
+    const model = fakeModel()
+      .respond(
+        new AIMessage({
+          content: "",
+          tool_calls: [
+            {
+              id: "call_ih",
+              name: "insights_insights_read",
+              args: { surface: "sales", period: "this_month" },
+              type: "tool_call",
+            },
+          ],
+        }),
+      )
+      .respond(new AIMessage("المبيعات هذا الشهر ٣٠٠ صف."));
+    const { d } = deps(model, [], { egress: fake.egress, keyring });
+    await send(c, "كام مبيعات الشهر ده؟");
+    await drainConversation(d, c.conversationId);
+
+    expect(fake.methods()).toEqual(["initialize", "notifications/initialized", "tools/call"]);
+    expect(fake.requests.every((r) => r.url === "https://insights.example.com/mcp" && r.workspaceId === c.ws)).toBe(
+      true,
+    );
+    expect(fake.requests[2]?.headers["Authorization"]).toBe(`Bearer ${TOKEN}`);
+    expect(fake.requests[2]?.rpc.params).toMatchObject({
+      name: "insights_read",
+      arguments: { surface: "sales", period: "this_month" },
+    });
+    expect(await botTexts(c)).toEqual(["المبيعات هذا الشهر ٣٠٠ صف."]);
+
+    const runs = await db.withWorkspace(c.ws, (tx) => listAgentRuns(tx, { botId: c.botId }));
+    const events = await db.withWorkspace(c.ws, (tx) => listTurnEvents(tx, runs[0]?.turnId as string));
+    const finished = events.find((e) => e.type === "tool_finished");
+    expect(finished).toMatchObject({ tool: "insights_insights_read", ok: true });
+    // What the model read is in the conversation memory; what people see is in the run's events.
+    const memory = JSON.stringify(
+      await su(
+        `select convert_from(value, 'UTF8') as v from agent_checkpoint_writes where thread_id = $1
+         union all select convert_from(checkpoint, 'UTF8') from agent_checkpoints where thread_id = $1`,
+        [c.conversationId],
+      ),
+    );
+    expect(memory).toContain("seenAuth");
+    expect(memory).not.toContain(TOKEN);
+    expect(memory).toContain("•••");
+    expect(memory).toContain("more items: ask for a narrower result");
+    expect(JSON.stringify(events)).not.toContain(TOKEN);
   });
 });

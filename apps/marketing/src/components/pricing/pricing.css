@@ -279,10 +279,55 @@
   letter-spacing: -0.02em;
 }
 
-.mk-sheet__cta {
-  align-self: start;
+/*
+ * The actions row holds room for two buttons whether or not the plan is sold online yet, so "Buy"
+ * arriving with the live catalogue after load moves nothing (ADR-098 §3).
+ */
+.mk-sheet__actions {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+  min-block-size: calc(2 * var(--mk-control) + var(--space-4));
+}
+
+.mk-sheet__actions .mk-btn {
   width: 100%;
   justify-content: center;
+}
+
+/* What went wrong opening a checkout, and what to do: beside the button that asked. */
+.mk-sheet__problem {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  gap: var(--space-3);
+  align-items: start;
+  color: var(--text-secondary);
+  font-size: var(--mk-text-small);
+  line-height: var(--mk-line-small);
+}
+
+.mk-sheet__problem svg {
+  margin-top: 3px;
+  color: var(--error);
+}
+
+.mk-sheet__problem strong {
+  color: var(--text-primary);
+  font-weight: var(--type-weight-semibold);
+}
+
+.mk-sheet__plan[data-featured] .mk-sheet__problem {
+  color: var(--brand-medium-gray);
+}
+
+.mk-sheet__plan[data-featured] .mk-sheet__problem strong {
+  color: var(--brand-off-white);
+}
+
+.mk-pricing__pay {
+  max-width: 72ch;
+  margin-top: calc(var(--space-10) * -1 + var(--space-6));
+  text-align: center;
 }
 
 .mk-sheet__allowances {

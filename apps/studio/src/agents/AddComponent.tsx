@@ -17,7 +17,7 @@ import { useKnowledgeBases } from "../api/knowledge";
 import { useTableSchemas } from "../api/tables";
 import { type MessageKey, useT } from "../i18n";
 import { TOOL_ICONS } from "./agent-icons";
-import { addKnowledge, addSubagent, newTableTool, newTool, type Selection } from "./model";
+import { addKnowledge, addSubagent, newMcpTool, newTableTool, newTool, type Selection } from "./model";
 import { useAgent } from "./store";
 
 export type AddTab = "all" | "agents" | "tools" | "knowledge";
@@ -101,6 +101,20 @@ export function useComponentChoices({
         detail: t("inspector.add.http.detail"),
         needs: t("inspector.add.http.needs"),
         run: addTool("http"),
+      },
+      {
+        id: "mcp",
+        group: "tools",
+        icon: TOOL_ICONS.mcp,
+        category: "tool",
+        label: t("inspector.add.mcp.label"),
+        detail: t("inspector.add.mcp.detail"),
+        needs: t("inspector.add.mcp.needs"),
+        run: () => {
+          const tool = newMcpTool(spec);
+          edit((c) => ({ ...c, tools: [...(c.tools ?? []), tool] }));
+          return { kind: "tool", name: tool.name } as Selection;
+        },
       },
       {
         id: "code",

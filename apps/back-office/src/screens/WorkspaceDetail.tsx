@@ -3,18 +3,13 @@ import type { AdminPlan } from "@wakeel/contracts/browser";
 import { Button, Dialog, Field, Input, StatCard, Table, Td, THead, Th, Tr, WidgetGrid } from "@wakeel/ui";
 import { FlaskConical, Tags } from "lucide-react";
 import { useState } from "react";
-import {
-  useActivateTrial,
-  useExtendTrial,
-  useGrantEntitlement,
-  useMe,
-  useRevokeEntitlement,
-  useTerminateTrial,
-  useWorkspace,
-} from "../api/queries";
+import { useActivateTrial, useGrantEntitlement, useMe, useRevokeEntitlement, useWorkspace } from "../api/queries";
 import { type MessageKey, useLocale, useT } from "../i18n";
+import { demoLeft, formatDemoLeft } from "../lib/demo-time";
 import { Empty, ErrorState, Loading, ScreenHeader } from "../shell/States";
 import { PlanPicker } from "./plans/PlanPicker";
+import { EndDemoDialog, ExtendDemoDialog } from "./subscriptions/DemoDialogs";
+import { PaymentsCard } from "./subscriptions/PaymentsCard";
 import { usePlanLabel } from "./subscriptions/parts";
 import { SubscriptionCard } from "./subscriptions/SubscriptionCard";
 import { TRIAL_STATUS_KEY } from "./Workspaces";
@@ -41,13 +36,11 @@ const SOURCE_KEY: Record<string, MessageKey> = {
 
 export function WorkspaceDetail({ workspaceId }: { workspaceId: string }) {
   const t = useT();
-  const { formatDate } = useLocale();
+  const { locale, formatDate } = useLocale();
   const me = useMe();
   const state = useWorkspace(workspaceId);
 
   const activate = useActivateTrial();
-  const extend = useExtendTrial();
-  const terminate = useTerminateTrial();
   const grant = useGrantEntitlement();
   const revoke = useRevokeEntitlement();
 
@@ -57,7 +50,6 @@ export function WorkspaceDetail({ workspaceId }: { workspaceId: string }) {
   // which is not a plan and entitled nothing.
   const [plan, setPlan] = useState<AdminPlan | undefined>();
   const planLabel = usePlanLabel();
-  const [hours, setHours] = useState("24");
   const [reason, setReason] = useState("");
   const [expiresAt, setExpiresAt] = useState("");
 
@@ -68,14 +60,20 @@ export function WorkspaceDetail({ workspaceId }: { workspaceId: string }) {
     setReason("");
   };
 
+  const timeLeft = (endsAt: Date) => {
+    const left = demoLeft(endsAt, new Date());
+    return left.ended ? t("demo.ended") : formatDemoLeft(left, locale);
+  };
+
   if (state.isPending || me.isPending) return <Loading />;
   if (state.isError) return <ErrorState error={state.error} onRetry={() => void state.refetch()} />;
 
   const { entitlement, trial, grants, subscription } = state.data;
   const liveGrants = grants.filter((g) => g.revokedAt === null);
-  const busy = activate.isPending || extend.isPending || terminate.isPending || grant.isPending || revoke.isPending;
+  const busy = activate.isPending || grant.isPending || revoke.isPending;
   // The most recent failure from any action, shown once above the actions rather than per button.
-  const failure = activate.error ?? extend.error ?? terminate.error ?? grant.error ?? revoke.error;
+  // Extend demo and End demo show theirs inside their own dialogs.
+  const failure = activate.error ?? grant.error ?? revoke.error;
 
   return (
     <>
@@ -110,12 +108,13 @@ export function WorkspaceDetail({ workspaceId }: { workspaceId: string }) {
                 t("workspace.trialEnds", {
                   when: formatDate(trial.endsAt, { dateStyle: "medium", timeStyle: "short" }),
                 }),
-                trial.extensionCount > 0
-                  ? t("workspace.trialExtended", {
+                trial.status === "active" ? timeLeft(trial.endsAt) : "",
+                trial.extensionCount === 0
+                  ? ""
+                  : t(trial.extensionCount === 1 ? "workspace.trialExtendedOnce" : "workspace.trialExtended", {
                       count: trial.extensionCount,
                       hours: Math.round(trial.extendedSeconds / 3600),
-                    })
-                  : "",
+                    }),
               ]
                 .filter(Boolean)
                 .join(" · "),
@@ -140,12 +139,12 @@ export function WorkspaceDetail({ workspaceId }: { workspaceId: string }) {
           <>
             {can("trials.extend") ? (
               <Button type="button" variant="secondary" disabled={busy} onClick={() => setDialog("extend")}>
-                {t("trial.extend")}
+                {t("demo.extend")}
               </Button>
             ) : null}
             {can("trials.terminate") ? (
               <Button type="button" variant="danger" disabled={busy} onClick={() => setDialog("terminate")}>
-                {t("trial.terminate")}
+                {t("demo.end")}
               </Button>
             ) : null}
           </>
@@ -157,13 +156,16 @@ export function WorkspaceDetail({ workspaceId }: { workspaceId: string }) {
         ) : null}
       </div>
 
+      {/* Below the actions, so Extend demo and End demo stay next to the demo and the subscription. */}
+      {can("subscriptions.read") ? <PaymentsCard workspaceId={workspaceId} /> : null}
+
       <section className="flex flex-col gap-3">
         <h2 className="text-heading font-semibold">
           {t("subs.grants")}
           {liveGrants.length > 0 ? <span className="text-body text-secondary"> ({liveGrants.length})</span> : null}
         </h2>
         <p className="text-micro text-tertiary" dir="auto">
-          {t("subs.notBilling")}
+          {t("subs.grantsNote")}
         </p>
         {grants.length === 0 ? (
           <Empty />
@@ -233,66 +235,12 @@ export function WorkspaceDetail({ workspaceId }: { workspaceId: string }) {
         <PlanPicker value={plan?.key ?? ""} onChange={setPlan} label={t("trial.plan")} />
       </Dialog>
 
-      <Dialog
-        open={dialog === "extend"}
-        onOpenChange={(o) => (o ? undefined : close())}
-        title={t("trial.extendTitle")}
-        description={t("trial.extendBody")}
-        footer={
-          <>
-            <Button type="button" variant="secondary" onClick={close}>
-              {t("state.cancel")}
-            </Button>
-            <Button
-              type="button"
-              variant="primary"
-              disabled={busy || Number(hours) < 1}
-              onClick={() => extend.mutate({ workspaceId, hours: Number(hours) }, { onSuccess: close })}
-            >
-              {t("trial.extend")}
-            </Button>
-          </>
-        }
-      >
-        <Field label={t("trial.hours")}>
-          {(p) => (
-            <Input
-              {...p}
-              type="number"
-              min={1}
-              max={14 * 24}
-              value={hours}
-              onChange={(e) => setHours(e.target.value)}
-            />
-          )}
-        </Field>
-      </Dialog>
-
-      <Dialog
-        open={dialog === "terminate"}
-        onOpenChange={(o) => (o ? undefined : close())}
-        title={t("trial.terminateTitle")}
-        description={t("trial.terminateBody")}
-        footer={
-          <>
-            <Button type="button" variant="secondary" onClick={close}>
-              {t("state.cancel")}
-            </Button>
-            <Button
-              type="button"
-              variant="danger"
-              disabled={busy || reason.trim().length < 8}
-              onClick={() => terminate.mutate({ workspaceId, reason: reason.trim() }, { onSuccess: close })}
-            >
-              {t("trial.terminate")}
-            </Button>
-          </>
-        }
-      >
-        <Field label={t("trial.reason")} help={t("trial.reasonHelp")}>
-          {(p) => <Input {...p} dir="auto" value={reason} onChange={(e) => setReason(e.target.value)} />}
-        </Field>
-      </Dialog>
+      {dialog === "extend" && trial !== null ? (
+        <ExtendDemoDialog demo={{ workspaceId, endsAt: trial.endsAt }} onClose={close} />
+      ) : null}
+      {dialog === "terminate" && trial !== null ? (
+        <EndDemoDialog demo={{ workspaceId, endsAt: trial.endsAt }} onClose={close} />
+      ) : null}
 
       <Dialog
         open={dialog === "grant"}

@@ -409,15 +409,22 @@ export const ERRORS = {
     title: 'The secret "{key}" is not set',
     fix: "Add it in Variables → Secrets for this agent, then try again.",
   },
+  // ADR-107 §2: a tool forwards the end user's credential, and the host app sent none (or it expired).
+  agent_credential_missing: {
+    status: 409,
+    title: "This person is not signed in to the app this tool calls",
+    fix: "Ask the person to sign in again in the app, then retry.",
+  },
   agent_code_failed: {
     status: 422,
     title: "The code tool failed: {message}",
     fix: "Open the tool in the agent and fix its code, then test it again.",
   },
-  agent_mcp_unavailable: {
-    status: 501,
-    title: "MCP servers are not available yet",
-    fix: "Use an HTTP tool for this service for now.",
+  // ADR-109: a remote MCP server, reached through egress, failed or answered outside the protocol.
+  agent_mcp_failed: {
+    status: 502,
+    title: "The MCP server at {host} failed: {message}",
+    fix: "Check the server's address and headers in the agent's MCP tool, then load its tools again.",
   },
   agent_not_found: {
     status: 404,
@@ -566,6 +573,72 @@ export const ERRORS = {
     status: 409,
     title: "{key} is not on sale",
     fix: "Choose a published plan from the catalogue.",
+  },
+  // Paying through Polar (ADR-106).
+  billing_not_configured: {
+    status: 503,
+    title: "Payments are not available yet",
+    fix: "Contact {contactEmail} to subscribe, and we will set up your plan.",
+  },
+  plan_not_for_sale_online: {
+    status: 409,
+    title: "{key} cannot be bought online",
+    fix: "Choose another plan, or ask us about this one through the contact page.",
+  },
+  billing_subscription_active: {
+    status: 409,
+    title: "This workspace already pays for a plan",
+    fix: "Open Manage billing to change plan, update the card or cancel.",
+  },
+  billing_no_customer: {
+    status: 409,
+    title: "This workspace has not paid through us yet",
+    fix: "Choose a plan first. Manage billing opens once a payment has gone through.",
+  },
+  billing_provider_failed: {
+    status: 502,
+    title: "The payment provider did not answer",
+    fix: "Nothing was charged. Try again in a minute.",
+  },
+  billing_webhook_invalid: {
+    status: 403,
+    title: "This webhook is not signed by Polar",
+    fix: "Check POLAR_WEBHOOK_SECRET against the endpoint in Polar's settings.",
+  },
+  billing_claim_missing: {
+    status: 404,
+    title: "There is no purchase to claim in this browser",
+    fix: "Open the link from the browser you paid in, or write to {contactEmail} with the email on your receipt.",
+  },
+  billing_claim_waiting: {
+    status: 409,
+    title: "Your payment has not been confirmed yet",
+    fix: "Wait a few seconds; this page checks again by itself.",
+  },
+  billing_claim_taken: {
+    status: 409,
+    title: "This purchase is already in use by a workspace",
+    fix: "Open that workspace's Billing page, or write to {contactEmail}.",
+  },
+  billing_invoice_pending: {
+    status: 409,
+    title: "The invoice is being prepared",
+    fix: "Try again in a minute.",
+  },
+  billing_invoice_needs_address: {
+    status: 422,
+    title: "Polar needs a billing name and address before it can issue this invoice",
+    fix: "Add them under Manage billing, then download the invoice again.",
+  },
+  subscription_paid_through_polar: {
+    status: 409,
+    title: "This subscription is paid through Polar",
+    fix: "Change, extend or cancel it in Polar, which bills the customer; suspending and resuming work here.",
+  },
+  billing_event_unmatched: {
+    status: 422,
+    title: "A Polar subscription could not be matched to a plan and workspace",
+    fix: "Check the product's planPriceId metadata and the customer's external id, then redeliver the event from Polar.",
   },
   plan_catalog_full: {
     status: 409,

@@ -132,21 +132,41 @@ function fetchPlans(): Promise<LivePlan[] | null> {
   return request;
 }
 
+/** The plans to render, and whether they are the catalogue's answer rather than the seeded copy. */
+export interface LiveCatalog {
+  plans: readonly LivePlan[];
+  /**
+   * True once `GET /v1/plans` answered with plans. Only then does the page know the keys the api
+   * sells, so only then does it offer to buy one (ADR-077 §6); before, or without, it keeps the
+   * seeded prices and today's calls to action.
+   */
+  live: boolean;
+}
+
+const SEEDED: LiveCatalog = { plans: FALLBACK_PLANS, live: false };
+
 /**
- * The plans to render. Starts with the seeded catalogue, so the server-rendered HTML and the first
- * client render agree (no hydration mismatch), then swaps in the live list once if it differs.
+ * The catalogue to render. Starts with the seeded catalogue, so the server-rendered HTML and the
+ * first client render agree (no hydration mismatch), then swaps in the live list once it arrives.
  */
-export function useLivePlans(): readonly LivePlan[] {
-  const [plans, setPlans] = useState<readonly LivePlan[]>(FALLBACK_PLANS);
+export function useLiveCatalog(): LiveCatalog {
+  const [catalog, setCatalog] = useState<LiveCatalog>(SEEDED);
   useEffect(() => {
     let live = true;
     void fetchPlans().then((fresh) => {
       if (!live || fresh === null || fresh.length === 0) return;
-      if (JSON.stringify(fresh) !== JSON.stringify(FALLBACK_PLANS)) setPlans(fresh);
+      // Same figures as the seed: keep the same array, so nothing re-renders for prices.
+      const plans = JSON.stringify(fresh) === JSON.stringify(FALLBACK_PLANS) ? FALLBACK_PLANS : fresh;
+      setCatalog({ plans, live: true });
     });
     return () => {
       live = false;
     };
   }, []);
-  return plans;
+  return catalog;
+}
+
+/** The plans to render: the seeded catalogue first, then the live list once it arrives. */
+export function useLivePlans(): readonly LivePlan[] {
+  return useLiveCatalog().plans;
 }

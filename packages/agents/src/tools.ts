@@ -6,7 +6,9 @@ import {
   type HttpToolSpec,
   type Json,
   type KnowledgeSpec,
+  type McpPinnedTool,
   type McpToolSpec,
+  mcpToolName,
   searchToolName,
   type TableToolSpec,
   type ToolSpec,
@@ -14,7 +16,9 @@ import {
 } from "@wakeel/contracts";
 import type { z } from "zod";
 import type { CardLedger } from "./cards";
-import type { AgentPorts, KnowledgeHit } from "./ports";
+import { failure } from "./failure";
+import { type McpCallResult, mcpResultForModel, pinTool } from "./mcp";
+import type { AgentPorts, KnowledgeHit, McpServer } from "./ports";
 import { forModel } from "./text";
 
 /**
@@ -46,14 +50,7 @@ export interface CompiledTool {
   langchain: StructuredToolInterface;
 }
 
-/** A failure the model reads: what went wrong and what to try. Marked so instrumentation sees it. */
-export const TOOL_FAILED = "__tool_failed__";
-export function failure(error: string, fix: string): string {
-  return JSON.stringify({ [TOOL_FAILED]: true, error, fix });
-}
-export function isFailure(text: string): boolean {
-  return text.startsWith(`{"${TOOL_FAILED}":true`);
-}
+export { failure, isFailure, TOOL_FAILED } from "./failure";
 
 function failureFrom(err: unknown): string {
   if (err instanceof AppError) return failure(err.title, err.fix);
@@ -71,6 +68,7 @@ function define(
   schema: JsonObject,
   writes: boolean,
   run: (input: JsonObject, ctx: ToolCallContext) => Promise<unknown>,
+  format: (value: unknown) => string = (value) => forModel(value),
 ): CompiledTool {
   const langchain = tool(
     async (input: JsonObject, runtime: ToolRuntime) => {
@@ -87,7 +85,7 @@ function define(
         idempotencyKey: `${thread}:${runtime.toolCallId ?? runtime.toolCall?.id ?? "call"}`.slice(0, 200),
       };
       try {
-        return forModel(await run(input ?? {}, ctx));
+        return format(await run(input ?? {}, ctx));
       } catch (err) {
         return failureFrom(err);
       }
@@ -231,34 +229,52 @@ function httpTool(t: z.infer<typeof HttpToolSpec>, ports: AgentPorts): CompiledT
   });
 }
 
+/** The server as the port needs it: address, headers (values or secrets), bearer auth, time limit. */
+function mcpServer(t: z.infer<typeof McpToolSpec>): McpServer {
+  return { url: t.url, headers: t.headers, ...(t.auth ? { auth: t.auth } : {}), timeoutMs: t.timeoutMs };
+}
+
+/**
+ * One tool per allowed server tool (ADR-109 §2), built from the pins in the spec, so a turn makes
+ * no `tools/list` call. Only an allowed tool without a pin (a spec from before pinning) lists the
+ * server, once.
+ */
 async function mcpTools(
   t: z.infer<typeof McpToolSpec>,
   ports: AgentPorts,
   signal: AbortSignal,
 ): Promise<CompiledTool[]> {
-  const listed = await ports.mcp.list({ url: t.url, ...(t.auth ? { auth: t.auth } : {}), signal });
-  const allowed = new Set(t.allow);
-  return listed
-    .filter((m) => allowed.has(m.name))
-    .map((m) =>
+  const server = mcpServer(t);
+  const pins = new Map<string, McpPinnedTool>(t.pinned.map((p) => [p.name, p]));
+  if (t.allow.some((name) => !pins.has(name))) {
+    for (const listed of await ports.mcp.list({ server, signal }))
+      if (t.allow.includes(listed.name) && !pins.has(listed.name)) pins.set(listed.name, pinTool(listed));
+  }
+  return t.allow.flatMap((name) => {
+    const pin = pins.get(name);
+    if (!pin) return [];
+    return [
       define(
         {
-          name: `${t.name}_${m.name}`.replace(/[^a-z0-9_]/g, "_").slice(0, 64),
-          description: `${m.description}\n(${t.description})`.slice(0, 1024),
+          name: mcpToolName(t.name, pin.name),
+          description: `${pin.description || pin.title || pin.name}\n(${t.description})`.slice(0, 1024),
         },
-        m.inputSchema,
+        pin.inputSchema as JsonObject,
         // A remote tool may change anything; approval is the builder's switch, writes are assumed.
         true,
         (input, ctx) =>
           ports.mcp.call({
-            url: t.url,
-            ...(t.auth ? { auth: t.auth } : {}),
-            tool: m.name,
+            // A slow tool the builder allowed to wait longer (ADR-109 §1); the handshake keeps the server's limit.
+            server: pin.timeoutMs === undefined ? server : { ...server, timeoutMs: pin.timeoutMs },
+            tool: pin.name,
             args: input as Json,
+            idempotencyKey: ctx.idempotencyKey,
             signal: ctx.signal,
           }),
+        (result) => mcpResultForModel(result as McpCallResult, t.resultChars),
       ),
-    );
+    ];
+  });
 }
 
 function codeTool(t: z.infer<typeof CodeToolSpec>, ports: AgentPorts): CompiledTool {
@@ -277,11 +293,20 @@ function handoffTool(t: ToolSpec & { kind: "handoff" }, ports: AgentPorts): Comp
         maxLength: 500,
         description: "Why a person is needed, for them to read.",
       },
+      // ADR-107 §3: the person taking over reads this first (Chatwoot's private note), so they do
+      // not have to scroll the whole chat.
+      summary: {
+        type: "string",
+        minLength: 3,
+        maxLength: 2000,
+        description:
+          "A short account of the conversation for the person taking over, in the conversation's language: who the user is, what they asked, what you already answered or did, and what is still open.",
+      },
     },
-    required: ["reason"],
+    required: ["reason", "summary"],
   };
   return define(t, schema, true, async (input, ctx) => {
-    await ports.handoff({ reason: String(input["reason"]), signal: ctx.signal });
+    await ports.handoff({ reason: String(input["reason"]), summary: String(input["summary"]), signal: ctx.signal });
     return "A person will continue this conversation. Tell the user briefly; do not keep answering.";
   });
 }
@@ -324,5 +349,5 @@ export async function compileTools(
 /** The names one declared tool expands to (an MCP server becomes one tool per allowed server tool). */
 export function expandedNames(t: ToolSpec, compiled: Map<string, CompiledTool>): string[] {
   if (t.kind !== "mcp") return [t.name];
-  return [...compiled.keys()].filter((n) => n.startsWith(`${t.name}_`));
+  return t.allow.map((s) => mcpToolName(t.name, s)).filter((n) => compiled.has(n));
 }

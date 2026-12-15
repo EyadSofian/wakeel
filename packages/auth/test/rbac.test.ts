@@ -32,6 +32,7 @@ secret.read         Y Y . .
 secret.write        Y Y . .
 audit.read          Y Y . .
 usage.read          Y Y . .
+billing.manage      Y . . .
 bot.read            Y Y Y Y
 bot.create          Y Y Y .
 bot.update          Y Y Y .

@@ -72,6 +72,7 @@ const NOT_FOR_KEYS: ReadonlySet<Permission> = new Set<Permission>([
   "api_key.revoke",
   "secret.read",
   "secret.write",
+  "billing.manage",
 ]);
 
 export const KEY_SCOPES: readonly Permission[] = PERMISSION_NAMES.filter((p) => !NOT_FOR_KEYS.has(p));

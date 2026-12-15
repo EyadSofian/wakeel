@@ -60,7 +60,7 @@ export const pricingFaqs: readonly Faq[] = [
   },
   {
     q: "Can I buy online?",
-    a: `Not yet. Online checkout is not active while Wakeelk is in private preview. Book a demo or write to ${SUPPORT_EMAIL} and we will send an order form.`,
+    a: `Yes. Choose a plan on the pricing page and pay by card; after paying, create your account and your plan starts. If you already have a workspace, its owner chooses a plan in Settings, Billing. Polar takes the payment as merchant of record. For Enterprise, or to pay by invoice, write to ${SUPPORT_EMAIL}.`,
   },
   {
     q: "How do cancellation and refunds work?",

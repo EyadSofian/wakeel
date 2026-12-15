@@ -5,7 +5,7 @@ import { type ReactNode, useState } from "react";
 import { type MessageKey, useT } from "../i18n";
 import { Menu, MenuItem } from "../shell/Menu";
 import { usePane } from "../shell/use-pane";
-import { partIcon } from "./agent-icons";
+import { partIcon, TOOL_ICONS } from "./agent-icons";
 import { TONES } from "./appearance";
 import { AgentFields } from "./inspector/AgentFields";
 import { ConversationFields } from "./inspector/ConversationFields";
@@ -66,7 +66,12 @@ export function Inspector({
     select({ kind: "agent" });
   };
 
-  const tool = selection.kind === "tool" ? spec.tools.find((x) => x.name === selection.name) : undefined;
+  // A part added since the last valid save is only in the candidate; its kind still names it.
+  const tool =
+    selection.kind === "tool"
+      ? (spec.tools.find((x) => x.name === selection.name) ??
+        (candidate.tools?.find((x) => x.name === selection.name) as ToolSpec | undefined))
+      : undefined;
   const tabs = tabsFor(selection, tool);
 
   let body: ReactNode;
@@ -122,7 +127,7 @@ export function Inspector({
       );
   }
 
-  const Glyph = partIcon(selection, spec);
+  const Glyph = tool ? TOOL_ICONS[tool.kind] : partIcon(selection, spec);
   const category: Category =
     selection.kind === "agent"
       ? "ai"

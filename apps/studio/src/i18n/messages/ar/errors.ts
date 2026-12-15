@@ -329,13 +329,17 @@ export const ERRORS_AR: Record<ErrorCode, { title: string; fix: string }> = {
     title: "السر «{key}» غير مضبوط",
     fix: "أضفه في المتغيرات ← الأسرار لهذا الوكيل، ثم حاول مرة أخرى.",
   },
+  agent_credential_missing: {
+    title: "هذا الشخص غير مسجّل الدخول في التطبيق الذي تستدعيه هذه الأداة",
+    fix: "اطلب من الشخص تسجيل الدخول مرة أخرى في التطبيق، ثم أعد المحاولة.",
+  },
   agent_code_failed: {
     title: "فشلت أداة الشيفرة: {message}",
     fix: "افتح الأداة في الوكيل وأصلح شيفرتها، ثم اختبرها مرة أخرى.",
   },
-  agent_mcp_unavailable: {
-    title: "خوادم MCP غير متاحة بعد",
-    fix: "استخدم حاليًا أداة HTTP لهذه الخدمة.",
+  agent_mcp_failed: {
+    title: "فشل خادم MCP على {host}: {message}",
+    fix: "راجع عنوان الخادم وترويساته في أداة MCP الخاصة بالوكيل، ثم حمّل أدواته من جديد.",
   },
   agent_not_found: {
     title: "هذا البوت ليس وكيلًا",
@@ -446,6 +450,59 @@ export const ERRORS_AR: Record<ErrorCode, { title: string; fix: string }> = {
   plan_not_on_sale: {
     title: "الباقة {key} غير معروضة للبيع",
     fix: "اختر باقة منشورة من الكتالوج.",
+  },
+  // Paying through Polar (ADR-106).
+  billing_not_configured: {
+    title: "المدفوعات غير متاحة بعد",
+    fix: "تواصل مع {contactEmail} للاشتراك، وسنجهّز باقتك.",
+  },
+  plan_not_for_sale_online: {
+    title: "لا يمكن شراء الباقة {key} عبر الإنترنت",
+    fix: "اختر باقة أخرى، أو اسألنا عن هذه الباقة من صفحة التواصل.",
+  },
+  billing_subscription_active: {
+    title: "مساحة العمل هذه تدفع لباقة بالفعل",
+    fix: "افتح «إدارة الفوترة» لتغيير الباقة أو تحديث البطاقة أو الإلغاء.",
+  },
+  billing_no_customer: {
+    title: "لم تدفع مساحة العمل هذه عن طريقنا بعد",
+    fix: "اختر باقة أولًا. تُفتح «إدارة الفوترة» بعد إتمام أول دفعة.",
+  },
+  billing_provider_failed: {
+    title: "لم يستجب مزوّد الدفع",
+    fix: "لم يُخصم أي مبلغ. حاول مجددًا بعد دقيقة.",
+  },
+  billing_webhook_invalid: {
+    title: "هذا الـ webhook غير موقّع من Polar",
+    fix: "طابِق POLAR_WEBHOOK_SECRET مع نقطة النهاية في إعدادات Polar.",
+  },
+  billing_claim_missing: {
+    title: "لا توجد عملية شراء لتفعيلها في هذا المتصفح",
+    fix: "افتح الرابط من المتصفح الذي دفعت منه، أو راسل {contactEmail} بالبريد المكتوب على إيصالك.",
+  },
+  billing_claim_waiting: {
+    title: "لم يتأكد دفعك بعد",
+    fix: "انتظر بضع ثوانٍ، فهذه الصفحة تتحقق مجددًا من تلقاء نفسها.",
+  },
+  billing_claim_taken: {
+    title: "عملية الشراء هذه مستخدمة بالفعل في مساحة عمل",
+    fix: "افتح صفحة الفوترة في تلك المساحة، أو راسل {contactEmail}.",
+  },
+  billing_invoice_pending: {
+    title: "الفاتورة قيد التجهيز",
+    fix: "حاول مرة أخرى بعد دقيقة.",
+  },
+  billing_invoice_needs_address: {
+    title: "يحتاج Polar إلى اسم وعنوان للفوترة قبل إصدار هذه الفاتورة",
+    fix: "أضفهما من «إدارة الفوترة»، ثم نزّل الفاتورة مرة أخرى.",
+  },
+  subscription_paid_through_polar: {
+    title: "هذا الاشتراك مدفوع عبر Polar",
+    fix: "غيّره أو مدّده أو ألغه من Polar الذي يحاسب العميل؛ أما الإيقاف والاستئناف فيعملان من هنا.",
+  },
+  billing_event_unmatched: {
+    title: "تعذّرت مطابقة اشتراك Polar مع باقة ومساحة عمل",
+    fix: "راجع بيانات planPriceId الوصفية للمنتج والمعرّف الخارجي للعميل، ثم أعد إرسال الحدث من Polar.",
   },
   plan_catalog_full: {
     title: "يتسع الكتالوج لـ {limit} باقة",

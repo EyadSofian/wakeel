@@ -7,6 +7,8 @@ import {
   type ApprovalDecision,
   type AuditEntryResponse,
   type FieldError,
+  type McpToolsRequest,
+  McpToolsResponse,
   TurnId,
 } from "@wakeel/contracts/browser";
 import { api } from "@wakeel/web/api";
@@ -206,6 +208,14 @@ export function usePublishAgent(ws: string, botId: string) {
       void qc.invalidateQueries({ queryKey: agentKeys.list(ws) });
       void qc.invalidateQueries({ queryKey: agentKeys.draft(ws, botId) });
     },
+  });
+}
+
+/** ADR-109 §4: the MCP server's tools, ready to pin. Nothing is stored until the builder saves. */
+export function useLoadMcpTools(ws: string, botId: string) {
+  return useMutation({
+    mutationFn: async (body: z.input<typeof McpToolsRequest>) =>
+      McpToolsResponse.parse(await api<unknown>("POST", `${agentPaths.draft(ws, botId)}/mcp/tools`, body)),
   });
 }
 

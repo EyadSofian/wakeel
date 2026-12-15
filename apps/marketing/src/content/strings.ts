@@ -156,6 +156,24 @@ const en = {
     everythingIn: (name: string) => `Everything in ${name}, and:`,
     includes: "What you can use:",
     planned: "Planned",
+    buy: (plan: string) => `Buy ${plan}`,
+    opening: "Opening checkout…",
+    payNote: "You pay through Polar, our merchant of record. After paying, create your account and your plan starts.",
+    checkout: {
+      notConfigured: (email: string) => ({
+        title: "Payments are not available yet",
+        fix: `Write to ${email} to subscribe, and we will set up your plan.`,
+      }),
+      notForSale: (plan: string) => ({
+        title: `${plan} cannot be bought online`,
+        fix: "Choose another plan, or ask us about this one through the contact page.",
+      }),
+      rateLimited: { title: "Too many checkouts from this connection", fix: "Wait a few minutes and try again." },
+      failed: (email: string) => ({
+        title: "Checkout did not open",
+        fix: `Check your connection and try again. If it keeps happening, write to ${email}.`,
+      }),
+    },
     modelsNote:
       "Prices include model usage up to each plan's AI turns. WhatsApp, your CRM and other third-party services bill you under their own terms. Planned features are not part of the plan until they ship.",
   },
@@ -356,6 +374,24 @@ const ar: Strings = {
     everythingIn: (name: string) => `كل ما في باقة ${name}، بالإضافة إلى:`,
     includes: "ما يمكنك استخدامه:",
     planned: "قريبًا",
+    buy: (plan: string) => `اشترِ باقة ${plan}`,
+    opening: "جارٍ فتح صفحة الدفع…",
+    payNote: "تدفع عبر Polar، التاجر المسجّل لدينا. وبعد الدفع أنشئ حسابك فتبدأ باقتك.",
+    checkout: {
+      notConfigured: (email: string) => ({
+        title: "الدفع غير متاح بعد",
+        fix: `راسلنا على ${email} للاشتراك، وسنجهّز باقتك.`,
+      }),
+      notForSale: (plan: string) => ({
+        title: `لا يمكن شراء باقة ${plan} عبر الإنترنت`,
+        fix: "اختر باقة أخرى، أو اسألنا عنها من صفحة التواصل.",
+      }),
+      rateLimited: { title: "محاولات دفع كثيرة من هذا الاتصال", fix: "انتظر بضع دقائق ثم حاول مرة أخرى." },
+      failed: (email: string) => ({
+        title: "لم تُفتح صفحة الدفع",
+        fix: `تحقّق من اتصالك وحاول مرة أخرى. وإن تكرر ذلك راسلنا على ${email}.`,
+      }),
+    },
     modelsNote:
       "تشمل الأسعار استخدام النماذج حتى حد الردود الذكية في كل باقة. وتحاسبك واتساب وأنظمة إدارة العملاء والخدمات الأخرى وفق شروطها. الميزات الموسومة بـ«قريبًا» ليست جزءًا من الباقة حتى إطلاقها.",
   },

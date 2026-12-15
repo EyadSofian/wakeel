@@ -23,6 +23,7 @@ import {
   resumeSubscription,
   retirePlan,
   sql,
+  subscriptionListSql,
   suspendSubscription,
   updatePlanDraft,
   workspaceBlock,
@@ -362,5 +363,116 @@ describe("Back Office counts read through the lookups (ADR-098 §6)", () => {
     ).rows as { id: string }[];
     await retirePlan(db.platform, published?.id ?? "", admin, "Retired in a list test.", NOW);
     expect(await stateOf(ws)).toBe("active");
+  });
+});
+
+describe("the Subscriptions list search and paging (ADR-103 §6)", () => {
+  const tag = newId("ws").slice(-10).toLowerCase();
+  const insertWorkspace = (name: string, slug: string) =>
+    db.platform.execute(
+      sql`insert into workspaces (id, name, slug, plan) values (${newId("ws")}, ${name}, ${slug}, 'free')`,
+    );
+
+  test("a search term is matched as text: % and _ are not wildcards", async () => {
+    await insertWorkspace(`${tag} 50%_off`, `s-${tag}-a`);
+    await insertWorkspace(`${tag} 50xxoff`, `s-${tag}-b`);
+    const found = await listSubscriptions(db.platform, { search: `${tag} 50%_off`, limit: 100 }, NOW);
+    expect(found.rows.map((r) => r.workspaceName)).toEqual([`${tag} 50%_off`]);
+
+    const underscore = await listSubscriptions(db.platform, { search: "_", limit: 100 }, NOW);
+    expect(underscore.rows.every((r) => `${r.workspaceName}${r.workspaceSlug}`.includes("_"))).toBe(true);
+    await expect(listSubscriptions(db.platform, { search: "100\\" }, NOW)).resolves.toBeDefined();
+  });
+
+  test("an Arabic name is found by an Arabic term", async () => {
+    await insertWorkspace(`عيادة النور ${tag}`, `s-${tag}-ar`);
+    const found = await listSubscriptions(db.platform, { search: `عيادة النور ${tag}` }, NOW);
+    expect(found.rows.map((r) => r.workspaceSlug)).toEqual([`s-${tag}-ar`]);
+  });
+
+  test("a filtered list pages without skipping or repeating a row", async () => {
+    const ids = new Set<string>();
+    let after: string | undefined;
+    for (;;) {
+      const page = await listSubscriptions(db.platform, { state: "none", limit: 7, ...(after ? { after } : {}) }, NOW);
+      for (const r of page.rows) {
+        expect(r.state).toBe("none");
+        expect(ids.has(r.workspaceId)).toBe(false);
+        ids.add(r.workspaceId);
+      }
+      if (!page.hasMore) break;
+      after = page.rows.at(-1)?.workspaceId;
+    }
+    const all = await allRows(NOW);
+    expect(ids.size).toBe([...all.values()].filter((s) => s === "none").length);
+  });
+
+  describe("a page reads about a page of workspaces, not all of them", () => {
+    interface PlanNode {
+      "Relation Name"?: string;
+      "Index Name"?: string;
+      "Node Type": string;
+      "Actual Rows": number;
+      "Actual Loops": number;
+      Plans?: PlanNode[];
+    }
+    const walk = (n: PlanNode, out: PlanNode[] = []): PlanNode[] => {
+      out.push(n);
+      for (const c of n.Plans ?? []) walk(c, out);
+      return out;
+    };
+
+    async function explain(query: Parameters<typeof subscriptionListSql>[0]) {
+      const rows = (
+        await db.platform.execute(sql`explain (analyze, format json) ${subscriptionListSql(query, NOW, 25)}`)
+      ).rows as { "QUERY PLAN": { Plan: PlanNode }[] }[];
+      const root = rows[0]?.["QUERY PLAN"][0]?.Plan as PlanNode;
+      const nodes = walk(root);
+      const workspaceRows = nodes
+        .filter((n) => n["Relation Name"] === "workspaces")
+        .reduce((sum, n) => sum + n["Actual Rows"] * n["Actual Loops"], 0);
+      const lateralLoops = nodes
+        // The newest-subscription lookup is the scan of subscriptions_owner_idx, once per workspace.
+        .filter((n) => n["Index Name"] === "subscriptions_owner_idx")
+        .reduce((max, n) => Math.max(max, n["Actual Loops"]), 0);
+      return { workspaceRows, lateralLoops };
+    }
+
+    beforeAll(async () => {
+      await db.platform.execute(sql`
+        insert into workspaces (id, name, slug, plan)
+        select 'ws_' || substr(md5(${tag} || g::text), 1, 26), 'Bulk workspace ' || g, 'bulk-' || ${tag} || '-' || g, 'free'
+        from generate_series(1, 2000) g`);
+      await db.platform.execute(sql`analyze workspaces`);
+      await db.platform.execute(sql`analyze subscriptions`);
+    });
+
+    test("the first page", async () => {
+      const plan = await explain({});
+      expect(plan.workspaceRows).toBeLessThanOrEqual(26);
+      expect(plan.lateralLoops).toBeLessThanOrEqual(26);
+    });
+
+    test("a page after a cursor", async () => {
+      const [mid] = (await db.platform.execute(sql`select id from workspaces order by id offset 1000 limit 1`))
+        .rows as { id: string }[];
+      const plan = await explain({ after: mid?.id ?? "" });
+      expect(plan.workspaceRows).toBeLessThanOrEqual(26);
+      expect(plan.lateralLoops).toBeLessThanOrEqual(26);
+    });
+
+    test("a state filter looks up only the workspaces that can be in that state", async () => {
+      const [{ n } = { n: 0 }] = (
+        await db.platform.execute(sql`select count(*)::int as n from subscriptions where status = 'suspended'`)
+      ).rows as { n: number }[];
+      const plan = await explain({ state: "suspended" });
+      expect(plan.lateralLoops).toBeLessThanOrEqual(n);
+      expect(plan.workspaceRows).toBeLessThanOrEqual(n);
+    });
+
+    test("a plan filter with no holder looks nothing up", async () => {
+      const plan = await explain({ plan: "no_such_plan" });
+      expect(plan.lateralLoops).toBe(0);
+    });
   });
 });

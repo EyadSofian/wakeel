@@ -1,11 +1,18 @@
 import type { HttpToolSpec, ToolSpec } from "@wakeel/contracts/browser";
-import { Button, Field, Input, Select } from "@wakeel/ui";
+import { Field, Input, Select } from "@wakeel/ui";
 import { Globe } from "lucide-react";
 import type { z } from "zod";
 import { useT } from "../../i18n";
+import { HeaderFields } from "./HeaderFields";
 import { EXAMPLE_URL, Section, useIssue } from "./parts";
 
-/** An HTTP tool's request: method, address and headers, a header's value plain or from a secret. */
+/** Seconds a slow endpoint may wait (ADR-109 §1); 10 is every tool's default. */
+const WAITS = [10, 30, 60, 120, 180] as const;
+
+/**
+ * An HTTP tool's request: method, address, headers (a value plain or from a secret) and how long
+ * it may wait.
+ */
 
 export function HttpFields({
   index,
@@ -18,9 +25,10 @@ export function HttpFields({
 }) {
   const t = useT();
   const urlIssue = useIssue(`tools.${index}.url`);
-  const headers = Object.entries(tool.headers ?? {});
-  const writeHeaders = (rows: [string, string | { secret: string }][]) =>
-    set({ headers: Object.fromEntries(rows.filter(([k]) => k)) } as Partial<ToolSpec>);
+  const waitIssue = useIssue(`tools.${index}.timeoutMs`);
+  const wait = Math.round((tool.timeoutMs ?? 10_000) / 1000);
+  // A stored wait that is not one of the choices (an older spec) stays selectable as it is.
+  const waits = (WAITS as readonly number[]).includes(wait) ? WAITS : [...WAITS, wait].sort((a, b) => a - b);
   return (
     <Section title={t("inspector.http.title")} icon={Globe}>
       <div className="flex flex-col gap-5">
@@ -51,55 +59,26 @@ export function HttpFields({
           </Field>
         </div>
       </div>
-      <div className="flex flex-col gap-3">
-        <span className="text-body font-medium text-primary">{t("inspector.http.headers")}</span>
-        {headers.map(([name, value], i) => {
-          const secret = typeof value === "object";
-          return (
-            // biome-ignore lint/suspicious/noArrayIndexKey: rows are edited in place; a name is not a stable key while it is typed.
-            <div key={i} className="flex flex-col gap-3 rounded-sm border border-hairline p-4">
-              <div className="grid grid-cols-2 gap-3">
-                <Input
-                  aria-label={t("inspector.http.headerName")}
-                  value={name}
-                  onChange={(e) => writeHeaders(headers.map((h, j) => (j === i ? [e.target.value, h[1]] : h)))}
-                  dir="ltr"
-                />
-                <Input
-                  aria-label={secret ? t("inspector.http.secretName") : t("inspector.http.headerValue")}
-                  placeholder={secret ? "CRM_TOKEN" : t("inspector.http.valuePlaceholder")}
-                  value={secret ? value.secret : value}
-                  onChange={(e) =>
-                    writeHeaders(
-                      headers.map((h, j) =>
-                        j === i ? [h[0], secret ? { secret: e.target.value } : e.target.value] : h,
-                      ),
-                    )
-                  }
-                  dir="ltr"
-                />
-              </div>
-              <label className="flex items-center gap-2 text-small text-secondary">
-                <input
-                  type="checkbox"
-                  className="accent-accent"
-                  checked={secret}
-                  onChange={(e) =>
-                    writeHeaders(headers.map((h, j) => (j === i ? [h[0], e.target.checked ? { secret: "" } : ""] : h)))
-                  }
-                />
-                {t("inspector.http.fromSecret")}
-              </label>
-            </div>
-          );
-        })}
-        <div>
-          <Button size="compact" onClick={() => writeHeaders([...headers, ["Authorization", { secret: "" }]])}>
-            {t("inspector.http.addHeader")}
-          </Button>
-        </div>
-        <p className="text-small text-tertiary">{t("inspector.http.secretNote")}</p>
-      </div>
+      <HeaderFields headers={tool.headers ?? {}} onChange={(headers) => set({ headers } as Partial<ToolSpec>)} />
+      <Field
+        label={t("inspector.http.wait")}
+        help={t("inspector.http.waitHelp")}
+        error={waitIssue ? t("inspector.mcp.waitTooLong") : undefined}
+      >
+        {(c) => (
+          <Select
+            {...c}
+            value={String(wait)}
+            onChange={(e) => set({ timeoutMs: Number(e.target.value) * 1000 } as Partial<ToolSpec>)}
+          >
+            {waits.map((s) => (
+              <option key={s} value={s}>
+                {t("inspector.mcp.seconds", { seconds: s })}
+              </option>
+            ))}
+          </Select>
+        )}
+      </Field>
     </Section>
   );
 }

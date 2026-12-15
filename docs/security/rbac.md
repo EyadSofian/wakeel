@@ -27,6 +27,7 @@
 | `secret.write` | ✓ | ✓ |  |  |
 | `audit.read` | ✓ | ✓ |  |  |
 | `usage.read` | ✓ | ✓ |  |  |
+| `billing.manage` | ✓ |  |  |  |
 | `bot.read` | ✓ | ✓ | ✓ | ✓ |
 | `bot.create` | ✓ | ✓ | ✓ |  |
 | `bot.update` | ✓ | ✓ | ✓ |  |

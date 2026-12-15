@@ -18,6 +18,8 @@ export const REDACTED_PATHS = [
   "*.accessToken",
   "*.refreshToken",
   "*.authorization",
+  // ADR-107 §2: the end user's credential, wherever a body or object carries it.
+  "*.credential",
 ];
 
 export interface LoggerOptions {

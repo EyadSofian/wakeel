@@ -1,0 +1,202 @@
+# Production on one Hostinger VPS (KVM 8: 8 vCPU, 32 GB, Ubuntu 26.04). Replaces the Railway
+# project service for service; see docs/runbooks/deploy-hostinger.md.
+#
+# Only the edge Caddy publishes ports (80, 443). Everything else is reachable on the compose
+# network by service name, which is what the *.railway.internal names became.
+#
+# Images for the application services are built by build.sh from the exact commit each service
+# ran on Railway at the move (tag wakeel/<service>:<short-sha>), so behaviour does not change.
+# Secrets live in env/<service>.env (mode 600, never committed).
+name: wakeel
+
+x-app: &app
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "20m", max-file: "5" }
+
+services:
+  postgres:
+    <<: *app
+    # Same image and digest as Railway and docker-compose.yml.
+    image: pgvector/pgvector:0.8.7-pg17-bookworm@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
+    env_file: env/postgres.env
+    environment:
+      PGDATA: /var/lib/postgresql/data/pgdata
+    command:
+      - postgres
+      - -c
+      - shared_buffers=4GB
+      - -c
+      - effective_cache_size=12GB
+      - -c
+      - maintenance_work_mem=1GB
+      - -c
+      - work_mem=32MB
+      - -c
+      - max_connections=200
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - effective_io_concurrency=200
+      - -c
+      - wal_compression=on
+    shm_size: 2gb
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d wakeel"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    mem_limit: 10g
+
+  redis:
+    <<: *app
+    # Same major line as Railway (redis:8.2), so its RDB file loads as is.
+    image: redis:8.2
+    env_file: env/redis.env
+    # BullMQ needs noeviction: an evicted job key is a lost job.
+    command:
+      [
+        "sh",
+        "-c",
+        'exec redis-server --requirepass "$$REDIS_PASSWORD" --save 60 1 --appendonly yes --maxmemory-policy noeviction --dir /data',
+      ]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", 'redis-cli -a "$$REDIS_PASSWORD" --no-auth-warning ping | grep -q PONG']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    mem_limit: 4g
+
+  objects:
+    <<: *app
+    # S3-compatible store (ADR-013), replacing the Railway bucket. Public at files.wakeelk.org for
+    # presigned uploads and downloads; the api and worker use it on the network.
+    image: rustfs/rustfs:1.0.5@sha256:b81d16a90ee25bd9511280127ca1471788c6e874cf0f0da759645f46b2dc1d74
+    env_file: env/objects.env
+    environment:
+      RUSTFS_CONSOLE_ENABLE: "false"
+    volumes:
+      - object-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:9000/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    mem_limit: 2g
+
+  migrate:
+    # One-shot: roles, migrations, read-only schema report. `docker compose run --rm migrate`.
+    profiles: ["ops"]
+    image: wakeel/migrate:${REV_MIGRATE}
+    env_file: env/migrate.env
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  egress:
+    <<: *app
+    image: wakeel/egress:${REV_EGRESS}
+    env_file: env/egress.env
+    mem_limit: 1g
+
+  sandbox:
+    <<: *app
+    image: wakeel/sandbox:${REV_SANDBOX}
+    env_file: env/sandbox.env
+    depends_on: [egress]
+    mem_limit: 2g
+
+  parser:
+    <<: *app
+    image: wakeel/parser:${REV_PARSER}
+    env_file: env/parser.env
+    mem_limit: 4g
+
+  api:
+    <<: *app
+    image: wakeel/api:${REV_API}
+    env_file: env/api.env
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      objects: { condition: service_healthy }
+      egress: { condition: service_started }
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "/nodejs/bin/node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/health/ready').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+    mem_limit: 3g
+
+  worker:
+    <<: *app
+    image: wakeel/worker:${REV_WORKER}
+    env_file: env/worker.env
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      objects: { condition: service_healthy }
+      sandbox: { condition: service_started }
+      parser: { condition: service_started }
+    mem_limit: 4g
+
+  studio:
+    <<: *app
+    image: wakeel/studio:${REV_STUDIO}
+    env_file: env/studio.env
+    depends_on: [api, site]
+    mem_limit: 512m
+
+  site:
+    <<: *app
+    image: wakeel/site:${REV_SITE}
+    env_file: env/site.env
+    mem_limit: 256m
+
+  demo:
+    <<: *app
+    image: wakeel/demo:${REV_DEMO}
+    env_file: env/demo.env
+    depends_on: [api]
+    mem_limit: 512m
+
+  adapter-chatwoot:
+    <<: *app
+    image: wakeel/adapter-chatwoot:${REV_ADAPTER}
+    env_file: env/adapter-chatwoot.env
+    depends_on:
+      redis: { condition: service_healthy }
+    mem_limit: 512m
+
+  edge:
+    <<: *app
+    # TLS for every public name (Let's Encrypt), then plain HTTP to the services.
+    image: caddy:2.10.2-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on: [studio, api, demo, adapter-chatwoot, objects]
+    mem_limit: 512m
+
+volumes:
+  pg-data:
+  redis-data:
+  object-data:
+  caddy-data:
+  caddy-config:

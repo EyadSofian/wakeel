@@ -20,6 +20,8 @@ type ActionProps = Common & {
   onClick: () => void;
   type?: "button" | "submit";
   ariaLabel?: string;
+  /** While its action is under way: the button cannot be pressed again. */
+  busy?: boolean;
 };
 
 const reduceMotion = () =>
@@ -132,6 +134,8 @@ export function Button(props: LinkProps | ActionProps) {
       type={props.type ?? "button"}
       onClick={props.onClick}
       aria-label={ariaLabel}
+      disabled={props.busy}
+      aria-busy={props.busy ? true : undefined}
     >
       {inner}
     </button>

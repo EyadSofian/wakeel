@@ -1,5 +1,17 @@
-import type { AgentPorts, CheckpointStore, HttpRequest } from "@wakeel/agents";
-import { AppError, type Json, type ModelSpec, type PageMeta, type SecretRef } from "@wakeel/contracts";
+import { createHash } from "node:crypto";
+import {
+  type AgentPorts,
+  type CheckpointStore,
+  type HttpRequest,
+  type McpServer,
+  type McpServerTarget,
+  type McpSessionCache,
+  maskList,
+  maskValues,
+  mcpClient,
+  mcpSessionCache,
+} from "@wakeel/agents";
+import { AppError, type Json, type ModelSpec, type PageMeta, type ToolHeaderValue } from "@wakeel/contracts";
 import {
   type Database,
   deleteCheckpointThread,
@@ -45,11 +57,25 @@ export interface AgentPortDeps {
   code: CodePort;
   /** Plaintext of a workspace secret (Variables → Secrets), or `undefined` when there is none. */
   secret(name: string): Promise<string | undefined>;
+  /**
+   * ADR-107 §2: the end user's credential for this turn, when the host app sent one that has not
+   * expired. Only HTTP headers that ask for it receive it.
+   */
+  credential?: string;
+  /** Plaintext the model must never read back: secret values and the credential (ADR-107 §2). */
+  redact?: readonly string[];
   /** POST /v1/fetch on the egress service. */
   egress(request: EgressRequest): Promise<{ status: number; body: Uint8Array; headers: Record<string, string> }>;
-  handoff(reason: string): Promise<void>;
+  handoff(reason: string, summary: string): Promise<void>;
   now(): Date;
+  /** The bot's secret values (the turn's redaction set); masked in MCP results (ADR-109 §3). */
+  redact?: readonly string[];
+  /** MCP sessions; the process-wide cache when absent. */
+  mcpSessions?: McpSessionCache;
 }
+
+/** One cache per worker process: a warm worker pays the MCP handshake once per server (ADR-109 §3). */
+const MCP_SESSIONS = mcpSessionCache({ ttlMs: 10 * 60_000 });
 
 export interface EgressRequest {
   workspaceId: string;
@@ -71,17 +97,48 @@ export function bodyAsJson(body: Uint8Array): Json {
   }
 }
 
-async function resolveHeaders(headers: Record<string, string | SecretRef>, secret: AgentPortDeps["secret"]) {
+/**
+ * Header values of a calling tool, HTTP or MCP, resolved in one place (ADR-109 §5): written values
+ * as they are, secrets from the bot's values, the end user's credential (ADR-107 §2). `secrets` collects the plaintext it read, so the
+ * caller can mask it. Every value read goes into `secrets` too, so it is masked.
+ */
+export async function resolveHeaders(
+  headers: Record<string, ToolHeaderValue>,
+  deps: Pick<AgentPortDeps, "secret" | "credential">,
+  secrets: string[] = [],
+) {
   const out: Record<string, string> = {};
   for (const [name, value] of Object.entries(headers)) {
     if (typeof value === "string") out[name] = value;
-    else {
-      const plain = await secret(value.secret);
+    else if ("endUser" in value) {
+      if (!deps.credential) throw new AppError("agent_credential_missing");
+      out[name] = `${value.prefix ?? ""}${deps.credential}`;
+      secrets.push(deps.credential);
+    } else {
+      const plain = await deps.secret(value.secret);
       if (plain === undefined) throw new AppError("agent_secret_missing", { key: value.secret });
       out[name] = plain;
+      secrets.push(plain);
     }
   }
   return out;
+}
+
+/**
+ * A service that reflects a header in its answer (an error page that prints the request, say) must
+ * not hand the credential or a secret to the model: every occurrence becomes `[redacted]`.
+ */
+export function redactBody(body: Uint8Array, values: readonly string[]): Uint8Array {
+  const needles = values.filter((v) => v.length >= 4);
+  if (needles.length === 0) return body;
+  let text = Buffer.from(body).toString("utf8");
+  let changed = false;
+  for (const needle of needles) {
+    if (!text.includes(needle)) continue;
+    text = text.split(needle).join("[redacted]");
+    changed = true;
+  }
+  return changed ? new TextEncoder().encode(text) : body;
 }
 
 export function agentPorts(deps: AgentPortDeps, turn: AgentTurnContext): AgentPorts {
@@ -95,6 +152,48 @@ export function agentPorts(deps: AgentPortDeps, turn: AgentTurnContext): AgentPo
       steps.set(key, step);
     }
     return step;
+  };
+
+  // ADR-109 §3: an MCP server is reached only through egress, like an HTTP tool.
+  const mcp = mcpClient({
+    cache: deps.mcpSessions ?? MCP_SESSIONS,
+    send: async (request) => {
+      const response = await deps.egress({
+        workspaceId: turn.workspaceId,
+        url: request.url,
+        method: "POST",
+        headers: request.headers,
+        body: request.body,
+        timeoutMs: request.timeoutMs,
+        signal: request.signal,
+      });
+      return { status: response.status, headers: response.headers, body: Buffer.from(response.body).toString("utf8") };
+    },
+  });
+  const mcpTarget = async (
+    server: McpServer,
+    idempotencyKey?: string,
+  ): Promise<{ target: McpServerTarget; mask: string[] }> => {
+    const used: string[] = [];
+    const headers = await resolveHeaders(
+      { ...server.headers, ...(server.auth ? { Authorization: server.auth } : {}) },
+      deps,
+      used,
+    );
+    if (server.auth) headers["Authorization"] = `Bearer ${headers["Authorization"]}`;
+    // A session belongs to one workspace, address and set of credentials; the key holds a hash, not them.
+    const key = createHash("sha256")
+      .update(JSON.stringify([turn.workspaceId, server.url, Object.entries(headers).sort()]))
+      .digest("hex");
+    return {
+      target: {
+        url: server.url,
+        headers: { ...headers, ...(idempotencyKey ? { "idempotency-key": idempotencyKey } : {}) },
+        timeoutMs: server.timeoutMs,
+        key,
+      },
+      mask: maskList([...used, ...(deps.redact ?? [])]),
+    };
   };
 
   return {
@@ -162,7 +261,7 @@ export function agentPorts(deps: AgentPortDeps, turn: AgentTurnContext): AgentPo
     },
     http: {
       async send(request) {
-        const headers = await resolveHeaders(request.headers, deps.secret);
+        const headers = await resolveHeaders(request.headers, deps);
         const hasBody = request.body !== undefined;
         const response = await deps.egress({
           workspaceId: turn.workspaceId,
@@ -178,17 +277,29 @@ export function agentPorts(deps: AgentPortDeps, turn: AgentTurnContext): AgentPo
           timeoutMs: request.timeoutMs,
           signal: request.signal,
         });
-        return { status: response.status, body: bodyAsJson(response.body) };
+        return {
+          status: response.status,
+          body: bodyAsJson(
+            redactBody(response.body, [...(deps.redact ?? []), ...(deps.credential ? [deps.credential] : [])]),
+          ),
+        };
       },
     },
     mcp: {
-      // Remote MCP servers need an MCP client that speaks through egress; until it exists the
-      // Studio does not offer the tool, and a spec that has one fails clearly here.
-      list: async () => {
-        throw new AppError("agent_mcp_unavailable");
+      async list({ server, signal }) {
+        const { target } = await mcpTarget(server);
+        return (await mcp.listTools(target, signal)).tools;
       },
-      call: async () => {
-        throw new AppError("agent_mcp_unavailable");
+      async call({ server, tool, args, idempotencyKey, signal }) {
+        const { target, mask } = await mcpTarget(server, idempotencyKey);
+        try {
+          return maskValues(await mcp.callTool(target, tool, args, signal), mask);
+        } catch (err) {
+          // A server may repeat what it was sent in its error; the message reaches the trace.
+          if (err instanceof AppError && err.code === "agent_mcp_failed")
+            throw new AppError("agent_mcp_failed", maskValues(err.params, mask));
+          throw err;
+        }
       },
     },
     code: {
@@ -206,7 +317,7 @@ export function agentPorts(deps: AgentPortDeps, turn: AgentTurnContext): AgentPo
         return outcome.value;
       },
     },
-    handoff: async ({ reason }) => deps.handoff(reason),
+    handoff: async ({ reason, summary }) => deps.handoff(reason, summary),
     now: deps.now,
   };
 }
