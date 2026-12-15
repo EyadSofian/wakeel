@@ -60,9 +60,9 @@ export const EndUserCredentialRef = z.object({
 });
 export type EndUserCredentialRef = z.infer<typeof EndUserCredentialRef>;
 
-/** An HTTP tool header's value: written text, a workspace secret, or the end user's credential. */
-export const HttpHeaderValue = z.union([z.string().max(500), SecretRef, EndUserCredentialRef]);
-export type HttpHeaderValue = z.infer<typeof HttpHeaderValue>;
+/** A tool header's value: written text, a workspace secret, or the end user's credential. */
+export const ToolHeaderValue = z.union([z.string().max(500), SecretRef, EndUserCredentialRef]);
+export type ToolHeaderValue = z.infer<typeof ToolHeaderValue>;
 
 const toolBase = {
   name: ToolName,
@@ -87,7 +87,7 @@ export const HttpToolSpec = z.object({
     .string()
     .max(2000)
     .regex(HTTPS_ADDRESS, "Use a full https:// address, for example https://api.example.com/orders"),
-  headers: z.record(z.string().regex(/^[A-Za-z0-9-]{1,64}$/), HttpHeaderValue).default({}),
+  headers: z.record(z.string().regex(/^[A-Za-z0-9-]{1,64}$/), ToolHeaderValue).default({}),
   input: ToolInputSchema.default(EMPTY_INPUT),
   timeoutMs: z.number().int().min(500).max(30_000).default(10_000),
 });

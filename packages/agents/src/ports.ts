@@ -1,5 +1,5 @@
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
-import type { HttpHeaderValue, Json, ModelSpec, PageMeta, SecretRef, TableRuntimeCall } from "@wakeel/contracts";
+import type { Json, ModelSpec, PageMeta, SecretRef, TableRuntimeCall, ToolHeaderValue } from "@wakeel/contracts";
 
 /**
  * What the agent runtime needs from the platform (ADR-079 §1). The runtime is pure orchestration:
@@ -37,7 +37,7 @@ export interface HttpRequest {
    * Values, secret references or the end user's credential (ADR-107 §2); the port resolves the
    * references, the runtime never sees what they hold.
    */
-  headers: Record<string, HttpHeaderValue>;
+  headers: Record<string, ToolHeaderValue>;
   body?: Json;
   timeoutMs: number;
   idempotencyKey: string;

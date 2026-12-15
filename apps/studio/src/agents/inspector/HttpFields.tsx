@@ -1,4 +1,4 @@
-import type { HttpHeaderValue, HttpToolSpec, ToolSpec } from "@wakeel/contracts/browser";
+import type { HttpToolSpec, ToolHeaderValue, ToolSpec } from "@wakeel/contracts/browser";
 import { Button, Field, Input, Select } from "@wakeel/ui";
 import { Globe } from "lucide-react";
 import type { z } from "zod";
@@ -11,9 +11,9 @@ import { EXAMPLE_URL, Section, useIssue } from "./parts";
  */
 
 type Source = "text" | "secret" | "credential";
-const sourceOf = (value: HttpHeaderValue): Source =>
+const sourceOf = (value: ToolHeaderValue): Source =>
   typeof value === "string" ? "text" : "endUser" in value ? "credential" : "secret";
-const emptyOf = (source: Source): HttpHeaderValue =>
+const emptyOf = (source: Source): ToolHeaderValue =>
   source === "text" ? "" : source === "secret" ? { secret: "" } : { endUser: "credential" };
 
 export function HttpFields({
@@ -28,7 +28,7 @@ export function HttpFields({
   const t = useT();
   const urlIssue = useIssue(`tools.${index}.url`);
   const headers = Object.entries(tool.headers ?? {});
-  const writeHeaders = (rows: [string, HttpHeaderValue][]) =>
+  const writeHeaders = (rows: [string, ToolHeaderValue][]) =>
     set({ headers: Object.fromEntries(rows.filter(([k]) => k)) } as Partial<ToolSpec>);
   return (
     <Section title={t("inspector.http.title")} icon={Globe}>
@@ -64,7 +64,7 @@ export function HttpFields({
         <span className="text-body font-medium text-primary">{t("inspector.http.headers")}</span>
         {headers.map(([name, value], i) => {
           const source = sourceOf(value);
-          const set = (next: HttpHeaderValue) => writeHeaders(headers.map((h, j) => (j === i ? [h[0], next] : h)));
+          const set = (next: ToolHeaderValue) => writeHeaders(headers.map((h, j) => (j === i ? [h[0], next] : h)));
           return (
             // biome-ignore lint/suspicious/noArrayIndexKey: rows are edited in place; a name is not a stable key while it is typed.
             <div key={i} className="flex flex-col gap-3 rounded-sm border border-hairline p-4">

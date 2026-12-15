@@ -1,5 +1,5 @@
 import type { AgentPorts, CheckpointStore, HttpRequest } from "@wakeel/agents";
-import { AppError, type HttpHeaderValue, type Json, type ModelSpec, type PageMeta } from "@wakeel/contracts";
+import { AppError, type Json, type ModelSpec, type PageMeta, type ToolHeaderValue } from "@wakeel/contracts";
 import {
   type Database,
   deleteCheckpointThread,
@@ -79,7 +79,7 @@ export function bodyAsJson(body: Uint8Array): Json {
 }
 
 async function resolveHeaders(
-  headers: Record<string, HttpHeaderValue>,
+  headers: Record<string, ToolHeaderValue>,
   deps: Pick<AgentPortDeps, "secret" | "credential">,
 ) {
   const out: Record<string, string> = {};
