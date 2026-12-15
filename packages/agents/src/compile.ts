@@ -8,6 +8,7 @@ import {
   autoRetrieveMiddleware,
   budgetMiddleware,
   type Emit,
+  fastModelMiddleware,
   historyMiddleware,
   instrumentMiddleware,
   type TurnMeter,
@@ -35,6 +36,8 @@ export interface CompileOptions {
   meter: TurnMeter;
   /** The turn's page cards (ADR-093): every search records what it may show here. */
   ledger?: CardLedger;
+  /** The turn's message is only small talk (ADR-110 §4); with `model.fast`, its first call is fast. */
+  smallTalk?: boolean;
 }
 
 export interface CompiledAgent {
@@ -150,12 +153,15 @@ export async function compileAgent(opts: CompileOptions): Promise<CompiledAgent>
   // approvalTools() covers declared names; expandedNames() adds each allowed MCP tool.
   for (const n of approvalTools(spec)) if (tools.has(n)) approvals.add(n);
   const { model, fallbacks, id } = await modelWithFallbacks(spec, undefined, ports);
+  const fastId = opts.smallTalk ? spec.model.fast : undefined;
+  const fast = fastId ? await ports.chatModel({ ...spec.model, id: fastId, fallbacks: [] }, "agent") : undefined;
   const events = instrumentMiddleware({
     agent: AGENT_MAIN,
     model: id,
     emit: opts.emit,
     now: () => ports.now(),
     meter: opts.meter,
+    ...(fast && fastId ? { modelName: (m: unknown) => (m === fast ? fastId : undefined) } : {}),
   });
   const all = [
     ...[...tools.values()].map((t) => t.langchain),
@@ -171,6 +177,8 @@ export async function compileAgent(opts: CompileOptions): Promise<CompiledAgent>
       events.tools,
       budgetMiddleware({ limits: spec.limits, language: spec.language, agent: AGENT_MAIN }),
       historyMiddleware(),
+      // Outside the model events, so the step is reported with the model that answered it.
+      ...(fast ? [fastModelMiddleware({ model: fast })] : []),
       autoRetrieveMiddleware({
         knowledge: spec.knowledge,
         ports,

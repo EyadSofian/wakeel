@@ -72,7 +72,9 @@ export function HeaderFields({
                     placeholder={t("inspector.http.prefixPlaceholder")}
                     value={value.prefix ?? ""}
                     onChange={(e) =>
-                      set(e.target.value ? { endUser: "credential", prefix: e.target.value } : { endUser: "credential" })
+                      set(
+                        e.target.value ? { endUser: "credential", prefix: e.target.value } : { endUser: "credential" },
+                      )
                     }
                     dir="ltr"
                   />
