@@ -275,7 +275,7 @@ function sendProblem(
 ): void {
   const params = error.code === "internal_error" ? { ...error.params, requestId } : error.params;
   const problem: Problem = {
-    type: `${BRAND.docsUrl}/errors/${error.code}`,
+    type: `${BRAND.errorTypeBase}:${error.code}`,
     title: error.title,
     status: ERRORS[error.code].status,
     code: error.code,

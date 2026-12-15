@@ -53,7 +53,7 @@ describe("problem documents (acceptance 0.9)", () => {
       status: 404,
       title: "We could not find that",
       fix: "Check the id, or it may have been deleted.",
-      type: expect.stringMatching(/\/errors\/not_found$/),
+      type: expect.stringMatching(/^urn:wakeelk:error:not_found$/),
     });
     expect(problem.requestId).toMatch(REQUEST_ID_PATTERN);
     expect(res.headers["x-request-id"]).toBe(problem.requestId);

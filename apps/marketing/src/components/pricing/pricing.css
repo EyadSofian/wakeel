@@ -57,134 +57,80 @@
 .mk-billing__option[aria-pressed="true"] .mk-billing__save {
   color: var(--accent);
 }
-
-/* The book (from 810 px). */
-.mk-book {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  width: 100%;
-  max-width: 1120px;
-  perspective: 2000px;
+.mk-tier__flag {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding-inline: var(--space-5);
+  border-radius: var(--radius-full);
+  background: var(--accent-subtle);
+  color: var(--accent-text);
+  font-size: var(--mk-text-small);
+  font-weight: var(--type-weight-semibold);
 }
 
-.mk-book__page {
-  display: grid;
-  grid-row: 1;
+.mk-tier__headline {
+  font-size: var(--mk-text-title);
+  line-height: var(--mk-line-title);
+  font-weight: var(--type-weight-semibold);
 }
 
-.mk-book__page--left {
-  grid-column: 1;
-}
-
-.mk-book__page--right {
-  grid-column: 2;
-}
-
-.mk-book__leaf {
-  position: relative;
-  z-index: 2;
-  display: grid;
-  grid-row: 1;
-  grid-column: 2;
-  transform-origin: 0% 50%;
-  transform-style: preserve-3d;
-}
-
-.mk-book__face {
-  display: grid;
-  grid-area: 1 / 1;
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-}
-
-.mk-book__face--back {
-  transform: rotateY(180deg);
-}
-
-.mk-phone {
-  display: none;
-  width: 100%;
-}
-
-.mk-phone__set {
-  display: grid;
-  gap: var(--space-7);
-}
-
-.mk-phone__set[hidden] {
-  display: none;
-}
-
-/* A plan card. */
-.mk-plan {
-  display: grid;
-  grid-template-rows: auto auto auto 1fr;
-  gap: var(--space-8);
-  padding: var(--space-10);
-  background: var(--bg-surface);
-  border: var(--mk-hairline) solid var(--border-hairline);
-  color: var(--text-primary);
-}
-
-.mk-plan[data-edge="start"] {
-  border-radius: var(--radius-xl) 0 0 var(--radius-xl);
-  border-inline-end-width: 0;
-}
-
-.mk-plan[data-edge="end"] {
-  border-radius: 0 var(--radius-xl) var(--radius-xl) 0;
-}
-
-.mk-plan[data-edge="full"] {
-  border-radius: var(--radius-xl);
-}
-
-.mk-plan[data-plan="enterprise"] {
-  background: var(--neutral-950);
-  border-color: var(--neutral-800);
-  color: var(--brand-off-white);
-}
-
-.mk-plan[data-plan="enterprise"] .mk-muted,
-.mk-plan[data-plan="enterprise"] .mk-price__label,
-.mk-plan[data-plan="enterprise"] .mk-plan__subhead {
-  color: var(--neutral-300);
-}
-
-.mk-plan[data-plan="enterprise"] .mk-checklist svg {
-  color: var(--accent);
-}
-
-.mk-plan__head {
-  display: grid;
-  gap: var(--space-4);
-}
-
-.mk-plan__cta {
-  justify-self: start;
-}
-
-.mk-plan__body {
-  display: grid;
-  align-content: start;
-  gap: var(--space-6);
-  padding-top: var(--space-8);
-  border-top: var(--mk-hairline) solid var(--border-hairline);
-}
-
-.mk-plan[data-plan="enterprise"] .mk-plan__body {
-  border-top-color: var(--neutral-800);
-}
-
-.mk-plan__subhead {
+.mk-tier__subhead {
   color: var(--text-secondary);
-  font-size: var(--font-size-content);
+  font-size: var(--mk-text-small);
   font-weight: var(--type-weight-medium);
 }
 
-.mk-plan .mk-checklist {
-  font-size: var(--font-size-content);
-  line-height: var(--line-height-content);
+.mk-tier__features {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--mk-text-small);
+  line-height: var(--mk-line-small);
+}
+
+.mk-tier__features li {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.mk-tier__features svg {
+  margin-top: 3px;
+}
+
+.mk-tier__tick {
+  color: var(--accent-text);
+}
+
+.mk-tier__soon {
+  color: var(--text-tertiary);
+}
+
+.mk-tier__features li[data-status="planned"] {
+  color: var(--text-secondary);
+}
+
+.mk-tier__planned {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  margin-inline-start: var(--space-3);
+  padding-inline: var(--space-3);
+  border: var(--mk-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-full);
+  color: var(--text-tertiary);
+  font-size: 12px;
+  font-weight: var(--type-weight-medium);
+  vertical-align: 1px;
+}
+
+.mk-pricing__note {
+  max-width: 72ch;
+  text-align: center;
 }
 
 .mk-price {
@@ -193,7 +139,7 @@
 }
 
 .mk-price__value {
-  font-size: var(--mk-display-1);
+  font-size: var(--mk-display-2);
   line-height: 1;
   font-weight: var(--type-weight-semibold);
   font-variant-numeric: tabular-nums;
@@ -212,29 +158,16 @@
   color: var(--text-secondary);
 }
 
-.mk-plan[data-plan="enterprise"] .mk-price__unit {
-  color: var(--neutral-300);
-}
-
 .mk-price__label {
   color: var(--text-secondary);
   font-size: var(--font-size-content);
   line-height: var(--line-height-content);
+  /* Two lines reserved (ADR-098 §3): live prices arriving after load, or the annual sentence
+     replacing the monthly one, never change the height of the price row. */
+  min-block-size: calc(2 * var(--line-height-content));
 }
 
-@media (max-width: 809px) {
-  .mk-book {
-    display: none;
-  }
-
-  .mk-phone {
-    display: block;
-  }
-
-  .mk-plan {
-    padding: var(--space-9) var(--space-7);
-  }
-
+@media (max-width: 559px) {
   .mk-billing {
     width: 100%;
   }
@@ -251,15 +184,433 @@
   }
 }
 
-/* Right to left: the spine is the leaf's right edge, so it turns from there. */
-[dir="rtl"] .mk-book__leaf {
-  transform-origin: 100% 50%;
+/*
+ * The plan sheet: the plans are joined pages of one sheet (no gaps, shared rules between them),
+ * the last page is dark. Columns share rows through subgrid so names, prices, buttons, allowances
+ * and feature lists line up across plans.
+ */
+.mk-pricing {
+  width: 100%;
 }
 
-[dir="rtl"] .mk-plan[data-edge="start"] {
-  border-radius: 0 var(--radius-xl) var(--radius-xl) 0;
+.mk-sheet {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(5, auto);
+  width: 100%;
+  border: var(--mk-hairline) solid var(--border-strong);
+  border-radius: var(--radius-xl);
+  background: var(--bg-surface);
+  overflow: hidden;
+  perspective: 1200px;
 }
 
-[dir="rtl"] .mk-plan[data-edge="end"] {
-  border-radius: var(--radius-xl) 0 0 var(--radius-xl);
+.mk-sheet__plan {
+  display: grid;
+  grid-row: span 5;
+  grid-template-rows: subgrid;
+  gap: var(--space-7);
+  padding: var(--space-10) var(--space-9);
+  text-align: start;
+}
+
+.mk-sheet__plan + .mk-sheet__plan {
+  border-inline-start: var(--mk-hairline) solid var(--border-hairline);
+}
+
+.mk-sheet__plan[data-featured] {
+  border-inline-start: 0;
+  background: var(--neutral-950);
+  color: var(--brand-off-white);
+}
+
+.mk-sheet__plan[data-featured] .mk-sheet__audience,
+.mk-sheet__plan[data-featured] .mk-price__label,
+.mk-sheet__plan[data-featured] .mk-price__unit,
+.mk-sheet__plan[data-featured] .mk-tier__subhead,
+.mk-sheet__plan[data-featured] .mk-sheet__allowances dt,
+.mk-sheet__plan[data-featured] .mk-tier__features li[data-status="planned"] {
+  color: var(--brand-medium-gray);
+}
+
+.mk-sheet__plan[data-featured] .mk-sheet__allowances,
+.mk-sheet__plan[data-featured] .mk-sheet__allowances div {
+  border-color: color-mix(in srgb, var(--brand-off-white) 16%, transparent);
+}
+
+.mk-sheet__plan[data-featured] .mk-tier__planned {
+  border-color: color-mix(in srgb, var(--brand-off-white) 24%, transparent);
+  color: var(--brand-light-gray);
+}
+
+.mk-sheet__plan[data-featured] .mk-tier__flag {
+  background: var(--accent);
+  color: var(--neutral-950);
+}
+
+.mk-sheet__head {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+}
+
+.mk-sheet__name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.mk-sheet__audience {
+  color: var(--text-secondary);
+  font-size: var(--mk-text-small);
+  line-height: var(--mk-line-small);
+}
+
+/* The figure turns about its own top edge, like the corner of a page. */
+.mk-sheet .mk-price {
+  align-content: start;
+  transform-origin: 50% 0;
+  backface-visibility: hidden;
+}
+
+.mk-sheet .mk-price__value {
+  font-size: var(--mk-display-1);
+  letter-spacing: -0.02em;
+}
+
+/*
+ * The actions row holds room for two buttons whether or not the plan is sold online yet, so "Buy"
+ * arriving with the live catalogue after load moves nothing (ADR-098 §3).
+ */
+.mk-sheet__actions {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+  min-block-size: calc(2 * var(--mk-control) + var(--space-4));
+}
+
+.mk-sheet__actions .mk-btn {
+  width: 100%;
+  justify-content: center;
+}
+
+/* What went wrong opening a checkout, and what to do: beside the button that asked. */
+.mk-sheet__problem {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  gap: var(--space-3);
+  align-items: start;
+  color: var(--text-secondary);
+  font-size: var(--mk-text-small);
+  line-height: var(--mk-line-small);
+}
+
+.mk-sheet__problem svg {
+  margin-top: 3px;
+  color: var(--error);
+}
+
+.mk-sheet__problem strong {
+  color: var(--text-primary);
+  font-weight: var(--type-weight-semibold);
+}
+
+.mk-sheet__plan[data-featured] .mk-sheet__problem {
+  color: var(--brand-medium-gray);
+}
+
+.mk-sheet__plan[data-featured] .mk-sheet__problem strong {
+  color: var(--brand-off-white);
+}
+
+.mk-pricing__pay {
+  max-width: 72ch;
+  margin-top: calc(var(--space-10) * -1 + var(--space-6));
+  text-align: center;
+}
+
+.mk-sheet__allowances {
+  display: grid;
+  align-content: start;
+  margin: 0;
+  border-top: var(--mk-hairline) solid var(--border-hairline);
+}
+
+.mk-sheet__allowances div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding-block: var(--space-4);
+  border-bottom: var(--mk-hairline) solid var(--border-hairline);
+}
+
+.mk-sheet__allowances dt {
+  color: var(--text-secondary);
+  font-size: var(--mk-text-small);
+}
+
+.mk-sheet__allowances dd {
+  margin: 0;
+  font-size: var(--mk-text-body);
+  font-weight: var(--type-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.mk-sheet__features {
+  display: grid;
+  align-content: start;
+  gap: var(--space-5);
+}
+
+/* Enterprise: one solid turquoise strip under the sheet, as strong as the brand colour allows. */
+.mk-enterprise {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-9);
+  width: 100%;
+  padding: var(--space-10);
+  border-radius: var(--radius-xl);
+  background: var(--accent);
+  color: var(--neutral-950);
+  text-align: start;
+}
+
+.mk-enterprise__copy {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.mk-enterprise__kicker {
+  font-size: var(--mk-text-small);
+  font-weight: var(--type-weight-semibold);
+}
+
+.mk-enterprise__points {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mk-enterprise__points li {
+  display: flex;
+  gap: var(--space-4);
+  align-items: flex-start;
+  font-size: var(--mk-text-small);
+  line-height: var(--mk-line-small);
+}
+
+.mk-enterprise__points svg {
+  flex: none;
+  margin-top: var(--space-2);
+}
+
+.mk-enterprise__cta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: var(--mk-control-large);
+  padding-inline: var(--space-9);
+  border-radius: var(--radius-md);
+  background: var(--neutral-950);
+  color: var(--brand-off-white);
+  font-weight: var(--type-weight-semibold);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: transform var(--duration-base) var(--ease-out);
+}
+
+.mk-enterprise__cta:hover {
+  transform: translateY(calc(var(--space-1) * -1));
+}
+
+.mk-enterprise__cta:focus-visible {
+  outline: 2px solid var(--neutral-950);
+  outline-offset: 3px;
+}
+
+/* In every plan: four plain promises in one row. */
+.mk-every {
+  display: grid;
+  gap: var(--space-6);
+  width: 100%;
+  text-align: start;
+}
+
+.mk-every__title {
+  font-weight: var(--type-weight-semibold);
+}
+
+.mk-every__list {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mk-every__list li {
+  display: grid;
+  gap: var(--space-4);
+  align-content: start;
+  padding-top: var(--space-6);
+  border-top: 2px solid var(--neutral-950);
+  color: var(--text-secondary);
+  font-size: var(--mk-text-small);
+  line-height: var(--mk-line-small);
+}
+
+.mk-every__list svg {
+  color: var(--accent-text);
+}
+
+@media (max-width: 1023px) {
+  .mk-sheet {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+  }
+
+  .mk-sheet__plan {
+    grid-row: auto;
+    grid-template-rows: none;
+  }
+
+  .mk-sheet__plan + .mk-sheet__plan {
+    border-inline-start: 0;
+    border-top: var(--mk-hairline) solid var(--border-hairline);
+  }
+
+  .mk-enterprise {
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--space-9);
+  }
+
+  .mk-enterprise__cta {
+    justify-self: start;
+  }
+
+  .mk-every__list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 559px) {
+  .mk-sheet__plan {
+    padding: var(--space-9) var(--space-7);
+  }
+
+  .mk-every__list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mk-enterprise__cta {
+    transition: none;
+  }
+}
+
+/*
+ * The comparison matrix. Named apart from the home page's `.mk-compare` grid, which used to leak
+ * into this table and push its cells off to one side.
+ */
+.mk-matrix-wrap {
+  overflow-x: auto;
+  border: var(--mk-hairline) solid var(--border-strong);
+  border-radius: var(--radius-xl);
+  background: var(--bg-surface);
+}
+
+.mk-matrix {
+  width: 100%;
+  min-width: 720px;
+  border-collapse: collapse;
+  font-size: var(--mk-text-small);
+}
+
+.mk-matrix th,
+.mk-matrix td {
+  padding: var(--space-5) var(--space-7);
+  border-bottom: var(--mk-hairline) solid var(--border-hairline);
+  text-align: start;
+  vertical-align: middle;
+}
+
+.mk-matrix thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg-surface);
+  vertical-align: bottom;
+}
+
+.mk-matrix thead th[scope="col"]:not(:first-child) {
+  width: 20%;
+}
+
+.mk-matrix__plan {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.mk-matrix__plan strong {
+  font-size: var(--mk-text-title);
+  font-weight: var(--type-weight-semibold);
+}
+
+.mk-matrix__plan span {
+  color: var(--text-secondary);
+  font-weight: var(--type-weight-normal);
+  font-variant-numeric: tabular-nums;
+}
+
+.mk-matrix [data-featured] {
+  background: color-mix(in srgb, var(--neutral-950) 4%, var(--bg-surface));
+}
+
+.mk-matrix thead th[data-featured] {
+  background: var(--neutral-950);
+  color: var(--brand-off-white);
+}
+
+.mk-matrix thead th[data-featured] .mk-matrix__plan span {
+  color: var(--brand-medium-gray);
+}
+
+.mk-matrix__group th {
+  padding-top: var(--space-9);
+  background: var(--bg-surface);
+  font-size: var(--mk-text-body);
+  font-weight: var(--type-weight-semibold);
+}
+
+.mk-matrix tbody th[scope="row"] {
+  font-weight: var(--type-weight-normal);
+}
+
+.mk-matrix__num {
+  font-weight: var(--type-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.mk-matrix__yes {
+  color: var(--accent-text);
+}
+
+.mk-matrix__soon,
+.mk-matrix__no {
+  color: var(--text-tertiary);
+}
+
+.mk-matrix tbody tr:last-child th,
+.mk-matrix tbody tr:last-child td {
+  border-bottom: 0;
+}
+.mk-buy {
+  margin-bottom: var(--space-10);
 }

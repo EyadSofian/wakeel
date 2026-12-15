@@ -1,6 +1,7 @@
-import { createHmac } from "node:crypto";
+import { superuserQuery } from "@wakeel/db/testing";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { STUDIO, type Stack, signUp, startStack, uniqueEmail } from "./stack";
+import { rotated, secretFrom, totp } from "./totp";
 
 /**
  * Two-factor authentication over HTTP (ADR-066 §D), against a real Postgres.
@@ -21,48 +22,6 @@ beforeAll(async () => {
 afterAll(async () => {
   await stack?.stop();
 });
-
-/** RFC 4648 base32, which is how a TOTP secret travels in an otpauth URI. */
-function base32Decode(input: string): Buffer {
-  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-  let bits = "";
-  for (const ch of input.replace(/=+$/, "").toUpperCase()) {
-    const index = alphabet.indexOf(ch);
-    if (index < 0) continue;
-    bits += index.toString(2).padStart(5, "0");
-  }
-  const bytes: number[] = [];
-  for (let i = 0; i + 8 <= bits.length; i += 8) bytes.push(Number.parseInt(bits.slice(i, i + 8), 2));
-  return Buffer.from(bytes);
-}
-
-/** RFC 6238. `step` shifts the window, which is how the stale-code case is exercised. */
-function totp(secret: string, step = 0, digits = 6, period = 30): string {
-  const counter = Math.floor(Date.now() / 1000 / period) + step;
-  const buf = Buffer.alloc(8);
-  buf.writeBigUInt64BE(BigInt(counter));
-  const hmac = createHmac("sha1", base32Decode(secret)).update(buf).digest();
-  const offset = (hmac[hmac.length - 1] as number) & 0x0f;
-  const code =
-    (((hmac[offset] as number) & 0x7f) << 24) |
-    (((hmac[offset + 1] as number) & 0xff) << 16) |
-    (((hmac[offset + 2] as number) & 0xff) << 8) |
-    ((hmac[offset + 3] as number) & 0xff);
-  return String(code % 10 ** digits).padStart(digits, "0");
-}
-
-const secretFrom = (uri: string): string => {
-  const value = new URL(uri).searchParams.get("secret");
-  if (value === null) throw new Error(`no secret in ${uri}`);
-  return value;
-};
-
-/** A browser keeps whatever cookie the last answer set; these tests do the same. */
-const rotated = (raw: unknown, fallback: string): string => {
-  const all = Array.isArray(raw) ? (raw as string[]) : typeof raw === "string" ? [raw] : [];
-  const session = all.find((v) => v.includes("session_token"));
-  return session?.split(";")[0] ?? fallback;
-};
 
 interface Who {
   cookie: string;
@@ -104,6 +63,46 @@ async function enrol() {
 
   return { who, secret, backupCodes };
 }
+
+describe("an account without a password (Google only)", () => {
+  /** A signed-up account made passwordless, as one created with Continue with Google is. */
+  async function googleOnly() {
+    const user = await signUp(stack.app, uniqueEmail());
+    await superuserQuery(stack.pg.urls, "update accounts set password = null where user_id = $1", [user.userId]);
+    return { user, who: { cookie: user.cookie, csrf: user.csrf } satisfies Who };
+  }
+
+  test("turns two-factor on without a password right after signing in", async () => {
+    const { who } = await googleOnly();
+    const started = await post("/v1/auth/mfa/enrol", {}, who);
+    expect(started.statusCode, started.body).toBe(200);
+    const { totpUri } = started.json() as { totpUri: string };
+    const confirmed = await post("/v1/auth/mfa/confirm", { code: totp(secretFrom(totpUri)) }, who);
+    expect(confirmed.statusCode, confirmed.body).toBe(204);
+    who.cookie = rotated(confirmed.headers["set-cookie"], who.cookie);
+    expect((await status(who)).json()).toEqual({ enabled: true });
+  });
+
+  test("an old session cannot do it: sign in again first", async () => {
+    const { user, who } = await googleOnly();
+    await superuserQuery(
+      stack.pg.urls,
+      "update sessions set created_at = now() - interval '20 minutes' where user_id = $1",
+      [user.userId],
+    );
+    const res = await post("/v1/auth/mfa/enrol", {}, who);
+    expect(res.statusCode).toBe(403);
+    expect(res.json().code).toBe("recent_sign_in_required");
+    expect((await status(who)).json()).toEqual({ enabled: false });
+  });
+
+  test("an account that has a password must still give it", async () => {
+    const user = await signUp(stack.app, uniqueEmail());
+    const res = await post("/v1/auth/mfa/enrol", {}, { cookie: user.cookie, csrf: user.csrf });
+    expect(res.statusCode).toBe(401);
+    expect(res.json().code).toBe("invalid_credentials");
+  });
+});
 
 describe("enrolment", () => {
   test("is off until it is turned on", async () => {

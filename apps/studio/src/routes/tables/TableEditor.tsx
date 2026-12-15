@@ -1,8 +1,9 @@
 import { useMutation } from "@tanstack/react-query";
-import { type Column, ColumnType, newElementId, type TableSchema } from "@wakeel/contracts";
+import { type Column, ColumnType, newElementId, type TableSchema } from "@wakeel/contracts/browser";
 import { Button, Dialog, Field, Input, Select, Textarea } from "@wakeel/ui";
+import { api } from "@wakeel/web/api";
 import { useState } from "react";
-import { api } from "../../api/client";
+import { type MessageKey, useT } from "../../i18n";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 
 type Definition = Omit<TableSchema, "id">;
@@ -16,6 +17,19 @@ const newColumn = (): Column => ({
   searchable: false,
 });
 const identifier = "[A-Za-z_][A-Za-z0-9_]{0,47}";
+const TYPE_LABEL: Record<ColumnType, MessageKey> = {
+  string: "tables.type.string",
+  number: "tables.type.number",
+  boolean: "tables.type.boolean",
+  date: "tables.type.date",
+  enum: "tables.type.enum",
+  json: "tables.type.json",
+};
+const FLAGS = [
+  { flag: "required", labelKey: "tables.flag.required" },
+  { flag: "unique", labelKey: "tables.flag.unique" },
+  { flag: "searchable", labelKey: "tables.flag.searchable" },
+] as const satisfies readonly { flag: string; labelKey: MessageKey }[];
 
 export function TableEditor({
   path,
@@ -30,6 +44,7 @@ export function TableEditor({
   close(): void;
   saved(): void;
 }) {
+  const t = useT();
   const [confirmRemoval, setConfirmRemoval] = useState(false);
   const [name, setName] = useState(table?.name ?? "");
   const [draft, setDraft] = useState(column ?? newColumn);
@@ -60,7 +75,7 @@ export function TableEditor({
     },
     onSuccess: saved,
   });
-  const title = !table ? "New table" : column ? "Edit column" : "Add column";
+  const title = t(!table ? "tables.editor.newTable" : column ? "tables.editor.editColumn" : "tables.editor.addColumn");
   return (
     <Dialog
       open
@@ -78,12 +93,12 @@ export function TableEditor({
               }}
               disabled={mutation.isPending || table?.columns.length === 1}
             >
-              {confirmRemoval ? "Confirm delete" : "Delete column"}
+              {confirmRemoval ? t("tables.editor.confirmDelete") : t("tables.editor.deleteColumn")}
             </Button>
           )}
-          <Button onClick={close}>Cancel</Button>
+          <Button onClick={close}>{t("tables.cancel")}</Button>
           <Button variant="primary" type="submit" form="table-editor" disabled={mutation.isPending}>
-            {table ? "Save" : "Create table"}
+            {table ? t("tables.save") : t("tables.editor.create")}
           </Button>
         </>
       }
@@ -97,9 +112,9 @@ export function TableEditor({
         }}
       >
         {mutation.isError && <ProblemBanner error={mutation.error} />}
-        {confirmRemoval && <p role="status">Deleting the column removes its values from every row.</p>}
+        {confirmRemoval && <p role="status">{t("tables.editor.deleteWarning")}</p>}
         {!table && (
-          <Field label="Table name">
+          <Field label={t("tables.editor.tableName")}>
             {(props) => (
               <Input
                 {...props}
@@ -112,7 +127,7 @@ export function TableEditor({
             )}
           </Field>
         )}
-        <Field label="Column name">
+        <Field label={t("tables.editor.columnName")}>
           {(props) => (
             <Input
               {...props}
@@ -124,7 +139,7 @@ export function TableEditor({
             />
           )}
         </Field>
-        <Field label="Type">
+        <Field label={t("tables.editor.type")}>
           {(props) => (
             <Select
               {...props}
@@ -133,14 +148,14 @@ export function TableEditor({
             >
               {ColumnType.options.map((type) => (
                 <option key={type} value={type}>
-                  {type.charAt(0).toUpperCase() + type.slice(1)}
+                  {t(TYPE_LABEL[type])}
                 </option>
               ))}
             </Select>
           )}
         </Field>
         {draft.type === "enum" && (
-          <Field label="Options" help="Enter one option per line.">
+          <Field label={t("tables.editor.options")} help={t("tables.editor.optionsHelp")}>
             {(props) => (
               <Textarea
                 {...props}
@@ -154,10 +169,10 @@ export function TableEditor({
           </Field>
         )}
         <div className="flex flex-wrap gap-4">
-          {(["required", "unique", "searchable"] as const).map((flag) => (
+          {FLAGS.map(({ flag, labelKey }) => (
             <label key={flag} className="flex items-center gap-2 text-small">
               <input type="checkbox" checked={draft[flag]} onChange={(e) => change({ [flag]: e.target.checked })} />
-              {flag.charAt(0).toUpperCase() + flag.slice(1)}
+              {t(labelKey)}
             </label>
           ))}
         </div>

@@ -39,7 +39,11 @@ export const solutions: readonly Solution[] = [
         detail: "The knowledge base returns the passages; the reply uses them.",
         kind: "action",
       },
-      { step: "Look up the order", detail: "A table or your order API, called from a code card.", kind: "action" },
+      {
+        step: "Look up the order",
+        detail: "A table tool, or your order API through an HTTP request tool.",
+        kind: "action",
+      },
       {
         step: "Hand off on refunds or complaints",
         detail: "With the reason and a summary for the agent.",
@@ -80,7 +84,7 @@ export const solutions: readonly Solution[] = [
         kind: "action",
       },
       { step: "Collect lead details", detail: "Typed questions, saved to a table.", kind: "action" },
-      { step: "Send to your CRM", detail: "Through your CRM’s API from a code card.", kind: "action" },
+      { step: "Send to your CRM", detail: "Through your CRM’s API, with an HTTP request tool.", kind: "action" },
       { step: "Hand off ready buyers", detail: "To the sales team with a summary.", kind: "handoff" },
     ],
     integrations: ["hubspot", "odoo", "salesforce", "n8n", "chatwoot"],
@@ -92,7 +96,7 @@ export const solutions: readonly Solution[] = [
     faqs: [
       {
         q: "Can it book meetings?",
-        a: "Yes, through your scheduling tool’s API, for example Cal.com or Calendly, called from a code card.",
+        a: "Yes, through your scheduling tool’s API, for example Cal.com or Calendly, called with an HTTP request tool.",
       },
     ],
   },
@@ -111,12 +115,12 @@ export const solutions: readonly Solution[] = [
     workflow: [
       {
         step: "Customer asks about an order",
-        detail: "Order number or phone, collected by a question card.",
+        detail: "The agent asks for the order number or phone.",
         kind: "input",
       },
       {
         step: "Check the store",
-        detail: "Your store’s order API through a code card and the egress service.",
+        detail: "Your store’s order API through an HTTP request tool and the egress service.",
         kind: "action",
       },
       { step: "Explain the policy", detail: "From the returns policy in the knowledge base.", kind: "action" },
@@ -151,7 +155,7 @@ export const solutions: readonly Solution[] = [
       { step: "Learner describes a goal", detail: "In Arabic, English or both.", kind: "input" },
       {
         step: "Recommend from the catalogue",
-        detail: "An Autonomous node limited to the catalogue search and a courses table.",
+        detail: "An agent limited to the catalogue search and a courses table.",
         kind: "action",
       },
       { step: "Answer schedule and price questions", detail: "From the table, not from memory.", kind: "action" },

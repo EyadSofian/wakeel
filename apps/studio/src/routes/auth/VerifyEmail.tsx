@@ -63,7 +63,6 @@ export function VerifyEmail({ token }: { token: string | undefined }) {
         <Button
           variant="primary"
           size="large"
-          className="wk-auth-cta"
           onClick={() => void navigate({ to: session.data === null ? "/sign-in" : "/" })}
         >
           {t("auth.verify.continue")}

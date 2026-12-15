@@ -1,13 +1,12 @@
 /** Content in the visitor's locale. English modules are the source; Arabic ones mirror their shape. */
 import { type Locale, useT } from "../i18n";
 import { CATEGORY_AR, DETAIL_AR, methodAr, STATUS_HELP_AR, STATUS_LABEL_AR, summaryAr } from "./ar/integrations";
-import { claimsAr, generalFaqsAr, heroPhrasesAr, plansAr, pricingFaqsAr } from "./ar/misc";
+import { claimsAr, generalFaqsAr, plansAr, pricingFaqsAr } from "./ar/misc";
 import { featuresAr } from "./ar/platform";
 import { solutionsAr } from "./ar/solutions";
 import { claim } from "./claims";
 import type { Plan } from "./commercial";
 import { generalFaqs, pricingFaqs } from "./faq";
-import { heroPhrases } from "./hero";
 import {
   type Integration,
   type IntegrationCategory,
@@ -23,7 +22,6 @@ export const useStrings = () => useT(strings);
 
 export const featuresFor = (l: Locale) => (l === "ar" ? featuresAr : features);
 export const solutionsFor = (l: Locale) => (l === "ar" ? solutionsAr : solutions);
-export const heroFor = (l: Locale) => (l === "ar" ? heroPhrasesAr : heroPhrases);
 export const faqsFor = (l: Locale) =>
   l === "ar" ? { general: generalFaqsAr, pricing: pricingFaqsAr } : { general: generalFaqs, pricing: pricingFaqs };
 

@@ -24,6 +24,7 @@ export function userView(user: BridgeEndUser): BridgeUser {
     id: user.id,
     externalId: user.externalId,
     attributes: user.attributes,
+    groups: user.groups,
     createdAt: user.createdAt.toISOString(),
   };
   for (const field of PROFILE_FIELDS) {

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigint, boolean, integer, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { bigint, boolean, customType, integer, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
 /**
  * Drizzle mirrors of migration 0005 (task 4.1). The SQL file is the source of truth: constraints,
@@ -35,7 +35,22 @@ export const endUsers = pgTable("end_users", {
   externalId: text("external_id").notNull(),
   attributes: jsonb("attributes").notNull().default(sql`'{}'::jsonb`),
   vars: jsonb("vars").notNull().default(sql`'{}'::jsonb`),
+  /** ADR-087 §4: set only by the Bridge; matched against kb_documents.access_groups. */
+  accessGroups: text("access_groups").array().notNull().default(sql`'{}'`),
   createdAt: at("created_at").notNull().defaultNow(),
+  updatedAt: at("updated_at").notNull().defaultNow(),
+});
+
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
+
+/** ADR-107 §2: the end user's sealed credential (migration 0041). Read only by its repository. */
+export const endUserCredentials = pgTable("end_user_credentials", {
+  endUserId: text("end_user_id").primaryKey(),
+  workspaceId: text("workspace_id").notNull(),
+  connectionId: text("connection_id").notNull(),
+  ciphertext: bytea("ciphertext").notNull(),
+  keyVersion: integer("key_version").notNull(),
+  expiresAt: at("expires_at").notNull(),
   updatedAt: at("updated_at").notNull().defaultNow(),
 });
 

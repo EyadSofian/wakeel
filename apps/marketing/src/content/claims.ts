@@ -18,25 +18,26 @@ export interface Claim {
 export const claims: readonly Claim[] = [
   {
     id: "studio",
-    name: "Visual Studio",
+    name: "Agent builder",
     status: "preview",
-    wording: "Lay out a conversation as workflows of nodes and cards.",
+    wording:
+      "Describe an agent and attach documents; the Architect drafts the agent, its specialists and tools as a graph you can edit.",
     limits: "Building is designed for a desktop browser; phones are not supported for editing.",
   },
   {
-    id: "standard-node",
-    name: "Standard nodes",
-    status: "preview",
-    wording: "Standard nodes run their cards in order, the same way every time.",
-  },
-  {
-    id: "autonomous-node",
-    name: "Autonomous nodes",
+    id: "specialists",
+    name: "Specialist agents",
     status: "preview",
     wording:
-      "The model decides only where you allow it, using only the tools listed on the node and leaving only through exits you declared.",
-    limits:
-      "Model output can still be wrong. Test with evaluations and keep a person in the loop for decisions that matter.",
+      "A main agent hands separate jobs to specialist agents; each sees only the task it is given and returns its answer.",
+  },
+  {
+    id: "declared-tools",
+    name: "Declared tools and approvals",
+    status: "preview",
+    wording:
+      "The agent calls only the tools listed on it, and a tool can wait for a person to approve it before it runs.",
+    limits: "Model output can still be wrong. Test before you publish and ask for approval on actions that matter.",
   },
   {
     id: "sandboxed-code",
@@ -63,19 +64,19 @@ export const claims: readonly Claim[] = [
     id: "tables",
     name: "Tables",
     status: "preview",
-    wording: "Typed tables your agent can read and update through cards and tools.",
+    wording: "Typed tables your agent can read, and update where you allow it, through a table tool.",
   },
   {
-    id: "emulator",
-    name: "Emulator",
+    id: "test-chat",
+    name: "Test chat",
     status: "preview",
-    wording: "Test a draft beside the canvas before anyone else sees it.",
+    wording: "Chat with the draft and see each step as it runs, before anyone else sees it.",
   },
   {
     id: "versions",
     name: "Versions",
     status: "preview",
-    wording: "Publishing creates a version that never changes; roll back in one step.",
+    wording: "Publishing creates a version that never changes; each connection answers with the version you choose.",
   },
   {
     id: "bridge-api",
@@ -106,16 +107,16 @@ export const claims: readonly Claim[] = [
   },
   {
     id: "traces",
-    name: "Traces",
+    name: "Runs",
     status: "preview",
-    wording: "Step through what happened in a turn: what the model saw, what it called and what it returned.",
+    wording: "See each step of every reply: the searches, model calls and tool calls, with their time and tokens.",
   },
   {
     id: "evaluations",
     name: "Evaluations",
     status: "preview",
-    wording: "Write test cases for a bot and run them before you publish.",
-    limits: "Code cards are blocked while an evaluation runs, so cases that need them must use test data.",
+    wording: "Write test cases for an agent and run them before you publish.",
+    limits: "Evaluations run through the API; the Studio does not have an evaluations screen yet.",
   },
   {
     id: "usage-metering",
@@ -134,15 +135,17 @@ export const claims: readonly Claim[] = [
     name: "Model providers",
     status: "preview",
     wording:
-      "Use Anthropic and OpenAI models with your own keys today; other providers are added to your workspace on request.",
+      "Choose from the Anthropic and OpenAI models in the platform's registry; other providers are added on request.",
     limits:
       "Only models in the platform's model registry can be selected; other providers' models are added on request.",
   },
   {
-    id: "byok",
-    name: "Your own model keys",
+    id: "managed-models",
+    name: "Models included",
     status: "preview",
-    wording: "Bring your own model keys; they are stored encrypted per workspace.",
+    wording:
+      "Models run on Wakeelk's provider accounts and are included in your plan; you choose the model, with no API keys to set up.",
+    limits: "Usage is metered as AI turns against the plan's monthly allowance.",
   },
   {
     id: "chatwoot-adapter",
@@ -167,7 +170,7 @@ export const claims: readonly Claim[] = [
     id: "trace-redaction",
     name: "Secret redaction",
     status: "preview",
-    wording: "Secrets are kept out of logs and traces.",
+    wording: "Secrets are kept out of logs and runs.",
   },
   { id: "sso", name: "Single sign-on", status: "not-offered", wording: "" },
   {

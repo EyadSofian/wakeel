@@ -17,7 +17,7 @@ export function PlatformPage() {
       <PageHero kicker={c.kicker} title={c.title} lead={c.lead} />
       <section className="mk-section--tight">
         <div className="mk-container">
-          <ProductFigure id="canvas" priority />
+          <ProductFigure id="build-graph" priority />
         </div>
       </section>
       {GROUPS.map((g, gi) => (

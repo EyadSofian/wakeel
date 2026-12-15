@@ -1,4 +1,4 @@
-import { AppError, ModelProvider } from "@wakeel/contracts";
+import { AppError, ModelProvider, ModelTier } from "@wakeel/contracts";
 import { z } from "zod";
 import shipped from "./models.json" with { type: "json" };
 
@@ -15,6 +15,8 @@ export const ModelEntry = z.object({
   /** The provider's own model id. */
   providerModel: z.string().min(1),
   kind: z.enum(["chat", "embedding", "rerank"]),
+  /** Which plans include it (ADR-088 §3.3). Knowledge models stay standard so every plan can search. */
+  tier: ModelTier.default("standard"),
   contextWindow: z.number().int().positive(),
   maxOutput: z.number().int().positive(),
   capabilities: z.object({

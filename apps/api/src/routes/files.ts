@@ -7,9 +7,11 @@ import {
   type FileResponse,
   type PresignedRequest,
 } from "@wakeel/contracts";
-import { createFile, type FileRecord, getBot, getFile, markFileReady } from "@wakeel/db";
+import { assertWithinPlan, createFile, type FileRecord, getBot, getFile, markFileReady } from "@wakeel/db";
 import { audit } from "@wakeel/telemetry";
 import type { FastifyInstance, FastifyRequest } from "fastify";
+import { z } from "zod";
+import { pathParams } from "../params";
 import { auditActor, requirePermission, type StudioDeps } from "../studio";
 
 /**
@@ -36,11 +38,7 @@ const invalid = (path: string, code: string, message: string) =>
 /** The declared type without parameters (`text/plain; charset=utf-8` → `text/plain`), lowercased. */
 const baseMime = (mime: string) => (mime.split(";")[0] ?? "").trim().toLowerCase();
 
-const fileParam = (request: FastifyRequest) => {
-  const parsed = FileId.safeParse((request.params as { fileId?: unknown }).fileId);
-  if (!parsed.success) throw new AppError("not_found");
-  return parsed.data;
-};
+const fileParam = (request: FastifyRequest) => pathParams(z.object({ fileId: FileId }), request).fileId;
 
 export async function fileRoutes(app: FastifyInstance, deps: StudioDeps): Promise<void> {
   const base = "/v1/workspaces/:workspaceId/files";
@@ -63,6 +61,7 @@ export async function fileRoutes(app: FastifyInstance, deps: StudioDeps): Promis
     const userId = ctx.type === "user" ? ctx.session.user.id : null;
     const file = await deps.db.withWorkspace(ctx.workspaceId, async (tx) => {
       if (body.botId) await getBot(tx, body.botId);
+      await assertWithinPlan(tx, "storageBytes", body.size, new Date());
       const row = await createFile(tx, {
         workspaceId: ctx.workspaceId,
         botId: body.botId ?? null,

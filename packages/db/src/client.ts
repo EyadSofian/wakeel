@@ -8,6 +8,16 @@ import pg from "pg";
 /** The transaction handed to `withWorkspace` callbacks: a Drizzle transaction scoped to one workspace. */
 export type Tx = Parameters<Parameters<NodePgDatabase["transaction"]>[0]>[0];
 
+/**
+ * A handle on the platform tables: the pool, or a transaction the caller already holds.
+ *
+ * Repositories that change platform rows take this rather than `NodePgDatabase`, so a caller can
+ * put the change and the record of it (an admin audit entry, ADR-103) in one transaction. Their own
+ * `transaction()` then opens a savepoint inside the caller's, and nothing commits until the caller's
+ * does.
+ */
+export type PlatformDb = NodePgDatabase | Tx;
+
 export interface DatabaseOptions {
   /** app_rw connection string (`DATABASE_URL`). */
   url: string | Secret<string>;
@@ -166,7 +176,7 @@ export function createDatabase(options: DatabaseOptions): Database {
       },
       async kbSourcesDue(now, limit) {
         const { rows } = await pool.query<{ sourceId: string; workspaceId: string }>(
-          'select source_id as "sourceId", workspace_id as "workspaceId" from lookup.kb_sources_due($1, $2)',
+          'select source_id as "sourceId", workspace_id as "workspaceId" from lookup.kb_sources_due_v2($1, $2)',
           [now, limit],
         );
         return rows;

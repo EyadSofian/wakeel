@@ -24,7 +24,7 @@ test("RTL content gets line-height 1.75, LTR keeps the token", async ({ page }) 
   expect(arabic.lineHeight / arabic.fontSize).toBeCloseTo(1.75, 2);
   expect(["0px", "normal"]).toContain(arabic.letterSpacing);
   const english = await style("english_arabic_name");
-  expect(english.lineHeight).toBe(22);
+  expect(english.lineHeight).toBe(24); // --line-height-content (ADR-080 type scale)
 });
 
 test("a long unbroken token stays inside its box", async ({ page }) => {
@@ -43,7 +43,7 @@ test("the approved brand mark loads and the theme choice survives reload", async
   // 435 KB and far larger than the 44 px it renders at. Same artwork, re-encoded, never redrawn.
   // Two elements carry the mark: the brand panel's, and the one the mobile card shows instead
   // (ADR-066 V8). At this viewport the panel's is the visible one.
-  const mark = page.locator('img.wk-auth-mark[src="/brand/wakeelk-mark-160.png"]');
+  const mark = page.locator('img.wk-signin__mark[src="/brand/wakeelk-mark-160.png"]');
   await expect(mark).toBeVisible();
   // Still proves the file decoded rather than 404ing into a broken image, and that its aspect
   // ratio matches the master's 1000x600.
@@ -62,11 +62,10 @@ test("the approved brand mark loads and the theme choice survives reload", async
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 });
 
-test("system theme applies before a user pins a choice", async ({ page }) => {
+test("light is the standard theme, even when the system is dark, until a person picks dark", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/sign-in");
-  await expect(page.getByRole("button", { name: "Switch to light theme" })).toBeVisible();
-  await page.emulateMedia({ colorScheme: "light" });
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await expect(page.getByRole("button", { name: "Switch to dark theme" })).toBeVisible();
 });
 

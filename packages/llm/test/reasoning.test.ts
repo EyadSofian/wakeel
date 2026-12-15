@@ -69,7 +69,6 @@ function setup() {
     credentials: {
       workspaceKey: async () => "key",
       platformKey: async () => undefined,
-      platformKeysAllowed: async () => false,
     },
     onUsage: async () => {},
     sleep: async () => {},

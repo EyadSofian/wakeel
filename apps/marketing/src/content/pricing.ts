@@ -29,10 +29,42 @@ export function priceView(price: FixedPrice, billing: Billing): PriceView {
 }
 
 export function formatUsd(amount: number): string {
+  return formatMoney(amount, "USD");
+}
+
+/**
+ * A catalogue price for a billing choice (ADR-098 §3), in major units. `null` when the plan is a
+ * custom quote. Annual figures come from the catalogue's own annual price, not from a discount the
+ * site assumes; a plan without an annual price shows its monthly price under either choice.
+ */
+export function livePriceView(
+  price: { monthly: { amountCents: number | null }; annual: { amountCents: number | null } | null },
+  billing: Billing,
+): PriceView | null {
+  const monthlyCents = price.monthly.amountCents;
+  if (monthlyCents === null) return null;
+  const monthly = monthlyCents / 100;
+  const annualCents = price.annual?.amountCents ?? null;
+  const fullYear = monthlyCents * 12;
+  const discountPercent =
+    annualCents === null || fullYear === 0 ? 0 : Math.round(((fullYear - annualCents) / fullYear) * 100);
+  if (billing === "monthly" || annualCents === null) {
+    return { perMonth: monthly, chargedYearly: null, savingYearly: null, discountPercent };
+  }
+  return {
+    perMonth: annualCents / 100 / 12,
+    chargedYearly: annualCents / 100,
+    savingYearly: (fullYear - annualCents) / 100,
+    discountPercent,
+  };
+}
+
+/** An amount in a plan's currency, whole when it is whole. */
+export function formatMoney(amount: number, currency: string): string {
   const whole = Number.isInteger(amount);
   return new Intl.NumberFormat("en-US", {
     style: "currency",
-    currency: "USD",
+    currency,
     minimumFractionDigits: whole ? 0 : 2,
     maximumFractionDigits: whole ? 0 : 2,
   }).format(amount);

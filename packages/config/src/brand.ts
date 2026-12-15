@@ -9,6 +9,19 @@ export const BRAND = {
   name: "Wakeelk",
   nameAr: "وكيلك",
   domain: "wakeelk.org",
+  /**
+   * Where a customer writes to a person. The mailbox is on Hostinger and is read by people, so it
+   * belongs anywhere a human reply is expected: the website, support and billing.
+   *
+   * It is deliberately not the sender of account email. Those come from the transactional provider
+   * as accounts@notify.wakeelk.org, on a subdomain, so a problem with marketing or bulk reputation
+   * can never take password resets down with it.
+   *
+   * Verification and password reset carry no reply-to at all. They are security messages: a reply
+   * to one is not a conversation anybody should be waiting on, and inviting one would be a promise
+   * that nothing is set up to keep. A template that genuinely expects an answer sets this itself.
+   */
+  contactEmail: "contact@wakeelk.org",
   category: "AI Agent Platform",
   /** The approved artwork is PNG; mark and favicon are cropped display variants. */
   logo: {
@@ -22,6 +35,14 @@ export const BRAND = {
   },
   /** Package scope, CLI name and the prefix of public contract names (headers, key prefixes). */
   codeName: "wakeel",
-  /** Public documentation; problem documents link to `${docsUrl}/errors/<code>` (ADR-012). */
-  docsUrl: "https://docs.{{PLATFORM_DOMAIN}}",
+  /**
+   * What a problem document puts in `type`.
+   *
+   * This was `https://docs.{{PLATFORM_DOMAIN}}/errors/<code>` — a template nobody ever filled in,
+   * so every error the api returned, in production, named a host that does not exist. A URN says
+   * which error this is without promising a page to read, which is the honest version of what we
+   * can offer today. When a documentation site exists, point this at it: the shape of `type` is
+   * opaque to clients and only ever compared for equality.
+   */
+  errorTypeBase: "urn:wakeelk:error",
 } as const;

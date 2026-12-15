@@ -51,5 +51,6 @@ describe("API keys", () => {
     expect(KEY_SCOPES).toContain("bot.update");
     expect(KEY_SCOPES).toContain("workspace.read");
     expect(KEY_SCOPES).not.toContain("workspace.delete");
+    expect(KEY_SCOPES).not.toContain("billing.manage");
   });
 });

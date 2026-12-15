@@ -48,7 +48,12 @@ export function EmptyState({ title, detail, action }: { title: string; detail?: 
     <div className="flex flex-col items-center gap-5 px-8 py-11 text-center">
       <div className="flex flex-col gap-2">
         <p className="text-title text-primary">{title}</p>
-        {detail ? <p className="text-body text-secondary">{detail}</p> : null}
+        {/* A detail can be the agent's own words (its greeting), so it takes its own direction. */}
+        {detail ? (
+          <p dir="auto" className="text-body text-secondary">
+            {detail}
+          </p>
+        ) : null}
       </div>
       {action}
     </div>

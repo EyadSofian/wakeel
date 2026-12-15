@@ -326,3 +326,10 @@
 [dir="rtl"] .mk-flip-rtl {
   transform: scaleX(-1);
 }
+
+/* A row of links or buttons under a section's copy. */
+.mk-hero__ctas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}

@@ -1,15 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { type Column, TableSchemaResponse } from "@wakeel/contracts";
+import { type Column, TableSchemaResponse } from "@wakeel/contracts/browser";
 import { Button, Dialog, EmptyState, Skeleton, Table, Td, THead, Th, Tr } from "@wakeel/ui";
+import { api } from "@wakeel/web/api";
 import { useState } from "react";
-import { api } from "../../api/client";
+import { useAgentCrumbs } from "../../agents/Breadcrumb";
 import { tablePath, useTableSchemas } from "../../api/tables";
+import { useLocale, useT } from "../../i18n";
 import { AppShell } from "../../shell/AppShell";
 import { Page, PageHeader } from "../../shell/PageHeader";
 import { ProblemBanner } from "../../shell/ProblemBanner";
-import { Breadcrumb } from "../bot/BotCanvas";
-import { useLoadState } from "../bot/BotLayout";
 import { TableEditor } from "./TableEditor";
 import { TableGrid } from "./TableGrid";
 
@@ -25,15 +25,10 @@ export function TablesScreen({
   botId: string;
   tableId?: string;
 }) {
-  const ready = useLoadState() === "ready";
+  const crumbs = useAgentCrumbs(workspaceId, botId);
   return (
-    <AppShell
-      title={<Breadcrumb workspaceId={workspaceId} ready={ready} page="Tables" />}
-      workspaceId={workspaceId}
-      botId={botId}
-      active="Tables"
-    >
-      <Page>
+    <AppShell bar={false} workspaceId={workspaceId} botId={botId} active="Tables">
+      <Page crumbs={crumbs}>
         {tableId ? (
           <TableDetail key={tableId} workspaceId={workspaceId} botId={botId} id={tableId} />
         ) : (
@@ -45,16 +40,17 @@ export function TablesScreen({
 }
 
 function TablesList({ workspaceId, botId }: { workspaceId: string; botId: string }) {
+  const { t, formatNumber } = useLocale();
   const list = useTableSchemas(workspaceId, botId);
   const [creating, setCreating] = useState(false);
   const client = useQueryClient();
   return (
     <>
       <PageHeader
-        title="Tables"
+        title={t("tables.title")}
         actions={
           <Button variant="primary" onClick={() => setCreating(true)}>
-            New table
+            {t("tables.new")}
           </Button>
         }
       />
@@ -63,13 +59,13 @@ function TablesList({ workspaceId, botId }: { workspaceId: string; botId: string
       ) : list.isError ? (
         <ProblemBanner error={list.error} />
       ) : !list.data.length ? (
-        <EmptyState title="No tables yet" detail="Create a table to store structured data for this bot." />
+        <EmptyState title={t("tables.empty.title")} detail={t("tables.empty.detail")} />
       ) : (
-        <Table label="Tables">
+        <Table label={t("tables.list")}>
           <THead>
             <tr>
-              <Th>Name</Th>
-              <Th>Columns</Th>
+              <Th>{t("tables.col.name")}</Th>
+              <Th>{t("tables.col.columns")}</Th>
             </tr>
           </THead>
           <tbody>
@@ -80,7 +76,7 @@ function TablesList({ workspaceId, botId }: { workspaceId: string; botId: string
                     {table.name}
                   </Link>
                 </Td>
-                <Td>{table.columns.length}</Td>
+                <Td>{formatNumber(table.columns.length)}</Td>
               </Tr>
             ))}
           </tbody>
@@ -101,6 +97,7 @@ function TablesList({ workspaceId, botId }: { workspaceId: string; botId: string
 }
 
 function TableDetail({ workspaceId, botId, id }: { workspaceId: string; botId: string; id: string }) {
+  const t = useT();
   const root = tablePath(workspaceId, botId);
   const path = `${root}/${id}`;
   const client = useQueryClient();
@@ -120,7 +117,7 @@ function TableDetail({ workspaceId, botId, id }: { workspaceId: string; botId: s
   return (
     <>
       <Link to={listRoute} params={{ workspaceId, botId }} className="text-accent">
-        All tables
+        {t("tables.all")}
       </Link>
       {query.isPending ? (
         <Skeleton className="h-12 w-full" />
@@ -129,7 +126,10 @@ function TableDetail({ workspaceId, botId, id }: { workspaceId: string; botId: s
       ) : (
         table && (
           <>
-            <PageHeader title={table.name} actions={<Button onClick={() => setDeleting(true)}>Delete table</Button>} />
+            <PageHeader
+              title={table.name}
+              actions={<Button onClick={() => setDeleting(true)}>{t("tables.delete")}</Button>}
+            />
             <TableGrid key={table.revision} path={path} table={table} edit={setField} add={() => setField("new")} />
             {field && (
               <TableEditor
@@ -147,20 +147,20 @@ function TableDetail({ workspaceId, botId, id }: { workspaceId: string; botId: s
             {deleting && (
               <Dialog
                 open
-                title="Delete table"
+                title={t("tables.delete.title")}
                 onOpenChange={(open) => {
                   if (!open) setDeleting(false);
                 }}
                 footer={
                   <>
-                    <Button onClick={() => setDeleting(false)}>Cancel</Button>
+                    <Button onClick={() => setDeleting(false)}>{t("tables.cancel")}</Button>
                     <Button variant="primary" disabled={remove.isPending} onClick={() => remove.mutate(table.revision)}>
-                      Delete table
+                      {t("tables.delete.confirm")}
                     </Button>
                   </>
                 }
               >
-                <p>Delete this table and its rows. A published bot that uses the table prevents deletion.</p>
+                <p>{t("tables.delete.body")}</p>
                 {remove.isError && <ProblemBanner error={remove.error} />}
               </Dialog>
             )}

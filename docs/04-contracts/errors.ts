@@ -36,6 +36,7 @@ export const ERRORS = {
   idempotency_mismatch: { status: 409, title: "This idempotency key was used with different content", fix: "Use a new key for a new request." },
   rate_limited: { status: 429, title: "Too many requests", fix: "Wait {retryAfter} seconds and try again." },
   quota_exceeded: { status: 429, title: "The workspace reached its {quota} limit", fix: "Raise the cap in usage settings or wait for the next period." },
+  plan_limit_reached: { status: 403, title: "Your plan allows {limit} {resource}", fix: "Remove one you no longer need or move to a larger plan. Nothing was charged and nothing was deleted." }, // ADR-085
   payload_too_large: { status: 413, title: "That is larger than {limit}", fix: "Send less data in one request." },
 
   // Publish and definition
@@ -77,6 +78,18 @@ export const ERRORS = {
   model_auth_failed: { status: 502, title: "The key for {provider} was rejected", fix: "Update the key in workspace settings." },
   model_context_exceeded: { status: 500, title: "The conversation no longer fits in {model}'s context", fix: "Lower the transcript budget or shorten the instructions." },
   model_key_missing: { status: 409, title: "No key is set for {provider}", fix: "Add a {provider} key in Settings → Models, or choose a model from a provider that has one." },
+  // ADR-088: a model the platform sells but has no key configured for. The operator's failure.
+  model_unavailable_platform: {
+    status: 503,
+    title: "Models from {provider} are not available right now",
+    fix: "Choose a model from another provider, or contact support if this continues.",
+  },
+  // ADR-088 §3.3: the workspace's plan does not include this model.
+  model_not_in_plan: {
+    status: 403,
+    title: "{model} is not included in your plan",
+    fix: "Choose a model your plan includes, or upgrade the plan to use this one.",
+  },
   // ADR-040: the OCR tier sends page images; the configured model must read images.
   model_lacks_vision: {
     status: 422,

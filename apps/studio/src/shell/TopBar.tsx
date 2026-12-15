@@ -1,20 +1,24 @@
-import { BRAND } from "@wakeel/config/brand";
+import { useFrameUtilities } from "@wakeel/ui";
 import type { ReactNode } from "react";
-import { SignOut } from "./SignOut";
-import { ThemeToggle } from "./ThemeToggle";
 
 /**
- * ADR-065: an opaque context bar aligned with the work surface; actions retain their existing roles.
+ * The context bar (ADR-089): where you are as a breadcrumb, and the screen's own actions on the end
+ * side. The sidebar's collapse control lives in the sidebar, as in the reference. ADR-101: the
+ * frame's own controls (theme, language, the person's menu) close the bar, after a hairline, in the
+ * same corner as on every other page.
  */
-export function TopBar({ title, actions }: { title: ReactNode; actions?: ReactNode }) {
+export function TopBar({ title, actions }: { title?: ReactNode; actions?: ReactNode }) {
+  const utilities = useFrameUtilities();
   return (
-    <header className="wk-dashboard-topbar flex h-topbar shrink-0 items-center gap-6 border-b border-hairline px-8">
-      <span className="wk-dashboard-wordmark text-title font-semibold">{BRAND.name}</span>
-      <span aria-hidden="true" className="h-control-sm border-s border-hairline" />
-      <div className="min-w-0 flex-1 truncate text-body font-medium text-primary">{title}</div>
-      <ThemeToggle />
-      <SignOut />
-      {actions ? <div className="flex items-center gap-4">{actions}</div> : null}
+    <header className="flex h-topbar shrink-0 items-center gap-5 border-b border-hairline bg-surface px-7">
+      <div className="flex min-w-0 flex-1 items-center gap-3 truncate text-body text-secondary">{title}</div>
+      {actions ? <div className="flex shrink-0 items-center gap-4">{actions}</div> : null}
+      {utilities ? (
+        <>
+          {actions ? <span className="h-7 border-s border-hairline" aria-hidden="true" /> : null}
+          {utilities}
+        </>
+      ) : null}
     </header>
   );
 }

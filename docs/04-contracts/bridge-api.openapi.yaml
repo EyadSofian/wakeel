@@ -539,8 +539,45 @@ components:
           description: BCP 47 tag such as `ar-EG`.
         attributes:
           type: object
-          description: Free-form data readable by the bot as `user.attributes.*`. At most 16 KB.
+          description: >-
+            Free-form data readable by the bot as `user.attributes.*`. An agent's model reads it as
+            context about the user (ADR-107). At most 16 KB.
           additionalProperties: true
+        groups:
+          type: array
+          maxItems: 50
+          items: { type: string, minLength: 1, maxLength: 100 }
+          description: >-
+            The groups this user belongs to in your system (ADR-087). Knowledge documents with access
+            groups are searched only for users holding one of them. Replaces the stored list; `[]`
+            clears it. Not readable by the bot.
+        credential:
+          oneOf:
+            - $ref: "#/components/schemas/EndUserCredential"
+            - type: "null"
+          description: >-
+            ADR-107: an opaque token that proves who this user is to your own API, for example a
+            short-lived signed identity. Stored encrypted and never returned. The agent's model never
+            sees it; HTTP tools send it only in a header whose value is `{ "endUser": "credential" }`.
+            Send it again to refresh it (with every message is fine); `null` deletes it. Everything
+            else in `UserData` and in `metadata` may be read by the model, so never put a secret there.
+
+    EndUserCredential:
+      type: object
+      required: [value]
+      properties:
+        value:
+          type: string
+          minLength: 1
+          maxLength: 4096
+          pattern: "^[\\x21-\\x7e]+$"
+          description: The token as it is, visible ASCII without spaces.
+        expiresAt:
+          type: string
+          format: date-time
+          description: >-
+            When the token stops being used. Default 12 hours from now; it must be in the future and
+            at most 24 hours ahead, otherwise the request fails with `validation_failed`.
 
     User:
       type: object
@@ -553,6 +590,7 @@ components:
         phone: { type: string }
         locale: { type: string }
         attributes: { type: object, additionalProperties: true }
+        groups: { type: array, items: { type: string } }
         createdAt: { type: string, format: date-time }
 
     SendMessageRequest:
@@ -571,7 +609,9 @@ components:
           description: Your id for this message. Used for de-duplication when no `Idempotency-Key` is sent.
         metadata:
           type: object
-          description: Opaque data available to the bot as `event.metadata`. At most 8 KB.
+          description: >-
+            Opaque data available to the bot as `event.metadata`. An agent's model reads the newest
+            message's metadata as context, for example the page the user is on (ADR-107). At most 8 KB.
           additionalProperties: true
 
     SendEventRequest:
@@ -665,6 +705,15 @@ components:
           type: array
           maxItems: 5
           items: { $ref: "#/components/schemas/CardAction" }
+        source:
+          description: >-
+            The knowledge base page this card shows (ADR-093). Absent on cards a builder wrote. A
+            client that cannot render cards shows `title` and the `url` action's address.
+          type: object
+          required: [kind, documentId]
+          properties:
+            kind: { const: kb_page }
+            documentId: { type: string, pattern: "^doc_[0-9a-hjkmnp-tv-z]{26}$" }
 
     TextMessage:
       type: object
@@ -880,7 +929,9 @@ components:
         Part of a text message the bot is still writing (ADR-062). Sent over SSE only, always
         ephemeral, never to a webhook. `text` is the whole message so far; the `message.created`
         that follows replaces it. With `image`, the message is a picture whose line the model has
-        finished (ADR-070); `text` is its caption so far.
+        finished (ADR-070); `text` is its caption so far. With `cards`, these finished page cards
+        (ADR-093) go below the message; the `card` or `carousel` message stored after the text
+        replaces them.
       allOf:
         - $ref: "#/components/schemas/EventEnvelope"
         - type: object
@@ -899,6 +950,11 @@ components:
                   properties:
                     url: { type: string, format: uri }
                     alt: { type: string, maxLength: 300 }
+                cards:
+                  type: array
+                  minItems: 1
+                  maxItems: 3
+                  items: { $ref: "#/components/schemas/CardBody" }
     TypingEvent:
       allOf:
         - $ref: "#/components/schemas/EventEnvelope"

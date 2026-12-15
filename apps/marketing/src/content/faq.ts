@@ -17,7 +17,7 @@ export const generalFaqs: readonly Faq[] = [
   },
   {
     q: "Do I need my own model keys?",
-    a: "Yes. You add your own Anthropic or OpenAI keys, and the provider bills you directly for model usage. The Wakeelk plan price does not include model charges.",
+    a: "No. Models are included in your plan and run on Wakeelk's Anthropic and OpenAI accounts. You choose the model for each agent, and usage counts as AI turns against your plan. Other providers, such as Gemini, are added on request.",
   },
   {
     q: "How well does it handle Arabic?",
@@ -25,11 +25,11 @@ export const generalFaqs: readonly Faq[] = [
   },
   {
     q: "Can I test before going live?",
-    a: "Yes. The emulator runs your draft beside the canvas and evaluations run test suites before you publish. Test and evaluation traffic is not counted as conversations.",
+    a: "Yes. The Test screen lets you chat with the draft and shows each step as it runs, and evaluations run test cases before you publish. Test and evaluation traffic is not counted as conversations.",
   },
   {
     q: "What happens when a person needs to take over?",
-    a: "A handoff pauses the bot and sends your system an event with a reason and summary. Your team answers in your inbox, and releasing the handoff resumes the bot.",
+    a: "The agent calls its handoff tool, stops replying and sends your system an event with the reason. Your team answers in your inbox, and releasing the handoff resumes the agent.",
   },
   {
     q: "What support do you offer?",
@@ -40,26 +40,30 @@ export const generalFaqs: readonly Faq[] = [
 export const pricingFaqs: readonly Faq[] = [
   {
     q: "What is the difference between monthly and annual billing?",
-    a: "Monthly billing is $600 each month. Annual billing is one payment of $6,840 a year, which is $570 a month and $360 less than twelve monthly payments: a 5% discount.",
+    a: "Annual billing is one payment a year with 5% off. Starter is $200 a month or $2,280 a year, Business $400 or $4,560, and Agency $600 or $6,840.",
   },
   {
     q: "Does the price include model usage?",
-    a: "No. You use your own Anthropic or OpenAI keys and the provider bills you directly. Your inbox, channel and messaging providers also charge you under their own terms.",
+    a: "Yes. Model usage is included in every plan and counted as AI turns against the monthly allowance; you never open an account with a model provider. WhatsApp, your inbox, your CRM and other services bill you under their own terms.",
   },
   {
-    q: "What limits apply?",
-    a: "Limits and included usage are agreed in writing before you buy. We do not offer unlimited plans.",
+    q: "What is an AI turn?",
+    a: "One message from a customer that your agent processes and answers, however many model calls or tools that answer needs. Retries and duplicate deliveries are not counted twice, and test chats in the Studio do not count.",
+  },
+  {
+    q: "What happens when I reach an allowance?",
+    a: "Allowance checks are rolling out with these plans. Once a limit is reached, new work that needs more pauses with a message saying which one. Nothing is deleted and nothing is charged automatically: you add capacity or move to a larger plan when you choose to.",
+  },
+  {
+    q: "Can an agency charge its clients?",
+    a: "Yes. On the Agency plan you set your own service fees, collect them yourself and keep them: Wakeelk takes no commission. The subscription covers using the platform; it does not let you resell or relicense Wakeelk itself.",
   },
   {
     q: "Can I buy online?",
-    a: `Not yet. Online checkout is not active while Wakeelk is in private preview. Book a demo or write to ${SUPPORT_EMAIL} and we will send an order form.`,
+    a: `Yes. Choose a plan on the pricing page and pay by card; after paying, create your account and your plan starts. If you already have a workspace, its owner chooses a plan in Settings, Billing. Polar takes the payment as merchant of record. For Enterprise, or to pay by invoice, write to ${SUPPORT_EMAIL}.`,
   },
   {
     q: "How do cancellation and refunds work?",
     a: "Cancellation and refund terms are set out in the refunds policy and confirmed in your order before you pay.",
-  },
-  {
-    q: "Is Enterprise priced differently?",
-    a: "Enterprise is quoted for each customer, based on capacity, deployment, integration and support requirements.",
   },
 ];

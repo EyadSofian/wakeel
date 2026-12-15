@@ -1,0 +1,100 @@
+/* The Studio stylesheet's dock part. styles.css imports the parts in cascade order: keep the order. */
+
+/* The test dock: the chat, and the trace under the inspector. */
+.wk-dock {
+  container-type: inline-size;
+  position: relative;
+  display: flex;
+  height: var(--wk-pane-size, var(--size-dock));
+  min-height: var(--wk-pane-min, 0);
+  max-height: 70%;
+  flex-shrink: 1;
+  border-top: var(--size-hairline) solid var(--border-hairline);
+  background: var(--bg-surface);
+}
+.wk-dock--folded {
+  height: auto;
+  min-height: 0;
+}
+.wk-dock-chat {
+  display: flex;
+  /* ADR-101: however wide the trace is dragged, the chat keeps room for its header and box. */
+  min-width: var(--size-picker);
+  flex: 1;
+  flex-direction: column;
+}
+.wk-dock-trace {
+  position: relative;
+  display: flex;
+  width: var(--wk-pane-size, var(--size-resource-panel));
+  min-width: var(--wk-pane-min, 0);
+  max-width: 50%;
+  flex-shrink: 1;
+  flex-direction: column;
+  border-inline-start: var(--size-hairline) solid var(--border-hairline);
+}
+.wk-dock-head {
+  display: flex;
+  height: calc(var(--size-control-lg) + var(--space-4));
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-4);
+  padding-inline: var(--space-6);
+  border-bottom: var(--size-hairline) solid var(--border-hairline);
+}
+.wk-dock--folded .wk-dock-head {
+  border-bottom: none;
+}
+.wk-dock-tabs {
+  display: flex;
+  gap: var(--space-1);
+  margin-inline-start: var(--space-5);
+  padding: var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+}
+.wk-dock-tab {
+  height: var(--size-control-sm);
+  padding-inline: var(--space-5);
+  border-radius: var(--radius-xs);
+  color: var(--text-secondary);
+  font-size: var(--font-size-small);
+  font-weight: var(--type-weight-medium);
+}
+.wk-dock-tab {
+  border: var(--size-hairline) solid transparent;
+}
+.wk-dock-tab[aria-selected="true"] {
+  border-color: var(--border-hairline);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+.wk-trace-list {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: var(--space-4) var(--space-6);
+}
+.wk-trace-row {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-5);
+  padding-block: var(--space-3);
+}
+/* The line joining one step to the next. */
+.wk-trace-row + .wk-trace-row::before {
+  position: absolute;
+  inset-block-start: calc(var(--space-3) * -1 + var(--space-2));
+  inset-inline-start: calc(var(--size-icon-lg) / 2 - var(--size-hairline));
+  height: var(--space-5);
+  border-inline-start: var(--size-hairline) dashed var(--border-strong);
+  content: "";
+}
+.wk-trace-dot {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+}

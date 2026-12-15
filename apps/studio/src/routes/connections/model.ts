@@ -1,71 +1,105 @@
-import { BRIDGE_EVENT_TYPES, type BridgeDelivery, ERRORS, type StudioConnection } from "@wakeel/contracts";
+import {
+  BRIDGE_EVENT_TYPES,
+  type BridgeDelivery,
+  ERRORS,
+  type ErrorCode,
+  type StudioConnection,
+} from "@wakeel/contracts/browser";
 import type { Tone } from "@wakeel/ui";
+import type { LocaleContextValue, MessageKey } from "../../i18n";
+import { errorText } from "../../i18n/problems";
 
 /** Pure helpers for the Connections screens (task 5.5, design system §5.11). */
 
-/** Event types in the order the API documents them, with what a builder reads. */
-export const EVENT_LABELS: Record<(typeof BRIDGE_EVENT_TYPES)[number], { label: string; help: string }> = {
-  "message.created": { label: "Messages", help: "Every message the bot sends." },
-  typing: { label: "Typing", help: "When the bot starts and stops working on a reply. Not retried." },
-  "handoff.requested": { label: "Handoff requests", help: "When the bot hands the conversation to a person." },
-  "conversation.ended": { label: "Conversation ended", help: "When a conversation ends, and why." },
-  "turn.completed": { label: "Turn finished", help: "When the bot has finished answering a message." },
-  error: { label: "Errors", help: "When a turn fails." },
+/** Event types in the order the API documents them, with the catalogue keys of what a builder reads. */
+export const EVENT_LABELS: Record<(typeof BRIDGE_EVENT_TYPES)[number], { label: MessageKey; help: MessageKey }> = {
+  "message.created": { label: "connections.event.messageCreated", help: "connections.event.messageCreated.help" },
+  typing: { label: "connections.event.typing", help: "connections.event.typing.help" },
+  "handoff.requested": {
+    label: "connections.event.handoffRequested",
+    help: "connections.event.handoffRequested.help",
+  },
+  "conversation.ended": {
+    label: "connections.event.conversationEnded",
+    help: "connections.event.conversationEnded.help",
+  },
+  "turn.completed": { label: "connections.event.turnCompleted", help: "connections.event.turnCompleted.help" },
+  error: { label: "connections.event.error", help: "connections.event.error.help" },
 };
 export const EVENT_TYPES = BRIDGE_EVENT_TYPES;
 
-export const TARGET_LABELS = { production: "Published version", draft: "Draft" } as const;
+/** Catalogue keys for what a connection runs. */
+export const TARGET_LABELS = {
+  production: "connections.target.production",
+  draft: "connections.target.draft",
+} as const satisfies Record<StudioConnection["target"], MessageKey>;
 
-export function connectionStatus(c: Pick<StudioConnection, "status">): { label: string; tone: Tone | undefined } {
+export function connectionStatus(c: Pick<StudioConnection, "status">): { label: MessageKey; tone: Tone | undefined } {
   switch (c.status) {
     case "active":
-      return { label: "Active", tone: "success" };
+      return { label: "connections.status.active", tone: "success" };
     case "paused":
-      return { label: "Paused", tone: undefined };
+      return { label: "connections.status.paused", tone: undefined };
     case "disabled":
-      return { label: "Turned off", tone: "error" };
+      return { label: "connections.status.disabled", tone: "error" };
   }
 }
 
-export function deliveryStatus(d: Pick<BridgeDelivery, "status">): { label: string; tone: Tone | undefined } {
+export function deliveryStatus(d: Pick<BridgeDelivery, "status">): { label: MessageKey; tone: Tone | undefined } {
   switch (d.status) {
     case "delivered":
-      return { label: "Delivered", tone: "success" };
+      return { label: "connections.delivery.delivered", tone: "success" };
     case "pending":
-      return { label: "Waiting", tone: undefined };
+      return { label: "connections.delivery.pending", tone: undefined };
     case "failed":
-      return { label: "Retrying", tone: "warning" };
+      return { label: "connections.delivery.failed", tone: "warning" };
     case "dead":
-      return { label: "Failed", tone: "error" };
+      return { label: "connections.delivery.dead", tone: "error" };
   }
 }
 
 /**
- * Egress's codes are worded in errors.ts for bot code and take placeholders a delivery has no
- * values for; for a webhook they read like this.
+ * Every code a delivery can carry, worded in the catalogue. The webhook codes read as errors.ts
+ * does; egress's codes are worded in errors.ts for bot code and take placeholders a delivery has no
+ * values for, so for a webhook they read differently.
  */
-const WEBHOOK_WORDING: Record<string, { title: string; fix: string }> = {
-  fetch_blocked: {
-    title: "The webhook address points to a private or internal network",
-    fix: "Use a public https address for the webhook.",
+const DELIVERY_WORDING: Record<string, { title: MessageKey; fix: MessageKey }> = {
+  webhook_rejected: {
+    title: "connections.error.webhookRejected.title",
+    fix: "connections.error.webhookRejected.fix",
   },
-  fetch_failed: {
-    title: "The webhook endpoint could not be reached",
-    fix: "Check the address and that the receiving service is up.",
+  webhook_redirected: {
+    title: "connections.error.webhookRedirected.title",
+    fix: "connections.error.webhookRedirected.fix",
   },
-  rate_limited: {
-    title: "Too many webhooks were sent at once",
-    fix: "Nothing to do: the event is sent again on the retry schedule.",
+  webhook_secret_missing: {
+    title: "connections.error.webhookSecretMissing.title",
+    fix: "connections.error.webhookSecretMissing.fix",
+  },
+  webhook_stale: { title: "connections.error.webhookStale.title", fix: "connections.error.webhookStale.fix" },
+  fetch_blocked: { title: "connections.error.fetchBlocked.title", fix: "connections.error.fetchBlocked.fix" },
+  fetch_failed: { title: "connections.error.fetchFailed.title", fix: "connections.error.fetchFailed.fix" },
+  rate_limited: { title: "connections.error.rateLimited.title", fix: "connections.error.rateLimited.fix" },
+  connection_disabled: {
+    title: "connections.error.connectionDisabled.title",
+    fix: "connections.error.connectionDisabled.fix",
   },
 };
 
-/** A delivery error code as a sentence and its fix, from errors.ts; unknown codes show as they are. */
-export function describeError(code: string | null | undefined): { title: string; fix: string } | undefined {
+/**
+ * A delivery error code as a sentence and its fix in the active locale. A code outside the
+ * delivery set falls back to errors.ts; an unknown code shows as it is.
+ */
+export function describeError(
+  code: string | null | undefined,
+  t: LocaleContextValue["t"],
+  locale = "en",
+): { title: string; fix: string } | undefined {
   if (!code) return undefined;
-  const wording = WEBHOOK_WORDING[code];
-  if (wording) return wording;
-  const known = (ERRORS as Record<string, { title: string; fix: string } | undefined>)[code];
-  return known ? { title: known.title, fix: known.fix } : { title: code, fix: "" };
+  const wording = DELIVERY_WORDING[code];
+  if (wording) return { title: t(wording.title), fix: t(wording.fix) };
+  if (!(code in ERRORS)) return { title: code, fix: "" };
+  return errorText(code as ErrorCode, locale);
 }
 
 /** Every code a delivery or a test event can carry (ADR-028 §10). */

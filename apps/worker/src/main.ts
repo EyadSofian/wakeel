@@ -9,14 +9,22 @@ import {
   masterKeyEnv,
   objectStoreEnv,
   parserClientEnv,
+  platformModelEnv,
   redisEnv,
   sandboxClientEnv,
   WORKER_LIMITS,
   workerEnv,
 } from "@wakeel/config";
 import { AppError, mintCapabilityToken } from "@wakeel/contracts";
-import { createDatabase, pendingEvalRuns, s3ObjectStore, workspaces } from "@wakeel/db";
-import { createLlm } from "@wakeel/llm";
+import {
+  createDatabase,
+  effectiveModelTier,
+  pendingEvalRuns,
+  readSecretValue,
+  s3ObjectStore,
+  workspaces,
+} from "@wakeel/db";
+import { createLlm, planModels, platformCredentials, platformKeysFrom, registry } from "@wakeel/llm";
 import { CRAWLER_USER_AGENT, httpParser, visionOcr } from "@wakeel/retrieval";
 import {
   createAutonomyRunPort,
@@ -27,20 +35,30 @@ import {
 import { countMetric, createLogger, gaugeMetric, sampleStorageUsage, startMetricsServer } from "@wakeel/telemetry";
 import { Queue } from "bullmq";
 import { Redis } from "ioredis";
+import { agentEgress } from "./agent/egress";
 import { evalProcessor } from "./eval/run";
 import {
   egressGet,
+  egressRequest,
   enqueueDueSyncs,
+  INGEST_SLOT_TTL_MS,
+  INGEST_SLOTS,
+  INGEST_WORK_SLOTS,
+  ingestContextualizer,
   ingestEmbedder,
   ingestEnqueuer,
   ingestProcessor,
   mimeOf,
+  redisSlotStore,
   rerankThroughEgress,
+  type SharePointPort,
   syncEnqueuer,
   syncProcessor,
   turnKnowledge,
+  workspaceSlots,
 } from "./kb/index";
 import { rollupUsage } from "./maintenance/usage-rollup";
+import { purgeArchivedAgents } from "./turn/agent-purge";
 import {
   aiPort,
   autonomyPort,
@@ -65,6 +83,8 @@ const config = loadConfigOrExit({
   ...sandboxClientEnv,
   ...egressClientEnv,
   ...masterKeyEnv,
+  // ADR-088: Wakeelk's own provider keys; customers never enter one.
+  ...platformModelEnv,
   // Knowledge base ingestion (task 8.4): the object store and the parser service.
   ...objectStoreEnv,
   ...parserClientEnv,
@@ -95,6 +115,9 @@ if (config) {
   const enqueueSync = syncEnqueuer(syncQueue);
   const egressFor = (workspaceId: string) =>
     egressGet({ egressUrl: config.egressUrl, egressToken: config.egressToken.reveal(), workspaceId });
+  // LangChain can send traces to LangSmith when these are set; our traces stay in our database (ADR-079).
+  delete process.env["LANGSMITH_TRACING"];
+  delete process.env["LANGCHAIN_TRACING_V2"];
   const realClock = {
     now: () => Date.now(),
     sleep: (ms: number) => new Promise<void>((r) => setTimeout(r, ms)),
@@ -107,11 +130,36 @@ if (config) {
     current: { version: config.masterKeyVersion, key: config.masterKey.reveal() },
     previous: config.previousMasterKeys.reveal(),
   };
-  // The model layer (task 6.1): workspace keys only, one usage event per call.
+  // ADR-087 §6: Microsoft Graph through egress; the Entra app's secret is read from the workspace's
+  // sealed secrets only when a SharePoint source syncs or downloads.
+  const sharepoint: SharePointPort = {
+    http: (workspaceId) =>
+      egressRequest({ egressUrl: config.egressUrl, egressToken: config.egressToken.reveal(), workspaceId }),
+    clientSecret: async (workspaceId, name) =>
+      (await db.withWorkspace(workspaceId, (tx) => readSecretValue(tx, keyring, workspaceId, name)))?.reveal(),
+  };
+  // The model layer (task 6.1, ADR-088): platform keys first; a workspace's own key only for a provider the platform does not offer.
+  const credentials = platformCredentials(
+    platformKeysFrom({
+      anthropic: config.platformAnthropicApiKey.reveal(),
+      openai: config.platformOpenaiApiKey.reveal(),
+      google: config.platformGoogleApiKey.reveal(),
+      cohere: config.platformCohereApiKey.reveal(),
+      teiBaseUrl: config.platformTeiBaseUrl,
+      teiApiKey: config.platformTeiApiKey.reveal(),
+    }),
+    workspaceCredentials(db, keyring),
+  );
+  const plan = planModels({
+    registry,
+    planTier: (workspaceId) => db.withWorkspace(workspaceId, (tx) => effectiveModelTier(tx, new Date())),
+  });
+  // One usage event per call.
   const usage = recordUsage(db);
   const llm = createLlm({
     onError: (provider) => countMetric("wakeel_llm_errors_total", { provider }),
-    credentials: workspaceCredentials(db, keyring),
+    credentials,
+    plan,
     rerankFetch: rerankThroughEgress({ egressUrl: config.egressUrl, egressToken: config.egressToken.reveal() }),
     onUsage: (e) => usage(e).catch((err: unknown) => logger.error({ err, model: e.model }, "usage event not written")),
   });
@@ -165,6 +213,17 @@ if (config) {
         code,
       ),
     knowledge: (turn, record) => turnKnowledge({ db, llm }, turn, record),
+    // Studio v2 agents (ADR-079): the same model layer, retrieval, sandbox and egress.
+    agents: {
+      llm,
+      knowledge: (turn) => turnKnowledge({ db, llm }, turn, () => undefined),
+      code: (turn) =>
+        createCodePort(sandbox, {
+          capabilityToken: (exec) =>
+            mintCapabilityToken(capabilityKey, { ws: turn.workspaceId, exec, exp: Math.floor(Date.now() / 1000) + 90 }),
+        }),
+      egress: agentEgress({ egressUrl: config.egressUrl, egressToken: config.egressToken.reveal() }),
+    },
     // AI cards and the handoff summary use the same client: workspace keys, one usage event per call.
     ai: (turn) => aiPort({ llm }, turn),
     summarizeHandoff: modelHandoffSummary({ db, model: llm }),
@@ -206,35 +265,54 @@ if (config) {
             }
           },
           "kb-resync": () => enqueueDueSyncs({ db, enqueueSync }, new Date()),
+          // ADR-090: agents archived longer than the restore window are deleted for good.
+          "agent-purge": async () => {
+            const purged = await purgeArchivedAgents(db, new Date());
+            if (purged > 0) logger.info({ purged }, "archived agents purged");
+          },
           "trace-retention": () =>
             maintainTraces(db, objectStore, new Date(), config.traceRetention, () =>
               logger.warn({ code: "trace_payload_delete_failed" }, "trace payload deletion will be retried"),
             ),
         },
       ),
-      "kb-ingest": ingestProcessor({
-        db,
-        objectStore,
-        parser,
-        // ADR-041 §4: the OCR tier uses the knowledge base's vision model; none set means no OCR.
-        ocr: async ({ workspaceId, botId, settings }) => {
-          const model = settings.ocrModel;
-          if (!model) return undefined;
-          return visionOcr(async (input) =>
-            llm.readImage({ ...input, model, purpose: "kb_ocr", context: { workspaceId, mode: "live", botId } }),
-          );
+      "kb-ingest": ingestProcessor(
+        {
+          db,
+          objectStore,
+          parser,
+          // ADR-041 §4: the OCR tier uses the knowledge base's vision model; none set means no OCR.
+          ocr: async ({ workspaceId, botId, settings }) => {
+            const model = settings.ocrModel;
+            if (!model) return undefined;
+            return visionOcr(async (input) =>
+              llm.readImage({ ...input, model, purpose: "kb_ocr", context: { workspaceId, mode: "live", botId } }),
+            );
+          },
+          embed: ingestEmbedder(llm),
+          contextualize: ingestContextualizer(llm),
+          sharepoint,
+          // URL, sitemap and crawl pages are fetched through egress (ADR-020), never directly.
+          fetchRemote: async ({ workspaceId, url }) => {
+            const res = await egressFor(workspaceId)(url, { "user-agent": CRAWLER_USER_AGENT });
+            if (res.status !== 200)
+              throw new AppError("source_fetch_failed", { url, message: `the page answered ${res.status}` });
+            return { body: res.body, mime: mimeOf(res), name: url };
+          },
+          enqueue: enqueueIngest,
+          logger,
         },
-        embed: ingestEmbedder(llm),
-        // URL, sitemap and crawl pages are fetched through egress (ADR-020), never directly.
-        fetchRemote: async ({ workspaceId, url }) => {
-          const res = await egressFor(workspaceId)(url, { "user-agent": CRAWLER_USER_AGENT });
-          if (res.status !== 200)
-            throw new AppError("source_fetch_failed", { url, message: `the page answered ${res.status}` });
-          return { body: res.body, mime: mimeOf(res), name: url };
+        {
+          // ADR-087 §7: at most INGEST_SLOTS stages per workspace at once, leased in Redis.
+          slots: workspaceSlots(redisSlotStore(publisher), { limit: INGEST_SLOTS, ttlMs: INGEST_SLOT_TTL_MS }),
+          // The stages that do not call a model share a wider pool, so a crawl's pages keep moving.
+          workSlots: workspaceSlots(redisSlotStore(publisher), {
+            limit: INGEST_WORK_SLOTS,
+            ttlMs: INGEST_SLOT_TTL_MS,
+            pool: "work",
+          }),
         },
-        enqueue: enqueueIngest,
-        logger,
-      }),
+      ),
       "kb-sync": syncProcessor({
         db,
         get: egressFor,
@@ -242,6 +320,7 @@ if (config) {
         minIntervalMs: KB_LIMITS.crawlMinIntervalMs,
         enqueueIngest,
         logger,
+        sharepoint,
       }),
       webhook: webhookProcessor({
         db,
@@ -291,6 +370,12 @@ if (config) {
         "trace-retention",
         { every: 60 * 60 * 1000 },
         { name: "trace-retention", opts: { removeOnComplete: true, removeOnFail: 100 } },
+      );
+    if (config.queues.includes("maintenance"))
+      await maintenanceQueue.upsertJobScheduler(
+        "agent-purge",
+        { every: 60 * 60 * 1000 },
+        { name: "agent-purge", opts: { removeOnComplete: true, removeOnFail: 100 } },
       );
     if (config.queues.includes("maintenance"))
       await maintenanceQueue.upsertJobScheduler(

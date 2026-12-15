@@ -1,10 +1,14 @@
-import { timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
+import { BRAND } from "@wakeel/config";
 import { AppError, type AuthUser, newId, type SignInRequest, type SignUpRequest } from "@wakeel/contracts";
 import {
   accounts,
   type Database,
   deleteSessionsForUser,
+  hasPassword,
   hasTwoFactor,
+  isUserSuspended,
+  recordSignIn,
   sessions,
   twoFactors,
   users,
@@ -18,7 +22,7 @@ import type { Redis } from "ioredis";
 import { csrfTokenFor } from "./csrf";
 import { emailLocale, passwordResetEmail, verificationEmail } from "./email/templates";
 import type { EmailMessage, EmailReadiness, EmailService } from "./email/transport";
-import { createSignInLimiter } from "./rate-limit";
+import { createActionLimiter, createSignInLimiter } from "./rate-limit";
 
 /**
  * Studio sign-in (task 1.2, ADR-001, ADR-015). better-auth owns password hashing and sessions;
@@ -39,6 +43,12 @@ export interface SessionView {
   sessionId: string;
   expiresAt: Date;
   csrfToken: string;
+  /**
+   * When the account was created. Deliberately here and not on `AuthUser`: it exists so the api
+   * can tell an account made before email verification was enforced from one made after, which is
+   * nobody else's business and no reason to widen the public session shape.
+   */
+  userCreatedAt: Date;
 }
 
 /**
@@ -86,15 +96,23 @@ export interface AuthService {
    * the account out.
    */
   startTwoFactorEnrolment(
-    password: string,
+    password: string | undefined,
     ctx: RequestContext,
   ): Promise<{ totpUri: string; backupCodes: readonly string[] }>;
   /** Step two: a real code from the authenticator turns it on. */
   confirmTwoFactorEnrolment(code: string, ctx: RequestContext): Promise<AuthResult<void>>;
   /** Turns it off. Needs the password again, because this weakens the account. */
-  disableTwoFactor(password: string, ctx: RequestContext): Promise<AuthResult<void>>;
+  disableTwoFactor(password: string | undefined, ctx: RequestContext): Promise<AuthResult<void>>;
   /** Answers a sign-in challenge with a TOTP code. */
   verifyTwoFactorCode(code: string, ctx: RequestContext): Promise<AuthResult<void>>;
+  /**
+   * ADR-103 §5: checks a TOTP code for the signed-in session and records, against this session
+   * only, that it was entered at `now`. Five wrong codes per person per fifteen minutes, then
+   * `rate_limited`: better-auth counts wrong codes only during sign-in, not from a live session.
+   */
+  confirmStepUp(code: string, ctx: RequestContext, now: Date): Promise<void>;
+  /** When this session last entered a step-up code, if it did within the last STEP_UP_SECONDS. */
+  steppedUpAt(sessionId: string): Promise<Date | undefined>;
   /** Answers a sign-in challenge with a recovery code, which is then spent. */
   verifyTwoFactorBackupCode(code: string, ctx: RequestContext): Promise<AuthResult<void>>;
   /** Which OAuth providers have credentials. Empty when none are configured. */
@@ -143,10 +161,36 @@ export interface AuthOptions {
    * address, a token or a link.
    */
   onEmailFailure?: (event: { flow: "password_reset" | "verification"; code: string; transport: string }) => void;
+  /**
+   * Who may create an account from the public site.
+   *
+   * "open" is the default and the product rule as revised on 2026-12-11: Take a Demo offers
+   * Google and an email and password, because requiring a Google account turns away anyone who
+   * has not got one. The safety is the verification behind it, not the narrowness of the door —
+   * an unconfirmed address cannot own a workspace or hold a trial.
+   *
+   * "google-only" closes the password path. It still refuses **registration** only: sign-in,
+   * reset, sessions, two-factor and the gate are untouched, so existing accounts keep working.
+   */
+  publicRegistration?: "open" | "google-only";
+  /** The clock for the recent-sign-in check; real time by default, a fake one in tests. */
+  now?: () => number;
 }
 
-/** The providers this release supports. Apple is out of scope (ADR-066 revision, 2026-11-30). */
-export const SOCIAL_PROVIDERS = ["google", "github"] as const;
+/**
+ * The providers this release supports.
+ *
+ * Google only (ADR-078 §9). Apple was ruled out of scope in the ADR-066 revision of
+ * 2026-11-30, and GitHub was removed on 2026-12-10: its client secret had been exposed, it was
+ * never given credentials in production, and a second provider is a second thing to keep secure
+ * for no product gain.
+ *
+ * Removing it from this list is what makes its routes unreachable, because `isSocialProvider`
+ * gates them. It deliberately does **not** touch the `accounts` table: a row whose provider is
+ * github is left exactly where it is, so nobody loses an account or a workspace. Such a person
+ * signs in with their password, or links Google to the same verified address.
+ */
+export const SOCIAL_PROVIDERS = ["google"] as const;
 export type SocialProvider = (typeof SOCIAL_PROVIDERS)[number];
 
 export interface SocialProviderCredentials {
@@ -208,15 +252,44 @@ const ID_PREFIX = { user: "usr", session: "ses", account: "acc", verification: "
  * Two-factor failures, narrowed. A wrong password and a wrong code are different problems and get
  * different codes, but neither message says anything the caller did not already supply.
  */
+/** How recent a Google sign-in must be to stand in for a password when changing two-factor. */
+export const RECENT_SIGN_IN_MS = 10 * 60_000;
+
+/** The code the session hook throws for a suspended person, mapped to `account_suspended`. */
+const SUSPENDED = "ACCOUNT_SUSPENDED";
+const suspended = () => new AppError("account_suspended", { contactEmail: BRAND.contactEmail });
+
 function mapTwoFactorError(e: unknown): AppError {
   if (e instanceof AppError) return e;
+  if (e instanceof APIError && (e.body as { code?: unknown } | undefined)?.code === SUSPENDED) return suspended();
   const message = e instanceof APIError ? String(e.body?.message ?? e.message) : "";
   if (/password/i.test(message)) return new AppError("invalid_credentials");
   return new AppError("two_factor_failed");
 }
 
+/** How long a step-up code is good for, in this session (ADR-103 §5). */
+export const STEP_UP_SECONDS = 5 * 60;
+
 export function createAuthService(options: AuthOptions): AuthService {
   const limiter = createSignInLimiter(options.redis, { maxFailures: options.signInFailuresPerMinute });
+  /*
+   * Three verification links an hour per account. Enough for a link that landed in spam or was
+   * opened on the wrong device, and not enough to use the resend button as a way of sending mail
+   * from our domain to an address someone else owns.
+   */
+  const verificationLimiter = createActionLimiter(options.redis, {
+    prefix: "verification-sends",
+    max: 3,
+    windowSeconds: 3600,
+  });
+  /* A six-digit code has a million values; five guesses per fifteen minutes keeps that out of reach. */
+  const stepUpFailures = createActionLimiter(options.redis, {
+    prefix: "step-up-failures",
+    max: 5,
+    windowSeconds: 900,
+  });
+  /** Keyed by a hash of the session id, so Redis never holds a value that names a session. */
+  const stepUpKey = (sessionId: string) => `auth:step-up:${createHash("sha256").update(sessionId).digest("hex")}`;
 
   /**
    * Sends, and reports a failure before rethrowing.
@@ -303,6 +376,13 @@ export function createAuthService(options: AuthOptions): AuthService {
     emailVerification: {
       expiresIn: LINK_TTL_SECONDS,
       autoSignInAfterVerification: false,
+      /*
+       * Registration sends the link. This defaults to false, which is why no verification mail was
+       * ever generated: every account in the database was unverified, not because anyone declined
+       * but because nothing was sent to decline. The address is the only way back into an account
+       * whose password is forgotten, so confirming it is part of creating one, not an afterthought.
+       */
+      sendOnSignUp: true,
       sendVerificationEmail: async ({ user, url }) => {
         await sendOrReport(
           "verification",
@@ -349,6 +429,26 @@ export function createAuthService(options: AuthOptions): AuthService {
       },
     },
     session: { expiresIn: SESSION_DAYS * DAY_SECONDS, updateAge: DAY_SECONDS },
+    /**
+     * ADR-098 §5: a suspended person gets no session, by any route — password, Google, or the
+     * second step of two-factor — because every one of them ends by creating a session row here.
+     * A new session is also recorded as the last sign-in, since sessions are deleted on sign-out
+     * and cannot answer "when did they last sign in" afterwards.
+     */
+    databaseHooks: {
+      session: {
+        create: {
+          async before(session) {
+            if (await isUserSuspended(options.db.platform, session.userId)) {
+              throw APIError.from("FORBIDDEN", { message: "This account is suspended", code: SUSPENDED });
+            }
+          },
+          async after(session) {
+            await recordSignIn(options.db.platform, session.userId, new Date(options.now?.() ?? Date.now()));
+          },
+        },
+      },
+    },
     trustedOrigins: [options.studioOrigin],
     // Our own limiter (Redis, shared by replicas); better-auth's is in-memory per process.
     rateLimit: { enabled: false },
@@ -377,6 +477,12 @@ export function createAuthService(options: AuthOptions): AuthService {
       twoFactor({
         issuer: "Wakeelk",
         skipVerificationOnEnable: false,
+        /*
+         * Accounts made with Google have no password to ask for again. better-auth still demands
+         * the password of any account that has one; for the others, `proveIdentity` requires a
+         * sign-in from the last few minutes instead, so an old borrowed session cannot do it.
+         */
+        allowPasswordless: true,
         totpOptions: { digits: 6, period: 30 },
         backupCodeOptions: { amount: 10, length: 10 },
       }),
@@ -384,6 +490,20 @@ export function createAuthService(options: AuthOptions): AuthService {
     telemetry: { enabled: false },
     logger: { disabled: true },
   });
+
+  /**
+   * Changing two-factor needs proof that the person, not a borrowed session, is asking: their
+   * password, or for an account without one (Google only) a sign-in within RECENT_SIGN_IN_MS.
+   * An account with a password must still give it; better-auth checks it, this only refuses early.
+   */
+  async function proveIdentity(password: string | undefined, ctx: RequestContext): Promise<void> {
+    const current = await auth.api.getSession({ headers: forward(ctx) });
+    if (!current) throw new AppError("unauthenticated");
+    if (password !== undefined) return;
+    if (await hasPassword(options.db.platform, current.user.id)) throw new AppError("invalid_credentials");
+    const signedInAt = new Date(current.session.createdAt).getTime();
+    if ((options.now?.() ?? Date.now()) - signedInAt > RECENT_SIGN_IN_MS) throw new AppError("recent_sign_in_required");
+  }
 
   /** Only the headers better-auth needs, with the client address we resolved. */
   const forward = (ctx: RequestContext): Headers => {
@@ -394,6 +514,12 @@ export function createAuthService(options: AuthOptions): AuthService {
     }
     headers.set("x-forwarded-for", ctx.ip);
     return headers;
+  };
+
+  /** A date from the adapter, which may hand back a Date or a string. */
+  const readDate = (value: unknown): Date => {
+    const at = value instanceof Date ? value : new Date(String(value));
+    return Number.isNaN(at.getTime()) ? new Date(0) : at;
   };
 
   const view = (user: Record<string, unknown>, session: { id: string; token: string; expiresAt: Date }) => ({
@@ -407,6 +533,9 @@ export function createAuthService(options: AuthOptions): AuthService {
     sessionId: session.id,
     expiresAt: new Date(session.expiresAt),
     csrfToken: csrfTokenFor(options.secret, session.token),
+    // better-auth carries the row's createdAt; an unreadable one is treated as old, which fails
+    // towards letting an existing user through rather than locking one out.
+    userCreatedAt: readDate(user["createdAt"]),
   });
 
   /** Reads the session that a sign-up or sign-in response cookie just created. */
@@ -421,6 +550,11 @@ export function createAuthService(options: AuthOptions): AuthService {
 
   return {
     async signUp(input, ctx) {
+      // Before anything is validated or written: a closed door is not a field error, and the
+      // caller must not learn from it whether the address was already taken.
+      if ((options.publicRegistration ?? "open") === "google-only") {
+        throw new AppError("registration_closed");
+      }
       try {
         const { headers } = await auth.api.signUpEmail({
           body: { name: input.name, email: input.email, password: input.password },
@@ -488,6 +622,9 @@ export function createAuthService(options: AuthOptions): AuthService {
     async sendVerificationEmail(ctx) {
       const { value: session } = await this.getSession(ctx);
       if (!session) throw new AppError("unauthenticated");
+      // Counted before the send, so a provider that is slow or failing cannot be hammered either.
+      await verificationLimiter.check(session.user.id);
+      await verificationLimiter.record(session.user.id);
       await auth.api.sendVerificationEmail({
         body: { email: session.user.email, callbackURL: options.studioOrigin },
         headers: forward(ctx),
@@ -495,11 +632,26 @@ export function createAuthService(options: AuthOptions): AuthService {
     },
 
     async verifyEmail(token, ctx) {
+      /*
+       * One use per link.
+       *
+       * The token stays valid for its whole hour otherwise, and a second use answered 204 as
+       * cheerfully as the first. Re-confirming an address that is already confirmed grants nothing
+       * by itself, but a link that keeps working is one that can be replayed from a forwarded
+       * message, a shared inbox, a browser history or a screen someone was looking over — and one
+       * of these links has already been exposed once. Spending it closes that.
+       *
+       * The record is kept for exactly as long as the token could have lived, in Redis so every
+       * replica sees it, and under a hash so the token itself is never stored.
+       */
+      const spent = `auth:verification-spent:${createHash("sha256").update(token).digest("hex")}`;
+      if ((await options.redis.exists(spent)) === 1) throw new AppError("verification_link_invalid");
       try {
         await auth.api.verifyEmail({ query: { token }, headers: forward(ctx) });
       } catch {
         throw new AppError("verification_link_invalid");
       }
+      await options.redis.set(spent, "1", "EX", LINK_TTL_SECONDS);
     },
 
     async revokeOtherSessions(ctx) {
@@ -518,7 +670,11 @@ export function createAuthService(options: AuthOptions): AuthService {
 
     async startTwoFactorEnrolment(password, ctx) {
       try {
-        const result = await auth.api.enableTwoFactor({ body: { password }, headers: forward(ctx) });
+        await proveIdentity(password, ctx);
+        const result = await auth.api.enableTwoFactor({
+          body: password === undefined ? {} : { password },
+          headers: forward(ctx),
+        });
         const { totpURI, backupCodes } = result as { totpURI?: string; backupCodes?: string[] };
         if (totpURI === undefined || backupCodes === undefined) throw new AppError("two_factor_failed");
         return { totpUri: totpURI, backupCodes };
@@ -544,9 +700,10 @@ export function createAuthService(options: AuthOptions): AuthService {
 
     async disableTwoFactor(password, ctx) {
       try {
+        await proveIdentity(password, ctx);
         // Disabling rotates the session too, for the same reason enabling does.
         const { headers } = await auth.api.disableTwoFactor({
-          body: { password },
+          body: password === undefined ? {} : { password },
           headers: forward(ctx),
           returnHeaders: true,
         });
@@ -554,6 +711,26 @@ export function createAuthService(options: AuthOptions): AuthService {
       } catch (e) {
         throw mapTwoFactorError(e);
       }
+    },
+
+    async confirmStepUp(code, ctx, now) {
+      const { value: session } = await this.getSession(ctx);
+      if (!session) throw new AppError("unauthenticated");
+      await stepUpFailures.check(session.user.id);
+      try {
+        // For a session that already exists, better-auth checks the code and leaves the session
+        // as it is (verify-two-factor.ts in 1.7.23): no rotation, so no cookie to hand back.
+        await auth.api.verifyTOTP({ body: { code }, headers: forward(ctx) });
+      } catch (e) {
+        await stepUpFailures.record(session.user.id);
+        throw mapTwoFactorError(e);
+      }
+      await options.redis.set(stepUpKey(session.sessionId), String(now.getTime()), "EX", STEP_UP_SECONDS);
+    },
+
+    async steppedUpAt(sessionId) {
+      const at = await options.redis.get(stepUpKey(sessionId));
+      return at === null ? undefined : new Date(Number(at));
     },
 
     async verifyTwoFactorCode(code, ctx) {
@@ -625,8 +802,11 @@ export function createAuthService(options: AuthOptions): AuthService {
 
     async getSession(ctx) {
       const { headers, response } = await auth.api.getSession({ headers: forward(ctx), returnHeaders: true });
+      // ADR-098 §5: suspending deletes every session, so this is the second line: a session that
+      // somehow survives (a cached cookie, a race with the delete) is not a session.
+      const live = response && !(await isUserSuspended(options.db.platform, response.user.id)) ? response : null;
       return {
-        value: response ? view(response.user, response.session) : undefined,
+        value: live ? view(live.user, live.session) : undefined,
         setCookie: headers.getSetCookie(),
       };
     },
@@ -648,6 +828,8 @@ function mapError(error: unknown): unknown {
   if (!(error instanceof APIError)) return error;
   const code = (error.body as { code?: unknown } | undefined)?.code;
   switch (code) {
+    case SUSPENDED:
+      return suspended();
     case "INVALID_EMAIL_OR_PASSWORD":
       return new AppError("invalid_credentials", {}, { cause: error });
     case "USER_ALREADY_EXISTS":

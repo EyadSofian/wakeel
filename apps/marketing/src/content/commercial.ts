@@ -1,3 +1,4 @@
+import { STUDIO_TAKE_A_DEMO } from "./nav";
 /**
  * The one commercial configuration (docs/marketing/commercial-decisions.md). Pricing cards, the
  * comparison, FAQ answers and structured data read from here. Fields typed `| null` are owner
@@ -42,23 +43,29 @@ export const plans: readonly Plan[] = [
     price: { kind: "fixed", currency: "USD", monthly: 600, annualDiscount: 0.05 },
     capabilities: [
       "studio",
-      "autonomous-node",
+      "specialists",
+      "declared-tools",
       "knowledge-bases",
       "tables",
-      "emulator",
+      "test-chat",
       "bridge-api",
       "handoff",
       "traces",
       "evaluations",
       "usage-metering",
-      "byok",
+      "managed-models",
     ],
     terms: [
-      "Model provider charges are separate: you use your own model keys.",
+      "Model usage is included up to the plan's monthly AI turns.",
       "Limits and included usage are agreed in writing before purchase.",
       `Email support at ${SUPPORT_EMAIL}.`,
     ],
-    cta: { label: "Book a demo", href: "/contact/?topic=standard" },
+    /*
+     * Take a demo, not a checkout. It opens the Studio's trial screen, which charges nothing
+     * and asks for no card, so it does not depend on C1 or ADR-077. Enterprise keeps Contact
+     * sales, because a custom quote is a conversation.
+     */
+    cta: { label: "Take a demo", href: STUDIO_TAKE_A_DEMO },
   },
   {
     id: "enterprise",
@@ -92,7 +99,7 @@ export const legalIdentity = {
   entityType: "sole_trader",
   /** Confirmed 2026-12-01. */
   country: "Egypt",
-  /** L2 — **OWNER REQUIRED** only if Paddle asks for it during verification. Not published otherwise. */
+  /** L2 — **OWNER REQUIRED** only if Polar asks for it during review. Not published otherwise. */
   businessAddress: null as string | null,
   /** L3 — drafted from `country` and awaiting the owner's approval with the rest of the text. */
   governingLaw: "Egypt",
@@ -194,8 +201,8 @@ export const ownerDecisions = {
   },
   /** C1: written confirmation that the Standard capabilities above are commercially included. */
   standardEntitlementsApproved: false,
-  /** C6: billing provider and merchant of record. Owner named Paddle on 2026-12-01. */
-  billingProvider: "paddle" as "paddle" | "creem" | "other" | null,
+  /** C6: billing provider and merchant of record. Paddle on 2026-12-01; Polar from 2026-12-14 (ADR-106). */
+  billingProvider: "polar" as "polar" | "paddle" | "creem" | "other" | null,
   /** C7: refund and cancellation terms approved by the owner and reviewed. */
   get refundTermsApproved(): boolean {
     return legalTerms.refundWindowDays !== null && legalTerms.cancellationTakesEffect !== null;

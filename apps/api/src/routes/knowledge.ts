@@ -1,20 +1,24 @@
 import { createHash } from "node:crypto";
+import { maskSecrets } from "@wakeel/agents";
 import {
   AppError,
   BotId,
   ChunkId,
   DocumentId,
+  ERRORS,
   KbSourceConfig,
   KbSourceId,
   KnowledgeBaseId,
   KnowledgeChunk,
   KnowledgeDocumentDetail,
   KnowledgeDocumentSummary,
+  KnowledgeFailure,
   KnowledgeSourceSummary,
   KnowledgeSummary,
   NewKnowledgeBase,
   NewKnowledgeSource,
   PatchKnowledgeBase,
+  PatchKnowledgeDocument,
   type RetrievalRecord,
   TestKnowledgeResult,
   TestKnowledgeSearch,
@@ -35,6 +39,7 @@ import {
   type KnowledgeBase,
   sql,
   type Tx,
+  updateDocument,
   updateKnowledgeBase,
 } from "@wakeel/db";
 import { type LlmClient, registry } from "@wakeel/llm";
@@ -93,6 +98,7 @@ const summary = (b: KnowledgeBase) =>
   });
 const documentSummary = (d: KbDocument) => {
   const quality = z.object({ quality: z.object({ score: z.number() }) }).safeParse(d.meta);
+  const error = z.object({ error: KnowledgeFailure }).safeParse(d.meta);
   return KnowledgeDocumentSummary.parse({
     id: d.id,
     title: d.title,
@@ -100,16 +106,48 @@ const documentSummary = (d: KbDocument) => {
     language: d.lang,
     tokenCount: d.tokenCount,
     quality: quality.success ? quality.data.quality.score : null,
+    // Only a document that is failed now: a retry that succeeded leaves the old record in meta.
+    error: d.status === "failed" && error.success ? failure(error.data.error) : null,
+    tags: d.tags,
+    accessGroups: d.accessGroups,
+    version: d.currentVersion,
+    managedBy: (d.meta as { sharepoint?: unknown }).sharepoint ? "sharepoint" : null,
+    revision: documentRevision(d),
   });
 };
+const documentRevision = (d: KbDocument) => revision([d.id, d.tags, d.accessGroups, d.updatedAt]);
+/**
+ * A stored failure as the Studio may show it. Records are written from AppError (a catalogue title
+ * with its parameters filled), so the title is ours; an unknown code becomes the generic failure,
+ * and secrets are masked in case a parameter ever carried one.
+ */
+function failure(f: { code: string; title: string }): { code: string; title: string } {
+  if (!(f.code in ERRORS)) return { code: "internal_error", title: "Ingestion failed" };
+  return { code: f.code, title: maskSecrets(f.title).slice(0, 300) };
+}
 const sourceRevision = (s: KbSource) => revision([s.id, s.kind, s.config, s.schedule]);
 async function sourceSummary(tx: Tx, s: KbSource) {
   const c = KbSourceConfig.parse({ kind: s.kind, ...(s.config as object) });
-  const label = c.kind === "file" ? (await getFile(tx, c.fileId)).name : c.kind === "text" ? c.title : c.url;
+  const label =
+    c.kind === "file"
+      ? (await getFile(tx, c.fileId)).name
+      : c.kind === "text"
+        ? c.title
+        : c.kind === "sharepoint"
+          ? `${c.siteUrl} · ${c.library}${c.folder ? ` / ${c.folder}` : ""}`
+          : c.url;
   const counts = await tx.execute(sql`select count(*)::int as documents,
-    count(*) filter(where status='ready')::int as ready from kb_documents where source_id=${s.id}`);
+    count(*) filter(where status='ready')::int as ready,
+    count(*) filter(where status='failed')::int as failed from kb_documents where source_id=${s.id}`);
   const stages = await tx.execute(sql`select stage, count(*) filter(where status='done')::int as done,
-    count(*) filter(where status='running')::int as running from kb_ingestion_jobs where source_id=${s.id} group by stage order by stage`);
+    count(*) filter(where status='running')::int as running,
+    count(*) filter(where status='failed')::int as failed
+    from kb_ingestion_jobs where source_id=${s.id} group by stage order by stage`);
+  const last = await tx.execute(sql`select j.stage, j.error from kb_ingestion_jobs j
+    join kb_documents d on d.id = j.document_id and d.status = 'failed'
+    where j.source_id=${s.id} and j.status='failed' and j.error is not null order by j.updated_at desc limit 1`);
+  const lastError = KnowledgeFailure.safeParse(last.rows[0]?.["error"]);
+  const sourceError = KnowledgeFailure.safeParse(s.error);
   return KnowledgeSourceSummary.parse({
     id: s.id,
     label,
@@ -118,7 +156,10 @@ async function sourceSummary(tx: Tx, s: KbSource) {
     lastSyncedAt: s.lastSyncedAt?.toISOString() ?? null,
     revision: sourceRevision(s),
     ...counts.rows[0],
+    error: s.status === "failed" && sourceError.success ? failure(sourceError.data) : null,
+    lastFailure: lastError.success ? { ...failure(lastError.data), stage: String(last.rows[0]?.["stage"]) } : null,
     stages: stages.rows,
+    fileId: c.kind === "file" ? c.fileId : null,
   });
 }
 
@@ -140,6 +181,24 @@ export async function knowledgeRoutes(
       await getBot(tx, p.botId);
       return action(tx, p, actor.workspaceId);
     });
+  }
+  /**
+   * A write, answered only once its transaction has committed. Sending from inside the transaction
+   * let a client get 201 for a knowledge base and then 404 when it used the id at once, because the
+   * row was not committed yet (flaky `knowledge.test.ts`, 2026-12-12).
+   */
+  async function write(
+    r: FastifyRequest,
+    reply: FastifyReply,
+    action: (
+      tx: Tx,
+      p: ReturnType<typeof parseParams>,
+      ws: string,
+    ) => Promise<{ code: number; etag?: string; body?: unknown }>,
+  ) {
+    const out = await scoped(r, reply, true, action);
+    if (out.etag) reply.header("etag", out.etag);
+    return reply.code(out.code).send(out.body);
   }
   async function kb(tx: Tx, p: ReturnType<typeof parseParams>, lock = false) {
     const id = required(p.kbId);
@@ -174,13 +233,13 @@ export async function knowledgeRoutes(
     }),
   );
   app.post(root, (r, reply) =>
-    scoped(r, reply, true, async (tx, p) => {
+    write(r, reply, async (tx, p) => {
       const body = NewKnowledgeBase.parse(r.body);
       const model = registry.get(body.embeddingModel.split(":").slice(1).join(":"));
       if (model.kind !== "embedding" || !body.embeddingModel.startsWith(`${model.provider}:`))
         throw new AppError("validation_failed");
       const b = summary(await createKnowledgeBase(tx, { ...body, botId: p.botId }));
-      return reply.code(201).header("etag", b.revision).send(b);
+      return { code: 201, etag: b.revision, body: b };
     }),
   );
   app.get(item, (r, reply) =>
@@ -190,15 +249,15 @@ export async function knowledgeRoutes(
     }),
   );
   app.patch(item, (r, reply) =>
-    scoped(r, reply, true, async (tx, p) => {
+    write(r, reply, async (tx, p) => {
       const current = await kb(tx, p, true);
       match(r, summary(current).revision);
       const b = summary(await updateKnowledgeBase(tx, current.id, PatchKnowledgeBase.parse(r.body)));
-      return reply.header("etag", b.revision).send(b);
+      return { code: 200, etag: b.revision, body: b };
     }),
   );
   app.delete(item, (r, reply) =>
-    scoped(r, reply, true, async (tx, p) => {
+    write(r, reply, async (tx, p) => {
       await tx.execute(sql`select id from bots where id=${p.botId} for update`);
       const bot = await getBot(tx, p.botId);
       const current = await kb(tx, p, true);
@@ -216,7 +275,7 @@ export async function knowledgeRoutes(
         if (uses.length) throw new AppError("resource_in_use", { usages: uses.join(", ") });
       }
       await deleteKnowledgeBase(tx, current.id);
-      return reply.code(204).send();
+      return { code: 204 };
     }),
   );
   app.get(`${item}/sources`, (r, reply) =>
@@ -261,12 +320,12 @@ export async function knowledgeRoutes(
     return reply.code(202).send({ accepted: true });
   });
   app.delete(`${item}/sources/:sourceId`, (r, reply) =>
-    scoped(r, reply, true, async (tx, p) => {
+    write(r, reply, async (tx, p) => {
       await kb(tx, p, true);
       const s = await source(tx, p);
       match(r, sourceRevision(s));
       await deleteSource(tx, s.id);
-      return reply.code(204).send();
+      return { code: 204 };
     }),
   );
   app.get(`${item}/documents`, (r, reply) =>
@@ -290,8 +349,25 @@ export async function knowledgeRoutes(
     if (doc.kbId !== b.id) throw new AppError("not_found");
     return { b, doc };
   }
+  app.patch(`${item}/documents/:documentId`, (r, reply) =>
+    write(r, reply, async (tx, p) => {
+      const { doc } = await document(tx, p);
+      match(r, documentRevision(doc));
+      const patch = PatchKnowledgeDocument.parse(r.body ?? {});
+      const unique = (list: string[] | undefined) => (list ? [...new Set(list)] : undefined);
+      const tags = unique(patch.tags);
+      const accessGroups = unique(patch.accessGroups);
+      const updated = await updateDocument(tx, doc.id, {
+        ...(tags ? { tags } : {}),
+        ...(accessGroups ? { accessGroups } : {}),
+      });
+      const view = documentSummary(updated);
+      return { code: 200, etag: view.revision, body: view };
+    }),
+  );
   app.get(`${item}/documents/:documentId`, async (r, reply) => {
     const { doc } = await scoped(r, reply, false, document);
+    reply.header("etag", documentRevision(doc));
     return KnowledgeDocumentDetail.parse({
       ...documentSummary(doc),
       markdown: doc.parsedKey ? new TextDecoder().decode(await studio.objectStore.get(doc.parsedKey)) : null,
@@ -301,7 +377,8 @@ export async function knowledgeRoutes(
     scoped(r, reply, false, async (tx, p) => {
       const { b, doc } = await document(tx, p);
       const q = pagination(r, ChunkId);
-      const result = await tx.execute(sql`select id, ordinal, text, heading_path as "headingPath" from kb_chunks
+      const result =
+        await tx.execute(sql`select id, ordinal, text, heading_path as "headingPath", context from kb_chunks
       where document_id=${doc.id} and kb_id=${b.id} and index_version=${b.indexVersion}
       and (${q.cursor}='' or (ordinal,id) > (select ordinal,id from kb_chunks where id=${q.cursor} and document_id=${doc.id} and kb_id=${b.id} and index_version=${b.indexVersion}))
       order by ordinal,id limit ${q.limit + 1}`);

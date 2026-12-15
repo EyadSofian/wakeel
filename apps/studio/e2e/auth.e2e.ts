@@ -18,13 +18,20 @@ const run = () => randomBytes(4).toString("hex");
 async function register(page: import("@playwright/test").Page, label: string) {
   const id = run();
   const email = `${label}-${id}@example.test`;
-  await page.goto("/sign-up");
-  await page.getByLabel(/full name/i).fill("عضو Test");
-  await page.getByLabel(/email/i).fill(email);
-  const password = page.locator('input[type="password"]');
-  await password.nth(0).fill(PASSWORD);
-  if ((await password.count()) > 1) await password.nth(1).fill(PASSWORD);
-  await page.getByRole("button", { name: /create account/i }).click();
+  /*
+   * Registered through the API, not the screen.
+   *
+   * The public screen is Take a Demo and offers Google only (ADR-078 §9), and a browser cannot
+   * complete a real Google round trip unattended. The API path is what every existing customer's
+   * account came from, and the dev stack runs with PUBLIC_REGISTRATION=open for exactly this. The
+   * session cookie comes back on this response, so the page is signed in from here on.
+   */
+  const created = await page.request.post("/v1/auth/sign-up", {
+    headers: { origin: new URL(page.url() || "http://127.0.0.1:5173").origin },
+    data: { name: "عضو Test", email, password: PASSWORD },
+  });
+  if (!created.ok()) throw new Error(`sign-up failed: ${created.status()} ${await created.text()}`);
+  await page.goto("/new-workspace");
 
   await expect(page.getByRole("heading", { name: /new workspace/i })).toBeVisible();
   await page.getByLabel(/^name/i).first().fill(`Auth ${id}`);
@@ -96,7 +103,8 @@ test("a reset link that is not real is refused, and does not crash the screen", 
 
 test("the provider block shows nothing when no provider is configured", async ({ page }) => {
   // A greyed-out button would claim a provider exists that cannot work. With none configured the
-  // block renders nothing at all; with credentials present the buttons appear on their own.
+  // block renders nothing at all; with Google configured one full-width button appears. Google is
+  // the only provider since 2026-12-11 (ADR-078 §9), so this count is 0 or 1.
   await page.goto("/sign-in");
   const providers = await page.request.get("/v1/auth/providers");
   const configured = ((await providers.json()) as { providers: string[] }).providers;

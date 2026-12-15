@@ -15,12 +15,13 @@
     <link rel="manifest" href="/site.webmanifest" />
     <!--
       Theme and locale before first paint, so neither flashes. Both read the same storage keys as
-      apps/studio/src/shell/ThemeToggle.tsx and apps/studio/src/i18n/locales.ts.
+      packages/ui/src/components/ThemeToggle.tsx and packages/web/src/i18n/locales.ts.
     -->
     <script>
       try {
+        // Light is the standard theme; dark only when the person chose it (owner, 2026-12-11).
         const theme = localStorage.getItem("wakeel-studio-theme");
-        if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+        document.documentElement.dataset.theme = theme === "dark" ? "dark" : "light";
       } catch {}
       try {
         const locale = localStorage.getItem("wakeel-studio-locale");

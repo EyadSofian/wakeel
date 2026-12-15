@@ -12,12 +12,16 @@ import {
   TurnResult,
 } from "@wakeel/contracts";
 import {
+  archiveBot,
   createBot,
   createBridgeConnection,
   createDatabase,
   createWorkspace,
   type Database,
   insertApiKey,
+  type Keyring,
+  openEndUserCredential,
+  restoreBot,
   revokeApiKey,
   sql,
 } from "@wakeel/db";
@@ -59,6 +63,8 @@ let work: (conversationId: string) => Promise<void>;
 /** Runs before the stand-in worker picks up an enqueued conversation (the worker's model writing). */
 let beforeWork: ((conversationId: string) => Promise<void>) | undefined;
 
+const KEYRING: Keyring = { current: { version: 1, key: new Uint8Array(randomBytes(32)) } };
+
 const BUILT = ["sendMessage", "sendEvent", "updateUser", "getConversation", "listMessages", "getTurn"] as const;
 
 beforeAll(async () => {
@@ -87,7 +93,7 @@ beforeAll(async () => {
       // Webhook delivery and the connection test are covered in bridge-operations.test.ts.
       enqueueWebhook: async () => undefined,
       sender: { send: async () => ({ kind: "refused", code: "fetch_failed" }) },
-      keyring: { current: { version: 1, key: new Uint8Array(32) } },
+      keyring: KEYRING,
     },
   });
   await app.ready();
@@ -561,6 +567,111 @@ describe("updateUser", () => {
   });
 });
 
+describe("ADR-087 §4 user groups (8.21)", () => {
+  test("the bridge sets a user's groups; omitted keeps them; an empty list clears them; they are not attributes", async () => {
+    const u = `cw_contact_${randomBytes(3).toString("hex")}`;
+    const first = BridgeUser.parse(
+      (await call(shared.a.key, "PUT", `/users/${u}`, { groups: ["finance", "مبيعات"] })).json(),
+    );
+    expect(first.groups).toEqual(["finance", "مبيعات"]);
+    expect(first.attributes).toEqual({});
+    const kept = BridgeUser.parse((await call(shared.a.key, "PUT", `/users/${u}`, { name: "منى" })).json());
+    expect(kept.groups).toEqual(["finance", "مبيعات"]);
+    const cleared = BridgeUser.parse((await call(shared.a.key, "PUT", `/users/${u}`, { groups: [] })).json());
+    expect(cleared.groups).toEqual([]);
+  });
+
+  test("groups arrive with a message too, and are bounded", async () => {
+    const conv = ext();
+    const userId = `cw_contact_${randomBytes(3).toString("hex")}`;
+    const sent = await send(shared.a.key, conv, { ...hello(), userId, user: { groups: ["hr"] } });
+    expect(sent.statusCode).toBe(202);
+    const user = BridgeUser.parse((await call(shared.a.key, "PUT", `/users/${userId}`, {})).json());
+    expect(user.groups).toEqual(["hr"]);
+    const tooMany = await call(shared.a.key, "PUT", `/users/${userId}`, {
+      groups: Array.from({ length: 51 }, (_, i) => `g${i}`),
+    });
+    expect(tooMany.statusCode).toBe(400);
+  });
+});
+
+describe("ADR-107 §2 end-user credential", () => {
+  const TOKEN = "eyJhbGciOiJIUzI1NiJ9.canary-api-5d1c.sig";
+  const hours = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
+  const stored = async (userId: string) =>
+    db.withWorkspace(shared.ws, async (tx) => {
+      const rows = (
+        await tx.execute(sql`select id from end_users where connection_id = ${shared.a.id} and external_id = ${userId}`)
+      ).rows as { id: string }[];
+      const id = rows[0]?.id;
+      if (!id) return undefined;
+      return openEndUserCredential(tx, KEYRING, { workspaceId: shared.ws, endUserId: id, now: new Date() });
+    });
+
+  test("arrives with a message, is stored sealed, and no response carries it", async () => {
+    const conv = ext();
+    const userId = `studio_${randomBytes(3).toString("hex")}`;
+    const sent = await send(shared.a.key, conv, {
+      ...hello(),
+      userId,
+      user: { name: "مي", credential: { value: TOKEN, expiresAt: hours(2) } },
+    });
+    expect(sent.statusCode).toBe(202);
+    expect(sent.body).not.toContain("canary");
+    expect(await stored(userId)).toBe(TOKEN);
+
+    const conversation = await call(shared.a.key, "GET", `/conversations/${conv}`);
+    expect(conversation.body).not.toContain("canary");
+    expect(conversation.body).not.toContain("credential");
+    const user = await call(shared.a.key, "PUT", `/users/${userId}`, { name: "مي" });
+    expect(user.body).not.toContain("canary");
+    // The credential is never an attribute: the model reads attributes.
+    expect(BridgeUser.parse(user.json()).attributes).toEqual({ name: "مي" });
+  });
+
+  test("updateUser sets, refreshes and deletes it; another connection's key cannot reach it", async () => {
+    const userId = `studio_${randomBytes(3).toString("hex")}`;
+    expect((await call(shared.a.key, "PUT", `/users/${userId}`, { credential: { value: "first" } })).statusCode).toBe(
+      200,
+    );
+    expect(await stored(userId)).toBe("first");
+    await call(shared.a.key, "PUT", `/users/${userId}`, { credential: { value: "second", expiresAt: hours(1) } });
+    expect(await stored(userId)).toBe("second");
+    // The same external id on connection B is another user: A's credential is untouched.
+    await call(shared.b.key, "PUT", `/users/${userId}`, { credential: null });
+    expect(await stored(userId)).toBe("second");
+    await call(shared.a.key, "PUT", `/users/${userId}`, { credential: null });
+    expect(await stored(userId)).toBeUndefined();
+  });
+
+  test("an expiry in the past or more than 24 hours ahead is refused, never capped", async () => {
+    const userId = `studio_${randomBytes(3).toString("hex")}`;
+    const past = await call(shared.a.key, "PUT", `/users/${userId}`, {
+      credential: { value: "t", expiresAt: hours(-1) },
+    });
+    expect(past.statusCode).toBe(400);
+    const far = await call(shared.a.key, "PUT", `/users/${userId}`, {
+      credential: { value: "t", expiresAt: hours(25) },
+    });
+    expect(far.statusCode).toBe(400);
+    expect(far.json()).toMatchObject({ code: "validation_failed" });
+    expect(await stored(userId)).toBeUndefined();
+  });
+
+  test("a retry with a freshly minted credential is the same request, not an idempotency mismatch", async () => {
+    const conv = ext();
+    const userId = `studio_${randomBytes(3).toString("hex")}`;
+    const base = hello();
+    const body = (value: string) => ({ ...base, userId, user: { credential: { value } } });
+    const key = { "idempotency-key": `retry-${randomBytes(3).toString("hex")}` };
+    const first = await send(shared.a.key, conv, body("token-one"), "", key);
+    const second = await send(shared.a.key, conv, body("token-two"), "", key);
+    expect(first.statusCode).toBe(202);
+    expect(second.statusCode).toBe(202);
+    expect(Accepted.parse(second.json()).turnId).toBe(Accepted.parse(first.json()).turnId);
+  });
+});
+
 describe("listMessages", () => {
   test("pages through the transcript in order with a cursor; Arabic and mixed text come back unchanged", async () => {
     autoWork = false;
@@ -642,6 +753,17 @@ describe("keys and connections", () => {
     );
     const res = await send(t.a.key, ext(), hello());
     expect(res.json()).toMatchObject({ status: 409, code: "connection_disabled" });
+  });
+
+  test("an archived agent's connections are agent_archived until it is restored (ADR-090)", async () => {
+    const t = await tenant();
+    await db.withWorkspace(t.ws, (tx) => archiveBot(tx, t.botId, new Date()));
+    const refused = await send(t.a.key, ext(), hello());
+    expect(refused.json()).toMatchObject({ status: 409, code: "agent_archived" });
+    expect((await call(t.b.key, "GET", `/conversations/${ext()}`)).json()).toMatchObject({ code: "agent_archived" });
+    await db.withWorkspace(t.ws, (tx) => restoreBot(tx, t.botId, new Date()));
+    const accepted = await send(t.a.key, ext(), hello());
+    expect(accepted.statusCode, accepted.body).toBe(202);
   });
 });
 

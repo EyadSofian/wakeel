@@ -5,6 +5,7 @@ import type { CanvasFixture } from "./canvas-fixtures";
 import { type EmulatorScenario, SENT } from "./emulator-fixtures";
 import { mockEvalReview } from "./eval-review-fixtures";
 import { type MockState, mockApi } from "./mock-api";
+import { say } from "./say";
 import { type Screen, type ScreenState, selectedScreens, THEMES } from "./screens";
 
 /**
@@ -48,7 +49,13 @@ const MOCK_STATES: readonly MockState[] = ["default", "empty", "loading", "error
 
 /** Screen states that only change what is on screen use the default data. */
 const mockStateFor = (screen: Screen, state: ScreenState): MockState => {
-  if (screen.id === "sign-in") return "signed-out";
+  /*
+   * The screens you are on *because* you have no session. Mocking one in makes the page redirect
+   * to the product and the shot captures the wrong screen entirely -- which is what happened to
+   * sign-up the moment it was added here, because only sign-in was named.
+   */
+  if (["sign-in", "sign-up", "forgot-password", "reset-password", "verify-email"].includes(screen.id))
+    return "signed-out";
   // The emulator's states are its own; the canvas behind it always loads.
   if (screen.id === "emulator") return "default";
   if (state === "empty" && screen.id === "canvas") return "default";
@@ -224,6 +231,8 @@ async function settled(locator: Locator): Promise<void> {
 
 async function prepare(page: Page, screen: Screen, state: ScreenState): Promise<void> {
   if (screen.id === "emulator") return prepareEmulator(page, state);
+  // The gallery is a lazily loaded chunk: shoot it once its first section has rendered.
+  if (screen.id === "gallery") await page.getByRole("heading", { name: "Colour" }).waitFor();
   if (screen.id === "evals") {
     if (state === "empty") await expect(page.getByText("No eval suites")).toBeVisible();
     if (state === "error") await expect(page.getByRole("alert")).toBeVisible();
@@ -240,13 +249,45 @@ async function prepare(page: Page, screen: Screen, state: ScreenState): Promise<
       await expect(page.getByRole("button", { name: "Run all" })).toBeVisible();
     return;
   }
+  if (state === "form-end") {
+    /*
+     * ADR-100: from 900 px only the form column scrolls. Scroll it to its end, so the shot shows the
+     * part of the form under the fold, and check the page itself did not move or grow.
+     */
+    const form = page.locator(".wk-signin__form");
+    await expect(form).toBeVisible();
+    const page_ = await form.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+      const root = document.scrollingElement ?? document.documentElement;
+      return { scrolled: window.scrollY, overflow: root.scrollHeight - root.clientHeight, wide: innerWidth >= 900 };
+    });
+    if (page_.wide) expect(page_).toEqual({ scrolled: 0, overflow: 0, wide: true });
+    return;
+  }
   if (screen.id === "sign-in" && state === "error") {
     // A rejected sign-in: the banner shows what happened and how to fix it.
     // Exact labels: the field's reveal control is named "Show password", which a loose match on
     // "Password" also resolves to (ADR-066 VR-05).
-    await page.getByLabel("Email address", { exact: true }).fill("eyad@engosoft.test");
+    await page.getByLabel("Email address", { exact: true }).fill("nour@oasis.example");
     await page.getByLabel("Password", { exact: true }).fill("not the password");
     await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page.getByRole("alert")).toBeVisible();
+    return;
+  }
+  if (screen.id === "sign-up" && state === "error") {
+    // Take a Demo with an address that already has an account: the banner says so and how to fix it.
+    await page.getByLabel("Full name", { exact: true }).fill("Nour Hassan");
+    await page.getByLabel("Email address", { exact: true }).fill("nour@oasis.example");
+    await page.getByLabel("Password", { exact: true }).fill("a long enough password");
+    await page.getByLabel("Confirm password", { exact: true }).fill("a long enough password");
+    await page.getByRole("button", { name: "Start my free trial" }).click();
+    await expect(page.getByRole("alert")).toBeVisible();
+    return;
+  }
+  if (screen.id === "forgot-password" && state === "error") {
+    // Too many reset requests: what happened and when to try again.
+    await page.getByLabel("Email address", { exact: true }).fill("nour@oasis.example");
+    await page.getByRole("button", { name: "Send reset link" }).click();
     await expect(page.getByRole("alert")).toBeVisible();
     return;
   }
@@ -391,19 +432,6 @@ async function prepare(page: Page, screen: Screen, state: ScreenState): Promise<
     await page.getByRole("button", { name: /^conversation\.topic: / }).click();
     await expect(page.getByRole("dialog")).toBeVisible();
   }
-  if (screen.id === "settings-models" && state === "rerank-key") {
-    await page.getByRole("button", { name: "Add the Rerank server key" }).click();
-    const dialog = page.getByRole("dialog");
-    await expect(dialog).toBeVisible();
-    await dialog.getByLabel("Server address").fill("https://rerank.example.test");
-    await dialog.getByLabel("API key").fill("synthetic-rerank-key");
-    await settled(dialog);
-  }
-  if (screen.id === "settings-models" && state === "edit") {
-    await page.getByRole("button", { name: "Add the OpenAI key" }).click();
-    await expect(page.getByRole("dialog")).toBeVisible();
-    await page.getByRole("dialog").getByLabel("API key").fill("sk-not-a-real-key-000000");
-  }
   if (state === "edit" && screen.id !== "settings-models") {
     await page.getByRole("button", { name: "Edit user.plan" }).click();
     await page.getByRole("dialog").getByLabel("Name").fill("tier");
@@ -467,17 +495,22 @@ async function prepare(page: Page, screen: Screen, state: ScreenState): Promise<
   }
   if (screen.id === "connection-test" && (state === "tested" || state === "rtl")) {
     // A test event the receiver refused, and one message with the bot's reply.
-    await page.getByRole("button", { name: "Send test event" }).click();
+    await page.getByRole("button", { name: await say(page, "connections.test.send") }).click();
     await expect(page.getByRole("alert")).toBeVisible();
     await page
-      .getByLabel("Message", { exact: true })
+      .getByLabel(await say(page, "connections.message.field"), { exact: true })
       .fill(state === "rtl" ? "عايز أعرف حالة طلبي 5678" : "Where is my order 5678?");
-    await page.getByRole("button", { name: "Send", exact: true }).click();
-    await expect(page.getByRole("list", { name: "Replies" })).toBeVisible();
+    await page.getByRole("button", { name: await say(page, "connections.message.send"), exact: true }).click();
+    await expect(page.getByRole("list", { name: await say(page, "connections.message.replies") })).toBeVisible();
     await page.mouse.move(0, 0);
   }
   if (state === "focus") {
-    // Keyboard focus on the first control, to review the focus ring (checklist 18).
+    // Keyboard focus on the first control, to review the focus ring (checklist 18). Wait for the
+    // page's first control, so the Tab is not spent before the page can take focus.
+    // Visible, not merely present. The brand panel is display:none on a phone, so its home link
+    // is the first match in the DOM and never appears — the wait timed out on a page that was
+    // perfectly fine. A hidden element is not the control the next Tab will reach either.
+    await page.locator("button:visible, a[href]:visible, input:visible").first().waitFor();
     await page.keyboard.press("Tab");
     await expect(page.locator(":focus-visible")).toHaveCount(1);
   }
@@ -490,6 +523,8 @@ for (const screen of selectedScreens()) {
         const name = `${state}-${theme}-${width}`;
         test(`${screen.id} ${name}`, async ({ page }) => {
           await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+          // Light is the Studio's standard; a dark shot pins dark the way a person's choice does.
+          await page.addInitScript((t) => localStorage.setItem("wakeel-studio-theme", t), theme);
           await page.setViewportSize({ width, height });
           if (screen.mock) {
             await mockApi(
@@ -500,13 +535,32 @@ for (const screen of selectedScreens()) {
             );
             if (screen.id === "evals") await mockEvalReview(page, mockStateFor(screen, state));
           }
+          /*
+           * The rtl state means Arabic, and on most screens that was only the mock data: the
+           * interface stayed in English, so an Arabic shot of a screen with no Arabic content — the
+           * auth screens, for one — was identical to its default and reviewed nothing. Setting the
+           * locale the application actually reads, before the first paint, makes the whole screen
+           * mirror: direction, type, the language switcher's own state.
+           *
+           * Arabic is a gate (CLAUDE.md §11), and a gate nobody can see through is not one.
+           */
+          if (state === "rtl") {
+            await page.addInitScript(() => {
+              try {
+                localStorage.setItem("wakeel-studio-locale", "ar");
+              } catch {
+                // Storage disabled in this context: the shot falls back to English and the
+                // reviewer sees that it did, which is better than a silent half-mirrored page.
+              }
+            });
+          }
           // Relative dates ("3 days ago") follow the clock; a fixed one keeps shots the same every day.
           await page.clock.setFixedTime(SHOT_TIME);
           await page.goto(screen.route);
           if (screen.mock && state !== "loading") await page.waitForLoadState("networkidle");
           await page.evaluate(() => document.fonts.ready);
           if (screen.id === "settings-models" && state === "loading") {
-            await expect(page.locator("table tbody tr")).toHaveCount(6);
+            await expect(page.locator("table tbody tr")).toHaveCount(5);
             await expect(
               page.getByRole("region", { name: "Defaults" }).locator('[aria-hidden="true"] > *'),
             ).toHaveCount(3);

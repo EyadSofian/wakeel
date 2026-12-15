@@ -8,8 +8,10 @@ import type {
   WorkspaceResponse,
   WorkspaceRole,
   WorkspaceSummary,
-} from "@wakeel/contracts";
-import { ApiError, api, setCsrfToken } from "./client";
+} from "@wakeel/contracts/browser";
+import { AgencySummary, PublicPlansResponse, QuotaStatus } from "@wakeel/contracts/browser";
+import { ApiError, api, setCsrfToken } from "@wakeel/web/api";
+import { z } from "zod";
 
 /** Query keys and hooks for the Phase 1 Studio API (tasks 1.2–1.6). */
 interface Page<T> {
@@ -24,6 +26,8 @@ export const keys = {
   members: (id: string) => ["workspace", id, "members"] as const,
   invitations: (id: string) => ["workspace", id, "invitations"] as const,
   apiKeys: (id: string) => ["workspace", id, "api-keys"] as const,
+  quota: (id: string) => ["quota", id] as const,
+  agencies: ["agencies"] as const,
 };
 
 /** The signed-in session, or `null` when signed out. */
@@ -133,6 +137,57 @@ export function useStartSocialSignIn() {
   });
 }
 
+/**
+ * Whether the signed-in person administers the platform, so the account menu can offer the Back
+ * Office. Asked of `/v1/admin/me`, which answers 403 to everyone else. An administrator who still
+ * has to turn on two-step verification is an administrator too: the Back Office tells them what to
+ * do. This only decides a link; every Back Office request is checked again on the server.
+ */
+export function useAdminAccess() {
+  return useQuery({
+    queryKey: ["session", "admin"] as const,
+    queryFn: async () => {
+      try {
+        await api<unknown>("GET", "/v1/admin/me");
+        return true;
+      } catch (e) {
+        if (e instanceof ApiError && e.code === "admin_mfa_required") return true;
+        return false;
+      }
+    },
+    retry: false,
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** Whether two-factor is on for the signed-in account (the Back Office requires it of admins). */
+export function useTwoFactorStatus() {
+  return useQuery({
+    queryKey: ["session", "mfa"] as const,
+    queryFn: () => api<{ enabled: boolean }>("GET", "/v1/auth/mfa"),
+  });
+}
+
+/**
+ * Starts enrolment. No password for an account that has none (Google only): the server then
+ * requires a sign-in from the last ten minutes instead.
+ */
+export function useStartTwoFactor() {
+  return useMutation({
+    mutationFn: (body: { password?: string }) =>
+      api<{ totpUri: string; backupCodes: string[] }>("POST", "/v1/auth/mfa/enrol", body),
+  });
+}
+
+/** Finishes enrolment with a real code; the session rotates, so the session is read again. */
+export function useConfirmTwoFactor() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { code: string }) => api<void>("POST", "/v1/auth/mfa/confirm", body),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: keys.session }),
+  });
+}
+
 /** Answers the two-factor challenge with a code from the authenticator. */
 export function useVerifyTwoFactor() {
   const qc = useQueryClient();
@@ -171,6 +226,24 @@ export function useWorkspace(id: string) {
   return useQuery({
     queryKey: keys.workspace(id),
     queryFn: () => api<WorkspaceResponse>("GET", `/v1/workspaces/${id}`),
+  });
+}
+
+/** Where the workspace stands against its plan (ADR-085): the home's usage card and the agency page. */
+/** The plans on sale (ADR-098 §3): public and cacheable, so they change rarely within a session. */
+export function usePublicPlans() {
+  return useQuery({
+    queryKey: ["plans", "public"],
+    queryFn: async () => PublicPlansResponse.parse(await api("GET", "/v1/plans")).plans,
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function useQuota(id: string, enabled = true) {
+  return useQuery({
+    queryKey: keys.quota(id),
+    queryFn: async () => QuotaStatus.parse(await api("GET", `/v1/workspaces/${id}/quota`)),
+    enabled,
   });
 }
 
@@ -271,8 +344,9 @@ export function useRevokeApiKey(id: string) {
 // Bots (task 2.1 API).
 export const botKeys = { list: (ws: string) => ["workspace", ws, "bots"] as const };
 
-export function useBots(workspaceId: string) {
+export function useBots(workspaceId: string, { enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
+    enabled,
     queryKey: botKeys.list(workspaceId),
     queryFn: () => api<Page<BotResponse>>("GET", `/v1/workspaces/${workspaceId}/bots`).then((p) => p.data),
   });
@@ -284,5 +358,17 @@ export function useCreateBot(workspaceId: string) {
     mutationFn: (body: { name: string; slug: string }) =>
       api<BotResponse>("POST", `/v1/workspaces/${workspaceId}/bots`, body),
     onSuccess: () => qc.invalidateQueries({ queryKey: botKeys.list(workspaceId) }),
+  });
+}
+
+/**
+ * The agencies the person belongs to (ADR-085 phase 4). Here rather than beside the agency screen
+ * because the sidebar asks for it on every page, and importing it from the screen pulled the whole
+ * screen into the first load (ADR-102 §2).
+ */
+export function useAgencies() {
+  return useQuery({
+    queryKey: keys.agencies,
+    queryFn: async () => z.object({ data: z.array(AgencySummary) }).parse(await api("GET", "/v1/agencies")).data,
   });
 }

@@ -6,6 +6,18 @@ import { requirePermission, type StudioDeps } from "../studio";
 
 const Cursor = z.object({ at: z.iso.datetime(), id: z.string() });
 
+/** ADR-099 §5: up to six action prefixes (`bot.,member.`) and one actor id. */
+const AuditQuery = ListQuery.extend({
+  action: z
+    .string()
+    .regex(/^[a-z_]+\.?(,[a-z_]+\.?){0,5}$/)
+    .optional(),
+  actor: z
+    .string()
+    .regex(/^[a-z]+_[0-9a-z]{1,40}$/)
+    .optional(),
+});
+
 const encodeCursor = (e: AuditEntry) =>
   Buffer.from(JSON.stringify({ at: e.at.toISOString(), id: e.id })).toString("base64url");
 
@@ -32,15 +44,20 @@ const toResponse = (e: AuditEntry): AuditEntryResponse => ({
   ip: e.ip,
 });
 
-/** `GET /v1/workspaces/{id}/audit-log` (task 1.6): newest first, cursor-paginated. */
+/** `GET /v1/workspaces/{id}/audit-log` (task 1.6): newest first, cursor-paginated, filterable (ADR-099 §5). */
 export async function auditRoutes(app: FastifyInstance, deps: StudioDeps): Promise<void> {
   app.get("/v1/workspaces/:workspaceId/audit-log", async (request, reply) => {
     const ctx = await requirePermission(deps, request, reply, "audit.read");
-    const query = ListQuery.parse(request.query);
+    const query = AuditQuery.parse(request.query);
     const before = query.cursor === undefined ? undefined : decodeCursor(query.cursor);
     // One extra row says whether there is a next page without a count query.
     const rows = await deps.db.withWorkspace(ctx.workspaceId, (tx) =>
-      listAudit(tx, before === undefined ? { limit: query.limit + 1 } : { limit: query.limit + 1, before }),
+      listAudit(tx, {
+        limit: query.limit + 1,
+        ...(before === undefined ? {} : { before }),
+        ...(query.action === undefined ? {} : { actionPrefixes: query.action.split(",") }),
+        ...(query.actor === undefined ? {} : { actorId: query.actor }),
+      }),
     );
     const page = rows.slice(0, query.limit);
     const last = page[page.length - 1];

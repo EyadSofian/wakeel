@@ -26,7 +26,13 @@ export const ModelSummary = z.object({
   autonomy: z.enum(["supported", "experimental", "unsupported", "untested"]),
   /** USD per million tokens, input and output; null when unpriced. */
   prices: z.object({ inputPerMTok: z.number(), outputPerMTok: z.number() }).nullable(),
-  /** The workspace has a key for this model's provider. */
+  /** ADR-088 §3.3: standard, advanced or premium; plans name the highest they include. */
+  tier: z.enum(["standard", "advanced", "premium"]),
+  /** The platform has a key for the provider, or the workspace has its own (ADR-088 §3.2). */
+  available: z.boolean(),
+  /** The workspace's plan includes this model's tier. */
+  inPlan: z.boolean(),
+  /** @deprecated Same value as `available`; kept until nothing reads it. */
   keySet: z.boolean(),
 });
 export type ModelSummary = z.infer<typeof ModelSummary>;

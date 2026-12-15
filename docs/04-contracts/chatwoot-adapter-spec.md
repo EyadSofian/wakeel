@@ -73,7 +73,7 @@ Chatwoot call for messages: `POST /api/v1/accounts/{accountId}/conversations/{co
 |---|---|
 | `message.created` text | `{ content, message_type: "outgoing" }`. Markdown is sent as-is (Chatwoot renders a subset). |
 | `message.created` choice / dropdown | `{ content: text, content_type: "input_select", content_attributes: { items: [{ title: label, value }] } }` ⚠. On channels where Chatwoot does not render `input_select` (the adapter keeps an allow-list by `channel`), send a numbered list as text and remember the mapping `n → value` for that conversation for 24 h; a reply of just that number becomes a `postback`. |
-| `message.created` card / carousel | `{ content_type: "cards", content_attributes: { items: [{ title, description: subtitle, media_url: imageUrl, actions: [{ type: "link"|"postback", text: label, uri|payload }] }] } }` ⚠. `say` actions become `postback` with the say text as payload. Fallback: text with title, subtitle and links. |
+| `message.created` card / carousel | `{ content_type: "cards", content_attributes: { items: [{ title, description: subtitle, media_url: imageUrl, actions: [{ type: "link"|"postback", text: label, uri|payload }] }] } }` ⚠. `say` actions become `postback` with the say text as payload. `content` always carries each card's title, short line and link; on a channel without rich content (not in `selectChannels`) each card is its own text message so the channel previews its link (ADR-093). |
 | `message.created` image / file | Multipart upload with `attachments[]` fetched from `url`, `content` = caption or file name |
 | `message.created` location | Text with a maps link |
 | `message.created` custom | Ignored unless `name == "chatwoot"`: then `data` is posted as the message body verbatim |

@@ -1,24 +1,44 @@
-import type { ReactNode } from "react";
-import { LeftRail } from "./LeftRail";
+import { DashboardFrame, FrameUtilitiesProvider } from "@wakeel/ui";
+import { type ReactNode, useEffect } from "react";
+import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
+import { StudioUtilities } from "./Utilities";
+import { setNavHidden, useInFrame } from "./WorkspaceFrame";
 
 /**
- * ADR-065: a full-height navigation spine, then the context bar and existing workspace panels.
- * No route key or animation wrapper remounts the editor's state.
+ * ADR-092: the shared dashboard frame — the dark labelled column, then the content. Screens that
+ * are workspaces (Build, Test, an agent loading) keep ADR-089's top bar; the other screens draw
+ * their own `DashboardHeader` inside the content and pass `bar={false}`. No route key or animation
+ * wrapper remounts the editor's state.
+ *
+ * Inside `/w/$workspaceId` the frame is the route's own (`WorkspaceFrame`), mounted once, and this
+ * draws only the page's content; outside it (not found, errors before a workspace) it draws the
+ * whole frame itself.
  */
 export function AppShell({
   title,
   actions,
-  active,
   workspaceId,
   botId,
   panel,
   inspector,
+  sidebar = true,
+  bar = true,
+  dock,
   children,
 }: {
-  title: ReactNode;
+  /**
+   * A floating control kept in its own band under the scrolling content (the home's view switcher),
+   * so it never covers a card at any scroll position, width or direction.
+   */
+  dock?: ReactNode;
+  /** Off while Build's canvas is full screen (ADR-089). */
+  sidebar?: boolean;
+  /** ADR-089's context bar; off on screens with a `DashboardHeader`. */
+  bar?: boolean;
+  title?: ReactNode;
   actions?: ReactNode;
-  /** Left rail destination this screen belongs to. */
+  /** Kept for callers; the sidebar works out the active page from the route (ADR-080). */
   active?: string;
   /** The workspace the screen is in, for the rail's links. */
   workspaceId?: string;
@@ -30,21 +50,46 @@ export function AppShell({
   inspector?: ReactNode;
   children: ReactNode;
 }) {
-  return (
-    <div className="wk-dashboard-shell flex h-dvh text-primary">
-      <LeftRail
-        {...(active === undefined ? {} : { active })}
-        {...(workspaceId === undefined ? {} : { workspaceId })}
-        {...(botId === undefined ? {} : { botId })}
-      />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <TopBar title={title} actions={actions} />
-        <div className="flex min-h-0 flex-1">
-          {panel}
-          <main className="min-h-0 min-w-0 flex-1 overflow-auto">{children}</main>
-          {inspector}
-        </div>
+  const inFrame = useInFrame();
+  useEffect(() => {
+    if (!inFrame) return;
+    setNavHidden(!sidebar);
+    return () => setNavHidden(false);
+  }, [inFrame, sidebar]);
+  const main = (
+    // Rises into place without fading: the content is never see-through over the canvas.
+    <main className="wk-screen-enter wk-scroll min-h-0 min-w-0 flex-1 overflow-auto">{children}</main>
+  );
+  const content = (
+    <>
+      {bar ? <TopBar title={title} actions={actions} /> : null}
+      <div className="flex min-h-0 flex-1">
+        {panel}
+        {dock ? (
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+            {main}
+            {dock}
+          </div>
+        ) : (
+          main
+        )}
+        {inspector}
       </div>
-    </div>
+    </>
+  );
+  if (inFrame) return content;
+  return (
+    <DashboardFrame
+      nav={
+        sidebar ? (
+          <Sidebar
+            {...(workspaceId === undefined ? {} : { workspaceId })}
+            {...(botId === undefined ? {} : { botId })}
+          />
+        ) : undefined
+      }
+    >
+      <FrameUtilitiesProvider value={<StudioUtilities />}>{content}</FrameUtilitiesProvider>
+    </DashboardFrame>
   );
 }

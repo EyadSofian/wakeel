@@ -1,0 +1,91 @@
+openapi: 3.1.0
+info:
+  title: Wakeelk public plans
+  version: '1.0'
+  description: >
+    The plans on sale (ADR-098 §2). Public: no authentication, no cookie. The body is the same for
+    every caller and is cached: `Cache-Control: public, max-age=60, stale-while-revalidate=600`,
+    with a strong `ETag`; a matching `If-None-Match` answers 304.
+paths:
+  /v1/plans:
+    get:
+      operationId: listPublicPlans
+      summary: The published, public plans in display order
+      security: []
+      parameters:
+        - name: If-None-Match
+          in: header
+          required: false
+          schema: { type: string }
+      responses:
+        '200':
+          description: The plans on sale
+          headers:
+            ETag: { schema: { type: string } }
+            Cache-Control: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicPlansResponse' }
+        '304':
+          description: Not modified since the ETag sent in If-None-Match
+components:
+  schemas:
+    PublicPlansResponse:
+      type: object
+      required: [plans]
+      properties:
+        plans:
+          type: array
+          items: { $ref: '#/components/schemas/PublicPlan' }
+    PublicPlan:
+      type: object
+      required: [key, version, name, nameAr, description, descriptionAr, limits, capabilities, prices]
+      properties:
+        key: { type: string, pattern: '^[a-z][a-z0-9_]{0,31}$' }
+        version: { type: integer, minimum: 1 }
+        name: { type: string }
+        nameAr: { type: [string, 'null'] }
+        description: { type: string }
+        descriptionAr: { type: [string, 'null'] }
+        limits: { $ref: '#/components/schemas/PlanLimits' }
+        capabilities:
+          type: object
+          required: [agency, templates, evaluations, whiteLabel, modelTier]
+          properties:
+            agency: { type: boolean }
+            templates: { type: boolean }
+            evaluations: { type: boolean }
+            whiteLabel: { type: boolean }
+            modelTier: { type: string, enum: [standard, advanced, premium] }
+        prices: { $ref: '#/components/schemas/PlanPrices' }
+    PlanLimits:
+      type: object
+      description: '`agents: null` is no cap on how many agents; usage limits always carry a number.'
+      required: [agents, workspaces, members, turnsPerMonth, storageBytes]
+      properties:
+        agents: { type: [integer, 'null'], minimum: 0 }
+        workspaces: { type: integer, minimum: 0 }
+        members: { type: integer, minimum: 0 }
+        turnsPerMonth: { type: integer, minimum: 0 }
+        storageBytes: { type: integer, minimum: 0 }
+        clientWorkspaces: { type: integer, minimum: 0 }
+        membersPerClientWorkspace: { type: integer, minimum: 0 }
+        customDomains: { type: integer, minimum: 0 }
+        concurrentRuns: { type: integer, minimum: 0 }
+    PlanPrices:
+      type: object
+      required: [currency, monthly, annual]
+      properties:
+        currency: { type: string, pattern: '^[A-Z]{3}$' }
+        monthly: { $ref: '#/components/schemas/PlanPrice' }
+        annual:
+          oneOf:
+            - { $ref: '#/components/schemas/PlanPrice' }
+            - { type: 'null' }
+    PlanPrice:
+      type: object
+      description: An amount in minor units, or contact sales; never both.
+      required: [amountCents, contactSales]
+      properties:
+        amountCents: { type: [integer, 'null'], minimum: 0, maximum: 100000000 }
+        contactSales: { type: boolean }

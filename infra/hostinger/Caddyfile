@@ -1,0 +1,56 @@
+# Edge proxy on the Hostinger VPS: TLS for every public name, then plain HTTP to the services on
+# the compose network. The Studio container keeps its own Caddyfile (apps/studio/Caddyfile) for
+# /v1, /admin and the site routes; this file only terminates TLS in front of it.
+{
+	email ops@wakeelk.org
+}
+
+(common) {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+}
+
+wakeelk.org {
+	import common
+	reverse_proxy studio:8080 {
+		# Turn waits stream; do not buffer them.
+		flush_interval -1
+	}
+}
+
+www.wakeelk.org {
+	redir https://wakeelk.org{uri} permanent
+}
+
+api.wakeelk.org {
+	import common
+	reverse_proxy api:3000 {
+		flush_interval -1
+	}
+}
+
+# Presigned uploads and downloads (S3_PUBLIC_ENDPOINT). The signature covers the Host header,
+# which Caddy passes through unchanged.
+files.wakeelk.org {
+	import common
+	request_body {
+		max_size 200MB
+	}
+	reverse_proxy objects:9000
+}
+
+demo.wakeelk.org {
+	import common
+	reverse_proxy demo:4700 {
+		flush_interval -1
+	}
+}
+
+chatwoot.wakeelk.org {
+	import common
+	reverse_proxy adapter-chatwoot:4600 {
+		flush_interval -1
+	}
+}

@@ -121,9 +121,10 @@ describe("every Phase 1 mutation route writes one entry", () => {
 
     // Every Phase 1 action was seen. Secrets get routes in 6.2; bot and workflow actions are
     // checked in bots.test.ts and versions.test.ts; config_var actions in config-vars.test.ts; file actions in files.test.ts;
-    // connection.disabled is written by the delivery worker and checked in apps/worker/test/webhook.test.ts.
+    // connection.disabled is written by the delivery worker and checked in apps/worker/test/webhook.test.ts;
+    // agency actions in agencies.test.ts.
     expect([...seen].sort()).toEqual(
-      AUDIT_ACTIONS.filter((a) => !/^(secret|bot|workflow|connection|config_var|file)\./.test(a)).sort(),
+      AUDIT_ACTIONS.filter((a) => !/^(secret|bot|workflow|connection|config_var|file|agency)\./.test(a)).sort(),
     );
   });
 

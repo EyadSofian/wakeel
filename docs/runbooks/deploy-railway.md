@@ -1,5 +1,7 @@
 # Deploying to Railway (internal testing)
 
+> Superseded on 2026-12-15 by `deploy-hostinger.md` (ADR-111). Railway project `ai-agent` is stopped; kept for history.
+
 Status: **internal testing only, test data only.** This deployment runs the top of the PR stack
 (`p6-5-autonomy-engine`), which includes 🔒 tasks still waiting for review. No real customer data goes
 in until those PRs are approved and the gaps below are closed.
@@ -35,7 +37,7 @@ Every service sets `RAILWAY_DOCKERFILE_PATH` to its Dockerfile. Secrets are gene
 | Service | Variables |
 |---|---|
 | `migrate` | `SUPERUSER_DATABASE_URL`, `APP_MIGRATOR_PASSWORD`, `APP_RW_PASSWORD`, `APP_ADMIN_RO_PASSWORD`, `MIGRATOR_DATABASE_URL`. The only service that holds the superuser URL. |
-| `api` | `DATABASE_URL` (app_rw), `REDIS_URL=${{Redis.REDIS_URL}}`, `AUTH_SECRET`, `STUDIO_ORIGIN`, `API_PUBLIC_URL`, `EGRESS_URL`, `EGRESS_TOKEN`, `MASTER_KEY`, `PORT=3000` |
+| `api` | `DATABASE_URL` (app_rw), `REDIS_URL=${{Redis.REDIS_URL}}`, `AUTH_SECRET`, `ADMIN_AUDIT_IP_KEY` (recommended, ADR-103: `openssl rand -base64 32`; unset, it is derived from `AUTH_SECRET`), `STUDIO_ORIGIN`, `API_PUBLIC_URL`, `EGRESS_URL`, `EGRESS_TOKEN`, `MASTER_KEY`, `PORT=3000` |
 | `worker` | `DATABASE_URL` (app_rw), `REDIS_URL`, `EGRESS_URL`, `EGRESS_TOKEN`, `EGRESS_CAPABILITY_KEY`, `SANDBOX_URL`, `MASTER_KEY` |
 | `egress` | `EGRESS_TOKEN`, `EGRESS_CAPABILITY_KEY` |
 | `sandbox` | `EGRESS_URL`, `SANDBOX_HOST=::`, `NODE_ENV=development` (see below) |

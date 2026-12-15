@@ -19,6 +19,8 @@ export const BridgeUser = z.object({
   phone: z.string().optional(),
   locale: z.string().optional(),
   attributes: z.record(z.string(), Json),
+  /** ADR-087 §4: the user's access groups, as the bridge last set them. */
+  groups: z.array(z.string()).optional(),
   createdAt: IsoDateTime,
 });
 export type BridgeUser = z.infer<typeof BridgeUser>;

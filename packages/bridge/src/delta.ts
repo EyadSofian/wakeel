@@ -17,6 +17,7 @@ const Delta = z.object({
   index: MessageDeltaEvent.shape.data.shape.index,
   text: MessageDeltaEvent.shape.data.shape.text,
   image: MessageDeltaEvent.shape.data.shape.image,
+  cards: MessageDeltaEvent.shape.data.shape.cards,
 });
 export type Delta = z.infer<typeof Delta>;
 
@@ -53,6 +54,7 @@ export function toDeltaEvent(delta: Delta, ctx: EnvelopeContext, now: Date): Bri
       index: delta.index,
       text: delta.text,
       ...(delta.image ? { image: delta.image } : {}),
+      ...(delta.cards ? { cards: delta.cards } : {}),
     },
   });
 }

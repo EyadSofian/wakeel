@@ -14,24 +14,28 @@
   --brand-turquoise: #2bcfce;
   --brand-orange: #ec4d25;
   --neutral-white: #ffffff;
-  --neutral-950: #111a1b;
-  --neutral-900: #192425;
-  --neutral-850: #202c2d;
-  --neutral-800: #293637;
-  --neutral-700: #3a4a4b;
-  --neutral-600: #516163;
-  --neutral-500: #637476;
-  --neutral-300: #aab8b9;
-  --neutral-200: #cbd4d4;
-  --neutral-100: #f1f4f4;
+  /* ADR-096: true neutrals (equal red, green and blue). The ADR-080 scale was zinc, which reads lilac
+     next to the brand greys; each step keeps its old lightness, so every contrast pair holds. */
+  --neutral-950: #0b0b0b;
+  --neutral-900: #121212;
+  --neutral-850: #181818;
+  --neutral-800: #202020;
+  --neutral-700: #2c2c2c;
+  --neutral-600: #535353;
+  --neutral-500: #727272;
+  --neutral-400: #8f8f8f;
+  --neutral-300: #a2a2a2;
+  --neutral-200: #d4d4d4;
+  --neutral-150: #e4e4e4;
+  --neutral-100: #f4f4f4;
 
   /* §2.1 Colour, light */
   --bg-canvas: var(--brand-off-white);
   --bg-surface: var(--neutral-white);
-  --bg-subtle: color-mix(in srgb, var(--brand-off-white) 75%, var(--brand-light-gray));
-  --bg-muted: color-mix(in srgb, var(--brand-off-white) 55%, var(--brand-light-gray));
-  --border-hairline: var(--brand-light-gray);
-  --border-strong: var(--brand-medium-gray);
+  --bg-subtle: var(--neutral-100);
+  --bg-muted: var(--neutral-150);
+  --border-hairline: var(--neutral-150);
+  --border-strong: var(--brand-light-gray);
   --text-primary: var(--neutral-950);
   --text-secondary: var(--neutral-600);
   --text-tertiary: var(--neutral-500);
@@ -47,7 +51,14 @@
   --warning-subtle: oklch(0.965 0.035 85);
   --success: oklch(0.52 0.13 152);
   --success-subtle: oklch(0.96 0.03 152);
-  --scrim: oklch(0.21 0.02 275 / 0.32);
+  /* ADR-096: the logo's orange as the one secondary brand colour. It marks a highlight (the plan
+     card, a chart's second series, a "new" moment); never a button, a link, focus or a status. */
+  --highlight: var(--brand-orange);
+  --highlight-subtle: color-mix(in srgb, var(--brand-orange) 12%, var(--neutral-white));
+  --highlight-border: color-mix(in srgb, var(--brand-orange) 38%, var(--brand-light-gray));
+  --highlight-text: color-mix(in srgb, var(--brand-orange) 70%, var(--neutral-950));
+  --text-on-highlight: var(--neutral-950);
+  --scrim: oklch(0.21 0 0 / 0.32);
 
   /* Shared semantic contract. Existing shorter aliases above remain for established components. */
   --semantic-background: var(--bg-canvas);
@@ -103,27 +114,27 @@
   --cat-human: oklch(0.57 0.18 15);
   --cat-human-subtle: oklch(0.96 0.025 15);
   --cat-human-border: oklch(0.81 0.08 15);
-  --cat-flow: oklch(0.52 0.02 270);
-  --cat-flow-subtle: oklch(0.955 0.006 270);
-  --cat-flow-border: oklch(0.85 0.01 270);
+  --cat-flow: oklch(0.52 0 0);
+  --cat-flow-subtle: oklch(0.955 0 0);
+  --cat-flow-border: oklch(0.85 0 0);
 
   /* §2.2 Type */
   --font-sans: "Plus Jakarta Sans", "IBM Plex Sans Arabic", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
-  --font-size-micro: 11px;
-  --font-size-small: 12px;
-  --font-size-body: 13px;
-  --font-size-content: 14px;
+  --font-size-micro: 12px;
+  --font-size-small: 13px;
+  --font-size-body: 14px;
+  --font-size-content: 15px;
   --font-size-title: 16px;
-  --font-size-heading: 20px;
-  --font-size-display: 24px;
+  --font-size-heading: 22px;
+  --font-size-display: 28px;
   --line-height-micro: 16px;
-  --line-height-small: 16px;
+  --line-height-small: 18px;
   --line-height-body: 20px;
-  --line-height-content: 22px;
+  --line-height-content: 24px;
   --line-height-title: 24px;
-  --line-height-heading: 28px;
-  --line-height-display: 32px;
+  --line-height-heading: 30px;
+  --line-height-display: 36px;
   --line-height-code-small: 18px;
   --type-weight-normal: 400;
   --type-weight-medium: 500;
@@ -158,30 +169,108 @@
   --size-row-table: 52px;
   --size-row-card: 36px;
   --size-topbar: 64px;
-  --size-rail: 72px;
-  --size-rail-item: 44px;
-  --size-rail-marker: 3px;
+  /* ADR-080: the labelled sidebar, expanded and collapsed. */
+  --size-sidebar: 248px;
+  --size-sidebar-collapsed: 64px;
+  /* ADR-080 home cards: the sparkline's height and the activity column. */
+  --size-spark: 56px;
+  --size-hero-tile: 64px;
+  /* ADR-081 vibe build: the stage, its core and the orbit loops. */
+  --size-vibe-stage: 360px;
+  --size-vibe-core: 160px;
+  --vibe-orbit-loop: 9s;
+  --vibe-orbit-loop-2: 14s;
+  /* ADR-082 glow and glass: turquoise light on what is active, glass on what floats. */
+  --glow-accent: color-mix(in srgb, var(--brand-turquoise) 55%, transparent);
+  --glow-soft: color-mix(in srgb, var(--brand-turquoise) 18%, transparent);
+  --glow-faint: color-mix(in srgb, var(--brand-turquoise) 9%, transparent);
+  --glow-success: color-mix(in srgb, var(--success) 45%, transparent);
+  --glow-shadow: 0 0 0 1px var(--glow-soft), 0 18px 48px -18px var(--glow-accent);
+  --glass-panel: color-mix(in srgb, var(--bg-surface) 78%, transparent);
+  --glass-edge: color-mix(in srgb, var(--text-primary) 10%, transparent);
+  --glass-blur-panel: 18px;
+  --sweep-loop: 2.4s;
+  --scan-loop: 1.8s;
+  --float-loop: 6s;
+  /* One step of the staggered breathing in build drawings. */
+  --glow-step: 50ms;
+  --size-file-card: 72px;
+  --size-file-stack: 200px;
+  --size-stage-art: 160px;
+  --size-activity: 340px;
+  /*
+   * ADR-092 dashboard frame: the dark navigation column with its notch, and the widgets. The
+   * column is the light theme's only dark surface; in the dark theme it is a step lighter than the
+   * canvas, so the active row still reads as cut into the content.
+   */
+  --frame-rail: var(--neutral-950);
+  --frame-rail-hover: var(--neutral-850);
+  --frame-rail-card: var(--neutral-900);
+  --frame-rail-border: var(--neutral-800);
+  --frame-rail-text: var(--neutral-300);
+  --frame-rail-text-muted: var(--neutral-400);
+  --frame-rail-text-strong: var(--neutral-100);
+  --chart-line: var(--accent);
+  --chart-series-2: var(--highlight);
+  --chart-grid: var(--border-hairline);
+  --chart-pill: var(--neutral-950);
+  --chart-pill-ink: var(--neutral-white);
+  --widget-shape: var(--accent-subtle);
+  --widget-shape-ink: var(--bg-subtle);
+  --widget-ink: var(--neutral-950);
+  --widget-ink-text: var(--neutral-white);
+  --widget-ink-muted: var(--neutral-400);
+  --chart-fill: color-mix(in srgb, var(--brand-turquoise) 10%, transparent);
+  --feature-line: color-mix(in srgb, var(--neutral-950) 14%, transparent);
+  --feature-chip: var(--neutral-white);
+  --feature-chip-ink: var(--neutral-950);
+  /* A meter bar at 80 %: the warning hue at a fill's lightness (the --warning text colour reads brown). */
+  --meter-warning: oklch(0.78 0.15 75);
+  --size-frame-rail: 232px;
+  --size-frame-rail-collapsed: 76px;
+  --size-frame-row: 40px;
+  --size-notch: 16px;
+  --size-stat-shape: 96px;
+  --size-chart: 240px;
+  --size-progress: 8px;
+  --size-switcher: 44px;
+  --size-stat-tile: 48px;
+  --size-widget-min: 168px;
+  --size-chart-col: 48px;
+  --size-chart-stroke: 3px;
+  --size-search: 272px;
+  --size-tip: 176px;
+  --size-page-wide: 1360px;
+  --font-size-stat: 40px;
+  --line-height-stat: 48px;
   --size-dashboard-count: 48px;
   --size-dashboard-title: 28px;
-  --rail-surface: var(--neutral-950);
-  --rail-border: var(--neutral-800);
-  --rail-text: var(--neutral-300);
-  --rail-hover: var(--neutral-800);
-  --rail-selected: color-mix(in srgb, var(--brand-turquoise) 18%, var(--neutral-950));
-  --rail-selected-border: color-mix(in srgb, var(--brand-turquoise) 34%, var(--neutral-950));
   --dashboard-wash: color-mix(in srgb, var(--brand-turquoise) 7%, var(--bg-surface));
-  --dashboard-feature-surface: var(--brand-turquoise);
-  --dashboard-feature-ink: var(--neutral-950);
+  /* ADR-096: the plan card is the page's one orange surface. */
+  --dashboard-feature-surface: var(--highlight);
+  --dashboard-feature-ink: var(--text-on-highlight);
   --dashboard-edge: color-mix(in srgb, var(--brand-turquoise) 24%, var(--border-hairline));
   --size-resource-panel: 272px;
   --size-node: 288px;
+  /* ADR-089: the compact canvas card, the test dock's height and its trace column. */
+  --size-node-compact: 236px;
+  --size-dock: 256px;
+  --size-minimap-w: 120px;
+  --size-minimap-h: 80px;
   --size-inspector: 360px;
   --size-inspector-min: 320px;
   --size-inspector-max: 520px;
+  /* ADR-086: the Add component catalogue, two cards to a row. */
+  --size-dialog-wide: 720px;
   --size-emulator: 380px;
   --size-emulator-min: 340px;
   --size-emulator-max: 560px;
   --size-sign-in: 380px;
+  /* ADR-095 sign-in: the form column's width, and how long the pages-read counter takes to climb. */
+  --size-auth-form: 400px;
+  --auth-count: 2.4s;
+  /* ADR-100: one lap of the channel marquee (motion.ts `marquee.loop`). */
+  --auth-marquee-loop: 32s;
   --size-page: 1200px;
   --size-picker: 320px;
   --size-picker-height: 420px;
@@ -195,6 +284,11 @@
   --size-status-dot: 6px;
   --size-port: 10px;
   --size-focus-ring: 2px;
+  /* ADR-101: a touch target on a coarse pointer; a resize handle's grab area; the least room the
+     canvas keeps when the panes beside or under it are widened. */
+  --size-touch: 44px;
+  --size-resize-hit: 8px;
+  --size-canvas-min: 240px;
 
   /* §2.4 Radius */
   --radius-0: 0px;
@@ -206,16 +300,16 @@
   --radius-full: 999px;
 
   /* §2.5 Elevation, light */
-  --shadow-node: 0 1px 2px oklch(0.21 0.02 275 / 0.05), 0 2px 8px -2px oklch(0.21 0.02 275 / 0.06);
-  --shadow-pop: 0 4px 12px -2px oklch(0.21 0.02 275 / 0.1), 0 1px 2px oklch(0.21 0.02 275 / 0.05);
-  --shadow-drag: 0 10px 24px -6px oklch(0.21 0.02 275 / 0.16);
-  --shadow-modal: 0 24px 56px -12px oklch(0.21 0.02 275 / 0.24);
+  --shadow-node: 0 1px 2px oklch(0.21 0 0 / 0.05), 0 2px 8px -2px oklch(0.21 0 0 / 0.06);
+  --shadow-pop: 0 4px 12px -2px oklch(0.21 0 0 / 0.1), 0 1px 2px oklch(0.21 0 0 / 0.05);
+  --shadow-drag: 0 10px 24px -6px oklch(0.21 0 0 / 0.16);
+  --shadow-modal: 0 24px 56px -12px oklch(0.21 0 0 / 0.24);
   --elevation-border: var(--border-hairline);
 
   /* ADR-033: glass on floating surfaces, depth on cards, the ambient backdrop. */
   --glass-surface: oklch(1 0 0 / 0.74);
   --glass-surface-strong: oklch(1 0 0 / 0.86);
-  --glass-border: oklch(0.21 0.02 275 / 0.09);
+  --glass-border: oklch(0.21 0 0 / 0.09);
   --glass-highlight: oklch(1 0 0 / 0.75);
   --glass-blur: 16px;
   --glass-saturate: 1.6;
@@ -223,38 +317,10 @@
   --ambient-a: none;
   --ambient-b: none;
   --ambient-c: none;
-  --shadow-lift: 0 10px 24px -10px oklch(0.21 0.02 275 / 0.22), 0 2px 6px -2px oklch(0.21 0.02 275 / 0.08);
+  --shadow-lift: 0 10px 24px -10px oklch(0.21 0 0 / 0.22), 0 2px 6px -2px oklch(0.21 0 0 / 0.08);
   --shadow-halo: 0 0 0 3px var(--accent-border);
-  --shadow-press: 0 1px 0 oklch(1 0 0 / 0.28) inset, 0 1px 2px oklch(0.21 0.02 275 / 0.2);
+  --shadow-press: 0 1px 0 oklch(1 0 0 / 0.28) inset, 0 1px 2px oklch(0.21 0 0 / 0.2);
   --run-sweep: var(--brand-turquoise);
-  /* ADR-066 authentication surfaces. The scrim is a legibility layer over the brand artwork,
-     not decoration: WCAG 2.2 contrast on the brand panel depends on it. */
-  --auth-page-veil: oklch(0.97 0.005 220 / 0.08);
-  /* GitHub permits its mark in white or black; this is the higher-contrast one per theme. */
-  --auth-provider-mark: #000000;
-  --auth-brand-scrim: linear-gradient(
-    to bottom,
-    oklch(0.22 0.045 210 / 0.8) 0%,
-    oklch(0.22 0.045 210 / 0.42) 26%,
-    oklch(0.22 0.045 210 / 0.72) 54%,
-    oklch(0.22 0.045 210 / 0.86) 100%
-  );
-  --auth-brand-ink: var(--neutral-white);
-  --auth-brand-ink-muted: oklch(1 0 0 / 0.95);
-  --auth-form-surface: oklch(1 0 0 / 0.97);
-  --auth-shell-shadow: 0 2px 6px -2px oklch(0.21 0.02 275 / 0.08), 0 28px 70px -20px oklch(0.21 0.02 275 / 0.3);
-  /*
-   * Auth call to action (ADR-066 E3). The owner asked for a lighter orange with white text, and
-   * those two pull against each other: lightening an orange lowers its contrast with white, not
-   * raises it. Brand #EC4D25 carries white at only 3.71:1, and every lighter shade is worse.
-   *
-   * This is the lightest derived orange that still clears 4.5:1 with white at normal text size —
-   * measured 4.66:1, hover 5.16:1. Brand orange itself is unchanged and still appears in the
-   * artwork and the rules.
-   */
-  --auth-cta-surface: color-mix(in srgb, var(--brand-orange) 86%, var(--neutral-950));
-  --auth-cta-surface-hover: color-mix(in srgb, var(--brand-orange) 80%, var(--neutral-950));
-  --auth-cta-ink: var(--neutral-white);
 
   /* §2.6 Motion for CSS transitions; must equal packages/ui/src/motion.ts (a test checks). */
   --duration-instant: 80ms;
@@ -265,6 +331,26 @@
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
 
   /* ADR-033 interaction motion; must equal packages/ui/src/motion.ts (a test checks). */
+  /* The password meter bar: thin enough to read as an indicator, thick enough to see. */
+  /*
+   * The step between staggered items entering. Matches `stagger.form.each` in motion.ts,
+   * declared here because CSS cannot read that module and an animation must not carry a literal
+   * of its own.
+   */
+  --motion-stagger-step: 110ms;
+  /* ADR-086 Build motion; must equal `stagger.build`, `build` and `liquid.rise` in motion.ts. */
+  --motion-build-step: 70ms;
+  --motion-drawer: 280ms;
+  --motion-rise-screen: 10px;
+  --motion-rise-card: 14px;
+  --ease-settle: cubic-bezier(0.34, 1.3, 0.64, 1);
+  /* ADR-101: the theme button's icon swap; must equal `swap` in motion.ts. */
+  --motion-swap-turn: 90deg;
+  --motion-swap-scale: 0.5;
+  --size-meter: 3px;
+  /* One scrollbar for the product: the accent only on the thumb, and only enough to find it. */
+  --scrollbar-thumb: color-mix(in srgb, var(--brand-orange) 42%, transparent);
+  --scrollbar-thumb-hover: color-mix(in srgb, var(--brand-orange) 68%, transparent);
   --press-scale: 0.97;
   --lift: -2px;
   --run-loop: 1.2s;
@@ -286,6 +372,13 @@
     --lift: 0px;
     --travel: 0px;
     --stagger-each: 0ms;
+    --motion-build-step: 0ms;
+    --motion-drawer: 80ms;
+    --motion-rise-screen: 0px;
+    --motion-rise-card: 0px;
+    --motion-swap-turn: 0deg;
+    --motion-swap-scale: 1;
+    --ease-settle: var(--ease-out);
   }
 }
 
@@ -297,17 +390,20 @@
     --bg-surface: var(--neutral-900);
     --bg-subtle: var(--neutral-850);
     --bg-muted: var(--neutral-800);
-    --border-hairline: var(--neutral-700);
-    --border-strong: var(--neutral-500);
+    --border-hairline: var(--neutral-800);
+    --border-strong: var(--neutral-700);
     --text-primary: var(--neutral-100);
-    --text-secondary: var(--neutral-200);
-    --text-tertiary: var(--neutral-300);
+    --text-secondary: var(--neutral-300);
+    --text-tertiary: var(--neutral-400);
     --text-on-accent: var(--neutral-950);
     --accent: var(--brand-turquoise);
     --accent-hover: color-mix(in srgb, var(--brand-turquoise) 86%, var(--neutral-white));
     --accent-subtle: color-mix(in srgb, var(--brand-turquoise) 15%, var(--neutral-900));
     --accent-border: color-mix(in srgb, var(--brand-turquoise) 55%, var(--neutral-700));
     --accent-text: var(--brand-turquoise);
+    --highlight-subtle: color-mix(in srgb, var(--brand-orange) 16%, var(--neutral-900));
+    --highlight-border: color-mix(in srgb, var(--brand-orange) 48%, var(--neutral-700));
+    --highlight-text: color-mix(in srgb, var(--brand-orange) 85%, var(--neutral-white));
     --error: oklch(0.7 0.17 27);
     --error-subtle: oklch(0.27 0.06 27);
     --warning: oklch(0.8 0.13 80);
@@ -330,16 +426,16 @@
     --cat-human: oklch(0.74 0.15 15);
     --cat-human-subtle: oklch(0.27 0.055 15);
     --cat-human-border: oklch(0.52 0.11 15);
-    --cat-flow: oklch(0.72 0.02 270);
-    --cat-flow-subtle: oklch(0.26 0.014 275);
-    --cat-flow-border: oklch(0.42 0.018 275);
+    --cat-flow: oklch(0.72 0 0);
+    --cat-flow-subtle: oklch(0.26 0 0);
+    --cat-flow-border: oklch(0.42 0 0);
     --shadow-node: none;
     --shadow-pop: 0 4px 16px -2px oklch(0 0 0 / 0.5), 0 1px 2px oklch(0 0 0 / 0.3);
     --shadow-drag: 0 12px 28px -6px oklch(0 0 0 / 0.6);
     --shadow-modal: 0 24px 56px -12px oklch(0 0 0 / 0.7);
     --elevation-border: var(--border-strong);
-    --glass-surface: oklch(0.2 0.016 275 / 0.7);
-    --glass-surface-strong: oklch(0.2 0.016 275 / 0.86);
+    --glass-surface: oklch(0.2 0 0 / 0.7);
+    --glass-surface-strong: oklch(0.2 0 0 / 0.86);
     --glass-border: oklch(1 0 0 / 0.09);
     --glass-highlight: oklch(1 0 0 / 0.07);
     --ambient-a: none;
@@ -348,19 +444,18 @@
     --shadow-lift: 0 12px 28px -10px oklch(0 0 0 / 0.65), 0 2px 6px -2px oklch(0 0 0 / 0.4);
     --shadow-halo: 0 0 0 3px var(--accent-border);
     --shadow-press: 0 1px 0 oklch(1 0 0 / 0.16) inset, 0 1px 2px oklch(0 0 0 / 0.4);
+    --frame-rail: var(--neutral-850);
+    --frame-rail-hover: var(--neutral-800);
+    --frame-rail-card: var(--neutral-800);
+    --frame-rail-border: var(--neutral-700);
+    --chart-pill: var(--neutral-100);
+    --chart-pill-ink: var(--neutral-950);
+    --widget-ink: var(--neutral-100);
+    --widget-ink-text: var(--neutral-950);
+    --widget-ink-muted: var(--neutral-600);
+    --meter-warning: var(--warning);
+    --chart-fill: color-mix(in srgb, var(--brand-turquoise) 6%, transparent);
     --run-sweep: var(--brand-turquoise);
-    /* ADR-066 authentication surfaces, dark. */
-    --auth-page-veil: oklch(0.17 0.02 215 / 0.12);
-    --auth-provider-mark: var(--neutral-white);
-    --auth-brand-scrim: linear-gradient(
-      to bottom,
-      oklch(0.16 0.04 210 / 0.84) 0%,
-      oklch(0.16 0.04 210 / 0.46) 26%,
-      oklch(0.16 0.04 210 / 0.74) 54%,
-      oklch(0.16 0.04 210 / 0.88) 100%
-    );
-    --auth-form-surface: oklch(0.22 0.014 215 / 0.97);
-    --auth-shell-shadow: 0 2px 6px -2px oklch(0 0 0 / 0.4), 0 28px 70px -20px oklch(0 0 0 / 0.66);
   }
 }
 
@@ -370,17 +465,20 @@
   --bg-surface: var(--neutral-900);
   --bg-subtle: var(--neutral-850);
   --bg-muted: var(--neutral-800);
-  --border-hairline: var(--neutral-700);
-  --border-strong: var(--neutral-500);
+  --border-hairline: var(--neutral-800);
+  --border-strong: var(--neutral-700);
   --text-primary: var(--neutral-100);
-  --text-secondary: var(--neutral-200);
-  --text-tertiary: var(--neutral-300);
+  --text-secondary: var(--neutral-300);
+  --text-tertiary: var(--neutral-400);
   --text-on-accent: var(--neutral-950);
   --accent: var(--brand-turquoise);
   --accent-hover: color-mix(in srgb, var(--brand-turquoise) 86%, var(--neutral-white));
   --accent-subtle: color-mix(in srgb, var(--brand-turquoise) 15%, var(--neutral-900));
   --accent-border: color-mix(in srgb, var(--brand-turquoise) 55%, var(--neutral-700));
   --accent-text: var(--brand-turquoise);
+  --highlight-subtle: color-mix(in srgb, var(--brand-orange) 16%, var(--neutral-900));
+  --highlight-border: color-mix(in srgb, var(--brand-orange) 48%, var(--neutral-700));
+  --highlight-text: color-mix(in srgb, var(--brand-orange) 85%, var(--neutral-white));
   --error: oklch(0.7 0.17 27);
   --error-subtle: oklch(0.27 0.06 27);
   --warning: oklch(0.8 0.13 80);
@@ -403,16 +501,16 @@
   --cat-human: oklch(0.74 0.15 15);
   --cat-human-subtle: oklch(0.27 0.055 15);
   --cat-human-border: oklch(0.52 0.11 15);
-  --cat-flow: oklch(0.72 0.02 270);
-  --cat-flow-subtle: oklch(0.26 0.014 275);
-  --cat-flow-border: oklch(0.42 0.018 275);
+  --cat-flow: oklch(0.72 0 0);
+  --cat-flow-subtle: oklch(0.26 0 0);
+  --cat-flow-border: oklch(0.42 0 0);
   --shadow-node: none;
   --shadow-pop: 0 4px 16px -2px oklch(0 0 0 / 0.5), 0 1px 2px oklch(0 0 0 / 0.3);
   --shadow-drag: 0 12px 28px -6px oklch(0 0 0 / 0.6);
   --shadow-modal: 0 24px 56px -12px oklch(0 0 0 / 0.7);
   --elevation-border: var(--border-strong);
-  --glass-surface: oklch(0.2 0.016 275 / 0.7);
-  --glass-surface-strong: oklch(0.2 0.016 275 / 0.86);
+  --glass-surface: oklch(0.2 0 0 / 0.7);
+  --glass-surface-strong: oklch(0.2 0 0 / 0.86);
   --glass-border: oklch(1 0 0 / 0.09);
   --glass-highlight: oklch(1 0 0 / 0.07);
   --ambient-a: none;
@@ -421,19 +519,18 @@
   --shadow-lift: 0 12px 28px -10px oklch(0 0 0 / 0.65), 0 2px 6px -2px oklch(0 0 0 / 0.4);
   --shadow-halo: 0 0 0 3px var(--accent-border);
   --shadow-press: 0 1px 0 oklch(1 0 0 / 0.16) inset, 0 1px 2px oklch(0 0 0 / 0.4);
+  --frame-rail: var(--neutral-850);
+  --frame-rail-hover: var(--neutral-800);
+  --frame-rail-card: var(--neutral-800);
+  --frame-rail-border: var(--neutral-700);
+  --chart-pill: var(--neutral-100);
+  --chart-pill-ink: var(--neutral-950);
+  --widget-ink: var(--neutral-100);
+  --widget-ink-text: var(--neutral-950);
+  --widget-ink-muted: var(--neutral-600);
+  --meter-warning: var(--warning);
+  --chart-fill: color-mix(in srgb, var(--brand-turquoise) 6%, transparent);
   --run-sweep: var(--brand-turquoise);
-  /* ADR-066 authentication surfaces, dark. */
-  --auth-page-veil: oklch(0.17 0.02 215 / 0.12);
-  --auth-provider-mark: var(--neutral-white);
-  --auth-brand-scrim: linear-gradient(
-    to bottom,
-    oklch(0.16 0.04 210 / 0.84) 0%,
-    oklch(0.16 0.04 210 / 0.46) 26%,
-    oklch(0.16 0.04 210 / 0.74) 54%,
-    oklch(0.16 0.04 210 / 0.88) 100%
-  );
-  --auth-form-surface: oklch(0.22 0.014 215 / 0.97);
-  --auth-shell-shadow: 0 2px 6px -2px oklch(0 0 0 / 0.4), 0 28px 70px -20px oklch(0 0 0 / 0.66);
 }
 
 /* §2.2: Arabic content gets more line height and no tracking; §2.7: one focus ring everywhere. */
@@ -464,5 +561,13 @@
  * and be clipped by the rounded, overflow-hidden frame, leaving a second, partial line.
  */
 .wk-focus-underline:focus-visible {
+  outline: none;
+}
+
+/*
+ * A page card in a sideways-scrolling row (ADR-093) draws its focus ring inside itself, over its
+ * picture: the row's overflow would clip the ring above to a partial line.
+ */
+.wk-focus-inset:focus-visible {
   outline: none;
 }

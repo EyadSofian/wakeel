@@ -107,6 +107,29 @@ describe("embeddingInput", () => {
     expect(embeddingInput({ headingPath: ["الدليل", "الشحن"], text: "يومان" })).toBe("الدليل › الشحن\nيومان");
     expect(embeddingInput({ headingPath: [], text: "x" })).toBe("x");
   });
+
+  test("ADR-087 §1: starts with the document title, so a price chunk says which course it prices", () => {
+    expect(embeddingInput({ headingPath: ["الأسعار"], text: "٥٠٠٠ جنيه" }, "ريفيت إنشائي (Revit Structure)")).toBe(
+      "ريفيت إنشائي (Revit Structure) › الأسعار\n٥٠٠٠ جنيه",
+    );
+    expect(embeddingInput({ headingPath: [], text: "x" }, "Guide")).toBe("Guide\nx");
+  });
+
+  test("does not repeat a title that is already the first heading, and ignores a blank title", () => {
+    expect(embeddingInput({ headingPath: ["دليل الشحن", "المدة"], text: "يومان" }, " دليل الشحن ")).toBe(
+      "دليل الشحن › المدة\nيومان",
+    );
+    expect(embeddingInput({ headingPath: ["الشحن"], text: "يومان" }, "  ")).toBe("الشحن\nيومان");
+  });
+
+  test("toIndexRows puts the title into the lexical tokens", () => {
+    const [row] = toIndexRows(
+      [{ ordinal: 0, headingPath: ["الأسعار"], text: "٥٠٠٠ جنيه", tokenCount: 3, kind: "text" }],
+      [Array(1024).fill(0)],
+      { title: "Primavera P6" },
+    );
+    expect(row?.lexTokens.split(" ")).toContain("primavera");
+  });
 });
 
 describe("embedAll and toIndexRows", () => {
@@ -138,5 +161,21 @@ describe("embedAll and toIndexRows", () => {
     expect(row?.textNorm).toBe(normalizeArabic("خلال ١٤ يومًا"));
     expect(row?.meta).toEqual({ kind: "text" });
     expect(() => toIndexRows([], [[1]])).toThrow("one embedding per chunk");
+  });
+});
+
+describe("machine strings", () => {
+  test("an unbroken run of encoded data never makes a chunk larger than an embedding model accepts", async () => {
+    const { chunkMarkdown, embeddingInput, MAX_WORD_CHARS } = await import("../src/chunk");
+    const blob = "UklGRqy0AABXRUJQVlA4".repeat(3_000); // 60,000 characters, no spaces
+    const table = `| Course | Notes |\n| --- | --- |\n| BIM | ${"x".repeat(9_000)} |`;
+    const md = `# دورة BIM\n\nمحتويات الباقة ${blob} بعد الصورة.\n\n${table}`;
+    const chunks = chunkMarkdown(md);
+    for (const c of chunks) {
+      expect(c.tokenCount).toBeLessThanOrEqual(500);
+      expect(embeddingInput(c).length).toBeLessThan(6_000);
+      expect(Math.max(...c.text.split(/\s+/u).map((w) => w.length))).toBeLessThanOrEqual(MAX_WORD_CHARS);
+    }
+    expect(chunks.some((c) => c.text.includes("بعد الصورة"))).toBe(true);
   });
 });

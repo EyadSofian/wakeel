@@ -1,28 +1,20 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { type Column, type Json, TableRowsPage, type TableSchemaResponse } from "@wakeel/contracts";
-import {
-  Button,
-  Dialog,
-  EmptyState,
-  Field,
-  Input,
-  Select,
-  Skeleton,
-  Table,
-  Td,
-  Textarea,
-  THead,
-  Th,
-  Tr,
-} from "@wakeel/ui";
+import { type Column, type Json, TableRowsPage, type TableSchemaResponse } from "@wakeel/contracts/browser";
+import { Button, Dialog, EmptyState, Skeleton, Table, Td, THead, Th, Tr } from "@wakeel/ui";
+import { api } from "@wakeel/web/api";
 import { type FormEvent, type KeyboardEvent, useRef, useState } from "react";
-import { ApiError, api, networkProblem } from "../../api/client";
+import { useLocale } from "../../i18n";
 import { ProblemBanner } from "../../shell/ProblemBanner";
+import { CellField } from "./CellField";
+import { ImportDialog } from "./ImportDialog";
 import { TableFilter } from "./TableFilter";
 import { displayCell, parseCell } from "./value";
 
 type Schema = typeof TableSchemaResponse._output;
 type Row = (typeof TableRowsPage._output)["data"][number];
+
+/** The most rows a table holds; shown beside the row count. */
+const ROW_LIMIT = 100_000;
 
 export function TableGrid({
   table,
@@ -35,6 +27,7 @@ export function TableGrid({
   edit(column: Column): void;
   add(): void;
 }) {
+  const { t, formatNumber } = useLocale();
   const client = useQueryClient();
   const [filter, setFilter] = useState<{ search?: string; where?: Json }>({});
   const [draft, setDraft] = useState<Record<string, string> | null>(null);
@@ -88,15 +81,15 @@ export function TableGrid({
     save.reset();
     try {
       if (editing) {
-        save.mutate({ row: editing.row, values: { [editing.column.id]: parseCell(editing.column, editing.text) } });
+        save.mutate({ row: editing.row, values: { [editing.column.id]: parseCell(editing.column, editing.text, t) } });
       } else if (draft) {
         const values = Object.fromEntries(
-          table.columns.map((column) => [column.id, parseCell(column, draft[column.id] ?? "")]),
+          table.columns.map((column) => [column.id, parseCell(column, draft[column.id] ?? "", t)]),
         );
         save.mutate({ values });
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Check the row values.");
+      setError(cause instanceof Error ? cause.message : t("tables.grid.invalid"));
     }
   }
 
@@ -161,14 +154,14 @@ export function TableGrid({
       {!inline && !editing && (
         <div className="flex gap-3">
           <Button type="submit" variant="primary" disabled={save.isPending}>
-            Save row
+            {t("tables.grid.saveRow")}
           </Button>
-          <Button onClick={closeEdit}>Cancel</Button>
+          <Button onClick={closeEdit}>{t("tables.cancel")}</Button>
         </div>
       )}
       {inline && (
         <Button type="submit" size="compact" disabled={save.isPending}>
-          Save
+          {t("tables.save")}
         </Button>
       )}
     </form>
@@ -179,26 +172,29 @@ export function TableGrid({
       <TableFilter key={table.revision} columns={table.columns} onApply={setFilter} />
       <div className="flex flex-wrap gap-3">
         <Button onClick={add} disabled={table.columns.length >= 50}>
-          Add column
+          {t("tables.grid.addColumn")}
         </Button>
-        <Button onClick={() => setImporting(true)}>Import CSV</Button>
+        <Button onClick={() => setImporting(true)}>{t("tables.grid.import")}</Button>
       </div>
       {rows.isError && <ProblemBanner error={rows.error} />}
       {rows.isPending ? (
         <Skeleton className="h-12 w-full" />
       ) : (
         <div className="overflow-x-auto">
-          <Table label="Table rows">
+          <Table label={t("tables.grid.rows")}>
             <THead>
               <tr>
                 {table.columns.map((column) => (
                   <Th key={column.id}>
-                    <Button aria-label={`Column options for ${column.name}`} onClick={() => edit(column)}>
+                    <Button
+                      aria-label={t("tables.grid.columnOptions", { column: column.name })}
+                      onClick={() => edit(column)}
+                    >
                       {column.name}
                     </Button>
                   </Th>
                 ))}
-                <Th>Actions</Th>
+                <Th>{t("tables.grid.actions")}</Th>
               </tr>
             </THead>
             <tbody>
@@ -218,7 +214,10 @@ export function TableGrid({
                           }}
                           dir="auto"
                           className="min-w-control max-w-xs truncate rounded-sm px-2 text-start"
-                          aria-label={`Edit ${column.name}: ${displayCell(row.data[column.id]) || "Empty"}`}
+                          aria-label={t("tables.grid.editCell", {
+                            column: column.name,
+                            value: displayCell(row.data[column.id]) || t("tables.grid.empty"),
+                          })}
                           onClick={() => addOrEdit(row, column)}
                           onKeyDown={(event) => onCellKey(event, row, column)}
                         >
@@ -234,7 +233,7 @@ export function TableGrid({
                         setRemoving(row);
                       }}
                     >
-                      Delete row
+                      {t("tables.grid.deleteRow")}
                     </Button>
                   </Td>
                 </Tr>
@@ -244,21 +243,21 @@ export function TableGrid({
         </div>
       )}
       {!rows.isPending && !rows.isError && !content.length && (
-        <EmptyState title="No rows" detail="Add a row or change the filter." />
+        <EmptyState title={t("tables.grid.noRows.title")} detail={t("tables.grid.noRows.detail")} />
       )}
       {draft && editForm()}
       {editing?.column.type === "json" && (
         <Dialog
           open
-          title={`Edit ${editing.column.name}`}
+          title={t("tables.grid.editJson", { column: editing.column.name })}
           onOpenChange={(open) => {
             if (!open) closeEdit();
           }}
           footer={
             <>
-              <Button onClick={closeEdit}>Cancel</Button>
+              <Button onClick={closeEdit}>{t("tables.cancel")}</Button>
               <Button type="submit" form="table-row-edit" variant="primary" disabled={save.isPending}>
-                Save
+                {t("tables.save")}
               </Button>
             </>
           }
@@ -267,133 +266,39 @@ export function TableGrid({
         </Dialog>
       )}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        {count !== undefined && <p className="text-small text-secondary">{count.toLocaleString()} of 100,000 rows</p>}
+        {count !== undefined && (
+          <p className="text-small text-secondary">
+            {t("tables.grid.count", { count: formatNumber(count), limit: formatNumber(ROW_LIMIT) })}
+          </p>
+        )}
         {rows.hasNextPage && (
           <Button disabled={rows.isFetchingNextPage} onClick={() => void rows.fetchNextPage()}>
-            Load more rows
+            {t("tables.grid.loadMore")}
           </Button>
         )}
-        {!draft && !editing && <Button onClick={beginRow}>Add row</Button>}
+        {!draft && !editing && <Button onClick={beginRow}>{t("tables.grid.addRow")}</Button>}
       </div>
       {removing && (
         <Dialog
           open
-          title="Delete row"
+          title={t("tables.grid.deleteRow.title")}
           onOpenChange={(open) => {
             if (!open) setRemoving(undefined);
           }}
           footer={
             <>
-              <Button onClick={() => setRemoving(undefined)}>Cancel</Button>
+              <Button onClick={() => setRemoving(undefined)}>{t("tables.cancel")}</Button>
               <Button variant="primary" disabled={remove.isPending} onClick={() => remove.mutate(removing)}>
-                Delete row
+                {t("tables.grid.deleteRow.confirm")}
               </Button>
             </>
           }
         >
-          <p>Delete this row from the table.</p>
+          <p>{t("tables.grid.deleteRow.body")}</p>
           {remove.isError && <ProblemBanner error={remove.error} />}
         </Dialog>
       )}
       {importing && <ImportDialog path={rowsPath} close={() => setImporting(false)} saved={invalidate} />}
     </>
-  );
-}
-
-function CellField({
-  column,
-  value,
-  change,
-  focus,
-}: {
-  column: Column;
-  value: string;
-  change(text: string): void;
-  focus: boolean;
-}) {
-  return (
-    <Field label={column.name}>
-      {(props) =>
-        column.type === "boolean" || column.type === "enum" ? (
-          <Select
-            {...props}
-            autoFocus={focus}
-            value={value}
-            required={column.required}
-            onChange={(e) => change(e.target.value)}
-          >
-            <option value="">Empty</option>
-            {(column.type === "boolean" ? ["true", "false"] : (column.enumValues ?? [])).map((option) => (
-              <option key={option}>{option}</option>
-            ))}
-          </Select>
-        ) : column.type === "json" ? (
-          <Textarea
-            {...props}
-            dir="auto"
-            rows={3}
-            autoFocus={focus}
-            value={value}
-            onChange={(e) => change(e.target.value)}
-          />
-        ) : (
-          <Input
-            {...props}
-            dir="auto"
-            autoFocus={focus}
-            value={value}
-            required={column.required}
-            onChange={(e) => change(e.target.value)}
-          />
-        )
-      }
-    </Field>
-  );
-}
-
-function ImportDialog({ path, close, saved }: { path: string; close(): void; saved(): Promise<void> }) {
-  const [file, setFile] = useState<File | undefined>();
-  const mutation = useMutation({
-    mutationFn: async (input: File) => {
-      if (input.size > 1_000_000)
-        throw new ApiError({
-          ...networkProblem(),
-          title: "The CSV is too large",
-          fix: "Choose a CSV file under 1 MB.",
-        });
-      return api("POST", `${path}/import`, { csv: await input.text() });
-    },
-    onSuccess: async () => {
-      await saved();
-      close();
-    },
-  });
-  return (
-    <Dialog
-      open
-      title="Import CSV"
-      onOpenChange={(open) => {
-        if (!open) close();
-      }}
-      footer={
-        <>
-          <Button onClick={close}>Cancel</Button>
-          <Button
-            variant="primary"
-            disabled={!file || mutation.isPending}
-            onClick={() => file && mutation.mutate(file)}
-          >
-            Import
-          </Button>
-        </>
-      }
-    >
-      <Field label="CSV file" help="Use current column names in the header and include up to 500 rows.">
-        {(props) => (
-          <Input {...props} type="file" accept=".csv,text/csv" onChange={(e) => setFile(e.target.files?.[0])} />
-        )}
-      </Field>
-      {mutation.isError && <ProblemBanner error={mutation.error} />}
-    </Dialog>
   );
 }

@@ -7,6 +7,7 @@ import {
   SearchRequest,
 } from "@wakeel/contracts";
 import {
+  conversationAccessGroups,
   type Database,
   getWorkspace,
   insertUsageEvent,
@@ -14,6 +15,7 @@ import {
   readSecretValue,
   resolveSearchBases,
   searchCandidates,
+  searchNeighbours,
 } from "@wakeel/db";
 import type { CallContext, LlmClient, RerankHttpRequest, UsageEvent } from "@wakeel/llm";
 import { queryTokens } from "../src/arabic";
@@ -57,6 +59,7 @@ export function turnKnowledge(
           returned: 0,
         };
         let rerankSkipped = false;
+        let rerankNotSet = false;
         const context = {
           workspaceId: turn.workspaceId,
           botId: turn.botId,
@@ -66,8 +69,17 @@ export function turnKnowledge(
         };
         try {
           const settings = await deps.db.withWorkspace(turn.workspaceId, (tx) => getWorkspace(tx));
+          // Reranking sharpens the order; it is not required. A workspace that has not chosen a
+          // reranker (every new one) searches with the fused hybrid order instead of failing every
+          // search with model_not_configured (found live, 2026-12-11).
           const rerankModel = settings.settings.rerankModel;
-          if (!rerankModel) throw new AppError("model_not_configured");
+          // ADR-087 §4: the conversation's verified groups decide which grouped documents it may
+          // see. They come from the Bridge-set end user, never from the request or the model.
+          const accessGroups = turn.conversationId
+            ? await deps.db.withWorkspace(turn.workspaceId, (tx) =>
+                conversationAccessGroups(tx, turn.conversationId as string),
+              )
+            : [];
           const search = createSearch({
             resolve: (ids) => deps.db.withWorkspace(turn.workspaceId, (tx) => resolveSearchBases(tx, turn.botId, ids)),
             embed: async (model, query) => {
@@ -82,8 +94,18 @@ export function turnKnowledge(
               return vector;
             },
             candidates: (input) =>
-              deps.db.withWorkspace(turn.workspaceId, (tx) => searchCandidates(tx, turn.botId, input)),
+              deps.db.withWorkspace(turn.workspaceId, (tx) =>
+                searchCandidates(tx, turn.botId, { ...input, accessGroups }),
+              ),
+            neighbours: (refs) =>
+              deps.db.withWorkspace(turn.workspaceId, (tx) =>
+                searchNeighbours(tx, turn.botId, request.kbIds, refs, accessGroups),
+              ),
             rerank: async (query, candidates) => {
+              if (!rerankModel) {
+                rerankNotSet = true;
+                throw new AppError("model_unavailable", { model: "rerank" });
+              }
               const model = modelId(rerankModel);
               const gated = await (deps.rerankGate ?? liveRerankGate).run(model, () =>
                 deps.llm.rerank({
@@ -117,7 +139,7 @@ export function turnKnowledge(
             durationMs: Math.max(0, now() - start),
             // The search answered from the fused order; the span still shows what failed, and
             // whether the reranker was skipped after an earlier miss rather than waited on.
-            ...(rerankError
+            ...(rerankError && !rerankNotSet
               ? { error: rerankSkipped ? `rerank_skipped: ${rerankError}` : `rerank_fallback: ${rerankError}` }
               : {}),
             ...(options.trigger ? { trigger: options.trigger } : {}),

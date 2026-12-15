@@ -37,6 +37,7 @@ describe("createLogger", () => {
     ["password field", { user: { password: CANARY } }],
     ["api key field", { key: { apiKey: CANARY } }],
     ["token field", { session: { token: CANARY } }],
+    ["end-user credential (ADR-107)", { user: { credential: { value: CANARY } } }],
   ])("censors the %s", (_name, payload) => {
     const { lines, destination } = capture();
     createLogger({ service: "api", destination }).info(payload, "request");

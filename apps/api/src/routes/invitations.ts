@@ -4,11 +4,13 @@ import {
   AcceptInvitationRequest,
   AppError,
   CreateInvitationRequest,
+  InvitationId,
   type InvitationResponse,
   type WorkspaceSummary,
 } from "@wakeel/contracts";
 import {
   addMember,
+  assertWithinPlan,
   createInvitation,
   getInvitation,
   getWorkspace,
@@ -20,6 +22,8 @@ import {
 } from "@wakeel/db";
 import { audit } from "@wakeel/telemetry";
 import type { FastifyInstance } from "fastify";
+import { z } from "zod";
+import { pathParams } from "../params";
 import { requireSession } from "../session";
 import { auditActor, requireMember, type StudioDeps } from "../studio";
 import { denialError } from "./members";
@@ -60,6 +64,7 @@ export async function invitationRoutes(app: FastifyInstance, deps: StudioDeps): 
       if (members.some((m) => m.email.toLowerCase() === body.email.toLowerCase())) {
         throw new AppError("unique_violation", { column: "email" });
       }
+      await assertWithinPlan(tx, "members", 1, now);
       const created = await createInvitation(tx, {
         email: body.email,
         role: body.role,
@@ -83,7 +88,7 @@ export async function invitationRoutes(app: FastifyInstance, deps: StudioDeps): 
 
   app.delete("/v1/workspaces/:workspaceId/invitations/:invitationId", async (request, reply) => {
     const ctx = await requireMember(deps, request, reply, "member.invite");
-    const { invitationId } = request.params as { invitationId: string };
+    const { invitationId } = pathParams(z.object({ invitationId: InvitationId }), request);
     await deps.db.withWorkspace(ctx.workspaceId, async (tx) => {
       const revoked = await revokeInvitation(tx, invitationId, deps.now());
       await audit(tx, auditActor(ctx, request), {

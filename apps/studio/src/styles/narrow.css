@@ -1,0 +1,122 @@
+/* The Studio stylesheet's narrow part. styles.css imports the parts in cascade order: keep the order. */
+
+/* A narrow canvas (1280 with the panel open) keeps the tab names and drops their icons. */
+@container (max-width: 640px) {
+  .wk-canvas-tab svg {
+    display: none;
+  }
+}
+/* The panel's kind chips fit on one line, as in the reference. */
+/* The kinds as one pill across the panel (ADR-092), the chosen one in ink. */
+.wk-kind-chips {
+  display: flex;
+  min-width: 0;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-1);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-full);
+  background: var(--bg-surface);
+}
+.wk-kind-chip {
+  height: var(--size-control-sm);
+  min-width: 0;
+  flex: 1 1 auto;
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-full);
+  color: var(--text-secondary);
+  font-size: var(--font-size-small);
+  font-weight: var(--type-weight-medium);
+  transition:
+    background-color var(--duration-base) var(--ease-out),
+    color var(--duration-base) var(--ease-out);
+}
+.wk-kind-chip:hover {
+  color: var(--text-primary);
+}
+.wk-kind-chip[aria-pressed="true"] {
+  background: var(--widget-ink);
+  color: var(--widget-ink-text);
+}
+#agent-instructions {
+  max-height: calc(var(--size-control-lg) * 4);
+}
+/* Very narrow (1280 with the panel open): the tabs keep their icons and drop their names. */
+@container (max-width: 470px) {
+  .wk-canvas-tab svg {
+    display: block;
+  }
+  .wk-canvas-tab-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+.wk-dock-chat {
+  container-type: inline-size;
+}
+.wk-dock-head h2,
+.wk-dock-tab {
+  white-space: nowrap;
+}
+@container (max-width: 420px) {
+  .wk-dock-empty-detail {
+    display: none;
+  }
+}
+@container (max-width: 520px) {
+  .wk-dock-head > svg {
+    display: none;
+  }
+  .wk-dock-tab {
+    padding-inline: var(--space-4);
+  }
+  .wk-dock-reset-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .wk-dock-tabs {
+    margin-inline-start: var(--space-2);
+  }
+}
+/* A narrow chat keeps its tabs, Reset and the fold caret whole: the heading becomes the section's
+   label only (the section is already named "Test agent"). */
+@container (max-width: 400px) {
+  .wk-dock-head h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+/* The dock's empty chat: one short block in the middle, the starters under it. */
+.wk-dock-empty {
+  display: flex;
+  padding-block: var(--space-4);
+  max-width: var(--size-picker);
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline: auto;
+  text-align: center;
+}
+/* A narrow dock keeps the chat; the trace stays one tab away (Execution trace). */
+@container (max-width: 560px) {
+  .wk-dock-trace {
+    display: none;
+  }
+}
+/* A canvas too narrow for the overview keeps the cards in view instead. */
+@container (max-width: 640px) {
+  .wk-minimap.react-flow__minimap {
+    display: none;
+  }
+}

@@ -1,13 +1,20 @@
-import type { ReactNode } from "react";
+import { DashboardHeader, DashboardPage } from "@wakeel/ui";
+import { createContext, type ReactNode, useContext } from "react";
+import { useT } from "../i18n";
 
 /**
- * A screen's content column and header (ADR-017): content is capped at the page width and centred,
- * the header carries the title, one line of context and the view's primary action.
+ * A screen's content column and header on the shared dashboard system (ADR-092 §2): the wide page,
+ * then the header with where you are, the title, one line of context and the view's primary action.
+ * A page sets its breadcrumb once on `Page`; every `PageHeader` inside (a list, then one item's
+ * detail) shows it, so the trail cannot differ between a screen's views.
  */
-export function Page({ children }: { children: ReactNode }) {
-  // ADR-033: a page rises in when it opens.
+const Crumbs = createContext<ReactNode[] | undefined>(undefined);
+
+export function Page({ children, crumbs }: { children: ReactNode; crumbs?: ReactNode[] }) {
   return (
-    <div className="wk-section-enter mx-auto flex w-full max-w-page flex-col gap-8 px-9 pb-11 pt-9">{children}</div>
+    <DashboardPage>
+      <Crumbs.Provider value={crumbs}>{children}</Crumbs.Provider>
+    </DashboardPage>
   );
 }
 
@@ -15,18 +22,23 @@ export function PageHeader({
   title,
   description,
   actions,
+  crumbs,
 }: {
   title: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
+  /** Overrides the page's trail, for example to add the list a detail view belongs to. */
+  crumbs?: ReactNode[];
 }) {
+  const t = useT();
+  const inherited = useContext(Crumbs);
   return (
-    <div className="flex items-end justify-between gap-8">
-      <div className="flex min-w-0 flex-col gap-2">
-        <h1 className="text-heading text-primary">{title}</h1>
-        {description ? <p className="text-body text-secondary">{description}</p> : null}
-      </div>
-      {actions ? <div className="flex shrink-0 items-center gap-4">{actions}</div> : null}
-    </div>
+    <DashboardHeader
+      crumbs={crumbs ?? inherited}
+      crumbsLabel={t("build.breadcrumb.label")}
+      title={title}
+      description={description}
+      actions={actions}
+    />
   );
 }

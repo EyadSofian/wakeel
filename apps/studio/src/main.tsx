@@ -1,11 +1,12 @@
 import "./styles.css";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
 import { BRAND } from "@wakeel/config/brand";
+import { IconDefaults } from "@wakeel/ui";
+import { createQueryClient } from "@wakeel/web/query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { ApiError } from "./api/client";
-import { applyLocaleToDocument, detectLocale, LocaleProvider } from "./i18n";
+import { applyLocaleToDocument, detectLocale, loadCatalogue, StudioLocaleProvider } from "./i18n";
 import { router } from "./router";
 
 document.title = `${BRAND.name} Studio`;
@@ -15,25 +16,23 @@ document.title = `${BRAND.name} Studio`;
 const initialLocale = detectLocale(navigator.languages);
 applyLocaleToDocument(initialLocale);
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      // A problem from the api is an answer, not a blip: retrying a 403 or 404 only delays it.
-      retry: (count, error) =>
-        !(error instanceof ApiError && error.problem.status > 0 && error.problem.status < 500) && count < 2,
-      refetchOnWindowFocus: false,
-    },
-  },
-});
+const queryClient = createQueryClient();
 
 const root = document.getElementById("root");
 if (!root) throw new Error("The page has no #root element.");
-createRoot(root).render(
-  <StrictMode>
-    <LocaleProvider initial={initialLocale}>
-      <QueryClientProvider client={queryClient}>
-        <RouterProvider router={router} />
-      </QueryClientProvider>
-    </LocaleProvider>
-  </StrictMode>,
+const mount = root;
+// An Arabic session fetches its catalogue (its own chunk) before the first render, so the first
+// frame is already Arabic; an English session starts at once.
+void loadCatalogue(initialLocale).then(() =>
+  createRoot(mount).render(
+    <StrictMode>
+      <StudioLocaleProvider initial={initialLocale}>
+        <QueryClientProvider client={queryClient}>
+          <IconDefaults>
+            <RouterProvider router={router} />
+          </IconDefaults>
+        </QueryClientProvider>
+      </StudioLocaleProvider>
+    </StrictMode>,
+  ),
 );

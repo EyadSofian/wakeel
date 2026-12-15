@@ -5,6 +5,7 @@ import {
   API_LIMITS,
   apiEnv,
   authEnv,
+  billingEnv,
   commonEnv,
   databaseEnv,
   egressClientEnv,
@@ -13,15 +14,19 @@ import {
   masterKeyEnv,
   oauthEnv,
   objectStoreEnv,
+  platformModelEnv,
   redisEnv,
 } from "@wakeel/config";
-import { createDatabase, s3ObjectStore } from "@wakeel/db";
-import { createLlm } from "@wakeel/llm";
+import { createDatabase, effectiveModelTier, s3ObjectStore } from "@wakeel/db";
+import { createLlm, planModels, platformCredentials, platformKeysFrom, registry } from "@wakeel/llm";
 import { recordUsage, rerankThroughEgress, workspaceCredentials } from "@wakeel/retrieval/service";
 import { countMetric, createLogger } from "@wakeel/telemetry";
 import { Queue } from "bullmq";
 import { Redis } from "ioredis";
+import { auditIpKey } from "./admin";
 import { buildApp } from "./app";
+import { polarHttpClient } from "./billing/polar";
+import { mcpThroughEgress } from "./mcp-egress";
 import { Signals } from "./routes/bridge/signals";
 
 const config = loadConfigOrExit({
@@ -35,8 +40,12 @@ const config = loadConfigOrExit({
   // testWebhook signs and sends through egress (ADR-029 §4).
   ...egressClientEnv,
   ...masterKeyEnv,
+  // ADR-088: Wakeelk's own provider keys; customers never enter one.
+  ...platformModelEnv,
   // Uploads are presigned against the object store (ADR-039).
   ...objectStoreEnv,
+  // ADR-106: payments through Polar; optional, off until both secrets are set.
+  ...billingEnv,
 });
 if (config) {
   const logger = createLogger({ service: "api", level: config.logLevel });
@@ -77,9 +86,12 @@ if (config) {
       ? { clientId: id, clientSecret: secret }
       : undefined;
   const google = pair(config.googleClientId, config.googleClientSecret?.reveal());
-  const github = pair(config.githubClientId, config.githubClientSecret?.reveal());
-  const social = { ...(google ? { google } : {}), ...(github ? { github } : {}) };
-  logger.info({ providers: Object.keys(social) }, "oauth providers configured");
+  // Google only (ADR-078 §9). GitHub was removed on 2026-12-10; accounts rows for it are kept.
+  const social = { ...(google ? { google } : {}) };
+  logger.info(
+    { providers: Object.keys(social), publicRegistration: config.publicRegistration },
+    "oauth providers configured",
+  );
 
   const auth = createAuthService({
     db,
@@ -90,11 +102,18 @@ if (config) {
     baseUrl: config.apiPublicUrl,
     studioOrigin: config.studioOrigin,
     signInFailuresPerMinute: API_LIMITS.signInFailuresPerMinute,
+    publicRegistration: config.publicRegistration,
     // A reset answers 202 whether or not the address exists, so a transport that is unconfigured
     // or failing looks exactly like a delivered message from outside. This is the only place it
     // is visible, so it is logged at error: someone is waiting for mail that is not coming.
     onEmailFailure: (event) => logger.error(event, "auth email could not be sent"),
   });
+
+  // ADR-103: which key the audit trail's address hashes use. The source is logged, never the key.
+  logger.info(
+    { source: config.adminAuditIpKey === undefined ? "derived from AUTH_SECRET" : "ADMIN_AUDIT_IP_KEY" },
+    "admin audit address key",
+  );
 
   // The Bridge API enqueues turns and waits on their signals (§4.2, §9.3).
   const redisUrl = config.redisUrl.reveal();
@@ -115,9 +134,26 @@ if (config) {
     secretAccessKey: config.s3SecretAccessKey.reveal(),
   });
   const syncQueue = new Queue("kb-sync", { connection: { url: redisUrl, maxRetriesPerRequest: null } });
+  // ADR-088: platform keys first; a workspace's own key only for a provider the platform does not offer.
+  const credentials = platformCredentials(
+    platformKeysFrom({
+      anthropic: config.platformAnthropicApiKey.reveal(),
+      openai: config.platformOpenaiApiKey.reveal(),
+      google: config.platformGoogleApiKey.reveal(),
+      cohere: config.platformCohereApiKey.reveal(),
+      teiBaseUrl: config.platformTeiBaseUrl,
+      teiApiKey: config.platformTeiApiKey.reveal(),
+    }),
+    workspaceCredentials(db, keyring),
+  );
+  const plan = planModels({
+    registry,
+    planTier: (workspaceId) => db.withWorkspace(workspaceId, (tx) => effectiveModelTier(tx, new Date())),
+  });
   const llm = createLlm({
     onError: (provider) => countMetric("wakeel_llm_errors_total", { provider }),
-    credentials: workspaceCredentials(db, keyring),
+    credentials,
+    plan,
     onUsage: recordUsage(db),
     rerankFetch: rerankThroughEgress({ egressUrl: config.egressUrl, egressToken: config.egressToken.reveal() }),
   });
@@ -134,8 +170,37 @@ if (config) {
   const revision = fromGit ?? fromUpload;
   const revisionSource = fromGit === undefined || fromGit === "" ? "upload" : "git";
 
+  /*
+   * ADR-106: payments need both Polar secrets. One without the other is a half-finished setup that
+   * could take a payment it would never record, so it counts as neither. Which is set is logged,
+   * never the values.
+   */
+  const polarToken = config.polarAccessToken?.reveal();
+  const polarWebhookSecret = config.polarWebhookSecret?.reveal();
+  const billing =
+    polarToken !== undefined && polarWebhookSecret !== undefined
+      ? {
+          polar: polarHttpClient({
+            accessToken: polarToken,
+            environment: config.polarEnvironment,
+            onFailure: (failure) => logger.error(failure, "polar call failed"),
+          }),
+          webhookSecret: polarWebhookSecret,
+        }
+      : undefined;
+  logger.info(
+    {
+      environment: config.polarEnvironment,
+      token: polarToken !== undefined,
+      webhookSecret: polarWebhookSecret !== undefined,
+      enabled: billing !== undefined,
+    },
+    billing ? "payments through polar enabled" : "payments not configured",
+  );
+
   const app = buildApp({
     ...(revision === undefined || revision === "" ? {} : { revision, revisionSource }),
+    ...(billing ? { billing } : {}),
     evals: {
       enqueue: async (input) => {
         await evalQueue.add("run", input, {
@@ -147,6 +212,11 @@ if (config) {
         });
       },
     },
+    agents: {
+      llm,
+      mcpEgress: mcpThroughEgress({ egressUrl: config.egressUrl, egressToken: config.egressToken.reveal() }),
+    },
+    models: { offeredProviders: () => credentials.offeredProviders() },
     knowledge: {
       llm,
       enqueueSync: async (job) => {
@@ -176,7 +246,15 @@ if (config) {
     },
     role: config.role,
     logger,
-    studio: { auth, studioOrigin: config.studioOrigin, apiPublicUrl: config.apiPublicUrl, db, keyring, objectStore },
+    studio: {
+      auth,
+      studioOrigin: config.studioOrigin,
+      apiPublicUrl: config.apiPublicUrl,
+      db,
+      keyring,
+      objectStore,
+      auditIpKey: auditIpKey(config.adminAuditIpKey?.reveal(), config.authSecret.reveal()),
+    },
     bridge: {
       db,
       signals: new Signals(subscriber),

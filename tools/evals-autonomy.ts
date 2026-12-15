@@ -84,7 +84,6 @@ async function main() {
             : undefined;
         },
         platformKey: async () => undefined,
-        platformKeysAllowed: async () => false,
       },
       onUsage: async (event) => {
         usage.push(event);

@@ -30,6 +30,18 @@ export const databaseEnv = defineEnv({
 });
 
 /** `pnpm db:migrate`: migrations run as app_migrator, which owns every object (ADR-004). */
+/**
+ * ADR-078 §4: the address that becomes the first Back Office superadmin. Read by `db:migrate` after
+ * the migrations; it grants only to a verified account and does nothing until one exists.
+ */
+export const bootstrapAdminEnv = defineEnv({
+  bootstrapAdminEmail: {
+    env: "BOOTSTRAP_ADMIN_EMAIL",
+    schema: z.email().optional(),
+    description: "Email of the first Back Office superadmin. Granted once that account is verified.",
+  },
+});
+
 export const migratorDatabaseEnv = defineEnv({
   migratorDatabaseUrl: {
     env: "MIGRATOR_DATABASE_URL",
@@ -156,6 +168,13 @@ export const authEnv = defineEnv({
       "At least 32 random characters; generate with `openssl rand -base64 32`. Signs session cookies and CSRF tokens.",
     secret: true,
   },
+  adminAuditIpKey: {
+    env: "ADMIN_AUDIT_IP_KEY",
+    schema: z.string().min(32).optional(),
+    description:
+      "At least 32 random characters; generate with `openssl rand -base64 32`. Keys the hash of a caller's address in the Back Office audit trail (ADR-103). Unset: a key is derived from AUTH_SECRET.",
+    secret: true,
+  },
   studioOrigin: {
     env: "STUDIO_ORIGIN",
     schema: z
@@ -197,9 +216,10 @@ export const emailEnv = defineEnv({
 });
 
 /**
- * OAuth providers (ADR-066 §4). All optional: a provider with no credentials is not registered,
- * and the Studio is told which exist so it never draws a button that cannot work. Apple is out of
- * scope for this release; GitHub replaces it.
+ * OAuth providers (ADR-066 §4, ADR-078 §9). Google is the only one: a provider with no
+ * credentials is not registered, and the Studio is told which exist so it never draws a button
+ * that cannot work. Apple was ruled out of scope; GitHub was removed on 2026-12-10 after its
+ * client secret was exposed, and it never had production credentials.
  */
 export const oauthEnv = defineEnv({
   googleClientId: {
@@ -213,15 +233,64 @@ export const oauthEnv = defineEnv({
     description: "Google OAuth client secret.",
     secret: true,
   },
-  githubClientId: {
-    env: "GITHUB_CLIENT_ID",
-    schema: z.string().min(1).optional(),
-    description: "GitHub OAuth app client id. Both it and the secret are needed for GitHub sign-in.",
+  /**
+   * Who may create an account from the public site (ADR-078 §9).
+   *
+   * Defaults to "open": Take a Demo offers Google **and** an email and password, because
+   * requiring a Google account turns away anyone who does not have one (owner's decision,
+   * 2026-12-11, revising ADR-078 §9).
+   *
+   * What makes it safe is not the door being narrow but what is behind it: the address must be
+   * confirmed before the account can own a workspace or start a trial, the link is single use,
+   * resends are capped, and the trial ledger is keyed on a hash of the address as well as the
+   * user id. Set "google-only" to close the password path again.
+   */
+  publicRegistration: {
+    env: "PUBLIC_REGISTRATION",
+    schema: z.enum(["open", "google-only"]).default("open"),
+    description: "Whether the public site may create password accounts. Defaults to open.",
   },
-  githubClientSecret: {
-    env: "GITHUB_CLIENT_SECRET",
+});
+
+/**
+ * Platform-managed model keys (ADR-088 §3.1). Wakeelk pays the providers; customers never enter a
+ * key. A provider with no variable here offers no models, and the Studio says so. Never logged,
+ * returned or traced (CLAUDE.md §9). Read by the api (Architect, Settings → Models) and the worker.
+ */
+export const platformModelEnv = defineEnv({
+  platformAnthropicApiKey: {
+    env: "PLATFORM_ANTHROPIC_API_KEY",
     schema: z.string().min(1).optional(),
-    description: "GitHub OAuth app client secret.",
+    description: "Wakeelk's Anthropic API key: every Claude model call uses it.",
+    secret: true,
+  },
+  platformOpenaiApiKey: {
+    env: "PLATFORM_OPENAI_API_KEY",
+    schema: z.string().min(1).optional(),
+    description: "Wakeelk's OpenAI API key: GPT models and the default embedding model use it.",
+    secret: true,
+  },
+  platformGoogleApiKey: {
+    env: "PLATFORM_GOOGLE_API_KEY",
+    schema: z.string().min(1).optional(),
+    description: "Wakeelk's Google AI API key, for Gemini models when the registry offers them.",
+    secret: true,
+  },
+  platformCohereApiKey: {
+    env: "PLATFORM_COHERE_API_KEY",
+    schema: z.string().min(1).optional(),
+    description: "Wakeelk's Cohere API key, for a Cohere reranker when the registry offers one.",
+    secret: true,
+  },
+  platformTeiBaseUrl: {
+    env: "PLATFORM_TEI_BASE_URL",
+    schema: z.url({ protocol: /^https?$/ }).optional(),
+    description: "Address of the platform's text-embeddings-inference reranker. Without it, searches skip reranking.",
+  },
+  platformTeiApiKey: {
+    env: "PLATFORM_TEI_API_KEY",
+    schema: z.string().min(1).optional(),
+    description: "Bearer token for the platform reranker, if it requires one.",
     secret: true,
   },
 });
@@ -418,5 +487,38 @@ export const parserClientEnv = defineEnv({
     schema: z.string().min(16),
     description: "Shared token the worker sends to the parser; at least 16 characters.",
     secret: true,
+  },
+});
+
+/**
+ * Taking payments through Polar, the merchant of record (ADR-106). Read by the api only.
+ *
+ * All optional: without the token and the webhook secret the api starts, the Studio's buy buttons are
+ * off, and a checkout answers `billing_not_configured`. One without the other is treated as neither,
+ * so a half-finished setup cannot take a payment it would never record. Never logged, returned or
+ * traced (CLAUDE.md §9).
+ */
+export const billingEnv = defineEnv({
+  polarAccessToken: {
+    env: "POLAR_ACCESS_TOKEN",
+    schema: z.string().min(1).optional(),
+    description:
+      "A Polar organization access token with checkouts:write, customer_sessions:write and products:read. Create it in Polar under Settings → Access tokens.",
+    secret: true,
+  },
+  polarWebhookSecret: {
+    env: "POLAR_WEBHOOK_SECRET",
+    schema: z
+      .string()
+      .regex(/^whsec_[A-Za-z0-9+/=]{16,}$/, "Expected the secret Polar shows for the endpoint, starting with whsec_")
+      .optional(),
+    description:
+      "The signing secret of the webhook endpoint in Polar (Settings → Webhooks), pointing at <API_PUBLIC_URL>/v1/billing/polar/webhook.",
+    secret: true,
+  },
+  polarEnvironment: {
+    env: "POLAR_ENVIRONMENT",
+    schema: z.enum(["sandbox", "production"]).default("sandbox"),
+    description: "Which Polar the token belongs to: sandbox or production. Each has its own token and endpoint.",
   },
 });

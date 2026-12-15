@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigint, customType, integer, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { bigint, customType, integer, jsonb, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
 
 /** Drizzle mirrors of migration 0015 (task 8.1, ADR-039). The SQL file is the source of truth. */
 const at = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
@@ -69,9 +69,31 @@ export const kbDocuments = pgTable("kb_documents", {
   status: text("status").notNull().default("pending"),
   tokenCount: integer("token_count").notNull().default(0),
   meta: jsonb("meta").notNull().default(sql`'{}'::jsonb`),
+  /** ADR-087 §4: search narrowing and who may see the document (empty = everyone). */
+  tags: text("tags").array().notNull().default(sql`'{}'`),
+  accessGroups: text("access_groups").array().notNull().default(sql`'{}'`),
+  /** ADR-087 §5: the indexed version search currently serves. */
+  currentVersion: integer("current_version"),
   createdAt: at("created_at").notNull().defaultNow(),
   updatedAt: at("updated_at").notNull().defaultNow(),
 });
+
+/** ADR-087 §5: one row per indexed version of a document (migration 0029). */
+export const kbDocumentVersions = pgTable(
+  "kb_document_versions",
+  {
+    workspaceId: text("workspace_id").notNull(),
+    documentId: text("document_id").notNull(),
+    version: integer("version").notNull(),
+    contentHash: text("content_hash").notNull(),
+    parsedKey: text("parsed_key"),
+    indexVersion: integer("index_version").notNull(),
+    chunkCount: integer("chunk_count").notNull(),
+    tokenCount: integer("token_count").notNull(),
+    indexedAt: at("indexed_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.workspaceId, t.documentId, t.version] })],
+);
 
 export const kbChunks = pgTable("kb_chunks", {
   id: text("id").primaryKey(),
@@ -84,6 +106,7 @@ export const kbChunks = pgTable("kb_chunks", {
   textNorm: text("text_norm").notNull(),
   lex: tsvector("lex").notNull(),
   embedding: vector("embedding"),
+  context: text("context"),
   tokenCount: integer("token_count").notNull(),
   meta: jsonb("meta").notNull().default(sql`'{}'::jsonb`),
   indexVersion: integer("index_version").notNull(),

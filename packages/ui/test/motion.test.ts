@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { duration, ease, exitDuration, MAX_BOUNCE, motionTokens, spring, stagger } from "../src/motion";
+import { duration, ease, exitDuration, MAX_BOUNCE, motionTokens, spring, stagger, stream } from "../src/motion";
 
 describe("motion tokens match design system §2.6", () => {
   test("durations in seconds", () => {
@@ -19,6 +19,10 @@ describe("motion tokens match design system §2.6", () => {
   test("ease and stagger", () => {
     expect(ease.out).toEqual([0.2, 0, 0, 1]);
     expect(stagger.list).toEqual({ each: 0.024, maxItems: 8 });
+  });
+
+  test("streamed text trails what arrived by at most the slower duration (ADR-091)", () => {
+    expect(stream).toEqual({ maxLag: 0.24, wordMax: 24 });
   });
 
   test("exit is 0.75× the enter duration", () => {
@@ -73,6 +77,67 @@ describe("CSS motion tokens", () => {
     expect(root).toContain(`--lift: ${lift.y}px;`);
     expect(root).toContain(`--run-loop: ${run.loop}s;`);
     expect(root).toContain(`--sweep-duration: ${run.sweep}s;`);
+  });
+
+  test("ADR-100 marquee lap equals motion.ts", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { marquee } = await import("../src/motion");
+    const css = readFileSync(new URL("../src/tokens.css", import.meta.url), "utf8");
+    const root = css.slice(0, css.indexOf("}"));
+    expect(root).toContain(`--auth-marquee-loop: ${marquee.loop}s;`);
+    // Slow enough to read: a lap is never under twenty seconds.
+    expect(marquee.loop).toBeGreaterThanOrEqual(20);
+  });
+});
+
+describe("ADR-086 Build motion", () => {
+  test("tokens.css mirrors the build sequence, drawer, rises and settle curve", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { build, liquid, stagger } = await import("../src/motion");
+    const css = readFileSync(new URL("../src/tokens.css", import.meta.url), "utf8");
+    const root = css.slice(0, css.indexOf("}"));
+    expect(root).toContain(`--motion-build-step: ${Math.round(stagger.build.each * 1000)}ms;`);
+    expect(root).toContain(`--motion-drawer: ${Math.round(build.drawer.visualDuration * 1000)}ms;`);
+    expect(root).toContain(`--motion-rise-screen: ${build.screen.rise}px;`);
+    expect(root).toContain(`--motion-rise-card: ${liquid.rise}px;`);
+    expect(root).toContain(`--ease-settle: cubic-bezier(${build.settle.join(", ")});`);
+    expect(build.drawer.bounce).toBe(0);
+  });
+
+  test("reduced motion stops the sequence and every rise", async () => {
+    const { readFileSync } = await import("node:fs");
+    const css = readFileSync(new URL("../src/tokens.css", import.meta.url), "utf8");
+    const reduced = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce)"));
+    const block = reduced.slice(0, reduced.indexOf("}"));
+    expect(block).toContain("--motion-build-step: 0ms;");
+    expect(block).toContain("--motion-rise-screen: 0px;");
+    expect(block).toContain("--motion-rise-card: 0px;");
+    expect(block).toContain("--motion-drawer: 80ms;");
+  });
+
+  test("ADR-101: the theme icon swap is mirrored, and reduced motion keeps only the fade", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { swap } = await import("../src/motion");
+    const css = readFileSync(new URL("../src/tokens.css", import.meta.url), "utf8");
+    const root = css.slice(0, css.indexOf("}"));
+    expect(root).toContain(`--motion-swap-turn: ${swap.turn}deg;`);
+    expect(root).toContain(`--motion-swap-scale: ${swap.scale};`);
+    const reduced = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce)"));
+    const block = reduced.slice(0, reduced.indexOf("}"));
+    expect(block).toContain("--motion-swap-turn: 0deg;");
+    expect(block).toContain("--motion-swap-scale: 1;");
+  });
+});
+
+describe("ADR-082 motion modes", () => {
+  test("expressive settles visibly but never wobbles; reduced motion removes rise and cascade", async () => {
+    const { liquid, MAX_EXPRESSIVE_BOUNCE } = await import("../src/motion");
+    expect(liquid.productive).toEqual({ type: "spring", visualDuration: 0.18, bounce: 0 });
+    expect(liquid.expressive.bounce).toBeLessThanOrEqual(MAX_EXPRESSIVE_BOUNCE);
+    const reduced = motionTokens(true).liquid;
+    expect(reduced.rise).toBe(0);
+    expect(reduced.cascade).toBe(0);
+    expect(reduced.expressive).toEqual({ type: "tween", duration: 0.08, ease: [0.2, 0, 0, 1] });
   });
 });
 

@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, inject, test } from "vitest";
 import {
   addMember,
   appendAudit,
+  backOfficeTables,
   botTables,
   changeRole,
   countOwners,
@@ -273,19 +274,40 @@ describe("lookups (ADR-015)", () => {
        from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'lookup' order by 1`,
     );
     // Each new lookup is added here on purpose, and reviewed (ADR-015). 0006 adds the turn worker's
-    // three; 0009 adds the webhook janitor's (ADR-028); 0017 the knowledge base re-sync's (ADR-042).
+    // three; 0009 adds the webhook janitor's (ADR-028); 0017 the knowledge base re-sync's (ADR-042);
+    // 0032 its successor with SharePoint sources (ADR-087 §6), as the migrator cannot replace the old one.
+    // 0035 adds the Back Office's three (ADR-098 §6).
     expect(rows.map((r) => r.proname)).toEqual([
+      "active_trials",
       "api_key_by_prefix",
       "conversation_workspace",
       "conversations_expired",
       "conversations_to_wake",
       "invitation_by_token_hash",
       "kb_sources_due",
+      "kb_sources_due_v2",
+      "user_workspace_counts",
       "user_workspace_ids",
       "webhook_streams_due",
+      "workspace_member_counts",
     ]);
+    /*
+     * ADR-098 §6: the Back Office's counts return one non-id column each, reviewed and named here:
+     * a count, or a trial's plan key and end. Nothing a tenant wrote, and nothing per person beyond
+     * "how many". Every other lookup still returns ids only.
+     */
+    const REVIEWED: Record<string, string[]> = {
+      active_trials: ["workspace_id", "plan_key", "ends_at"],
+      user_workspace_counts: ["user_id", "workspaces"],
+      workspace_member_counts: ["workspace_id", "members"],
+    };
     for (const r of rows) {
       const outs = r.outs as string[];
+      const reviewed = REVIEWED[r.proname as string];
+      if (reviewed !== undefined) {
+        expect(outs, r.proname as string).toEqual(reviewed);
+        continue;
+      }
       if (outs.length === 0) expect(r.ret).toBe("text");
       for (const name of outs) expect(name).toMatch(/_id$/);
     }
@@ -305,7 +327,8 @@ describe("lookups (ADR-015)", () => {
       "trace_maintenance.drop_empty_trace_partition()",
     ]);
     expect(rows.filter((row) => maintenance.has(row.fn))).toHaveLength(2);
-    expect(rows.filter((row) => !maintenance.has(row.fn))).toHaveLength(8);
+    // Nine lookups since 0032 added kb_sources_due_v2 (ADR-087 §6); twelve since 0035 (ADR-098 §6).
+    expect(rows.filter((row) => !maintenance.has(row.fn))).toHaveLength(12);
     for (const r of rows) {
       const ddl = maintenance.has(r.fn);
       expect(r, r.fn).toMatchObject({ owner: ddl ? "app_migrator" : "app_lookup", public_exec: false, rw_exec: true });
@@ -521,19 +544,20 @@ describe("repositories", () => {
 });
 
 describe("Drizzle schema agrees with the migrations", () => {
-  test.each(Object.values({ ...platformTables, ...botTables, ...kbTables }).map((t) => [getTableName(t), t] as const))(
-    "%s",
-    async (name, table) => {
-      const { rows } = await query(
-        urls.superuser,
-        "select column_name from information_schema.columns where table_schema = 'public' and table_name = $1 order by column_name",
-        [name],
-      );
-      const inDb = rows.map((r) => r.column_name as string);
-      const inDrizzle = Object.values(getTableColumns(table))
-        .map((c) => c.name)
-        .sort();
-      expect(inDrizzle).toEqual(inDb);
-    },
-  );
+  test.each(
+    Object.values({ ...platformTables, ...botTables, ...kbTables, ...backOfficeTables }).map(
+      (t) => [getTableName(t), t] as const,
+    ),
+  )("%s", async (name, table) => {
+    const { rows } = await query(
+      urls.superuser,
+      "select column_name from information_schema.columns where table_schema = 'public' and table_name = $1 order by column_name",
+      [name],
+    );
+    const inDb = rows.map((r) => r.column_name as string);
+    const inDrizzle = Object.values(getTableColumns(table))
+      .map((c) => c.name)
+      .sort();
+    expect(inDrizzle).toEqual(inDb);
+  });
 });

@@ -1,5 +1,5 @@
 import { type AuthService, can, type Permission, parseKey, type SessionView, secretMatches } from "@wakeel/auth";
-import { AppError, WorkspaceId } from "@wakeel/contracts";
+import { AppError, WorkspaceParams } from "@wakeel/contracts";
 import type { Keyring, ObjectStore } from "@wakeel/db";
 import {
   type ApiKeyRecord,
@@ -11,10 +11,13 @@ import {
 } from "@wakeel/db";
 import type { AuditActor } from "@wakeel/telemetry";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { pathParams } from "./params";
 import { requireSession } from "./session";
 
 /** What Studio API routes need. Built once in main.ts and passed to every route group. */
 export interface StudioDeps {
+  /** Accounts created from this moment must confirm their address. Defaults to the constant above. */
+  emailVerificationEnforcedFrom?: Date;
   auth: AuthService;
   studioOrigin: string;
   /** API_PUBLIC_URL: the origin providers redirect back to. */
@@ -26,6 +29,8 @@ export interface StudioDeps {
   keyring: Keyring;
   /** Presigns uploads and downloads (task 8.1, ADR-039). */
   objectStore: ObjectStore;
+  /** Keys the address hash in the admin audit trail (ADR-103). A secret: never logged or returned. */
+  auditIpKey: Uint8Array;
 }
 
 export interface MemberContext {
@@ -45,13 +50,7 @@ export type ActorContext = ({ type: "user" } & MemberContext) | ({ type: "api_ke
 /** last_used_at is written at most this often per key, so a busy key does not write on every call. */
 const TOUCH_INTERVAL_MS = 60_000;
 
-const workspaceParam = (request: FastifyRequest): string => {
-  const workspaceId = (request.params as { workspaceId?: unknown }).workspaceId;
-  if (typeof workspaceId !== "string" || !WorkspaceId.safeParse(workspaceId).success) {
-    throw new AppError("not_found");
-  }
-  return workspaceId;
-};
+const workspaceParam = (request: FastifyRequest): string => pathParams(WorkspaceParams, request).workspaceId;
 
 /**
  * The guard for routes only people may call (members, invitations, keys, secrets): a signed-in
@@ -59,6 +58,36 @@ const workspaceParam = (request: FastifyRequest): string => {
  * the caller does not belong to is `not_found`, not `forbidden`, so ids cannot be probed. An API
  * key is refused with `forbidden`.
  */
+/**
+ * Accounts created from this moment must confirm their address before using a workspace.
+ *
+ * A cut-off rather than a flat rule, because of what the database actually holds: every account
+ * that existed when this shipped was unverified, and not by choice — registration never sent a
+ * link, so there was nothing to act on. Switching the gate on for everyone would have locked out
+ * every existing user including the owner, to punish them for a bug. They keep their access and
+ * can confirm whenever they like; anyone who signs up from now on gets a link and has to use it.
+ *
+ * Tighten this later by moving the date, once the people behind it have had the chance.
+ */
+export const EMAIL_VERIFICATION_ENFORCED_FROM = new Date("2026-12-01T01:50:00.000Z");
+
+/**
+ * Throws when an account held to the rule has not confirmed its address.
+ *
+ * The cut-off is a parameter, not a constant read from inside. A date hard-coded here was still in
+ * the future the first time this ran, so the gate let everything through and the tests agreed with
+ * it — a check that cannot be made to fail is not a check. Tests now set the boundary either side
+ * of the account they create and watch it swing.
+ */
+export function requireVerifiedEmail(
+  session: { user: { emailVerified: boolean }; userCreatedAt: Date },
+  enforcedFrom: Date = EMAIL_VERIFICATION_ENFORCED_FROM,
+): void {
+  if (session.user.emailVerified) return;
+  if (session.userCreatedAt < enforcedFrom) return;
+  throw new AppError("email_not_verified");
+}
+
 export async function requireMember(
   deps: StudioDeps,
   request: FastifyRequest,
@@ -67,6 +96,7 @@ export async function requireMember(
 ): Promise<MemberContext> {
   if (request.headers.authorization !== undefined) throw new AppError("forbidden");
   const session = await requireSession(deps.auth, deps.studioOrigin, request, reply);
+  requireVerifiedEmail(session, deps.emailVerificationEnforcedFrom);
   const workspaceId = workspaceParam(request);
   const membership = await deps.db.withWorkspace(workspaceId, (tx) => findMembershipByUser(tx, session.user.id));
   if (!membership) throw new AppError("not_found");

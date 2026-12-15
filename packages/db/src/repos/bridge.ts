@@ -106,6 +106,8 @@ export interface BridgeEndUser {
   id: string;
   externalId: string;
   attributes: Record<string, Json>;
+  /** ADR-087 §4: the groups the tenant's server gave the user. */
+  groups: string[];
   createdAt: Date;
 }
 
@@ -113,6 +115,7 @@ const toUser = (row: typeof endUsers.$inferSelect): BridgeEndUser => ({
   id: row.id,
   externalId: row.externalId,
   attributes: (row.attributes ?? {}) as Record<string, Json>,
+  groups: row.accessGroups ?? [],
   createdAt: row.createdAt,
 });
 
@@ -141,7 +144,14 @@ export async function getEndUserById(tx: Tx, endUserId: string): Promise<BridgeE
  */
 export async function upsertEndUser(
   tx: Tx,
-  input: { connectionId: string; botId: string; externalId: string; patch: Record<string, Json | null> },
+  input: {
+    connectionId: string;
+    botId: string;
+    externalId: string;
+    patch: Record<string, Json | null>;
+    /** Replaces the stored groups when given; omitted keeps them (ADR-087 §4). */
+    groups?: readonly string[];
+  },
 ): Promise<BridgeEndUser> {
   const set = Object.fromEntries(Object.entries(input.patch).filter(([, v]) => v !== null));
   const remove = Object.entries(input.patch)
@@ -156,6 +166,7 @@ export async function upsertEndUser(
       connectionId: input.connectionId,
       externalId: input.externalId,
       attributes: set,
+      accessGroups: [...(input.groups ?? [])],
     })
     .onConflictDoNothing({ target: [endUsers.connectionId, endUsers.externalId] });
   const [row] = await tx
@@ -163,6 +174,7 @@ export async function upsertEndUser(
     .set({
       // Keys travel as one JSON value: drizzle would spread an array into a parameter list.
       attributes: sql`(${endUsers.attributes} || ${JSON.stringify(set)}::jsonb) - array(select jsonb_array_elements_text(${JSON.stringify(remove)}::jsonb))`,
+      ...(input.groups ? { accessGroups: [...input.groups] } : {}),
       updatedAt: sql`now()`,
     })
     .where(and(eq(endUsers.connectionId, input.connectionId), eq(endUsers.externalId, input.externalId)))
@@ -623,4 +635,18 @@ export async function updateBridgeConnection(
     )
     .returning({ id: bridgeConnections.id });
   if (rows.length === 0) throw new AppError("not_found");
+}
+
+/**
+ * ADR-087 §4: the access groups of a conversation's end user, for knowledge search. Empty when the
+ * conversation is unknown in this workspace, so a lookup can only ever narrow a search.
+ */
+export async function conversationAccessGroups(tx: Tx, conversationId: string): Promise<string[]> {
+  const rows = await tx
+    .select({ groups: endUsers.accessGroups })
+    .from(conversations)
+    .innerJoin(endUsers, eq(endUsers.id, conversations.endUserId))
+    .where(eq(conversations.id, conversationId))
+    .limit(1);
+  return rows[0]?.groups ?? [];
 }

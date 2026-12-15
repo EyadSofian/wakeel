@@ -14,6 +14,7 @@ import {
   rollupUsageDay,
   sql,
   upsertEndUser,
+  usageByDay,
   usageTotals,
 } from "../src/index";
 
@@ -71,6 +72,40 @@ describe.each(["A → B", "B → A"])("two tenants, %s", (direction) => {
     expect((await rw.query("select count(*)::int as n from usage_events")).rows[0].n).toBe(0);
     const deleted = await db.withWorkspace(other, (tx) => tx.execute(sql`delete from usage_events`));
     expect(deleted.rowCount).toBe(0);
+  });
+});
+
+describe.each(["A → B", "B → A"])("usage by day (ADR-099 §6), %s", (direction) => {
+  test("sums consumption per UTC day, kind and mode inside the range, for the owner only", async () => {
+    const [a, b] = [await workspace(), await workspace()];
+    const [owner, other] = direction === "A → B" ? [a, b] : [b, a];
+    await db.withWorkspace(owner, async (tx) => {
+      for (const [at, kind, mode, quantity] of [
+        ["2026-11-14T09:00:00Z", "llm_tokens", "live", 100],
+        ["2026-11-14T23:59:59Z", "llm_tokens", "live", 50],
+        ["2026-11-14T10:00:00Z", "llm_tokens", "emulator", 70],
+        ["2026-11-15T00:00:00Z", "conversation", "live", 1],
+        ["2026-11-16T08:00:00Z", "llm_tokens", "live", 999],
+        ["2026-11-15T08:00:00Z", "kb_storage_bytes", "live", 4096],
+      ] as const) {
+        const unit = kind === "llm_tokens" ? "tokens" : kind === "conversation" ? "conversations" : "bytes";
+        const id = await insertUsageEvent(tx, { ...event, kind, unit, mode, quantity });
+        await tx.execute(sql`update usage_events set at=${at}::timestamptz where id=${id}`);
+      }
+    });
+    const rows = await db.withWorkspace(owner, (tx) => usageByDay(tx, "2026-11-14", "2026-11-15"));
+    expect(rows.map(({ day, kind, mode, quantity }) => ({ day, kind, mode, quantity }))).toEqual([
+      { day: "2026-11-14", kind: "llm_tokens", mode: "emulator", quantity: 70 },
+      { day: "2026-11-14", kind: "llm_tokens", mode: "live", quantity: 150 },
+      { day: "2026-11-15", kind: "conversation", mode: "live", quantity: 1 },
+    ]);
+    expect(await db.withWorkspace(other, (tx) => usageByDay(tx, "2026-11-14", "2026-11-15"))).toEqual([]);
+  });
+
+  test("refuses a range that ends before it starts or spans more than 92 days", async () => {
+    const ws = direction === "A → B" ? await workspace() : await workspace();
+    await expect(db.withWorkspace(ws, (tx) => usageByDay(tx, "2026-11-15", "2026-11-14"))).rejects.toThrow();
+    await expect(db.withWorkspace(ws, (tx) => usageByDay(tx, "2026-01-01", "2026-12-01"))).rejects.toThrow();
   });
 });
 

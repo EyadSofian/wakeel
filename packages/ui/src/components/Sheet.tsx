@@ -1,7 +1,8 @@
 import * as RadixDialog from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import type { ReactNode } from "react";
+import { MotionScope } from "../MotionScope";
 import { enterTransition, exitTransition, scale } from "../motion";
 import { useMotionTokens } from "../use-motion-tokens";
 
@@ -31,54 +32,56 @@ export function Sheet({
 }) {
   const tokens = useMotionTokens();
   return (
-    <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
-      <AnimatePresence>
-        {open ? (
-          <RadixDialog.Portal forceMount>
-            <RadixDialog.Overlay asChild forceMount>
-              <motion.div
-                className="fixed inset-0 bg-scrim"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1, transition: enterTransition(tokens, "smooth").opacity }}
-                exit={{ opacity: 0, transition: exitTransition(tokens, "smooth") }}
-              />
-            </RadixDialog.Overlay>
-            <RadixDialog.Content
-              asChild
-              forceMount
-              {...(description === undefined ? { "aria-describedby": undefined } : {})}
-              {...(onCloseAutoFocus ? { onCloseAutoFocus } : {})}
-            >
-              <motion.div
-                className="fixed inset-y-0 end-0 flex w-inspector-max max-w-full flex-col border-s border-hairline bg-surface shadow-modal"
-                initial={{ opacity: 0, x: tokens.travel * endSign() }}
-                animate={{ opacity: 1, x: 0, transition: enterTransition(tokens, "smooth") }}
-                exit={{ opacity: 0, transition: exitTransition(tokens, "smooth") }}
+    <MotionScope>
+      <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
+        <AnimatePresence>
+          {open ? (
+            <RadixDialog.Portal forceMount>
+              <RadixDialog.Overlay asChild forceMount>
+                <m.div
+                  className="fixed inset-0 bg-scrim"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1, transition: enterTransition(tokens, "smooth").opacity }}
+                  exit={{ opacity: 0, transition: exitTransition(tokens, "smooth") }}
+                />
+              </RadixDialog.Overlay>
+              <RadixDialog.Content
+                asChild
+                forceMount
+                {...(description === undefined ? { "aria-describedby": undefined } : {})}
+                {...(onCloseAutoFocus ? { onCloseAutoFocus } : {})}
               >
-                <header className="flex min-h-topbar shrink-0 items-center gap-4 border-b border-hairline py-4 pe-5 ps-7">
-                  <div className="flex min-w-0 flex-1 flex-col">
-                    <RadixDialog.Title className="truncate text-title text-primary">{title}</RadixDialog.Title>
-                    {description ? (
-                      <RadixDialog.Description className="truncate text-small text-secondary">
-                        {description}
-                      </RadixDialog.Description>
-                    ) : null}
-                  </div>
-                  <RadixDialog.Close
-                    aria-label="Close"
-                    title="Close (Esc)"
-                    className="flex size-control-sm items-center justify-center rounded-sm text-secondary transition-colors hover:bg-subtle hover:text-primary"
-                  >
-                    <X className="size-icon" strokeWidth={1.75} aria-hidden="true" />
-                  </RadixDialog.Close>
-                </header>
-                <div className="min-h-0 flex-1 overflow-auto">{children}</div>
-              </motion.div>
-            </RadixDialog.Content>
-          </RadixDialog.Portal>
-        ) : null}
-      </AnimatePresence>
-    </RadixDialog.Root>
+                <m.div
+                  className="fixed inset-y-0 end-0 flex w-inspector-max max-w-full flex-col border-s border-hairline bg-surface shadow-modal"
+                  initial={{ opacity: 0, x: tokens.travel * endSign() }}
+                  animate={{ opacity: 1, x: 0, transition: enterTransition(tokens, "smooth") }}
+                  exit={{ opacity: 0, transition: exitTransition(tokens, "smooth") }}
+                >
+                  <header className="flex min-h-topbar shrink-0 items-center gap-4 border-b border-hairline py-4 pe-5 ps-7">
+                    <div className="flex min-w-0 flex-1 flex-col">
+                      <RadixDialog.Title className="truncate text-title text-primary">{title}</RadixDialog.Title>
+                      {description ? (
+                        <RadixDialog.Description className="truncate text-small text-secondary">
+                          {description}
+                        </RadixDialog.Description>
+                      ) : null}
+                    </div>
+                    <RadixDialog.Close
+                      aria-label="Close"
+                      title="Close (Esc)"
+                      className="flex size-control-sm items-center justify-center rounded-sm text-secondary transition-colors hover:bg-subtle hover:text-primary"
+                    >
+                      <X className="size-icon" strokeWidth={1.75} aria-hidden="true" />
+                    </RadixDialog.Close>
+                  </header>
+                  <div className="min-h-0 flex-1 overflow-auto">{children}</div>
+                </m.div>
+              </RadixDialog.Content>
+            </RadixDialog.Portal>
+          ) : null}
+        </AnimatePresence>
+      </RadixDialog.Root>
+    </MotionScope>
   );
 }
 
@@ -103,43 +106,45 @@ export function PaletteFrame({
   const tokens = useMotionTokens();
   const close = { type: "tween", duration: tokens.duration.fast, ease: tokens.ease.out } as const;
   return (
-    <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
-      <AnimatePresence>
-        {open ? (
-          <RadixDialog.Portal forceMount>
-            <RadixDialog.Overlay asChild forceMount>
-              <motion.div
-                className="fixed inset-0 bg-scrim"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1, transition: enterTransition(tokens).opacity }}
-                exit={{ opacity: 0, transition: close }}
-              />
-            </RadixDialog.Overlay>
-            <div className="pointer-events-none fixed inset-0 flex items-start justify-center px-6 pt-palette-top">
-              <RadixDialog.Content
-                asChild
-                forceMount
-                aria-describedby={undefined}
-                {...(onCloseAutoFocus ? { onCloseAutoFocus } : {})}
-              >
-                <motion.div
-                  className="pointer-events-auto flex max-h-picker-height w-palette max-w-full flex-col overflow-hidden rounded-xl border border-hairline bg-surface shadow-modal"
-                  initial={{ opacity: 0, scale: tokens.reduced ? 1 : scale.palette }}
-                  animate={{
-                    opacity: 1,
-                    scale: 1,
-                    transition: { scale: tokens.spring.gentle, opacity: enterTransition(tokens).opacity },
-                  }}
+    <MotionScope>
+      <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
+        <AnimatePresence>
+          {open ? (
+            <RadixDialog.Portal forceMount>
+              <RadixDialog.Overlay asChild forceMount>
+                <m.div
+                  className="fixed inset-0 bg-scrim"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1, transition: enterTransition(tokens).opacity }}
                   exit={{ opacity: 0, transition: close }}
+                />
+              </RadixDialog.Overlay>
+              <div className="pointer-events-none fixed inset-0 flex items-start justify-center px-6 pt-palette-top">
+                <RadixDialog.Content
+                  asChild
+                  forceMount
+                  aria-describedby={undefined}
+                  {...(onCloseAutoFocus ? { onCloseAutoFocus } : {})}
                 >
-                  <RadixDialog.Title className="sr-only">{label}</RadixDialog.Title>
-                  {children}
-                </motion.div>
-              </RadixDialog.Content>
-            </div>
-          </RadixDialog.Portal>
-        ) : null}
-      </AnimatePresence>
-    </RadixDialog.Root>
+                  <m.div
+                    className="pointer-events-auto flex max-h-picker-height w-palette max-w-full flex-col overflow-hidden rounded-xl border border-hairline bg-surface shadow-modal"
+                    initial={{ opacity: 0, scale: tokens.reduced ? 1 : scale.palette }}
+                    animate={{
+                      opacity: 1,
+                      scale: 1,
+                      transition: { scale: tokens.spring.gentle, opacity: enterTransition(tokens).opacity },
+                    }}
+                    exit={{ opacity: 0, transition: close }}
+                  >
+                    <RadixDialog.Title className="sr-only">{label}</RadixDialog.Title>
+                    {children}
+                  </m.div>
+                </RadixDialog.Content>
+              </div>
+            </RadixDialog.Portal>
+          ) : null}
+        </AnimatePresence>
+      </RadixDialog.Root>
+    </MotionScope>
   );
 }

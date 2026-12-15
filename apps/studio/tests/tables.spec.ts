@@ -25,6 +25,7 @@ for (const theme of ["light", "dark"] as const) {
   for (const width of [1280, 1440]) {
     test(`Tables with Arabic data and keyboard focus in ${theme} at ${width}`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+      await page.addInitScript((t) => localStorage.setItem("wakeel-studio-theme", t), theme);
       await page.setViewportSize({ width, height: 900 });
       await mockApi(page, "rtl");
       await page.route(`**${root}**`, (route) => {

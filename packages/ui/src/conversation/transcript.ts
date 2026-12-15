@@ -1,11 +1,12 @@
 import {
   type BotMessagePayload,
   type BridgeEvent,
+  type CardBody,
   type Citation,
   ERRORS,
   type TypingActivity,
   type UserMessagePayload,
-} from "@wakeel/contracts";
+} from "@wakeel/contracts/browser";
 import { settledText } from "./parse-markdown";
 
 /**
@@ -22,6 +23,12 @@ export type TranscriptEntry =
       citations: Citation[];
       /** The newest turn's bot messages have usable buttons; earlier ones are history. */
       live: boolean;
+      /**
+       * The key of the partial this message replaced (ADR-091). Render the message under this key
+       * so the bubble that was streaming stays mounted and finishes its reveal instead of being
+       * swapped for a new one.
+       */
+      streamKey?: string;
     }
   | { kind: "error"; key: string; code: string; title: string; fix: string; turnId: string | undefined }
   | { kind: "handoff"; key: string; reason: string }
@@ -44,8 +51,18 @@ export type TranscriptEntry =
    * A bot text message still being written (ADR-062). Rendered like a bot text bubble; the final
    * `message.created` takes its place. `key` is the delta's `<turnId>:<iteration>:<index>`. With
    * `image` it is a finished picture (ADR-070), shown at once; `text` is its caption.
+   *
+   * With `cards` it is the slot under a message for its page cards (ADR-093): its own entry, keyed
+   * `<message key>#cards` and placed right after the text, so the text above never moves when the
+   * cards arrive, and the stored card message that replaces it keeps the same render key.
    */
-  | { kind: "partial"; key: string; text: string; image?: { url: string; alt?: string | undefined } };
+  | {
+      kind: "partial";
+      key: string;
+      text: string;
+      image?: { url: string; alt?: string | undefined };
+      cards?: CardBody[];
+    };
 
 export interface Transcript {
   items: TranscriptEntry[];
@@ -127,6 +144,9 @@ export function requestFailed(t: Transcript, problem: { title: string; fix?: str
  * text so far with an unfinished Markdown tail held back (ADR-062).
  */
 export function partialPayload(entry: Extract<TranscriptEntry, { kind: "partial" }>): BotMessagePayload {
+  const [first] = entry.cards ?? [];
+  if (first && entry.cards)
+    return entry.cards.length === 1 ? { type: "card", ...first } : { type: "carousel", items: entry.cards };
   if (entry.image)
     return {
       type: "image",
@@ -138,13 +158,34 @@ export function partialPayload(entry: Extract<TranscriptEntry, { kind: "partial"
 }
 
 const withoutPartials = (items: TranscriptEntry[]) => items.filter((i) => i.kind !== "partial");
+/** The key to render an entry under: a message keeps the key of the partial it replaced. */
+export const renderKey = (entry: TranscriptEntry): string =>
+  entry.kind === "message" ? (entry.streamKey ?? entry.key) : entry.key;
+
 /** `<turnId>:<iteration>` of a delta key: one model reply. */
-const attemptOf = (key: string) => key.slice(0, key.lastIndexOf(":"));
+const attemptOf = (key: string) => {
+  const base = key.endsWith(CARDS_SLOT) ? key.slice(0, -CARDS_SLOT.length) : key;
+  return base.slice(0, base.lastIndexOf(":"));
+};
+
+/** ADR-093: the key of the slot for a message's page cards. */
+const CARDS_SLOT = "#cards";
+const isCardsSlot = (i: TranscriptEntry) => i.kind === "partial" && i.key.endsWith(CARDS_SLOT);
+/** Page cards, streaming or stored (ADR-093): drawn under the message before them, not as a new turn. */
+export const isPageCardsEntry = (i: TranscriptEntry): boolean =>
+  isCardsSlot(i) || (i.kind === "message" && i.direction === "out" && isPageCards(i.payload));
+
+/** A stored card or carousel of knowledge base pages: it takes the place of a cards slot. */
+const isPageCards = (p: BotMessagePayload | UserMessagePayload) =>
+  (p.type === "card" && p.source?.kind === "kb_page") ||
+  (p.type === "carousel" && p.items.every((i) => i.source?.kind === "kb_page"));
 
 /** One Bridge event from the turn's stream. `now` (ms, the caller's clock) times the turn. */
 export function applyEvent(t: Transcript, event: BridgeEvent, now?: number): Transcript {
   if (t.seen.has(event.id)) return t;
-  const seen = new Set(t.seen).add(event.id);
+  // A delta replaces text and is never replayed, so its id need not be kept (ADR-091): a long reply
+  // sends hundreds, and copying the set for each would grow with the square of the reply.
+  const seen = event.type === "message.delta" ? t.seen : new Set(t.seen).add(event.id);
   const next = { ...t, seen };
   switch (event.type) {
     case "typing": {
@@ -155,18 +196,25 @@ export function applyEvent(t: Transcript, event: BridgeEvent, now?: number): Tra
     }
     case "message.delta": {
       if (!t.running) return next;
-      const { key, text, image } = event.data;
+      const { key, text, image, cards } = event.data;
       // A new model reply (the previous one was rejected and retried) replaces the old partial text.
-      const items = t.items.filter((i) => i.kind !== "partial" || attemptOf(i.key) === attemptOf(key));
+      let items = t.items.filter((i) => i.kind !== "partial" || attemptOf(i.key) === attemptOf(key));
       const at = items.findIndex((i) => i.kind === "partial" && i.key === key);
       const entry: TranscriptEntry = { kind: "partial", key, text, ...(image ? { image } : {}) };
+      items = at === -1 ? [...items, entry] : items.map((i, n) => (n === at ? entry : i));
+      if (cards) {
+        // The cards go in their own slot right under this message's text (ADR-093 §4).
+        const slotKey = `${key}${CARDS_SLOT}`;
+        const slot: TranscriptEntry = { kind: "partial", key: slotKey, text: "", cards };
+        const own = items.findIndex((i) => i.kind === "partial" && i.key === slotKey);
+        if (own !== -1) items = items.map((i, n) => (n === own ? slot : i));
+        else {
+          const after = items.findIndex((i) => i.kind === "partial" && i.key === key);
+          items = [...items.slice(0, after + 1), slot, ...items.slice(after + 1)];
+        }
+      }
       const clock = firstWords(t, now);
-      return {
-        ...next,
-        ...(clock ? { clock } : {}),
-        typing: false,
-        items: at === -1 ? [...items, entry] : items.map((i, n) => (n === at ? entry : i)),
-      };
+      return { ...next, ...(clock ? { clock } : {}), typing: false, items };
     }
     case "message.created": {
       const m = event.data.message;
@@ -176,6 +224,11 @@ export function applyEvent(t: Transcript, event: BridgeEvent, now?: number): Tra
       const items = t.items.map((i, n) =>
         i.kind === "message" && i.live && n < lastFooter ? { ...i, live: false } : i,
       );
+      // The oldest partial bubble is this message being written: the final text takes its place.
+      // Page cards take the place of the oldest cards slot instead (ADR-093).
+      const cardsMessage = isPageCards(m.payload);
+      const at = items.findIndex((i) => i.kind === "partial" && isCardsSlot(i) === cardsMessage);
+      const partial = items[at];
       const entry: TranscriptEntry = {
         kind: "message",
         key: m.id,
@@ -183,9 +236,8 @@ export function applyEvent(t: Transcript, event: BridgeEvent, now?: number): Tra
         payload: m.payload,
         citations: m.citations,
         live: true,
+        ...(partial ? { streamKey: partial.key } : {}),
       };
-      // The oldest partial bubble is this message being written: the final text takes its place.
-      const at = items.findIndex((i) => i.kind === "partial");
       const clock = t.running ? firstWords(t, now) : t.clock;
       return {
         ...next,

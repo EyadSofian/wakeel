@@ -1,16 +1,31 @@
 import { permissionsOf } from "@wakeel/auth";
 import {
   CreateWorkspaceRequest,
+  QuotaStatus,
   UpdateWorkspaceRequest,
   type WorkspaceResponse,
   type WorkspaceRole,
   type WorkspaceSummary,
 } from "@wakeel/contracts";
-import { createWorkspace, findMembershipByUser, getWorkspace, updateWorkspace, type Workspace } from "@wakeel/db";
+import {
+  createWorkspace,
+  findMembershipByUser,
+  getWorkspace,
+  quotaStatus,
+  updateWorkspace,
+  type Workspace,
+} from "@wakeel/db";
 import { audit } from "@wakeel/telemetry";
 import type { FastifyInstance } from "fastify";
 import { requireSession } from "../session";
-import { type ActorContext, auditActor, requireMember, requirePermission, type StudioDeps } from "../studio";
+import {
+  type ActorContext,
+  auditActor,
+  requireMember,
+  requirePermission,
+  requireVerifiedEmail,
+  type StudioDeps,
+} from "../studio";
 
 const roleOf = (ctx: ActorContext): WorkspaceRole | null => (ctx.type === "user" ? ctx.membership.role : null);
 const permissionsFor = (ctx: ActorContext) =>
@@ -52,6 +67,8 @@ export async function workspaceRoutes(app: FastifyInstance, deps: StudioDeps): P
 
   app.post("/v1/workspaces", async (request, reply) => {
     const session = await requireSession(deps.auth, deps.studioOrigin, request, reply);
+    // The first workspace has no membership to check, so the gate goes here too.
+    requireVerifiedEmail(session, deps.emailVerificationEnforcedFrom);
     const body = CreateWorkspaceRequest.parse(request.body);
     const { workspace } = await createWorkspace(deps.db, { ...body, ownerUserId: session.user.id }, (tx, created) =>
       audit(
@@ -71,6 +88,12 @@ export async function workspaceRoutes(app: FastifyInstance, deps: StudioDeps): P
     const ctx = await requirePermission(deps, request, reply, "workspace.read");
     const w = await deps.db.withWorkspace(ctx.workspaceId, getWorkspace);
     return toResponse(w, roleOf(ctx), permissionsFor(ctx));
+  });
+
+  /** Where the workspace stands against its plan (ADR-085 §2.3): the Studio's usage meters. */
+  app.get("/v1/workspaces/:workspaceId/quota", async (request, reply) => {
+    const ctx = await requirePermission(deps, request, reply, "workspace.read");
+    return QuotaStatus.parse(await deps.db.withWorkspace(ctx.workspaceId, (tx) => quotaStatus(tx, new Date())));
   });
 
   app.patch("/v1/workspaces/:workspaceId", async (request, reply) => {

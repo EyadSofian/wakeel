@@ -3,20 +3,65 @@
  * without translating it here fails `pnpm check` rather than falling back silently at runtime.
  *
  * Modern Standard Arabic, which both Egyptian and Gulf readers read without friction. Interface
- * copy only: the brand lockup stays bilingual by design.
+ * copy only: the brand lockup stays bilingual by design. Loaded only when the Studio is in Arabic
+ * (`i18n/catalogues.ts`), so English sessions never download it.
  */
+
+import { agencyAr } from "./ar/agency";
+import { agentSettingsAr } from "./ar/agent-settings";
+import { agentsHomeAr } from "./ar/agents-home";
+import { billingAr } from "./ar/billing";
+import { buildAr } from "./ar/build";
+import { connectionsAr } from "./ar/connections";
+import { conversationsAr } from "./ar/conversations";
+import { inspectorAr } from "./ar/inspector";
+import { knowledgeAr } from "./ar/knowledge";
+import { tablesAr } from "./ar/tables";
+import { versionsAr } from "./ar/versions";
+import { workspaceAr } from "./ar/workspace";
+import { workspaceExtrasAr } from "./ar/workspace-extras";
 import type { MessageKey } from "./en";
 
 export const ar: Record<MessageKey, string> = {
   "brand.name": "Wakeelk",
   "brand.nameAr": "وكيلك",
 
+  "auth.home.label": "الصفحة الرئيسية لوكيلك",
   "auth.hero.heading": "وكلاء يعملون بأسلوب فريقك.",
   "auth.hero.description": "ابنِ وكيلك، جرّبه على محادثات حقيقية، وشغّله بالعربية والإنجليزية.",
 
+  "auth.signIn.withEmail": "أو بالبريد الإلكتروني",
+  "auth.scene.agent": "وكيل خدمة العملاء",
+  "auth.scene.live": "مباشر",
+  "auth.scene.question": "أين طلبي رقم 10482؟",
+  "auth.scene.answer": "شُحن طلبك صباح اليوم ويصل غدًا، وأرسلتُ رابط التتبع إلى بريدك.",
+  "auth.show.title": "الوكلاء",
+  "auth.show.week": "هذا الأسبوع",
+  "auth.show.messages": "الرسائل",
+  "auth.show.live": "وكلاء مباشرون",
+  "auth.show.errors": "الأخطاء",
+  "auth.show.hrAgent": "مساعد الموارد البشرية",
+  "auth.show.draft": "مسودة",
+  "auth.show.reading": "قراءة موقعك",
+  "auth.show.pagesRead": "صفحة مقروءة",
+  "auth.show.connects": "يتكامل مع",
+  "auth.show.webChat": "دردشة الموقع",
+  "auth.show.pauseLogos": "إيقاف حركة الشعارات",
+  "auth.show.signUpHeading": "من موقعك إلى وكيل يعمل.",
+  "auth.show.signUpLine": "أضف موقعك وملفاتك، وسيقرؤها وكيلك ويكون جاهزًا للاختبار خلال دقائق.",
   "auth.language.label": "اللغة",
   "auth.theme.toLight": "التبديل إلى المظهر الفاتح",
   "auth.theme.toDark": "التبديل إلى المظهر الداكن",
+  "auth.password.hint": "من {min} إلى {max} حرفًا",
+  "auth.password.meter": "قوة كلمة المرور",
+  "auth.password.requirements": "ما الذي يجعل كلمة المرور صالحة؟",
+  "auth.password.rule": "تحتاج كلمة المرور من {min} إلى {max} حرفًا. هذه هي القاعدة الوحيدة.",
+  "auth.password.advice": "الطول أنفع من الرموز. بضع كلمات غير مترابطة خيار جيد.",
+  "auth.password.tooShort": "قصيرة جدًا",
+  "auth.password.weak": "ضعيفة",
+  "auth.password.fair": "متوسطة",
+  "auth.password.good": "جيدة",
+  "auth.password.strong": "قوية",
   "auth.password.show": "إظهار كلمة المرور",
   "auth.password.hide": "إخفاء كلمة المرور",
 
@@ -29,17 +74,26 @@ export const ar: Record<MessageKey, string> = {
   "auth.signIn.submit": "تسجيل الدخول",
   "auth.notice.passwordUpdated": "تم تحديث كلمة المرور. سجّل الدخول بكلمة المرور الجديدة.",
   "auth.notice.emailVerified": "تم التحقق من بريدك. سجّل الدخول للمتابعة.",
-  "auth.notice.signedOut": "تم تسجيل خروجك.",
   "auth.notice.sessionExpired": "انتهت جلستك. سجّل الدخول مرة أخرى.",
   "auth.signOut.action": "تسجيل الخروج",
   "auth.signOut.pending": "جارٍ تسجيل الخروج…",
   "auth.signIn.pending": "جارٍ تسجيل الدخول…",
-  "auth.signIn.social": "أو تابع باستخدام",
   "auth.signIn.withGoogle": "المتابعة باستخدام Google",
-  "auth.signIn.withGithub": "المتابعة باستخدام GitHub",
-  "auth.signIn.createQuestion": "جديد في وكيلك؟",
-  "auth.signIn.createAction": "إنشاء حساب",
+  "auth.signIn.createQuestion": "جديد على وكيلك؟",
+  "auth.signIn.createAction": "جرّب المنصة",
 
+  "auth.demo.back": "العودة إلى تسجيل الدخول",
+  "auth.demo.heading": "تجربة المنصة",
+  "auth.demo.subtitle": "‏٤٨ ساعة من وكيلك، بدون مقابل",
+  "auth.demo.body": "سجّل الدخول بحساب Google وتفتح مساحة العمل على الفور. لا يوجد أي خصم، ولا نطلب بطاقة.",
+  "auth.demo.noProvider": "تسجيل الدخول بحساب Google غير مُهيّأ على هذه البيئة",
+  "auth.demo.noProviderFix": "لا يمكن لأحد بدء تجربة قبل تهيئته. سجّل الدخول أدناه إن كان لديك حساب بالفعل.",
+  "auth.demo.or": "أو",
+  "auth.demo.submit": "ابدأ تجربتي المجانية",
+  "auth.demo.verifyNote": "نرسل رابطًا لتأكيد عنوانك. افتحه لإكمال الإعداد وبدء الـ٤٨ ساعة.",
+  "auth.demo.pointDuration": "تعمل التجربة لمدة ٤٨ ساعة من لحظة بدئها.",
+  "auth.demo.pointNoCard": "بدون بطاقة، وبدون فاتورة، ولا يوجد تجديد.",
+  "auth.demo.pointKeep": "عند انتهائها يبقى عملك كما هو. تواصل معنا للمتابعة.",
   "auth.signUp.heading": "أنشئ حسابك",
   "auth.signUp.subtitle": "ابدأ ببناء الوكلاء على وكيلك",
   "auth.signUp.name": "الاسم الكامل",
@@ -59,6 +113,12 @@ export const ar: Record<MessageKey, string> = {
   "auth.forgot.submit": "إرسال رابط إعادة التعيين",
   "auth.forgot.pending": "جارٍ الإرسال…",
   "auth.forgot.sentHeading": "تحقق من بريدك الإلكتروني",
+  "auth.verifyRequired.heading": "أكّد عنوان بريدك الإلكتروني",
+  "auth.verifyRequired.subtitle": "خطوة أخيرة قبل مساحة عملك",
+  "auth.verifyRequired.body": "أرسلنا رابطًا إلى {email}. افتحه لإكمال إعداد مساحة العمل.",
+  "auth.verifyRequired.resend": "إرسال الرابط مرة أخرى",
+  "auth.verifyRequired.sent": "تم الإرسال. قد يستغرق الوصول دقيقة.",
+  "auth.verifyRequired.pending": "جارٍ الإرسال…",
   "auth.forgot.sentBody":
     "إذا كان هناك حساب مرتبط بـ {email}، فسيصلك رابط إعادة التعيين. تنتهي صلاحية الرابط خلال ساعة.",
   "auth.forgot.back": "العودة إلى تسجيل الدخول",
@@ -112,6 +172,28 @@ export const ar: Record<MessageKey, string> = {
   "auth.mfa.recoveryCode": "رمز الاسترداد",
   "auth.mfa.recoveryHeading": "استخدام رمز استرداد",
   "auth.mfa.recoverySubtitle": "كل رمز يعمل مرة واحدة",
+  // Account security: setting up two-step verification (Back Office access).
+  "security.heading": "التحقق بخطوتين",
+  "security.subtitle": "احمِ حسابك برمز من تطبيق المصادقة",
+  "security.onTitle": "التحقق بخطوتين مُفعَّل",
+  "security.onBody": "يطلب كل تسجيل دخول رمزًا من تطبيق المصادقة. يمكنك الآن فتح لوحة الإدارة إن كنت مسؤولًا.",
+  "security.offBody": "تحتاج إليه لفتح لوحة الإدارة، وهو يحمي حسابك إن عرف أحد بيانات دخولك.",
+  "security.start": "إعداد التحقق بخطوتين",
+  "security.starting": "جارٍ التجهيز…",
+  "security.passwordLabel": "كلمة المرور",
+  "security.passwordHelp": "لحسابك كلمة مرور، فأدخلها للمتابعة.",
+  "security.step1": "١. امسح هذا الرمز بتطبيق Google Authenticator أو Microsoft Authenticator أو 1Password.",
+  "security.manual": "لا يمكنك المسح؟ أدخل هذا المفتاح في التطبيق",
+  "security.step2": "٢. احفظ رموز الاسترداد هذه في مكان آمن. يعمل كل رمز مرة واحدة إن فقدت هاتفك.",
+  "security.copyCodes": "نسخ رموز الاسترداد",
+  "security.copied": "تم النسخ",
+  "security.step3": "٣. أدخل الرمز المكوّن من ستة أرقام الذي يعرضه التطبيق.",
+  "security.confirm": "تفعيل",
+  "security.confirming": "جارٍ التحقق…",
+  "security.signInAgain": "سجّل الدخول مرة أخرى",
+  "security.openBackOffice": "فتح لوحة الإدارة",
+  "security.back": "العودة إلى الاستوديو",
+  "security.qrLabel": "رمز QR للمسح بتطبيق المصادقة",
   "auth.error.mfaInvalid": "هذا الرمز غير صحيح. تتغير الرموز كل ٣٠ ثانية.",
   "auth.error.required": "هذا الحقل مطلوب.",
   "auth.error.invalidEmail": "أدخل بريدًا إلكترونيًا صحيحًا.",
@@ -119,9 +201,41 @@ export const ar: Record<MessageKey, string> = {
   "auth.error.passwordMismatch": "كلمتا المرور غير متطابقتين.",
   "auth.error.invalidCredentials": "البريد الإلكتروني أو كلمة المرور غير صحيحة. تحقق منهما وحاول مرة أخرى.",
   "auth.error.tooManyAttempts": "محاولات تسجيل دخول كثيرة. انتظر دقيقة وحاول مرة أخرى.",
+  "standing.suspended.title": "مساحة العمل هذه معلّقة",
+  "standing.suspended.body":
+    "لا يرد وكلاؤها، في المحادثات الفعلية ولا في الاختبار، حتى تُستعاد. تواصل مع {email}؛ وكلاؤك ومعرفتك ومحادثاتك محفوظة.",
+  "standing.lapsed.title": "انتهى اشتراك مساحة العمل هذه",
+  "standing.lapsed.body":
+    "انتهت المدة في {end} وتوقف الوكلاء عن الرد في {stop}. تواصل مع {email} للتجديد؛ لم يُحذف شيء.",
+  "standing.grace.title": "انتهت مدة اشتراكك في {end}",
+  "standing.grace.body": "يستمر وكلاؤك في الرد حتى {stop}. تواصل مع {email} للتجديد قبل ذلك.",
   "common.unexpectedTitle": "حدث خطأ لدينا",
   "common.unexpectedFix": "أعد تحميل الصفحة وحاول مرة أخرى.",
 
   "common.retry": "حاول مرة أخرى",
   "common.dismiss": "إغلاق",
+  "account.menu": "الحساب",
+  "account.security": "أمان الحساب",
+  "account.billing": "الاشتراك والفواتير",
+  "account.backOffice": "لوحة الإدارة",
+  "account.language": "اللغة",
+  "account.toLight": "التبديل إلى المظهر الفاتح",
+  "account.toDark": "التبديل إلى المظهر الداكن",
+  "account.controls": "المظهر واللغة والحساب",
+  "account.signOut": "تسجيل الخروج",
+  "rail.expand": "توسيع الشريط الجانبي",
+  "rail.collapse": "طي الشريط الجانبي",
+  ...versionsAr,
+  ...conversationsAr,
+  ...agentSettingsAr,
+  ...workspaceExtrasAr,
+  ...billingAr,
+  ...workspaceAr,
+  ...agencyAr,
+  ...connectionsAr,
+  ...tablesAr,
+  ...knowledgeAr,
+  ...buildAr,
+  ...agentsHomeAr,
+  ...inspectorAr,
 };

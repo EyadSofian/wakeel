@@ -47,6 +47,21 @@ export const ENTITY_PREFIXES = [
   "es",
   "ec",
   "er",
+  // ADR-078: the Back Office. Platform administration, the plan catalogue, trials and grants.
+  "arol",
+  "padm",
+  "aal",
+  "pln",
+  "ppr",
+  "trl",
+  "egr",
+  // ADR-085: agencies and their members.
+  "agy",
+  "agm",
+  // ADR-098: subscriptions without a payment provider.
+  "sub",
+  // ADR-077 §6, ADR-106: a checkout opened before sign-up, claimed afterwards.
+  "cki",
 ] as const;
 export type EntityPrefix = (typeof ENTITY_PREFIXES)[number];
 

@@ -539,3 +539,73 @@ migration release. No mail was sent.
 The sign-out control is a visible change and has **not** been through the 19-question review in
 design system §8. It was verified in a browser in both themes, in Arabic and at phone width, which
 is not the same thing.
+
+---
+
+# Production auth release: what shipped, and what is still open
+
+Deployed revision `e31c0461` on both api and Studio, verified against
+`https://api.wakeelk.org`.
+
+## The defect that mattered
+
+Registration never sent a verification link. better-auth defaults `sendOnSignUp` to false and
+nothing set it, so the production database held **25 accounts, 0 verified** — not because anyone
+declined, but because nothing was sent to decline. That is why the owner found no verification mail
+in the provider's records.
+
+Fixed, and three things around it:
+
+- Registration sends the link, through Resend, from `accounts@notify.wakeelk.org`.
+- A link is spent on first use. It stayed valid for its whole hour before, and the test that
+  covered it argued that was safe because re-asserting a fact already true grants nothing. True
+  about what replay achieves, wrong about what it leaves usable: a forwarded message, a shared
+  inbox or a browser history. One of these links had already been exposed once.
+- Resends are capped at three an hour per account, keyed by account rather than address, because
+  the address is what an attacker varies.
+
+## The gate, and who it spares
+
+New accounts must confirm their address before creating or using a workspace. Enforced in the api
+on `requireMember` and on workspace creation — the other way in, which has no membership to check.
+
+It reads a cut-off rather than a flat rule. With every existing account unverified, a flat rule
+would have locked out all 25 including the owner, punishing them for a bug none of them caused.
+They keep their access and can confirm whenever they like. Anyone signing up from now on gets a
+link and has to use it.
+
+The Studio asks rather than guesses: it shows the confirm screen when the api refuses, because only
+the api knows where the line falls. Hiding the form from anyone unconfirmed would have shut out
+exactly the people the cut-off protects.
+
+**Enforcement impact:** the 25 existing accounts are unaffected today. Moving
+`EMAIL_VERIFICATION_ENFORCED_FROM` earlier would catch them, and should only be done once those
+people have had the chance to confirm.
+
+## Verified on the public site
+
+| | Result |
+|---|---|
+| Register | `201`, lands on the workspace step |
+| Workspace while unconfirmed | `403 email_not_verified`, confirm screen names the address |
+| Resend | `202` through Resend, not the 503 an unconfigured deployment gives |
+| Reset, known address | `202` |
+| Reset, unknown address | `202` — identical, so the form cannot be used to find accounts |
+| Reset, bad token | `400` |
+| Error documents | `urn:wakeelk:error:<code>`; the unfilled `{{PLATFORM_DOMAIN}}` is gone |
+
+Two verification messages and one reset message were sent to the owned QA mailbox during this,
+which is what that alias is for. **Arrival in the inbox is the one thing not verified here** — the
+mailbox cannot be read from this machine.
+
+## Still open, and why
+
+**The exposed object-store key is still live.** `S3_ACCESS_KEY_ID` on `api` and `worker` is byte
+for byte the value that was printed. Rotation needs the storage provider's console, which is not
+reachable from here. This is a security blocker, not a task in progress.
+
+**Google and GitHub are not on.** `/v1/auth/providers` answers `[]` because no credentials are
+set. The callbacks exist and answer 302. No provider round trip has been performed and none is
+claimed. The previously exposed GitHub client secret must be replaced, not reused.
+
+**Inbox delivery** is confirmed only as far as Resend accepting the message.

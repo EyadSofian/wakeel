@@ -5,7 +5,7 @@ import { SUPPORT_EMAIL } from "../content/commercial";
 import { pages } from "../content/pages";
 import { useT } from "../i18n";
 
-const TOPIC_KEYS = ["demo", "standard", "enterprise", "integration", "other"] as const;
+const TOPIC_KEYS = ["demo", "starter", "business", "agency", "enterprise", "integration", "other"] as const;
 type Topic = (typeof TOPIC_KEYS)[number];
 const isTopic = (t: string | null): t is Topic => t !== null && (TOPIC_KEYS as readonly string[]).includes(t);
 

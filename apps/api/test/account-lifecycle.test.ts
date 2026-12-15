@@ -1,5 +1,6 @@
 import { unconfiguredEmail } from "@wakeel/auth";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { requireVerifiedEmail } from "../src/studio";
 import { STUDIO, type Stack, signUp, startStack, uniqueEmail } from "./stack";
 
 /**
@@ -146,12 +147,16 @@ describe("email verification", () => {
     });
     expect(after.json().user.emailVerified).toBe(true);
 
-    // Replay is idempotent, not rejected. Unlike a reset token, which better-auth stores and
-    // consumes, a verification token is a signed JWT: it expires but is not spent. Replaying it
-    // re-asserts a fact that is already true and grants nothing, so this is safe. A reset token
-    // genuinely cannot be reused, which the test above proves.
+    // A spent link is refused. This used to answer 204 and the comment here argued it was safe,
+    // on the grounds that re-asserting a fact already true grants nothing. That reasoning holds
+    // for what replay achieves and misses what it leaves lying around: the link kept working for
+    // the rest of its hour, so a forwarded message, a shared inbox or a browser history stayed
+    // usable, and one of these links has already been exposed once. It is spent on first use now.
     const replay = await post("/v1/auth/email/verify", { token });
-    expect(replay.statusCode).toBe(204);
+    expect(replay.statusCode).toBe(400);
+    expect(replay.json().code).toBe("verification_link_invalid");
+
+    // Refusing the second use must not undo the first.
     const unchanged = await stack.app.inject({
       method: "GET",
       url: "/v1/auth/session",
@@ -316,5 +321,136 @@ describe("when the email transport is not configured", () => {
       payload: { email: uniqueEmail() },
     });
     expect(unknown.statusCode).toBe(202);
+  });
+});
+
+/**
+ * Registration has to send the link.
+ *
+ * It did not: better-auth defaults `sendOnSignUp` to false and nothing set it, so every account
+ * ever created was unverified — not because anyone declined, but because nothing was sent to
+ * decline. Twenty-five accounts in production, none verified, and the owner reported seeing no
+ * verification mail in the provider's records. That is the defect this covers.
+ */
+describe("verification at registration", () => {
+  test("creating an account sends a verification link to that address", async () => {
+    const before = sentMail().length;
+    const user = await signUp(stack.app, uniqueEmail());
+
+    expect(sentMail().length, "registration must send exactly one message").toBe(before + 1);
+    const mail = sentMail().at(-1);
+    expect(mail?.to).toBe(user.email);
+    expect(mail?.subject.toLowerCase()).toContain("confirm");
+    expect(mail?.html).toContain(STUDIO);
+  });
+
+  test("the link verifies the account, and the account starts unverified", async () => {
+    const user = await signUp(stack.app, uniqueEmail());
+    const before = await stack.app.inject({ method: "GET", url: "/v1/auth/session", headers: { cookie: user.cookie } });
+    expect(before.json().user.emailVerified, "a new account is not verified yet").toBe(false);
+
+    const token = tokenFrom(sentMail().at(-1)?.text ?? "");
+    expect((await post("/v1/auth/email/verify", { token })).statusCode).toBe(204);
+
+    const after = await stack.app.inject({ method: "GET", url: "/v1/auth/session", headers: { cookie: user.cookie } });
+    expect(after.json().user.emailVerified).toBe(true);
+  });
+
+  test("a used verification link does not work twice", async () => {
+    await signUp(stack.app, uniqueEmail());
+    const token = tokenFrom(sentMail().at(-1)?.text ?? "");
+    expect((await post("/v1/auth/email/verify", { token })).statusCode).toBe(204);
+
+    const again = await post("/v1/auth/email/verify", { token });
+    expect(again.statusCode).toBe(400);
+    expect(again.json().code).toBe("verification_link_invalid");
+  });
+
+  test("resending is capped, so the button cannot be used to send mail at someone", async () => {
+    const user = await signUp(stack.app, uniqueEmail());
+    const resend = () =>
+      post("/v1/auth/email/send-verification", {}, { cookie: user.cookie, "x-csrf-token": user.csrf });
+
+    // Registration already sent one; three more are allowed within the hour.
+    const codes: number[] = [];
+    for (let i = 0; i < 5; i++) codes.push((await resend()).statusCode);
+
+    expect(codes.slice(0, 3), "the first three resends are allowed").toEqual([202, 202, 202]);
+    expect(codes.slice(3), "after that it refuses").toEqual([429, 429]);
+  });
+
+  test("the cap is per account, so one account cannot exhaust another's", async () => {
+    const a = await signUp(stack.app, uniqueEmail());
+    const b = await signUp(stack.app, uniqueEmail());
+    for (let i = 0; i < 4; i++) {
+      await post("/v1/auth/email/send-verification", {}, { cookie: a.cookie, "x-csrf-token": a.csrf });
+    }
+    const other = await post("/v1/auth/email/send-verification", {}, { cookie: b.cookie, "x-csrf-token": b.csrf });
+    expect(other.statusCode).toBe(202);
+  });
+});
+
+/**
+ * The gate, and who it applies to.
+ *
+ * Every account that existed when this shipped was unverified — registration never sent a link, so
+ * there was nothing to act on. A flat rule would have locked all of them out, the owner included,
+ * for a bug none of them caused. The cut-off is what makes the gate shippable.
+ */
+describe("the email verification gate", () => {
+  let gated: Stack;
+
+  beforeAll(async () => {
+    gated = await startStack({ enforceEmailVerification: true });
+  }, 180_000);
+
+  afterAll(async () => {
+    await gated?.stop();
+  });
+
+  const gatedMail = () => {
+    const recorded = gated.email.sent;
+    if (recorded === undefined) throw new Error("expected the in-process transport");
+    return recorded;
+  };
+
+  test("a new, unverified account cannot create a workspace", async () => {
+    const user = await signUp(gated.app, uniqueEmail());
+    const res = await user.send("POST", "/v1/workspaces", { name: "Blocked", slug: `blocked-${Date.now()}` });
+
+    expect(res.statusCode).toBe(403);
+    expect(res.json().code).toBe("email_not_verified");
+    // The message has to say what to do, because the link is already in their inbox.
+    expect(res.json().fix.toLowerCase()).toContain("link");
+  });
+
+  test("confirming the address opens it", async () => {
+    const user = await signUp(gated.app, uniqueEmail());
+    const token = tokenFrom(gatedMail().at(-1)?.text ?? "");
+    const verified = await gated.app.inject({
+      method: "POST",
+      url: "/v1/auth/email/verify",
+      headers: { origin: STUDIO },
+      payload: { token },
+    });
+    expect(verified.statusCode, verified.body).toBe(204);
+
+    const res = await user.send("POST", "/v1/workspaces", { name: "Allowed", slug: `allowed-${Date.now()}` });
+    expect(res.statusCode, res.body).toBe(201);
+  });
+
+  test("an account older than the cut-off is left alone", () => {
+    // Nothing about this user is verified, and it still passes, because it predates the rule.
+    const cutoff = new Date("2026-06-01T00:00:00.000Z");
+    const before = new Date(cutoff.getTime() - 1000);
+    expect(() => requireVerifiedEmail({ user: { emailVerified: false }, userCreatedAt: before }, cutoff)).not.toThrow();
+  });
+
+  test("an account created once the rule applies is held to it", () => {
+    const cutoff = new Date("2026-06-01T00:00:00.000Z");
+    const after = new Date(cutoff.getTime() + 1000);
+    expect(() => requireVerifiedEmail({ user: { emailVerified: false }, userCreatedAt: after }, cutoff)).toThrow();
+    // Verified is verified, whenever it was made.
+    expect(() => requireVerifiedEmail({ user: { emailVerified: true }, userCreatedAt: after }, cutoff)).not.toThrow();
   });
 });

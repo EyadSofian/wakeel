@@ -33,6 +33,11 @@ export const ERRORS = {
     title: "This verification link no longer works",
     fix: "Verification links last one hour. Request a new one.",
   },
+  email_not_verified: {
+    status: 403,
+    title: "Confirm your email address first",
+    fix: "Open the link we sent when you signed up, or ask for a new one.",
+  },
   two_factor_required: {
     status: 401,
     title: "Enter your two-factor code",
@@ -96,6 +101,11 @@ export const ERRORS = {
     status: 429,
     title: "The workspace reached its {quota} limit",
     fix: "Raise the cap in usage settings or wait for the next period.",
+  },
+  plan_limit_reached: {
+    status: 403,
+    title: "Your plan allows {limit} {resource}",
+    fix: "Remove one you no longer need or move to a larger plan. Nothing was charged and nothing was deleted.",
   },
   payload_too_large: { status: 413, title: "That is larger than {limit}", fix: "Send less data in one request." },
 
@@ -257,6 +267,18 @@ export const ERRORS = {
     title: "No key is set for {provider}",
     fix: "Add a {provider} key in Settings → Models, or choose a model from a provider that has one.",
   },
+  // ADR-088: a model the platform sells but has no key configured for. The operator's failure.
+  model_unavailable_platform: {
+    status: 503,
+    title: "Models from {provider} are not available right now",
+    fix: "Choose a model from another provider, or contact support if this continues.",
+  },
+  // ADR-088 §3.3: the workspace's plan does not include this model.
+  model_not_in_plan: {
+    status: 403,
+    title: "{model} is not included in your plan",
+    fix: "Choose a model your plan includes, or upgrade the plan to use this one.",
+  },
   // ADR-040: the OCR tier sends page images; the configured model must read images.
   model_lacks_vision: {
     status: 422,
@@ -381,10 +403,258 @@ export const ERRORS = {
     title: "This connection has no signing secret",
     fix: "Generate a signing secret for the connection, then replay the event.",
   },
+  // Agents (ADR-079)
+  agent_secret_missing: {
+    status: 409,
+    title: 'The secret "{key}" is not set',
+    fix: "Add it in Variables → Secrets for this agent, then try again.",
+  },
+  // ADR-107 §2: a tool forwards the end user's credential, and the host app sent none (or it expired).
+  agent_credential_missing: {
+    status: 409,
+    title: "This person is not signed in to the app this tool calls",
+    fix: "Ask the person to sign in again in the app, then retry.",
+  },
+  agent_code_failed: {
+    status: 422,
+    title: "The code tool failed: {message}",
+    fix: "Open the tool in the agent and fix its code, then test it again.",
+  },
+  // ADR-109: a remote MCP server, reached through egress, failed or answered outside the protocol.
+  agent_mcp_failed: {
+    status: 502,
+    title: "The MCP server at {host} failed: {message}",
+    fix: "Check the server's address and headers in the agent's MCP tool, then load its tools again.",
+  },
+  agent_not_found: {
+    status: 404,
+    title: "This bot is not an agent",
+    fix: "Open it from the agents list, or create a new agent.",
+  },
+  // ADR-090: archive first, purge after 30 days.
+  agent_archived: {
+    status: 409,
+    title: "This agent is archived and does not answer",
+    fix: "Restore it in Studio under Agents, then Archived, or connect this channel to another agent.",
+  },
+  agent_not_archived: {
+    status: 409,
+    title: "Only an archived agent can be deleted",
+    fix: "Archive the agent first. It can be restored for 30 days, then it is deleted.",
+  },
+  architect_failed: {
+    status: 502,
+    title: "The agent could not be drafted from your description",
+    fix: "Try again, or describe the agent in a few more words. Check the model key in Settings → Models if it keeps failing.",
+  },
   webhook_stale: {
     status: 410,
     title: "A typing event was dropped because it was too old to send",
     fix: "Nothing to do. Typing events are best-effort.",
+  },
+
+  // The Back Office: platform administration, trials and plans (ADR-078).
+  //
+  // admin_forbidden is deliberately the same answer for "you are not an administrator" and "your
+  // role lacks this permission". Distinguishing them would tell any signed-in customer whether a
+  // grant exists for them, which is the first thing worth knowing before attacking it.
+  admin_forbidden: {
+    status: 403,
+    title: "You do not have access to this",
+    fix: "If you need it, ask a platform administrator to grant it.",
+  },
+  // Two-factor on an account without a password (Google only): a fresh sign-in stands in for it.
+  recent_sign_in_required: {
+    status: 403,
+    title: "Sign in again to change two-factor",
+    fix: "Sign out, continue with Google again, then set up two-factor within ten minutes.",
+  },
+  admin_mfa_required: {
+    status: 403,
+    title: "Two-factor authentication is required for administration",
+    fix: "Turn on two-factor authentication in your account, then try again.",
+  },
+  // ADR-103 §5: destructive Back Office actions need a code entered in the last five minutes.
+  admin_step_up_required: {
+    status: 403,
+    title: "Confirm it is you",
+    fix: "Enter the code from your authenticator app, then try again.",
+  },
+  // ADR-103: admins.write reaches only roles within the granter's own authority.
+  admin_role_ceiling: {
+    status: 403,
+    title: "This role is above your own",
+    fix: "Ask a super administrator to grant, change or revoke it.",
+  },
+  trial_already_active: {
+    status: 409,
+    title: "This workspace already has an active trial",
+    fix: "Extend the current trial instead, or wait for it to end.",
+  },
+  trial_not_eligible: {
+    status: 409,
+    title: "This account has already used its free trial",
+    fix: "Contact {contactEmail} to discuss a plan.",
+  },
+  trial_expired: {
+    status: 403,
+    title: "Your free trial has ended",
+    fix: "Your work is kept. Contact {contactEmail} to choose a plan.",
+  },
+  trial_extension_refused: {
+    status: 409,
+    title: "This trial cannot be extended",
+    fix: "{reason}",
+  },
+  plan_not_editable: {
+    status: 409,
+    title: "A published plan cannot be edited",
+    fix: "Create the next version as a draft, then publish it.",
+  },
+  plan_not_found: {
+    status: 404,
+    title: "That plan does not exist",
+    fix: "Check the plan key and version.",
+  },
+  // ADR-098 §1: the catalogue lifecycle.
+  plan_key_taken: {
+    status: 409,
+    title: "A plan with the key {key} already exists",
+    fix: "Choose another key, or create a new version of that plan.",
+  },
+  plan_draft_exists: {
+    status: 409,
+    title: "{key} already has a draft",
+    fix: "Open the draft and edit it, or delete it before starting another.",
+  },
+  plan_not_published: {
+    status: 409,
+    title: "Only the published version can be retired",
+    fix: "Open the published version of this plan.",
+  },
+  // ADR-098 §5: suspending a person.
+  account_suspended: {
+    status: 403,
+    title: "This account is suspended",
+    fix: "Contact {contactEmail} if you think this is a mistake.",
+  },
+  user_state: {
+    status: 409,
+    title: "This account is already {state}",
+    fix: "Reload to see its current state.",
+  },
+  user_is_admin: {
+    status: 409,
+    title: "This person is a platform administrator",
+    fix: "Revoke their administrator access first, then suspend the account.",
+  },
+  // ADR-098 §4: subscriptions, and what a suspended or lapsed workspace is told.
+  workspace_suspended: {
+    status: 403,
+    title: "This workspace is suspended",
+    fix: "Its agents do not answer until it is restored. Contact {contactEmail}; your agents, knowledge and conversations are kept.",
+  },
+  subscription_lapsed: {
+    status: 403,
+    title: "This workspace's subscription has ended",
+    fix: "Its agents do not answer until it is renewed. Contact {contactEmail}; nothing was deleted.",
+  },
+  subscription_exists: {
+    status: 409,
+    title: "This workspace already has a subscription",
+    fix: "Change its plan or extend its period instead.",
+  },
+  subscription_state: {
+    status: 409,
+    title: "That cannot be done to a {status} subscription",
+    fix: "Reload to see its current state, then choose another action.",
+  },
+  plan_not_on_sale: {
+    status: 409,
+    title: "{key} is not on sale",
+    fix: "Choose a published plan from the catalogue.",
+  },
+  // Paying through Polar (ADR-106).
+  billing_not_configured: {
+    status: 503,
+    title: "Payments are not available yet",
+    fix: "Contact {contactEmail} to subscribe, and we will set up your plan.",
+  },
+  plan_not_for_sale_online: {
+    status: 409,
+    title: "{key} cannot be bought online",
+    fix: "Choose another plan, or ask us about this one through the contact page.",
+  },
+  billing_subscription_active: {
+    status: 409,
+    title: "This workspace already pays for a plan",
+    fix: "Open Manage billing to change plan, update the card or cancel.",
+  },
+  billing_no_customer: {
+    status: 409,
+    title: "This workspace has not paid through us yet",
+    fix: "Choose a plan first. Manage billing opens once a payment has gone through.",
+  },
+  billing_provider_failed: {
+    status: 502,
+    title: "The payment provider did not answer",
+    fix: "Nothing was charged. Try again in a minute.",
+  },
+  billing_webhook_invalid: {
+    status: 403,
+    title: "This webhook is not signed by Polar",
+    fix: "Check POLAR_WEBHOOK_SECRET against the endpoint in Polar's settings.",
+  },
+  billing_claim_missing: {
+    status: 404,
+    title: "There is no purchase to claim in this browser",
+    fix: "Open the link from the browser you paid in, or write to {contactEmail} with the email on your receipt.",
+  },
+  billing_claim_waiting: {
+    status: 409,
+    title: "Your payment has not been confirmed yet",
+    fix: "Wait a few seconds; this page checks again by itself.",
+  },
+  billing_claim_taken: {
+    status: 409,
+    title: "This purchase is already in use by a workspace",
+    fix: "Open that workspace's Billing page, or write to {contactEmail}.",
+  },
+  billing_invoice_pending: {
+    status: 409,
+    title: "The invoice is being prepared",
+    fix: "Try again in a minute.",
+  },
+  billing_invoice_needs_address: {
+    status: 422,
+    title: "Polar needs a billing name and address before it can issue this invoice",
+    fix: "Add them under Manage billing, then download the invoice again.",
+  },
+  subscription_paid_through_polar: {
+    status: 409,
+    title: "This subscription is paid through Polar",
+    fix: "Change, extend or cancel it in Polar, which bills the customer; suspending and resuming work here.",
+  },
+  billing_event_unmatched: {
+    status: 422,
+    title: "A Polar subscription could not be matched to a plan and workspace",
+    fix: "Check the product's planPriceId metadata and the customer's external id, then redeliver the event from Polar.",
+  },
+  plan_catalog_full: {
+    status: 409,
+    title: "The catalogue holds {limit} plans",
+    fix: "Retire and reuse a plan you no longer sell before adding another.",
+  },
+  admin_role_builtin: {
+    status: 409,
+    title: "A built-in role cannot be changed",
+    fix: "Create a new role with the permissions you need.",
+  },
+  // Public registration is Google only (ADR-078 §9). Existing accounts keep signing in as before.
+  registration_closed: {
+    status: 403,
+    title: "New accounts are created with Google",
+    fix: "Choose Continue with Google to take a demo.",
   },
 
   internal_error: {
@@ -421,5 +691,6 @@ export const FIELD_ERRORS = {
   mixedEmbeddingModels: "Choose knowledge bases that use the same embedding model, or search them separately.",
   providerAddressRequired: "Enter the HTTPS address of this provider's server.",
   unknownModel: "{model} is not available. Choose a model from the list.",
+  modelNotInPlan: "{model} is not included in your plan. Choose another model or upgrade the plan.",
   wrongModelKind: "{model} cannot be used here. Choose a {kind} model.",
 } as const;

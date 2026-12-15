@@ -1,72 +1,63 @@
 import { randomBytes } from "node:crypto";
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 /**
- * Fills whatever the sign-up form currently asks for and submits it.
+ * Creates an account and leaves the page signed in, at the new-workspace screen.
  *
- * Every suite that needs an account had its own copy of these four lines, and when sign-up gained
- * a confirm field and show/hide controls, `getByLabel("Password")` started matching four elements
- * and all of them broke at once. The sequence lives here now so there is one place to change.
+ * It no longer fills a form. The public screen is Take a Demo and offers Google only (ADR-078 §9),
+ * and a browser cannot complete a real Google round trip unattended. So the account is created
+ * through the sign-up API — the same path every existing customer's account came from — and the
+ * dev stack runs with `PUBLIC_REGISTRATION=open` for exactly this purpose. The session cookie
+ * comes back on that response and is held by the page's context, so callers continue as before.
  *
- * The password fields are addressed by input type rather than by label, because that is the thing
- * that is actually unambiguous. The sign-up screen itself is covered by auth.e2e.ts.
+ * Every suite that needs an account used to have its own copy of the form-filling lines, and when
+ * sign-up gained a confirm field they all broke at once. Keeping one helper is what made this
+ * change a single edit rather than six.
+ *
+ * The Take a Demo screen is covered for what it shows by auth.e2e.ts; registering through it is
+ * not something an unattended browser can do.
  */
 export async function fillSignUp(
   page: Page,
   { name, email, password }: { name: string; email: string; password: string },
 ): Promise<void> {
-  await page.getByLabel(/name/i).first().fill(name);
-  await page.getByLabel(/email/i).fill(email);
-  const fields = page.locator('input[type="password"]');
-  await fields.nth(0).fill(password);
-  if ((await fields.count()) > 1) await fields.nth(1).fill(password);
-  await page.getByRole("button", { name: "Create account" }).click();
+  const origin = new URL(page.url()).origin;
+  const created = await page.request.post("/v1/auth/sign-up", {
+    headers: { origin },
+    data: { name, email, password },
+  });
+  if (!created.ok()) {
+    throw new Error(`sign-up failed: ${created.status()} ${await created.text()}`);
+  }
+  await page.goto("/new-workspace");
 }
 
-/** Shared by the canvas end-to-end tests: a fresh account, workspace and bot on the real api. */
+/**
+ * A fresh account, workspace and agent on the real api, open on Build. The agent is created through
+ * the api with its starting spec, so no model key is needed; drafting with the Architect is not part
+ * of these tests.
+ */
 export async function openNewBot(page: Page, label: string): Promise<{ ws: string; bot: string }> {
   const run = randomBytes(4).toString("hex");
   await page.goto("/sign-up");
   await fillSignUp(page, {
-    name: "Canvas builder",
+    name: "Agent builder",
     email: `${label}-${run}@example.test`,
     password: `e2e only ${run} pw`,
   });
   await expect(page.getByRole("heading", { name: "New workspace" })).toBeVisible();
-  await page.getByLabel("Name").fill(`Canvas ${run}`);
+  await page.getByLabel("Name").fill(`Agents ${run}`);
   await page.getByRole("button", { name: "Create workspace" }).click();
-  await page.getByRole("button", { name: "New bot" }).click();
-  await page.getByRole("dialog").getByLabel("Name").fill("مساعد المتجر");
-  await page.getByRole("dialog").getByRole("button", { name: "Create bot" }).click();
-  await expect(page.locator(".react-flow__node")).toHaveCount(2);
-  const [, , ws, , bot] = new URL(page.url()).pathname.split("/");
-  return { ws: ws ?? "", bot: bot ?? "" };
-}
-
-export interface StoredWorkflow {
-  nodes: { id: string; name: string; type: string; cards?: { id: string; type: string }[] }[];
-  edges: { id: string; from: { nodeId: string; port: string }; to: { nodeId: string } }[];
-  layout: Record<string, { x: number; y: number }>;
-  variables: { id: string; name: string }[];
-}
-
-/** The Main workflow as autosave stored it, after the top bar says "Saved". */
-export async function stored(page: Page, ws: string, bot: string): Promise<StoredWorkflow> {
-  await expect(page.getByRole("status").filter({ hasText: /^Saved$/ })).toBeVisible({ timeout: 5_000 });
-  const detail = await (await page.request.get(`/v1/workspaces/${ws}/bots/${bot}`)).json();
-  const mainId = detail.docs.find((d: { kind: string }) => d.kind === "workflow").docId;
-  const doc = (await (await page.request.get(`/v1/workspaces/${ws}/bots/${bot}/docs/workflow/${mainId}`)).json()).doc;
-  return doc as StoredWorkflow;
-}
-
-export const node = (page: Page, name: string): Locator => page.locator(".react-flow__node").filter({ hasText: name });
-
-export async function drag(page: Page, from: Locator, to: Locator) {
-  const a = await from.boundingBox();
-  const b = await to.boundingBox();
-  if (!a || !b) throw new Error("element not visible");
-  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(b.x + 12, b.y + b.height / 2, { steps: 12 });
-  await page.mouse.up();
+  await expect(page.getByRole("link", { name: "New agent" })).toBeVisible();
+  const [, , ws] = new URL(page.url()).pathname.split("/");
+  const session = await (await page.request.get("/v1/auth/session")).json();
+  const created = await page.request.post(`/v1/workspaces/${ws}/agents`, {
+    data: { name: "مساعد المتجر", description: "Answers questions about orders and returns for an online store." },
+    headers: { origin: new URL(page.url()).origin, "x-csrf-token": session.csrfToken as string },
+  });
+  expect(created.ok(), await created.text()).toBe(true);
+  const bot = (await created.json()).botId as string;
+  await page.goto(`/w/${ws}/b/${bot}`);
+  await expect(page.getByRole("heading", { name: "Ask for a change" })).toBeVisible();
+  return { ws: ws ?? "", bot };
 }

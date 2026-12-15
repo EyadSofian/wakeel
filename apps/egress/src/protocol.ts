@@ -24,7 +24,7 @@ export const FetchRequest = z
     body: z.string().optional(),
     bodyEncoding: z.enum(["utf8", "base64"]).default("utf8"),
     redirect: z.enum(["follow", "manual"]).default("follow"),
-    timeoutMs: z.int().min(1).max(EGRESS_LIMITS.timeoutMs).optional(),
+    timeoutMs: z.int().min(1).max(EGRESS_LIMITS.maxTimeoutMs).optional(),
     maxResponseBytes: z.int().min(0).max(EGRESS_LIMITS.responseBytes).optional(),
   })
   .refine((r) => r.body === undefined || (r.method !== "GET" && r.method !== "HEAD"), {

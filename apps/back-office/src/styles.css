@@ -1,0 +1,31 @@
+@import "tailwindcss";
+@import "@wakeel/ui/theme.css";
+@import "@wakeel/ui/fonts.css";
+@import "@wakeel/ui/effects.css";
+@import "@wakeel/ui/dashboard.css";
+@import "@wakeel/ui/dropdown.css";
+
+/*
+ * The Back Office draws nothing of its own (ADR-092): the frame, the column, the header, the cards
+ * and the tables all come from @wakeel/ui, the same system as the Studio. Logical properties in
+ * those rules put the column on the right in Arabic without a second stylesheet.
+ */
+
+/* Tailwind scans these for class names; the shared UI package lives outside this folder. */
+@source "../../../packages/ui/src";
+
+/* Overview: six figures sit three by three until they fit in one row, so none is left alone on a
+   line of its own (ADR-106: paying subscribers joined the five). */
+.bo-overview-stats > .wk-widgets--stats {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (min-width: 1400px) {
+  .bo-overview-stats > .wk-widgets--stats {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .bo-overview-stats > .wk-widgets--stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

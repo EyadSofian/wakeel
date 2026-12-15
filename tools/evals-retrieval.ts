@@ -56,7 +56,7 @@ function fixtureDocuments(set: "synthetic" | "realistic"): FixtureDocument[] {
     uri: page.uri,
     items: chunks
       .filter((c) => c.page === page)
-      .map((c) => ({ key: c.key, headingPath: c.headingPath, text: c.text, input: embeddingInput(c) })),
+      .map((c) => ({ key: c.key, headingPath: c.headingPath, text: c.text, input: embeddingInput(c, page.title) })),
   }));
 }
 
@@ -110,7 +110,6 @@ async function main() {
       workspaceKey: async (_ws, p) =>
         p === "openai" ? { apiKey: openai } : p === "tei" ? { apiKey: tei, baseURL } : undefined,
       platformKey: async () => undefined,
-      platformKeysAllowed: async () => false,
     },
     onUsage: async (event) => void usage.push(event),
     rerankFetch: async (request) => {

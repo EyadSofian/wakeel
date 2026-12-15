@@ -64,3 +64,45 @@ The same sandbox also accepts SMTP on `sandbox.smtp.mailtrap.io:2525` with START
 ## Free-plan limits worth knowing
 
 One private sandbox, and a message-per-month cap. Each test run sends a handful of messages, so ordinary use is fine, but a long CI loop would consume the allowance. The suite empties nothing by default; call `clear()` on the inbox reader if a run needs a clean sandbox.
+
+---
+
+# Email: which service sends what
+
+Three services, three jobs, and they do not overlap.
+
+| | Address | Sends | Read by |
+|---|---|---|---|
+| Hostinger | `contact@wakeelk.org` | nothing automatic | people |
+| Resend | `accounts@notify.wakeelk.org` | verification, password reset | nobody; it is a sender |
+| Mailtrap | the `Wakeelk Auth QA` sandbox | test runs only | the test that sent it |
+
+**Hostinger is for replies, not for sending.** It is the address on the website, on invoices and
+wherever a customer expects a person. It is never the sender of account email and its SMTP
+credentials never reach the api or the browser: a mailbox people read is not a delivery channel,
+and giving it one couples support to transactional reputation.
+
+**Resend sends everything the product generates**, from `accounts@notify.wakeelk.org`. The
+subdomain is the point: whatever happens to marketing or bulk reputation on `wakeelk.org`, a
+password reset still arrives. `createEmailService` reads `RESEND_API_KEY` and `AUTH_EMAIL_FROM` and
+knows about no other provider, which a test asserts.
+
+**Mailtrap accepts and holds.** It has no onward delivery, so nothing reaches a person. Only the
+test stack ever constructs it; no environment variable can divert live sending into it.
+
+## Reply-to, and why these messages have none
+
+`AUTH_EMAIL_REPLY_TO` is deliberately unset in production.
+
+Both messages that exist today — confirm your address, reset your password — are security
+messages. A reply to one is not a conversation anyone is waiting on, and offering a reply-to would
+promise an answer nothing is set up to give. A template that genuinely expects a human answer sets
+its own reply-to; that is why the transport takes one per message rather than reading a global.
+
+The contact address lives in one place, `BRAND.contactEmail`, so a support link added later picks
+it up rather than spelling it out again.
+
+## The QA alias
+
+`auth-test@wakeelk.org` is internal. It never appears in a template, a page or a report that a
+customer could see.

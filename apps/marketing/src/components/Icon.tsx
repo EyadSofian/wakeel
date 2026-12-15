@@ -8,10 +8,10 @@ import {
   Hand,
   Headset,
   MessagesSquare,
+  Network,
   Plug,
   Route,
   ShieldCheck,
-  Sparkles,
   Store,
   Table2,
   TrendingUp,
@@ -21,7 +21,7 @@ import type { IconName } from "../content/platform";
 
 const ICONS = {
   workflow: Workflow,
-  sparkles: Sparkles,
+  network: Network,
   book: BookOpen,
   table: Table2,
   plug: Plug,

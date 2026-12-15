@@ -85,7 +85,12 @@ export function plainText(markdown: string): string {
 export function messageText(payload: unknown): string {
   const p = payload as Payload & { items?: unknown[] };
   if (p.type === "text" || p.type === "choice" || p.type === "dropdown") return plainText(p.text ?? "");
-  if (p.type === "card") return [p.title, p.subtitle].filter(Boolean).join("\n").trim();
+  if (p.type === "card") {
+    // A page card (ADR-093) keeps its link when copied: the address is what the person wants.
+    const page = p as Payload & { source?: { kind?: string }; actions?: { type?: string; value?: string }[] };
+    const link = page.source?.kind === "kb_page" ? page.actions?.find((a) => a.type === "url")?.value : undefined;
+    return [p.title, p.subtitle, link].filter(Boolean).join("\n").trim();
+  }
   if (p.type === "image") return (p.caption ?? "").trim();
   if (p.type === "carousel")
     return (p.items ?? [])

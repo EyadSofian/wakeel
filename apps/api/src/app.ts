@@ -2,9 +2,14 @@ import { AppError, newRequestId, REQUEST_ID_PATTERN } from "@wakeel/contracts";
 import { type Logger, METRICS_CONTENT_TYPE, renderMetrics } from "@wakeel/telemetry";
 import Fastify from "fastify";
 import { PROBLEM_CONTENT_TYPE, toAppError, toProblem } from "./problem";
+import { adminRoutes } from "./routes/admin";
+import { adminUserRoutes } from "./routes/admin-users";
+import { agencyRoutes } from "./routes/agencies";
+import { type AgentRoutesDeps, agentRoutes } from "./routes/agents";
 import { apiKeyRoutes } from "./routes/api-keys";
 import { auditRoutes } from "./routes/audit";
 import { authRoutes } from "./routes/auth";
+import { type BillingDeps, billingRoutes } from "./routes/billing";
 import { botRoutes } from "./routes/bots";
 import { type BridgeDeps, bridgeRoutes } from "./routes/bridge/index";
 import { configVarRoutes } from "./routes/config-vars";
@@ -16,12 +21,15 @@ import { fileRoutes } from "./routes/files";
 import { invitationRoutes } from "./routes/invitations";
 import { type KnowledgeDeps, knowledgeRoutes } from "./routes/knowledge";
 import { memberRoutes } from "./routes/members";
-import { modelRoutes } from "./routes/models";
+import { type ModelDeps as ModelRouteDeps, modelRoutes } from "./routes/models";
+import { planRoutes } from "./routes/plans";
 import { portableRoutes } from "./routes/portable";
 import { type PublicContactDeps, publicContactRoutes } from "./routes/public-contact";
+import { subscriptionRoutes } from "./routes/subscriptions";
 import { tableRowRoutes } from "./routes/table-rows";
 import { tableRoutes } from "./routes/tables";
 import { traceRoutes } from "./routes/traces";
+import { usageRoutes } from "./routes/usage";
 import { versionRoutes } from "./routes/versions";
 import { workspaceRoutes } from "./routes/workspaces";
 import type { StudioDeps } from "./studio";
@@ -57,9 +65,15 @@ export interface AppOptions {
   /** Per-check limit for /health/ready. */
   readinessTimeoutMs?: number;
   knowledge?: KnowledgeDeps;
+  /** Which providers the platform has keys for (ADR-088); names only, never a key. */
+  models?: ModelRouteDeps["platform"];
+  /** Studio v2 agents (ADR-079): the model layer the Architect drafts with, and MCP through egress (ADR-109). */
+  agents?: { llm: AgentRoutesDeps["llm"]; mcpEgress?: AgentRoutesDeps["mcpEgress"] };
   evals?: EvalRoutesDeps;
   /** The Studio API (sign-in, workspaces, members); mounted for roles studio and all. */
   studio?: Omit<StudioDeps, "now"> & { now?: () => Date };
+  /** Paying through Polar (ADR-106). Absent: payments are off and checkout says so. */
+  billing?: BillingDeps;
   /** The Bridge API (task 4.5); mounted for roles bridge and all. */
   bridge?: Omit<BridgeDeps, "now"> & { now?: () => Date };
   /** The public site's contact form (POST /v1/public/contact); mounted for roles studio and all. */
@@ -154,11 +168,18 @@ export function buildApp(options: AppOptions) {
   if (options.studio && options.role !== "bridge") {
     const deps: StudioDeps = { ...options.studio, now: options.studio.now ?? (() => new Date()) };
     void app.register(authRoutes, deps);
+    void app.register(adminRoutes, deps);
+    void app.register(adminUserRoutes, deps);
+    void app.register(planRoutes, deps);
+    void app.register(subscriptionRoutes, deps);
+    void app.register(billingRoutes, { studio: deps, ...(options.billing ? { billing: options.billing } : {}) });
     void app.register(workspaceRoutes, deps);
     void app.register(memberRoutes, deps);
+    void app.register(agencyRoutes, deps);
     void app.register(invitationRoutes, deps);
     void app.register(apiKeyRoutes, deps);
     void app.register(auditRoutes, deps);
+    void app.register(usageRoutes, deps);
     void app.register(botRoutes, deps);
     void app.register(versionRoutes, deps);
     if (options.evals) void app.register(evalRoutes, { studio: deps, queue: options.evals });
@@ -173,7 +194,11 @@ export function buildApp(options: AppOptions) {
     void app.register(conversationHistoryRoutes, deps);
     void app.register(tableRoutes, deps);
     void app.register(tableRowRoutes, deps);
-    void app.register(modelRoutes, { studio: deps, keyring: deps.keyring });
+    void app.register(modelRoutes, {
+      studio: deps,
+      keyring: deps.keyring,
+      ...(options.models ? { platform: options.models } : {}),
+    });
   }
 
   // The Studio emulator runs the Bridge inbound path for the builder's session (ADR-025), and the
@@ -183,6 +208,13 @@ export function buildApp(options: AppOptions) {
       studio: { ...options.studio, now: options.studio.now ?? (() => new Date()) },
       bridge: { ...options.bridge, now: options.bridge.now ?? (() => new Date()) },
     });
+    if (options.agents)
+      void app.register(agentRoutes, {
+        studio: { ...options.studio, now: options.studio.now ?? (() => new Date()) },
+        bridge: { ...options.bridge, now: options.bridge.now ?? (() => new Date()) },
+        llm: options.agents.llm,
+        ...(options.agents.mcpEgress ? { mcpEgress: options.agents.mcpEgress } : {}),
+      });
     void app.register(emulatorRoutes, {
       studio: { ...options.studio, now: options.studio.now ?? (() => new Date()) },
       bridge: { ...options.bridge, now: options.bridge.now ?? (() => new Date()) },

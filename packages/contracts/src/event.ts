@@ -1,12 +1,23 @@
 import { z } from "zod";
 import { BotId, ConnectionId, ConversationId, EndUserId, EventId, IsoDateTime, Json, Locale, TurnId } from "./common";
-import { BotMessagePayload, ImageMessage, Message, UserMessagePayload } from "./message";
+import { BotMessagePayload, CardBody, ImageMessage, MAX_PAGE_CARDS, Message, UserMessagePayload } from "./message";
 
 export const API_VERSION = "2026-11-01" as const;
 
 /* ------------------------------------------------------------------ */
 /* Inbound: bridge → platform                                          */
 /* ------------------------------------------------------------------ */
+
+/** ADR-107 §2: visible ASCII only, so the value can travel in an HTTP header as it is. */
+export const EndUserCredential = z.object({
+  value: z
+    .string()
+    .min(1)
+    .max(4096)
+    .regex(/^[\x21-\x7e]+$/, "Use the token as it is: visible ASCII characters, no spaces"),
+  expiresAt: IsoDateTime.optional(),
+});
+export type EndUserCredential = z.infer<typeof EndUserCredential>;
 
 /** Data about the end user, merged into the stored user on every call (like Botpress `updateUser`). */
 export const UserData = z.object({
@@ -16,6 +27,19 @@ export const UserData = z.object({
   locale: Locale.optional(),
   /** Free-form attributes, readable as `user.attributes.*`. Max 16 KB serialised. */
   attributes: z.record(z.string().max(64), Json).optional(),
+  /**
+   * ADR-087 §4: the groups this user belongs to in the tenant's system. Knowledge documents with
+   * access groups are searched only for users holding one of them. Replaces the stored list when
+   * present; `[]` clears it. Not readable by the bot.
+   */
+  groups: z.array(z.string().trim().min(1).max(100)).max(50).optional(),
+  /**
+   * ADR-107 §2: an opaque token that proves who the user is to the tenant's own API (for example a
+   * short-lived signed identity). Stored sealed, never returned, never shown to the model; HTTP tools
+   * forward it only in a header that asks for it. Lasts until `expiresAt` (default 12 hours, at most
+   * 24). `null` deletes it.
+   */
+  credential: EndUserCredential.nullable().optional(),
 });
 export type UserData = z.infer<typeof UserData>;
 
@@ -123,7 +147,8 @@ export type TypingActivity = NonNullable<z.infer<typeof TypingEvent>["data"]["ac
  * a webhook, always `ephemeral`. `text` is the whole message so far, so a client only replaces; the
  * `message.created` that follows is the validated final text. When `image` is set the message is a
  * picture whose line the model has finished (ADR-070): `text` is its caption so far, and a client
- * can start loading the picture before the reply ends.
+ * can start loading the picture before the reply ends. `cards` are page cards for this message
+ * (ADR-093), sent whole as soon as each is chosen.
  */
 export const MessageDeltaEvent = z.object({
   ...envelope,
@@ -135,6 +160,11 @@ export const MessageDeltaEvent = z.object({
     index: z.number().int().nonnegative(),
     text: z.string().max(16_000),
     image: ImageMessage.pick({ url: true, alt: true }).optional(),
+    /**
+     * ADR-093 §3: the finished page cards that go under this message, all of them so far. Shown in
+     * a slot below the text; the `card` or `carousel` message stored after the text replaces them.
+     */
+    cards: z.array(CardBody).min(1).max(MAX_PAGE_CARDS).optional(),
   }),
 });
 

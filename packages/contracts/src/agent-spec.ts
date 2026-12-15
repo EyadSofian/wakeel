@@ -1,0 +1,457 @@
+import { z } from "zod";
+import { KnowledgeBaseId, TableId } from "./common";
+import { checkJsonSchema } from "./json-schema";
+import { LIMITS } from "./runtime";
+
+/**
+ * The agent document (ADR-079 §2): everything a Studio v2 agent is, in one JSON object. The Studio
+ * edits it, the graph view draws it, the runtime (`packages/agents`) compiles it into a LangGraph
+ * agent, and a published version stores it unchanged. Nothing else describes an agent.
+ *
+ * Rules the schema enforces, so a stored spec always compiles:
+ * - every tool the model can call is declared (CLAUDE.md §9: no implicit tools);
+ * - tool and sub-agent names are unique, model-safe identifiers;
+ * - a sub-agent only uses tools and knowledge declared on the agent;
+ * - input schemas use the JSON Schema subset (`json-schema.ts`).
+ */
+
+/** What the model sees as a function name: lower snake case, starts with a letter. */
+export const ToolName = z
+  .string()
+  .regex(/^[a-z][a-z0-9_]{1,47}$/, "Use 2–48 lower-case letters, digits and underscores, starting with a letter");
+export type ToolName = z.infer<typeof ToolName>;
+
+/** When a tool needs a person's go-ahead before it runs. */
+export const ToolApproval = z.enum(["never", "always"]);
+export type ToolApproval = z.infer<typeof ToolApproval>;
+
+/** A sentence the model reads to decide when to use something. */
+const Description = z.string().trim().min(10).max(1000);
+
+/** A JSON Schema (subset) for a tool's input; must be an object schema. */
+export const ToolInputSchema = z.record(z.string(), z.unknown()).superRefine((schema, ctx) => {
+  for (const issue of checkJsonSchema(schema)) {
+    ctx.addIssue({ code: "custom", message: issue.message, path: issue.path === "" ? [] : issue.path.split(".") });
+  }
+  if (schema["type"] !== "object")
+    ctx.addIssue({ code: "custom", message: 'A tool input schema must have "type": "object"' });
+});
+export type ToolInputSchema = z.infer<typeof ToolInputSchema>;
+
+const EMPTY_INPUT = { type: "object", properties: {} } as const;
+
+/** An https address with a host name; `{field}` placeholders may follow in the path. */
+const HTTPS_ADDRESS = /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+(:\d{1,5})?(\/\S*)?$/i;
+
+/** A secret stored in the workspace (Variables → Secrets), referenced by name, never by value. */
+export const SecretRef = z.object({ secret: z.string().regex(/^[A-Z][A-Z0-9_]{1,63}$/) });
+export type SecretRef = z.infer<typeof SecretRef>;
+
+/**
+ * ADR-107 §2: the header carries the signed-in end user's credential, which the host app sends with
+ * `user.credential` on the Bridge. The model never sees it; `prefix` goes before it (`Bearer `).
+ */
+export const EndUserCredentialRef = z.object({
+  endUser: z.literal("credential"),
+  prefix: z
+    .string()
+    .max(20)
+    .regex(/^[\x21-\x7e][\x20-\x7e]*$/, "Use printable characters, for example Bearer and a space")
+    .optional(),
+});
+export type EndUserCredentialRef = z.infer<typeof EndUserCredentialRef>;
+
+/**
+ * One header value of a tool that calls out (HTTP and MCP): written, a workspace secret, or the end
+ * user's credential (ADR-107 §2). Both tool kinds share this type and the worker resolves it with
+ * one function, so every kind of value reaches every calling tool (ADR-109 §5).
+ */
+export const ToolHeaderValue = z.union([z.string().max(500), SecretRef, EndUserCredentialRef]);
+export type ToolHeaderValue = z.infer<typeof ToolHeaderValue>;
+export const ToolHeaders = z.record(z.string().regex(/^[A-Za-z0-9-]{1,64}$/), ToolHeaderValue);
+export type ToolHeaders = z.infer<typeof ToolHeaders>;
+
+const toolBase = {
+  name: ToolName,
+  description: Description,
+  approval: ToolApproval.default("never"),
+};
+
+/** Reads (and optionally writes) rows of one of the bot's tables. */
+export const TableToolSpec = z.object({
+  ...toolBase,
+  kind: z.literal("table"),
+  tableId: TableId,
+  access: z.enum(["read", "read_write"]).default("read"),
+});
+
+/** Calls an HTTP endpoint through the egress service. `{field}` in the path takes the input field. */
+export const HttpToolSpec = z.object({
+  ...toolBase,
+  kind: z.literal("http"),
+  method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]),
+  url: z
+    .string()
+    .max(2000)
+    .regex(HTTPS_ADDRESS, "Use a full https:// address, for example https://api.example.com/orders"),
+  headers: ToolHeaders.default({}),
+  input: ToolInputSchema.default(EMPTY_INPUT),
+  /** 10 s unless the builder lets a slow endpoint wait longer, up to 180 s (ADR-109 §1). */
+  timeoutMs: z.number().int().min(500).max(LIMITS.toolTimeoutMs).default(LIMITS.fetchTimeoutMs),
+});
+
+/** A name a remote MCP server gives one of its tools. */
+const McpServerToolName = z.string().min(1).max(128);
+
+/**
+ * One server tool as the builder pinned it (ADR-109 §1): what the model reads about it, fixed at
+ * save time so a turn never lists the server and a server change reaches the agent only through
+ * Refresh and Save. `inputSchema` is normalised to the subset; `hash` is the SHA-256 (hex) of the
+ * server's own `{ name, description, inputSchema }`, so Refresh can tell what changed.
+ */
+export const McpPinnedTool = z.object({
+  name: McpServerToolName,
+  title: z.string().max(200).optional(),
+  description: z.string().max(2000),
+  inputSchema: ToolInputSchema,
+  hash: z.string().regex(/^[0-9a-f]{64}$/, "Use the SHA-256 hash in lower-case hex"),
+  /**
+   * How long a call to this tool may wait, when it is slower than the server's `timeoutMs` (a
+   * report that takes minutes). Set by the builder per tool; the turn's time limit must cover it.
+   */
+  timeoutMs: z.number().int().min(500).max(LIMITS.toolTimeoutMs).optional(),
+});
+export type McpPinnedTool = z.infer<typeof McpPinnedTool>;
+
+/** MCP default for the characters of one result the model reads (ADR-109 §2). */
+export const MCP_RESULT_CHARS = 6_000;
+
+/**
+ * The allowed tools of a remote MCP server (Streamable HTTP), through egress (ADR-109). `allow`
+ * lists every server tool the model may call, so nothing arrives implicitly; `pinned` holds what
+ * the model reads about each. An allowed tool without a pin is listed once in a turn (specs from
+ * before ADR-109).
+ */
+export const McpServerFields = z.object({
+  url: z
+    .string()
+    .max(2000)
+    .regex(HTTPS_ADDRESS, "Use a full https:// address, for example https://api.example.com/mcp"),
+  headers: ToolHeaders.default({}),
+  /** Sent as `Authorization: Bearer <secret>`. */
+  auth: SecretRef.optional(),
+  /** Per request; egress refuses longer waits. */
+  timeoutMs: z.number().int().min(500).max(LIMITS.fetchTimeoutMs).default(LIMITS.fetchTimeoutMs),
+});
+export type McpServerFields = z.infer<typeof McpServerFields>;
+
+export const McpToolSpec = z
+  .object({
+    ...toolBase,
+    kind: z.literal("mcp"),
+    ...McpServerFields.shape,
+    /** The server's tools the agent may call; at least one, so nothing arrives implicitly. */
+    allow: z.array(McpServerToolName).min(1).max(50),
+    pinned: z.array(McpPinnedTool).max(50).default([]),
+    /** Most characters of one result the model reads; the rest is cut with a hint. */
+    resultChars: z.number().int().min(1_000).max(24_000).default(MCP_RESULT_CHARS),
+  })
+  .superRefine((tool, ctx) => {
+    const allowed = new Set<string>();
+    tool.allow.forEach((name, i) => {
+      if (allowed.has(name))
+        ctx.addIssue({ code: "custom", path: ["allow", i], message: `"${name}" is allowed twice` });
+      allowed.add(name);
+    });
+    const pinned = new Set<string>();
+    tool.pinned.forEach((p, i) => {
+      if (!allowed.has(p.name))
+        ctx.addIssue({
+          code: "custom",
+          path: ["pinned", i, "name"],
+          message: `"${p.name}" is pinned but not allowed`,
+        });
+      else if (pinned.has(p.name))
+        ctx.addIssue({ code: "custom", path: ["pinned", i, "name"], message: `"${p.name}" is pinned twice` });
+      pinned.add(p.name);
+    });
+  });
+export type McpToolSpec = z.infer<typeof McpToolSpec>;
+
+/**
+ * The function name the model calls for one server tool: the declared name, `_`, the server's
+ * name, lower snake case, at most 64 characters (the providers' limit).
+ */
+export function mcpToolName(declared: string, serverTool: string): string {
+  return `${declared}_${serverTool}`
+    .toLowerCase()
+    .replace(/[^a-z0-9_]/g, "_")
+    .slice(0, 64);
+}
+
+/**
+ * JavaScript run in the sandbox as the body of an async function: `input` holds the tool's input and
+ * the result is what it returns (`return { … }`). It is not a module, so `export default` does not parse.
+ */
+export const CodeToolSpec = z.object({
+  ...toolBase,
+  kind: z.literal("code"),
+  source: z.string().min(1).max(50_000),
+  input: ToolInputSchema.default(EMPTY_INPUT),
+});
+
+/** Hands the conversation to a person through the Bridge. */
+export const HandoffToolSpec = z.object({
+  ...toolBase,
+  kind: z.literal("handoff"),
+});
+
+export const ToolSpec = z.discriminatedUnion("kind", [
+  TableToolSpec,
+  HttpToolSpec,
+  McpToolSpec,
+  CodeToolSpec,
+  HandoffToolSpec,
+]);
+export type ToolSpec = z.infer<typeof ToolSpec>;
+export type ToolKind = ToolSpec["kind"];
+
+/**
+ * A knowledge base the agent searches. It becomes a `search_<name>` tool; with `autoRetrieve` the
+ * runtime also searches with the user's message before the first model call of a turn, which saves
+ * a hop on knowledge questions (ADR-055's lesson, kept).
+ */
+export const KnowledgeSpec = z.object({
+  kbId: KnowledgeBaseId,
+  name: ToolName,
+  description: Description,
+  topK: z.number().int().min(1).max(20).default(6),
+  autoRetrieve: z.boolean().default(false),
+  /** ADR-093 §2: passages from pages with a picture may be shown as cards under the reply. */
+  cards: z.boolean().default(true),
+});
+export type KnowledgeSpec = z.infer<typeof KnowledgeSpec>;
+
+/** How long a reasoning model thinks; `auto` lets the runtime choose per turn. */
+export const ReasoningSetting = z.enum(["auto", "none", "low", "medium", "high"]);
+export type ReasoningSetting = z.infer<typeof ReasoningSetting>;
+
+export const ModelSpec = z.object({
+  /** A registry model id (`packages/llm/src/models.json`). */
+  id: z.string().min(1).max(100),
+  /** Tried in order when the model fails after its retries. */
+  fallbacks: z.array(z.string().min(1).max(100)).max(2).default([]),
+  reasoning: ReasoningSetting.default("auto"),
+  /** Only for models that accept it; ignored by reasoning models. */
+  temperature: z.number().min(0).max(1).optional(),
+});
+export type ModelSpec = z.infer<typeof ModelSpec>;
+
+/**
+ * A specialist the main agent delegates to with a task tool. It works in its own context (it does
+ * not see the conversation, only the task it is given) and returns one answer.
+ */
+export const SubagentSpec = z.object({
+  name: ToolName,
+  /** When the main agent should delegate to it. */
+  description: Description,
+  instructions: z.string().trim().min(20).max(20_000),
+  model: ModelSpec.optional(),
+  /** Names of tools declared on the agent. */
+  tools: z.array(ToolName).max(30).default([]),
+  /** Names of knowledge entries declared on the agent. */
+  knowledge: z.array(ToolName).max(10).default([]),
+});
+export type SubagentSpec = z.infer<typeof SubagentSpec>;
+
+export const AgentLimits = z.object({
+  /** Model calls per turn, across the main agent; sub-agents have their own budget of the same size. */
+  modelCalls: z.number().int().min(1).max(30).default(12),
+  toolCalls: z.number().int().min(1).max(60).default(24),
+  /** Wall time for a whole turn. */
+  turnSeconds: z.number().int().min(10).max(600).default(120),
+});
+export type AgentLimits = z.infer<typeof AgentLimits>;
+
+/** A test case the Architect proposes and the builder keeps: a message and what a good reply does. */
+export const AgentTestCase = z.object({
+  input: z.string().trim().min(1).max(2000),
+  expect: z.string().trim().min(5).max(1000),
+});
+export type AgentTestCase = z.infer<typeof AgentTestCase>;
+
+/**
+ * How the agent looks to people (ADR-083): an icon from a fixed set and one of the category
+ * colours. The model never reads it; a spec without it gets the default robot.
+ */
+export const AGENT_ICONS = [
+  "robot",
+  "headset",
+  "storefront",
+  "graduation-cap",
+  "briefcase",
+  "stethoscope",
+  "house-line",
+  "car",
+  "airplane",
+  "shopping-bag",
+  "chat-circle",
+  "lightning",
+  "buildings",
+  "bank",
+  "wrench",
+  "heart",
+] as const;
+export const AGENT_COLORS = ["ai", "logic", "tool", "trigger", "human", "flow"] as const;
+export const AgentAppearance = z.object({
+  icon: z.enum(AGENT_ICONS).default("robot"),
+  color: z.enum(AGENT_COLORS).default("ai"),
+});
+export type AgentAppearance = z.infer<typeof AgentAppearance>;
+
+export const AGENT_SPEC_VERSION = 1;
+
+/** The registry model a new agent uses when the workspace has not chosen a default. */
+export const DEFAULT_AGENT_MODEL = "gpt-6.1-terra";
+
+export const AgentSpec = z
+  .object({
+    specVersion: z.literal(AGENT_SPEC_VERSION),
+    name: z.string().trim().min(1).max(80),
+    /** One line for people browsing agents; the model does not read it. */
+    summary: z.string().trim().max(300).default(""),
+    appearance: AgentAppearance.optional(),
+    /** The language the agent answers in; `auto` follows the user. */
+    language: z.enum(["auto", "ar", "en"]).default("auto"),
+    instructions: z.string().trim().min(20).max(40_000),
+    /** Sent before the user writes anything, when the channel asks for a greeting. */
+    greeting: z.string().trim().max(1000).default(""),
+    model: ModelSpec,
+    knowledge: z.array(KnowledgeSpec).max(10).default([]),
+    tools: z.array(ToolSpec).max(40).default([]),
+    subagents: z.array(SubagentSpec).max(8).default([]),
+    limits: AgentLimits.default({ modelCalls: 12, toolCalls: 24, turnSeconds: 120 }),
+    starters: z.array(z.string().trim().min(1).max(200)).max(6).default([]),
+    tests: z.array(AgentTestCase).max(50).default([]),
+  })
+  .superRefine((spec, ctx) => {
+    const callable = new Map<string, string>();
+    const claim = (name: string, what: string, path: (string | number)[]) => {
+      const owner = callable.get(name);
+      if (owner) ctx.addIssue({ code: "custom", path, message: `"${name}" is already the name of ${owner}` });
+      else callable.set(name, what);
+    };
+    for (const [i, k] of spec.knowledge.entries())
+      claim(searchToolName(k), `knowledge "${k.name}"`, ["knowledge", i, "name"]);
+    for (const [i, t] of spec.tools.entries()) {
+      claim(t.name, `tool "${t.name}"`, ["tools", i, "name"]);
+      // The model calls a server's tools by their expanded names (ADR-109 §1), so those are claimed too.
+      if (t.kind === "mcp")
+        for (const s of t.allow) claim(mcpToolName(t.name, s), `tool "${t.name}"`, ["tools", i, "name"]);
+    }
+    for (const [i, s] of spec.subagents.entries()) claim(s.name, `sub-agent "${s.name}"`, ["subagents", i, "name"]);
+
+    const toolNames = new Set(spec.tools.map((t) => t.name));
+    // A sub-agent works out of sight inside one tool call; a pause for a person's approval there
+    // could not be shown or resumed, so actions that need approval stay with the main agent.
+    const needsApproval = new Set(approvalTools(spec));
+    const kbNames = new Set(spec.knowledge.map((k) => k.name));
+    const kbIds = new Set<string>();
+    spec.knowledge.forEach((k, i) => {
+      if (kbIds.has(k.kbId))
+        ctx.addIssue({
+          code: "custom",
+          path: ["knowledge", i, "kbId"],
+          message: "This knowledge base is already added",
+        });
+      kbIds.add(k.kbId);
+    });
+    // ADR-109 §1: a slow tool's own wait must fit in the turn, or the turn would cut it short. An
+    // HTTP tool's wait counts once it is longer than the 10 s default, which every turn covers.
+    const turnMs = spec.limits.turnSeconds * 1000;
+    spec.tools.forEach((t, i) => {
+      if (t.kind === "http" && t.timeoutMs > LIMITS.fetchTimeoutMs && t.timeoutMs >= turnMs)
+        ctx.addIssue({
+          code: "custom",
+          path: ["tools", i, "timeoutMs"],
+          message: `"${t.name}" may wait longer than the turn's ${spec.limits.turnSeconds} s; raise the turn's time limit`,
+        });
+      if (t.kind !== "mcp") return;
+      t.pinned.forEach((p, j) => {
+        if (p.timeoutMs !== undefined && p.timeoutMs >= turnMs)
+          ctx.addIssue({
+            code: "custom",
+            path: ["tools", i, "pinned", j, "timeoutMs"],
+            message: `"${p.name}" may wait longer than the turn's ${spec.limits.turnSeconds} s; raise the turn's time limit`,
+          });
+      });
+    });
+    spec.subagents.forEach((s, i) => {
+      s.tools.forEach((name, j) => {
+        if (!toolNames.has(name))
+          ctx.addIssue({
+            code: "custom",
+            path: ["subagents", i, "tools", j],
+            message: `No tool named "${name}" on this agent`,
+          });
+        else if (needsApproval.has(name))
+          ctx.addIssue({
+            code: "custom",
+            path: ["subagents", i, "tools", j],
+            message: `"${name}" needs approval, so only the main agent can use it`,
+          });
+      });
+      s.knowledge.forEach((name, j) => {
+        if (!kbNames.has(name))
+          ctx.addIssue({
+            code: "custom",
+            path: ["subagents", i, "knowledge", j],
+            message: `No knowledge named "${name}" on this agent`,
+          });
+      });
+    });
+  });
+export type AgentSpec = z.infer<typeof AgentSpec>;
+export type AgentSpecInput = z.input<typeof AgentSpec>;
+
+/** The function name the model calls to search a knowledge entry. */
+export function searchToolName(k: Pick<KnowledgeSpec, "name">): string {
+  return k.name.startsWith("search_") ? k.name : `search_${k.name}`;
+}
+
+/** Names of tools that need a person's go-ahead before they run. */
+export function approvalTools(spec: AgentSpec): string[] {
+  return spec.tools.filter((t) => t.approval === "always").map((t) => t.name);
+}
+
+/** A secret an agent reads, and the tools that read it. */
+export interface AgentSecret {
+  name: string;
+  tools: string[];
+}
+
+/**
+ * The secrets a spec names (ADR-099 §2): HTTP tool headers, MCP server headers and auth. For an agent these
+ * are its declared config keys; each is secret, so its value is write-only. Sorted by name.
+ */
+export function agentSecrets(spec: Pick<AgentSpec, "tools">): AgentSecret[] {
+  const byName = new Map<string, string[]>();
+  const add = (name: string, tool: string) => {
+    const tools = byName.get(name) ?? [];
+    if (!tools.includes(tool)) tools.push(tool);
+    byName.set(name, tools);
+  };
+  for (const tool of spec.tools) {
+    if (tool.kind === "http")
+      for (const value of Object.values(tool.headers))
+        if (typeof value !== "string" && "secret" in value) add(value.secret, tool.name);
+    if (tool.kind === "mcp") {
+      for (const value of Object.values(tool.headers))
+        if (typeof value !== "string" && "secret" in value) add(value.secret, tool.name);
+      if (tool.auth) add(tool.auth.secret, tool.name);
+    }
+  }
+  return [...byName.entries()]
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([name, tools]) => ({ name, tools }));
+}

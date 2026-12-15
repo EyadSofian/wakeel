@@ -1,23 +1,22 @@
 import { Banner } from "@wakeel/ui";
-import { ApiError } from "../api/client";
-import { useT } from "../i18n";
+import { ApiError } from "@wakeel/web/api";
+import { useProblemText, useT } from "../i18n";
 
 /**
  * A failed request, as the api said it: what happened and how to fix it (design system §3.3).
  *
- * The api's own problem documents are already localised by the api. Only the last resort — a
- * failure that never reached the api, or one with no problem document — is written here, and it
- * goes through the message catalogue like everything else. It used to be an English string in this
- * file, which meant the one banner a user was most likely to see on a bad connection was the one
- * sentence of the product that never translated.
+ * The api writes its problem documents in English; `useProblemText` puts a known code into the
+ * session's language (i18n/problems.ts). The last resort — a failure that never reached the api, or
+ * one with no problem document — goes through the message catalogue like everything else.
  */
 export function ProblemBanner({ error }: { error: unknown }) {
   const t = useT();
+  const say = useProblemText();
   if (error === null || error === undefined) return null;
   if (error instanceof ApiError) {
     return (
-      <Banner tone="error" title={error.problem.title}>
-        {error.problem.fix}
+      <Banner tone="error" title={say(error.problem).title}>
+        {say(error.problem).fix}
       </Banner>
     );
   }

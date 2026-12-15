@@ -1,7 +1,7 @@
 import type { QueueName } from "@wakeel/config";
 import { AppError } from "@wakeel/contracts";
 import type { Logger } from "@wakeel/telemetry";
-import { type Job, Worker } from "bullmq";
+import { DelayedError, type Job, Worker } from "bullmq";
 
 /**
  * BullMQ wiring (ADR-008: Postgres holds the truth, BullMQ only wakes workers). One BullMQ Worker per
@@ -9,7 +9,8 @@ import { type Job, Worker } from "bullmq";
  * the phases that own each queue; a selected queue without one is reported at start and not consumed,
  * so jobs wait instead of failing.
  */
-export type Processor = (job: Job, log: Logger) => Promise<unknown>;
+/** `token` is the worker's lock on the job, needed to move it back to the delayed set. */
+export type Processor = (job: Job, log: Logger, token?: string) => Promise<unknown>;
 
 export interface WorkerOptions {
   redisUrl: string;
@@ -50,15 +51,17 @@ export function startWorkers(options: WorkerOptions): RunningWorkers {
     consuming.push(queue);
     const worker = new Worker(
       queue,
-      async (job) => {
+      async (job, token) => {
         const log = options.logger.child({ queue, jobId: job.id, jobName: job.name, attempt: job.attemptsMade + 1 });
         const started = Date.now();
         log.debug("job started");
         try {
-          const result = await processor(job, log);
+          const result = await processor(job, log, token);
           log.info({ durationMs: Date.now() - started }, "job completed");
           return result;
         } catch (err) {
+          // A job moved back to the delayed set (no free ingest slot) is waiting, not failing.
+          if (err instanceof DelayedError) throw err;
           const code = err instanceof AppError ? err.code : "internal_error";
           log.error({ err, code, durationMs: Date.now() - started }, "job failed");
           throw err;

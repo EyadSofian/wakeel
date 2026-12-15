@@ -1,14 +1,24 @@
 import {
   AppError,
+  agentSecrets,
   type BotManifest,
   ConfigEnv,
   type ConfigVariableResponse,
   SetConfigValueRequest,
 } from "@wakeel/contracts";
-import { deleteConfigValue, getBot, getDraftDoc, listConfigValues, putConfigValue, type Tx } from "@wakeel/db";
+import {
+  deleteConfigValue,
+  findAgentDraft,
+  getBot,
+  getDraftDoc,
+  listConfigValues,
+  putConfigValue,
+  type Tx,
+} from "@wakeel/db";
 import { audit } from "@wakeel/telemetry";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
+import { BotParams, pathParams } from "../params";
 import { type ActorContext, auditActor, requirePermission, type StudioDeps } from "../studio";
 
 const Params = z.object({
@@ -19,11 +29,26 @@ const Params = z.object({
 
 const userOf = (ctx: ActorContext) => (ctx.type === "user" ? ctx.session.user.id : null);
 
-/** The draft manifest's declaration of `key`; an undeclared key cannot be set (ADR-037 §2). */
-async function declared(tx: Tx, botId: string, key: string) {
+interface Declaration {
+  key: string;
+  secret: boolean;
+  description: string | null;
+}
+
+/**
+ * The keys a bot declares. An agent's are the secrets its draft spec names, each secret (ADR-099
+ * §2); a workflow bot's are its draft manifest's (ADR-037 §2). An undeclared key cannot be set.
+ */
+async function declarations(tx: Tx, botId: string): Promise<Declaration[]> {
   await getBot(tx, botId);
+  const agent = await findAgentDraft(tx, botId);
+  if (agent) return agentSecrets(agent.spec).map((s) => ({ key: s.name, secret: true, description: null }));
   const manifest = (await getDraftDoc(tx, botId, "manifest", "manifest")).doc as BotManifest;
-  return manifest.configVars.find((c) => c.key === key);
+  return manifest.configVars.map((c) => ({ key: c.key, secret: c.secret, description: c.description ?? null }));
+}
+
+async function declared(tx: Tx, botId: string, key: string) {
+  return (await declarations(tx, botId)).find((c) => c.key === key);
 }
 
 /**
@@ -61,14 +86,13 @@ export async function configVarRoutes(app: FastifyInstance, deps: StudioDeps): P
 
   app.get(base, async (request, reply) => {
     const ctx = await requirePermission(deps, request, reply, "bot.read");
-    const { botId } = request.params as { botId: string };
+    const { botId } = pathParams(BotParams, request);
     const data = await deps.db.withWorkspace(ctx.workspaceId, async (tx) => {
-      await getBot(tx, botId);
-      const manifest = (await getDraftDoc(tx, botId, "manifest", "manifest")).doc as BotManifest;
+      const declared = await declarations(tx, botId);
       const stored = await listConfigValues(tx, deps.keyring, ctx.workspaceId, botId);
-      const keys = [...new Set([...manifest.configVars.map((c) => c.key), ...stored.map((s) => s.key)])];
+      const keys = [...new Set([...declared.map((c) => c.key), ...stored.map((s) => s.key)])];
       return keys.map((key): ConfigVariableResponse => {
-        const decl = manifest.configVars.find((c) => c.key === key);
+        const decl = declared.find((c) => c.key === key);
         const secret = decl?.secret ?? stored.find((s) => s.key === key)?.isSecret ?? true;
         const state = (env: ConfigEnv) => {
           const v = stored.find((s) => s.key === key && s.env === env);

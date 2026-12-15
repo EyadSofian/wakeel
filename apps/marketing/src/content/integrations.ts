@@ -66,9 +66,9 @@ export const REVIEWED = "2026-12-01";
 const viaInbox =
   "Through an inbox or provider that calls the Bridge API; Wakeelk does not connect to the channel itself.";
 const viaApi =
-  "Your bot calls the system's API from a Run code card through the egress service; the system can post events to the Bridge API.";
+  "Your agent calls the system's API with an HTTP request tool, through the egress service; the system can post events to the Bridge API.";
 const viaWebhook =
-  "Wakeelk calls a webhook of your workflow from a code card; your workflow can call the Bridge API back.";
+  "Your agent calls a webhook of your workflow with an HTTP request tool; your workflow can call the Bridge API back.";
 
 export const integrations: readonly Integration[] = [
   // Inbox and support
@@ -85,7 +85,7 @@ export const integrations: readonly Integration[] = [
         "Chatwoot sends incoming messages to the adapter through an agent bot webhook.",
         "The adapter forwards them to your bot’s Bridge connection with idempotency keys.",
         "Replies come back to the adapter as signed webhooks and are posted to the conversation: text, choices, cards, links.",
-        "On handoff, the adapter adds a private note with the reason and summary, opens the conversation, assigns the team and adds a label.",
+        "On handoff, the adapter adds a private note with the reason, opens the conversation, assigns the team and adds a label.",
         "Setting the conversation back to pending releases the handoff; resolving it ends the conversation.",
       ],
       prerequisites: [
@@ -341,7 +341,7 @@ export const integrations: readonly Integration[] = [
     detail: {
       howItWorks: [
         "Create an n8n workflow that starts with a Webhook node.",
-        "In Wakeelk, a Run code card (or a code tool on an Autonomous node) posts to that webhook through the egress service.",
+        "In Wakeelk, give the agent an HTTP request tool that posts to that webhook; it goes through the egress service.",
         "The workflow does the work in your other systems: save a note, send an email, create a calendar event.",
         "If the workflow needs to message the user later, it calls the Bridge API with the conversation id.",
       ],
@@ -404,8 +404,8 @@ export const integrations: readonly Integration[] = [
     detail: {
       howItWorks: [
         "Create an Odoo user for the bot with only the access rights it needs, and an API key.",
-        "A Run code card calls Odoo’s external API through the egress service to read or create records, for example a CRM lead.",
-        "Store the Odoo URL and key as bot secrets so they never appear in code, logs or traces.",
+        "An HTTP request tool calls Odoo’s external API through the egress service to read or create records, for example a CRM lead.",
+        "Store the Odoo key as an agent secret so it never appears in instructions, logs or runs.",
         "An Odoo automation can call the Bridge API to send a follow-up message.",
       ],
       prerequisites: [
@@ -428,7 +428,7 @@ export const integrations: readonly Integration[] = [
     detail: {
       howItWorks: [
         "Create a HubSpot private app with only the scopes the bot needs, such as contacts and deals.",
-        "A Run code card calls the HubSpot API through the egress service with the app’s token, stored as a bot secret.",
+        "An HTTP request tool calls the HubSpot API through the egress service with the app’s token, stored as an agent secret.",
         "Typical calls: find a contact by email, create a contact, create a deal with the conversation summary.",
       ],
       prerequisites: ["A HubSpot account with permission to create private apps."],
@@ -505,7 +505,7 @@ export const integrations: readonly Integration[] = [
     detail: {
       howItWorks: [
         "Create a custom app in your Shopify admin with read access to the data the bot needs, such as orders and products.",
-        "A Run code card calls Shopify’s Admin API through the egress service with the app’s access token, stored as a bot secret.",
+        "An HTTP request tool calls Shopify’s Admin API through the egress service with the app’s access token, stored as an agent secret.",
         "The bot asks for an order number and email, looks the order up, and replies with its status.",
         "Anything that changes an order goes to a person through handoff.",
       ],
@@ -570,15 +570,14 @@ export const integrations: readonly Integration[] = [
     category: "Data and productivity",
     status: "api",
     summary: "Append rows and read lookups from a spreadsheet.",
-    method: "Through an automation tool’s Google Sheets step, or the Sheets API from a code card.",
+    method: "Through an automation tool’s Google Sheets step, called from your agent.",
     url: "https://www.google.com/sheets/about/",
     detail: {
       howItWorks: [
-        "The simplest path: a code card posts the row to an n8n, Make or Zapier webhook, and that workflow appends it to the sheet.",
-        "The direct path: a code card calls the Google Sheets API through the egress service with a service account, stored as a bot secret.",
+        "An HTTP request tool posts the row to an n8n, Make or Zapier webhook, and that workflow appends it to the sheet.",
         "For data the bot reads often, such as prices, prefer a Wakeelk table and sync it from the sheet with your automation tool.",
       ],
-      prerequisites: ["A Google account and, for the direct path, a Google Cloud project with the Sheets API enabled."],
+      prerequisites: ["A Google account and an automation tool with a Google Sheets step."],
       limits: ["We set the connection up with you."],
     },
     related: ["n8n", "airtable", "rest-api"],
@@ -667,19 +666,19 @@ export const integrations: readonly Integration[] = [
     aliases: ["gpt", "chatgpt"],
     category: "Model providers",
     status: "ready",
-    summary: "Chat and embedding models from OpenAI, with your own key.",
-    method: "Listed in the platform’s model registry; add your OpenAI key in workspace settings.",
+    summary: "Chat and embedding models from OpenAI, included in your plan.",
+    method: "Listed in the platform’s model registry and run on Wakeelk’s OpenAI account.",
     url: "https://openai.com",
     detail: {
       howItWorks: [
-        "Add your OpenAI API key in the workspace’s model settings. It is stored encrypted and never written to logs or traces.",
-        "Choose an OpenAI chat model per Autonomous node, and the OpenAI embedding model for a knowledge base.",
-        "Token usage is recorded per turn so you can follow your spend.",
+        "Nothing to set up: OpenAI models run on Wakeelk’s own provider account, so no API key is stored in your workspace.",
+        "Choose an OpenAI chat model for each agent; knowledge bases use the OpenAI embedding model.",
+        "Usage is recorded per turn and counted as AI turns against your plan.",
       ],
-      prerequisites: ["An OpenAI API account with billing set up."],
+      prerequisites: ["Nothing beyond your Wakeelk plan."],
       limits: [
         "Only the OpenAI models in the platform’s model registry can be selected.",
-        "OpenAI bills you directly for model usage.",
+        "Model usage counts toward your plan’s AI turns.",
       ],
     },
     related: ["anthropic", "google-gemini"],
@@ -690,19 +689,19 @@ export const integrations: readonly Integration[] = [
     aliases: ["claude"],
     category: "Model providers",
     status: "ready",
-    summary: "Claude chat models from Anthropic, with your own key.",
-    method: "Listed in the platform’s model registry; add your Anthropic key in workspace settings.",
+    summary: "Claude chat models from Anthropic, included in your plan.",
+    method: "Listed in the platform’s model registry and run on Wakeelk’s Anthropic account.",
     url: "https://www.anthropic.com",
     detail: {
       howItWorks: [
-        "Add your Anthropic API key in the workspace’s model settings. It is stored encrypted and never written to logs or traces.",
-        "Choose a Claude model per Autonomous node.",
+        "Nothing to set up: Claude models run on Wakeelk’s own provider account, so no API key is stored in your workspace.",
+        "Choose a Claude model for each agent.",
         "Anthropic has no embedding models, so knowledge bases use an embedding model from another listed provider.",
       ],
-      prerequisites: ["An Anthropic API account with billing set up."],
+      prerequisites: ["Nothing beyond your Wakeelk plan."],
       limits: [
         "Only the Claude models in the platform’s model registry can be selected.",
-        "Anthropic bills you directly for model usage.",
+        "Model usage counts toward your plan’s AI turns.",
       ],
     },
     related: ["openai", "google-gemini"],
@@ -720,10 +719,10 @@ export const integrations: readonly Integration[] = [
       howItWorks: [
         "The platform’s model layer already includes a Google adapter.",
         "Tell us which Gemini models you want; we add them to the model registry with checked prices and limits.",
-        "You then add your Google AI key in the workspace’s model settings and choose Gemini per node.",
+        "You then choose Gemini for any agent; usage is included in your plan.",
       ],
-      prerequisites: ["A Google AI or Vertex AI account with billing set up."],
-      limits: ["Google bills you directly for model usage."],
+      prerequisites: ["Nothing beyond your Wakeelk plan."],
+      limits: ["Gemini is added on request, after its prices and limits are checked."],
     },
     related: ["openai", "anthropic"],
   },
@@ -734,7 +733,7 @@ export const integrations: readonly Integration[] = [
     category: "Model providers",
     status: "on-request",
     summary: "Mistral AI models for your agents, added on request.",
-    method: "We add the Mistral AI models you need to your workspace’s model registry; you use your own key.",
+    method: "We add the Mistral AI models you need to your workspace’s model registry; usage is included in your plan.",
     url: "https://mistral.ai",
   },
   {
@@ -743,7 +742,7 @@ export const integrations: readonly Integration[] = [
     category: "Model providers",
     status: "on-request",
     summary: "DeepSeek models for your agents, added on request.",
-    method: "We add the DeepSeek models you need to your workspace’s model registry; you use your own key.",
+    method: "We add the DeepSeek models you need to your workspace’s model registry; usage is included in your plan.",
     url: "https://www.deepseek.com",
   },
   {
@@ -753,7 +752,7 @@ export const integrations: readonly Integration[] = [
     category: "Model providers",
     status: "on-request",
     summary: "xAI Grok models for your agents, added on request.",
-    method: "We add the xAI Grok models you need to your workspace’s model registry; you use your own key.",
+    method: "We add the xAI Grok models you need to your workspace’s model registry; usage is included in your plan.",
     url: "https://x.ai",
   },
   {
@@ -763,7 +762,7 @@ export const integrations: readonly Integration[] = [
     category: "Model providers",
     status: "on-request",
     summary: "Meta Llama models for your agents, added on request.",
-    method: "We add the Meta Llama models you need to your workspace’s model registry; you use your own key.",
+    method: "We add the Meta Llama models you need to your workspace’s model registry; usage is included in your plan.",
     url: "https://www.llama.com",
   },
   {
@@ -773,7 +772,7 @@ export const integrations: readonly Integration[] = [
     category: "Model providers",
     status: "on-request",
     summary: "Cohere models for your agents, added on request.",
-    method: "We add the Cohere models you need to your workspace’s model registry; you use your own key.",
+    method: "We add the Cohere models you need to your workspace’s model registry; usage is included in your plan.",
     url: "https://cohere.com",
   },
   {
@@ -782,7 +781,7 @@ export const integrations: readonly Integration[] = [
     category: "Model providers",
     status: "on-request",
     summary: "Groq models for your agents, added on request.",
-    method: "We add the Groq models you need to your workspace’s model registry; you use your own key.",
+    method: "We add the Groq models you need to your workspace’s model registry; usage is included in your plan.",
     url: "https://groq.com",
   },
   {
@@ -791,7 +790,7 @@ export const integrations: readonly Integration[] = [
     category: "Model providers",
     status: "on-request",
     summary: "OpenRouter models for your agents, added on request.",
-    method: "We add the OpenRouter models you need to your workspace’s model registry; you use your own key.",
+    method: "We add the OpenRouter models you need to your workspace’s model registry; usage is included in your plan.",
     url: "https://openrouter.ai",
   },
   {
@@ -801,7 +800,7 @@ export const integrations: readonly Integration[] = [
     category: "Model providers",
     status: "on-request",
     summary: "Perplexity models for your agents, added on request.",
-    method: "We add the Perplexity models you need to your workspace’s model registry; you use your own key.",
+    method: "We add the Perplexity models you need to your workspace’s model registry; usage is included in your plan.",
     url: "https://www.perplexity.ai",
   },
   {
@@ -811,7 +810,8 @@ export const integrations: readonly Integration[] = [
     category: "Model providers",
     status: "on-request",
     summary: "Azure OpenAI models for your agents, added on request.",
-    method: "We add the Azure OpenAI models you need to your workspace’s model registry; you use your own key.",
+    method:
+      "We add the Azure OpenAI models you need to your workspace’s model registry; usage is included in your plan.",
     url: "https://azure.microsoft.com/products/ai-services/openai-service",
   },
   {
@@ -821,7 +821,8 @@ export const integrations: readonly Integration[] = [
     category: "Model providers",
     status: "on-request",
     summary: "Together AI models for your agents, added on request.",
-    method: "We add the Together AI models you need to your workspace’s model registry; you use your own key.",
+    method:
+      "We add the Together AI models you need to your workspace’s model registry; usage is included in your plan.",
     url: "https://www.together.ai",
   },
   {
@@ -831,7 +832,8 @@ export const integrations: readonly Integration[] = [
     category: "Model providers",
     status: "on-request",
     summary: "Hugging Face models for your agents, added on request.",
-    method: "We add the Hugging Face models you need to your workspace’s model registry; you use your own key.",
+    method:
+      "We add the Hugging Face models you need to your workspace’s model registry; usage is included in your plan.",
     url: "https://huggingface.co",
   },
   {
@@ -841,7 +843,7 @@ export const integrations: readonly Integration[] = [
     category: "Model providers",
     status: "on-request",
     summary: "Ollama models for your agents, added on request.",
-    method: "We add the Ollama models you need to your workspace’s model registry; you use your own key.",
+    method: "We add the Ollama models you need to your workspace’s model registry; usage is included in your plan.",
     url: "https://ollama.com",
   },
   // Developer and scheduling
@@ -857,8 +859,8 @@ export const integrations: readonly Integration[] = [
     detail: {
       howItWorks: [
         "Expose the data or action the bot needs as an HTTPS endpoint you control, with its own authentication.",
-        "A Run code card, or a code tool listed on an Autonomous node, calls it through the egress service.",
-        "Keep keys in bot secrets; they are never written to code, logs or traces.",
+        "An HTTP request tool on your agent calls it through the egress service.",
+        "Keep keys in agent secrets; they are never written to instructions, logs or runs.",
         "Your system can start or continue conversations by calling the Bridge API.",
       ],
       prerequisites: ["An HTTPS endpoint reachable from the internet."],

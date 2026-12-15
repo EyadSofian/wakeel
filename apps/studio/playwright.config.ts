@@ -21,20 +21,30 @@ export default defineConfig({
     deviceScaleFactor: 2,
   },
   projects: [
-    { name: "shots", testMatch: /(shots|content)\.spec\.ts/, use: { contextOptions: { reducedMotion: "reduce" } } },
-    { name: "motion", testMatch: /motion(-canvas|-emulator|-models|-evals|-dashboard)?\.spec\.ts/ },
+    {
+      name: "shots",
+      testMatch: /(shots|content|agents-shots)\.spec\.ts/,
+      use: { contextOptions: { reducedMotion: "reduce" } },
+    },
+    {
+      name: "motion",
+      testMatch: /motion(-models|-dashboard|-build|-auth|-navigation|-notch|-rail|-layout)?\.spec\.ts/,
+    },
     // Flows on the mock API that need no dev stack: trace playback of a recorded turn (task 6.9).
     {
       name: "flows",
-      testMatch: /(playback|knowledge|tables|table-canvas|conversations|evals|eval-publish)\.spec\.ts/,
+      testMatch: /(knowledge|tables)\.spec\.ts/,
       use: { deviceScaleFactor: 1 },
     },
     // Canvas performance budget (design system §5.1), `pnpm studio:perf`. Device scale 1: a
     // mid-range laptop, not a retina review shot.
     { name: "perf", testMatch: /perf\.spec\.ts/, use: { deviceScaleFactor: 1 } },
+    // Streamed reply smoothness (ADR-091), `pnpm studio:stream`: what the test chat shows per frame.
+    { name: "stream", testMatch: /stream-timing\.spec\.ts/, use: { deviceScaleFactor: 1 } },
   ],
   webServer: {
-    command: "pnpm exec vite build && pnpm exec vite preview",
+    // The review build keeps the component gallery, which production leaves out (router.tsx).
+    command: "VITE_STUDIO_REVIEW=true pnpm exec vite build && pnpm exec vite preview",
     url: "http://127.0.0.1:4173/__gallery",
     reuseExistingServer: !process.env["CI"],
     timeout: 120_000,

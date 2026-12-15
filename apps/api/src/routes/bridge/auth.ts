@@ -5,6 +5,7 @@ import {
   type Database,
   getApiKeyForVerification,
   getBridgeConnection,
+  isBotArchived,
   touchApiKey,
 } from "@wakeel/db";
 import type { FastifyRequest } from "fastify";
@@ -37,12 +38,15 @@ export async function requireBridgeKey(db: Database, request: FastifyRequest, no
     if (k.revokedAt !== null || (k.expiresAt !== null && k.expiresAt <= now)) return undefined;
     const connection = await getBridgeConnection(tx, k.connectionId);
     if (!connection) return undefined;
+    // ADR-090: an archived agent answers nothing; the caller gets a coded refusal, not a silent drop.
+    if (await isBotArchived(tx, connection.botId)) return { archived: true as const };
     if (k.lastUsedAt === null || now.getTime() - k.lastUsedAt.getTime() >= TOUCH_INTERVAL_MS) {
       await touchApiKey(tx, k.id, now);
     }
     return { workspaceId: found.workspaceId, keyId: k.id, connection };
   });
   if (!ctx) throw new AppError("unauthenticated");
+  if ("archived" in ctx) throw new AppError("agent_archived");
   if (ctx.connection.status === "disabled") throw new AppError("connection_disabled");
   return ctx;
 }
