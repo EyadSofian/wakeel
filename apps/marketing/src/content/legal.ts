@@ -147,9 +147,9 @@ export const legalDocs: readonly LegalDoc[] = [
         heading: "Fees and billing",
         body: [
           "Prices are shown in US dollars on the pricing page. Monthly plans are charged each month; annual plans are charged once a year in advance. The plan, limits, included usage and billing method for your subscription are confirmed in your order before any payment.",
-          "Our order process is conducted by our online reseller Paddle.com. Paddle.com is the Merchant of Record for all our orders.",
-          "Payments are taken by Paddle, which acts as the merchant of record and is the seller of record for the transaction. Paddle collects the payment, charges any tax that applies and issues your receipt, under Paddle’s own buyer terms (paddle.com/legal/checkout-buyer-terms), which you accept at checkout. Your subscription to the platform remains an agreement with us.",
-          "We never receive or store your card details. Changing a payment method, and the invoices and billing history for your subscription, are handled through Paddle.",
+          "Our order process is conducted by our online reseller Polar Software, Inc. (Polar). Polar is the Merchant of Record for all our orders.",
+          "Payments are taken by Polar, which acts as the merchant of record and authorised reseller for the transaction. Polar collects the payment, charges any tax that applies and issues your receipt, under Polar’s own buyer terms (polar.sh/legal/checkout-buyer-terms), which you accept at checkout. Your subscription to the platform remains an agreement with us.",
+          "We never receive or store your card details. Changing a payment method, and the invoices and billing history for your subscription, are handled through Polar’s customer portal, opened from Settings, Billing in the Studio.",
         ],
       },
       {
@@ -186,7 +186,7 @@ export const legalDocs: readonly LegalDoc[] = [
         heading: "Governing law",
         body: [
           `These terms are governed by the law of ${legalIdentity.governingLaw}, where the operator is based, and the courts there have jurisdiction over any dispute about them. Nothing in this section takes away a right you have under the law of the country you live in that cannot be taken away by agreement.`,
-          "Paddle’s buyer terms govern the payment transaction itself and may name a different law for that part.",
+          "Polar’s buyer terms govern the payment transaction itself and may name a different law for that part.",
         ],
       },
       {
@@ -216,7 +216,7 @@ export const legalDocs: readonly LegalDoc[] = [
           "Customer content: bots, knowledge-base sources, tables, conversations and the traces of each turn, which can include personal data of our customers’ end users.",
           "Technical data: service logs and usage measurements, kept to run, secure and measure the service. Secrets such as API keys are kept out of logs and traces.",
           "Contact data: what you send us by email, such as a demo request.",
-          "Billing data: we hold the plan you are on, your billing period and the identifiers Paddle gives us for your customer and subscription records. Card details are handled by Paddle and never reach us.",
+          "Billing data: we hold the plan you are on, your billing period and the identifiers Polar gives us for your subscription records. Card details are handled by Polar and never reach us.",
         ],
       },
       {
@@ -238,7 +238,7 @@ export const legalDocs: readonly LegalDoc[] = [
         list: [
           "Railway — hosting for the platform and its database.",
           "Resend — delivery of account email, such as verification and password-reset messages, sent from accounts@notify.wakeelk.org.",
-          "Paddle — payment, tax and invoicing as merchant of record. Paddle receives the details it needs to take payment and issue invoices, and handles them under its own privacy notice.",
+          "Polar — payment, tax and invoicing as merchant of record. Polar receives the details it needs to take payment and issue invoices, and handles them under its own privacy policy.",
         ],
       },
       {
@@ -295,7 +295,7 @@ export const legalDocs: readonly LegalDoc[] = [
         heading: "Billing periods",
         body: [
           "Monthly plans renew each month and annual plans renew each year, unless cancelled. The amount, renewal date and any limits are confirmed in your order before payment.",
-          "Payments are taken by Paddle as merchant of record, so your receipt and your card statement show Paddle.",
+          "Payments are taken by Polar as merchant of record, so your receipt shows Polar as the seller.",
         ],
       },
       {
@@ -312,9 +312,9 @@ export const legalDocs: readonly LegalDoc[] = [
         body: stated(
           `To ask for a refund, write to ${SUPPORT_EMAIL} from the email address on your account, with your workspace name, the charge you mean and the reason.`,
           refundWindowSentence,
-          "You can also ask Paddle directly, as merchant of record, at paddle.net, using the email address on the order.",
+          "You can also ask Polar directly, as merchant of record, at support@polar.sh, using the email address on the order.",
           "We answer every request. We will tell you whether it is refunded and why, and we do not refuse a request on a ground that is not written here.",
-          "An approved refund is paid by Paddle, as the merchant of record, back to the card or account the payment came from. It normally reaches you within a few working days of approval, though the time depends on your bank.",
+          "An approved refund is paid by Polar, as the merchant of record, back to the card or account the payment came from. It normally reaches you within a few working days of approval, though the time depends on your bank.",
           consumerRightsSentence,
         ),
       },

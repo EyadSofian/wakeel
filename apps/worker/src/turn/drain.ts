@@ -35,6 +35,7 @@ import {
   type NewOutboxEvent,
   nextUnprocessedEvent,
   type ObjectStore,
+  openEndUserCredential,
   recordTurnProgress,
   releaseConversationLease,
   renewConversationLease,
@@ -299,7 +300,29 @@ class ConversationRun {
               conversation.versionId && conversation.mode !== "eval" ? "production" : "draft",
             )
           : { values: {}, secrets: [] };
-        return { agent: true as const, event, conversation, spec, turn, config };
+        // ADR-107: what the host app stored about the user, and the credential its tools forward.
+        const endUser = await getEndUser(tx, conversation.endUserId);
+        const credential = this.deps.keyring
+          ? await openEndUserCredential(tx, this.deps.keyring, {
+              workspaceId: this.workspaceId,
+              endUserId: conversation.endUserId,
+              now: new Date((this.deps.clock ?? { now: () => Date.now() }).now()),
+            }).catch((err: unknown) => {
+              // A credential that will not open is treated as absent: the tool says the person must
+              // sign in again, and the failure is visible here with its code.
+              this.#log.error({ err, code: "end_user_credential_unreadable" }, "end-user credential did not open");
+              return undefined;
+            })
+          : undefined;
+        return {
+          agent: true as const,
+          event,
+          conversation,
+          spec,
+          turn,
+          config,
+          endUser: { attributes: endUser.attributes, ...(credential ? { credential } : {}) },
+        };
       }
       // A resumed turn finishes on the version it started with; a new one first follows a publish.
       const migrated = turn ? undefined : await followPublishedVersion(tx, this.conversationId, this.epoch);
@@ -570,9 +593,11 @@ class ConversationRun {
     spec: AgentSpec | undefined;
     turn: Awaited<ReturnType<typeof runningTurnFor>>;
     config: { values: Record<string, string>; secrets: string[] };
+    endUser: { attributes: Record<string, Json>; credential?: string };
   }): Promise<boolean> {
-    const { event, conversation, spec, config } = loaded;
-    this.#secrets = config.secrets;
+    const { event, conversation, spec, config, endUser } = loaded;
+    // The credential is scrubbed like a secret value (ADR-107 §2).
+    this.#secrets = endUser.credential ? [...config.secrets, endUser.credential] : config.secrets;
     const clock = this.deps.clock ?? { now: () => Date.now() };
     let turn = loaded.turn;
     if (!turn) {
@@ -640,12 +665,15 @@ class ConversationRun {
         ctx,
         spec,
         events,
+        endUser: endUser.attributes,
         ports: {
           llm: agents.llm,
           knowledge: agents.knowledge(ctx),
           code: agents.code(ctx),
           egress: agents.egress,
           secret: async (name) => config.values[name],
+          ...(endUser.credential ? { credential: endUser.credential } : {}),
+          redact: this.#secrets,
         },
         publish: this.deps.publish,
         appendOutbox: (tx, outbox) => this.#appendOutbox(tx, conversation, outbox),

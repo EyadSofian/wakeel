@@ -247,6 +247,71 @@ test.describe("pricing from the catalogue", () => {
     await page.goto("/pricing/");
     await expect(plan(page, "starter")).toContainText("$200");
     await expect(plan(page, "agency")).toContainText("$600");
+    // Without the catalogue the page does not know what the api sells: today's calls to action only.
+    await expect(page.getByRole("button", { name: /^Buy / })).toHaveCount(0);
+    await expect(plan(page, "starter").getByRole("link", { name: "Book a demo" })).toBeVisible();
+  });
+
+  /*
+   * Pay first, sign up after (ADR-077 §6): a plan the live catalogue sells is bought from its column.
+   * The intent route and Polar's page are stood in for here.
+   */
+  const liveCatalogue = async (page: Page) =>
+    page.route("**/v1/plans", async (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ plans: [starter(20_000, 228_000), ...(await seededRest())] }),
+      }),
+    );
+
+  test("a live plan is bought from its column: the intent is posted and the browser goes to Polar", async ({
+    page,
+  }) => {
+    await liveCatalogue(page);
+    let posted: unknown = null;
+    await page.route("**/v1/billing/checkout-intents", (route) => {
+      posted = route.request().postDataJSON();
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ url: "https://checkout.example.test/session/1" }),
+      });
+    });
+    await page.route("https://checkout.example.test/**", (route) =>
+      route.fulfill({ status: 200, contentType: "text/html", body: "<p>checkout</p>" }),
+    );
+    await page.setViewportSize({ width: 1440, height: 1100 });
+    await page.goto("/pricing/");
+    await expect(plan(page, "business").getByRole("link", { name: "Book a demo" })).toBeVisible();
+    await page.getByRole("button", { name: /Annual/ }).click();
+    await page.getByRole("button", { name: "Buy Business" }).click();
+    await page.waitForURL("https://checkout.example.test/session/1");
+    expect(posted).toEqual({ planKey: "business", interval: "annual" });
+  });
+
+  test("a problem from the api shows its title and fix beside the button", async ({ page }) => {
+    await liveCatalogue(page);
+    await page.route("**/v1/billing/checkout-intents", (route) =>
+      route.fulfill({
+        status: 503,
+        contentType: "application/problem+json",
+        body: JSON.stringify({
+          type: "about:blank",
+          status: 503,
+          code: "billing_not_configured",
+          title: "Payments are not available yet",
+          fix: "Contact contact@wakeelk.org to subscribe, and we will set up your plan.",
+          requestId: "req_1",
+        }),
+      }),
+    );
+    // The browser reports the 503 itself; that is the case under test, not a page error.
+    await page.goto("/ar/pricing/");
+    await page.getByRole("button", { name: "اشترِ باقة البداية" }).click();
+    await expect(plan(page, "starter").getByRole("alert")).toContainText("الدفع غير متاح بعد");
+    await expect(page.getByRole("button", { name: "اشترِ باقة البداية" })).toBeEnabled();
+    await expect(page.locator(".mk-pricing__pay")).toContainText("Polar");
   });
 
   test("live prices arriving after load do not move the sheet", async ({ page }) => {

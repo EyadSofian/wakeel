@@ -2,6 +2,7 @@ import { AIMessage, type BaseMessage, HumanMessage, ToolMessage } from "@langcha
 import type { AgentLimits, AgentRunEvent, KnowledgeSpec, RunTokens } from "@wakeel/contracts";
 import { createMiddleware } from "langchain";
 import type { CardLedger } from "./cards";
+import { latestContext, userContextBlock, withContext } from "./context";
 import type { AgentPorts, KnowledgeHit } from "./ports";
 import { asText, errorDetail, HISTORY_MESSAGES, OLD_RESULT_CHARS, preview } from "./text";
 import { failure, isFailure, passagesForModel } from "./tools";
@@ -40,6 +41,7 @@ export function trimHistory(
     let start = messages.length - limit;
     while (start < messages.length && !isHuman(messages[start] as BaseMessage)) start += 1;
     window = start < messages.length ? messages.slice(start) : messages.slice(-1);
+    window = keepContext(messages, window);
   }
   const lastHuman = lastHumanIndex(window);
   return window.map((m, i) => {
@@ -53,6 +55,26 @@ export function trimHistory(
       content: `${text.slice(0, oldChars)}\n…[earlier result shortened: call the tool again if you need more of it]`,
     });
   });
+}
+
+/**
+ * ADR-107 §1: the user context is sent only when it changes, so the message that carried it can fall
+ * out of the window. Then the newest block goes back in front of the window's first person message,
+ * for this call only (nothing stored changes).
+ */
+function keepContext(all: BaseMessage[], window: BaseMessage[]): BaseMessage[] {
+  const inWindow = latestContext(window);
+  const everywhere = latestContext(all);
+  const missing = {
+    ...(everywhere.user && !inWindow.user ? { user: everywhere.user } : {}),
+    ...(everywhere.message && !inWindow.message ? { message: everywhere.message } : {}),
+  };
+  const block = userContextBlock(missing);
+  const first = window.findIndex(isHuman);
+  if (!block || first < 0) return window;
+  const copy = [...window];
+  copy[first] = new HumanMessage(withContext((window[first] as BaseMessage).text, block));
+  return copy;
 }
 
 export function historyMiddleware() {

@@ -9,6 +9,7 @@ describe("query keys", () => {
     expect(startsWith(keys.users.list("a", undefined), keys.users.all)).toBe(true);
     expect(startsWith(keys.users.detail("usr_1"), keys.users.all)).toBe(true);
     expect(startsWith(keys.workspaces.detail("ws_1"), keys.workspaces.all)).toBe(true);
+    expect(startsWith(keys.workspaces.orders("ws_1"), keys.workspaces.all)).toBe(true);
     expect(startsWith(keys.plans.history("business"), keys.plans.all)).toBe(true);
     expect(startsWith(keys.overview.activity(), keys.overview.all)).toBe(true);
   });

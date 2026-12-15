@@ -1,5 +1,6 @@
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
-import type { Json, ModelSpec, PageMeta, SecretRef, TableRuntimeCall } from "@wakeel/contracts";
+import type { Json, ModelSpec, PageMeta, SecretRef, TableRuntimeCall, ToolHeaderValue } from "@wakeel/contracts";
+import type { McpCallResult, McpListedTool } from "./mcp";
 
 /**
  * What the agent runtime needs from the platform (ADR-079 §1). The runtime is pure orchestration:
@@ -33,18 +34,30 @@ export interface TableShape {
 export interface HttpRequest {
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   url: string;
-  /** Values or secret references; the port resolves secrets, the runtime never sees them. */
-  headers: Record<string, string | SecretRef>;
+  /**
+   * Values, secret references or the end user's credential (ADR-107 §2); the port resolves the
+   * references, the runtime never sees what they hold.
+   */
+  headers: Record<string, ToolHeaderValue>;
   body?: Json;
   timeoutMs: number;
   idempotencyKey: string;
   signal: AbortSignal;
 }
 
-export interface McpToolInfo {
-  name: string;
-  description: string;
-  inputSchema: Record<string, unknown>;
+/** A tool as a server lists it (before pinning). */
+export type McpToolInfo = McpListedTool;
+
+/**
+ * A remote MCP server (ADR-109). Header values are resolved by the port with the same function as
+ * HTTP tool headers, so a new kind of value (ADR-107's per-user credential) works for both.
+ */
+export interface McpServer {
+  url: string;
+  headers: Record<string, ToolHeaderValue>;
+  /** Sent as `Authorization: Bearer <secret>`. */
+  auth?: SecretRef;
+  timeoutMs: number;
 }
 
 export interface AgentPorts {
@@ -62,14 +75,25 @@ export interface AgentPorts {
   };
   http: { send(request: HttpRequest): Promise<{ status: number; body: Json }> };
   mcp: {
-    list(input: { url: string; auth?: SecretRef; signal: AbortSignal }): Promise<McpToolInfo[]>;
-    call(input: { url: string; auth?: SecretRef; tool: string; args: Json; signal: AbortSignal }): Promise<Json>;
+    /** Only for allowed tools a spec has not pinned; a pinned spec never lists. */
+    list(input: { server: McpServer; signal: AbortSignal }): Promise<McpToolInfo[]>;
+    /** MCP's `CallToolResult`, with secret values already masked. */
+    call(input: {
+      server: McpServer;
+      tool: string;
+      args: Json;
+      idempotencyKey: string;
+      signal: AbortSignal;
+    }): Promise<McpCallResult>;
   };
   code: {
     run(input: { source: string; input: Json; idempotencyKey: string; signal: AbortSignal }): Promise<Json>;
   };
-  /** Silences the agent and tells the Bridge a person should take over. */
-  handoff(input: { reason: string; signal: AbortSignal }): Promise<void>;
+  /**
+   * Silences the agent and tells the Bridge a person should take over. `summary` is the model's
+   * account of the conversation for that person (ADR-107 §3).
+   */
+  handoff(input: { reason: string; summary: string; signal: AbortSignal }): Promise<void>;
   /** The clock; tests pass a fake one. */
   now(): Date;
 }

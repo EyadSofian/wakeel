@@ -101,3 +101,12 @@
     transition: none;
   }
 }
+
+/* Busy: its action is under way (a checkout opening). It stays in place and reads as waiting. */
+.mk-btn:disabled {
+  cursor: progress;
+}
+
+.mk-btn:disabled .mk-btn__bg {
+  opacity: 0.72;
+}

@@ -42,7 +42,9 @@ import {
   listTranscript,
   listTurnSpans,
   outboxOfTurn,
+  putEndUserCredential,
   type StoredInbound,
+  type Tx,
   upsertEndUser,
   workspaceBlock,
 } from "@wakeel/db";
@@ -192,19 +194,82 @@ export function sendMessageInput(body: SendMessageRequest): InboundInput {
 }
 
 /** `updateUser` for a connection: merge the data into the end user, creating it on first use. */
-export async function updateUser(deps: Pick<BridgeDeps, "db">, ctx: BridgeContext, externalId: string, data: UserData) {
+export async function updateUser(
+  deps: Pick<BridgeDeps, "db" | "keyring" | "now">,
+  ctx: BridgeContext,
+  externalId: string,
+  data: UserData,
+) {
   if (data.attributes && bytes(data.attributes) > LIMITS.userAttributesBytes)
     throw new AppError("payload_too_large", { limit: "16 KB of attributes" });
-  const user = await deps.db.withWorkspace(ctx.workspaceId, (tx) =>
-    upsertEndUser(tx, {
+  const credential = credentialChange(data.credential, deps.now());
+  const user = await deps.db.withWorkspace(ctx.workspaceId, async (tx) => {
+    const user = await upsertEndUser(tx, {
       connectionId: ctx.connection.id,
       botId: ctx.connection.botId,
       externalId,
       patch: userPatch(data),
       ...(data.groups ? { groups: data.groups } : {}),
-    }),
-  );
+    });
+    await storeCredential(tx, deps.keyring, ctx, user.id, credential);
+    return user;
+  });
   return userView(user);
+}
+
+/** ADR-107 §2: how long a credential lasts without `expiresAt`, and the longest it may. */
+const CREDENTIAL_DEFAULT_MS = 12 * 3_600_000;
+const CREDENTIAL_MAX_MS = 24 * 3_600_000;
+
+type CredentialChange = undefined | { value: null } | { value: string; expiresAt: Date };
+
+/** Checks a sent credential's expiry before anything is stored; a bad one fails the whole request. */
+export function credentialChange(credential: UserData["credential"], now: Date): CredentialChange {
+  if (credential === undefined) return undefined;
+  if (credential === null) return { value: null };
+  const expiresAt = credential.expiresAt
+    ? new Date(credential.expiresAt)
+    : new Date(now.getTime() + CREDENTIAL_DEFAULT_MS);
+  const ahead = expiresAt.getTime() - now.getTime();
+  if (ahead <= 0 || ahead > CREDENTIAL_MAX_MS)
+    throw new AppError(
+      "validation_failed",
+      {},
+      {
+        errors: [
+          {
+            path: "user.credential.expiresAt",
+            code: "out_of_range",
+            message: "Use a time in the future and at most 24 hours from now",
+          },
+        ],
+      },
+    );
+  return { value: credential.value, expiresAt };
+}
+
+async function storeCredential(
+  tx: Tx,
+  keyring: Keyring,
+  ctx: BridgeContext,
+  endUserId: string,
+  change: CredentialChange,
+): Promise<void> {
+  if (!change) return;
+  const target = { workspaceId: ctx.workspaceId, endUserId, connectionId: ctx.connection.id };
+  await putEndUserCredential(tx, keyring, { ...target, ...change });
+}
+
+/**
+ * The idempotency fingerprint leaves the credential out (ADR-107 §2): a host that retries with a
+ * freshly minted token is sending the same request.
+ */
+function withoutCredential(body: unknown): unknown {
+  if (body === null || typeof body !== "object") return body;
+  const user = (body as { user?: unknown }).user;
+  if (user === null || typeof user !== "object" || !("credential" in user)) return body;
+  const { credential: _credential, ...rest } = user as Record<string, unknown>;
+  return { ...(body as Record<string, unknown>), user: rest };
 }
 
 export interface InboundInput {
@@ -250,9 +315,10 @@ export async function inbound(
       : externalMessageId !== undefined
         ? externalMessageKey(externalId, externalMessageId)
         : undefined;
-  const fingerprint = requestFingerprint(input.operation, input.body);
+  const fingerprint = requestFingerprint(input.operation, withoutCredential(input.body));
   if (input.user?.attributes && bytes(input.user.attributes) > LIMITS.userAttributesBytes)
     throw new AppError("payload_too_large", { limit: "16 KB of attributes" });
+  const credential = credentialChange(input.user?.credential, deps.now());
 
   const record = async (): Promise<StoredInbound> =>
     deps.db.withWorkspace(ctx.workspaceId, async (tx) => {
@@ -296,6 +362,7 @@ export async function inbound(
               ...(input.user?.groups ? { groups: input.user.groups } : {}),
             })
           : known;
+      await storeCredential(tx, deps.keyring, ctx, user.id, credential);
       if (conv && conv.endUserId !== user.id)
         throw new AppError(
           "validation_failed",

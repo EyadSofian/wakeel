@@ -1,6 +1,7 @@
 import { agencyEn } from "./agency";
 import { agentSettingsEn } from "./agent-settings";
 import { agentsHomeEn } from "./agents-home";
+import { billingEn } from "./billing";
 import { buildEn } from "./build";
 import { connectionsEn } from "./connections";
 import { conversationsEn } from "./conversations";
@@ -228,6 +229,7 @@ export const en = {
   "common.dismiss": "Dismiss",
   "account.menu": "Account",
   "account.security": "Account security",
+  "account.billing": "Subscription and invoices",
   "account.backOffice": "Back Office",
   "account.language": "Language",
   "account.toLight": "Switch to the light theme",
@@ -240,6 +242,7 @@ export const en = {
   ...conversationsEn,
   ...agentSettingsEn,
   ...workspaceExtrasEn,
+  ...billingEn,
   ...workspaceEn,
   ...agencyEn,
   ...connectionsEn,

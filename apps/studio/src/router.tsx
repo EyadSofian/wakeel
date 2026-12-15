@@ -16,6 +16,7 @@ import {
   versionsRoute,
 } from "./routes/route-tree/agent";
 import {
+  billingWelcomeRoute,
   forgotPasswordRoute,
   inviteRoute,
   newWorkspaceRoute,
@@ -30,6 +31,7 @@ import {
   agencyRoute,
   apiKeysRoute,
   auditRoute,
+  billingRoute,
   generalRoute,
   homeRoute,
   membersRoute,
@@ -95,6 +97,7 @@ export const router = createRouter({
     newWorkspaceRoute,
     securityRoute,
     inviteRoute,
+    billingWelcomeRoute,
     workspaceRoute.addChildren([
       homeRoute,
       newAgentRoute,
@@ -120,6 +123,7 @@ export const router = createRouter({
       apiKeysRoute,
       modelsRoute,
       auditRoute,
+      billingRoute,
       usageRoute,
     ]),
     ...(REVIEW ? reviewRoutes() : []),

@@ -8,6 +8,8 @@ import {
   AdminPlanList,
   AdminUserDetail,
   AdminWorkspaceState,
+  BillingOrderList,
+  BillingRedirect,
   type CreatePlanRequest,
   type CreateSubscriptionRequest,
   type PlanDraftBody,
@@ -19,7 +21,8 @@ import {
   SubscriptionList,
   type SubscriptionListQuery,
 } from "@wakeel/contracts/browser";
-import { api, ifMatch } from "@wakeel/web/api";
+import { ApiError, api, ifMatch } from "@wakeel/web/api";
+import { shouldRetry } from "@wakeel/web/query";
 import type { z } from "zod";
 import { useStepUpGate } from "../shell/StepUp";
 import { keys } from "./keys";
@@ -78,6 +81,42 @@ export const useWorkspace = (workspaceId: string) =>
     queryKey: keys.workspaces.detail(workspaceId),
     queryFn: read(AdminWorkspaceState, `/v1/admin/workspaces/${workspaceId}`),
   });
+
+/**
+ * A workspace's payments through Polar (ADR-106 amendment 10). `billing_not_configured` (503) is
+ * an answer, not a failure: payments are off on this platform, so it is not retried.
+ */
+export const useBillingOrders = (workspaceId: string, enabled = true) =>
+  useQuery({
+    enabled,
+    queryKey: keys.workspaces.orders(workspaceId),
+    queryFn: async () =>
+      BillingOrderList.parse(await api("GET", `/v1/admin/workspaces/${workspaceId}/billing/orders`)).orders,
+    retry: (count, error) => !isBillingOff(error) && shouldRetry(count, error),
+  });
+
+/**
+ * Opens Polar's invoice for one subscriber's order in a new tab. It is the only invoice: Polar is the
+ * seller, and its terms (§10.1) bar Wakeelk from issuing one (ADR-106 amendment 11). The address is
+ * short-lived, so it is fetched on the click and never kept; `noopener` keeps Polar's page out.
+ */
+export const useOrderInvoice = (workspaceId: string) =>
+  useMutation({
+    mutationFn: async (orderId: string) =>
+      BillingRedirect.parse(
+        await api(
+          "POST",
+          `/v1/admin/workspaces/${encodeURIComponent(workspaceId)}/billing/orders/${encodeURIComponent(orderId)}/invoice`,
+        ),
+      ),
+    onSuccess: ({ url }) => {
+      window.open(url, "_blank", "noopener");
+    },
+  });
+
+/** Whether an error says payments are not set up on this platform. */
+export const isBillingOff = (error: unknown): boolean =>
+  error instanceof ApiError && error.problem.code === "billing_not_configured";
 
 export const useAdmins = (includeRevoked: boolean) =>
   useQuery({

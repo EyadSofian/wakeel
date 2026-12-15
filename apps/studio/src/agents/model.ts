@@ -190,6 +190,22 @@ export function newTool(spec: AgentSpecInput, kind: Exclude<ToolKind, "table" | 
   }
 }
 
+/** A new MCP server, with no tools until the builder loads the server's list and ticks some (ADR-109 §4). */
+export function newMcpTool(spec: AgentSpecInput): ToolSpec {
+  return {
+    kind: "mcp",
+    name: freeName(spec, "mcp_server"),
+    description: "Describe what this server is for and when the agent should use its tools.",
+    approval: "never",
+    url: "https://",
+    headers: {},
+    allow: [],
+    pinned: [],
+    resultChars: 6_000,
+    timeoutMs: 10_000,
+  };
+}
+
 export function newTableTool(spec: AgentSpecInput, table: { id: string; name: string }): ToolSpec {
   return {
     kind: "table",

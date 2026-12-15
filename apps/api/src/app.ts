@@ -9,6 +9,7 @@ import { type AgentRoutesDeps, agentRoutes } from "./routes/agents";
 import { apiKeyRoutes } from "./routes/api-keys";
 import { auditRoutes } from "./routes/audit";
 import { authRoutes } from "./routes/auth";
+import { type BillingDeps, billingRoutes } from "./routes/billing";
 import { botRoutes } from "./routes/bots";
 import { type BridgeDeps, bridgeRoutes } from "./routes/bridge/index";
 import { configVarRoutes } from "./routes/config-vars";
@@ -65,11 +66,13 @@ export interface AppOptions {
   knowledge?: KnowledgeDeps;
   /** Which providers the platform has keys for (ADR-088); names only, never a key. */
   models?: ModelRouteDeps["platform"];
-  /** Studio v2 agents (ADR-079): the model layer the Architect drafts with. */
-  agents?: { llm: AgentRoutesDeps["llm"] };
+  /** Studio v2 agents (ADR-079): the model layer the Architect drafts with, and MCP through egress (ADR-109). */
+  agents?: { llm: AgentRoutesDeps["llm"]; mcpEgress?: AgentRoutesDeps["mcpEgress"] };
   evals?: EvalRoutesDeps;
   /** The Studio API (sign-in, workspaces, members); mounted for roles studio and all. */
   studio?: Omit<StudioDeps, "now"> & { now?: () => Date };
+  /** Paying through Polar (ADR-106). Absent: payments are off and checkout says so. */
+  billing?: BillingDeps;
   /** The Bridge API (task 4.5); mounted for roles bridge and all. */
   bridge?: Omit<BridgeDeps, "now"> & { now?: () => Date };
   /** Fastify `trustProxy`: which proxies may set X-Forwarded-For. Off by default. */
@@ -175,6 +178,7 @@ export function buildApp(options: AppOptions) {
     void app.register(adminUserRoutes, deps);
     void app.register(planRoutes, deps);
     void app.register(subscriptionRoutes, deps);
+    void app.register(billingRoutes, { studio: deps, ...(options.billing ? { billing: options.billing } : {}) });
     void app.register(workspaceRoutes, deps);
     void app.register(memberRoutes, deps);
     void app.register(agencyRoutes, deps);
@@ -215,6 +219,7 @@ export function buildApp(options: AppOptions) {
         studio: { ...options.studio, now: options.studio.now ?? (() => new Date()) },
         bridge: { ...options.bridge, now: options.bridge.now ?? (() => new Date()) },
         llm: options.agents.llm,
+        ...(options.agents.mcpEgress ? { mcpEgress: options.agents.mcpEgress } : {}),
       });
     void app.register(emulatorRoutes, {
       studio: { ...options.studio, now: options.studio.now ?? (() => new Date()) },

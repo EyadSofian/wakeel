@@ -141,7 +141,7 @@ describe("compiled tools", () => {
     ];
     h.ports.mcp.call = async (input) => {
       mcpCalls.push(input);
-      return { hits: 2 };
+      return { content: [{ type: "text", text: '{ "hits": 2 }' }] };
     };
     h.ports.code.run = async (input) => {
       codeRuns.push(input);
@@ -170,8 +170,14 @@ describe("compiled tools", () => {
     expect(await call(tools, "docs_search", { q: "leave policy" })).toBe('{"hits":2}');
     expect(mcpCalls[0]).toMatchObject({ tool: "search", args: { q: "leave policy" } });
 
-    expect(await call(tools, "talk_to_human", { reason: "Wants a refund" })).toContain("A person will continue");
-    expect(h.handoffs).toEqual(["Wants a refund"]);
+    expect(
+      await call(tools, "talk_to_human", {
+        reason: "Wants a refund",
+        summary: "مي اشترت كورس Revit وعايزة تسترد الفلوس.",
+      }),
+    ).toContain("A person will continue");
+    // ADR-107 §3: the model writes the summary the person taking over reads.
+    expect(h.handoffs).toEqual([{ reason: "Wants a refund", summary: "مي اشترت كورس Revit وعايزة تسترد الفلوس." }]);
   });
 
   test("turns port errors into values the model can act on", async () => {

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { KnowledgeBaseId, TableId } from "./common";
 import { checkJsonSchema } from "./json-schema";
+import { LIMITS } from "./runtime";
 
 /**
  * The agent document (ADR-079 §2): everything a Studio v2 agent is, in one JSON object. The Studio
@@ -46,6 +47,30 @@ const HTTPS_ADDRESS = /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+(:\d{1,5})?(\/\S*)?$/
 export const SecretRef = z.object({ secret: z.string().regex(/^[A-Z][A-Z0-9_]{1,63}$/) });
 export type SecretRef = z.infer<typeof SecretRef>;
 
+/**
+ * ADR-107 §2: the header carries the signed-in end user's credential, which the host app sends with
+ * `user.credential` on the Bridge. The model never sees it; `prefix` goes before it (`Bearer `).
+ */
+export const EndUserCredentialRef = z.object({
+  endUser: z.literal("credential"),
+  prefix: z
+    .string()
+    .max(20)
+    .regex(/^[\x21-\x7e][\x20-\x7e]*$/, "Use printable characters, for example Bearer and a space")
+    .optional(),
+});
+export type EndUserCredentialRef = z.infer<typeof EndUserCredentialRef>;
+
+/**
+ * One header value of a tool that calls out (HTTP and MCP): written, a workspace secret, or the end
+ * user's credential (ADR-107 §2). Both tool kinds share this type and the worker resolves it with
+ * one function, so every kind of value reaches every calling tool (ADR-109 §5).
+ */
+export const ToolHeaderValue = z.union([z.string().max(500), SecretRef, EndUserCredentialRef]);
+export type ToolHeaderValue = z.infer<typeof ToolHeaderValue>;
+export const ToolHeaders = z.record(z.string().regex(/^[A-Za-z0-9-]{1,64}$/), ToolHeaderValue);
+export type ToolHeaders = z.infer<typeof ToolHeaders>;
+
 const toolBase = {
   name: ToolName,
   description: Description,
@@ -69,25 +94,105 @@ export const HttpToolSpec = z.object({
     .string()
     .max(2000)
     .regex(HTTPS_ADDRESS, "Use a full https:// address, for example https://api.example.com/orders"),
-  headers: z.record(z.string().regex(/^[A-Za-z0-9-]{1,64}$/), z.union([z.string().max(500), SecretRef])).default({}),
+  headers: ToolHeaders.default({}),
   input: ToolInputSchema.default(EMPTY_INPUT),
-  timeoutMs: z.number().int().min(500).max(30_000).default(10_000),
+  /** 10 s unless the builder lets a slow endpoint wait longer, up to 180 s (ADR-109 §1). */
+  timeoutMs: z.number().int().min(500).max(LIMITS.toolTimeoutMs).default(LIMITS.fetchTimeoutMs),
 });
 
-/** Every allowed tool of a remote MCP server (Streamable HTTP), through egress. */
-export const McpToolSpec = z.object({
-  ...toolBase,
-  kind: z.literal("mcp"),
+/** A name a remote MCP server gives one of its tools. */
+const McpServerToolName = z.string().min(1).max(128);
+
+/**
+ * One server tool as the builder pinned it (ADR-109 §1): what the model reads about it, fixed at
+ * save time so a turn never lists the server and a server change reaches the agent only through
+ * Refresh and Save. `inputSchema` is normalised to the subset; `hash` is the SHA-256 (hex) of the
+ * server's own `{ name, description, inputSchema }`, so Refresh can tell what changed.
+ */
+export const McpPinnedTool = z.object({
+  name: McpServerToolName,
+  title: z.string().max(200).optional(),
+  description: z.string().max(2000),
+  inputSchema: ToolInputSchema,
+  hash: z.string().regex(/^[0-9a-f]{64}$/, "Use the SHA-256 hash in lower-case hex"),
+  /**
+   * How long a call to this tool may wait, when it is slower than the server's `timeoutMs` (a
+   * report that takes minutes). Set by the builder per tool; the turn's time limit must cover it.
+   */
+  timeoutMs: z.number().int().min(500).max(LIMITS.toolTimeoutMs).optional(),
+});
+export type McpPinnedTool = z.infer<typeof McpPinnedTool>;
+
+/** MCP default for the characters of one result the model reads (ADR-109 §2). */
+export const MCP_RESULT_CHARS = 6_000;
+
+/**
+ * The allowed tools of a remote MCP server (Streamable HTTP), through egress (ADR-109). `allow`
+ * lists every server tool the model may call, so nothing arrives implicitly; `pinned` holds what
+ * the model reads about each. An allowed tool without a pin is listed once in a turn (specs from
+ * before ADR-109).
+ */
+export const McpServerFields = z.object({
   url: z
     .string()
     .max(2000)
-    .regex(HTTPS_ADDRESS, "Use a full https:// address, for example https://api.example.com/orders"),
+    .regex(HTTPS_ADDRESS, "Use a full https:// address, for example https://api.example.com/mcp"),
+  headers: ToolHeaders.default({}),
+  /** Sent as `Authorization: Bearer <secret>`. */
   auth: SecretRef.optional(),
-  /** The server's tools the agent may call; at least one, so nothing arrives implicitly. */
-  allow: z.array(z.string().min(1).max(64)).min(1).max(50),
+  /** Per request; egress refuses longer waits. */
+  timeoutMs: z.number().int().min(500).max(LIMITS.fetchTimeoutMs).default(LIMITS.fetchTimeoutMs),
 });
+export type McpServerFields = z.infer<typeof McpServerFields>;
 
-/** A JavaScript function run in the sandbox: `export default async function (input, ctx) { … }`. */
+export const McpToolSpec = z
+  .object({
+    ...toolBase,
+    kind: z.literal("mcp"),
+    ...McpServerFields.shape,
+    /** The server's tools the agent may call; at least one, so nothing arrives implicitly. */
+    allow: z.array(McpServerToolName).min(1).max(50),
+    pinned: z.array(McpPinnedTool).max(50).default([]),
+    /** Most characters of one result the model reads; the rest is cut with a hint. */
+    resultChars: z.number().int().min(1_000).max(24_000).default(MCP_RESULT_CHARS),
+  })
+  .superRefine((tool, ctx) => {
+    const allowed = new Set<string>();
+    tool.allow.forEach((name, i) => {
+      if (allowed.has(name))
+        ctx.addIssue({ code: "custom", path: ["allow", i], message: `"${name}" is allowed twice` });
+      allowed.add(name);
+    });
+    const pinned = new Set<string>();
+    tool.pinned.forEach((p, i) => {
+      if (!allowed.has(p.name))
+        ctx.addIssue({
+          code: "custom",
+          path: ["pinned", i, "name"],
+          message: `"${p.name}" is pinned but not allowed`,
+        });
+      else if (pinned.has(p.name))
+        ctx.addIssue({ code: "custom", path: ["pinned", i, "name"], message: `"${p.name}" is pinned twice` });
+      pinned.add(p.name);
+    });
+  });
+export type McpToolSpec = z.infer<typeof McpToolSpec>;
+
+/**
+ * The function name the model calls for one server tool: the declared name, `_`, the server's
+ * name, lower snake case, at most 64 characters (the providers' limit).
+ */
+export function mcpToolName(declared: string, serverTool: string): string {
+  return `${declared}_${serverTool}`
+    .toLowerCase()
+    .replace(/[^a-z0-9_]/g, "_")
+    .slice(0, 64);
+}
+
+/**
+ * JavaScript run in the sandbox as the body of an async function: `input` holds the tool's input and
+ * the result is what it returns (`return { … }`). It is not a module, so `export default` does not parse.
+ */
 export const CodeToolSpec = z.object({
   ...toolBase,
   kind: z.literal("code"),
@@ -238,7 +343,12 @@ export const AgentSpec = z
     };
     for (const [i, k] of spec.knowledge.entries())
       claim(searchToolName(k), `knowledge "${k.name}"`, ["knowledge", i, "name"]);
-    for (const [i, t] of spec.tools.entries()) claim(t.name, `tool "${t.name}"`, ["tools", i, "name"]);
+    for (const [i, t] of spec.tools.entries()) {
+      claim(t.name, `tool "${t.name}"`, ["tools", i, "name"]);
+      // The model calls a server's tools by their expanded names (ADR-109 §1), so those are claimed too.
+      if (t.kind === "mcp")
+        for (const s of t.allow) claim(mcpToolName(t.name, s), `tool "${t.name}"`, ["tools", i, "name"]);
+    }
     for (const [i, s] of spec.subagents.entries()) claim(s.name, `sub-agent "${s.name}"`, ["subagents", i, "name"]);
 
     const toolNames = new Set(spec.tools.map((t) => t.name));
@@ -255,6 +365,26 @@ export const AgentSpec = z
           message: "This knowledge base is already added",
         });
       kbIds.add(k.kbId);
+    });
+    // ADR-109 §1: a slow tool's own wait must fit in the turn, or the turn would cut it short. An
+    // HTTP tool's wait counts once it is longer than the 10 s default, which every turn covers.
+    const turnMs = spec.limits.turnSeconds * 1000;
+    spec.tools.forEach((t, i) => {
+      if (t.kind === "http" && t.timeoutMs > LIMITS.fetchTimeoutMs && t.timeoutMs >= turnMs)
+        ctx.addIssue({
+          code: "custom",
+          path: ["tools", i, "timeoutMs"],
+          message: `"${t.name}" may wait longer than the turn's ${spec.limits.turnSeconds} s; raise the turn's time limit`,
+        });
+      if (t.kind !== "mcp") return;
+      t.pinned.forEach((p, j) => {
+        if (p.timeoutMs !== undefined && p.timeoutMs >= turnMs)
+          ctx.addIssue({
+            code: "custom",
+            path: ["tools", i, "pinned", j, "timeoutMs"],
+            message: `"${p.name}" may wait longer than the turn's ${spec.limits.turnSeconds} s; raise the turn's time limit`,
+          });
+      });
     });
     spec.subagents.forEach((s, i) => {
       s.tools.forEach((name, j) => {
@@ -301,7 +431,7 @@ export interface AgentSecret {
 }
 
 /**
- * The secrets a spec names (ADR-099 §2): HTTP tool headers and MCP server auth. For an agent these
+ * The secrets a spec names (ADR-099 §2): HTTP tool headers, MCP server headers and auth. For an agent these
  * are its declared config keys; each is secret, so its value is write-only. Sorted by name.
  */
 export function agentSecrets(spec: Pick<AgentSpec, "tools">): AgentSecret[] {
@@ -313,8 +443,13 @@ export function agentSecrets(spec: Pick<AgentSpec, "tools">): AgentSecret[] {
   };
   for (const tool of spec.tools) {
     if (tool.kind === "http")
-      for (const value of Object.values(tool.headers)) if (typeof value !== "string") add(value.secret, tool.name);
-    if (tool.kind === "mcp" && tool.auth) add(tool.auth.secret, tool.name);
+      for (const value of Object.values(tool.headers))
+        if (typeof value !== "string" && "secret" in value) add(value.secret, tool.name);
+    if (tool.kind === "mcp") {
+      for (const value of Object.values(tool.headers))
+        if (typeof value !== "string" && "secret" in value) add(value.secret, tool.name);
+      if (tool.auth) add(tool.auth.secret, tool.name);
+    }
   }
   return [...byName.entries()]
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))

@@ -13,10 +13,11 @@ import {
   type SubscriptionStatus,
   subscriptionBlock,
 } from "@wakeel/contracts";
-import { and, desc, eq, ne, sql } from "drizzle-orm";
+import { and, desc, eq, ne, type SQL, sql } from "drizzle-orm";
 import type { PlatformDb, Tx } from "../client";
 import { subscriptions } from "../schema/back-office";
 import { workspaces } from "../schema/platform";
+import { workspaceSearchFilter } from "./admin";
 import { pgError } from "./errors";
 import { publishedVersion } from "./plans";
 import { currentWorkspace } from "./scope";
@@ -54,6 +55,8 @@ export function toSubscription(row: Row): Subscription {
     revision: row.revision,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
+    provider: row.provider === "polar" ? "polar" : null,
+    cancelAtPeriodEnd: row.cancelAtPeriodEnd,
   };
 }
 
@@ -203,6 +206,8 @@ async function mutate(
   allowed: readonly SubscriptionStatus[],
   change: (tx: Tx, row: Row) => Promise<Partial<typeof subscriptions.$inferInsert>>,
   now: Date,
+  /** True for the changes that belong to the payment provider when there is one. */
+  polarOwned = false,
 ): Promise<Changed> {
   return db.transaction(async (tx) => {
     const [row] = await tx.select().from(subscriptions).where(eq(subscriptions.id, id)).for("update");
@@ -210,6 +215,9 @@ async function mutate(
     if (row.revision !== revision) throw new AppError("revision_conflict");
     if (!allowed.includes(row.status as SubscriptionStatus))
       throw new AppError("subscription_state", { status: row.status });
+    // ADR-106: Polar bills a paid subscription. Changing its plan, period or end here would not
+    // reach Polar, which would keep charging. Suspend and resume only stop or restart the service.
+    if (row.provider !== null && polarOwned) throw new AppError("subscription_paid_through_polar");
     const set = await change(tx, row);
     const [updated] = await tx
       .update(subscriptions)
@@ -236,6 +244,7 @@ export function changeSubscriptionPlan(
       return { planKey: input.planKey, planVersion };
     },
     input.now,
+    true,
   );
 }
 
@@ -257,6 +266,7 @@ export function extendSubscription(
       return { currentPeriodEnd: new Date(from + input.days * DAY_MS) };
     },
     input.now,
+    true,
   );
 }
 
@@ -300,6 +310,7 @@ export function cancelSubscription(
       return { status: "cancelled", cancelledAt: input.now, cancelledBy: input.by, cancelledReason: input.reason };
     },
     input.now,
+    true,
   );
 }
 
@@ -316,43 +327,7 @@ export async function listSubscriptions(
   now: Date,
 ): Promise<{ rows: SubscriptionRow[]; hasMore: boolean }> {
   const limit = Math.min(Math.max(query.limit ?? 25, 1), 100);
-  const search = query.search?.trim() || null;
-  const result = await db.execute<Record<string, unknown>>(sql`
-    with trial as (
-      select workspace_id, plan_key, ends_at from lookup.active_trials() where ends_at > ${now}
-    ),
-    listed as (
-      select w.id as workspace_id, w.name, w.slug, s.id as sub_id, s.status as sub_status,
-             s.current_period_end, t.plan_key as trial_plan_key, t.ends_at as trial_ends_at,
-             case
-               when s.id is null or s.status = 'cancelled' then
-                 case when t.workspace_id is not null then 'trialing' when s.id is null then 'none' else 'cancelled' end
-               when s.status = 'suspended' then 'suspended'
-               when s.current_period_end > ${now}::timestamptz + make_interval(days => ${SUBSCRIPTION_EXPIRING_DAYS}) then 'active'
-               when s.current_period_end > ${now} then 'expiring'
-               when s.current_period_end + make_interval(days => ${SUBSCRIPTION_GRACE_DAYS}) > ${now} then 'grace'
-               else 'lapsed'
-             end as state,
-             case when s.id is not null and s.status <> 'cancelled' then s.plan_key else t.plan_key end as plan_key
-      from workspaces w
-      left join lateral (
-        select * from subscriptions s
-        where s.owner_kind = 'workspace' and s.owner_id = w.id
-        order by (s.status <> 'cancelled') desc, s.created_at desc
-        limit 1
-      ) s on true
-      left join trial t on t.workspace_id = w.id
-      where (${search}::text is null or w.name ilike ${`%${search ?? ""}%`} or w.slug ilike ${`%${search ?? ""}%`})
-    )
-    select l.*, row_to_json(s.*) as sub
-    from listed l
-    left join subscriptions s on s.id = l.sub_id
-    where (${query.state ?? null}::text is null or l.state = ${query.state ?? null})
-      and (${query.plan ?? null}::text is null or l.plan_key = ${query.plan ?? null})
-      and (${query.after ?? null}::text is null or l.workspace_id > ${query.after ?? null})
-    order by l.workspace_id
-    limit ${limit + 1}
-  `);
+  const result = await db.execute<Record<string, unknown>>(subscriptionListSql(query, now, limit));
   const rows = result.rows as {
     workspace_id: string;
     name: string;
@@ -378,6 +353,82 @@ export async function listSubscriptions(
   };
 }
 
+/**
+ * The list statement, exported so a test can ask Postgres for its plan.
+ *
+ * One `select` with no intermediate result, so with no filter Postgres walks `workspaces_pkey` from
+ * the cursor and stops after a page. A state or plan filter is computed per row, which on its own
+ * would run the newest-subscription lookup for every workspace; `candidates` first narrows the
+ * workspaces to those that can match, through `subscriptions_period_idx` or the live trials. It is a
+ * necessary condition only: the computed state below still decides.
+ */
+export function subscriptionListSql(query: SubscriptionListQuery, now: Date, limit: number): SQL {
+  const search = query.search?.trim();
+  const filters = [
+    query.after ? sql`w.id > ${query.after}` : undefined,
+    search ? workspaceSearchFilter(search, "w") : undefined,
+    candidates(query, now),
+    query.state ? sql`c.state = ${query.state}` : undefined,
+    query.plan ? sql`c.plan_key = ${query.plan}` : undefined,
+  ].filter((f): f is SQL => f !== undefined);
+  return sql`
+    with trial as (
+      select workspace_id, plan_key, ends_at from lookup.active_trials() where ends_at > ${now}
+    )
+    select w.id as workspace_id, w.name, w.slug, c.state,
+           t.plan_key as trial_plan_key, t.ends_at as trial_ends_at,
+           case when s.id is null then null else row_to_json(s) end as sub
+    from workspaces w
+    left join lateral (
+      select * from subscriptions s
+      where s.owner_kind = 'workspace' and s.owner_id = w.id
+      order by (s.status <> 'cancelled') desc, s.created_at desc
+      limit 1
+    ) s on true
+    left join trial t on t.workspace_id = w.id
+    cross join lateral (
+      select
+        case
+          when s.id is null or s.status = 'cancelled' then
+            case when t.workspace_id is not null then 'trialing' when s.id is null then 'none' else 'cancelled' end
+          when s.status = 'suspended' then 'suspended'
+          when s.current_period_end > ${now}::timestamptz + make_interval(days => ${SUBSCRIPTION_EXPIRING_DAYS}) then 'active'
+          when s.current_period_end > ${now} then 'expiring'
+          when s.current_period_end + make_interval(days => ${SUBSCRIPTION_GRACE_DAYS}) > ${now} then 'grace'
+          else 'lapsed'
+        end as state,
+        case when s.id is not null and s.status <> 'cancelled' then s.plan_key else t.plan_key end as plan_key
+    ) c
+    ${filters.length > 0 ? sql`where ${sql.join(filters, sql` and `)}` : sql``}
+    order by w.id
+    limit ${limit + 1}
+  `;
+}
+
+/** Workspaces that can be in the filtered state or on the filtered plan; undefined when every one can. */
+function candidates(query: SubscriptionListQuery, now: Date): SQL | undefined {
+  const holding = (cond: SQL) =>
+    sql`w.id in (select owner_id from subscriptions where owner_kind = 'workspace' and ${cond})`;
+  const trialing = (cond: SQL) => sql`w.id in (select workspace_id from trial where ${cond})`;
+  const byState: Record<SubscriptionState, SQL | undefined> = {
+    active: holding(sql`status = 'active' and current_period_end > ${now}`),
+    expiring: holding(sql`status = 'active' and current_period_end > ${now}`),
+    grace: holding(sql`status = 'active' and current_period_end <= ${now}`),
+    lapsed: holding(sql`status = 'active' and current_period_end <= ${now}`),
+    suspended: holding(sql`status = 'suspended'`),
+    cancelled: holding(sql`status = 'cancelled'`),
+    trialing: trialing(sql`true`),
+    none: undefined,
+  };
+  const parts = [
+    query.state ? byState[query.state] : undefined,
+    query.plan
+      ? sql`(${holding(sql`status <> 'cancelled' and plan_key = ${query.plan}`)} or ${trialing(sql`plan_key = ${query.plan}`)})`
+      : undefined,
+  ].filter((p): p is SQL => p !== undefined);
+  return parts.length > 0 ? sql.join(parts, sql` and `) : undefined;
+}
+
 /** `row_to_json` gives snake_case keys and ISO strings; this is the row Drizzle would have returned. */
 function fromJson(j: Record<string, unknown>): Row {
   const date = (v: unknown) => (v === null || v === undefined ? null : new Date(String(v)));
@@ -401,5 +452,10 @@ function fromJson(j: Record<string, unknown>): Row {
     createdBy: (j["created_by"] as string | null) ?? null,
     createdAt: date(j["created_at"]) as Date,
     updatedAt: date(j["updated_at"]) as Date,
+    provider: (j["provider"] as string | null) ?? null,
+    providerSubscriptionId: (j["provider_subscription_id"] as string | null) ?? null,
+    providerModifiedAt: date(j["provider_modified_at"]),
+    cancelAtPeriodEnd: j["cancel_at_period_end"] === true,
+    providerCustomerId: (j["provider_customer_id"] as string | null) ?? null,
   };
 }
