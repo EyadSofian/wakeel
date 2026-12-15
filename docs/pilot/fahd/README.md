@@ -16,7 +16,7 @@ Only 8 of the 27 nodes in the Botpress export can be reached from the start node
 | `chatwoot-actions` gates the bot. It forwards only `needs-bot` conversations with no active human, or fresh re-entries after a resolve, and skips broadcasts. It transcribes voice notes and sends a "resolved re-entry" flag | Unchanged. chatwoot-actions keeps every gate. Its `BOTPRESS_WEBHOOK_URL` points at the adapter's router pair (ADR-110 §1) |
 | `Save_Chatwoot_IDs`: name, phone and conversation id from the forwarded payload; a 10-message transcript pasted into the prompt | The adapter maps them to the Bridge user (name, phone, `chatwootConversationId`). The agent reads them as `<user_context>` data (ADR-107), never in the system prompt. The conversation history is the agent's thread |
 | `Standard4`: end silently without the flag | Not needed: chatwoot-actions sets the flag on every message it forwards, and forwards nothing else |
-| Autonomous node "Fahad", Gemini 2.5 Flash, 5,759-character instructions, KB search, transition with forced thinking | Agent `Fahd` on `gpt-6.1-terra`, reasoning `low`, 4,429-character instructions (same rules and the same four closing lines, word for word), `search_engosoft` |
+| Autonomous node "Fahad", Gemini 2.5 Flash, 5,759-character instructions, KB search, transition with forced thinking | Agent `Fahd` on `gpt-6.1-terra`, reasoning `low`, 4,523-character instructions (same rules and the same four closing lines, word for word), `search_engosoft` |
 | `Standard1`: POST `/botpress-cloud` on chatwoot-actions with `x-botpress-secret` | HTTP tool `hand_over`, same address, same header (agent secret `CHATWOOT_ACTIONS_SECRET` = the existing `WEBHOOK_SECRET`), same body. `conversationId`, `phone` and `resolvedReentry` are bound from the conversation, never written by the model (ADR-110 §3) |
 | `send_email`: every hand-over, titled "New complaint for " with an empty name | Moved to chatwoot-actions next to the routing (a separate patch): the subject names the request and the customer, and the body links the conversation |
 | Timeout flow (4 min): private note and open, with a Chatwoot token hard-coded in the flow, also after a hand-over | The adapter's inactivity note (ADR-110 §2), with the existing `CHATWOOT_API_TOKEN`. It is skipped once `needs-bot` is gone (handed over or taken by a person) |
@@ -84,7 +84,7 @@ The run uses the real runtime (`runTurn`) and the real model. Knowledge comes fr
 ## Production apply (after ADR-110 is accepted and built)
 
 1. In the Engosoft workspace, create a knowledge base and upload the six files from `build/kb/`.
-2. Run `build.ts --kb <that id>` and import `fahd.agent.json` as a new agent. Set the agent secret `CHATWOOT_ACTIONS_SECRET` to chatwoot-actions' existing `WEBHOOK_SECRET`. Publish.
+2. Run `build.ts --kb <that id>` and import `fahd.agent.json` as a new agent. The import drops knowledge entries (ADR-099 §3), so add the `engosoft` entry back in Settings → Knowledge, with the description and `topK 5`, cards off, from the export. Or `PUT /v1/workspaces/<ws>/bots/<bot>/agent` with the export's `spec` as the draft, which keeps it. Set the agent secret `CHATWOOT_ACTIONS_SECRET` to chatwoot-actions' existing `WEBHOOK_SECRET`. Publish.
 3. Add a Bridge connection to the agent. Its webhook URL is `https://<adapter>/bridge/<pair id>/webhook`.
 4. Add a router pair to the adapter's `ADAPTER_PAIRS`:
    - `routerBaseUrl` is chatwoot-actions;
