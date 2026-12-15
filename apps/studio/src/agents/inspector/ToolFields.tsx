@@ -1,4 +1,4 @@
-import type { AgentSpecInput, HttpToolSpec, ToolSpec } from "@wakeel/contracts/browser";
+import type { AgentSpecInput, HttpToolSpec, McpToolSpec, ToolSpec } from "@wakeel/contracts/browser";
 import { Field, Input, Switch, Textarea } from "@wakeel/ui";
 import { Code } from "lucide-react";
 import type { z } from "zod";
@@ -6,10 +6,11 @@ import { useT } from "../../i18n";
 import { renameReference } from "../model";
 import { HttpFields } from "./HttpFields";
 import { InputFields, type Schema } from "./InputFields";
+import { McpFields } from "./McpFields";
 import { CODE_LANGUAGE, type Edit, type InspectorTab, Section, useIssue } from "./parts";
 import { TableFields } from "./TableFields";
 
-/** A tool's fields: the common ones, then the HTTP, table or code group, or its Inputs tab. */
+/** A tool's fields: the common ones, then the HTTP, MCP, table or code group, or its Inputs tab. */
 
 export function ToolFields({
   workspaceId,
@@ -90,6 +91,15 @@ export function ToolFields({
         />
       </Section>
       {tool.kind === "http" ? <HttpFields index={index} tool={tool as z.input<typeof HttpToolSpec>} set={set} /> : null}
+      {tool.kind === "mcp" ? (
+        <McpFields
+          workspaceId={workspaceId}
+          botId={botId}
+          index={index}
+          tool={tool as z.input<typeof McpToolSpec>}
+          set={set}
+        />
+      ) : null}
       {tool.kind === "table" ? (
         <TableFields
           workspaceId={workspaceId}
