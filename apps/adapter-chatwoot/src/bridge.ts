@@ -13,7 +13,11 @@ export interface BridgeClient {
 /** Attempts per Bridge call before the adapter gives up and alerts a human (spec §6). */
 export const BRIDGE_ATTEMPTS = 5;
 
-export function bridgeClient(pair: Pair, http: HttpCall, sleep: (ms: number) => Promise<void>): BridgeClient {
+export function bridgeClient(
+  pair: Pick<Pair, "bridgeBaseUrl" | "bridgeKey">,
+  http: HttpCall,
+  sleep: (ms: number) => Promise<void>,
+): BridgeClient {
   const call = async (ext: string, action: string, body: unknown, extra: Record<string, string> = {}) => {
     const url = `${pair.bridgeBaseUrl}/v1/bridge/conversations/${encodeURIComponent(ext)}/${action}`;
     let last: UpstreamError | undefined;
