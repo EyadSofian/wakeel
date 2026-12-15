@@ -1,5 +1,7 @@
 # Deploying to Railway (internal testing)
 
+> Superseded on 2026-12-15 by `deploy-hostinger.md` (ADR-111). Railway project `ai-agent` is stopped; kept for history.
+
 Status: **internal testing only, test data only.** This deployment runs the top of the PR stack
 (`p6-5-autonomy-engine`), which includes 🔒 tasks still waiting for review. No real customer data goes
 in until those PRs are approved and the gaps below are closed.
