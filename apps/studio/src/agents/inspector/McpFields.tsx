@@ -18,6 +18,10 @@ import { Section, useIssue } from "./parts";
  */
 
 const EXAMPLE_MCP_URL = "https://api.example.com/mcp";
+/** A server's description, shortened for the list (the agent reads it whole). */
+const DESCRIPTION_CHARS = 180;
+const shorten = (text: string) =>
+  text.length > DESCRIPTION_CHARS ? `${text.slice(0, DESCRIPTION_CHARS).trimEnd()}…` : text;
 const RESULT_SIZES = [2_000, 6_000, 12_000, 24_000] as const;
 /** Seconds a slow tool may wait (ADR-109 §1); none means the server's own limit. */
 const WAITS = [30, 60, 120, 180] as const;
@@ -148,14 +152,16 @@ export function McpFields({
                       {badge ? <Badge tone={badge.tone}>{t(badge.key)}</Badge> : null}
                     </div>
                     {row.description ? (
-                      <p dir="auto" className="line-clamp-2 text-start text-small text-secondary">
-                        {row.description}
+                      <p dir="auto" className="text-small text-secondary">
+                        {shorten(row.description)}
                       </p>
                     ) : null}
                     {row.checked && row.state !== "unpinned" ? (
                       <div className="flex flex-col gap-1">
-                        <div className="flex items-center gap-3 text-small text-secondary">
-                          <span aria-hidden="true">{t("inspector.mcp.wait")}</span>
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-secondary">
+                          <span aria-hidden="true" className="whitespace-nowrap">
+                            {t("inspector.mcp.wait")}
+                          </span>
                           <Select
                             aria-label={t("inspector.mcp.waitFor", { name: row.name })}
                             className="w-auto"

@@ -1,6 +1,6 @@
 # ADR-109: MCP tools in agents, pinned at save time
 
-**Status:** proposed (2026-12-15). Two points approved by Eyad on 2026-12-15 ("Yes, approved", relayed by the coordinator session): the 180 s per-tool ceiling, and the same per-tool wait for HTTP tools (§1). The rest of the ADR awaits his review.
+**Status:** accepted (Eyad, 2026-12-15). Eyad approved the ADRs in his words "وأنا موافق على الADR", relayed by the coordinating session; earlier the same day he approved the 180 s per-tool ceiling and the same per-tool wait for HTTP tools ("Yes, approved").
 **Owner input:** the Engosoft migration (Mosaed loads about 20 tools from three MCP servers: Insights Hub, Mobde3, BiBo; Qodo exposes 22 more at `/api/mcp`). Goals set for it: faster replies, fewer tokens, lower AI spend, no wrong answers.
 **Changes:** `McpToolSpec` and `HttpToolSpec.timeoutMs` in `packages/contracts/src/agent-spec.ts` (additive; old specs still parse), the agent runtime's `mcp` port, one Studio route, one error code replaced, and egress's ceiling for a caller-chosen wait (`LIMITS.toolTimeoutMs`, 180 s; the default stays 10 s). No migration. No new permission.
 

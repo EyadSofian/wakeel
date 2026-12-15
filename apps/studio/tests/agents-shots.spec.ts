@@ -48,6 +48,99 @@ async function withStanding(page: Page, phase: "suspended" | "grace"): Promise<v
   await expect(page.getByRole(phase === "suspended" ? "alert" : "status").first()).toBeVisible();
 }
 
+/**
+ * ADR-109: the agent with an MCP server (Insights Hub). Two tools pinned, one of them since changed
+ * on the server, and one the server no longer lists; the server's list adds one more.
+ */
+const HASH = (c: string) => c.repeat(64);
+const MCP_PIN = (name: string, description: string, hash: string) => ({
+  name,
+  description,
+  inputSchema: { type: "object", properties: { period: { type: "string", description: "الفترة" } } },
+  hash,
+});
+const MCP_TOOL = {
+  kind: "mcp",
+  name: "insights",
+  description: "أرقام التسويق والمبيعات من لوحة المؤشرات (Insights Hub).",
+  approval: "never",
+  url: "https://insights.example.com/mcp",
+  headers: { Authorization: { secret: "INSIGHTS_TOKEN" } },
+  allow: ["insights_read", "insights_campaigns", "insights_old_report"],
+  pinned: [
+    MCP_PIN("insights_read", "Reads one surface of the hub for a period.", HASH("a")),
+    // A slow report the builder let wait two minutes (ADR-109 §1).
+    {
+      ...MCP_PIN("insights_campaigns", "الحملات الجارية والأفضل والأسوأ لفترة محددة، مع الإنفاق والعائد.", HASH("b")),
+      timeoutMs: 120_000,
+    },
+    MCP_PIN("insights_old_report", "The old monthly report.", HASH("c")),
+  ],
+  resultChars: 6000,
+  timeoutMs: 10000,
+};
+const MCP_LISTED = {
+  server: { name: "insights-hub", version: "2.1.0" },
+  tools: [
+    MCP_PIN("insights_read", "Reads one surface of the hub for a period, with totals per platform.", HASH("d")),
+    MCP_PIN("insights_campaigns", "الحملات الجارية والأفضل والأسوأ لفترة محددة، مع الإنفاق والعائد.", HASH("b")),
+    MCP_PIN("insights_list_surfaces", "Lists the surfaces this person may read.", HASH("e")),
+    MCP_PIN("insights_refresh_data", "يحدّث بيانات اللوحة من المصادر الآن. يستغرق دقائق.", HASH("f")),
+  ],
+};
+
+/**
+ * Waits until `target` has stopped moving: selecting a part pans the canvas to it, and a shot taken
+ * mid-pan differs from run to run. Two animation frames apart, the box must be the same.
+ */
+async function settled(page: Page, target: ReturnType<Page["locator"]>): Promise<void> {
+  // Fit the canvas to the room it has now (the inspector is open), so it ends in one place every run.
+  await page.getByRole("button", { name: await say(page, "build.fit"), exact: true }).click();
+  await expect
+    .poll(async () => {
+      const before = await target.boundingBox();
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      return JSON.stringify(before) === JSON.stringify(await target.boundingBox());
+    })
+    .toBe(true);
+}
+
+/** Opens Build on the agent with the MCP server, its inspector open, the server answering `answer`. */
+async function openMcp(page: Page, answer: "list" | "pending" | "error"): Promise<void> {
+  const spec = { ...SPEC, tools: [...SPEC.tools, MCP_TOOL], limits: { ...SPEC.limits, turnSeconds: 240 } };
+  await page.route(`**/v1/workspaces/${WS}/bots/${BOT}/agent`, (route) =>
+    route.request().method() === "GET"
+      ? json(route, 200, {
+          botId: BOT,
+          rev: 1,
+          spec,
+          updatedAt: SHOT_TIME.toISOString(),
+          publishedVersionId: null,
+          issues: [],
+        })
+      : route.fallback(),
+  );
+  await page.route(`**/v1/workspaces/${WS}/bots/${BOT}/agent/mcp/tools`, (route) => {
+    if (answer === "pending") return; // Left unanswered: the inspector stays loading.
+    return answer === "list"
+      ? json(route, 200, MCP_LISTED)
+      : json(route, 502, {
+          type: "about:blank",
+          title: "The MCP server at insights.example.com failed: it answered 401: check the headers and their secrets",
+          status: 502,
+          code: "agent_mcp_failed",
+          fix: "Check the server's address and headers in the agent's MCP tool, then load its tools again.",
+          requestId: "req_01m9es2j2qzp9vvvrfg07epa09",
+        });
+  });
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  const node = page.getByText("insights", { exact: true }).first();
+  await node.click();
+  await page.getByRole("button", { name: await say(page, "inspector.mcp.load") }).click();
+  await settled(page, node);
+}
+
 const SHOTS: Shot[] = [
   {
     // ADR-078 §3: two-step verification for a Google account, off and then mid-setup with the QR.
@@ -240,6 +333,54 @@ const SHOTS: Shot[] = [
     states: ["default", "rtl"],
     prepare: async (page) => {
       await page.getByText("open_ticket", { exact: true }).first().click();
+    },
+  },
+  {
+    // ADR-109: an MCP server's tools after Load tools: a changed pin, a new tool, a removed one.
+    screen: "agent-build-mcp",
+    route: `/w/${WS}/b/${BOT}`,
+    states: ["default", "rtl"],
+    prepare: async (page) => {
+      await openMcp(page, "list");
+      await expect(page.getByText("insights_list_surfaces", { exact: true })).toBeVisible();
+    },
+  },
+  {
+    // ADR-109 loading: the server has not answered yet.
+    screen: "agent-build-mcp-loading",
+    route: `/w/${WS}/b/${BOT}`,
+    states: ["default"],
+    prepare: async (page) => {
+      await openMcp(page, "pending");
+      await expect(page.getByRole("status", { name: await say(page, "inspector.mcp.loading") })).toBeVisible();
+    },
+  },
+  {
+    // ADR-109 error: the server refused the credentials; the problem's title and fix, the pins kept.
+    screen: "agent-build-mcp-error",
+    route: `/w/${WS}/b/${BOT}`,
+    states: ["default", "rtl"],
+    prepare: async (page) => {
+      await openMcp(page, "error");
+      await expect(page.getByRole("alert")).toBeVisible();
+    },
+  },
+  {
+    // ADR-109 empty: a server just added from the components panel, nothing loaded or ticked yet.
+    screen: "agent-build-mcp-new",
+    route: `/w/${WS}/b/${BOT}`,
+    states: ["default", "rtl"],
+    prepare: async (page) => {
+      const choice = page.getByText(await say(page, "inspector.add.mcp.label"), { exact: true });
+      // The components panel is open at 1440 and closed at 1280 (ADR-089).
+      if (!(await choice.isVisible()))
+        await page.getByRole("button", { name: await say(page, "build.panel.addComponent"), exact: true }).click();
+      await choice.click();
+      const empty = page.getByText(await say(page, "inspector.mcp.empty"));
+      await expect(empty).toBeVisible();
+      // The shot is about the empty tool list, below the server's fields.
+      await empty.scrollIntoViewIfNeeded();
+      await settled(page, page.getByText("mcp_server", { exact: true }).first());
     },
   },
   {

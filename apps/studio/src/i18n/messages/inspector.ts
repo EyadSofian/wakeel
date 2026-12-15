@@ -151,7 +151,7 @@ export const inspectorEn = {
     "The agent reads only what you tick, as it was when you ticked it. A change on the server reaches the agent when you refresh and use its version.",
   "inspector.mcp.wait": "Wait up to",
   "inspector.mcp.waitFor": "How long {name} may wait",
-  "inspector.mcp.waitDefault": "{seconds} s (the server's limit)",
+  "inspector.mcp.waitDefault": "Default ({seconds} s)",
   "inspector.mcp.seconds": "{seconds} s",
   "inspector.mcp.waitTooLong":
     "This is longer than the agent's turn may last. Raise the turn time limit in Settings, or choose a shorter wait.",
