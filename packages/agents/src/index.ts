@@ -48,6 +48,7 @@ export {
 } from "./middleware";
 export type {
   AgentPorts,
+  EndUserRecord,
   HttpRequest,
   KnowledgeHit,
   McpServer,

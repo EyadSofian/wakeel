@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { KnowledgeBaseId, TableId } from "./common";
+import { Json, KnowledgeBaseId, TableId } from "./common";
 import { checkJsonSchema } from "./json-schema";
 import { LIMITS } from "./runtime";
 
@@ -85,20 +85,77 @@ export const TableToolSpec = z.object({
   access: z.enum(["read", "read_write"]).default("read"),
 });
 
+/** The end user's stored profile fields a bound field can read (ADR-107 §1, ADR-110 §3). */
+export const END_USER_PROFILE_FIELDS = ["name", "email", "phone", "locale"] as const;
+
+/** The longest fixed value a bound field may hold, as JSON. */
+export const BOUND_VALUE_MAX_CHARS = 1_000;
+
+/**
+ * Where one bound field's value comes from (ADR-110 §3). It follows ADR-107's header value
+ * (`{ "endUser": "credential" }`), so a builder learns one way to say "from this user":
+ * - `{ endUser: "name" | "email" | "phone" | "locale" }`: a stored profile field;
+ * - `{ endUser: "attribute", key }`: one top-level key of the user's attributes;
+ * - `{ endUser: "conversation" }`: the external conversation id;
+ * - `{ value }`: a fixed JSON value.
+ * Strict objects, so a source can never be half one kind and half another.
+ */
+export const BoundFieldSource = z.union([
+  z.strictObject({ endUser: z.enum([...END_USER_PROFILE_FIELDS, "conversation"]) }),
+  z.strictObject({ endUser: z.literal("attribute"), key: z.string().min(1).max(64) }),
+  z.strictObject({
+    value: Json.refine((v) => JSON.stringify(v).length <= BOUND_VALUE_MAX_CHARS, {
+      message: `Use a value of at most ${BOUND_VALUE_MAX_CHARS} characters as JSON`,
+    }),
+  }),
+]);
+export type BoundFieldSource = z.infer<typeof BoundFieldSource>;
+
+/** A bound field's name: what a body key or a `{field}` path placeholder can be. */
+const BoundFieldName = z
+  .string()
+  .regex(/^[A-Za-z_][A-Za-z0-9_]{0,63}$/, "Use letters, digits and underscores, starting with a letter");
+
 /** Calls an HTTP endpoint through the egress service. `{field}` in the path takes the input field. */
-export const HttpToolSpec = z.object({
-  ...toolBase,
-  kind: z.literal("http"),
-  method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]),
-  url: z
-    .string()
-    .max(2000)
-    .regex(HTTPS_ADDRESS, "Use a full https:// address, for example https://api.example.com/orders"),
-  headers: ToolHeaders.default({}),
-  input: ToolInputSchema.default(EMPTY_INPUT),
-  /** 10 s unless the builder lets a slow endpoint wait longer, up to 180 s (ADR-109 §1). */
-  timeoutMs: z.number().int().min(500).max(LIMITS.toolTimeoutMs).default(LIMITS.fetchTimeoutMs),
-});
+export const HttpToolSpec = z
+  .object({
+    ...toolBase,
+    kind: z.literal("http"),
+    method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]),
+    url: z
+      .string()
+      .max(2000)
+      .regex(HTTPS_ADDRESS, "Use a full https:// address, for example https://api.example.com/orders"),
+    headers: ToolHeaders.default({}),
+    input: ToolInputSchema.default(EMPTY_INPUT),
+    /**
+     * ADR-110 §3: fields filled from the conversation's end user, never from the model. They are not
+     * in `input`, so the model does not see them, and they win over anything the model writes.
+     */
+    bind: z.record(BoundFieldName, BoundFieldSource).optional(),
+    /** 10 s unless the builder lets a slow endpoint wait longer, up to 180 s (ADR-109 §1). */
+    timeoutMs: z.number().int().min(500).max(LIMITS.toolTimeoutMs).default(LIMITS.fetchTimeoutMs),
+  })
+  .superRefine((tool, ctx) => {
+    if (!tool.bind) return;
+    const properties = tool.input["properties"];
+    const shown = new Set(properties !== null && typeof properties === "object" ? Object.keys(properties) : []);
+    const required = Array.isArray(tool.input["required"]) ? (tool.input["required"] as unknown[]) : [];
+    for (const name of Object.keys(tool.bind)) {
+      if (shown.has(name) || required.includes(name))
+        ctx.addIssue({
+          code: "custom",
+          path: ["bind", name],
+          message: `"${name}" is bound, so the model must not fill it; remove it from the tool's input`,
+        });
+    }
+  });
+export type HttpToolSpec = z.infer<typeof HttpToolSpec>;
+
+/** The names of a tool's bound fields, sorted; none for a tool without `bind`. */
+export function boundFieldNames(tool: Pick<HttpToolSpec, "bind">): string[] {
+  return Object.keys(tool.bind ?? {}).sort();
+}
 
 /** A name a remote MCP server gives one of its tools. */
 const McpServerToolName = z.string().min(1).max(128);
@@ -443,9 +500,11 @@ export function agentSecrets(spec: Pick<AgentSpec, "tools">): AgentSecret[] {
   };
   for (const tool of spec.tools) {
     if (tool.kind === "http")
-      for (const value of Object.values(tool.headers)) if (typeof value !== "string" && "secret" in value) add(value.secret, tool.name);
+      for (const value of Object.values(tool.headers))
+        if (typeof value !== "string" && "secret" in value) add(value.secret, tool.name);
     if (tool.kind === "mcp") {
-      for (const value of Object.values(tool.headers)) if (typeof value !== "string" && "secret" in value) add(value.secret, tool.name);
+      for (const value of Object.values(tool.headers))
+        if (typeof value !== "string" && "secret" in value) add(value.secret, tool.name);
       if (tool.auth) add(tool.auth.secret, tool.name);
     }
   }

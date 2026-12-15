@@ -2,6 +2,7 @@ import { type StructuredToolInterface, type ToolRuntime, tool } from "@langchain
 import {
   type AgentSpec,
   AppError,
+  type BoundFieldSource,
   type CodeToolSpec,
   type HttpToolSpec,
   type Json,
@@ -18,7 +19,7 @@ import type { z } from "zod";
 import type { CardLedger } from "./cards";
 import { failure } from "./failure";
 import { type McpCallResult, mcpResultForModel, pinTool } from "./mcp";
-import type { AgentPorts, KnowledgeHit, McpServer } from "./ports";
+import type { AgentPorts, EndUserRecord, KnowledgeHit, McpServer } from "./ports";
 import { forModel } from "./text";
 
 /**
@@ -48,12 +49,14 @@ export interface CompiledTool {
   /** Changes data or reaches someone outside the conversation. */
   writes: boolean;
   langchain: StructuredToolInterface;
+  /** The bound field values this tool would send now (ADR-110 §3), for the trace's input preview. */
+  bound?: () => Record<string, Json>;
 }
 
 export { failure, isFailure, TOOL_FAILED } from "./failure";
 
 function failureFrom(err: unknown): string {
-  if (err instanceof AppError) return failure(err.title, err.fix);
+  if (err instanceof AppError) return failure(err.title, err.fix, err.code);
   if (err instanceof Error && err.name === "AbortError")
     return failure("The turn ran out of time", "Answer with what you have.");
   return failure(
@@ -199,9 +202,47 @@ export function fillUrl(url: string, input: JsonObject): { url: string; rest: Js
   return { url: filled, rest };
 }
 
+/** What a bound field reads, as the missing-value error names it. */
+function boundLabel(source: BoundFieldSource): string {
+  if ("value" in source) return "value";
+  if (source.endUser === "attribute") return source.key;
+  return source.endUser === "conversation" ? "conversation id" : source.endUser;
+}
+
+function boundValue(source: BoundFieldSource, endUser: EndUserRecord | undefined): Json | undefined {
+  if ("value" in source) return source.value as Json;
+  let value: Json | undefined;
+  if (source.endUser === "conversation") value = endUser?.conversation;
+  else value = endUser?.attributes[source.endUser === "attribute" ? source.key : source.endUser];
+  // An empty string from a channel is no value: the service would act on "" as if it were an id.
+  return value === null || value === "" ? undefined : value;
+}
+
+/**
+ * ADR-110 §3: the values of a tool's bound fields, from the end user the worker loaded with the
+ * turn, never from the model. `missing` names the first field the conversation has no value for.
+ */
+export function boundValues(
+  bind: Record<string, BoundFieldSource> | undefined,
+  endUser: EndUserRecord | undefined,
+): { values: Record<string, Json>; missing?: string } {
+  const values: Record<string, Json> = {};
+  let missing: string | undefined;
+  for (const [field, source] of Object.entries(bind ?? {})) {
+    const value = boundValue(source, endUser);
+    if (value === undefined) missing ??= boundLabel(source);
+    else values[field] = value;
+  }
+  return missing === undefined ? { values } : { values, missing };
+}
+
 function httpTool(t: z.infer<typeof HttpToolSpec>, ports: AgentPorts): CompiledTool {
   const writes = t.method !== "GET";
-  return define(t, t.input as JsonObject, writes, async (input, ctx) => {
+  const compiled = define(t, t.input as JsonObject, writes, async (modelInput, ctx) => {
+    // Bound values are merged after the model's input is validated, and win over it.
+    const bound = boundValues(t.bind, ports.endUser);
+    if (bound.missing !== undefined) throw new AppError("agent_bound_field_missing", { field: bound.missing });
+    const input = { ...modelInput, ...bound.values };
     const { url, rest } = fillUrl(t.url, input);
     let target = url;
     if (t.method === "GET" || t.method === "DELETE") {
@@ -227,6 +268,7 @@ function httpTool(t: z.infer<typeof HttpToolSpec>, ports: AgentPorts): CompiledT
     }
     return { status: response.status, data: response.body };
   });
+  return t.bind ? { ...compiled, bound: () => boundValues(t.bind, ports.endUser).values } : compiled;
 }
 
 /** The server as the port needs it: address, headers (values or secrets), bearer auth, time limit. */
