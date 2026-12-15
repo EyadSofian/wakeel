@@ -16,11 +16,12 @@ corrections live in the git-ignored `docs/pilot/engosoft/private/`:
 | `majed-v2/instructions.md` | The new prompt, with `{{CATALOGUE}}` where the catalogue index goes |
 | `majed-v2/webhooks.json` | `{ saveNotes, calendar, quizEmail }`: the live bot's n8n webhooks |
 | `majed-v2/overrides.json` | Page corrections a person approved (`{ "pages": { "<name>": url \| null } }`) |
+| `majed-v2/webhooks.test.json` | Optional, same shape as `webhooks.json`: sinks for a test agent (`--webhooks`), so evals never e-mail anyone |
 
 ## Build
 
 ```bash
-pnpm tsx tools/pilot/engosoft/majed-v2/build.ts --kb <kb id> [--reasoning low] [--check-links]
+pnpm tsx tools/pilot/engosoft/majed-v2/build.ts --kb <kb id> [--reasoning low] [--check-links] [--webhooks <file>]
 ```
 
 Writes `private/majed-v2/out/`: `majed.agent.json` (the agent document), `kb/*.md` (the files to
@@ -38,11 +39,11 @@ HTTP status; behind a proxy run with `NODE_USE_ENV_PROXY=1`).
 | "Digital Marketing" record with no page, while the prompt says marketing is not offered | Left out of the catalogue and the KB |
 | Transitions → Execute Code → n8n (notes PDF, calendar, quiz e-mail) | HTTP tools `save_notes`, `create_calendar_event`, `email_quiz_result`, same webhooks, same body fields; the model calls them and keeps talking. The e-mail guard is in the instructions and the tools require the confirmed address |
 | `{{system.dateTime}}` with a fixed +02:00 | `cairo_now` (sandbox code tool): Cairo date, weekday and time, with Egypt's summer time (UTC+3 from the last Friday of April to the last Thursday of October) |
-| Complaint and sales transitions → Chatwoot API with a hard-coded admin token | One handoff tool, `handoff_to_staff`, reason `شكوى: …` or `مبيعات: …`. The bridge receives `handoff.requested` and does what it already does for its own handoffs: status open, team 2, the summary as a private note, the n8n staff alert, the 3-hour auto-return. No Chatwoot token in the agent |
+| Complaint and sales transitions → Chatwoot API with a hard-coded admin token | One handoff tool, `handoff_to_staff`: reason `شكوى: …` or `مبيعات: …` (routing) and the model's `summary`. The bridge receives `handoff.requested` and does what it already does for its own handoffs: status open, team 2, the summary as a private note, the n8n staff alert, the 3-hour auto-return. No Chatwoot token in the agent |
 | Timeout workflow (3 min) → follow-up message + `majed-timeout-handoff` | In the bridge (Wakeelk has no scheduler): the same three messages, picked from the last bot message, and the same n8n lead body |
 | Choice component (buttons) | The agent ends a message with `[[buttons: a \| b]]`; the bridge turns it into the widget's quick-reply pills (v2 agents cannot send a `choice` message yet) |
 | Policy agent for competitors (switched off on the node) | A hard rule in the instructions, checked on every eval reply |
-| `preloadUserData` reading a payload the Chat API never carried | The bridge sends `isEnrolled` with the Odoo context (see below) |
+| `preloadUserData` reading a payload the Chat API never carried | `user.attributes.isEnrolled` from the Odoo context (ADR-107, see below) |
 | Gemini 3.5 Flash | `gpt-6.1-terra`, reasoning `low`, `gpt-6-luna` as fallback. Never Sol (the build refuses it) |
 | Web search, unrestricted | None. Every link it could return was forbidden by the prompt's own link rule; the catalogue holds all 56 records and 15 extra pages, and anything else goes to https://engosoft.com/shop |
 
@@ -50,8 +51,7 @@ HTTP status; behind a proxy run with `NODE_USE_ENV_PROXY=1`).
 
 1. **Mode never set (G1).** `isEnrolled` was not a declared variable and the preload read a payload the
    Chat API never sends, so the model guessed the mode from free text. The bridge now derives
-   `isEnrolled` from the Odoo context (enrolled courses > 0) and sends it on the first message and
-   whenever it changes.
+   `isEnrolled` from the Odoo context (enrolled courses > 0) and sends it in `user.attributes`.
 2. **Handoff summary never sent (G4).** The node named `sendPrivateNote` repeated the assign/open
    calls; agents never saw a summary, and the bridge's alert and auto-return never ran on that path.
    Now every handoff goes through the bridge's `performHandoff`.
@@ -70,12 +70,14 @@ HTTP status; behind a proxy run with `NODE_USE_ENV_PROXY=1`).
    automotive and road tracks). The live bot sends them. `overrides.json` removes them (Majed sends
    the shop instead) or replaces same-course renames; the owner should choose the PMP page.
 
-## End-user context (until ADR-107)
+## End-user context (ADR-107)
 
-v2 agents cannot read `user.attributes` yet. The bridge sends the Odoo context the way that works
-today: a hidden block at the start of the first message («معلومات المتدرب…», `isEnrolled: …`, then
-JSON) — conversation context, never the system prompt. It also sends the same data as
-`user.attributes`, so the block can go once agents read attributes (`TODO(ADR-107)` in the bridge).
+The bridge sends the Odoo context as `user.attributes` (`isEnrolled`, name, e-mail, enrolled
+courses, progress, top three courses with their next lesson) and, with every message, `metadata`
+(`welcomeShown` when the widget's own welcome was shown, and `page`: path, title, course on the
+page). The agent reads both as the `<user_context>` block, sent again only when it changes: never
+in the system prompt, and nothing secret in either. Handoffs carry the model's `summary`, which the
+bridge posts as the Chatwoot private note.
 
 ## Evals
 
@@ -92,15 +94,17 @@ competitor; Modern Standard Arabic (whole-word dialect markers); no lifetime acc
 certificate-issuer claims, leaked context or stray tags; the buttons line well formed. Then each
 case's own expectations: pages, handoff kind, tools called and their arguments (e-mail, score,
 Cairo date and time). The report gives p50/p95 for the whole turn and the first text, tokens and
-cost per turn and per conversation.
+cost per turn and per conversation (in process; over the Bridge API tokens are read from the Runs
+screen). The real-model run is meant for `--target bridge` against a test agent in the production
+workspace built with `--webhooks` sinks: no model key is copied to a laptop. Without a Botpress
+webhook id the report adds the Botpress baseline as a labelled ESTIMATE (prompt tokens per call and
+hops per course question), never as a measurement. `pnpm check` runs only the fake-model tests.
 
 ## Gaps on the platform
 
 | Gap | Effect on Majed | Where it is handled |
 |---|---|---|
-| Agents do not see `user.attributes` | Context travels as a hidden message block | ADR-107 (platform-runtime session) |
-| Agents cannot send `choice` messages | Buttons travel as a `[[buttons: …]]` line the bridge renders | Needs a runtime change (proposed with ADR-107/108) |
-| Images reach the agent as «[The user sent an image]» | Majed no longer sees screenshots (Botpress had vision) | Runtime change |
-| The `handoff.requested` event of an agent has an empty `summary` | The bridge uses `reason`, which the tool requires | Runtime change; harmless meanwhile |
-| One model per agent | No luna for greetings: the bridge's own welcome answers the first open with no model at all; small talk is short on terra | — |
+| Agents cannot send `choice` messages | Buttons travel as a `[[buttons: …]]` last line the bridge renders | ADR-108 |
+| Images reach the agent as «[The user sent an image]» | Majed no longer sees screenshots (Botpress had vision) | Queued as platform work; not worked around in the prompt |
+| One model per agent | No luna for greetings: the bridge's own welcome answers the first open with no model at all; small talk is short on terra | Queued as platform work (small-talk fast model) |
 | No scheduler | The idle follow-up runs in the bridge | — |

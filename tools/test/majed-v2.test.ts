@@ -25,8 +25,14 @@ import {
   checkNoPrice,
   linksIn,
 } from "../pilot/engosoft/majed-v2/checks";
-import { CASES, contextBlock, TRAINEE, WELCOME_NOTE } from "../pilot/engosoft/majed-v2/evals/cases";
-import { checkTurn, localTarget, percentile, wireText } from "../pilot/engosoft/majed-v2/evals/run";
+import { CASES, caseMetadata, TRAINEE, traineeAttributes } from "../pilot/engosoft/majed-v2/evals/cases";
+import {
+  baselineEstimate,
+  checkTurn,
+  localTarget,
+  percentile,
+  turnContext,
+} from "../pilot/engosoft/majed-v2/evals/run";
 import {
   buildMajedSpec,
   CAIRO_NOW_SOURCE,
@@ -324,14 +330,15 @@ describe("Majed eval cases", () => {
       expect(tags.has(tag), tag).toBe(true);
   });
 
-  it("sends the context and the welcome note on the first message only, like the bridge", () => {
-    const c = { name: "x", tags: [], welcomed: true, trainee: TRAINEE, turns: [] };
-    const first = wireText(c, 0, "مرحبا");
-    expect(first.startsWith(WELCOME_NOTE)).toBe(true);
-    expect(first).toContain("isEnrolled: true");
-    expect(first.endsWith("\n\nمرحبا")).toBe(true);
-    expect(wireText(c, 1, "a")).toBe("a");
-    expect(contextBlock(undefined)).toMatch(/isEnrolled: false$/u);
+  it("sends the context as attributes and metadata, like the bridge (ADR-107)", () => {
+    const c = { name: "x", tags: [], welcomed: true, trainee: TRAINEE, page: { path: "/shop/hvac-1" }, turns: [] };
+    expect(turnContext(c)).toEqual({
+      attributes: traineeAttributes(TRAINEE),
+      metadata: { welcomeShown: true, page: { path: "/shop/hvac-1" } },
+    });
+    expect(traineeAttributes(TRAINEE)).toMatchObject({ isEnrolled: true, name: "Karim Test", enrolledCourses: 1 });
+    expect(traineeAttributes(undefined)).toEqual({ isEnrolled: false });
+    expect(caseMetadata({})).toEqual({});
   });
 
   it("checks a turn against the catalogue", () => {
@@ -353,11 +360,27 @@ describe("Majed eval cases", () => {
     const priced = { ...good, reply: `${good.reply} بسعر 3000 جنيه` };
     expect(checkTurn(priced, { pages: ["Pump Basics"] }, ctx)).toEqual(['price in the reply: "3000 جنيه"']);
     const handedOff = { ...good, handoff: "مبيعات: يريد التسجيل في دورة المضخات" };
+    expect(checkTurn({ ...handedOff, handoffSummary: "" }, { handoff: "sales" }, ctx)).toEqual([
+      "handoff summary is empty",
+    ]);
     expect(checkTurn(handedOff, {}, ctx)).toEqual(["unexpected handoff: مبيعات: يريد التسجيل في دورة المضخات"]);
     expect(checkTurn(handedOff, { handoff: "complaint" }, ctx)).toHaveLength(1);
     expect(checkTurn(handedOff, { handoff: "sales" }, ctx)).toEqual([]);
     const wrote = { ...good, tools: [{ name: "save_notes", args: { email: "a@b.c" } }] };
     expect(checkTurn(wrote, {}, ctx)).toEqual(["called save_notes unasked"]);
+  });
+
+  it("labels the Botpress baseline as an estimate", () => {
+    const spec = buildMajedSpec({
+      kbId: "kb_01m7gxtgpqh1ytwf9t49xyf1ww",
+      webhooks: WEBHOOKS,
+      instructions: INSTRUCTIONS,
+      catalogueIndex: renderIndex(catalogue),
+    });
+    const lines = baselineEstimate(spec, "You are Majed. ".repeat(50)).join("\n");
+    expect(lines).toContain("ESTIMATE, not measured");
+    expect(lines).toContain("| Builder instructions |");
+    expect(baselineEstimate(spec, undefined).join("\n")).toContain("no estimate");
   });
 
   it("computes percentiles by nearest rank", () => {
@@ -397,7 +420,13 @@ describe("Majed local eval target", () => {
     };
     model.respond(call("create_calendar_event", event, "c3"));
     model.respond(new AIMessage("تم إرسال التنبيه إليك بنجاح."));
-    model.respond(call("handoff_to_staff", { reason: "شكوى: دفع ولم تُفعّل الدورة" }, "c4"));
+    model.respond(
+      call(
+        "handoff_to_staff",
+        { reason: "شكوى: دفع ولم تُفعّل الدورة", summary: "كريم دفع ثمن دورة HVAC ولم تُفعّل في حسابه." },
+        "c4",
+      ),
+    );
     model.respond(new AIMessage("سيتم تحويلك الآن لأحد ممثلي خدمة العملاء. لحظات وسيكون معك مختص."));
     const target = localTarget(
       spec,
@@ -409,13 +438,15 @@ describe("Majed local eval target", () => {
       kb,
     );
     const session = await target.start("test");
-    const first = await session.send("رقم الدعم؟");
+    const context = { attributes: traineeAttributes(TRAINEE), metadata: {} };
+    const first = await session.send("رقم الدعم؟", context);
     expect(first.reply).toBe("رقم الدعم الفني 900000000");
     expect(first.tools.map((t) => t.name)).toEqual(["search_engosoft"]);
-    const second = await session.send("فكرني بكرة الساعة 8");
+    const second = await session.send("فكرني بكرة الساعة 8", context);
     expect(second.tools).toEqual([{ name: "cairo_now" }, { name: "create_calendar_event", args: event }]);
-    const third = await session.send("دفعت والدورة ما اتفعلتش");
+    const third = await session.send("دفعت والدورة ما اتفعلتش", context);
     expect(third.handoff).toBe("شكوى: دفع ولم تُفعّل الدورة");
+    expect(third.handoffSummary).toBe("كريم دفع ثمن دورة HVAC ولم تُفعّل في حسابه.");
     expect(third.costMicroUsd).toBeGreaterThan(0);
   });
 });

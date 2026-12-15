@@ -172,7 +172,7 @@ export function majedTools(webhooks: MajedWebhooks): ToolSpec[] {
       kind: "handoff",
       name: "handoff_to_staff",
       description:
-        "Hands the conversation to Engosoft's team (complaints and sales). The reason starts with «شكوى:» or «مبيعات:» followed by one Arabic sentence the staff read as the summary.",
+        "Hands the conversation to Engosoft's team (complaints and sales). The reason starts with «شكوى:» or «مبيعات:», which routes it; the summary is what the staff member reads first in Chatwoot.",
     },
   ];
   return tools as ToolSpec[];

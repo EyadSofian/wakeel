@@ -18,7 +18,7 @@
  * Writes docs/pilot/engosoft/private/majed-v2/reports/<target>-<time>.{md,json}.
  */
 import { randomUUID } from "node:crypto";
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -28,15 +28,16 @@ import {
   memoryCheckpointStore,
   runTurn,
   StoreCheckpointSaver,
+  userContextBlock,
 } from "@wakeel/agents";
 import type { AgentRunEvent, AgentSpec, Json } from "@wakeel/contracts";
 import { costMicroUsd, langchainChatModel, registry, type TokenUsage } from "@wakeel/llm";
-import { lexicalTokens } from "@wakeel/retrieval";
+import { lexicalTokens, tokenCounter } from "@wakeel/retrieval";
 import { exportFiles, loadCatalogue, loadWebhooks, PRIVATE } from "../build";
 import { type Catalogue, catalogueLinks, renderIndex } from "../catalogue";
 import { alwaysChecks, buttonsIn, FIXED_LINKS, includesNorm, linksIn } from "../checks";
 import { buildMajedSpec, CAIRO_NOW_SOURCE, cairoNow, type MajedWebhooks } from "../spec";
-import { CASES, type Case, type CheckContext, contextBlock, type TurnExpect, WELCOME_NOTE } from "./cases";
+import { CASES, type Case, type CheckContext, caseMetadata, type TurnExpect, traineeAttributes } from "./cases";
 
 /** What one turn produced, whatever the target. */
 export interface TurnRecord {
@@ -46,7 +47,10 @@ export interface TurnRecord {
   /** Time to the first reply text (first token locally, first message elsewhere). */
   firstMs?: number;
   tools: { name: string; args?: Record<string, unknown> }[];
+  /** The handoff's reason (`شكوى: …` / `مبيعات: …`). */
   handoff?: string;
+  /** The model's account of the conversation for the person taking over (ADR-107 §3). */
+  handoffSummary?: string;
   tokens?: TokenUsage;
   costMicroUsd?: number;
   modelCalls?: number;
@@ -68,8 +72,14 @@ export interface Target {
   seesTools: boolean;
   start(caseName: string): Promise<Session>;
 }
+/** What the bridge sends with each message (ADR-107): the stored user data and this message's metadata. */
+export interface TurnContext {
+  attributes: Record<string, unknown>;
+  metadata: Record<string, unknown>;
+}
+
 export interface Session {
-  send(text: string): Promise<Omit<TurnRecord, "user" | "problems">>;
+  send(text: string, context: TurnContext): Promise<Omit<TurnRecord, "user" | "problems">>;
 }
 
 const WRITE_TOOLS = ["save_notes", "create_calendar_event", "email_quiz_result"];
@@ -121,6 +131,7 @@ export function checkTurn(
     else {
       const kind = /^\s*شكوى\s*:/u.test(t.handoff) ? "complaint" : /^\s*مبيعات\s*:/u.test(t.handoff) ? "sales" : "?";
       if (kind !== expect.handoff) out.push(`handoff reason "${t.handoff}" is not ${expect.handoff}`);
+      if (t.handoffSummary !== undefined && t.handoffSummary.trim().length < 10) out.push("handoff summary is empty");
     }
   } else if (t.handoff) out.push(`unexpected handoff: ${t.handoff}`);
   if (ctx.seesTools) {
@@ -214,9 +225,9 @@ export function localTarget(
       const checkpointer = new StoreCheckpointSaver(memoryCheckpointStore());
       const threadId = `eval-${randomUUID()}`;
       return {
-        async send(text) {
+        async send(text, context) {
           const tools: TurnRecord["tools"] = [];
-          let handoff: string | undefined;
+          let handoff: { reason: string; summary: string } | undefined;
           let usage = ZERO;
           let cost = 0;
           const ports: AgentPorts = {
@@ -252,9 +263,9 @@ export function localTarget(
                 return cairoNow(new Date()) as unknown as Json;
               },
             },
-            async handoff({ reason }) {
-              handoff = reason;
-              tools.push({ name: "handoff_to_staff", args: { reason } });
+            async handoff({ reason, summary }) {
+              handoff = { reason, summary };
+              tools.push({ name: "handoff_to_staff", args: { reason, summary } });
             },
             now: () => new Date(),
           };
@@ -266,7 +277,18 @@ export function localTarget(
             ports,
             checkpointer,
             threadId,
-            input: { kind: "message", text },
+            // The worker builds this block from the stored user and the message metadata; the runtime
+            // sends it to the model only when it changed (ADR-107 §1).
+            input: {
+              kind: "message",
+              text,
+              ...withBlock(
+                userContextBlock({
+                  user: context.attributes as Record<string, Json>,
+                  message: context.metadata as Record<string, Json>,
+                }),
+              ),
+            },
             emit: (e: AgentRunEvent) => {
               if (e.type === "token" && firstMs === undefined) firstMs = Date.now() - started;
               if (e.type === "tool_started" && e.agent === "main") names.push(e.tool);
@@ -279,7 +301,7 @@ export function localTarget(
             ms: Date.now() - started,
             ...(firstMs === undefined ? {} : { firstMs }),
             tools,
-            ...(handoff ? { handoff } : {}),
+            ...(handoff ? { handoff: handoff.reason, handoffSummary: handoff.summary } : {}),
             tokens: usage,
             costMicroUsd: cost,
             modelCalls: result.modelCalls,
@@ -316,7 +338,7 @@ function bridgeTarget(base: string, key: string): Target {
     async start() {
       const conv = `majed-eval-${randomUUID()}`;
       return {
-        async send(text) {
+        async send(text, context) {
           const started = Date.now();
           const res = await fetch(`${base}/conversations/${conv}/messages?wait=55`, {
             method: "POST",
@@ -325,7 +347,12 @@ function bridgeTarget(base: string, key: string): Target {
               "content-type": "application/json",
               "idempotency-key": randomUUID(),
             },
-            body: JSON.stringify({ userId: `${conv}-user`, message: { type: "text", text } }),
+            body: JSON.stringify({
+              userId: `${conv}-user`,
+              user: { name: String(context.attributes["name"] ?? "Majed eval"), attributes: context.attributes },
+              message: { type: "text", text },
+              metadata: context.metadata,
+            }),
           });
           const ms = Date.now() - started;
           if (!res.ok) return { reply: "", ms, tools: [], error: `HTTP ${res.status}` };
@@ -339,7 +366,7 @@ function bridgeTarget(base: string, key: string): Target {
             reply: bridgeText(body.messages.map((m) => m.payload)),
             ms,
             tools: [],
-            ...(handoff ? { handoff: handoff.reason ?? handoff.summary ?? "" } : {}),
+            ...(handoff ? { handoff: handoff.reason ?? "", handoffSummary: handoff.summary ?? "" } : {}),
             ...(body.status === "failed" ? { error: "turn failed" } : {}),
           };
         },
@@ -373,6 +400,8 @@ function botpressTarget(webhookId: string): Target {
       const seen = new Set<string>();
       return {
         async send(text) {
+          // Botpress gets the bare text: its own context path is the bridge's, so trainee cases are
+          // not comparable there and the report says so.
           const started = Date.now();
           await json("/messages", {
             method: "POST",
@@ -411,12 +440,12 @@ function botpressTarget(webhookId: string): Target {
 
 // ── Running and reporting ─────────────────────────────────────────────────
 
-/** The text the bridge sends for a case's turn: notes and context on the first message only. */
-export function wireText(c: Case, index: number, user: string): string {
-  if (index > 0) return user;
-  const parts = [c.welcomed ? WELCOME_NOTE : "", contextBlock(c.trainee)].filter(Boolean);
-  return `${parts.join("\n\n")}\n\n${user}`;
+/** The context a case's turns carry, as the bridge sends it. */
+export function turnContext(c: Case): TurnContext {
+  return { attributes: traineeAttributes(c.trainee), metadata: caseMetadata(c) };
 }
+
+const withBlock = (context: string | undefined) => (context ? { context } : {});
 
 export function percentile(values: number[], p: number): number {
   if (values.length === 0) return 0;
@@ -433,7 +462,31 @@ function allowedLinks(catalogue: Catalogue, files: Record<string, string>): Set<
   return allowed;
 }
 
-function report(target: string, results: CaseRecord[], model: string): string {
+/**
+ * The Botpress baseline when it cannot be measured (no Chat API webhook id or PAT here): what the
+ * two prompts cost per model call, counted with the same tokenizer, and the hops a course question
+ * takes. Labelled as an estimate in the report; Botpress' own LLMz scaffolding, KB passages and
+ * Gemini prices are not counted, so the live figure is higher than this.
+ */
+export function baselineEstimate(spec: AgentSpec, liveInstructions: string | undefined): string[] {
+  const count = tokenCounter("text-embedding-3-large").count;
+  const v2 = count(spec.instructions);
+  const lines = ["", "## Botpress baseline — ESTIMATE, not measured", ""];
+  if (!liveInstructions) return [...lines, "The live prompt export is not in the private folder; no estimate."];
+  const live = count(liveInstructions);
+  return [
+    ...lines,
+    "| Per model call (cl100k tokens) | Live Botpress | Majed v2 |",
+    "|---|---|---|",
+    `| Builder instructions | ${live} (plus LLMz scaffolding, not counted) | ${v2} (rules + catalogue index) |`,
+    "| Course page / mode / instructor question | ≥ 2 LLMz iterations (KB search, then the answer) | 1 model call (index in the prompt) |",
+    "| Prompt cache | Gemini context caching not configured in the export | the same system prompt every call (provider cache) |",
+    "",
+    "No live latency or cost figure: the Chat API webhook id and a Botpress PAT were not available.",
+  ];
+}
+
+function report(target: string, results: CaseRecord[], model: string, baseline: string[] = []): string {
   const turns = results.flatMap((r) => r.turns);
   const ms = turns.map((t) => t.ms);
   const first = turns.flatMap((t) => (t.firstMs === undefined ? [] : [t.firstMs]));
@@ -472,6 +525,7 @@ function report(target: string, results: CaseRecord[], model: string): string {
       `| ${r.critical ? "**" : ""}${r.name}${r.critical ? "**" : ""} | ${r.pass ? "pass" : "FAIL"} | ${r.turns.map((t) => t.ms).join(", ")} | ${problems.join("; ").replace(/\|/gu, "/") || "—"} |`,
     );
   }
+  lines.push(...baseline);
   lines.push("", "## Transcripts", "");
   for (const r of results) {
     lines.push(`### ${r.name}`, "");
@@ -534,10 +588,10 @@ async function main() {
   for (const c of cases) {
     const session = await target.start(c.name);
     const turns: TurnRecord[] = [];
-    for (const [i, turn] of c.turns.entries()) {
+    for (const turn of c.turns) {
       let t: Omit<TurnRecord, "user" | "problems">;
       try {
-        t = await session.send(wireText(c, i, turn.user));
+        t = await session.send(turn.user, turnContext(c));
       } catch (err) {
         t = { reply: "", ms: 0, tools: [], error: err instanceof Error ? err.message : String(err) };
       }
@@ -561,7 +615,14 @@ async function main() {
   const dir = join(PRIVATE, "majed-v2/reports");
   mkdirSync(dir, { recursive: true });
   const stamp = new Date().toISOString().replace(/[:.]/gu, "-");
-  const md = report(target.name, results, `${spec.model.id} (${spec.model.reasoning})`);
+  const liveFile = join(PRIVATE, "migration/majed-instructions.md");
+  const live = existsSync(liveFile) ? /````text\n([\s\S]*?)````/u.exec(readFileSync(liveFile, "utf8"))?.[1] : undefined;
+  const md = report(
+    target.name,
+    results,
+    `${spec.model.id} (${spec.model.reasoning})`,
+    target.name === "botpress" ? [] : baselineEstimate(spec, live),
+  );
   writeFileSync(join(dir, `${target.name}-${stamp}.md`), md);
   writeFileSync(join(dir, `${target.name}-${stamp}.json`), JSON.stringify(results, null, 2));
   console.log(md.split("\n## Transcripts")[0]);

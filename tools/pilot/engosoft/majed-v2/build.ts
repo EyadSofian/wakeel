@@ -2,6 +2,7 @@
  * Builds Majed (v2 agent) from the private Botpress export and instructions.
  *
  *   pnpm tsx tools/pilot/engosoft/majed-v2/build.ts --kb kb_… [--reasoning low] [--check-links]
+ *                                                   [--webhooks <file>]   (a test agent: n8n sinks)
  *
  * Reads (git-ignored):
  *   docs/pilot/engosoft/private/migration/sources/majed-bpz/{cloud_files.json,files/*}
@@ -78,8 +79,8 @@ export function loadCatalogue(files = exportFiles(), excluded = EXCLUDED): Catal
 }
 
 /** The live bot's n8n webhook addresses, from the private folder. */
-export function loadWebhooks(): MajedWebhooks {
-  const raw = JSON.parse(readFileSync(join(PRIVATE, "majed-v2/webhooks.json"), "utf8")) as Partial<MajedWebhooks>;
+export function loadWebhooks(file = join(PRIVATE, "majed-v2/webhooks.json")): MajedWebhooks {
+  const raw = JSON.parse(readFileSync(file, "utf8")) as Partial<MajedWebhooks>;
   for (const key of ["saveNotes", "calendar", "quizEmail"] as const)
     if (!raw[key]?.startsWith("https://")) throw new Error(`webhooks.json needs an https "${key}" address`);
   return raw as MajedWebhooks;
@@ -100,6 +101,9 @@ async function main() {
       kb: { type: "string" },
       reasoning: { type: "string", default: "low" },
       "check-links": { type: "boolean", default: false },
+      // A test agent in production must not e-mail people or fill calendars: point its three tools
+      // at a sink with a second private file of the same shape.
+      webhooks: { type: "string" },
     },
   });
   if (!values.kb) throw new Error("Pass --kb <knowledge base id> (the KB the files in out/kb are uploaded to)");
@@ -108,7 +112,7 @@ async function main() {
   const instructions = readFileSync(join(PRIVATE, "majed-v2/instructions.md"), "utf8");
   const spec = buildMajedSpec({
     kbId: values.kb,
-    webhooks: loadWebhooks(),
+    webhooks: loadWebhooks(values.webhooks ? resolve(values.webhooks) : undefined),
     instructions,
     catalogueIndex: renderIndex(catalogue),
     reasoning: values.reasoning as "low",
