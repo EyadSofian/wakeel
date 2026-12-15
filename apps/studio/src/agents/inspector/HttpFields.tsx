@@ -1,11 +1,20 @@
-import type { HttpToolSpec, ToolSpec } from "@wakeel/contracts/browser";
+import type { HttpHeaderValue, HttpToolSpec, ToolSpec } from "@wakeel/contracts/browser";
 import { Button, Field, Input, Select } from "@wakeel/ui";
 import { Globe } from "lucide-react";
 import type { z } from "zod";
 import { useT } from "../../i18n";
 import { EXAMPLE_URL, Section, useIssue } from "./parts";
 
-/** An HTTP tool's request: method, address and headers, a header's value plain or from a secret. */
+/**
+ * An HTTP tool's request: method, address and headers. A header's value is written text, a secret,
+ * or the signed-in end user's credential that the host app sends (ADR-107 §2).
+ */
+
+type Source = "text" | "secret" | "credential";
+const sourceOf = (value: HttpHeaderValue): Source =>
+  typeof value === "string" ? "text" : "endUser" in value ? "credential" : "secret";
+const emptyOf = (source: Source): HttpHeaderValue =>
+  source === "text" ? "" : source === "secret" ? { secret: "" } : { endUser: "credential" };
 
 export function HttpFields({
   index,
@@ -19,7 +28,7 @@ export function HttpFields({
   const t = useT();
   const urlIssue = useIssue(`tools.${index}.url`);
   const headers = Object.entries(tool.headers ?? {});
-  const writeHeaders = (rows: [string, string | { secret: string }][]) =>
+  const writeHeaders = (rows: [string, HttpHeaderValue][]) =>
     set({ headers: Object.fromEntries(rows.filter(([k]) => k)) } as Partial<ToolSpec>);
   return (
     <Section title={t("inspector.http.title")} icon={Globe}>
@@ -54,42 +63,76 @@ export function HttpFields({
       <div className="flex flex-col gap-3">
         <span className="text-body font-medium text-primary">{t("inspector.http.headers")}</span>
         {headers.map(([name, value], i) => {
-          const secret = typeof value === "object";
+          const source = sourceOf(value);
+          const set = (next: HttpHeaderValue) => writeHeaders(headers.map((h, j) => (j === i ? [h[0], next] : h)));
           return (
             // biome-ignore lint/suspicious/noArrayIndexKey: rows are edited in place; a name is not a stable key while it is typed.
             <div key={i} className="flex flex-col gap-3 rounded-sm border border-hairline p-4">
-              <div className="grid grid-cols-2 gap-3">
-                <Input
-                  aria-label={t("inspector.http.headerName")}
-                  value={name}
-                  onChange={(e) => writeHeaders(headers.map((h, j) => (j === i ? [e.target.value, h[1]] : h)))}
-                  dir="ltr"
-                />
-                <Input
-                  aria-label={secret ? t("inspector.http.secretName") : t("inspector.http.headerValue")}
-                  placeholder={secret ? "CRM_TOKEN" : t("inspector.http.valuePlaceholder")}
-                  value={secret ? value.secret : value}
-                  onChange={(e) =>
-                    writeHeaders(
-                      headers.map((h, j) =>
-                        j === i ? [h[0], secret ? { secret: e.target.value } : e.target.value] : h,
-                      ),
-                    )
-                  }
-                  dir="ltr"
-                />
-              </div>
-              <label className="flex items-center gap-2 text-small text-secondary">
-                <input
-                  type="checkbox"
-                  className="accent-accent"
-                  checked={secret}
-                  onChange={(e) =>
-                    writeHeaders(headers.map((h, j) => (j === i ? [h[0], e.target.checked ? { secret: "" } : ""] : h)))
-                  }
-                />
-                {t("inspector.http.fromSecret")}
-              </label>
+              <Field label={t("inspector.http.headerName")}>
+                {(c) => (
+                  <Input
+                    {...c}
+                    value={name}
+                    onChange={(e) => writeHeaders(headers.map((h, j) => (j === i ? [e.target.value, h[1]] : h)))}
+                    dir="ltr"
+                  />
+                )}
+              </Field>
+              <Field label={t("inspector.http.source")}>
+                {(c) => (
+                  <Select {...c} value={source} onChange={(e) => set(emptyOf(e.target.value as Source))}>
+                    <option value="text">{t("inspector.http.source.text")}</option>
+                    <option value="secret">{t("inspector.http.source.secret")}</option>
+                    <option value="credential">{t("inspector.http.source.credential")}</option>
+                  </Select>
+                )}
+              </Field>
+              {typeof value === "string" ? (
+                <Field label={t("inspector.http.headerValue")}>
+                  {(c) => (
+                    <Input
+                      {...c}
+                      placeholder={t("inspector.http.valuePlaceholder")}
+                      value={value}
+                      onChange={(e) => set(e.target.value)}
+                      dir="ltr"
+                    />
+                  )}
+                </Field>
+              ) : "endUser" in value ? (
+                <Field label={t("inspector.http.prefix")}>
+                  {(c) => (
+                    <Input
+                      {...c}
+                      placeholder={t("inspector.http.prefixPlaceholder")}
+                      value={value.prefix ?? ""}
+                      onChange={(e) =>
+                        set(
+                          e.target.value
+                            ? { endUser: "credential", prefix: e.target.value }
+                            : { endUser: "credential" },
+                        )
+                      }
+                      dir="ltr"
+                    />
+                  )}
+                </Field>
+              ) : (
+                <Field label={t("inspector.http.secretName")}>
+                  {(c) => (
+                    <Input
+                      {...c}
+                      placeholder={t("inspector.http.secretPlaceholder")}
+                      value={value.secret}
+                      onChange={(e) => set({ secret: e.target.value })}
+                      dir="ltr"
+                    />
+                  )}
+                </Field>
+              )}
+              {source === "credential" ? (
+                <p className="text-small text-tertiary">{t("inspector.http.credentialNote")}</p>
+              ) : null}
             </div>
           );
         })}

@@ -57,7 +57,10 @@ export const SPEC = {
       approval: "always",
       method: "POST",
       url: "https://helpdesk.example.com/api/tickets",
-      headers: { Authorization: { secret: "HELPDESK_TOKEN" } },
+      headers: {
+        Authorization: { secret: "HELPDESK_TOKEN" },
+        "X-Customer-Identity": { endUser: "credential", prefix: "Bearer " },
+      },
       input: {
         type: "object",
         properties: {
