@@ -1,6 +1,6 @@
 # ADR-110: Agents behind chatwoot-actions — a router pair, an inactivity note, channel-bound tool fields and a small-talk model
 
-**Status:** proposed (2026-12-15).
+**Status:** accepted (Eyad, 2026-12-15). Proposed the same day.
 **Owner input:** Eyad, 2026-12-15: move Fahd (Engosoft's Botpress triage bot) onto a Wakeelk v2 agent; reuse every existing token, webhook and service (Chatwoot at chat.engosoft.com, the `chatwoot-actions` service, n8n); rotate nothing; faster, fewer tokens, no wrong replies; replies on `gpt-6.1-terra`, greetings on `gpt-6-luna`, never Sol.
 **Changes:** `apps/adapter-chatwoot` gains a second pair kind, `router`, with an inactivity note. `HttpToolSpec` gains `bind`. `ModelSpec` gains `fast`. No migration.
 **Builds on:** ADR-079 (agents on LangGraph), ADR-107 (end-user context), ADR-073 (fast model for small talk only), ADR-020 (egress), Phase 14 (Chatwoot adapter).
