@@ -17,6 +17,7 @@ export {
   type StoredWrite,
 } from "./checkpoint";
 export { type CompiledAgent, type CompileOptions, compileAgent } from "./compile";
+export { CONTEXT_MAX_CHARS, type UserContextInput, userContextBlock } from "./context";
 export {
   addTokens,
   budgetMessage,

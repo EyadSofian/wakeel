@@ -1,4 +1,11 @@
-import { type RunTurnOptions, runTurn, StoreCheckpointSaver, type TurnInput, type TurnResult } from "@wakeel/agents";
+import {
+  type RunTurnOptions,
+  runTurn,
+  StoreCheckpointSaver,
+  type TurnInput,
+  type TurnResult,
+  userContextBlock,
+} from "@wakeel/agents";
 import { activityMessage, conversationDeltasChannel } from "@wakeel/bridge";
 import {
   type AgentRunEvent,
@@ -52,8 +59,24 @@ export function cardsMessage(cards: readonly CardBody[]): BotMessagePayload | un
 export const APPROVAL_EVENT = "agent.approval";
 const ApprovalPayload = z.object({ decisions: z.array(ApprovalDecision).min(1).max(20) });
 
-/** The runtime's input from the turn's events; `undefined` when there is nothing to answer. */
-export function turnInput(events: readonly InboundEventRecord[]): TurnInput | undefined {
+/** The newest `metadata` among the turn's events: the host's facts about this message (ADR-107 §1). */
+function newestMetadata(events: readonly InboundEventRecord[]): Record<string, Json> | undefined {
+  for (let i = events.length - 1; i >= 0; i--) {
+    const m = (events[i] as InboundEventRecord).payload["metadata"];
+    if (m !== null && typeof m === "object" && !Array.isArray(m)) return m as Record<string, Json>;
+  }
+  return undefined;
+}
+
+/**
+ * The runtime's input from the turn's events; `undefined` when there is nothing to answer. `user`
+ * is what the host stored about the end user; with the newest metadata it becomes the turn's user
+ * context, which the runtime sends to the model only when it changed (ADR-107 §1).
+ */
+export function turnInput(
+  events: readonly InboundEventRecord[],
+  user: Record<string, Json> = {},
+): TurnInput | undefined {
   const [first] = events;
   if (!first) return undefined;
   if (first.kind === "event" && first.payload["name"] === APPROVAL_EVENT) {
@@ -73,7 +96,10 @@ export function turnInput(events: readonly InboundEventRecord[]): TurnInput | un
     return [];
   });
   const text = texts.join("\n").trim();
-  return text ? { kind: "message", text } : undefined;
+  if (!text) return undefined;
+  const metadata = newestMetadata(events);
+  const context = userContextBlock({ user, ...(metadata ? { message: metadata } : {}) });
+  return { kind: "message", text, ...(context ? { context } : {}) };
 }
 
 export interface AgentTurnRun {
@@ -82,6 +108,8 @@ export interface AgentTurnRun {
   ctx: AgentTurnContext & { connectionId: string };
   spec: AgentSpec;
   events: readonly InboundEventRecord[];
+  /** What the host app stored about the end user (ADR-107 §1); never the credential. */
+  endUser?: Record<string, Json>;
   ports: Omit<AgentPortDeps, "handoff" | "now" | "db">;
   publish(channel: string, message: string): Promise<void>;
   appendOutbox(tx: Tx, events: readonly NewOutboxEvent[]): Promise<void>;
@@ -110,7 +138,7 @@ const STATUS: Record<TurnResult["status"], AgentTurnOutcome["status"]> = {
 export async function runAgentTurn(run: AgentTurnRun): Promise<AgentTurnOutcome> {
   const { db, ctx } = run;
   const tx = <T>(fn: (t: Tx) => Promise<T>) => db.withWorkspace(ctx.workspaceId, fn);
-  const input = turnInput(run.events);
+  const input = turnInput(run.events, run.endUser);
   if (!input) return { status: "completed", messageCount: 0, result: undefined };
 
   let messageCount = 0;
@@ -228,17 +256,18 @@ export async function runAgentTurn(run: AgentTurnRun): Promise<AgentTurnOutcome>
       ...config,
       db,
       now: run.now,
-      handoff: async (reason) => {
+      // ADR-107 §3: the model's own summary is what the person taking over reads first.
+      handoff: async (reason, summary) => {
         handedOff = true;
         await tx(async (t) => {
           await writeConversation(t, ctx.conversationId, ctx.epoch, {
             state: { ...emptyState(), status: "handed_off" },
-            handoff: { reason, summary: "" },
+            handoff: { reason, summary },
           });
           await run.appendOutbox(t, [
             {
               type: "handoff.requested",
-              payload: { turnId: ctx.turnId, data: { reason, summary: "", variables: {} } },
+              payload: { turnId: ctx.turnId, data: { reason, summary, variables: {} } },
             },
           ]);
         });
