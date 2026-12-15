@@ -7,6 +7,7 @@ import { mockEvalReview } from "./eval-review-fixtures";
 import { type MockState, mockApi } from "./mock-api";
 import { say } from "./say";
 import { type Screen, type ScreenState, selectedScreens, THEMES } from "./screens";
+import { readyForShot } from "./settle";
 
 /**
  * `pnpm studio:shots [--screen <id>] [--update]` (design system §8.1). Writes
@@ -576,6 +577,7 @@ for (const screen of selectedScreens()) {
           if (process.env["MARKETING_SAMPLE_NAMES"] === "1") await applySampleNames(page);
 
           mkdirSync(`${SHOTS_DIR}/${screen.id}`, { recursive: true });
+          await readyForShot(page);
           await page.screenshot({ path: `${SHOTS_DIR}/${screen.id}/${name}.png`, fullPage: true });
           await expect(page).toHaveScreenshot(`${screen.id}/${screen.id === "evals" ? "review-" : ""}${name}.png`, {
             fullPage: true,

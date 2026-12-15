@@ -443,9 +443,11 @@ export function agentSecrets(spec: Pick<AgentSpec, "tools">): AgentSecret[] {
   };
   for (const tool of spec.tools) {
     if (tool.kind === "http")
-      for (const value of Object.values(tool.headers)) if (typeof value !== "string" && "secret" in value) add(value.secret, tool.name);
+      for (const value of Object.values(tool.headers))
+        if (typeof value !== "string" && "secret" in value) add(value.secret, tool.name);
     if (tool.kind === "mcp") {
-      for (const value of Object.values(tool.headers)) if (typeof value !== "string" && "secret" in value) add(value.secret, tool.name);
+      for (const value of Object.values(tool.headers))
+        if (typeof value !== "string" && "secret" in value) add(value.secret, tool.name);
       if (tool.auth) add(tool.auth.secret, tool.name);
     }
   }

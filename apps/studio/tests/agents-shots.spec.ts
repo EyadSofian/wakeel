@@ -4,6 +4,7 @@ import { BOT, json, mockAgents, SHOT_TIME, SHOTS_DIR, SIZES, SPEC, WS } from "./
 import type { MockState } from "./mock-api";
 import { say } from "./say";
 import { THEMES } from "./screens";
+import { readyForShot } from "./settle";
 
 /**
  * Studio v2 agent screens (ADR-079 §3, ADR-086) for the screenshot review (design system §8): agents
@@ -559,6 +560,7 @@ for (const shot of SHOTS) {
           await page.evaluate(() => document.fonts.ready);
           await shot.prepare?.(page, state);
           mkdirSync(`${SHOTS_DIR}/${shot.screen}`, { recursive: true });
+          await readyForShot(page);
           await page.screenshot({ path: `${SHOTS_DIR}/${shot.screen}/${name}.png` });
           await expect(page).toHaveScreenshot(`${shot.screen}/${name}.png`);
         });
