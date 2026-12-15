@@ -87,7 +87,10 @@ export const McpToolSpec = z.object({
   allow: z.array(z.string().min(1).max(64)).min(1).max(50),
 });
 
-/** A JavaScript function run in the sandbox: `export default async function (input, ctx) { … }`. */
+/**
+ * JavaScript run in the sandbox as the body of an async function: `input` holds the tool's input and
+ * the result is what it returns (`return { … }`). It is not a module, so `export default` does not parse.
+ */
 export const CodeToolSpec = z.object({
   ...toolBase,
   kind: z.literal("code"),

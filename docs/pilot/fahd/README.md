@@ -46,7 +46,34 @@ Only 8 of the 27 nodes in the Botpress export can be reached from the start node
 
 Token counts use the `o200k_base` tokenizer as a proxy for both models.
 
-We have not measured the Botpress side. Its AI spend per conversation is in the Botpress dashboard (Fahd → Usage). Open item: read the last 30 days of spend and conversation count there and put them next to the eval numbers below.
+### Cost per conversation — an ESTIMATE, not a measurement
+
+Nobody can measure the live Botpress bot: there is no Botpress PAT, and real Chatwoot traffic must not be used. The Wakeelk side is measured by the Bridge eval (below) once a test agent is deployed. Until then, both columns are estimates built from the measured prompt sizes and stated assumptions.
+
+Each row says whether its numbers are measured (M) or assumed (A).
+
+| | Botpress Fahd (Gemini 2.5 Flash) | Wakeelk Fahd (gpt-6.1-terra) |
+|---|---|---|
+| Model calls per typical conversation (two customer turns, one hand-over) | 3–4 LLMz iterations: one per reply, plus a forced think and a transition, plus one per search (A) | 3–4: one per reply, plus `hand_over` and its closing line, plus one per search (A) |
+| Input tokens per call | 3,900–5,900 (A). That is 1,315 of instructions (M), about 350 of pasted transcript and customer data (A), 200 of conversation (A), and 2,000–4,000 of LLMz framework prompt (A: it is not in the export) | 1,900–2,500 (A). That is 1,720 fixed (M), about 80 of `<user_context>` (A) and 100–700 of history (A); a search adds about 800 of passages |
+| Output tokens per call | 150–400: generated TSX code, plus forced thinking (A) | 40–300: the reply or the hand-over, at `low` reasoning (A) |
+| Price per million tokens, in / out | $0.30 / $2.50 (A: Google's list price, assuming Botpress passes AI spend through at cost) | $1 / $5 (M: the registry) |
+| **Estimated cost per conversation** | **≈ $0.005–0.011** | **≈ $0.006–0.016 at registry prices** |
+
+**What the estimate says.**
+
+- Wakeelk Fahd should send about 40–60% fewer input tokens per call.
+- terra costs about 3× Gemini Flash per input token and 2× per output token.
+- At list prices, Fahd on terra is therefore **not expected to be cheaper than Botpress on Gemini Flash, and may cost up to about 1.5× as much.**
+- One thing could change that. The 1,720-token fixed prefix is long enough for OpenAI's automatic prompt caching. If terra's cached-input price is a small fraction of its input price (the registry has no cached price for terra yet), most of the input cost goes away. Nobody has checked that price.
+
+**The decision for Eyad:**
+
+- (a) keep terra for every reply, and accept similar or higher AI spend for fewer mistakes;
+- (b) `reasoning: "none"`, which costs less and is faster but is untested for the six-line summary;
+- (c) luna for more than small talk, which is cheapest but goes against ADR-073's lesson, and is not recommended.
+
+My recommendation is (a), and to decide after the Bridge eval gives real tokens, cache hits and spend. The Botpress dashboard (Fahd → Usage, last 30 days of spend ÷ conversations) would turn the left column into a measurement.
 
 ## Eval
 
@@ -72,14 +99,41 @@ Per case it checks:
 - exactly one hand-over, and no unneeded questions;
 - knowledge facts: 27 hours, Tabby/Tamara, the instructor, recorded or online, working hours.
 
+### Over the Bridge, against a deployed test agent (how this pilot is measured)
+
+Model keys exist only in production, so the real-model run goes through the Bridge.
+
+1. In the Engosoft workspace, create a separate agent **"Fahd (eval)"** from `build/fahd-eval.agent.json` (written by `build.ts`).
+   - Its `hand_over` has the same name, description and input as the real one, so the model sees exactly the same tool.
+   - It is a sandboxed function that returns chatwoot-actions' success answer and calls nothing.
+   - It needs no secret.
+2. Add the knowledge entry, publish, and add a Bridge connection (no webhook needed).
+3. Run:
+
+   ```bash
+   FAHD_EVAL_API_URL=https://<platform> FAHD_EVAL_BRIDGE_KEY=wk_bridge_… pnpm tsx tools/pilot/engosoft/fahd/evals/bridge.ts run
+   ```
+
+   - Each case is a new conversation, `fahd-eval-<run>-<case>`, streamed over SSE.
+   - The run measures time to the first reply text and to the end of the turn.
+   - It grades every reply. Each hand-over's department is read from its closing line.
+4. The Bridge shows neither tool inputs nor tokens. To grade course, name, complaint and summary, and to price the run:
+   - export the printed `agent_events` query as JSON;
+   - run `bridge.ts regrade --report <eval-bridge-….json> --events <file>`.
+
+### Locally, with the runtime in process
+
 ```bash
 pnpm tsx tools/pilot/engosoft/fahd/build.ts --sources <botpress export dir>
 PLATFORM_OPENAI_API_KEY=… pnpm tsx tools/pilot/engosoft/fahd/evals/run.ts
 ```
 
-The run uses the real runtime (`runTurn`) and the real model. Knowledge comes from a local BM25 index over the same files, which is a floor for production retrieval. The hand-over is answered in memory, so nothing reaches Chatwoot.
+- This uses the real runtime (`runTurn`) and the real model.
+- Knowledge comes from a local BM25 index over the same files, a floor for production retrieval.
+- The hand-over is answered in memory, so nothing reaches Chatwoot.
+- It needs a model key, so it runs only where one is allowed. Platform keys are never copied to a laptop.
 
-**Results: not run yet.** No model key is available on the build machine (see the PR).
+**Results: not run yet.** The Bridge run waits for the test agent. Unit tests run both harnesses on a fake model.
 
 ## Production apply (after ADR-110 is accepted and built)
 

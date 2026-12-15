@@ -84,10 +84,11 @@ export function checkSummary(summary: unknown, department: string, customer: Cus
   return problems;
 }
 
-function checkHandOver(call: HandOverCall, want: HandOverCheck, customer: Customer): string[] {
+function checkHandOver(call: HandOverCall, want: HandOverCheck, customer: Customer, fields: boolean): string[] {
   const problems: string[] = [];
   if (call.department !== want.department)
     problems.push(`department ${String(call.department)}, wanted ${want.department}`);
+  if (!fields) return problems;
   if (want.course && !want.course.test(String(call.course ?? "")))
     problems.push(`course "${String(call.course)}" does not match ${want.course}`);
   if (want.fullName && !want.fullName.test(String(call.fullName ?? "")))
@@ -119,7 +120,27 @@ function checkTurn(index: number, turn: TurnRecord, check: TurnCheck | undefined
 }
 
 /** Every rule the case breaks; empty when the conversation passes. */
-export function grade(c: EvalCase, turns: readonly TurnRecord[]): Failure[] {
+/**
+ * The hand-over a reply shows when the tool calls themselves cannot be seen (a run over the Bridge
+ * without run details): each fixed closing line belongs to one department.
+ */
+export function handOversFromReply(reply: string): HandOverCall[] {
+  const text = normalise(reply);
+  const found = (Object.keys(CLOSING) as (keyof typeof CLOSING)[]).find((k) => text.includes(normalise(CLOSING[k])));
+  if (!found) return [];
+  return [{ department: found === "links" ? "operations" : found }];
+}
+
+export interface GradeOptions {
+  /**
+   * `false` when only the department of each hand-over is known (inferred from the closing line):
+   * course, name, complaint and the summary are then not checked, and the report says so.
+   */
+  fields?: boolean;
+}
+
+export function grade(c: EvalCase, turns: readonly TurnRecord[], options: GradeOptions = {}): Failure[] {
+  const fields = options.fields ?? true;
   const failures: Failure[] = [];
   const fail = (f: Failure) => failures.push(f);
   for (const [i, t] of turns.entries()) checkTurn(i, t, c.turns[i]?.check, fail);
@@ -132,7 +153,7 @@ export function grade(c: EvalCase, turns: readonly TurnRecord[]): Failure[] {
     if (calls.length !== 1) fail({ turn: "final", rule: "exactly one hand-over", detail: `${calls.length} call(s)` });
     const first = calls[0];
     if (first) {
-      for (const p of checkHandOver(first.call, want, c.customer))
+      for (const p of checkHandOver(first.call, want, c.customer, fields))
         fail({ turn: first.turn, rule: "hand-over fields", detail: p });
       if (c.final?.handOverBy !== undefined && first.turn > c.final.handOverBy)
         fail({

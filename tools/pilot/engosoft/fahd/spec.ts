@@ -34,11 +34,19 @@ export type Department = (typeof DEPARTMENTS)[number];
  * agent must not go live; `contextFields` in the build output lists them for that step.
  */
 export const HAND_OVER_CONTEXT_FIELDS = {
-  conversationId: { from: "user.attributes.chatwootConversationId" },
-  phone: { from: "user.phone" },
+  conversationId: { endUser: "attribute", key: "chatwootConversationId" },
+  phone: { endUser: "phone" },
   resolvedReentry: { value: true },
   isBroadcastReply: { value: false },
   source: { value: "wakeelk-fahd" },
+} as const;
+
+/** What chatwoot-actions answers a hand-over that routed the conversation (`handleBotpressCloudHandoff`). */
+export const ACTIONS_OK = {
+  ok: true,
+  action: "botpress_cloud_handoff",
+  department: "",
+  routing: { action: "department_team_queue" },
 } as const;
 
 /** The hand-over call: `POST /botpress-cloud` on chatwoot-actions, the payload Botpress sends today. */
@@ -78,6 +86,26 @@ export function handOverTool(actionsUrl = CHATWOOT_ACTIONS_URL): ToolInput {
 }
 
 /**
+ * The hand-over of the eval build: the same name, description and input as `handOverTool`, so the
+ * model sees exactly the same tool, but a sandboxed function that answers like chatwoot-actions and
+ * calls nothing. A test agent built with it can take real traffic shapes over the Bridge without ever
+ * touching a Chatwoot conversation; its calls show in the agent's Runs.
+ */
+export function evalHandOverTool(): ToolInput {
+  const real = handOverTool();
+  if (real.kind !== "http") throw new Error("hand_over is an http tool");
+  return {
+    kind: "code",
+    name: real.name,
+    description: real.description,
+    ...(real.input ? { input: real.input } : {}),
+    // A function body: the worker puts `const input = event.input;` before it and the sandbox runs it
+    // inside an async function (apps/sandbox run-exec.ts), so `export default` would not parse.
+    source: `return { ...${JSON.stringify(ACTIONS_OK)}, department: String(input.department ?? "") };\n`,
+  };
+}
+
+/**
  * The six knowledge files the live Botpress node searches (KB `kb_01KGCMXT0N0BDY5E4DXDT0DBZK`), by
  * their Botpress file id. Nothing else is uploaded: the operations playbook (.docx) holds internal
  * procedures and a reset password, and the other KBs are duplicates, tests or unused.
@@ -105,13 +133,15 @@ export interface FahdOptions {
   actionsUrl?: string;
   /** `low` by default: the fixed lines and the six-line summary need little thought (ADR-058). */
   reasoning?: "none" | "low" | "medium";
+  /** Build the eval agent: `evalHandOverTool` instead of the real hand-over. Never for customers. */
+  evalSink?: boolean;
 }
 
 /** The agent document, validated: a spec that does not parse never leaves this function. */
 export function buildFahdSpec(options: FahdOptions): AgentSpec {
   const input: AgentSpecInput = {
     specVersion: 1,
-    name: "Fahd",
+    name: options.evalSink ? "Fahd (eval)" : "Fahd",
     summary:
       "Triage for Engosoft customers who write again after a resolved conversation: sales, operations or complaints.",
     appearance: { icon: "headset", color: "human" },
@@ -132,7 +162,7 @@ export function buildFahdSpec(options: FahdOptions): AgentSpec {
         cards: false,
       },
     ],
-    tools: [handOverTool(options.actionsUrl)],
+    tools: [options.evalSink ? evalHandOverTool() : handOverTool(options.actionsUrl)],
     // A triage turn is one model call, or two with a search or the hand-over; the limits catch loops.
     limits: { modelCalls: 6, toolCalls: 4, turnSeconds: 60 },
     starters: [],

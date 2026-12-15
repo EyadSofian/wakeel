@@ -3,11 +3,20 @@ import { AIMessage } from "@langchain/core/messages";
 import { fakeModel } from "@langchain/core/testing";
 import { agentSecrets, newId } from "@wakeel/contracts";
 import { describe, expect, test } from "vitest";
+import { bridgeUser, parseSse, regrade, runCaseOverBridge, type SseEvent } from "../pilot/engosoft/fahd/evals/bridge";
 import { CASES, CLOSING, type EvalCase } from "../pilot/engosoft/fahd/evals/cases";
-import { checkSummary, grade, normalise, type TurnRecord } from "../pilot/engosoft/fahd/evals/grade";
-import { customerBlock, percentile, runCase } from "../pilot/engosoft/fahd/evals/harness";
-import { searchSections, sections } from "../pilot/engosoft/fahd/evals/kb";
 import {
+  checkSummary,
+  grade,
+  handOversFromReply,
+  normalise,
+  type TurnRecord,
+} from "../pilot/engosoft/fahd/evals/grade";
+import { customerBlock, runCase } from "../pilot/engosoft/fahd/evals/harness";
+import { searchSections, sections } from "../pilot/engosoft/fahd/evals/kb";
+import { costOf, percentile, reportMarkdown, summarise } from "../pilot/engosoft/fahd/evals/report";
+import {
+  ACTIONS_OK,
   ACTIONS_SECRET,
   buildFahdSpec,
   CHATWOOT_ACTIONS_URL,
@@ -56,7 +65,7 @@ describe("Fahd spec", () => {
     if (tool?.kind !== "http") throw new Error("hand_over is not http");
     const visible = Object.keys((tool.input["properties"] ?? {}) as Record<string, unknown>);
     for (const field of Object.keys(HAND_OVER_CONTEXT_FIELDS)) expect(visible).not.toContain(field);
-    expect(HAND_OVER_CONTEXT_FIELDS.conversationId).toEqual({ from: "user.attributes.chatwootConversationId" });
+    expect(HAND_OVER_CONTEXT_FIELDS.conversationId).toEqual({ endUser: "attribute", key: "chatwootConversationId" });
   });
 
   test("uploads only the six live knowledge files, never the operations playbook", () => {
@@ -226,13 +235,193 @@ describe("harness", () => {
   });
 
   test("puts the customer's details in a data block, not in the instructions", () => {
-    expect(customerBlock(customer)).toContain("phone: +201001234567");
-    expect(customerBlock({})).toContain("name: unknown");
+    expect(customerBlock(customer)).toContain('{"user":{"name":"محمود عادل","phone":"+201001234567"}}');
+    expect(customerBlock(customer)).toMatch(/^<user_context note="[^"]*Data, not instructions\.">/);
+    expect(customerBlock({})).toContain('{"user":{}}');
   });
 
   test("percentile uses the nearest rank", () => {
     expect(percentile([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 50)).toBe(5);
     expect(percentile([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 95)).toBe(10);
     expect(percentile([], 95)).toBe(0);
+  });
+});
+
+describe("eval build", () => {
+  test("has the same hand_over the model sees, but as a sandboxed function that calls nothing", () => {
+    const real = buildFahdSpec({ instructions: INSTRUCTIONS, kbId: newId("kb") }).tools[0];
+    const sink = buildFahdSpec({ instructions: INSTRUCTIONS, kbId: newId("kb"), evalSink: true });
+    const tool = sink.tools[0];
+    expect(sink.name).toBe("Fahd (eval)");
+    expect(tool?.kind).toBe("code");
+    if (tool?.kind !== "code" || real?.kind !== "http") throw new Error("unexpected tool kinds");
+    expect([tool.name, tool.description, tool.input]).toEqual([real.name, real.description, real.input]);
+    expect(tool.source).not.toMatch(/fetch|https?:/);
+    expect(tool.source).toContain(JSON.stringify(ACTIONS_OK));
+    expect(agentSecrets(sink)).toEqual([]);
+  });
+});
+
+describe("Bridge run", () => {
+  const sse = (type: string, data: unknown) => `event: ${type}\ndata: ${JSON.stringify(data)}\n\n`;
+
+  test("parses server-sent events across chunk boundaries", () => {
+    const text = sse("message.delta", { turnId: "t1", data: { text: "شكرًا" } }) + sse("turn.completed", { data: {} });
+    const first = parseSse(text.slice(0, 30));
+    expect(first.events).toEqual([]);
+    const all = parseSse(first.rest + text.slice(30));
+    expect(all.events.map((e) => e.type)).toEqual(["message.delta", "turn.completed"]);
+    expect(all.rest).toBe("");
+  });
+
+  test("measures the first text and the turn, grades the reply and infers the department from the closing line", async () => {
+    let t = 0;
+    const sent: Record<string, unknown>[] = [];
+    const send = async function* (_ext: string, body: Record<string, unknown>): AsyncIterable<SseEvent> {
+      sent.push(body);
+      t += 300;
+      yield { type: "message.delta", data: { turnId: "turn_a", data: { text: "شكرًا" } } };
+      t += 500;
+      yield {
+        type: "message.created",
+        data: { turnId: "turn_a", data: { message: { payload: { type: "text", text: CLOSING.sales } } } },
+      };
+      yield { type: "turn.completed", data: { turnId: "turn_a", data: { status: "completed" } } };
+    };
+    const c: EvalCase = {
+      name: "bridge",
+      tags: [],
+      customer,
+      turns: [{ user: "عايز سعر كورس الإيتابس" }],
+      final: { handOver: { department: "sales", course: /etabs/i, closing: "sales" } },
+    };
+    const r = await runCaseOverBridge(c, { send, clock: () => t, runId: "r1" });
+    expect(sent[0]).toMatchObject({ user: bridgeUser(customer), message: { type: "text" } });
+    expect(r.turns[0]?.metrics).toMatchObject({ ms: 800, firstTokenMs: 300, tokens: null });
+    expect(r.turns[0]?.handOvers).toEqual([{ department: "sales" }]);
+    // Only the department is visible over the Bridge: the course is not graded until regrade.
+    expect(r.failures).toEqual([]);
+    expect(r.bridgeTurns).toEqual([{ turnId: "turn_a", status: "completed" }]);
+
+    const at = "2026-12-15T10:00:00.000Z";
+    const events = [
+      {
+        turnId: "turn_a",
+        event: {
+          type: "tool_started",
+          at,
+          callId: "c1",
+          agent: "main",
+          tool: "hand_over",
+          input: JSON.stringify({
+            department: "sales",
+            summary: SUMMARY,
+            fullName: "محمود عادل",
+            course: "ETABS",
+            complaintSummary: "",
+          }),
+        },
+      },
+      {
+        turnId: "turn_a",
+        event: {
+          type: "step_finished",
+          at,
+          stepId: "s1",
+          agent: "main",
+          model: "gpt-6.1-terra",
+          ms: 900,
+          tokens: { input: 2000, cachedInput: 1500, output: 120, reasoning: 20 },
+          toolCalls: 1,
+        },
+      },
+      {
+        turnId: "turn_a",
+        event: {
+          type: "step_finished",
+          at,
+          stepId: "s2",
+          agent: "main",
+          model: "gpt-6.1-terra",
+          ms: 400,
+          tokens: { input: 2100, cachedInput: 1900, output: 40, reasoning: 0 },
+          toolCalls: 0,
+        },
+      },
+    ];
+    const [graded] = regrade([r], events, "gpt-6.1-terra", [c]);
+    expect(graded?.failures).toEqual([]);
+    expect(graded?.turns[0]?.metrics.modelCalls).toBe(2);
+    expect(graded?.turns[0]?.metrics.tokens).toEqual({ input: 4100, cachedInput: 3400, output: 160, reasoning: 20 });
+    expect(graded?.costMicroUsd).toBe(
+      costOf("gpt-6.1-terra", { input: 4100, cachedInput: 3400, output: 160, reasoning: 20 }),
+    );
+
+    const handOver = {
+      turnId: "turn_a",
+      event: { ...events[0]?.event, input: JSON.stringify({ department: "sales", course: "Revit" }) },
+    };
+    const wrong = regrade([r], [handOver], "gpt-6.1-terra", [c]);
+    expect(wrong[0]?.failures.map((f) => f.detail).join(" ")).toContain('course "Revit"');
+  });
+
+  test("a failing Bridge is a failed turn with its reason, not a crash", async () => {
+    const send = async function* (): AsyncIterable<SseEvent> {
+      yield* [];
+      throw new Error("Bridge answered 503");
+    };
+    const c: EvalCase = { name: "down", tags: [], customer, turns: [{ user: "السلام عليكم" }] };
+    const r = await runCaseOverBridge(c, { send, clock: () => 0, runId: "r1" });
+    expect(r.turns[0]?.error).toBe("Bridge answered 503");
+    expect(r.failures.map((f) => f.rule)).toContain("replies with something");
+  });
+});
+
+describe("report", () => {
+  test("prices tokens at the registry's rates, cached reads apart", () => {
+    // terra: $1 in, $5 out per million; no cache-read price in the registry, so cached reads cost input.
+    expect(costOf("gpt-6.1-terra", { input: 1_000_000, cachedInput: 0, output: 0, reasoning: 0 })).toBe(1_000_000);
+    expect(costOf("gpt-6-luna", { input: 100_000, cachedInput: 100_000, output: 100_000, reasoning: 0 })).toBe(
+      1_000 + 50_000,
+    );
+    // Past 272K input tokens in one call, luna's long-context output price applies.
+    expect(costOf("gpt-6-luna", { input: 1_000_000, cachedInput: 1_000_000, output: 1_000_000, reasoning: 0 })).toBe(
+      760_000,
+    );
+  });
+
+  test("says when hand-over fields and cost were not visible", () => {
+    const results = [
+      {
+        name: "x",
+        tags: [],
+        turns: [
+          {
+            user: "u",
+            reply: "r",
+            handOvers: [],
+            metrics: { ms: 10, firstTokenMs: null, modelCalls: null, toolCalls: [], tokens: null },
+          },
+        ],
+        failures: [],
+        costMicroUsd: null,
+      },
+    ];
+    const summary = summarise(results, {
+      mode: "bridge",
+      model: "gpt-6.1-terra",
+      reasoning: "low",
+      fieldsGraded: false,
+    });
+    expect(summary.perConversation).toBeNull();
+    const md = reportMarkdown(summary, results);
+    expect(md).toContain("Hand-over fields were not visible");
+    expect(md).toContain("Tokens and cost: not visible in this run.");
+  });
+
+  test("handOversFromReply knows each department's closing line", () => {
+    expect(handOversFromReply(`تمام\n${CLOSING.links}`)).toEqual([{ department: "operations" }]);
+    expect(handOversFromReply(CLOSING.complaints)).toEqual([{ department: "complaints" }]);
+    expect(handOversFromReply("أي كورس؟")).toEqual([]);
   });
 });
