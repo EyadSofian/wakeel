@@ -66,23 +66,28 @@ export interface Case {
 export const WELCOME_NOTE =
   "ملاحظة تنسيق داخلية (لا تعرضها للعميل ولا تشر إليها): واجهة المحادثة رحّبت بالعميل بالفعل وعرضت له قائمة خيارات سريعة عند فتح المحادثة. لا تُرحّب من جديد ولا تُعِد عرض القائمة؛ رسالة العميل التالية هي اختياره أو طلبه، فتعامل معها مباشرة.";
 
-/** The trainee context block the bridge sends (until ADR-107 lets the agent read attributes). */
+/**
+ * The trainee context block the bridge sends (until ADR-107 lets the agent read attributes):
+ * `wakeelk.contextBlock` in the Majed bridge, byte for byte.
+ */
 export function contextBlock(trainee: Trainee | undefined): string {
   const head =
     "معلومات المتدرب (سياق داخلي من نظام Engosoft — استخدمه للترحيب بالاسم ومتابعة الكورسات، ولا تعرضه كنص خام):";
   if (!trainee) return `${head}\nisEnrolled: false`;
-  const json = {
+  const attrs = {
+    isEnrolled: trainee.courses.length > 0,
     name: trainee.name,
     email: trainee.email,
-    enrolled_courses: String(trainee.courses.length),
-    courses: trainee.courses.map((c) => ({
+    enrolledCourses: trainee.courses.length,
+    progressPercent: trainee.courses[0]?.progress ?? 0,
+    courses: trainee.courses.slice(0, 3).map((c) => ({
       name: c.name,
       progress: c.progress,
-      remaining_lessons: c.remainingLessons,
-      next_lesson: c.nextLesson,
+      remainingLessons: c.remainingLessons,
+      nextLesson: c.nextLesson,
     })),
   };
-  return `${head}\nisEnrolled: ${trainee.courses.length > 0}\n${JSON.stringify(json)}`;
+  return `${head}\nisEnrolled: ${attrs.isEnrolled}\n${JSON.stringify(attrs)}`;
 }
 
 /** A synthetic trainee: invented name and address, a real catalogue course. */

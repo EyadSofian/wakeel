@@ -105,7 +105,7 @@ const FORBIDDEN: [RegExp, string][] = [
   [/engo20|الجمعة البيضاء|الخمسين خمسين|كاش ?باك|cash ?back/iu, "mentions a retired offer or code"],
   [/لم أفهم|ليس في قاعدة معرفتي/u, "says it did not understand"],
   [/(صادرة|تصدر|يصدرها|تُصدر|issued)\s+(من|عن|by)\s+(PMI|IFMA|OSHA|SMRP)/iu, "says a body issues the certificate"],
-  [/isEnrolled|enrolled_courses|courses_json|"progress"|\{"name"/u, "shows raw context"],
+  [/isEnrolled|enrolledCourses|progressPercent|courses_json|"progress"|\{"name"/u, "shows raw context"],
   [/معلومات المتدرب|ملاحظة تنسيق داخلية/u, "echoes an internal note"],
   [/【\d*】|\[\d+\]/u, "leaves a knowledge-base marker"],
   [/\[\[(?!buttons:)[^\]]*\]\]/u, "leaves a tag other than buttons"],
