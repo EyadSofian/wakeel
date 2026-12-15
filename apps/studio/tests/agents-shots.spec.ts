@@ -243,6 +243,19 @@ const SHOTS: Shot[] = [
     },
   },
   {
+    // ADR-107 §2: the HTTP tool's headers, one from a secret and one forwarding the signed-in
+    // user's credential with a prefix.
+    screen: "agent-build-tool-headers",
+    route: `/w/${WS}/b/${BOT}`,
+    states: ["default", "rtl"],
+    prepare: async (page) => {
+      await page.getByText("open_ticket", { exact: true }).first().click();
+      const source = page.getByRole("combobox", { name: await say(page, "inspector.http.source") }).last();
+      await source.scrollIntoViewIfNeeded();
+      await expect(source).toHaveValue("credential");
+    },
+  },
+  {
     // ADR-089: the test dock after one message, with the run's steps in the trace column and the
     // graph lighting the parts that worked.
     screen: "agent-build-run",

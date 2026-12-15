@@ -277,11 +277,20 @@ function handoffTool(t: ToolSpec & { kind: "handoff" }, ports: AgentPorts): Comp
         maxLength: 500,
         description: "Why a person is needed, for them to read.",
       },
+      // ADR-107 §3: the person taking over reads this first (Chatwoot's private note), so they do
+      // not have to scroll the whole chat.
+      summary: {
+        type: "string",
+        minLength: 3,
+        maxLength: 2000,
+        description:
+          "A short account of the conversation for the person taking over, in the conversation's language: who the user is, what they asked, what you already answered or did, and what is still open.",
+      },
     },
-    required: ["reason"],
+    required: ["reason", "summary"],
   };
   return define(t, schema, true, async (input, ctx) => {
-    await ports.handoff({ reason: String(input["reason"]), signal: ctx.signal });
+    await ports.handoff({ reason: String(input["reason"]), summary: String(input["summary"]), signal: ctx.signal });
     return "A person will continue this conversation. Tell the user briefly; do not keep answering.";
   });
 }

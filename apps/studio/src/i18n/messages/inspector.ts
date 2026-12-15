@@ -125,7 +125,15 @@ export const inspectorEn = {
   "inspector.http.secretName": "Secret name",
   "inspector.http.headerValue": "Header value",
   "inspector.http.valuePlaceholder": "value",
-  "inspector.http.fromSecret": "Read the value from a secret",
+  "inspector.http.source": "Value from",
+  "inspector.http.source.text": "Text you write",
+  "inspector.http.source.secret": "A secret",
+  "inspector.http.source.credential": "Signed-in user's credential",
+  "inspector.http.prefix": "Text before the credential (optional)",
+  "inspector.http.prefixPlaceholder": "Bearer ",
+  "inspector.http.secretPlaceholder": "CRM_TOKEN",
+  "inspector.http.credentialNote":
+    "Your app sends each user's credential with their messages. The tool forwards it to this address only; the model never sees it.",
   "inspector.http.addHeader": "Add header",
   "inspector.http.secretNote":
     "A secret is read from the agent's secrets when the tool runs; its value never reaches the model or the logs.",

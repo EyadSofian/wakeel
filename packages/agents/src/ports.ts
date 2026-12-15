@@ -1,5 +1,5 @@
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
-import type { Json, ModelSpec, PageMeta, SecretRef, TableRuntimeCall } from "@wakeel/contracts";
+import type { Json, ModelSpec, PageMeta, SecretRef, TableRuntimeCall, ToolHeaderValue } from "@wakeel/contracts";
 
 /**
  * What the agent runtime needs from the platform (ADR-079 §1). The runtime is pure orchestration:
@@ -33,8 +33,11 @@ export interface TableShape {
 export interface HttpRequest {
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   url: string;
-  /** Values or secret references; the port resolves secrets, the runtime never sees them. */
-  headers: Record<string, string | SecretRef>;
+  /**
+   * Values, secret references or the end user's credential (ADR-107 §2); the port resolves the
+   * references, the runtime never sees what they hold.
+   */
+  headers: Record<string, ToolHeaderValue>;
   body?: Json;
   timeoutMs: number;
   idempotencyKey: string;
@@ -68,8 +71,11 @@ export interface AgentPorts {
   code: {
     run(input: { source: string; input: Json; idempotencyKey: string; signal: AbortSignal }): Promise<Json>;
   };
-  /** Silences the agent and tells the Bridge a person should take over. */
-  handoff(input: { reason: string; signal: AbortSignal }): Promise<void>;
+  /**
+   * Silences the agent and tells the Bridge a person should take over. `summary` is the model's
+   * account of the conversation for that person (ADR-107 §3).
+   */
+  handoff(input: { reason: string; summary: string; signal: AbortSignal }): Promise<void>;
   /** The clock; tests pass a fake one. */
   now(): Date;
 }

@@ -46,6 +46,24 @@ const HTTPS_ADDRESS = /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+(:\d{1,5})?(\/\S*)?$/
 export const SecretRef = z.object({ secret: z.string().regex(/^[A-Z][A-Z0-9_]{1,63}$/) });
 export type SecretRef = z.infer<typeof SecretRef>;
 
+/**
+ * ADR-107 §2: the header carries the signed-in end user's credential, which the host app sends with
+ * `user.credential` on the Bridge. The model never sees it; `prefix` goes before it (`Bearer `).
+ */
+export const EndUserCredentialRef = z.object({
+  endUser: z.literal("credential"),
+  prefix: z
+    .string()
+    .max(20)
+    .regex(/^[\x21-\x7e][\x20-\x7e]*$/, "Use printable characters, for example Bearer and a space")
+    .optional(),
+});
+export type EndUserCredentialRef = z.infer<typeof EndUserCredentialRef>;
+
+/** A tool header's value: written text, a workspace secret, or the end user's credential. */
+export const ToolHeaderValue = z.union([z.string().max(500), SecretRef, EndUserCredentialRef]);
+export type ToolHeaderValue = z.infer<typeof ToolHeaderValue>;
+
 const toolBase = {
   name: ToolName,
   description: Description,
@@ -69,7 +87,7 @@ export const HttpToolSpec = z.object({
     .string()
     .max(2000)
     .regex(HTTPS_ADDRESS, "Use a full https:// address, for example https://api.example.com/orders"),
-  headers: z.record(z.string().regex(/^[A-Za-z0-9-]{1,64}$/), z.union([z.string().max(500), SecretRef])).default({}),
+  headers: z.record(z.string().regex(/^[A-Za-z0-9-]{1,64}$/), ToolHeaderValue).default({}),
   input: ToolInputSchema.default(EMPTY_INPUT),
   timeoutMs: z.number().int().min(500).max(30_000).default(10_000),
 });
@@ -313,7 +331,8 @@ export function agentSecrets(spec: Pick<AgentSpec, "tools">): AgentSecret[] {
   };
   for (const tool of spec.tools) {
     if (tool.kind === "http")
-      for (const value of Object.values(tool.headers)) if (typeof value !== "string") add(value.secret, tool.name);
+      for (const value of Object.values(tool.headers))
+        if (typeof value !== "string" && "secret" in value) add(value.secret, tool.name);
     if (tool.kind === "mcp" && tool.auth) add(tool.auth.secret, tool.name);
   }
   return [...byName.entries()]

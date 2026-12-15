@@ -10,6 +10,7 @@ import {
 } from "@wakeel/contracts";
 import { cardsFor, createCardLedger, createTagFilter, stripCardTags, type TagFilter } from "./cards";
 import { compileAgent } from "./compile";
+import { changedContext, latestContext, type UserContextInput, userContextBlock, withContext } from "./context";
 import type { Emit, TurnMeter } from "./middleware";
 import type { AgentPorts } from "./ports";
 import { errorDetail, preview } from "./text";
@@ -20,7 +21,13 @@ import { errorDetail, preview } from "./text";
  * caller sends only the new message, or the decisions for a paused approval.
  */
 
-export type TurnInput = { kind: "message"; text: string } | { kind: "approval"; decisions: ApprovalDecision[] };
+/**
+ * A message turn may carry the host's user context (ADR-107 §1): the stored user and the message
+ * metadata. Each part reaches the model only when it differs from what the thread last saw.
+ */
+export type TurnInput =
+  | { kind: "message"; text: string; context?: UserContextInput }
+  | { kind: "approval"; decisions: ApprovalDecision[] };
 
 export interface RunTurnOptions {
   spec: AgentSpec;
@@ -140,7 +147,13 @@ export async function runTurn(opts: RunTurnOptions): Promise<TurnResult> {
 
     let input: { messages: BaseMessage[] } | Command;
     if (opts.input.kind === "message") {
-      input = { messages: [new HumanMessage(opts.input.text)] };
+      let block: string | undefined;
+      if (opts.input.context) {
+        const state = await agent.graph.getState(config);
+        const seen = latestContext((state.values as { messages?: BaseMessage[] }).messages ?? []);
+        block = userContextBlock(changedContext(opts.input.context, seen));
+      }
+      input = { messages: [new HumanMessage(withContext(opts.input.text, block))] };
     } else {
       const state = await agent.graph.getState(config);
       const waiting = state.tasks.some((t) => (t.interrupts ?? []).length > 0);

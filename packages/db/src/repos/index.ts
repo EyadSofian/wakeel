@@ -7,6 +7,7 @@ export * from "./billing";
 export * from "./bots";
 export * from "./bridge";
 export * from "./config-vars";
+export * from "./end-user-credentials";
 export * from "./eval-publish";
 export * from "./evals";
 export * from "./files";
