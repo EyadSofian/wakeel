@@ -60,7 +60,8 @@ describe("userContextBlock", () => {
 });
 
 describe("context in a turn", () => {
-  const ctx = (page: string) => userContextBlock({ user: { name: "مي" }, message: { page } }) as string;
+  const parts = (page: string, name = "مي") => ({ user: { name, plan: "pro" }, message: { page } });
+  const block = (input: Parameters<typeof userContextBlock>[0]) => userContextBlock(input) as string;
 
   test("goes before the user's text on the first turn and again only when it changes", async () => {
     const h = harness();
@@ -68,17 +69,47 @@ describe("context in a turn", () => {
     model?.respond(new AIMessage("أهلاً يا مي."));
     model?.respond(new AIMessage("تمام."));
     model?.respond(new AIMessage("ده المشهد التاني."));
+    model?.respond(new AIMessage("أهلاً يا منى."));
     const base = { spec: spec(), ports: h.ports, checkpointer: h.checkpointer, threadId: "conv_ctx", emit: h.emit };
 
-    await runTurn({ ...base, input: { kind: "message", text: "أهلاً", context: ctx("/videos/1") } });
-    await runTurn({ ...base, input: { kind: "message", text: "شكراً", context: ctx("/videos/1") } });
-    await runTurn({ ...base, input: { kind: "message", text: "وده؟", context: ctx("/videos/2") } });
+    await runTurn({ ...base, input: { kind: "message", text: "أهلاً", context: parts("/videos/1") } });
+    await runTurn({ ...base, input: { kind: "message", text: "شكراً", context: parts("/videos/1") } });
+    await runTurn({ ...base, input: { kind: "message", text: "وده؟", context: parts("/videos/2") } });
+    await runTurn({ ...base, input: { kind: "message", text: "أنا منى", context: parts("/videos/2", "منى") } });
 
-    const humans = (model?.calls[2]?.messages ?? []).filter((m) => HumanMessage.isInstance(m)).map((m) => m.text);
-    expect(humans).toEqual([`${ctx("/videos/1")}\n\nأهلاً`, "شكراً", `${ctx("/videos/2")}\n\nوده؟`]);
+    const humans = (model?.calls[3]?.messages ?? []).filter((m) => HumanMessage.isInstance(m)).map((m) => m.text);
+    expect(humans).toEqual([
+      `${block(parts("/videos/1"))}\n\nأهلاً`,
+      "شكراً",
+      // Only the part that changed is sent again: the page, not the unchanged user data.
+      `${block({ message: { page: "/videos/2" } })}\n\nوده؟`,
+      `${block({ user: { name: "منى", plan: "pro" } })}\n\nأنا منى`,
+    ]);
+  });
+
+  test("a per-turn metadata field does not resend the user's data (token cost)", async () => {
+    const h = harness();
+    const model = h.models.get("test-main");
+    model?.respond(new AIMessage("صباح الخير."));
+    model?.respond(new AIMessage("تمام."));
+    const user = { name: "عمر", department: "sales", permissions: ["tasks.view", "insights.read"] };
+    const base = { spec: spec(), ports: h.ports, checkpointer: h.checkpointer, threadId: "conv_now", emit: h.emit };
+    await runTurn({
+      ...base,
+      input: { kind: "message", text: "صباح الخير", context: { user, message: { now: "09:05" } } },
+    });
+    await runTurn({
+      ...base,
+      input: { kind: "message", text: "مهامي؟", context: { user, message: { now: "09:06" } } },
+    });
+
+    const last = (model?.calls[1]?.messages ?? []).filter((m) => HumanMessage.isInstance(m)).at(-1)?.text ?? "";
+    expect(last).toBe(`${block({ message: { now: "09:06" } })}\n\nمهامي؟`);
+    expect(last).not.toContain("tasks.view");
   });
 
   test("is never in the system prompt, which only names the block with one fixed rule", async () => {
+    const ctx = (page: string) => ({ user: { name: "مي" }, message: { page } });
     const h = harness();
     const model = h.models.get("test-main");
     model?.respond(new AIMessage("أهلاً."));
@@ -115,7 +146,15 @@ describe("context and the history window", () => {
     expect(messages[4]?.text).toBe("تالت رسالة");
   });
 
-  test("leaves the window alone when it still has a block, or there never was one", () => {
+  test("brings back only the parts the window lacks, each at its newest value", () => {
+    const old = userContextBlock({ user: { name: "مي" }, message: { page: "/a" } }) as string;
+    const newer = userContextBlock({ message: { page: "/b" } }) as string;
+    const messages = [new HumanMessage(`${old}\n\nواحد`), new AIMessage("رد"), new HumanMessage(`${newer}\n\nاتنين`)];
+    const window = trimHistory(messages, 1);
+    expect(window.map((m) => m.text)).toEqual([`${userContextBlock({ user: { name: "مي" } })}\n\n${newer}\n\nاتنين`]);
+  });
+
+  test("leaves the window alone when it still has every part, or there never was one", () => {
     const block = userContextBlock({ user: { name: "Omar" } }) as string;
     const kept = [new HumanMessage("old"), new AIMessage("a"), new HumanMessage(`${block}\n\nnew`)];
     expect(trimHistory(kept, 2).map((m) => m.text)).toEqual([`${block}\n\nnew`]);

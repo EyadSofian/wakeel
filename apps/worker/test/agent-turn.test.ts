@@ -330,7 +330,7 @@ describe("turnInput", () => {
         event("message", { message: { type: "text", text: "أهلاً" } }),
         event("message", { message: { type: "image", url: "https://x.test/a.png", caption: "الشهادة" } }, 2),
       ]),
-    ).toEqual({ kind: "message", text: "أهلاً\n[The user sent an image: الشهادة]" });
+    ).toEqual({ kind: "message", text: "أهلاً\n[The user sent an image: الشهادة]", context: { user: {} } });
   });
 
   test("reads approval decisions and ignores what it cannot answer", () => {

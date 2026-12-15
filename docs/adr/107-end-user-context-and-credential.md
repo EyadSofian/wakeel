@@ -1,6 +1,6 @@
 # ADR-107: End-user context and a forwarded end-user credential for agents
 
-**Status:** proposed (2026-12-15).
+**Status:** accepted (Eyad, 2026-12-15; relayed by the coordinating session: "وأنا موافق على الADR").
 **Owner input:** Eyad, 2026-12-15: move Engosoft's four bots (Fahd, Majed, Rafiq, Mosaed) onto Wakeelk agents and keep each bot's own front end; the host app passes who the user is, and tools act as that user. Do not rotate any token.
 **Changes:** `UserData` (Bridge API) gains `credential`; an HTTP tool header value can be the end user's credential; the v2 runtime adds a user-context block to the turn's message. Migration `0041_end_user_credentials.sql` (one new tenant table). The v2 handoff tool also writes a summary.
 **Builds on:** ADR-079 (agents on LangGraph), ADR-087 §4 (end-user access groups), ADR-099 §2 (per-agent write-only secrets), ADR-020 (egress).

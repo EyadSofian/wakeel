@@ -10,7 +10,7 @@ import {
 } from "@wakeel/contracts";
 import { cardsFor, createCardLedger, createTagFilter, stripCardTags, type TagFilter } from "./cards";
 import { compileAgent } from "./compile";
-import { lastContext, withContext } from "./context";
+import { changedContext, latestContext, type UserContextInput, userContextBlock, withContext } from "./context";
 import type { Emit, TurnMeter } from "./middleware";
 import type { AgentPorts } from "./ports";
 import { errorDetail, preview } from "./text";
@@ -22,11 +22,11 @@ import { errorDetail, preview } from "./text";
  */
 
 /**
- * A message turn may carry the host's user context (ADR-107 §1), already rendered by
- * `userContextBlock`; it reaches the model only when it differs from the thread's last block.
+ * A message turn may carry the host's user context (ADR-107 §1): the stored user and the message
+ * metadata. Each part reaches the model only when it differs from what the thread last saw.
  */
 export type TurnInput =
-  | { kind: "message"; text: string; context?: string }
+  | { kind: "message"; text: string; context?: UserContextInput }
   | { kind: "approval"; decisions: ApprovalDecision[] };
 
 export interface RunTurnOptions {
@@ -147,12 +147,13 @@ export async function runTurn(opts: RunTurnOptions): Promise<TurnResult> {
 
     let input: { messages: BaseMessage[] } | Command;
     if (opts.input.kind === "message") {
-      let context = opts.input.context;
-      if (context) {
+      let block: string | undefined;
+      if (opts.input.context) {
         const state = await agent.graph.getState(config);
-        if (lastContext((state.values as { messages?: BaseMessage[] }).messages ?? []) === context) context = undefined;
+        const seen = latestContext((state.values as { messages?: BaseMessage[] }).messages ?? []);
+        block = userContextBlock(changedContext(opts.input.context, seen));
       }
-      input = { messages: [new HumanMessage(withContext(opts.input.text, context))] };
+      input = { messages: [new HumanMessage(withContext(opts.input.text, block))] };
     } else {
       const state = await agent.graph.getState(config);
       const waiting = state.tasks.some((t) => (t.interrupts ?? []).length > 0);

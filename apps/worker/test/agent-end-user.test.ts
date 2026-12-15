@@ -153,28 +153,32 @@ function deps(model: ReturnType<typeof fakeModel>, egressBody = '{"courses":2}')
 const callTool = (name: string, args: Record<string, unknown> = {}) =>
   new AIMessage({ content: "", tool_calls: [{ id: `call_${name}`, name, args, type: "tool_call" }] });
 
-/** Every text and bytea column of every tenant table, searched as the superuser (RLS bypassed). */
+/**
+ * Every text, json and bytea column of every tenant table, searched as the superuser (RLS bypassed)
+ * in one query: one round trip per scan, so the check stays fast however many tables there are.
+ */
 async function tablesHolding(needle: string): Promise<string[]> {
   const columns = (await su(
     `select c.table_name, c.column_name, c.data_type from information_schema.columns c
      where c.table_schema = 'public'
        and exists (select 1 from information_schema.columns w
                    where w.table_schema = 'public' and w.table_name = c.table_name and w.column_name = 'workspace_id')
-       and c.data_type in ('text', 'jsonb', 'json', 'bytea', 'character varying', 'ARRAY')`,
+       and c.data_type in ('text', 'jsonb', 'json', 'bytea', 'character varying', 'ARRAY')
+     order by c.table_name, c.column_name`,
   )) as { table_name: string; column_name: string; data_type: string }[];
-  const found: string[] = [];
-  for (const col of columns) {
-    const ref = `"${col.column_name}"`;
+  expect(columns.length).toBeGreaterThan(20);
+  const quote = (name: string) => `"${name.replace(/"/g, '""')}"`;
+  const hits = columns.map((col) => {
+    const ref = quote(col.column_name);
     const where =
       col.data_type === "bytea"
-        ? `position(convert_to($1, 'UTF8') in ${ref}) > 0`
-        : `${ref}::text like '%' || $1 || '%'`;
-    const rows = (await su(`select count(*)::int as n from "${col.table_name}" where ${where}`, [needle])) as {
-      n: number;
-    }[];
-    if ((rows[0]?.n ?? 0) > 0) found.push(`${col.table_name}.${col.column_name}`);
-  }
-  return found;
+        ? `position(convert_to($1::text, 'UTF8') in ${ref}) > 0`
+        : `${ref}::text like '%' || $1::text || '%'`;
+    const label = `${col.table_name}.${col.column_name}`.replace(/'/g, "''");
+    return `select '${label}' as hit where exists (select 1 from ${quote(col.table_name)} where ${where})`;
+  });
+  const rows = (await su(hits.join("\nunion all\n"), [needle])) as { hit: string }[];
+  return rows.map((r) => r.hit).sort();
 }
 
 describe("ADR-107 §1 end-user context", () => {

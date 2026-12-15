@@ -68,25 +68,74 @@ export function userContextBlock(input: UserContextInput): string | undefined {
   return `${truncated ? OPEN_TRUNCATED : OPEN}>\n${json}\n${CLOSE}`;
 }
 
-/** The context block a human message starts with, if any. */
-export function contextOf(text: string): string | undefined {
-  if (!text.startsWith(OPEN)) return undefined;
-  const end = text.indexOf(CLOSE);
-  return end < 0 ? undefined : text.slice(0, end + CLOSE.length);
+type Part = "user" | "message";
+const PARTS: readonly Part[] = ["message", "user"];
+
+/** The context blocks a human message starts with (two when a window re-attached older parts). */
+function blocksOf(text: string): string[] {
+  const blocks: string[] = [];
+  let rest = text;
+  while (rest.startsWith(OPEN)) {
+    const end = rest.indexOf(CLOSE);
+    if (end < 0) break;
+    blocks.push(rest.slice(0, end + CLOSE.length));
+    rest = rest.slice(end + CLOSE.length).replace(/^\n\n/, "");
+  }
+  return blocks;
+}
+
+function partsOf(block: string): Partial<Record<Part, Json>> {
+  const start = block.indexOf(">\n");
+  const end = block.lastIndexOf(`\n${CLOSE}`);
+  if (start < 0 || end <= start) return {};
+  try {
+    const parsed = JSON.parse(block.slice(start + 2, end)) as Partial<Record<Part, Json>>;
+    return parsed !== null && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * The newest value of each context part (`user`, `message`) the model has seen in these messages.
+ * Parts are tracked apart, so a page or clock that changes every turn does not resend the user.
+ */
+export function latestContext(messages: readonly BaseMessage[]): UserContextInput {
+  const seen: Partial<Record<Part, Record<string, Json>>> = {};
+  for (let i = messages.length - 1; i >= 0 && PARTS.some((p) => !(p in seen)); i--) {
+    const m = messages[i] as BaseMessage;
+    if (!HumanMessage.isInstance(m)) continue;
+    for (const block of blocksOf(m.text).reverse()) {
+      const parts = partsOf(block);
+      for (const part of PARTS) {
+        const value = parts[part];
+        if (
+          !(part in seen) &&
+          value !== undefined &&
+          value !== null &&
+          typeof value === "object" &&
+          !Array.isArray(value)
+        )
+          seen[part] = value as Record<string, Json>;
+      }
+    }
+  }
+  return seen;
+}
+
+/** The parts of `next` that differ from what the model last saw; unchanged parts are left out. */
+export function changedContext(next: UserContextInput, seen: UserContextInput): UserContextInput {
+  const out: UserContextInput = {};
+  for (const part of PARTS) {
+    const value = nonEmpty(next[part]);
+    if (!value) continue;
+    const before = seen[part];
+    if (!before || render(value) !== render(before)) out[part] = value;
+  }
+  return out;
 }
 
 /** The turn's human message: the block (when it is to be sent) first, then the user's text. */
 export function withContext(text: string, block: string | undefined): string {
   return block ? `${block}\n\n${text}` : text;
-}
-
-/** The newest context block among these messages (a thread's history, or a window of it). */
-export function lastContext(messages: readonly BaseMessage[]): string | undefined {
-  for (let i = messages.length - 1; i >= 0; i--) {
-    const m = messages[i] as BaseMessage;
-    if (!HumanMessage.isInstance(m)) continue;
-    const block = contextOf(m.text);
-    if (block) return block;
-  }
-  return undefined;
 }

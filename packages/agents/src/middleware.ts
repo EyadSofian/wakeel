@@ -2,7 +2,7 @@ import { AIMessage, type BaseMessage, HumanMessage, ToolMessage } from "@langcha
 import type { AgentLimits, AgentRunEvent, KnowledgeSpec, RunTokens } from "@wakeel/contracts";
 import { createMiddleware } from "langchain";
 import type { CardLedger } from "./cards";
-import { lastContext, withContext } from "./context";
+import { latestContext, userContextBlock, withContext } from "./context";
 import type { AgentPorts, KnowledgeHit } from "./ports";
 import { asText, errorDetail, HISTORY_MESSAGES, OLD_RESULT_CHARS, preview } from "./text";
 import { failure, isFailure, passagesForModel } from "./tools";
@@ -63,8 +63,13 @@ export function trimHistory(
  * for this call only (nothing stored changes).
  */
 function keepContext(all: BaseMessage[], window: BaseMessage[]): BaseMessage[] {
-  if (lastContext(window)) return window;
-  const block = lastContext(all);
+  const inWindow = latestContext(window);
+  const everywhere = latestContext(all);
+  const missing = {
+    ...(everywhere.user && !inWindow.user ? { user: everywhere.user } : {}),
+    ...(everywhere.message && !inWindow.message ? { message: everywhere.message } : {}),
+  };
+  const block = userContextBlock(missing);
   const first = window.findIndex(isHuman);
   if (!block || first < 0) return window;
   const copy = [...window];

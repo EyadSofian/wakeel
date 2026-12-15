@@ -1,11 +1,4 @@
-import {
-  type RunTurnOptions,
-  runTurn,
-  StoreCheckpointSaver,
-  type TurnInput,
-  type TurnResult,
-  userContextBlock,
-} from "@wakeel/agents";
+import { type RunTurnOptions, runTurn, StoreCheckpointSaver, type TurnInput, type TurnResult } from "@wakeel/agents";
 import { activityMessage, conversationDeltasChannel } from "@wakeel/bridge";
 import {
   type AgentRunEvent,
@@ -98,8 +91,7 @@ export function turnInput(
   const text = texts.join("\n").trim();
   if (!text) return undefined;
   const metadata = newestMetadata(events);
-  const context = userContextBlock({ user, ...(metadata ? { message: metadata } : {}) });
-  return { kind: "message", text, ...(context ? { context } : {}) };
+  return { kind: "message", text, context: { user, ...(metadata ? { message: metadata } : {}) } };
 }
 
 export interface AgentTurnRun {
