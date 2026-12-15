@@ -88,26 +88,29 @@ A pair gets `kind: "agent_bot"` (today's behaviour, the default) or `kind: "rout
 
 ### 3. Bound fields on HTTP tools
 
-`HttpToolSpec` gains an optional `bind`:
+`HttpToolSpec` gains an optional `bind`. Its values follow ADR-107's header-value pattern (`{ "endUser": "credential" }`), so a builder learns one way to say "from this user":
 
 ```json
 "bind": {
-  "conversationId": { "from": "user.attributes.chatwootConversationId" },
-  "phone": { "from": "user.phone" },
+  "conversationId": { "endUser": "attribute", "key": "chatwootConversationId" },
+  "phone": { "endUser": "phone" },
   "resolvedReentry": { "value": true }
 }
 ```
 
-- `from` is one of these: `user.name`, `user.email`, `user.phone`, `user.locale`, `user.attributes.<key>` (one level), or `conversation.externalId`.
+- `endUser` is one of:
+  - `name`, `email`, `phone` or `locale` (the stored profile fields);
+  - `attribute` with a `key`, one level of `user.attributes`;
+  - `conversation`, the external conversation id.
 - `value` is any JSON up to 1,000 characters.
 - **The model never sees a bound field.**
   - The schema refuses a `bind` key that also appears in `input.properties`.
   - The runtime merges bound values into the tool's input after the model's input is validated, and bound values win.
   - A `{field}` placeholder in the path can be bound too.
 - The values come from the end-user record the worker already loads for ADR-107 §1, in the same transaction.
-- A `from` with no value fails the call as a value: `agent_bound_field_missing` (409), "This conversation has no <field> from its channel", fix "Check that the channel sends it, for example the adapter's user attributes". The model tells the user, and the turn goes on. In Studio test chat the values come from the test user's attributes.
+- A bound `endUser` value that is missing fails the call as a value: `agent_bound_field_missing` (409), "This conversation has no <field> from its channel", fix "Check that the channel sends it, for example the adapter's user attributes". The model tells the user, and the turn goes on. In Studio test chat the values come from the test user's attributes.
 - Bound values are not secrets. They appear in the run's tool input preview like any other input.
-- The Studio's HTTP tool editor shows bound fields as read-only rows, "From the conversation: user.phone".
+- The Studio's HTTP tool editor shows bound fields as read-only rows, "From the user: phone".
 
 ### 4. A fast model for small talk in v2
 
@@ -142,7 +145,7 @@ A pair gets `kind: "agent_bot"` (today's behaviour, the default) or `kind: "rout
   - the inactivity timer fires once, is cancelled by a customer message, posts nothing when `needs-bot` is gone or the conversation is resolved, and survives a restart with Redis;
   - an unknown pair id is 404;
   - the agent-bot pair behaves exactly as before.
-- **Contracts:** `bind` parses; it rejects a field that is also in `input.properties`, an unknown `from` and a value that is too long. `fast` refuses Sol. OpenAPI and Studio schema agreement.
+- **Contracts:** `bind` parses; it rejects a field that is also in `input.properties`, an unknown `endUser` source, an `attribute` without a `key` and a value that is too long. `fast` refuses Sol. OpenAPI and Studio schema agreement.
 - **Agents runtime:**
   - bound values reach the HTTP request body, path and query;
   - the model's schema has no bound field;
