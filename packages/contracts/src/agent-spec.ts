@@ -82,7 +82,8 @@ export const HttpToolSpec = z.object({
     .regex(HTTPS_ADDRESS, "Use a full https:// address, for example https://api.example.com/orders"),
   headers: ToolHeaders.default({}),
   input: ToolInputSchema.default(EMPTY_INPUT),
-  timeoutMs: z.number().int().min(500).max(30_000).default(10_000),
+  /** 10 s unless the builder lets a slow endpoint wait longer, up to 180 s (ADR-109 §1). */
+  timeoutMs: z.number().int().min(500).max(LIMITS.toolTimeoutMs).default(LIMITS.fetchTimeoutMs),
 });
 
 /** A name a remote MCP server gives one of its tools. */
@@ -348,11 +349,19 @@ export const AgentSpec = z
         });
       kbIds.add(k.kbId);
     });
-    // ADR-109 §1: a slow tool's own wait must fit in the turn, or the turn would cut it short.
+    // ADR-109 §1: a slow tool's own wait must fit in the turn, or the turn would cut it short. An
+    // HTTP tool's wait counts once it is longer than the 10 s default, which every turn covers.
+    const turnMs = spec.limits.turnSeconds * 1000;
     spec.tools.forEach((t, i) => {
+      if (t.kind === "http" && t.timeoutMs > LIMITS.fetchTimeoutMs && t.timeoutMs >= turnMs)
+        ctx.addIssue({
+          code: "custom",
+          path: ["tools", i, "timeoutMs"],
+          message: `"${t.name}" may wait longer than the turn's ${spec.limits.turnSeconds} s; raise the turn's time limit`,
+        });
       if (t.kind !== "mcp") return;
       t.pinned.forEach((p, j) => {
-        if (p.timeoutMs !== undefined && p.timeoutMs >= spec.limits.turnSeconds * 1000)
+        if (p.timeoutMs !== undefined && p.timeoutMs >= turnMs)
           ctx.addIssue({
             code: "custom",
             path: ["tools", i, "pinned", j, "timeoutMs"],

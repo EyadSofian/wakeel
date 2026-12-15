@@ -120,6 +120,9 @@ export const inspectorEn = {
   "inspector.http.method": "Method",
   "inspector.http.address": "Address",
   "inspector.http.addressHelp": "Put {input_name} in the path to fill it from an input.",
+  "inspector.http.wait": "Wait for an answer up to",
+  "inspector.http.waitHelp":
+    "Most services answer within 10 s. Allow longer only for a slow report, and keep it under the turn's time limit.",
   "inspector.http.headers": "Headers",
   "inspector.http.headerName": "Header name",
   "inspector.http.secretName": "Secret name",

@@ -122,4 +122,21 @@ describe("the worker's MCP port", () => {
     expect((err as AppError).code).toBe("agent_mcp_failed");
     expect((err as AppError).message).not.toContain(TOKEN);
   });
+
+  test("an HTTP tool's longer wait reaches egress as asked (ADR-109 §1)", async () => {
+    const sent: { timeoutMs: number }[] = [];
+    const p = ports(async (request) => {
+      sent.push(request);
+      return { status: 200, headers: {}, body: new TextEncoder().encode("{}") };
+    });
+    await p.http.send({
+      method: "GET",
+      url: "https://insights.example.com/api/ads-creatives",
+      headers: {},
+      timeoutMs: 150_000,
+      idempotencyKey: "k",
+      signal,
+    });
+    expect(sent[0]?.timeoutMs).toBe(150_000);
+  });
 });

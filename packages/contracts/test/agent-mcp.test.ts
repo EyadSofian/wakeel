@@ -113,6 +113,35 @@ describe("a slow server tool's own time limit (ADR-109 §1)", () => {
   });
 });
 
+describe("an HTTP tool's own time limit (ADR-109 §1, approved for HTTP tools)", () => {
+  const http = (timeoutMs: number, turnSeconds = 240) => ({
+    ...spec([
+      {
+        kind: "http",
+        name: "creatives_report",
+        description: "Builds the creatives report for a period; slow.",
+        method: "GET",
+        url: "https://insights.example.com/api/ads-creatives",
+        timeoutMs,
+      },
+    ]),
+    limits: { turnSeconds },
+  });
+
+  test("keeps 10 s by default and may wait up to 180 s when the turn allows it", () => {
+    const parsed = AgentSpec.parse({ ...http(10_000), tools: [{ ...http(10_000).tools[0], timeoutMs: undefined }] });
+    expect(parsed.tools[0]?.kind === "http" && parsed.tools[0].timeoutMs).toBe(10_000);
+    expect(AgentSpec.safeParse(http(180_000)).success).toBe(true);
+  });
+
+  test("refuses more than 180 s, and a long wait the turn cannot cover", () => {
+    expect(issuePaths(http(180_001))).toContain("tools.0.timeoutMs");
+    expect(issuePaths(http(150_000, 120))).toContain("tools.0.timeoutMs");
+    // The 10 s default never trips the turn rule, even on the shortest turn.
+    expect(AgentSpec.safeParse(http(10_000, 10)).success).toBe(true);
+  });
+});
+
 describe("mcpToolName", () => {
   test("joins the declared name and the server's name, lower snake case, at most 64 characters", () => {
     expect(mcpToolName("insights", "insights_read")).toBe("insights_insights_read");

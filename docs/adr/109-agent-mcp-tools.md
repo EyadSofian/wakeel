@@ -1,8 +1,8 @@
 # ADR-109: MCP tools in agents, pinned at save time
 
-**Status:** proposed (2026-12-15).
+**Status:** proposed (2026-12-15). Two points approved by Eyad on 2026-12-15 ("Yes, approved", relayed by the coordinator session): the 180 s per-tool ceiling, and the same per-tool wait for HTTP tools (§1). The rest of the ADR awaits his review.
 **Owner input:** the Engosoft migration (Mosaed loads about 20 tools from three MCP servers: Insights Hub, Mobde3, BiBo; Qodo exposes 22 more at `/api/mcp`). Goals set for it: faster replies, fewer tokens, lower AI spend, no wrong answers.
-**Changes:** `McpToolSpec` in `packages/contracts/src/agent-spec.ts` (additive; old specs still parse), the agent runtime's `mcp` port, one Studio route, one error code replaced, and egress's ceiling for a caller-chosen wait (`LIMITS.toolTimeoutMs`, 180 s; the default stays 10 s). No migration. No new permission.
+**Changes:** `McpToolSpec` and `HttpToolSpec.timeoutMs` in `packages/contracts/src/agent-spec.ts` (additive; old specs still parse), the agent runtime's `mcp` port, one Studio route, one error code replaced, and egress's ceiling for a caller-chosen wait (`LIMITS.toolTimeoutMs`, 180 s; the default stays 10 s). No migration. No new permission.
 
 ## Context
 
@@ -45,6 +45,7 @@ McpPinnedTool = { name, title?, description, inputSchema (subset), hash (sha256 
 - The model-facing name of a server tool is `<tool name>_<server tool name>`, lower-cased, other characters as `_`, at most 64 characters (`mcpToolName`). The spec's name check now claims these expanded names too, so they cannot collide with another tool, knowledge entry or sub-agent.
 - `agentSecrets` reports secrets in MCP headers as well as `auth`, so they appear in Variables → Secrets (ADR-099 §2).
 - **A slow tool's own wait.** A pinned tool may carry `timeoutMs` up to 180 s (`LIMITS.toolTimeoutMs`), set explicitly by the builder for that one tool (Insights Hub's creatives report takes up to 150 s). It applies to that tool's `tools/call` only; every other request keeps the server's `timeoutMs` (default 10 s). The spec refuses a wait that is not shorter than the agent's `limits.turnSeconds`, so the builder raises the turn limit on purpose instead of having the turn cut the call. While the tool runs, the user sees the "looking up" activity the runtime already publishes on `tool_started`.
+- **HTTP tools too** (approved by Eyad, 2026-12-15). `HttpToolSpec.timeoutMs` keeps its 10 s default and may now be set up to 180 s (it allowed 30 s, which egress refused above 10 s). The same turn rule applies once the wait is longer than the 10 s default, so no existing spec on a short turn starts failing. The builder sets it in the HTTP tool's inspector ("Wait for an answer up to").
 - **Egress.** `EGRESS_LIMITS.maxTimeoutMs` (180 s) is the most a caller may ask for; the default when a caller asks for nothing stays `timeoutMs` (10 s). The sandbox's guest `fetch` keeps clamping to 10 s itself, so tenant code gains nothing.
 
 ### 2. The runtime (`packages/agents`)
@@ -80,5 +81,5 @@ MCP headers use the same value type as HTTP tool headers (`ToolHeaderValue`), an
 - A turn with pinned MCP tools makes no `tools/list` call: one `tools/call` per use (plus the handshake once per worker process and server).
 - The model reads only the tools and schemas the builder saved; a server change reaches the agent only through Refresh and Save.
 - Results cost fewer tokens: 6,000 characters by default, images never pasted.
-- Slow MCP tools wait only when the builder says so, per tool, up to 180 s, and only inside a turn limit raised to match. **For Eyad to confirm:** 180 s as the ceiling, and whether HTTP tools should get the same per-tool option (they are not changed here; `HttpToolSpec.timeoutMs` still says 30 s while egress allowed 10 s, a mismatch this ADR does not fix).
+- Slow MCP and HTTP tools wait only when the builder says so, per tool, up to 180 s, and only inside a turn limit raised to match (approved by Eyad, 2026-12-15). This also ends the old mismatch where `HttpToolSpec.timeoutMs` allowed 30 s while egress refused anything over 10 s.
 - The deprecated HTTP+SSE transport is out of scope until egress can stream.

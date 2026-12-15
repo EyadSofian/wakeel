@@ -109,6 +109,8 @@ export const inspectorAr: Record<keyof typeof inspectorEn, string> = {
   "inspector.http.method": "الطريقة",
   "inspector.http.address": "العنوان",
   "inspector.http.addressHelp": "ضع {input_name} في المسار لملئه من أحد المدخلات.",
+  "inspector.http.wait": "انتظار الرد حتى",
+  "inspector.http.waitHelp": "تجيب معظم الخدمات خلال 10 ث. اسمح بمدة أطول لتقرير بطيء فقط، وأبقِها أقل من حد وقت الدور.",
   "inspector.http.headers": "الترويسات",
   "inspector.http.headerName": "اسم الترويسة",
   "inspector.http.secretName": "اسم السر",

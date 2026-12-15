@@ -6,7 +6,13 @@ import { useT } from "../../i18n";
 import { HeaderFields } from "./HeaderFields";
 import { EXAMPLE_URL, Section, useIssue } from "./parts";
 
-/** An HTTP tool's request: method, address and headers, a header's value plain or from a secret. */
+/** Seconds a slow endpoint may wait (ADR-109 §1); 10 is every tool's default. */
+const WAITS = [10, 30, 60, 120, 180] as const;
+
+/**
+ * An HTTP tool's request: method, address, headers (a value plain or from a secret) and how long
+ * it may wait.
+ */
 
 export function HttpFields({
   index,
@@ -19,6 +25,10 @@ export function HttpFields({
 }) {
   const t = useT();
   const urlIssue = useIssue(`tools.${index}.url`);
+  const waitIssue = useIssue(`tools.${index}.timeoutMs`);
+  const wait = Math.round((tool.timeoutMs ?? 10_000) / 1000);
+  // A stored wait that is not one of the choices (an older spec) stays selectable as it is.
+  const waits = (WAITS as readonly number[]).includes(wait) ? WAITS : [...WAITS, wait].sort((a, b) => a - b);
   return (
     <Section title={t("inspector.http.title")} icon={Globe}>
       <div className="flex flex-col gap-5">
@@ -50,6 +60,25 @@ export function HttpFields({
         </div>
       </div>
       <HeaderFields headers={tool.headers ?? {}} onChange={(headers) => set({ headers } as Partial<ToolSpec>)} />
+      <Field
+        label={t("inspector.http.wait")}
+        help={t("inspector.http.waitHelp")}
+        error={waitIssue ? t("inspector.mcp.waitTooLong") : undefined}
+      >
+        {(c) => (
+          <Select
+            {...c}
+            value={String(wait)}
+            onChange={(e) => set({ timeoutMs: Number(e.target.value) * 1000 } as Partial<ToolSpec>)}
+          >
+            {waits.map((s) => (
+              <option key={s} value={s}>
+                {t("inspector.mcp.seconds", { seconds: s })}
+              </option>
+            ))}
+          </Select>
+        )}
+      </Field>
     </Section>
   );
 }
