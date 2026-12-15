@@ -27,11 +27,17 @@ export interface McpRow {
   checked: boolean;
   /** The server's current version, when it is loaded and lists the tool. */
   listed?: McpPinnedTool;
+  /** The builder's own wait for this tool, when it has one. */
+  timeoutMs?: number;
 }
 
 export function mcpRows(tool: McpSelection, listed?: readonly McpPinnedTool[]): McpRow[] {
   const pins = new Map(tool.pinned.map((p) => [p.name, p]));
   const allowed = new Set(tool.allow);
+  const waitOf = (name: string) => {
+    const timeoutMs = pins.get(name)?.timeoutMs;
+    return timeoutMs === undefined ? {} : { timeoutMs };
+  };
   const wordsOf = (p: McpPinnedTool | undefined) => ({
     description: p?.description ?? "",
     ...(p?.title ? { title: p.title } : {}),
@@ -42,24 +48,43 @@ export function mcpRows(tool: McpSelection, listed?: readonly McpPinnedTool[]): 
       ...wordsOf(pins.get(name)),
       state: pins.has(name) ? "pinned" : "unpinned",
       checked: true,
+      ...waitOf(name),
     }));
   const rows: McpRow[] = listed.map((l) => {
     const pin = pins.get(l.name);
     const checked = allowed.has(l.name);
     const state: McpRowState = !checked ? "available" : !pin ? "unpinned" : pin.hash !== l.hash ? "changed" : "pinned";
-    return { name: l.name, ...wordsOf(l), state, checked, listed: l };
+    return { name: l.name, ...wordsOf(l), state, checked, listed: l, ...waitOf(l.name) };
   });
   const seen = new Set(listed.map((l) => l.name));
   for (const name of tool.allow)
-    if (!seen.has(name)) rows.push({ name, ...wordsOf(pins.get(name)), state: "removed", checked: true });
+    if (!seen.has(name))
+      rows.push({ name, ...wordsOf(pins.get(name)), state: "removed", checked: true, ...waitOf(name) });
   return rows;
 }
 
-/** Allows a server tool and pins this version of it, replacing an older pin. */
+/** Allows a server tool and pins this version of it, replacing an older pin but keeping its time limit. */
 export function pinMcpTool(tool: McpSelection, version: McpPinnedTool): McpSelection {
+  const old = tool.pinned.find((p) => p.name === version.name);
+  const { timeoutMs: _listed, ...rest } = version;
   return {
     allow: tool.allow.includes(version.name) ? tool.allow : [...tool.allow, version.name],
-    pinned: [...tool.pinned.filter((p) => p.name !== version.name), version],
+    pinned: [
+      ...tool.pinned.filter((p) => p.name !== version.name),
+      old?.timeoutMs === undefined ? rest : { ...rest, timeoutMs: old.timeoutMs },
+    ],
+  };
+}
+
+/** How long one pinned tool may wait (ADR-109 §1); `undefined` means the server's own limit. */
+export function setMcpTimeout(tool: McpSelection, name: string, timeoutMs: number | undefined): McpSelection {
+  return {
+    allow: tool.allow,
+    pinned: tool.pinned.map((p) => {
+      if (p.name !== name) return p;
+      const { timeoutMs: _old, ...rest } = p;
+      return timeoutMs === undefined ? rest : { ...rest, timeoutMs };
+    }),
   };
 }
 

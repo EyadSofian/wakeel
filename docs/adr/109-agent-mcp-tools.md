@@ -2,7 +2,7 @@
 
 **Status:** proposed (2026-12-15).
 **Owner input:** the Engosoft migration (Mosaed loads about 20 tools from three MCP servers: Insights Hub, Mobde3, BiBo; Qodo exposes 22 more at `/api/mcp`). Goals set for it: faster replies, fewer tokens, lower AI spend, no wrong answers.
-**Changes:** `McpToolSpec` in `packages/contracts/src/agent-spec.ts` (additive; old specs still parse), the agent runtime's `mcp` port, one Studio route, one error code replaced. No migration. No new permission.
+**Changes:** `McpToolSpec` in `packages/contracts/src/agent-spec.ts` (additive; old specs still parse), the agent runtime's `mcp` port, one Studio route, one error code replaced, and egress's ceiling for a caller-chosen wait (`LIMITS.toolTimeoutMs`, 180 s; the default stays 10 s). No migration. No new permission.
 
 ## Context
 
@@ -35,8 +35,8 @@ auth?: SecretRef                        // kept: sent as "Authorization: Bearer 
 allow: string[1..50]                    // the server's tools the agent may call (unchanged)
 pinned: McpPinnedTool[0..50]            // new, default []
 resultChars: 1000..24000 = 6000         // new: most characters of one result the model reads
-timeoutMs: 500..10000 = 10000           // new: per request, within egress's ceiling
-McpPinnedTool = { name, title?, description, inputSchema (subset), hash (sha256 hex) }
+timeoutMs: 500..10000 = 10000           // new: per request to the server (handshake, list, calls)
+McpPinnedTool = { name, title?, description, inputSchema (subset), hash (sha256 hex), timeoutMs?: 500..180000 }
 ```
 
 - `pinned` holds one entry per allowed tool. The schema refuses a pin for a tool that is not allowed and two pins with one name. An allowed tool without a pin is accepted so specs written before this ADR still parse; the runtime lists that server once in such a turn (the old path) and the Studio shows "Load the server's tools" until the builder pins it.
@@ -44,6 +44,8 @@ McpPinnedTool = { name, title?, description, inputSchema (subset), hash (sha256 
 - `hash` is the SHA-256 of the canonical JSON of `{ name, description, inputSchema }` as the server listed them, before normalisation. Refresh compares hashes to mark a tool as changed or gone.
 - The model-facing name of a server tool is `<tool name>_<server tool name>`, lower-cased, other characters as `_`, at most 64 characters (`mcpToolName`). The spec's name check now claims these expanded names too, so they cannot collide with another tool, knowledge entry or sub-agent.
 - `agentSecrets` reports secrets in MCP headers as well as `auth`, so they appear in Variables → Secrets (ADR-099 §2).
+- **A slow tool's own wait.** A pinned tool may carry `timeoutMs` up to 180 s (`LIMITS.toolTimeoutMs`), set explicitly by the builder for that one tool (Insights Hub's creatives report takes up to 150 s). It applies to that tool's `tools/call` only; every other request keeps the server's `timeoutMs` (default 10 s). The spec refuses a wait that is not shorter than the agent's `limits.turnSeconds`, so the builder raises the turn limit on purpose instead of having the turn cut the call. While the tool runs, the user sees the "looking up" activity the runtime already publishes on `tool_started`.
+- **Egress.** `EGRESS_LIMITS.maxTimeoutMs` (180 s) is the most a caller may ask for; the default when a caller asks for nothing stays `timeoutMs` (10 s). The sandbox's guest `fetch` keeps clamping to 10 s itself, so tenant code gains nothing.
 
 ### 2. The runtime (`packages/agents`)
 
@@ -78,5 +80,5 @@ MCP headers use the same value type as HTTP tool headers (`ToolHeaderValue`), an
 - A turn with pinned MCP tools makes no `tools/list` call: one `tools/call` per use (plus the handshake once per worker process and server).
 - The model reads only the tools and schemas the builder saved; a server change reaches the agent only through Refresh and Save.
 - Results cost fewer tokens: 6,000 characters by default, images never pasted.
-- Slow MCP tools (Insights Hub's creatives report takes up to 150 s) do not fit egress's 10-second ceiling (`LIMITS.fetchTimeoutMs`). **Open question for Eyad:** raise the ceiling for MCP and HTTP tools to 60 s, or keep 10 s and ask those servers for faster endpoints. This ADR keeps 10 s.
+- Slow MCP tools wait only when the builder says so, per tool, up to 180 s, and only inside a turn limit raised to match. **For Eyad to confirm:** 180 s as the ceiling, and whether HTTP tools should get the same per-tool option (they are not changed here; `HttpToolSpec.timeoutMs` still says 30 s while egress allowed 10 s, a mismatch this ADR does not fix).
 - The deprecated HTTP+SSE transport is out of scope until egress can stream.

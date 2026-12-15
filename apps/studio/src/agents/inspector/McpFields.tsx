@@ -6,7 +6,8 @@ import { useState } from "react";
 import type { z } from "zod";
 import { type MessageKey, useProblemText, useT } from "../../i18n";
 import { useLoadMcpTools } from "../api";
-import { type McpRow, type McpRowState, mcpRows, pinMcpTool, unpinMcpTool } from "../mcp-model";
+import { type McpRow, type McpRowState, mcpRows, pinMcpTool, setMcpTimeout, unpinMcpTool } from "../mcp-model";
+import { useAgent } from "../store";
 import { HeaderFields } from "./HeaderFields";
 import { Section, useIssue } from "./parts";
 
@@ -18,6 +19,8 @@ import { Section, useIssue } from "./parts";
 
 const EXAMPLE_MCP_URL = "https://api.example.com/mcp";
 const RESULT_SIZES = [2_000, 6_000, 12_000, 24_000] as const;
+/** Seconds a slow tool may wait (ADR-109 §1); none means the server's own limit. */
+const WAITS = [30, 60, 120, 180] as const;
 
 const STATE_BADGE: Partial<Record<McpRowState, { key: MessageKey; tone?: "warning" | "error" }>> = {
   changed: { key: "inspector.mcp.state.changed", tone: "warning" },
@@ -47,6 +50,11 @@ export function McpFields({
   const selection = { allow: tool.allow ?? [], pinned: tool.pinned ?? [] };
   const rows = mcpRows(selection, listed);
 
+  const issues = useAgent((s) => s.issues);
+  const waitIssue = (name: string) => {
+    const j = selection.pinned.findIndex((p) => p.name === name);
+    return issues.find((i) => i.path === `tools.${index}.pinned.${j}.timeoutMs`)?.message;
+  };
   const loadTools = () =>
     load.mutate(
       {
@@ -143,6 +151,39 @@ export function McpFields({
                       <p dir="auto" className="line-clamp-2 text-start text-small text-secondary">
                         {row.description}
                       </p>
+                    ) : null}
+                    {row.checked && row.state !== "unpinned" ? (
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-center gap-3 text-small text-secondary">
+                          <span aria-hidden="true">{t("inspector.mcp.wait")}</span>
+                          <Select
+                            aria-label={t("inspector.mcp.waitFor", { name: row.name })}
+                            className="w-auto"
+                            value={row.timeoutMs === undefined ? "" : String(row.timeoutMs / 1000)}
+                            onChange={(e) =>
+                              set(
+                                setMcpTimeout(
+                                  selection,
+                                  row.name,
+                                  e.target.value === "" ? undefined : Number(e.target.value) * 1000,
+                                ) as Partial<ToolSpec>,
+                              )
+                            }
+                          >
+                            <option value="">
+                              {t("inspector.mcp.waitDefault", { seconds: (tool.timeoutMs ?? 10_000) / 1000 })}
+                            </option>
+                            {WAITS.map((s) => (
+                              <option key={s} value={s}>
+                                {t("inspector.mcp.seconds", { seconds: s })}
+                              </option>
+                            ))}
+                          </Select>
+                        </div>
+                        {waitIssue(row.name) ? (
+                          <p className="text-small text-error">{t("inspector.mcp.waitTooLong")}</p>
+                        ) : null}
+                      </div>
                     ) : null}
                     {row.checked && row.listed && (row.state === "changed" || row.state === "unpinned") ? (
                       <div>

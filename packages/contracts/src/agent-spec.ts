@@ -100,6 +100,11 @@ export const McpPinnedTool = z.object({
   description: z.string().max(2000),
   inputSchema: ToolInputSchema,
   hash: z.string().regex(/^[0-9a-f]{64}$/, "Use the SHA-256 hash in lower-case hex"),
+  /**
+   * How long a call to this tool may wait, when it is slower than the server's `timeoutMs` (a
+   * report that takes minutes). Set by the builder per tool; the turn's time limit must cover it.
+   */
+  timeoutMs: z.number().int().min(500).max(LIMITS.toolTimeoutMs).optional(),
 });
 export type McpPinnedTool = z.infer<typeof McpPinnedTool>;
 
@@ -342,6 +347,18 @@ export const AgentSpec = z
           message: "This knowledge base is already added",
         });
       kbIds.add(k.kbId);
+    });
+    // ADR-109 §1: a slow tool's own wait must fit in the turn, or the turn would cut it short.
+    spec.tools.forEach((t, i) => {
+      if (t.kind !== "mcp") return;
+      t.pinned.forEach((p, j) => {
+        if (p.timeoutMs !== undefined && p.timeoutMs >= spec.limits.turnSeconds * 1000)
+          ctx.addIssue({
+            code: "custom",
+            path: ["tools", i, "pinned", j, "timeoutMs"],
+            message: `"${p.name}" may wait longer than the turn's ${spec.limits.turnSeconds} s; raise the turn's time limit`,
+          });
+      });
     });
     spec.subagents.forEach((s, i) => {
       s.tools.forEach((name, j) => {

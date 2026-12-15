@@ -1,6 +1,6 @@
 import type { McpPinnedTool } from "@wakeel/contracts/browser";
 import { describe, expect, test } from "vitest";
-import { mcpRows, pinMcpTool, unpinMcpTool } from "./mcp-model";
+import { mcpRows, pinMcpTool, setMcpTimeout, unpinMcpTool } from "./mcp-model";
 
 /** ADR-109 §4: the inspector's list of a server's tools, and what ticking one does to the spec. */
 
@@ -44,6 +44,14 @@ describe("pinning", () => {
     expect(updated.allow).toEqual(["insights_read", "insights_get"]);
     expect(updated.pinned.find((p) => p.name === "insights_read")?.hash).toBe("c".repeat(64));
     expect(updated.pinned).toHaveLength(2);
+  });
+
+  test("using the server's new version keeps the time limit the builder set", () => {
+    const tool = { allow: ["insights_creatives"], pinned: [{ ...pin("insights_creatives"), timeoutMs: 150_000 }] };
+    const updated = pinMcpTool(tool, pin("insights_creatives", "d".repeat(64)));
+    expect(updated.pinned[0]).toMatchObject({ hash: "d".repeat(64), timeoutMs: 150_000 });
+    expect(setMcpTimeout(updated, "insights_creatives", undefined).pinned[0]?.timeoutMs).toBeUndefined();
+    expect(setMcpTimeout(updated, "insights_creatives", 60_000).pinned[0]?.timeoutMs).toBe(60_000);
   });
 
   test("unticking removes the tool from both lists", () => {

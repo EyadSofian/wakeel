@@ -94,6 +94,25 @@ describe("McpToolSpec", () => {
   });
 });
 
+describe("a slow server tool's own time limit (ADR-109 §1)", () => {
+  const slow = (timeoutMs: number, turnSeconds = 240) => ({
+    ...spec([{ ...insights, pinned: [pin("insights_read", { timeoutMs }), pin("insights_list_surfaces")] }]),
+    limits: { turnSeconds },
+  });
+
+  test("a pinned tool may wait up to 180 s when the turn allows it", () => {
+    const parsed = AgentSpec.parse(slow(180_000));
+    const tool = parsed.tools[0];
+    expect(tool?.kind === "mcp" && tool.pinned[0]?.timeoutMs).toBe(180_000);
+    expect(tool?.kind === "mcp" && tool.timeoutMs).toBe(10_000);
+  });
+
+  test("refuses more than 180 s, and more than the turn's own limit", () => {
+    expect(issuePaths(slow(180_001))).toContain("tools.0.pinned.0.timeoutMs");
+    expect(issuePaths(slow(150_000, 120))).toContain("tools.0.pinned.0.timeoutMs");
+  });
+});
+
 describe("mcpToolName", () => {
   test("joins the declared name and the server's name, lower snake case, at most 64 characters", () => {
     expect(mcpToolName("insights", "insights_read")).toBe("insights_insights_read");

@@ -134,6 +134,12 @@ export const inspectorAr: Record<keyof typeof inspectorEn, string> = {
   "inspector.mcp.pickOne": "حدّد أداة واحدة على الأقل.",
   "inspector.mcp.note":
     "يقرأ الوكيل ما تحدّده فقط، كما كان وقت تحديده. يصل أي تغيير على الخادم إلى الوكيل عندما تحدّث وتستخدم نسخته.",
+  "inspector.mcp.wait": "الانتظار حتى",
+  "inspector.mcp.waitFor": "المدة التي قد تنتظرها {name}",
+  "inspector.mcp.waitDefault": "{seconds} ث (حد الخادم)",
+  "inspector.mcp.seconds": "{seconds} ث",
+  "inspector.mcp.waitTooLong":
+    "هذا أطول مما يُسمح به لدور الوكيل. ارفع حد وقت الدور في الإعدادات، أو اختر انتظارًا أقصر.",
   "inspector.mcp.results": "النتائج",
   "inspector.mcp.resultSize": "أطول نتيجة يقرؤها الوكيل",
   "inspector.mcp.resultSizeHelp": "تُختصر النتائج الأطول أولًا ثم تُقطع. الأقصر يُبقي الردود سريعة وأقل تكلفة.",

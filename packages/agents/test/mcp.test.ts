@@ -361,6 +361,36 @@ describe("compiled MCP tools", () => {
     ]);
   });
 
+  test("a slow tool's own time limit applies to its calls only", async () => {
+    const h = harness();
+    const seen: { server: { timeoutMs: number } }[] = [];
+    h.ports.mcp.call = async (input) => {
+      seen.push(input);
+      return { content: [] };
+    };
+    const slow = AgentSpec.parse({
+      ...agent,
+      limits: { turnSeconds: 240 },
+      tools: [
+        {
+          ...agent.tools[0],
+          pinned: [{ ...pinned("insights_read"), timeoutMs: 150_000 }, pinned("insights_list_surfaces")],
+        },
+      ],
+    });
+    const tools = await compileTools(slow, h.ports, signal);
+    const invoke = (name: string) =>
+      tools
+        .get(name)
+        ?.langchain.invoke(
+          { id: name, name, args: {}, type: "tool_call" },
+          { toolCall: { id: name, name: "x", args: {} }, configurable: { thread_id: "conv_1" }, signal },
+        );
+    await invoke("insights_insights_read");
+    await invoke("insights_insights_list_surfaces");
+    expect(seen.map((s) => s.server.timeoutMs)).toEqual([150_000, 10_000]);
+  });
+
   test("a call passes the server, tool and arguments, and the result is trimmed to the tool's limit", async () => {
     const h = harness();
     const seen: unknown[] = [];

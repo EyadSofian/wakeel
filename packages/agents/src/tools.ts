@@ -264,7 +264,8 @@ async function mcpTools(
         true,
         (input, ctx) =>
           ports.mcp.call({
-            server,
+            // A slow tool the builder allowed to wait longer (ADR-109 §1); the handshake keeps the server's limit.
+            server: pin.timeoutMs === undefined ? server : { ...server, timeoutMs: pin.timeoutMs },
             tool: pin.name,
             args: input as Json,
             idempotencyKey: ctx.idempotencyKey,
