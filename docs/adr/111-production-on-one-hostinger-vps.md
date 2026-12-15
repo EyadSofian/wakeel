@@ -1,6 +1,6 @@
 # ADR-111: Production on one Hostinger VPS
 
-Status: proposed (Eyad asked for the move on 2026-12-15; this records it for review)
+Status: accepted (Eyad, 2026-12-15)
 
 ## Context
 
