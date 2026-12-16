@@ -52,7 +52,8 @@ async function main(): Promise<void> {
     previous: config.previousMasterKeys.reveal(),
   };
   const db = createDatabase({ url: config.databaseUrl, maxConnections: 2, applicationName: "setup-agent" });
-  const actor = { type: "system" as const, id: "setup-agent" };
+  // A system entry carries no actor id (audit_log check: system ⇔ actor_id is null).
+  const actor = { type: "system" as const };
 
   const result = await db.withWorkspace(setup.workspaceId, async (tx) => {
     const owner = await tx.execute(
