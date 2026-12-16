@@ -13,6 +13,7 @@ import { compileAgent } from "./compile";
 import { changedContext, latestContext, type UserContextInput, userContextBlock, withContext } from "./context";
 import type { Emit, TurnMeter } from "./middleware";
 import type { AgentPorts } from "./ports";
+import { isSmallTalk } from "./small-talk";
 import { errorDetail, preview } from "./text";
 
 /**
@@ -142,6 +143,7 @@ export async function runTurn(opts: RunTurnOptions): Promise<TurnResult> {
       signal,
       meter,
       ledger,
+      smallTalk: opts.input.kind === "message" && isSmallTalk(opts.input.text),
     });
     const config = { configurable: { thread_id: opts.threadId }, signal, recursionLimit };
 

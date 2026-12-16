@@ -301,6 +301,17 @@ export const ModelSpec = z.object({
   reasoning: ReasoningSetting.default("auto"),
   /** Only for models that accept it; ignored by reasoning models. */
   temperature: z.number().min(0).max(1).optional(),
+  /**
+   * ADR-110 §4: a registry model for a turn whose message is only small talk. It answers the
+   * turn's first call with no tools, so it can greet but never state a fact or act. Never Sol: the
+   * point is a faster, cheaper reply.
+   */
+  fast: z
+    .string()
+    .min(1)
+    .max(100)
+    .refine((id) => !/(^|[-.])sol($|[-.])/i.test(id), "Use a small, fast model for small talk, not a Sol model")
+    .optional(),
 });
 export type ModelSpec = z.infer<typeof ModelSpec>;
 
