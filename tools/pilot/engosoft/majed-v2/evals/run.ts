@@ -28,7 +28,6 @@ import {
   memoryCheckpointStore,
   runTurn,
   StoreCheckpointSaver,
-  userContextBlock,
 } from "@wakeel/agents";
 import type { AgentRunEvent, AgentSpec, Json } from "@wakeel/contracts";
 import { costMicroUsd, langchainChatModel, registry, type TokenUsage } from "@wakeel/llm";
@@ -253,7 +252,7 @@ export function localTarget(
             },
             mcp: {
               list: async () => [],
-              call: async () => null,
+              call: async () => ({ content: [] }),
             },
             code: {
               async run({ source }) {
@@ -279,15 +278,14 @@ export function localTarget(
             threadId,
             // The worker builds this block from the stored user and the message metadata; the runtime
             // sends it to the model only when it changed (ADR-107 §1).
+            // The runtime builds the <user_context> block and sends it only when it changed (ADR-107 §1).
             input: {
               kind: "message",
               text,
-              ...withBlock(
-                userContextBlock({
-                  user: context.attributes as Record<string, Json>,
-                  message: context.metadata as Record<string, Json>,
-                }),
-              ),
+              context: {
+                user: context.attributes as Record<string, Json>,
+                message: context.metadata as Record<string, Json>,
+              },
             },
             emit: (e: AgentRunEvent) => {
               if (e.type === "token" && firstMs === undefined) firstMs = Date.now() - started;
@@ -444,8 +442,6 @@ function botpressTarget(webhookId: string): Target {
 export function turnContext(c: Case): TurnContext {
   return { attributes: traineeAttributes(c.trainee), metadata: caseMetadata(c) };
 }
-
-const withBlock = (context: string | undefined) => (context ? { context } : {});
 
 export function percentile(values: number[], p: number): number {
   if (values.length === 0) return 0;
