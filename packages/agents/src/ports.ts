@@ -60,6 +60,16 @@ export interface McpServer {
   timeoutMs: number;
 }
 
+/**
+ * What the platform stored about the conversation's end user (ADR-107 §1), as bound tool fields
+ * read it (ADR-110 §3): profile fields and attributes in one record (the Bridge keeps `name`,
+ * `email`, `phone` and `locale` among the attributes), and the external conversation id.
+ */
+export interface EndUserRecord {
+  attributes: Record<string, Json>;
+  conversation?: string;
+}
+
 export interface AgentPorts {
   /**
    * A LangChain chat model for a registry model, with the workspace's key. The port owns provider
@@ -94,6 +104,11 @@ export interface AgentPorts {
    * account of the conversation for that person (ADR-107 §3).
    */
   handoff(input: { reason: string; summary: string; signal: AbortSignal }): Promise<void>;
+  /**
+   * The end user this turn answers (ADR-110 §3), loaded by the worker with the turn. Bound tool
+   * fields read only this; without it every bound `endUser` field is missing.
+   */
+  endUser?: EndUserRecord;
   /** The clock; tests pass a fake one. */
   now(): Date;
 }

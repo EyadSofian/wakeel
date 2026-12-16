@@ -673,6 +673,12 @@ class ConversationRun {
           egress: agents.egress,
           secret: async (name) => config.values[name],
           ...(endUser.credential ? { credential: endUser.credential } : {}),
+          // ADR-110 §3: bound tool fields read the same record ADR-107 loaded above, in this
+          // conversation's workspace, so another workspace's user can never fill one.
+          endUser: {
+            attributes: endUser.attributes,
+            ...(conversation.externalId ? { conversation: conversation.externalId } : {}),
+          },
           redact: this.#secrets,
         },
         publish: this.deps.publish,

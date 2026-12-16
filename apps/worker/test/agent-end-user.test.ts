@@ -71,7 +71,7 @@ const agentSpec = (tools: AgentSpecInput["tools"] = [studioTool]) =>
     tools,
   });
 
-async function seed(spec: AgentSpec, opts: { credential?: string } = {}) {
+async function seed(spec: AgentSpec, opts: { credential?: string; patch?: Record<string, Json> } = {}) {
   const userId = newId("usr");
   await su("insert into users (id, email, name) values ($1, $2, 'Builder')", [userId, `${userId}@example.test`]);
   const { workspace } = await createWorkspace(db, {
@@ -93,7 +93,7 @@ async function seed(spec: AgentSpec, opts: { credential?: string } = {}) {
       connectionId,
       botId,
       externalId: "studio_42",
-      patch: { name: "مي أحمد", locale: "ar-EG", role: "designer" },
+      patch: opts.patch ?? { name: "مي أحمد", locale: "ar-EG", role: "designer" },
     });
     await tx.execute(sql`insert into conversations (id, workspace_id, bot_id, connection_id, end_user_id, external_id, mode, status, state, state_bytes)
       values (${conversationId}, ${ws}, ${botId}, ${connectionId}, ${user.id}, 'v_12_42', 'emulator', 'idle', ${JSON.stringify(emptyState())}::jsonb, 60)`);
@@ -276,5 +276,68 @@ describe("ADR-107 §3 handoff summary", () => {
       handoff: { summary: string };
     }[];
     expect(conv[0]?.handoff.summary).toBe(summary);
+  });
+});
+
+describe("ADR-110 §3 bound tool fields", () => {
+  const saveAnswer = {
+    kind: "http",
+    name: "save_answer",
+    description: "Saves the trainee's answer to one survey question.",
+    method: "POST",
+    url: "https://hub.example.com/agent/v1/conversations/{conversationId}/answers",
+    input: { type: "object", properties: { answer: { type: "string" } }, required: ["answer"] },
+    bind: {
+      conversationId: { endUser: "attribute", key: "chatwootConversationId" },
+      phone: { endUser: "phone" },
+      thread: { endUser: "conversation" },
+    },
+  } as const;
+
+  test("attributes the Bridge stored fill the bound fields; another workspace's user never does", async () => {
+    // A second workspace whose user has another conversation id and phone: none of it may leak in.
+    await seed(agentSpec([saveAnswer]), { patch: { phone: "+201000000002", chatwootConversationId: 9002 } });
+    const c = await seed(agentSpec([saveAnswer]), {
+      patch: { name: "مي", phone: "+201000000001", chatwootConversationId: 4821 },
+    });
+    const model = fakeModel()
+      // The model tries to answer for another conversation; the bound value wins.
+      .respond(callTool("save_answer", { answer: "ممتاز", conversationId: 9002, phone: "+201000000002" }))
+      .respond(new AIMessage("شكراً، اتسجل ردك."));
+    const { d, http } = deps(model);
+    await send(c, "ممتاز");
+    await drainConversation(d, c.conversationId);
+
+    expect(http).toHaveLength(1);
+    expect(http[0]?.url).toBe("https://hub.example.com/agent/v1/conversations/4821/answers");
+    expect(JSON.parse(http[0]?.body ?? "")).toEqual({
+      answer: "ممتاز",
+      phone: "+201000000001",
+      thread: "v_12_42",
+    });
+  });
+
+  test("a missing attribute fails the call with its code in the trace, and the turn completes", async () => {
+    const c = await seed(agentSpec([saveAnswer]), { patch: { phone: "+201000000001" } });
+    const model = fakeModel()
+      .respond(callTool("save_answer", { answer: "ممتاز" }))
+      .respond(new AIMessage("مش قادر أسجل ردك دلوقتي، هبلغ الفريق."));
+    const { d, http } = deps(model);
+    await send(c, "ممتاز");
+    await drainConversation(d, c.conversationId);
+
+    expect(http).toHaveLength(0);
+    const events = (await su("select event from agent_events where conversation_id = $1 order by seq", [
+      c.conversationId,
+    ])) as { event: { type: string; error?: { code: string; title: string } } }[];
+    const finished = events.map((e) => e.event).find((e) => e.type === "tool_finished");
+    expect(finished?.error).toMatchObject({
+      code: "agent_bound_field_missing",
+      title: "This conversation has no chatwootConversationId from its channel",
+    });
+    const turns = (await su("select status from turns where conversation_id = $1", [c.conversationId])) as {
+      status: string;
+    }[];
+    expect(turns.map((t) => t.status)).toEqual(["completed"]);
   });
 });

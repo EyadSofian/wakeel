@@ -415,6 +415,12 @@ export const ERRORS = {
     title: "This person is not signed in to the app this tool calls",
     fix: "Ask the person to sign in again in the app, then retry.",
   },
+  // ADR-110 §3: a tool's bound field reads a value the conversation's channel did not send.
+  agent_bound_field_missing: {
+    status: 409,
+    title: "This conversation has no {field} from its channel",
+    fix: "Check that the channel sends it, for example the adapter's user attributes.",
+  },
   agent_code_failed: {
     status: 422,
     title: "The code tool failed: {message}",

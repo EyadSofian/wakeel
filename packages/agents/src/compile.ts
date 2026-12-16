@@ -79,6 +79,7 @@ function subagentTool(
       emit: opts.emit,
       now: () => opts.ports.now(),
       meter: opts.meter,
+      boundFor: (name) => tools.get(name)?.bound?.(),
     });
     built = createAgent({
       name: sub.name,
@@ -156,6 +157,7 @@ export async function compileAgent(opts: CompileOptions): Promise<CompiledAgent>
     emit: opts.emit,
     now: () => ports.now(),
     meter: opts.meter,
+    boundFor: (name) => tools.get(name)?.bound?.(),
   });
   const all = [
     ...[...tools.values()].map((t) => t.langchain),

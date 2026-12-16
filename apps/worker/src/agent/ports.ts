@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import {
   type AgentPorts,
   type CheckpointStore,
+  type EndUserRecord,
   type HttpRequest,
   type McpServer,
   type McpServerTarget,
@@ -62,14 +63,20 @@ export interface AgentPortDeps {
    * expired. Only HTTP headers that ask for it receive it.
    */
   credential?: string;
-  /** Plaintext the model must never read back: secret values and the credential (ADR-107 §2). */
+  /**
+   * ADR-110 §3: the end user this turn answers, loaded with the turn in the conversation's own
+   * workspace. Bound HTTP tool fields read only this.
+   */
+  endUser?: EndUserRecord;
+  /**
+   * Plaintext the model must never read back: the bot's secret values and the credential
+   * (ADR-107 §2). Masked in HTTP bodies and MCP results (ADR-109 §3).
+   */
   redact?: readonly string[];
   /** POST /v1/fetch on the egress service. */
   egress(request: EgressRequest): Promise<{ status: number; body: Uint8Array; headers: Record<string, string> }>;
   handoff(reason: string, summary: string): Promise<void>;
   now(): Date;
-  /** The bot's secret values (the turn's redaction set); masked in MCP results (ADR-109 §3). */
-  redact?: readonly string[];
   /** MCP sessions; the process-wide cache when absent. */
   mcpSessions?: McpSessionCache;
 }
@@ -318,6 +325,7 @@ export function agentPorts(deps: AgentPortDeps, turn: AgentTurnContext): AgentPo
       },
     },
     handoff: async ({ reason, summary }) => deps.handoff(reason, summary),
+    ...(deps.endUser ? { endUser: deps.endUser } : {}),
     now: deps.now,
   };
 }

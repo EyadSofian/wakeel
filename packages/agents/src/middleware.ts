@@ -120,6 +120,11 @@ export function instrumentMiddleware(opts: {
   emit: Emit;
   now: () => Date;
   meter: TurnMeter;
+  /**
+   * The bound fields a tool fills from the end user (ADR-110 §3). They are not secrets, so the
+   * input preview shows them with the model's input, as the service will receive it.
+   */
+  boundFor?: (tool: string) => Record<string, unknown> | undefined;
 }) {
   let steps = 0;
   const { agent, emit, now, meter } = opts;
@@ -184,7 +189,7 @@ export function instrumentMiddleware(opts: {
         callId,
         agent,
         tool,
-        input: preview(request.toolCall.args),
+        input: preview({ ...request.toolCall.args, ...opts.boundFor?.(tool) }),
       });
       let result: Awaited<ReturnType<typeof handler>>;
       try {
@@ -230,9 +235,9 @@ export function instrumentMiddleware(opts: {
 
 function toolError(text: string) {
   try {
-    const parsed = JSON.parse(text) as { error?: string; fix?: string };
+    const parsed = JSON.parse(text) as { code?: string; error?: string; fix?: string };
     return {
-      code: "tool_failed",
+      code: typeof parsed.code === "string" ? parsed.code.slice(0, 100) : "tool_failed",
       title: String(parsed.error ?? "The tool failed").slice(0, 300),
       fix: String(parsed.fix ?? "").slice(0, 500),
     };
