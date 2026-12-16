@@ -2,10 +2,11 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { BridgeEvent } from "@wakeel/contracts";
 import { bridgeClient } from "./bridge";
 import { chatwootClient } from "./chatwoot";
-import type { AdapterConfig, Pair } from "./config";
+import type { AdapterConfig, Pair, RouterPair } from "./config";
 import type { HttpCall } from "./http";
 import { channelKey, handleChatwootWebhook, type InboundDeps } from "./inbound";
 import { chatwootConversationId, handleBridgeEvent } from "./outbound";
+import { ForwardedMessage, handleRouterEvent, handleRouterMessage } from "./router";
 import { DAY_SECONDS, type Store } from "./store";
 import { verifySignature } from "./verify";
 
@@ -25,7 +26,8 @@ export interface ServerDeps {
 
 /**
  * Two webhook endpoints per pair (spec §3 and §4) plus `/healthz`. Chatwoot is answered at once and
- * served afterwards; the platform is answered only after Chatwoot accepted the result.
+ * served afterwards; the platform is answered only after Chatwoot accepted the result. A router
+ * pair (ADR-110 §1) takes `/router/<id>/messages` instead of the Chatwoot webhook.
  */
 export function createAdapterServer(deps: ServerDeps): Server {
   const pairs = new Map(deps.config.pairs.map((p) => [p.id, p]));
@@ -34,13 +36,26 @@ export function createAdapterServer(deps: ServerDeps): Server {
     try {
       const url = new URL(req.url ?? "/", "http://adapter");
       if (req.method === "GET" && url.pathname === "/healthz") return end(res, 200, { status: "ok" });
-      const match = /^\/(chatwoot|bridge)\/([A-Za-z0-9_-]+)\/webhook$/.exec(url.pathname);
+      const match =
+        /^\/(chatwoot|bridge)\/([A-Za-z0-9_-]+)\/webhook$/.exec(url.pathname) ??
+        /^\/(router)\/([A-Za-z0-9_-]+)\/messages$/.exec(url.pathname);
       const pair = match ? pairs.get(match[2] ?? "") : undefined;
-      if (!match || !pair) return end(res, 404);
+      const route = match?.[1];
+      // Each pair kind serves its own inbound route; the other kind's route does not exist for it.
+      if (
+        !pair ||
+        (route === "chatwoot" && pair.kind !== "agent_bot") ||
+        (route === "router" && pair.kind !== "router")
+      )
+        return end(res, 404);
       if (req.method !== "POST") return end(res, 405);
       const raw = await readBody(req);
       if (raw === undefined) return end(res, 413);
-      if (match[1] === "chatwoot") return onChatwoot(deps, pair, raw, res, defer);
+      if (pair.kind === "router")
+        return route === "router"
+          ? onRouter(deps, pair, raw, res, defer)
+          : await onRouterBridge(deps, pair, req, raw, res);
+      if (route === "chatwoot") return onChatwoot(deps, pair, raw, res, defer);
       return await onBridge(deps, pair, req, raw, res);
     } catch (error) {
       deps.log("error", "Adapter request failed", { error: describe(error) });
@@ -91,17 +106,8 @@ function onChatwoot(
 }
 
 async function onBridge(deps: ServerDeps, pair: Pair, req: IncomingMessage, raw: Buffer, res: ServerResponse) {
-  const header = req.headers["x-wakeel-signature"];
-  if (!verifySignature(Array.isArray(header) ? header[0] : header, raw, pair.bridgeSigningSecrets, nowSeconds(deps)))
-    return end(res, 401);
-  let event: BridgeEvent;
-  try {
-    event = BridgeEvent.parse(JSON.parse(raw.toString("utf8")));
-  } catch {
-    // Signed but not an event this version understands: acknowledge so it is not retried forever.
-    deps.log("warn", "Ignored a signed webhook that is not a known Bridge event", { pair: pair.id });
-    return end(res, 204);
-  }
+  const event = await verifiedEvent(deps, pair, req, raw, res);
+  if (!event) return;
   // Deliveries are at least once; a repeat is acknowledged and not sent to Chatwoot again.
   const seen = `event:${pair.id}:${event.id}`;
   if (!(await deps.store.claim(seen, DAY_SECONDS))) return end(res, 200);
@@ -119,6 +125,94 @@ async function onBridge(deps: ServerDeps, pair: Pair, req: IncomingMessage, raw:
     return end(res, 502);
   }
   return end(res, 204);
+}
+
+/**
+ * chatwoot-actions' forwarded message (ADR-110 §1). Answered 202 at once, because chatwoot-actions
+ * awaits this request inside Chatwoot's webhook, which must not wait on a model. Its
+ * `Authorization: Bearer <BOTPRESS_PAT>` is Fahd's Botpress credential and is never read.
+ */
+function onRouter(
+  deps: ServerDeps,
+  pair: RouterPair,
+  raw: Buffer,
+  res: ServerResponse,
+  defer: (work: Promise<void>) => void,
+): void {
+  let body: ForwardedMessage;
+  try {
+    const parsed = ForwardedMessage.safeParse(JSON.parse(raw.toString("utf8")));
+    if (!parsed.success || !(parsed.data.text ?? "").trim()) {
+      end(res, 400);
+      return;
+    }
+    body = parsed.data;
+  } catch {
+    end(res, 400);
+    return;
+  }
+  end(res, 202);
+  defer(
+    handleRouterMessage(bridgeClient(pair, deps.http, deps.sleep), body).catch((error) => {
+      // After the retries. The router has already answered its own webhook, so nothing can tell the
+      // customer here; the code makes the failure findable (CLAUDE.md §9: never fail silently).
+      deps.log("error", "Could not pass a router message to the platform", {
+        code: "router_bridge_failed",
+        pair: pair.id,
+        error: describe(error),
+      });
+    }),
+  );
+}
+
+/** Platform → router: verified and de-duplicated like the agent-bot webhook. */
+async function onRouterBridge(
+  deps: ServerDeps,
+  pair: RouterPair,
+  req: IncomingMessage,
+  raw: Buffer,
+  res: ServerResponse,
+) {
+  const event = await verifiedEvent(deps, pair, req, raw, res);
+  if (!event) return;
+  const seen = `event:${pair.id}:${event.id}`;
+  if (!(await deps.store.claim(seen, DAY_SECONDS))) return end(res, 200);
+  try {
+    await handleRouterEvent(pair, deps.http, event);
+  } catch (error) {
+    await deps.store.release(seen);
+    deps.log("warn", "The router refused a bot event; the platform will retry it", {
+      code: "router_refused",
+      pair: pair.id,
+      type: event.type,
+      error: describe(error),
+    });
+    return end(res, 502);
+  }
+  return end(res, 204);
+}
+
+/** The signed Bridge event, or undefined after answering 401 (bad signature) or 204 (unknown event). */
+async function verifiedEvent(
+  deps: ServerDeps,
+  pair: { id: string; bridgeSigningSecrets: string[] },
+  req: IncomingMessage,
+  raw: Buffer,
+  res: ServerResponse,
+): Promise<BridgeEvent | undefined> {
+  const header = req.headers["x-wakeel-signature"];
+  if (!verifySignature(Array.isArray(header) ? header[0] : header, raw, pair.bridgeSigningSecrets, nowSeconds(deps))) {
+    end(res, 401);
+    return undefined;
+  }
+  try {
+    return BridgeEvent.parse(JSON.parse(raw.toString("utf8")));
+  } catch {
+    // Signed but not an event this version understands: acknowledge so it is not retried forever.
+    deps.log("warn", "Ignored a signed webhook that is not a known Bridge event", { pair: pair.id });
+    end(res, 204);
+    return undefined;
+  }
 }
 
 const nowSeconds = (deps: ServerDeps) => Math.floor(deps.now() / 1000);
