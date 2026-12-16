@@ -1,5 +1,5 @@
 import { newId, PLAN_CATALOG_V1, PlanLimits, quotaPeriod } from "@wakeel/contracts";
-import { afterAll, beforeAll, describe, expect, inject, test } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, inject, test, vi } from "vitest";
 import {
   assertWithinPlan,
   createDatabase,
@@ -12,6 +12,7 @@ import {
   reserveTurn,
   sql,
 } from "../src/index";
+import { databaseNow } from "../src/testing/index";
 
 const urls = inject("db");
 let db: Database;
@@ -86,16 +87,18 @@ describe("quotas", () => {
       ["agency", "premium"],
     ] as const) {
       const { ws } = await tenant(plan);
-      expect(await db.withWorkspace(ws, (tx) => effectiveModelTier(tx, new Date())), plan).toBe(tier);
+      const now = await databaseNow(urls);
+      expect(await db.withWorkspace(ws, (tx) => effectiveModelTier(tx, now)), plan).toBe(tier);
     }
   });
 
   test("Starter allows five agents and refuses the sixth, saying why", async () => {
     const { ws } = await tenant("starter");
-    const limits = await db.withWorkspace(ws, (tx) => effectiveLimits(tx, new Date()));
+    const now = await databaseNow(urls);
+    const limits = await db.withWorkspace(ws, (tx) => effectiveLimits(tx, now));
     expect(limits).toMatchObject({ planKey: "starter", limits: { agents: 5 } });
     await addBot(ws, 5);
-    await expect(db.withWorkspace(ws, (tx) => assertWithinPlan(tx, "agents", 1, new Date()))).rejects.toMatchObject({
+    await expect(db.withWorkspace(ws, (tx) => assertWithinPlan(tx, "agents", 1, now))).rejects.toMatchObject({
       code: "plan_limit_reached",
       params: { limit: "5", resource: "agents" },
     });
@@ -103,10 +106,11 @@ describe("quotas", () => {
 
   test("Agency has no cap on agents but still caps storage", async () => {
     const { ws } = await tenant("agency");
+    const now = await databaseNow(urls);
     await addBot(ws, 30);
-    await expect(db.withWorkspace(ws, (tx) => assertWithinPlan(tx, "agents", 1, new Date()))).resolves.toBeUndefined();
+    await expect(db.withWorkspace(ws, (tx) => assertWithinPlan(tx, "agents", 1, now))).resolves.toBeUndefined();
     await expect(
-      db.withWorkspace(ws, (tx) => assertWithinPlan(tx, "storageBytes", 26 * 1024 ** 3, new Date())),
+      db.withWorkspace(ws, (tx) => assertWithinPlan(tx, "storageBytes", 26 * 1024 ** 3, now)),
     ).rejects.toMatchObject({ code: "plan_limit_reached" });
   });
 
@@ -127,7 +131,8 @@ describe("quotas", () => {
   test("turns stop at the allowance, and concurrent turns cannot both take the last one", async () => {
     const { ws } = await tenant("starter");
     // After the grant: entitlement is decided at `now`, and a grant only counts from when it was made.
-    const now = new Date(Date.now() + 1000);
+    // The database's clock made it, so the database's clock decides.
+    const now = await databaseNow(urls);
     const period = quotaPeriod(now);
     // Fill the month to one below the allowance directly, then race two new messages.
     await db.withWorkspace(ws, (tx) =>
@@ -157,5 +162,29 @@ describe("quotas", () => {
       allowed: true,
       used: 1,
     });
+  });
+});
+
+/**
+ * A grant is stamped by the database's clock (`granted_at`) and is live once `granted_at <= now`. A
+ * test that asks with the host's `new Date()` therefore misses a fresh grant whenever the host clock
+ * is behind the database container's, which happens when a VM clock is briefly ahead. Tests that
+ * read an entitlement right after granting ask with `databaseNow` instead.
+ */
+describe("grants and the host clock", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  test("a fresh grant is live at the database's now, even when the host clock runs behind it", async () => {
+    const { ws } = await tenant("starter");
+    vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true });
+    vi.setSystemTime(new Date(Date.now() - 5_000));
+
+    // The hazard: the host's clock says the grant is still in the future.
+    expect((await db.withWorkspace(ws, (tx) => effectiveLimits(tx, new Date()))).planKey).toBe("free");
+    // The fix: ask with the clock that stamped it.
+    const now = await databaseNow(urls);
+    expect((await db.withWorkspace(ws, (tx) => effectiveLimits(tx, now))).planKey).toBe("starter");
   });
 });

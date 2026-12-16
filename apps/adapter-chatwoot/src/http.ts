@@ -27,7 +27,7 @@ export const fetchHttp: HttpCall = async ({ method, url, headers, body, timeoutM
 /** A failed call to Chatwoot or the platform. Carries no credentials, only where and what status. */
 export class UpstreamError extends Error {
   constructor(
-    readonly target: "chatwoot" | "bridge",
+    readonly target: "chatwoot" | "bridge" | "router",
     readonly status: number,
     readonly path: string,
   ) {

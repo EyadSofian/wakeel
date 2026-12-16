@@ -1,5 +1,6 @@
 import { loadConfig } from "./config";
 import { fetchHttp } from "./http";
+import { INACTIVITY_POLL_MS, runInactivity } from "./inactivity";
 import { createAdapterServer } from "./server";
 import { memoryStore, redisStore } from "./store";
 
@@ -24,8 +25,19 @@ server.listen(config.port, config.host, () =>
   }),
 );
 
+// ADR-110 §2: router pairs' inactivity notes. A poll never throws; polls never overlap.
+let polling = false;
+const poller = setInterval(() => {
+  if (polling) return;
+  polling = true;
+  void runInactivity({ config, store, http: fetchHttp, now: Date.now, log }).finally(() => {
+    polling = false;
+  });
+}, INACTIVITY_POLL_MS);
+
 for (const signal of ["SIGTERM", "SIGINT"] as const) {
   process.on(signal, () => {
+    clearInterval(poller);
     server.close(() => process.exit(0));
   });
 }
