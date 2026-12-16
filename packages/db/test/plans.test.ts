@@ -21,6 +21,7 @@ import {
   sql,
   updatePlanDraft,
 } from "../src/index";
+import { databaseNow } from "../src/testing/index";
 
 /**
  * The plan lifecycle (ADR-098 §1) against real Postgres. Every test uses its own plan key, so the
@@ -238,9 +239,11 @@ describe("customers keep the version they are on (ADR-098 §1)", () => {
     const edited = await updatePlanDraft(db.platform, draft.id, draft.revision, bigger, now());
     await publishPlan(db.platform, edited.id, edited.revision, admin, now());
 
-    const limits = await db.withWorkspace(ws, (tx) => effectiveLimits(tx, now()));
+    // The grant was stamped by the database's clock, so the database's clock says whether it is live.
+    const at = await databaseNow(urls);
+    const limits = await db.withWorkspace(ws, (tx) => effectiveLimits(tx, at));
     expect(limits.limits?.agents).toBe(3);
-    expect(await db.withWorkspace(ws, (tx) => effectiveModelTier(tx, now()))).toBe("standard");
+    expect(await db.withWorkspace(ws, (tx) => effectiveModelTier(tx, at))).toBe("standard");
   });
 
   test("retiring a key does not leave its customers without limits", async () => {
@@ -251,7 +254,8 @@ describe("customers keep the version they are on (ADR-098 §1)", () => {
     );
     await retirePlan(db.platform, live.id, admin, "Taken off sale in a test.", now());
 
-    const limits = await db.withWorkspace(ws, (tx) => effectiveLimits(tx, now()));
+    const at = await databaseNow(urls);
+    const limits = await db.withWorkspace(ws, (tx) => effectiveLimits(tx, at));
     expect(limits).toMatchObject({ planKey: live.key, limits: { agents: 3 } });
   });
 

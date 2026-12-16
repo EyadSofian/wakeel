@@ -11,7 +11,7 @@ import type { SendResult, WebhookRequest } from "@wakeel/bridge";
 import { API_LIMITS } from "@wakeel/config";
 import type { ModelProvider } from "@wakeel/contracts";
 import { createDatabase, type Database, type Keyring, memoryObjectStore } from "@wakeel/db";
-import { type StartedTestDatabase, startTestDatabase } from "@wakeel/db/testing";
+import { databaseNow, type StartedTestDatabase, startTestDatabase } from "@wakeel/db/testing";
 import { createLogger } from "@wakeel/telemetry";
 import { Redis } from "ioredis";
 import { expect } from "vitest";
@@ -99,6 +99,14 @@ export async function startStack(
     new RedisContainer(REDIS_IMAGE).start(),
   ]);
   const db = createDatabase({ url: pg.urls.rw });
+  // Rows stamp the database's clock (a grant's `granted_at`), and the API asks "is it live yet?" with
+  // its own. So the API's clock is the database's, read once at start and then advanced by the
+  // monotonic clock: a host wall clock that has drifted from the VM's cannot move it. The monotonic
+  // reading is taken before the query, so the clock errs forward by at most the round trip, which is
+  // the safe side for "granted at or before now".
+  const monotonicAtStart = performance.now();
+  const databaseAtStart = (await databaseNow(pg.urls)).getTime();
+  const stackNow = () => new Date(databaseAtStart + (performance.now() - monotonicAtStart));
   const redis = new Redis(redisContainer.getConnectionUrl(), { maxRetriesPerRequest: 1 });
   const email = options.email ?? memoryEmail();
   const emailFailures: Stack["emailFailures"] = [];
@@ -149,7 +157,7 @@ export async function startStack(
     apiPublicUrl: "https://api.wakeel.test",
     studioOrigin: STUDIO,
     db,
-    now: options.now ?? (() => new Date()),
+    now: options.now ?? stackNow,
     keyring,
     objectStore,
     auditIpKey,

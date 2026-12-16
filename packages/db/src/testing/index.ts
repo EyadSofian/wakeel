@@ -111,3 +111,13 @@ export async function runAsMigrator(migratorUrl: string, statements: readonly st
     await client.end();
   }
 }
+
+/**
+ * The database's own clock, as a Date. Rows stamp `now()` themselves (a grant's `granted_at`), so a
+ * test that decides "is this live yet?" right after writing one asks the same clock, not the host's:
+ * the two can differ by more than the gap between the write and the read when a VM clock drifts.
+ */
+export async function databaseNow(urls: TestDatabaseUrls): Promise<Date> {
+  const rows = await superuserQuery<{ t: Date }>(urls, "select clock_timestamp() as t", []);
+  return new Date((rows[0] as { t: Date }).t);
+}
