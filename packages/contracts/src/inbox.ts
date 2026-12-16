@@ -92,7 +92,6 @@ export const WindowState = z.enum(["none", "open", "tag", "closed"]);
 export type WindowState = z.infer<typeof WindowState>;
 
 const text = (max: number) => z.string().trim().min(1).max(max);
-const optionalText = (max: number) => z.string().trim().max(max).nullable();
 
 // Contacts -------------------------------------------------------------------------------------
 

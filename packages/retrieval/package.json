@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./service": "./adapters/service.ts"
+    "./service": "./adapters/service.ts",
+    "./arabic": "./src/arabic.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
