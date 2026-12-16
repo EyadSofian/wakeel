@@ -59,6 +59,19 @@ export const AgencyMemberId = entityId("agm");
 /** ADR-098: a workspace's subscription. */
 export const SubscriptionId = entityId("sub");
 export const CheckoutIntentId = entityId("cki");
+/** ADR-113: the native inbox. */
+export const ContactId = entityId("ct");
+export const ChannelId = entityId("chn");
+export const ChannelIdentityId = entityId("cid");
+export const ThreadId = entityId("thr");
+export const CycleId = entityId("cyc");
+export const InboxMessageId = entityId("imsg");
+export const OutboundMessageId = entityId("iout");
+export const InboxAttachmentId = entityId("iatt");
+export const InternalNoteId = entityId("inote");
+export const OwnershipChangeId = entityId("own");
+export const ReadStateId = entityId("rd");
+export const ChannelReceiptId = entityId("rcp");
 
 export const WorkflowId = elementId("wf");
 export const NodeId = elementId("node");

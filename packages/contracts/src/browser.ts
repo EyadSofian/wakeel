@@ -26,6 +26,7 @@ export * from "./errors";
 export * from "./eval";
 export * from "./event";
 export * from "./ids";
+export * from "./inbox";
 export * from "./json-schema";
 export * from "./knowledge";
 export * from "./message";

@@ -10,14 +10,15 @@ import { WORKSPACE_ROLES, type WorkspaceRole } from "@wakeel/contracts";
  * - owner: everything, including other owners and deleting the workspace.
  * - admin: runs the workspace (members, keys, secrets, settings) but cannot touch owners.
  * - builder: builds and ships bots; reads members; cannot manage people, keys or secrets.
+ * - agent: staff who work the inbox and contacts (ADR-113); reads bots and conversations, cannot build.
  * - viewer: reads bots, conversations and traces; changes nothing.
  */
 export const PERMISSIONS = {
-  "workspace.read": ["owner", "admin", "builder", "viewer"],
+  "workspace.read": ["owner", "admin", "builder", "agent", "viewer"],
   "workspace.update": ["owner", "admin"],
   "workspace.delete": ["owner"],
 
-  "member.read": ["owner", "admin", "builder", "viewer"],
+  "member.read": ["owner", "admin", "builder", "agent", "viewer"],
   "member.invite": ["owner", "admin"],
   "member.update_role": ["owner", "admin"],
   "member.remove": ["owner", "admin"],
@@ -34,7 +35,7 @@ export const PERMISSIONS = {
   // ADR-106: paying is the owner's; a subscription outlives any one admin.
   "billing.manage": ["owner"],
 
-  "bot.read": ["owner", "admin", "builder", "viewer"],
+  "bot.read": ["owner", "admin", "builder", "agent", "viewer"],
   "bot.create": ["owner", "admin", "builder"],
   "bot.update": ["owner", "admin", "builder"],
   "bot.delete": ["owner", "admin", "builder"],
@@ -43,8 +44,16 @@ export const PERMISSIONS = {
   "connection.read": ["owner", "admin", "builder"],
   "connection.manage": ["owner", "admin", "builder"],
 
-  "conversation.read": ["owner", "admin", "builder", "viewer"],
+  "conversation.read": ["owner", "admin", "builder", "agent", "viewer"],
   "eval.run": ["owner", "admin", "builder"],
+
+  // ADR-113: the native inbox and contacts. `agent` is staff who work conversations, not bots.
+  "inbox.read": ["owner", "admin", "builder", "agent", "viewer"],
+  "inbox.reply": ["owner", "admin", "builder", "agent"],
+  "inbox.assign": ["owner", "admin"],
+  "inbox.manage_channels": ["owner", "admin"],
+  "contact.read": ["owner", "admin", "builder", "agent", "viewer"],
+  "contact.write": ["owner", "admin", "builder", "agent"],
 } as const satisfies Record<string, readonly WorkspaceRole[]>;
 
 export type Permission = keyof typeof PERMISSIONS;
