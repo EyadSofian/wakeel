@@ -4,6 +4,7 @@ import { bridgeClient } from "./bridge";
 import { chatwootClient } from "./chatwoot";
 import type { AdapterConfig, Pair, RouterPair } from "./config";
 import type { HttpCall } from "./http";
+import { cancelInactivity, routerConversationNumber, scheduleInactivity } from "./inactivity";
 import { channelKey, handleChatwootWebhook, type InboundDeps } from "./inbound";
 import { chatwootConversationId, handleBridgeEvent } from "./outbound";
 import { ForwardedMessage, handleRouterEvent, handleRouterMessage } from "./router";
@@ -152,16 +153,20 @@ function onRouter(
     return;
   }
   end(res, 202);
+  const conversation = routerConversationNumber(body.conversationId);
   defer(
-    handleRouterMessage(bridgeClient(pair, deps.http, deps.sleep), body).catch((error) => {
-      // After the retries. The router has already answered its own webhook, so nothing can tell the
-      // customer here; the code makes the failure findable (CLAUDE.md §9: never fail silently).
-      deps.log("error", "Could not pass a router message to the platform", {
-        code: "router_bridge_failed",
-        pair: pair.id,
-        error: describe(error),
-      });
-    }),
+    // The customer answered: their inactivity timer stops before the agent is even asked (ADR-110 §2).
+    (conversation === undefined ? Promise.resolve() : cancelInactivity(pair, deps.store, conversation))
+      .then(() => handleRouterMessage(bridgeClient(pair, deps.http, deps.sleep), body))
+      .catch((error) => {
+        // After the retries. The router has already answered its own webhook, so nothing can tell the
+        // customer here; the code makes the failure findable (CLAUDE.md §9: never fail silently).
+        deps.log("error", "Could not pass a router message to the platform", {
+          code: "router_bridge_failed",
+          pair: pair.id,
+          error: describe(error),
+        });
+      }),
   );
 }
 
@@ -188,6 +193,18 @@ async function onRouterBridge(
       error: describe(error),
     });
     return end(res, 502);
+  }
+  // ADR-110 §2: a bot reply starts (or moves) the wait for the customer. A failure here must not
+  // answer 502, or the Bridge would send the reply to the customer again.
+  const conversation = routerConversationNumber(event.conversation.externalId);
+  if (event.type === "message.created" && conversation !== undefined) {
+    await scheduleInactivity(pair, deps.store, deps.now(), conversation).catch((error) =>
+      deps.log("error", "Could not start the inactivity timer", {
+        code: "router_inactivity_failed",
+        pair: pair.id,
+        error: describe(error),
+      }),
+    );
   }
   return end(res, 204);
 }

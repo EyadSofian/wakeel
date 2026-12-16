@@ -42,20 +42,42 @@ export type Pair = z.infer<typeof AgentBotPair>;
  * on the router's `/botpress/response` and `/botpress-cloud`, so the router's gates, routing and
  * resolve checks stay where they are.
  */
-export const RouterPair = z.object({
-  kind: z.literal("router"),
-  /** Random slug; the inbound URL is `/router/<id>/messages`, so it also authenticates the router. */
-  id: PairId,
-  /** The router's origin; replies go to `/botpress/response`, hand-overs to `/botpress-cloud`. */
-  routerBaseUrl: Origin,
-  /** Sent as `x-botpress-secret` on every call to the router. */
-  routerSecret: z.string().min(1),
-  ...bridgeFields,
-  /** Only the inactivity note (ADR-110 §2) reads Chatwoot; replies and hand-overs go to the router. */
-  chatwootBaseUrl: Origin.optional(),
-  chatwootAccountId: z.number().int().positive().optional(),
-  chatwootToken: z.string().min(1).optional(),
-});
+export const RouterPair = z
+  .object({
+    kind: z.literal("router"),
+    /** Random slug; the inbound URL is `/router/<id>/messages`, so it also authenticates the router. */
+    id: PairId,
+    /** The router's origin; replies go to `/botpress/response`, hand-overs to `/botpress-cloud`. */
+    routerBaseUrl: Origin,
+    /** Sent as `x-botpress-secret` on every call to the router. */
+    routerSecret: z.string().min(1),
+    ...bridgeFields,
+    /** Only the inactivity note (ADR-110 §2) reads Chatwoot; replies and hand-overs go to the router. */
+    chatwootBaseUrl: Origin.optional(),
+    chatwootAccountId: z.number().int().positive().optional(),
+    chatwootToken: z.string().min(1).optional(),
+    /**
+     * ADR-110 §2: after a bot reply, a customer silent for `minutes` gets the conversation opened for
+     * a person with `note`, while it still has `label` and is not resolved. Without it, no timer.
+     */
+    inactivity: z
+      .object({
+        minutes: z.number().int().min(1).max(60),
+        note: z.string().trim().min(1).max(2_000),
+        label: z.string().min(1).max(100).default("needs-bot"),
+      })
+      .optional(),
+  })
+  .superRefine((pair, ctx) => {
+    if (!pair.inactivity) return;
+    for (const field of ["chatwootBaseUrl", "chatwootAccountId", "chatwootToken"] as const)
+      if (pair[field] === undefined)
+        ctx.addIssue({
+          code: "custom",
+          path: [field],
+          message: "The inactivity note reads Chatwoot, so it needs this",
+        });
+  });
 export type RouterPair = z.infer<typeof RouterPair>;
 
 /** A pair without `kind` is an agent-bot pair, so every `ADAPTER_PAIRS` from before ADR-110 parses. */
