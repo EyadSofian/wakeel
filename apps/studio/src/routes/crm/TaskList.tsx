@@ -1,5 +1,5 @@
 import type { Task } from "@wakeel/contracts/browser";
-import { Badge, Button, EmptyState, Skeleton } from "@wakeel/ui";
+import { Badge, Button, Card, EmptyState, Skeleton } from "@wakeel/ui";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { useTaskAction, useTasks } from "../../api/crm";
@@ -8,7 +8,7 @@ import { ProblemBanner } from "../../shell/ProblemBanner";
 import { CreateTaskDialog } from "./CreateTaskDialog";
 import { TASK_TYPE_LABEL } from "./model";
 
-/** One task as a row: a box to finish it, what to do, when, and how it is going. */
+/** One task as a row: a box to finish it, what to do, and one line of facts. */
 export function TaskRow({ workspaceId, task }: { workspaceId: string; task: Task }) {
   const t = useT();
   const { locale } = useLocale();
@@ -18,30 +18,30 @@ export function TaskRow({ workspaceId, task }: { workspaceId: string; task: Task
     ? new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(task.dueAt))
     : null;
   return (
-    <div className="wk-task-row">
+    <div className="wk-list-row">
       <input
         type="checkbox"
-        className="mt-1 size-icon shrink-0 accent-accent"
+        className="size-icon shrink-0 accent-accent"
         aria-label={t(task.status === "done" ? "crm.task.reopen" : "crm.task.complete", { title: task.title })}
         checked={task.status === "done"}
         disabled={act.isPending || task.status === "cancelled"}
         onChange={() => act.mutate({ task, path: task.status === "done" ? "reopen" : "complete" })}
       />
-      <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <bdi dir="auto" className={`text-body ${done ? "text-tertiary line-through" : "text-primary"}`}>
+      <span className="wk-list-row__text">
+        <bdi dir="auto" className={`wk-list-row__title ${done ? "line-through" : ""}`}>
           {task.title}
         </bdi>
-        <span className="flex flex-wrap items-center gap-2 text-small text-secondary">
+        <span className="wk-list-row__meta">
           <span>{t(TASK_TYPE_LABEL[task.type] ?? "crm.taskType.other")}</span>
           {due ? <span>{due}</span> : null}
-          {task.overdue ? <Badge tone="error">{t("crm.task.overdue")}</Badge> : null}
-          {!task.overdue && task.reminding ? <Badge tone="warning">{t("crm.task.reminding")}</Badge> : null}
-          {task.priority === "urgent" || task.priority === "high" ? (
-            <Badge tone="warning">{t(`crm.priority.${task.priority}`)}</Badge>
-          ) : null}
         </span>
         {act.isError ? <ProblemBanner error={act.error} /> : null}
       </span>
+      {task.overdue ? <Badge tone="error">{t("crm.task.overdue")}</Badge> : null}
+      {!task.overdue && task.reminding ? <Badge tone="warning">{t("crm.task.reminding")}</Badge> : null}
+      {task.priority === "urgent" || task.priority === "high" ? (
+        <Badge tone="warning">{t(`crm.priority.${task.priority}`)}</Badge>
+      ) : null}
     </div>
   );
 }
@@ -60,19 +60,19 @@ export function TaskList({
   const tasks = useTasks(workspaceId, { scope: "all", dealId, includeDone: true });
   const [adding, setAdding] = useState(false);
   return (
-    <>
+    <div className="wk-block">
       {tasks.isError ? (
         <ProblemBanner error={tasks.error} />
       ) : tasks.isPending ? (
-        <Skeleton className="h-5 w-full" />
+        <Skeleton className="h-9 w-full" />
       ) : tasks.data.length === 0 ? (
         <EmptyState title={t("crm.tasks.dealEmpty")} />
       ) : (
-        <div className="flex flex-col divide-y divide-hairline rounded-lg border border-hairline bg-surface">
+        <Card flush label={t("crm.section.tasks")}>
           {tasks.data.map((task) => (
             <TaskRow key={task.id} workspaceId={workspaceId} task={task} />
           ))}
-        </div>
+        </Card>
       )}
       <div>
         <Button icon={<Plus className="size-icon" aria-hidden="true" />} onClick={() => setAdding(true)}>
@@ -86,6 +86,6 @@ export function TaskList({
         contactId={contactId}
         onClose={() => setAdding(false)}
       />
-    </>
+    </div>
   );
 }

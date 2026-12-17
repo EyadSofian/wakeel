@@ -1,7 +1,24 @@
 import type { Pipeline, StageInput } from "@wakeel/contracts/browser";
-import { Badge, Button, Checkbox, Dialog, Field, Input, Select, Skeleton } from "@wakeel/ui";
+import {
+  Badge,
+  Button,
+  Card,
+  Dialog,
+  EmptyState,
+  Field,
+  Input,
+  SEGMENT_ITEM,
+  SegmentedActions,
+  Select,
+  Skeleton,
+  Table,
+  Td,
+  THead,
+  Th,
+  Tr,
+} from "@wakeel/ui";
 import { fieldErrors } from "@wakeel/web/api";
-import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Plus, Trash2, Workflow } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import {
   useArchiveCustomField,
@@ -58,50 +75,55 @@ export function PipelinesScreen({ workspaceId }: { workspaceId: string }) {
           title={t("crm.pipelines.title")}
           description={t("crm.pipelines.description")}
           actions={
-            <Button
-              variant="primary"
-              icon={<Plus className="size-icon" aria-hidden="true" />}
-              onClick={() => setCreating(true)}
-            >
-              {t("crm.pipelines.new")}
-            </Button>
+            <SegmentedActions label={t("crm.pipelines.actions")}>
+              <button type="button" className={SEGMENT_ITEM} data-primary="" onClick={() => setCreating(true)}>
+                <Plus />
+                {t("crm.pipelines.new")}
+              </button>
+            </SegmentedActions>
           }
         />
         {pipelines.isError ? <ProblemBanner error={pipelines.error} /> : null}
-        {!pipeline ? (
-          <Skeleton className="h-9 w-full" />
-        ) : (
-          <section
-            className="flex flex-col gap-4 rounded-lg border border-hairline bg-surface p-5"
-            aria-label={t("crm.pipelines.stages")}
-          >
-            <div className="flex flex-wrap items-center gap-3">
-              {(pipelines.data?.length ?? 0) > 1 ? (
-                <Select
-                  aria-label={t("crm.deals.pipeline")}
-                  value={pipeline.id}
-                  onChange={(e) => setPicked(e.target.value)}
-                >
-                  {pipelines.data?.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </Select>
-              ) : null}
-              {pipeline.isDefault ? (
-                <Badge tone="success">{t("crm.pipelines.default")}</Badge>
-              ) : (
-                <Button onClick={() => setDefault.mutate(pipeline.id)} disabled={setDefault.isPending}>
-                  {t("crm.pipelines.makeDefault")}
-                </Button>
-              )}
-            </div>
+        <Card
+          icon={<Workflow />}
+          title={t("crm.pipelines.stages")}
+          actions={
+            pipeline ? (
+              <>
+                {(pipelines.data?.length ?? 0) > 1 ? (
+                  <Select
+                    aria-label={t("crm.deals.pipeline")}
+                    value={pipeline.id}
+                    onChange={(e) => setPicked(e.target.value)}
+                  >
+                    {pipelines.data?.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </Select>
+                ) : null}
+                {pipeline.isDefault ? (
+                  <Badge tone="success">{t("crm.pipelines.default")}</Badge>
+                ) : (
+                  <Button onClick={() => setDefault.mutate(pipeline.id)} disabled={setDefault.isPending}>
+                    {t("crm.pipelines.makeDefault")}
+                  </Button>
+                )}
+              </>
+            ) : null
+          }
+        >
+          {pipeline ? (
             <StageEditor key={`${pipeline.id}:${pipeline.revision}`} workspaceId={workspaceId} pipeline={pipeline} />
-          </section>
-        )}
-        <ReasonsCard workspaceId={workspaceId} />
-        <LabelsCard workspaceId={workspaceId} />
+          ) : (
+            <Skeleton className="h-11 w-full" />
+          )}
+        </Card>
+        <div className="wk-settings-grid">
+          <ReasonsCard workspaceId={workspaceId} />
+          <LabelsCard workspaceId={workspaceId} />
+        </div>
         <FieldsCard workspaceId={workspaceId} />
       </Page>
       <NewPipelineDialog
@@ -154,89 +176,121 @@ function StageEditor({ workspaceId, pipeline }: { workspaceId: string; pipeline:
       },
     });
   return (
-    <div className="flex flex-col gap-4">
+    <>
       {update.isError && Object.keys(errors).length === 0 ? <ProblemBanner error={update.error} /> : null}
-      <Field label={t("crm.pipelines.name")} error={errors["name"]}>
-        {(p) => <Input {...p} dir="auto" value={name} onChange={(e) => setName(e.target.value)} />}
-      </Field>
-      <ol className="m-0 flex list-none flex-col gap-3 p-0">
-        {drafts.map((d, i) => (
-          <li key={d.id ?? `new-${i}`} className="wk-stage-row">
-            <div className="flex min-w-0 flex-col gap-3">
-              <div className="grid grid-cols-2 gap-3">
-                <Field label={t("crm.pipelines.stageName")}>
-                  {(p) => <Input {...p} dir="auto" value={d.name} onChange={(e) => set(i, { name: e.target.value })} />}
-                </Field>
-                <Field label={t("crm.pipelines.stageNameAr")}>
-                  {(p) => (
-                    <Input {...p} dir="rtl" value={d.nameAr} onChange={(e) => set(i, { nameAr: e.target.value })} />
-                  )}
-                </Field>
-              </div>
-              <fieldset className="m-0 flex flex-wrap gap-4 border-0 p-0">
-                <legend className="mb-2 text-small text-secondary">{t("crm.pipelines.requires")}</legend>
-                {BASIC.map((r) => (
-                  <Checkbox
-                    key={r}
-                    label={t(REQ_KEY[r])}
-                    checked={d.requirements.includes(r)}
-                    onChange={(on) =>
-                      set(i, { requirements: on ? [...d.requirements, r] : d.requirements.filter((x) => x !== r) })
-                    }
+      <div className="wk-form-grid">
+        <Field label={t("crm.pipelines.name")} error={errors["name"]}>
+          {(p) => <Input {...p} dir="auto" value={name} onChange={(e) => setName(e.target.value)} />}
+        </Field>
+      </div>
+      <Table label={t("crm.pipelines.stages")}>
+        <THead>
+          <tr>
+            <Th>{t("crm.pipelines.stageName")}</Th>
+            <Th>{t("crm.pipelines.stageNameAr")}</Th>
+            <Th>{t("crm.pipelines.requires")}</Th>
+            <Th>
+              <span className="sr-only">{t("crm.pipelines.order")}</span>
+            </Th>
+          </tr>
+        </THead>
+        <tbody>
+          {drafts.map((d, i) => (
+            <Tr key={d.id ?? `new-${i}`}>
+              <Td>
+                <Input
+                  aria-label={t("crm.pipelines.stageName")}
+                  className="wk-table-input"
+                  dir="auto"
+                  value={d.name}
+                  onChange={(e) => set(i, { name: e.target.value })}
+                />
+              </Td>
+              <Td>
+                <Input
+                  aria-label={t("crm.pipelines.stageNameAr")}
+                  className="wk-table-input"
+                  dir="rtl"
+                  value={d.nameAr}
+                  onChange={(e) => set(i, { nameAr: e.target.value })}
+                />
+              </Td>
+              <Td>
+                <span className="wk-toggles">
+                  {BASIC.map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      className="wk-toggle"
+                      aria-pressed={d.requirements.includes(r)}
+                      onClick={() =>
+                        set(i, {
+                          requirements: d.requirements.includes(r)
+                            ? d.requirements.filter((x) => x !== r)
+                            : [...d.requirements, r],
+                        })
+                      }
+                    >
+                      {t(REQ_KEY[r])}
+                    </button>
+                  ))}
+                </span>
+              </Td>
+              <Td>
+                <span className="flex gap-3">
+                  <Button
+                    aria-label={t("crm.pipelines.up")}
+                    disabled={i === 0}
+                    onClick={() => swap(i, -1)}
+                    icon={<ArrowUp className="size-icon" aria-hidden="true" />}
                   />
-                ))}
-              </fieldset>
-            </div>
-            <div className="flex flex-col gap-1">
-              <Button
-                aria-label={t("crm.pipelines.up")}
-                disabled={i === 0}
-                onClick={() => swap(i, -1)}
-                icon={<ArrowUp className="size-icon" aria-hidden="true" />}
-              />
-              <Button
-                aria-label={t("crm.pipelines.down")}
-                disabled={i === drafts.length - 1}
-                onClick={() => swap(i, 1)}
-                icon={<ArrowDown className="size-icon" aria-hidden="true" />}
-              />
-              <Button
-                aria-label={t("crm.pipelines.remove")}
-                disabled={drafts.length === 1}
-                onClick={() => setDrafts((all) => all.filter((_, j) => j !== i))}
-                icon={<Trash2 className="size-icon" aria-hidden="true" />}
-              />
-            </div>
-          </li>
-        ))}
-      </ol>
-      {removed.length > 0 ? (
-        <div className="flex flex-col gap-3 rounded-md bg-subtle p-4">
-          <p className="m-0 text-body text-primary">{t("crm.pipelines.moveDeals")}</p>
-          {removed.map((r) => (
-            <Field key={r.id} label={t("crm.pipelines.moveFrom", { stage: r.name })}>
-              {(p) => (
-                <Select
-                  {...p}
-                  value={moves[r.id ?? ""] ?? ""}
-                  onChange={(e) => setMoves((m) => ({ ...m, [r.id ?? ""]: e.target.value }))}
-                >
-                  <option value="">{t("crm.pipelines.moveNone")}</option>
-                  {drafts
-                    .filter((d) => d.id)
-                    .map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.name}
-                      </option>
-                    ))}
-                </Select>
-              )}
-            </Field>
+                  <Button
+                    aria-label={t("crm.pipelines.down")}
+                    disabled={i === drafts.length - 1}
+                    onClick={() => swap(i, 1)}
+                    icon={<ArrowDown className="size-icon" aria-hidden="true" />}
+                  />
+                  <Button
+                    aria-label={t("crm.pipelines.remove")}
+                    disabled={drafts.length === 1}
+                    onClick={() => setDrafts((all) => all.filter((_, j) => j !== i))}
+                    icon={<Trash2 className="size-icon" aria-hidden="true" />}
+                  />
+                </span>
+              </Td>
+            </Tr>
           ))}
+        </tbody>
+      </Table>
+      {removed.length > 0 ? (
+        <div className="wk-block">
+          <p className="m-0 text-body text-primary">{t("crm.pipelines.moveDeals")}</p>
+          <div className="wk-form-grid">
+            {removed.map((r) => (
+              <Field key={r.id} label={t("crm.pipelines.moveFrom", { stage: r.name })}>
+                {(p) => (
+                  <Select
+                    {...p}
+                    value={moves[r.id ?? ""] ?? ""}
+                    onChange={(e) => setMoves((m) => ({ ...m, [r.id ?? ""]: e.target.value }))}
+                  >
+                    <option value="">{t("crm.pipelines.moveNone")}</option>
+                    {drafts
+                      .filter((d) => d.id)
+                      .map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {d.name}
+                        </option>
+                      ))}
+                  </Select>
+                )}
+              </Field>
+            ))}
+          </div>
         </div>
       ) : null}
       <p className="m-0 text-small text-secondary">{t("crm.pipelines.fixedStages")}</p>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-5">
         <Button
           icon={<Plus className="size-icon" aria-hidden="true" />}
           disabled={drafts.length >= 20}
@@ -248,7 +302,57 @@ function StageEditor({ workspaceId, pipeline }: { workspaceId: string; pipeline:
           {t("crm.pipelines.save")}
         </Button>
       </div>
-    </div>
+    </>
+  );
+}
+
+/** A dialog with one form and a submit, the shape every "add" on this page takes. */
+function FormDialog({
+  open,
+  title,
+  submit,
+  busy,
+  onClose,
+  onSubmit,
+  children,
+}: {
+  open: boolean;
+  title: string;
+  submit: string;
+  busy: boolean;
+  onClose: () => void;
+  onSubmit: () => void;
+  children: React.ReactNode;
+}) {
+  const t = useT();
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(o) => !o && onClose()}
+      title={title}
+      footer={
+        <>
+          <Button size="large" onClick={onClose}>
+            {t("crm.cancel")}
+          </Button>
+          <Button type="submit" form="crm-form" variant="primary" size="large" disabled={busy}>
+            {submit}
+          </Button>
+        </>
+      }
+    >
+      <form
+        id="crm-form"
+        className="flex flex-col gap-6"
+        noValidate
+        onSubmit={(e: FormEvent) => {
+          e.preventDefault();
+          onSubmit();
+        }}
+      >
+        {children}
+      </form>
+    </Dialog>
   );
 }
 
@@ -268,78 +372,51 @@ function NewPipelineDialog({
   const [name, setName] = useState("");
   const [stages, setStages] = useState("");
   const errors = fieldErrors(create.error);
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    create.mutate(
-      {
-        name,
-        stages: stages
-          .split("\n")
-          .map((s) => s.trim())
-          .filter(Boolean)
-          .map((s) => ({ name: s, requirements: [] })),
-      },
-      {
-        onSuccess: (p) => {
-          onCreated(p.id);
-          setName("");
-          setStages("");
-          onClose();
-        },
-      },
-    );
-  };
   return (
-    <Dialog
+    <FormDialog
       open={open}
-      onOpenChange={(o) => !o && onClose()}
       title={t("crm.pipelines.new")}
-      footer={
-        <>
-          <Button size="large" onClick={onClose}>
-            {t("crm.cancel")}
-          </Button>
-          <Button type="submit" form="pipeline-form" variant="primary" size="large" disabled={create.isPending}>
-            {t("crm.pipelines.create")}
-          </Button>
-        </>
+      submit={t("crm.pipelines.create")}
+      busy={create.isPending}
+      onClose={onClose}
+      onSubmit={() =>
+        create.mutate(
+          {
+            name,
+            stages: stages
+              .split("\n")
+              .map((s) => s.trim())
+              .filter(Boolean)
+              .map((s) => ({ name: s, requirements: [] })),
+          },
+          {
+            onSuccess: (p) => {
+              onCreated(p.id);
+              setName("");
+              setStages("");
+              onClose();
+            },
+          },
+        )
       }
     >
-      <form id="pipeline-form" className="flex flex-col gap-5" onSubmit={submit} noValidate>
-        {create.isError && Object.keys(errors).length === 0 ? <ProblemBanner error={create.error} /> : null}
-        <Field label={t("crm.pipelines.name")} error={errors["name"]}>
-          {(p) => <Input {...p} dir="auto" value={name} onChange={(e) => setName(e.target.value)} />}
-        </Field>
-        <Field
-          label={t("crm.pipelines.stagesOnePerLine")}
-          help={t("crm.pipelines.stagesHelp")}
-          error={errors["stages"]}
-        >
-          {(p) => (
-            <textarea
-              {...p}
-              dir="auto"
-              rows={5}
-              className="rounded-md border border-hairline bg-surface p-3 text-body text-primary"
-              value={stages}
-              onChange={(e) => setStages(e.target.value)}
-            />
-          )}
-        </Field>
-      </form>
-    </Dialog>
-  );
-}
-
-function Card({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
-  return (
-    <section className="flex flex-col gap-4 rounded-lg border border-hairline bg-surface p-5">
-      <header className="flex flex-col gap-1">
-        <h2 className="m-0 text-title text-primary">{title}</h2>
-        <p className="m-0 text-body text-secondary">{description}</p>
-      </header>
-      {children}
-    </section>
+      {create.isError && Object.keys(errors).length === 0 ? <ProblemBanner error={create.error} /> : null}
+      <Field label={t("crm.pipelines.name")} error={errors["name"]}>
+        {(p) => <Input {...p} dir="auto" value={name} onChange={(e) => setName(e.target.value)} />}
+      </Field>
+      <Field label={t("crm.pipelines.stagesOnePerLine")} help={t("crm.pipelines.stagesHelp")} error={errors["stages"]}>
+        {(p) => (
+          <textarea
+            {...p}
+            dir="auto"
+            rows={5}
+            className="rounded-sm border border-hairline bg-surface p-5 text-body text-primary"
+            value={stages}
+            onChange={(e) => setStages(e.target.value)}
+          />
+        )}
+      </Field>
+    </FormDialog>
   );
 }
 
@@ -349,27 +426,55 @@ function ReasonsCard({ workspaceId }: { workspaceId: string }) {
   const reasons = useLostReasons(workspaceId);
   const create = useCreateReason(workspaceId);
   const update = useUpdateReason(workspaceId);
+  const [adding, setAdding] = useState(false);
   const [label, setLabel] = useState("");
   const [labelAr, setLabelAr] = useState("");
   const [code, setCode] = useState("");
   const errors = fieldErrors(create.error);
   return (
-    <Card title={t("crm.reasons.title")} description={t("crm.reasons.description")}>
+    <Card
+      flush
+      title={t("crm.reasons.title")}
+      actions={
+        <Button icon={<Plus className="size-icon" aria-hidden="true" />} onClick={() => setAdding(true)}>
+          {t("crm.add")}
+        </Button>
+      }
+    >
       {reasons.isError ? <ProblemBanner error={reasons.error} /> : null}
-      <ul className="m-0 flex list-none flex-col divide-y divide-hairline p-0">
-        {reasons.data?.map((r) => (
-          <li key={r.id} className="flex items-center justify-between gap-3 py-2">
-            <bdi dir="auto" className={`text-body ${r.active ? "text-primary" : "text-tertiary"}`}>
+      {reasons.data?.map((r) => (
+        <div key={r.id} className="wk-list-row">
+          <span className="wk-list-row__text">
+            <bdi dir="auto" className={`wk-list-row__title ${r.active ? "" : "text-tertiary"}`}>
               {locale === "ar" ? r.labelAr : r.label}
             </bdi>
-            <Button onClick={() => update.mutate({ id: r.id, label: r.label, labelAr: r.labelAr, active: !r.active })}>
-              {t(r.active ? "crm.reasons.retire" : "crm.reasons.restore")}
-            </Button>
-          </li>
-        ))}
-      </ul>
-      {create.isError && Object.keys(errors).length === 0 ? <ProblemBanner error={create.error} /> : null}
-      <div className="wk-row wk-row--reason">
+          </span>
+          <Button onClick={() => update.mutate({ id: r.id, label: r.label, labelAr: r.labelAr, active: !r.active })}>
+            {t(r.active ? "crm.reasons.retire" : "crm.reasons.restore")}
+          </Button>
+        </div>
+      ))}
+      <FormDialog
+        open={adding}
+        title={t("crm.reasons.new")}
+        submit={t("crm.add")}
+        busy={create.isPending}
+        onClose={() => setAdding(false)}
+        onSubmit={() =>
+          create.mutate(
+            { code, label, labelAr },
+            {
+              onSuccess: () => {
+                setLabel("");
+                setLabelAr("");
+                setCode("");
+                setAdding(false);
+              },
+            },
+          )
+        }
+      >
+        {create.isError && Object.keys(errors).length === 0 ? <ProblemBanner error={create.error} /> : null}
         <Field label={t("crm.reasons.label")}>
           {(p) => <Input {...p} dir="ltr" value={label} onChange={(e) => setLabel(e.target.value)} />}
         </Field>
@@ -379,24 +484,7 @@ function ReasonsCard({ workspaceId }: { workspaceId: string }) {
         <Field label={t("crm.reasons.code")} help={t("crm.reasons.codeHelp")} error={errors["code"]}>
           {(p) => <Input {...p} dir="ltr" value={code} onChange={(e) => setCode(e.target.value)} />}
         </Field>
-        <Button
-          disabled={!label.trim() || !labelAr.trim() || !code.trim() || create.isPending}
-          onClick={() =>
-            create.mutate(
-              { code, label, labelAr },
-              {
-                onSuccess: () => {
-                  setLabel("");
-                  setLabelAr("");
-                  setCode("");
-                },
-              },
-            )
-          }
-        >
-          {t("crm.add")}
-        </Button>
-      </div>
+      </FormDialog>
     </Card>
   );
 }
@@ -408,29 +496,60 @@ function LabelsCard({ workspaceId }: { workspaceId: string }) {
   const labels = useLabels(workspaceId);
   const create = useCreateLabel(workspaceId);
   const del = useDeleteLabel(workspaceId);
+  const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
   const [colour, setColour] = useState<(typeof COLOURS)[number]>("neutral");
   const [applies, setApplies] = useState<"both" | "contact" | "deal">("both");
   return (
-    <Card title={t("crm.labels.title")} description={t("crm.labels.description")}>
+    <Card
+      flush
+      title={t("crm.labels.title")}
+      actions={
+        <Button icon={<Plus className="size-icon" aria-hidden="true" />} onClick={() => setAdding(true)}>
+          {t("crm.add")}
+        </Button>
+      }
+    >
       {labels.isError ? <ProblemBanner error={labels.error} /> : null}
-      <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
-        {labels.data?.map((l) => (
-          <li key={l.id} className="flex items-center gap-2 rounded-full border border-hairline py-1 ps-3 pe-1">
-            <Badge tone={l.colour === "neutral" || l.colour === "accent" ? undefined : l.colour}>
-              <bdi dir="auto">{l.name}</bdi>
-            </Badge>
-            <span className="text-small text-secondary">{(l.contactCount ?? 0) + (l.dealCount ?? 0)}</span>
-            <Button
-              aria-label={t("crm.labels.delete", { name: l.name })}
-              onClick={() => del.mutate(l)}
-              icon={<Trash2 className="size-icon" aria-hidden="true" />}
-            />
-          </li>
-        ))}
-      </ul>
-      {create.isError ? <ProblemBanner error={create.error} /> : null}
-      <div className="wk-row wk-row--label">
+      {labels.data?.length === 0 ? <EmptyState title={t("crm.labels.empty")} /> : null}
+      {labels.data?.map((l) => (
+        <div key={l.id} className="wk-list-row">
+          <span className="wk-list-row__text">
+            <span>
+              <Badge tone={l.colour === "neutral" || l.colour === "accent" ? undefined : l.colour}>
+                <bdi dir="auto">{l.name}</bdi>
+              </Badge>
+            </span>
+            <span className="wk-list-row__meta">
+              {t("crm.labels.usage", { contacts: l.contactCount ?? 0, deals: l.dealCount ?? 0 })}
+            </span>
+          </span>
+          <Button
+            aria-label={t("crm.labels.delete", { name: l.name })}
+            onClick={() => del.mutate(l)}
+            icon={<Trash2 className="size-icon" aria-hidden="true" />}
+          />
+        </div>
+      ))}
+      <FormDialog
+        open={adding}
+        title={t("crm.labels.new")}
+        submit={t("crm.add")}
+        busy={create.isPending}
+        onClose={() => setAdding(false)}
+        onSubmit={() =>
+          create.mutate(
+            { name, colour, appliesTo: applies },
+            {
+              onSuccess: () => {
+                setName("");
+                setAdding(false);
+              },
+            },
+          )
+        }
+      >
+        {create.isError ? <ProblemBanner error={create.error} /> : null}
         <Field label={t("crm.labels.name")}>
           {(p) => <Input {...p} dir="auto" value={name} onChange={(e) => setName(e.target.value)} />}
         </Field>
@@ -454,13 +573,7 @@ function LabelsCard({ workspaceId }: { workspaceId: string }) {
             </Select>
           )}
         </Field>
-        <Button
-          disabled={!name.trim() || create.isPending}
-          onClick={() => create.mutate({ name, colour, appliesTo: applies }, { onSuccess: () => setName("") })}
-        >
-          {t("crm.add")}
-        </Button>
-      </div>
+      </FormDialog>
     </Card>
   );
 }
@@ -470,34 +583,77 @@ function FieldsCard({ workspaceId }: { workspaceId: string }) {
   const fields = useCustomFields(workspaceId);
   const create = useCreateCustomField(workspaceId);
   const archive = useArchiveCustomField(workspaceId);
+  const [adding, setAdding] = useState(false);
   const [entity, setEntity] = useState<"deal" | "contact" | "company">("deal");
   const [key, setKey] = useState("");
   const [label, setLabel] = useState("");
   const [type, setType] = useState<"text" | "number" | "date" | "select" | "boolean">("text");
   const [options, setOptions] = useState("");
   const errors = fieldErrors(create.error);
+  const live = fields.data?.filter((f) => !f.archived) ?? [];
   return (
-    <Card title={t("crm.fields.title")} description={t("crm.fields.description")}>
+    <Card
+      flush
+      title={t("crm.fields.title")}
+      actions={
+        <Button icon={<Plus className="size-icon" aria-hidden="true" />} onClick={() => setAdding(true)}>
+          {t("crm.add")}
+        </Button>
+      }
+    >
       {fields.isError ? <ProblemBanner error={fields.error} /> : null}
-      <ul className="m-0 flex list-none flex-col divide-y divide-hairline p-0">
-        {fields.data
-          ?.filter((f) => !f.archived)
-          .map((f) => (
-            <li key={f.id} className="flex items-center justify-between gap-3 py-2">
-              <span className="flex flex-col">
-                <bdi dir="auto" className="text-body text-primary">
-                  {f.label}
-                </bdi>
-                <span className="text-small text-secondary">
-                  {t(`crm.fields.entity.${f.entity}`)} · {t(`crm.fields.type.${f.type}`)} · <bdi dir="ltr">{f.key}</bdi>
-                </span>
-              </span>
-              <Button onClick={() => archive.mutate(f.id)}>{t("crm.fields.archive")}</Button>
-            </li>
-          ))}
-      </ul>
-      {create.isError && Object.keys(errors).length === 0 ? <ProblemBanner error={create.error} /> : null}
-      <div className="grid grid-cols-2 gap-3">
+      {fields.data && live.length === 0 ? (
+        <EmptyState title={t("crm.fields.empty")} detail={t("crm.fields.description")} />
+      ) : null}
+      {live.map((f) => (
+        <div key={f.id} className="wk-list-row">
+          <span className="wk-list-row__text">
+            <bdi dir="auto" className="wk-list-row__title">
+              {f.label}
+            </bdi>
+            <span className="wk-list-row__meta">
+              <span>{t(`crm.fields.entity.${f.entity}`)}</span>
+              <span>{t(`crm.fields.type.${f.type}`)}</span>
+              <bdi dir="ltr">{f.key}</bdi>
+            </span>
+          </span>
+          <Button onClick={() => archive.mutate(f.id)}>{t("crm.fields.archive")}</Button>
+        </div>
+      ))}
+      <FormDialog
+        open={adding}
+        title={t("crm.fields.new")}
+        submit={t("crm.add")}
+        busy={create.isPending}
+        onClose={() => setAdding(false)}
+        onSubmit={() =>
+          create.mutate(
+            {
+              entity,
+              key,
+              label,
+              type,
+              options:
+                type === "select"
+                  ? options
+                      .split(",")
+                      .map((o) => o.trim())
+                      .filter(Boolean)
+                  : [],
+              required: false,
+            },
+            {
+              onSuccess: () => {
+                setKey("");
+                setLabel("");
+                setOptions("");
+                setAdding(false);
+              },
+            },
+          )
+        }
+      >
+        {create.isError && Object.keys(errors).length === 0 ? <ProblemBanner error={create.error} /> : null}
         <Field label={t("crm.fields.entityLabel")}>
           {(p) => (
             <Select {...p} value={entity} onChange={(e) => setEntity(e.target.value as typeof entity)}>
@@ -508,6 +664,12 @@ function FieldsCard({ workspaceId }: { workspaceId: string }) {
               ))}
             </Select>
           )}
+        </Field>
+        <Field label={t("crm.fields.label")}>
+          {(p) => <Input {...p} dir="auto" value={label} onChange={(e) => setLabel(e.target.value)} />}
+        </Field>
+        <Field label={t("crm.fields.key")} help={t("crm.fields.keyHelp")} error={errors["key"]}>
+          {(p) => <Input {...p} dir="ltr" value={key} onChange={(e) => setKey(e.target.value)} />}
         </Field>
         <Field label={t("crm.fields.typeLabel")}>
           {(p) => (
@@ -520,50 +682,12 @@ function FieldsCard({ workspaceId }: { workspaceId: string }) {
             </Select>
           )}
         </Field>
-        <Field label={t("crm.fields.label")}>
-          {(p) => <Input {...p} dir="auto" value={label} onChange={(e) => setLabel(e.target.value)} />}
-        </Field>
-        <Field label={t("crm.fields.key")} help={t("crm.fields.keyHelp")} error={errors["key"]}>
-          {(p) => <Input {...p} dir="ltr" value={key} onChange={(e) => setKey(e.target.value)} />}
-        </Field>
         {type === "select" ? (
           <Field label={t("crm.fields.options")} help={t("crm.fields.optionsHelp")} error={errors["options"]}>
             {(p) => <Input {...p} dir="auto" value={options} onChange={(e) => setOptions(e.target.value)} />}
           </Field>
         ) : null}
-      </div>
-      <div>
-        <Button
-          disabled={!label.trim() || !key.trim() || create.isPending}
-          onClick={() =>
-            create.mutate(
-              {
-                entity,
-                key,
-                label,
-                type,
-                options:
-                  type === "select"
-                    ? options
-                        .split(",")
-                        .map((o) => o.trim())
-                        .filter(Boolean)
-                    : [],
-                required: false,
-              },
-              {
-                onSuccess: () => {
-                  setKey("");
-                  setLabel("");
-                  setOptions("");
-                },
-              },
-            )
-          }
-        >
-          {t("crm.add")}
-        </Button>
-      </div>
+      </FormDialog>
     </Card>
   );
 }

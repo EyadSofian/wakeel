@@ -1,8 +1,17 @@
-import { Button, EmptyState, Skeleton } from "@wakeel/ui";
-import { Plus } from "lucide-react";
+import {
+  Card,
+  EmptyState,
+  FloatingSwitcher,
+  SEGMENT_ITEM,
+  SegmentedActions,
+  Skeleton,
+  StatCard,
+  WidgetGrid,
+} from "@wakeel/ui";
+import { CalendarClock, CheckCheck, CircleAlert, ListChecks, Plus } from "lucide-react";
 import { useState } from "react";
 import { useTaskSummary, useTasks } from "../../api/crm";
-import { useT } from "../../i18n";
+import { useLocale, useT } from "../../i18n";
 import { AppShell } from "../../shell/AppShell";
 import { Page, PageHeader } from "../../shell/PageHeader";
 import { ProblemBanner } from "../../shell/ProblemBanner";
@@ -14,6 +23,7 @@ type View = "mine" | "today" | "overdue" | "done" | "team";
 /** Tasks (ADR-115 §3): what is mine, what is due today, what is late, and what the team has. */
 export function TasksScreen({ workspaceId }: { workspaceId: string }) {
   const t = useT();
+  const { locale } = useLocale();
   const [view, setView] = useState<View>("mine");
   const [creating, setCreating] = useState(false);
   const summary = useTaskSummary(workspaceId);
@@ -23,13 +33,6 @@ export function TasksScreen({ workspaceId }: { workspaceId: string }) {
     ...(view === "done" ? { includeDone: true } : {}),
   });
   const s = summary.data;
-  const chips: { id: View; label: string; n?: number | undefined }[] = [
-    { id: "mine", label: t("crm.tasks.view.mine"), n: s?.open },
-    { id: "today", label: t("crm.tasks.view.today"), n: s?.dueToday },
-    { id: "overdue", label: t("crm.tasks.view.overdue"), n: s?.overdue },
-    { id: "done", label: t("crm.tasks.view.done"), n: s?.doneLast7Days },
-    { id: "team", label: t("crm.tasks.view.team") },
-  ];
   const rows = (tasks.data ?? []).filter((x) => (view === "done" ? x.status === "done" : true));
   return (
     <AppShell bar={false} workspaceId={workspaceId}>
@@ -38,48 +41,79 @@ export function TasksScreen({ workspaceId }: { workspaceId: string }) {
           title={t("crm.tasks.title")}
           description={t("crm.tasks.description")}
           actions={
-            <Button
-              variant="primary"
-              icon={<Plus className="size-icon" aria-hidden="true" />}
-              onClick={() => setCreating(true)}
-            >
-              {t("crm.task.new")}
-            </Button>
+            <SegmentedActions label={t("crm.tasks.actions")}>
+              <button type="button" className={SEGMENT_ITEM} data-primary="" onClick={() => setCreating(true)}>
+                <Plus />
+                {t("crm.task.new")}
+              </button>
+            </SegmentedActions>
           }
         />
-        <fieldset className="m-0 flex flex-wrap gap-2 border-0 p-0" aria-label={t("crm.tasks.views")}>
-          {chips.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              aria-pressed={view === c.id}
-              className={`rounded-full border border-hairline px-3 py-1 text-small ${view === c.id ? "bg-accent-subtle text-accent-text" : "bg-surface text-secondary"}`}
-              onClick={() => setView(c.id)}
-            >
-              {c.label}
-              {c.n ? ` ${c.n}` : ""}
-            </button>
-          ))}
-        </fieldset>
+        <WidgetGrid>
+          <StatCard
+            icon={<ListChecks />}
+            tone="ink"
+            loading={!s}
+            locale={locale}
+            value={s?.open ?? 0}
+            caption={t("crm.tasks.view.mine")}
+          />
+          <StatCard
+            icon={<CalendarClock />}
+            tone="neutral"
+            loading={!s}
+            locale={locale}
+            value={s?.dueToday ?? 0}
+            caption={t("crm.tasks.view.today")}
+          />
+          <StatCard
+            icon={<CircleAlert />}
+            tone="highlight"
+            loading={!s}
+            locale={locale}
+            value={s?.overdue ?? 0}
+            caption={t("crm.tasks.view.overdue")}
+          />
+          <StatCard
+            icon={<CheckCheck />}
+            tone="accent"
+            loading={!s}
+            locale={locale}
+            value={s?.doneLast7Days ?? 0}
+            caption={t("crm.tasks.doneWeek")}
+          />
+        </WidgetGrid>
         {tasks.isError ? (
           <ProblemBanner error={tasks.error} />
         ) : tasks.isPending ? (
-          <div className="flex flex-col gap-2" aria-hidden="true">
-            {[0, 1, 2].map((i) => (
-              <Skeleton key={i} className="h-6 w-full" />
-            ))}
-          </div>
+          <Card label={t("crm.tasks.title")} busy>
+            <Skeleton className="h-9 w-full" />
+            <Skeleton className="h-9 w-full" />
+          </Card>
         ) : rows.length === 0 ? (
-          <div className="wk-dashboard-table">
+          <Card label={t("crm.tasks.title")}>
             <EmptyState title={t(`crm.tasks.empty.${view}`)} detail={t("crm.tasks.empty.detail")} />
-          </div>
+          </Card>
         ) : (
-          <div className="flex flex-col divide-y divide-hairline rounded-lg border border-hairline bg-surface">
+          <Card flush label={t("crm.tasks.title")}>
             {rows.map((task) => (
               <TaskRow key={task.id} workspaceId={workspaceId} task={task} />
             ))}
-          </div>
+          </Card>
         )}
+        <FloatingSwitcher
+          label={t("crm.tasks.views")}
+          title={t("crm.deals.view")}
+          value={view}
+          onChange={setView}
+          options={[
+            { value: "mine", label: t("crm.tasks.view.mine") },
+            { value: "today", label: t("crm.tasks.view.today") },
+            { value: "overdue", label: t("crm.tasks.view.overdue") },
+            { value: "done", label: t("crm.tasks.view.done") },
+            { value: "team", label: t("crm.tasks.view.team") },
+          ]}
+        />
       </Page>
       <CreateTaskDialog workspaceId={workspaceId} open={creating} onClose={() => setCreating(false)} />
     </AppShell>

@@ -52,18 +52,30 @@
   background: var(--accent-subtle);
 }
 
-/* A grid of things to connect. */
+/* Things to connect: one small tile each, the whole tile is the button. */
+.wk-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+.wk-section__title {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--font-size-title);
+  font-weight: var(--type-weight-semibold);
+  line-height: var(--line-height-title);
+}
 .wk-tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
-  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: var(--space-6);
 }
 .wk-tile {
   display: flex;
   min-inline-size: 0;
   flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-5);
+  gap: var(--space-6);
+  padding: var(--space-7);
   border: var(--size-hairline) solid var(--border-hairline);
   border-radius: var(--radius-xl);
   background: var(--bg-surface);
@@ -71,32 +83,50 @@
 }
 .wk-tile--button {
   cursor: pointer;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-6);
 }
 .wk-tile--button:hover:not(:disabled) {
   border-color: var(--border-strong);
+}
+.wk-tile--button:focus-visible {
+  outline: var(--size-focus-ring) solid var(--accent);
+  outline-offset: var(--size-focus-ring);
 }
 .wk-tile--button:disabled {
   cursor: default;
   opacity: 0.6;
 }
-.wk-tile__body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+.wk-tile__name {
+  color: var(--text-primary);
+  font-size: var(--font-size-body);
+  font-weight: var(--type-weight-medium);
 }
-.wk-tile__foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  margin-block-start: auto;
+.wk-facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-4) var(--space-7);
+  margin: 0;
+  font-size: var(--font-size-small);
+}
+.wk-facts dt {
+  color: var(--text-secondary);
+}
+.wk-facts dd {
+  margin: 0;
+  overflow: hidden;
+  color: var(--text-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* A connected channel or bridge: a card with a mark, a status dot and its facts. */
 .wk-connected {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr));
-  gap: var(--space-4);
+  gap: var(--space-6);
 }
 .wk-dot {
   display: inline-block;

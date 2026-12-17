@@ -14,6 +14,16 @@ export function formatMoney(amountMinor: number, currency: Currency, locale: str
   }).format(amountMinor / 10 ** digits);
 }
 
+/** The same amount in a short form for a stat tile ("EGP 143K"); the exact figure is on the board. */
+export function formatMoneyShort(amountMinor: number, currency: Currency, locale: string): string {
+  return new Intl.NumberFormat(locale, {
+    style: "currency",
+    currency,
+    notation: "compact",
+    maximumFractionDigits: 1,
+  }).format(amountMinor / 10 ** MINOR_DIGITS[currency]);
+}
+
 /** What a person typed ("1,250.5") as minor units, or null when it is not an amount for this currency. */
 export function parseAmount(text: string, currency: Currency): number | null {
   const clean = text

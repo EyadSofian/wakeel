@@ -78,57 +78,8 @@ export function ChannelsScreen({
     <AppShell bar={false} workspaceId={workspaceId}>
       <Page>
         <PageHeader title={t("inbox.channels.title")} description={t("inbox.channels.description")} />
-        {manage ? (
-          <section className="flex flex-col gap-4" aria-labelledby="channels-connect">
-            <div className="flex flex-col gap-1">
-              <h2 id="channels-connect" className="text-heading text-primary">
-                {t("inbox.channels.connect.title")}
-              </h2>
-              <p className="text-body text-secondary">{t("inbox.channels.connect.subtitle")}</p>
-            </div>
-            <div className="wk-tiles">
-              {GALLERY.map((g) => (
-                <div key={g.kind} className="wk-tile">
-                  <ChannelMark kind={g.kind} size="lg" />
-                  <div className="wk-tile__body">
-                    <h3 className="text-title text-primary">{t(KIND_LABEL[g.kind])}</h3>
-                    <p className="text-small text-secondary">{t(g.about)}</p>
-                  </div>
-                  <div className="wk-tile__foot">
-                    <Button variant="primary" size="compact" onClick={() => setCreating(g.kind)}>
-                      {t("inbox.channels.connect")}
-                    </Button>
-                  </div>
-                </div>
-              ))}
-              <div className="wk-tile">
-                <ChannelMark kind="telegram" size="lg" />
-                <div className="wk-tile__body">
-                  <h3 className="text-title text-primary">{t(KIND_LABEL.telegram)}</h3>
-                  <p className="text-small text-secondary">{t("inbox.channels.about.telegram")}</p>
-                </div>
-                <div className="wk-tile__foot">
-                  <Badge>{t("inbox.channels.soon")}</Badge>
-                </div>
-              </div>
-              <div className="wk-tile">
-                <ChannelMark kind="simulator" size="lg" />
-                <div className="wk-tile__body">
-                  <h3 className="text-title text-primary">{t(KIND_LABEL.simulator)}</h3>
-                  <p className="text-small text-secondary">{t("inbox.channels.about.simulator")}</p>
-                </div>
-                <div className="wk-tile__foot">
-                  <Button size="compact" onClick={() => setCreating("simulator")}>
-                    {t("inbox.channels.connect")}
-                  </Button>
-                </div>
-              </div>
-            </div>
-          </section>
-        ) : null}
-
-        <section className="flex flex-col gap-4" aria-labelledby="channels-yours">
-          <h2 id="channels-yours" className="text-heading text-primary">
+        <section className="wk-section" aria-labelledby="channels-yours">
+          <h2 id="channels-yours" className="wk-section__title">
             {t("inbox.channels.yours")}
           </h2>
           {channels.isError ? (
@@ -163,6 +114,35 @@ export function ChannelsScreen({
             </div>
           )}
         </section>
+        {manage ? (
+          <section className="wk-section" aria-labelledby="channels-connect">
+            <h2 id="channels-connect" className="wk-section__title">
+              {t("inbox.channels.connect.title")}
+            </h2>
+            <div className="wk-tiles">
+              {GALLERY.map((g) => (
+                <button
+                  key={g.kind}
+                  type="button"
+                  className="wk-tile wk-tile--button"
+                  onClick={() => setCreating(g.kind)}
+                >
+                  <ChannelMark kind={g.kind} size="md" />
+                  <span className="wk-tile__name">{t(KIND_LABEL[g.kind])}</span>
+                </button>
+              ))}
+              <button type="button" className="wk-tile wk-tile--button" onClick={() => setCreating("simulator")}>
+                <ChannelMark kind="simulator" size="md" />
+                <span className="wk-tile__name">{t(KIND_LABEL.simulator)}</span>
+              </button>
+              <button type="button" className="wk-tile wk-tile--button" disabled>
+                <ChannelMark kind="telegram" size="md" />
+                <span className="wk-tile__name">{t(KIND_LABEL.telegram)}</span>
+                <Badge>{t("inbox.channels.soon")}</Badge>
+              </button>
+            </div>
+          </section>
+        ) : null}
       </Page>
       {creating ? (
         <CreateChannelDialog
@@ -217,7 +197,7 @@ function ChannelCard({
   const problem = check.error ?? update.error ?? setup.error;
   return (
     <article className="wk-tile" aria-label={c.name}>
-      <div className="flex items-start gap-3">
+      <div className="flex items-center gap-5">
         <ChannelMark kind={c.kind} size="md" />
         <div className="flex min-w-0 flex-1 flex-col">
           <h3 className="truncate text-title text-primary">
@@ -282,7 +262,7 @@ function ChannelCard({
           </Menu>
         ) : null}
       </div>
-      <p className="flex items-center gap-2 text-small text-primary">
+      <p className="flex items-center gap-4 text-body text-primary">
         <span className="wk-dot" data-tone={tone} aria-hidden="true" />
         {c.status !== "active" ? t(`inbox.channelStatus.${c.status}`) : t(`inbox.health.${c.health}`)}
         {c.healthDetail ? (
@@ -291,7 +271,7 @@ function ChannelCard({
           </span>
         ) : null}
       </p>
-      <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-1 text-small">
+      <dl className="wk-facts">
         <dt className="text-secondary">{t("inbox.channels.col.agent")}</dt>
         <dd className="m-0 truncate text-primary">
           {c.botId ? <bdi dir="auto">{agent ?? c.botId}</bdi> : t("inbox.channels.peopleOnly")}

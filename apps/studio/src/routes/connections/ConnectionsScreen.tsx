@@ -53,44 +53,31 @@ export function ConnectionsScreen({ workspaceId, botId }: { workspaceId: string;
       <Page crumbs={crumbs}>
         <PageHeader title={t("connections.title")} description={t("connections.description")} />
 
-        <section className="flex flex-col gap-4" aria-labelledby="int-channels">
-          <div className="flex flex-col gap-1">
-            <h2 id="int-channels" className="text-heading text-primary">
-              {t("connections.channels.title")}
-            </h2>
-            <p className="text-body text-secondary">{t("connections.channels.subtitle")}</p>
-          </div>
+        <section className="wk-section" aria-labelledby="int-channels">
+          <h2 id="int-channels" className="wk-section__title">
+            {t("connections.channels.title")}
+          </h2>
           <div className="wk-tiles">
             {OFFERED.map((o) => (
-              <div key={o.kind} className="wk-tile">
-                <ChannelMark kind={o.kind} size="lg" />
-                <div className="wk-tile__body">
-                  <h3 className="text-title text-primary">{t(KIND_LABEL[o.kind])}</h3>
-                  <p className="text-small text-secondary">{t(o.about)}</p>
-                </div>
-                <div className="wk-tile__foot">
-                  <Link
-                    to="/w/$workspaceId/channels"
-                    params={{ workspaceId }}
-                    search={{ connect: o.kind, agent: botId }}
-                    className={buttonClasses("primary", "compact")}
-                  >
-                    {t("inbox.channels.connect")}
-                  </Link>
-                </div>
-              </div>
+              <Link
+                key={o.kind}
+                to="/w/$workspaceId/channels"
+                params={{ workspaceId }}
+                search={{ connect: o.kind, agent: botId }}
+                className="wk-tile wk-tile--button"
+              >
+                <ChannelMark kind={o.kind} size="md" />
+                <span className="wk-tile__name">{t(KIND_LABEL[o.kind])}</span>
+              </Link>
             ))}
           </div>
         </section>
 
-        <section className="flex flex-col gap-4" aria-labelledby="int-developers">
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex flex-col gap-1">
-              <h2 id="int-developers" className="text-heading text-primary">
-                {t("connections.developers.title")}
-              </h2>
-              <p className="text-body text-secondary">{t("connections.developers.subtitle")}</p>
-            </div>
+        <section className="wk-section" aria-labelledby="int-developers">
+          <div className="flex items-center justify-between gap-6">
+            <h2 id="int-developers" className="wk-section__title">
+              {t("connections.developers.title")}
+            </h2>
             <Button icon={icon} onClick={() => setCreating(true)}>
               {t("connections.new")}
             </Button>

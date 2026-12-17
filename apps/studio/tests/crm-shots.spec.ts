@@ -24,7 +24,25 @@ const SHOTS: {
     states: ["default", "rtl"],
     prepare: async (page) => {
       await expect(page.getByRole("dialog")).toBeVisible();
+      await expect(page.getByRole("dialog")).toContainText(/Mark as won|إغلاق بالفوز/);
+    },
+  },
+  {
+    screen: "deal-history",
+    route: `/w/${WS}/deals?deal=${OPEN_DEAL}`,
+    states: ["default", "rtl"],
+    prepare: async (page) => {
+      await page.getByRole("tab", { name: /History|السجل/ }).click();
       await expect(page.getByRole("dialog")).toContainText(/اتفاق شفهي/);
+    },
+  },
+  {
+    screen: "deal-tasks",
+    route: `/w/${WS}/deals?deal=${OPEN_DEAL}`,
+    states: ["default"],
+    prepare: async (page) => {
+      await page.getByRole("tab", { name: /Tasks|المهام/ }).click();
+      await expect(page.getByRole("dialog")).toContainText(/Send the signed contract/);
     },
   },
   { screen: "tasks", route: `/w/${WS}/tasks`, states: ["default", "empty", "loading", "error", "rtl"] },
