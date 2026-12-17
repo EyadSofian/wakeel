@@ -1,5 +1,13 @@
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
-import type { Json, ModelSpec, PageMeta, SecretRef, TableRuntimeCall, ToolHeaderValue } from "@wakeel/contracts";
+import type {
+  ConnectorToolSpec,
+  Json,
+  ModelSpec,
+  PageMeta,
+  SecretRef,
+  TableRuntimeCall,
+  ToolHeaderValue,
+} from "@wakeel/contracts";
 import type { McpCallResult, McpListedTool } from "./mcp";
 
 /**
@@ -142,6 +150,15 @@ export interface AgentPorts {
   endUser?: EndUserRecord;
   /** Present when the conversation belongs to a saved contact (ADR-115 §5); CRM tools fail without it. */
   crm?: CrmPort;
+  /** Runs a declared connector with its pinned workspace connection. */
+  connector?: {
+    run(request: {
+      tool: ConnectorToolSpec;
+      input: Record<string, unknown>;
+      idempotencyKey: string;
+      signal: AbortSignal;
+    }): Promise<Json>;
+  };
   /** The clock; tests pass a fake one. */
   now(): Date;
 }

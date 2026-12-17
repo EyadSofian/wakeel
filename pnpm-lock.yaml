@@ -467,6 +467,9 @@ importers:
       '@wakeel/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@wakeel/connectors':
+        specifier: workspace:*
+        version: link:../../packages/connectors
       '@wakeel/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts

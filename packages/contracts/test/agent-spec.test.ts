@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { AgentRunEvent } from "../src/agent-run";
-import { AgentSpec, approvalTools, searchToolName } from "../src/agent-spec";
+import { AgentSpec, approvalTools, ConnectorToolSpec, searchToolName } from "../src/agent-spec";
 import { newId } from "../src/ids";
 
 const kbId = newId("kb");
@@ -53,6 +53,22 @@ describe("AgentSpec", () => {
     expect(approvalTools(spec)).toEqual(["create_lead"]);
     expect(searchToolName(spec.knowledge[0]!)).toBe("search_courses");
     expect(searchToolName({ name: "search_faq" })).toBe("search_faq");
+  });
+
+  test("accepts pinned connector tools and rejects mismatched actions or top-level credentials", () => {
+    const tool = {
+      kind: "connector",
+      name: "read_sales",
+      description: "Read the current sales sheet.",
+      connector: "google_sheets",
+      action: "read_range",
+      connectionId: newId("int"),
+      fixed: { spreadsheetId: "fixture_sheet", range: "Sales!A:A" },
+      input: { type: "object" },
+    };
+    expect(ConnectorToolSpec.parse(tool)).toMatchObject({ approval: "always" });
+    expect(ConnectorToolSpec.safeParse({ ...tool, action: "get_record" }).success).toBe(false);
+    expect(ConnectorToolSpec.safeParse({ ...tool, accessToken: "fixture-token" }).success).toBe(false);
   });
 
   test("an appearance is optional, defaults its parts and accepts only the fixed icons and colours", () => {

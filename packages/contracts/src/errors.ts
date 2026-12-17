@@ -934,6 +934,26 @@ export const ERRORS = {
   card_name_taken: { status: 409, title: "A card with this name already exists", fix: "Choose a different name." },
 
   // ADR-120: integration connections.
+  connector_request_failed: {
+    status: 502,
+    title: "The connector request failed",
+    fix: "Check the connection and the configured tool.",
+  },
+  connector_test_write_requires_confirmation: {
+    status: 409,
+    title: "This test cannot write to the provider",
+    fix: "Use a confirmed live card test with a test account.",
+  },
+  connector_write_conflict: {
+    status: 409,
+    title: "This tool call already has a different write",
+    fix: "Review this call in the run timeline.",
+  },
+  connector_write_uncertain: {
+    status: 409,
+    title: "The provider write could not be confirmed",
+    fix: "Verify the result at the provider before retrying.",
+  },
   integration_credentials_rejected: {
     status: 422,
     title: "{provider} did not accept these details",

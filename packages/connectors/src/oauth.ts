@@ -84,10 +84,19 @@ async function authenticateSheets(source: string, http: HttpPort, now: Date) {
 }
 
 /** Exchanges a service account key for an access token configured for Sheets only. */
-export async function exchangeSheetsToken(source: string, http: HttpPort, now: Date): Promise<Exchanged | Failure> {
+export async function exchangeSheetsToken(
+  source: string,
+  http: HttpPort,
+  now: Date,
+): Promise<(Exchanged & { privateKey: string }) | Failure> {
   const result = await authenticateSheets(source, http, now);
   if (!result.ok) return result;
-  return { ok: true, accessToken: result.accessToken, expiresIn: result.expiresIn };
+  return {
+    ok: true,
+    accessToken: result.accessToken,
+    expiresIn: result.expiresIn,
+    privateKey: result.credential.private_key,
+  };
 }
 
 const regionHost = (region: ZohoDataCentre) => (region === "ca" ? "accounts.zohocloud.ca" : `accounts.zoho.${region}`);
