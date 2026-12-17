@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import type { InboxView, ThreadSummary } from "@wakeel/contracts/browser";
-import { Badge, Button, EmptyState, HeaderSearch, Skeleton, useDebounced } from "@wakeel/ui";
+import { Badge, Button, EmptyState, HeaderSearch, Monogram, Skeleton, useDebounced } from "@wakeel/ui";
 import { Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useChannels, useInboxCounts, useInboxEvents, useThreads } from "../../api/inbox";
@@ -8,7 +8,9 @@ import { useLocale, useT } from "../../i18n";
 import { AppShell } from "../../shell/AppShell";
 import { Page, PageHeader } from "../../shell/PageHeader";
 import { ProblemBanner } from "../../shell/ProblemBanner";
-import { HANDLER_LABEL, KIND_LABEL, VIEWS } from "./model";
+import { ChannelMark } from "./ChannelMark";
+import { ContextPanel } from "./ContextPanel";
+import { HANDLER_LABEL, VIEWS } from "./model";
 import { ThreadPane } from "./ThreadPane";
 
 /**
@@ -94,7 +96,7 @@ export function InboxScreen({
                     detail={t(search ? "inbox.empty.filteredDetail" : "inbox.empty.detail")}
                   />
                 ) : (
-                  <ul className="flex flex-col divide-y divide-hairline rounded-lg border border-hairline bg-surface">
+                  <ul className="m-0 flex list-none flex-col divide-y divide-hairline rounded-lg border border-hairline bg-surface p-0">
                     {rows.map((r) => (
                       <li key={r.id}>
                         <ThreadRow row={r} active={r.id === threadId} onOpen={() => onOpen(r.id)} />
@@ -120,6 +122,7 @@ export function InboxScreen({
                   <EmptyState title={t("inbox.pick.title")} detail={t("inbox.pick.detail")} />
                 )}
               </section>
+              {threadId ? <ContextPanel key={`ctx-${threadId}`} workspaceId={workspaceId} threadId={threadId} /> : null}
             </div>
           </div>
         )}
@@ -131,31 +134,41 @@ export function InboxScreen({
 function ThreadRow({ row, active, onOpen }: { row: ThreadSummary; active: boolean; onOpen: () => void }) {
   const t = useT();
   const { locale } = useLocale();
-  const when = useMemo(
-    () => new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", day: "numeric", month: "short" }),
-    [locale],
-  );
+  const when = useMemo(() => new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" }), [locale]);
+  const unread = row.unread > 0;
   return (
     <button
       type="button"
       onClick={onOpen}
       aria-current={active ? "true" : undefined}
-      className={`flex w-full flex-col gap-1 p-3 text-start ${active ? "bg-accent-subtle" : "hover:bg-subtle"}`}
+      className="wk-thread-row"
+      data-active={active}
     >
-      <span className="flex items-center justify-between gap-2">
-        <span className={`truncate text-body ${row.unread > 0 ? "font-semibold text-primary" : "text-primary"}`}>
-          <bdi dir="auto">{row.displayName}</bdi>
+      <span className="wk-thread-row__avatar">
+        <Monogram name={row.displayName} shape="round" />
+        <span className="wk-thread-row__channel">
+          <ChannelMark kind={row.channelKind} size="sm" />
         </span>
-        {row.unread > 0 ? <Badge tone="info">{t("inbox.unread", { count: row.unread })}</Badge> : null}
       </span>
-      <span className="truncate text-small text-secondary">
-        <bdi dir="auto">{row.preview ?? ""}</bdi>
-      </span>
-      <span className="flex flex-wrap items-center gap-2 text-micro text-tertiary">
-        <span>{t(KIND_LABEL[row.channelKind])}</span>
-        <span>{t(HANDLER_LABEL[row.handler])}</span>
-        {row.hasFailedSend ? <span className="text-error">{t("inbox.view.failed")}</span> : null}
-        {row.lastMessageAt ? <span>{when.format(new Date(row.lastMessageAt))}</span> : null}
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="flex items-baseline justify-between gap-2">
+          <span className={`truncate text-body ${unread ? "font-semibold" : ""} text-primary`}>
+            <bdi dir="auto">{row.displayName}</bdi>
+          </span>
+          {row.lastMessageAt ? (
+            <span className="shrink-0 text-micro text-tertiary">{when.format(new Date(row.lastMessageAt))}</span>
+          ) : null}
+        </span>
+        <span className="flex items-center justify-between gap-2">
+          <span className={`truncate text-small ${unread ? "text-primary" : "text-secondary"}`}>
+            <bdi dir="auto">{row.preview ?? ""}</bdi>
+          </span>
+          {unread ? <Badge tone="info">{row.unread}</Badge> : null}
+        </span>
+        <span className="flex flex-wrap items-center gap-2 text-micro text-tertiary">
+          <span>{t(HANDLER_LABEL[row.handler])}</span>
+          {row.hasFailedSend ? <span className="text-error">{t("inbox.view.failed")}</span> : null}
+        </span>
       </span>
     </button>
   );

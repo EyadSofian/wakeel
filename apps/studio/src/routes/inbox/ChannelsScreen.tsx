@@ -17,7 +17,7 @@ import {
   Tr,
 } from "@wakeel/ui";
 import { fieldErrors } from "@wakeel/web/api";
-import { Plus } from "lucide-react";
+import { MoreHorizontal } from "lucide-react";
 import { type FormEvent, useMemo, useState } from "react";
 import {
   useChannelSetup,
@@ -29,110 +29,159 @@ import {
   useUpdateChannel,
 } from "../../api/inbox";
 import { useBots, useWorkspace } from "../../api/queries";
-import { useLocale, useT } from "../../i18n";
+import { type MessageKey, useLocale, useT } from "../../i18n";
 import { AppShell } from "../../shell/AppShell";
 import { Menu, MenuItem } from "../../shell/Menu";
 import { Page, PageHeader } from "../../shell/PageHeader";
 import { ProblemBanner } from "../../shell/ProblemBanner";
+import { ChannelMark } from "./ChannelMark";
 import { CONNECTABLE_KINDS, KIND_LABEL } from "./model";
 
-const HEALTH_TONE = { healthy: "success", warning: "warning", error: "error", unknown: undefined } as const;
+/** What each connectable kind is called in the gallery, in the order a customer usually wants them. */
+const GALLERY: { kind: ChannelKind; about: MessageKey }[] = [
+  { kind: "whatsapp", about: "inbox.channels.about.whatsapp" },
+  { kind: "messenger", about: "inbox.channels.about.messenger" },
+  { kind: "instagram", about: "inbox.channels.about.instagram" },
+  { kind: "web_chat", about: "inbox.channels.about.webChat" },
+  { kind: "custom", about: "inbox.channels.about.custom" },
+];
 
-/** Channels (ADR-114): the accounts customers write to, each optionally answered by an agent. */
-export function ChannelsScreen({ workspaceId }: { workspaceId: string }) {
+/**
+ * Channels (ADR-114): a gallery of what can be connected, each as its own tile with its mark, and
+ * below it the channels already connected as cards with their state. The gallery is the empty state.
+ */
+export function ChannelsScreen({
+  workspaceId,
+  connect,
+  agent,
+}: {
+  workspaceId: string;
+  /** Opens the connect dialog for this kind at once (a link from an agent's Integrations page). */
+  connect?: ChannelKind | undefined;
+  agent?: string | undefined;
+}) {
   const t = useT();
   const { locale } = useLocale();
   const workspace = useWorkspace(workspaceId);
   const manage = workspace.data?.permissions.includes("inbox.manage_channels") ?? false;
   const channels = useChannels(workspaceId);
   const bots = useBots(workspaceId);
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState<ChannelKind | undefined>(
+    connect && CONNECTABLE_KINDS.includes(connect) ? connect : undefined,
+  );
   const [shown, setShown] = useState<{ channel: Channel; setup: ChannelSetup } | undefined>();
   const when = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }), [locale]);
   const botName = (id: string | null) => bots.data?.find((b) => b.id === id)?.name;
+  const connected = channels.data ?? [];
 
   return (
     <AppShell bar={false} workspaceId={workspaceId}>
       <Page>
-        <PageHeader
-          title={t("inbox.channels.title")}
-          description={t("inbox.channels.description")}
-          actions={
-            manage ? (
-              <Button
-                variant="primary"
-                icon={<Plus className="size-icon" aria-hidden="true" />}
-                onClick={() => setCreating(true)}
-              >
-                {t("inbox.channels.new")}
-              </Button>
-            ) : undefined
-          }
-        />
-        {channels.isError ? (
-          <ProblemBanner error={channels.error} />
-        ) : channels.data && channels.data.length === 0 ? (
-          <div className="wk-dashboard-table">
-            <EmptyState title={t("inbox.channels.empty.title")} detail={t("inbox.channels.empty.detail")} />
-          </div>
-        ) : (
-          <div className="wk-dashboard-table">
-            <Table label={t("inbox.channels.table")}>
-              <THead>
-                <tr>
-                  <Th>{t("inbox.channels.col.name")}</Th>
-                  <Th>{t("inbox.channels.col.kind")}</Th>
-                  <Th>{t("inbox.channels.col.agent")}</Th>
-                  <Th>{t("inbox.channels.col.status")}</Th>
-                  <Th>{t("inbox.channels.col.health")}</Th>
-                  <Th>{t("inbox.channels.col.last")}</Th>
-                  <Th>
-                    <span className="sr-only">{t("workspace.col.actions")}</span>
-                  </Th>
-                </tr>
-              </THead>
-              <tbody>
-                {channels.isPending
-                  ? [0, 1, 2].map((i) => (
-                      <Tr key={i} aria-hidden="true">
-                        {[0, 1, 2, 3, 4, 5, 6].map((j) => (
-                          <Td key={j}>
-                            <Skeleton className="h-3 w-11" />
-                          </Td>
-                        ))}
-                      </Tr>
-                    ))
-                  : (channels.data ?? []).map((c) => (
-                      <ChannelRow
-                        key={c.id}
-                        workspaceId={workspaceId}
-                        channel={c}
-                        manage={manage}
-                        agent={botName(c.botId)}
-                        last={c.lastReceivedAt ? when.format(new Date(c.lastReceivedAt)) : t("inbox.channels.never")}
-                        onSetup={(setup) => setShown({ channel: c, setup })}
-                      />
-                    ))}
-              </tbody>
-            </Table>
-          </div>
-        )}
+        <PageHeader title={t("inbox.channels.title")} description={t("inbox.channels.description")} />
+        {manage ? (
+          <section className="flex flex-col gap-4" aria-labelledby="channels-connect">
+            <div className="flex flex-col gap-1">
+              <h2 id="channels-connect" className="text-heading text-primary">
+                {t("inbox.channels.connect.title")}
+              </h2>
+              <p className="text-body text-secondary">{t("inbox.channels.connect.subtitle")}</p>
+            </div>
+            <div className="wk-tiles">
+              {GALLERY.map((g) => (
+                <div key={g.kind} className="wk-tile">
+                  <ChannelMark kind={g.kind} size="lg" />
+                  <div className="wk-tile__body">
+                    <h3 className="text-title text-primary">{t(KIND_LABEL[g.kind])}</h3>
+                    <p className="text-small text-secondary">{t(g.about)}</p>
+                  </div>
+                  <div className="wk-tile__foot">
+                    <Button variant="primary" size="compact" onClick={() => setCreating(g.kind)}>
+                      {t("inbox.channels.connect")}
+                    </Button>
+                  </div>
+                </div>
+              ))}
+              <div className="wk-tile">
+                <ChannelMark kind="telegram" size="lg" />
+                <div className="wk-tile__body">
+                  <h3 className="text-title text-primary">{t(KIND_LABEL.telegram)}</h3>
+                  <p className="text-small text-secondary">{t("inbox.channels.about.telegram")}</p>
+                </div>
+                <div className="wk-tile__foot">
+                  <Badge>{t("inbox.channels.soon")}</Badge>
+                </div>
+              </div>
+              <div className="wk-tile">
+                <ChannelMark kind="simulator" size="lg" />
+                <div className="wk-tile__body">
+                  <h3 className="text-title text-primary">{t(KIND_LABEL.simulator)}</h3>
+                  <p className="text-small text-secondary">{t("inbox.channels.about.simulator")}</p>
+                </div>
+                <div className="wk-tile__foot">
+                  <Button size="compact" onClick={() => setCreating("simulator")}>
+                    {t("inbox.channels.connect")}
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </section>
+        ) : null}
+
+        <section className="flex flex-col gap-4" aria-labelledby="channels-yours">
+          <h2 id="channels-yours" className="text-heading text-primary">
+            {t("inbox.channels.yours")}
+          </h2>
+          {channels.isError ? (
+            <ProblemBanner error={channels.error} />
+          ) : channels.isPending ? (
+            <div className="wk-connected" aria-hidden="true">
+              {[0, 1].map((i) => (
+                <div key={i} className="wk-tile">
+                  <Skeleton className="h-9 w-9" />
+                  <Skeleton className="h-3 w-1/2" />
+                  <Skeleton className="h-3 w-2/3" />
+                </div>
+              ))}
+            </div>
+          ) : connected.length === 0 ? (
+            <div className="wk-dashboard-table">
+              <EmptyState title={t("inbox.channels.empty.title")} detail={t("inbox.channels.empty.detail")} />
+            </div>
+          ) : (
+            <div className="wk-connected">
+              {connected.map((c) => (
+                <ChannelCard
+                  key={c.id}
+                  workspaceId={workspaceId}
+                  channel={c}
+                  manage={manage}
+                  agent={botName(c.botId)}
+                  last={c.lastReceivedAt ? when.format(new Date(c.lastReceivedAt)) : t("inbox.channels.never")}
+                  onSetup={(setup) => setShown({ channel: c, setup })}
+                />
+              ))}
+            </div>
+          )}
+        </section>
       </Page>
-      <CreateChannelDialog
-        workspaceId={workspaceId}
-        open={creating}
-        onClose={() => setCreating(false)}
-        onCreated={(channel, setup) => {
-          setCreating(false);
-          setShown({ channel, setup });
-        }}
-      />
+      {creating ? (
+        <CreateChannelDialog
+          workspaceId={workspaceId}
+          kind={creating}
+          agent={agent}
+          onClose={() => setCreating(undefined)}
+          onCreated={(channel, setup) => {
+            setCreating(undefined);
+            setShown({ channel, setup });
+          }}
+        />
+      ) : null}
       {shown ? <SetupDialog channel={shown.channel} setup={shown.setup} onClose={() => setShown(undefined)} /> : null}
     </AppShell>
   );
 }
 
-function ChannelRow({
+function ChannelCard({
   workspaceId,
   channel: c,
   manage,
@@ -155,94 +204,102 @@ function ChannelRow({
   const [confirm, setConfirm] = useState(false);
   const [trying, setTrying] = useState(false);
   const paused = c.status === "paused";
+  const tone =
+    c.status !== "active"
+      ? "warning"
+      : c.health === "error"
+        ? "error"
+        : c.health === "warning"
+          ? "warning"
+          : c.health === "healthy"
+            ? "success"
+            : undefined;
+  const problem = check.error ?? update.error ?? setup.error;
   return (
-    <>
-      <Tr>
-        <Td>
-          <bdi dir="auto">{c.name}</bdi>
-        </Td>
-        <Td>{t(KIND_LABEL[c.kind])}</Td>
-        <Td>{c.botId ? <bdi dir="auto">{agent ?? c.botId}</bdi> : t("inbox.channels.peopleOnly")}</Td>
-        <Td>
-          <Badge tone={c.status === "active" ? "success" : "warning"}>{t(`inbox.channelStatus.${c.status}`)}</Badge>
-        </Td>
-        <Td>
-          <Badge {...(HEALTH_TONE[c.health] ? { tone: HEALTH_TONE[c.health] } : {})}>
-            {t(`inbox.health.${c.health}`)}
-          </Badge>
-          {c.healthDetail ? (
-            <span className="block text-micro text-secondary">
-              <bdi dir="auto">{c.healthDetail}</bdi>
-            </span>
-          ) : null}
-        </Td>
-        <Td>{last}</Td>
-        <Td>
-          {manage ? (
-            <Menu
-              label={t("inbox.channels.actions")}
-              align="end"
-              triggerClassName={buttonClasses("secondary", "compact")}
-              trigger={<span>{t("inbox.channels.actions")}</span>}
-            >
-              {(close) => (
-                <>
-                  {c.kind === "simulator" ? (
-                    <MenuItem
-                      onSelect={() => {
-                        close();
-                        setTrying(true);
-                      }}
-                    >
-                      {t("inbox.channels.action.try")}
-                    </MenuItem>
-                  ) : (
-                    <MenuItem
-                      onSelect={() => {
-                        close();
-                        setup.mutate(c.id, { onSuccess: onSetup });
-                      }}
-                    >
-                      {t("inbox.channels.action.setup")}
-                    </MenuItem>
-                  )}
+    <article className="wk-tile" aria-label={c.name}>
+      <div className="flex items-start gap-3">
+        <ChannelMark kind={c.kind} size="md" />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <h3 className="truncate text-title text-primary">
+            <bdi dir="auto">{c.name}</bdi>
+          </h3>
+          <p className="text-small text-secondary">{t(KIND_LABEL[c.kind])}</p>
+        </div>
+        {manage ? (
+          <Menu
+            label={t("inbox.channels.actions")}
+            align="end"
+            triggerClassName={buttonClasses("ghost", "compact")}
+            trigger={<MoreHorizontal className="size-icon" aria-hidden="true" />}
+          >
+            {(close) => (
+              <>
+                {c.kind === "simulator" ? (
                   <MenuItem
                     onSelect={() => {
                       close();
-                      check.mutate(c.id);
+                      setTrying(true);
                     }}
                   >
-                    {t("inbox.channels.action.check")}
+                    {t("inbox.channels.action.try")}
                   </MenuItem>
+                ) : (
                   <MenuItem
                     onSelect={() => {
                       close();
-                      update.mutate({ id: c.id, patch: { status: paused ? "active" : "paused" } });
+                      setup.mutate(c.id, { onSuccess: onSetup });
                     }}
                   >
-                    {t(paused ? "inbox.channels.action.resume" : "inbox.channels.action.pause")}
+                    {t("inbox.channels.action.setup")}
                   </MenuItem>
-                  <MenuItem
-                    onSelect={() => {
-                      close();
-                      setConfirm(true);
-                    }}
-                  >
-                    {t("inbox.channels.action.delete")}
-                  </MenuItem>
-                </>
-              )}
-            </Menu>
-          ) : null}
-        </Td>
-      </Tr>
-      {check.isError || update.isError || setup.isError ? (
-        <Tr>
-          <Td colSpan={7}>
-            <ProblemBanner error={check.error ?? update.error ?? setup.error} />
-          </Td>
-        </Tr>
-      ) : null}
+                )}
+                <MenuItem
+                  onSelect={() => {
+                    close();
+                    check.mutate(c.id);
+                  }}
+                >
+                  {t("inbox.channels.action.check")}
+                </MenuItem>
+                <MenuItem
+                  onSelect={() => {
+                    close();
+                    update.mutate({ id: c.id, patch: { status: paused ? "active" : "paused" } });
+                  }}
+                >
+                  {t(paused ? "inbox.channels.action.resume" : "inbox.channels.action.pause")}
+                </MenuItem>
+                <MenuItem
+                  onSelect={() => {
+                    close();
+                    setConfirm(true);
+                  }}
+                >
+                  {t("inbox.channels.action.delete")}
+                </MenuItem>
+              </>
+            )}
+          </Menu>
+        ) : null}
+      </div>
+      <p className="flex items-center gap-2 text-small text-primary">
+        <span className="wk-dot" data-tone={tone} aria-hidden="true" />
+        {c.status !== "active" ? t(`inbox.channelStatus.${c.status}`) : t(`inbox.health.${c.health}`)}
+        {c.healthDetail ? (
+          <span className="truncate text-secondary">
+            <bdi dir="auto">· {c.healthDetail}</bdi>
+          </span>
+        ) : null}
+      </p>
+      <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-1 text-small">
+        <dt className="text-secondary">{t("inbox.channels.col.agent")}</dt>
+        <dd className="m-0 truncate text-primary">
+          {c.botId ? <bdi dir="auto">{agent ?? c.botId}</bdi> : t("inbox.channels.peopleOnly")}
+        </dd>
+        <dt className="text-secondary">{t("inbox.channels.col.last")}</dt>
+        <dd className="m-0 truncate text-primary">{last}</dd>
+      </dl>
+      {problem ? <ProblemBanner error={problem} /> : null}
       <Dialog
         open={confirm}
         onOpenChange={(o) => !o && setConfirm(false)}
@@ -267,7 +324,7 @@ function ChannelRow({
         {del.isError ? <ProblemBanner error={del.error} /> : null}
       </Dialog>
       {trying ? <SimulatorDialog workspaceId={workspaceId} channel={c} onClose={() => setTrying(false)} /> : null}
-    </>
+    </article>
   );
 }
 
@@ -287,21 +344,22 @@ const FIELDS: Record<ChannelKind, { settings: string[]; secrets: string[] }> = {
 
 function CreateChannelDialog({
   workspaceId,
-  open,
+  kind,
+  agent,
   onClose,
   onCreated,
 }: {
   workspaceId: string;
-  open: boolean;
+  kind: ChannelKind;
+  agent?: string | undefined;
   onClose: () => void;
   onCreated: (channel: Channel, setup: ChannelSetup) => void;
 }) {
   const t = useT();
   const create = useCreateChannel(workspaceId);
   const bots = useBots(workspaceId);
-  const [kind, setKind] = useState<ChannelKind>("web_chat");
   const [name, setName] = useState("");
-  const [botId, setBotId] = useState("");
+  const [botId, setBotId] = useState(agent ?? "");
   const [values, setValues] = useState<Fields>({ language: "ar" });
   const errors = fieldErrors(create.error);
   const spec = FIELDS[kind];
@@ -340,9 +398,9 @@ function CreateChannelDialog({
   };
   return (
     <Dialog
-      open={open}
+      open
       onOpenChange={(o) => !o && close()}
-      title={t("inbox.channels.create.title")}
+      title={t("inbox.channels.create.titleFor", { channel: t(KIND_LABEL[kind]) })}
       footer={
         <>
           <Button size="large" onClick={close}>
@@ -355,18 +413,13 @@ function CreateChannelDialog({
       }
     >
       <form id="channel-form" className="flex flex-col gap-5" onSubmit={submit} noValidate>
+        <div className="flex items-center gap-3">
+          <ChannelMark kind={kind} size="lg" />
+          <p className="text-small text-secondary">
+            {t(GALLERY.find((g) => g.kind === kind)?.about ?? "inbox.channels.about.simulator")}
+          </p>
+        </div>
         {create.isError && Object.keys(errors).length === 0 ? <ProblemBanner error={create.error} /> : null}
-        <Field label={t("inbox.channels.field.kind")} error={errors["kind"]}>
-          {(p) => (
-            <Select {...p} value={kind} onChange={(e) => setKind(e.target.value as ChannelKind)}>
-              {CONNECTABLE_KINDS.map((k) => (
-                <option key={k} value={k}>
-                  {t(KIND_LABEL[k])}
-                </option>
-              ))}
-            </Select>
-          )}
-        </Field>
         <Field label={t("inbox.channels.field.name")} help={t("inbox.channels.field.nameHelp")} error={errors["name"]}>
           {(p) => <Input {...p} dir="auto" value={name} onChange={(e) => setName(e.target.value)} />}
         </Field>

@@ -1,0 +1,116 @@
+/* Channel marks and the tiles that offer them (ADR-112). Colours come from the --channel-* tokens. */
+.wk-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-md);
+  background: var(--bg-muted);
+  color: var(--text-secondary);
+}
+.wk-mark svg {
+  inline-size: 58%;
+  block-size: 58%;
+}
+.wk-mark--sm {
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  border-radius: var(--radius-sm);
+}
+.wk-mark--md {
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+}
+.wk-mark--lg {
+  inline-size: 3.25rem;
+  block-size: 3.25rem;
+  border-radius: var(--radius-lg);
+}
+.wk-mark[data-channel="whatsapp"] {
+  color: var(--channel-whatsapp);
+  background: color-mix(in srgb, var(--channel-whatsapp) 14%, var(--bg-surface));
+}
+.wk-mark[data-channel="messenger"] {
+  color: var(--channel-messenger);
+  background: color-mix(in srgb, var(--channel-messenger) 12%, var(--bg-surface));
+}
+.wk-mark[data-channel="instagram"] {
+  color: var(--channel-instagram);
+  background: color-mix(in srgb, var(--channel-instagram) 11%, var(--bg-surface));
+}
+.wk-mark[data-channel="telegram"] {
+  color: var(--channel-telegram);
+  background: color-mix(in srgb, var(--channel-telegram) 14%, var(--bg-surface));
+}
+.wk-mark[data-channel="chatwoot"] {
+  color: var(--channel-chatwoot);
+  background: color-mix(in srgb, var(--channel-chatwoot) 13%, var(--bg-surface));
+}
+.wk-mark[data-channel="web_chat"],
+.wk-mark[data-channel="custom"] {
+  color: var(--accent-text);
+  background: var(--accent-subtle);
+}
+
+/* A grid of things to connect. */
+.wk-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: var(--space-4);
+}
+.wk-tile {
+  display: flex;
+  min-inline-size: 0;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-xl);
+  background: var(--bg-surface);
+  text-align: start;
+}
+.wk-tile--button {
+  cursor: pointer;
+}
+.wk-tile--button:hover:not(:disabled) {
+  border-color: var(--border-strong);
+}
+.wk-tile--button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.wk-tile__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.wk-tile__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-block-start: auto;
+}
+
+/* A connected channel or bridge: a card with a mark, a status dot and its facts. */
+.wk-connected {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr));
+  gap: var(--space-4);
+}
+.wk-dot {
+  display: inline-block;
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-radius: var(--radius-full);
+  background: var(--text-tertiary);
+}
+.wk-dot[data-tone="success"] {
+  background: var(--success);
+}
+.wk-dot[data-tone="warning"] {
+  background: var(--warning);
+}
+.wk-dot[data-tone="error"] {
+  background: var(--error);
+}

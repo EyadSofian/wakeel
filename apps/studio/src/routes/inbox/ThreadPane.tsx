@@ -1,8 +1,19 @@
-import type { InboxMessage, InternalNote, ThreadDetail } from "@wakeel/contracts/browser";
-import { Badge, Button, Dialog, EmptyState, Field, Select, Skeleton, Textarea } from "@wakeel/ui";
+import type { Handler, InboxMessage, InternalNote, ThreadDetail } from "@wakeel/contracts/browser";
+import {
+  Badge,
+  Button,
+  buttonClasses,
+  Dialog,
+  EmptyState,
+  Field,
+  Monogram,
+  Select,
+  Skeleton,
+  Textarea,
+} from "@wakeel/ui";
 import { fieldErrors } from "@wakeel/web/api";
-import { ArrowLeft, Check, Clock, StickyNote } from "lucide-react";
-import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, Check, Clock, MoreHorizontal, StickyNote } from "lucide-react";
+import { type FormEvent, Fragment, useEffect, useMemo, useRef, useState } from "react";
 import {
   useAddNote,
   useClaim,
@@ -18,7 +29,10 @@ import {
 } from "../../api/inbox";
 import { useWorkspace } from "../../api/queries";
 import { useLocale, useT } from "../../i18n";
+import { Menu, MenuItem } from "../../shell/Menu";
 import { ProblemBanner } from "../../shell/ProblemBanner";
+import { ChannelMark } from "./ChannelMark";
+import { DeliveryIcon } from "./DeliveryIcon";
 import { clientKey, DELIVERY_LABEL, Drafts, HANDLER_LABEL, KIND_LABEL, retryKind, windowRemaining } from "./model";
 
 const CATEGORIES = ["resolved", "won", "booked", "not_interested", "support", "spam", "other"] as const;
@@ -95,8 +109,6 @@ function Loaded({
   const can = (p: string) => workspace.data?.permissions.includes(p) ?? false;
   const thread = data.thread;
   const claim = useClaim(workspaceId, threadId);
-  const pending = usePending(workspaceId, threadId);
-  const resumeAi = useResumeAi(workspaceId, threadId);
   const [resolving, setResolving] = useState(false);
   const logRef = useRef<HTMLDivElement>(null);
   // Scrolls the conversation itself to the newest line, never the page around it.
@@ -111,7 +123,6 @@ function Loaded({
     const frame = requestAnimationFrame(toEnd);
     return () => cancelAnimationFrame(frame);
   }, [data.lastSeq]);
-  const owner = me.members.find((m) => m.id === thread.ownerMembershipId);
   const mine = thread.ownerMembershipId !== null && thread.ownerMembershipId === me.membershipId;
   const clock = useMemo(() => new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" }), [locale]);
   const day = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: "medium" }), [locale]);
@@ -138,68 +149,36 @@ function Loaded({
             aria-label={t("inbox.thread.back")}
             icon={<ArrowLeft className="rtl:rotate-180" />}
           />
+          <Monogram name={thread.displayName} shape="round" />
           <div className="min-w-0 flex-1">
             <h2 className="truncate text-title text-primary">
               <bdi dir="auto">{thread.displayName}</bdi>
             </h2>
-            <p className="text-small text-secondary">
-              {t(KIND_LABEL[thread.channelKind])} · <bdi dir="auto">{thread.channelName}</bdi>
+            <p className="flex items-center gap-2 text-small text-secondary">
+              <ChannelMark kind={thread.channelKind} size="sm" />
+              <span className="truncate">
+                {t(KIND_LABEL[thread.channelKind])} · <bdi dir="auto">{thread.channelName}</bdi>
+              </span>
             </p>
           </div>
           <Badge tone={thread.handler === "ai" ? "info" : thread.handler === "member" ? "success" : "warning"}>
             {t(HANDLER_LABEL[thread.handler])}
           </Badge>
+          {can("inbox.reply") && !resolved ? (
+            <>
+              {!mine ? (
+                <Button size="compact" variant="primary" disabled={claim.isPending} onClick={() => claim.mutate()}>
+                  {t("inbox.action.claim")}
+                </Button>
+              ) : null}
+              <Button size="compact" icon={<Check />} onClick={() => setResolving(true)}>
+                {t("inbox.action.resolve")}
+              </Button>
+              <MoreMenu workspaceId={workspaceId} threadId={threadId} handler={thread.handler} />
+            </>
+          ) : null}
         </div>
-        {can("inbox.reply") && !resolved ? (
-          <div className="flex flex-wrap gap-2">
-            {!mine ? (
-              <Button size="compact" variant="primary" disabled={claim.isPending} onClick={() => claim.mutate()}>
-                {t("inbox.action.claim")}
-              </Button>
-            ) : null}
-            {thread.handler !== "ai" ? (
-              <Button size="compact" disabled={resumeAi.isPending} onClick={() => resumeAi.mutate()}>
-                {t("inbox.action.resumeAi")}
-              </Button>
-            ) : null}
-            <Button size="compact" disabled={pending.isPending} onClick={() => pending.mutate()}>
-              {t("inbox.action.pending")}
-            </Button>
-            <SnoozeMenu workspaceId={workspaceId} threadId={threadId} />
-            <Button size="compact" icon={<Check />} onClick={() => setResolving(true)}>
-              {t("inbox.action.resolve")}
-            </Button>
-          </div>
-        ) : null}
         {claim.isError ? <ProblemBanner error={claim.error} /> : null}
-        {pending.isError ? <ProblemBanner error={pending.error} /> : null}
-        {resumeAi.isError ? <ProblemBanner error={resumeAi.error} /> : null}
-        <dl className="m-0 flex flex-wrap gap-x-6 gap-y-1 text-small text-secondary">
-          <div className="flex gap-1">
-            <dt>{t("inbox.context.contact")}:</dt>
-            <dd className="m-0 text-primary">
-              {data.contact ? <bdi dir="auto">{data.contact.displayName}</bdi> : t("inbox.context.noContact")}
-            </dd>
-          </div>
-          <div className="flex gap-1">
-            <dt>{t("inbox.context.owner")}:</dt>
-            <dd className="m-0 text-primary">
-              {owner ? <bdi dir="auto">{owner.name ?? owner.id}</bdi> : t("inbox.context.nobody")}
-            </dd>
-          </div>
-          <div className="flex gap-1">
-            <dt>{t("inbox.context.window")}:</dt>
-            <dd className="m-0 text-primary">
-              {thread.windowState === "none"
-                ? t("inbox.context.windowNone")
-                : thread.windowState === "open"
-                  ? t("inbox.context.windowOpen")
-                  : thread.windowState === "tag"
-                    ? t("inbox.context.windowTag")
-                    : t("inbox.context.windowClosed")}
-            </dd>
-          </div>
-        </dl>
       </header>
 
       <div
@@ -210,20 +189,31 @@ function Loaded({
         {entries.length === 0 ? (
           <EmptyState title={t("inbox.pick.title")} />
         ) : (
-          entries.map((e) =>
-            e.kind === "note" ? (
-              <Note key={e.note.id} note={e.note} time={clock.format(new Date(e.at))} />
-            ) : (
-              <Bubble
-                key={e.message.id}
-                workspaceId={workspaceId}
-                threadId={threadId}
-                message={e.message}
-                time={`${day.format(new Date(e.at))} ${clock.format(new Date(e.at))}`}
-                canRetry={can("inbox.reply")}
-              />
-            ),
-          )
+          entries.map((e, i) => {
+            const stamp = new Date(e.at);
+            const previous = entries[i - 1];
+            const newDay = !previous || new Date(previous.at).toDateString() !== stamp.toDateString();
+            return (
+              <Fragment key={e.kind === "note" ? e.note.id : e.message.id}>
+                {newDay ? (
+                  <p className="self-center rounded-full bg-muted px-3 py-1 text-micro text-secondary">
+                    {day.format(stamp)}
+                  </p>
+                ) : null}
+                {e.kind === "note" ? (
+                  <Note note={e.note} time={clock.format(stamp)} />
+                ) : (
+                  <Bubble
+                    workspaceId={workspaceId}
+                    threadId={threadId}
+                    message={e.message}
+                    time={clock.format(stamp)}
+                    canRetry={can("inbox.reply")}
+                  />
+                )}
+              </Fragment>
+            );
+          })
         )}
       </div>
 
@@ -286,11 +276,7 @@ function Bubble({
       <p className="flex flex-wrap items-center gap-2 text-micro text-tertiary">
         <span>{author}</span>
         <span>{time}</span>
-        {m.delivery ? (
-          <span className={m.delivery.state === "failed" || m.delivery.state === "unknown" ? "text-error" : ""}>
-            {t(DELIVERY_LABEL[m.delivery.state])}
-          </span>
-        ) : null}
+        {m.delivery ? <DeliveryIcon state={m.delivery.state} /> : null}
       </p>
       {m.delivery?.state === "cancelled" && m.delivery.errorCode ? (
         <p className="text-micro text-tertiary">{cancelText(t, m.delivery.errorCode)}</p>
@@ -450,36 +436,46 @@ function Composer({ workspaceId, threadId, data }: { workspaceId: string; thread
   );
 }
 
-function SnoozeMenu({ workspaceId, threadId }: { workspaceId: string; threadId: string }) {
+/** Everything that is not the main action: wait for the customer, snooze, hand back to the agent. */
+function MoreMenu({ workspaceId, threadId, handler }: { workspaceId: string; threadId: string; handler: Handler }) {
   const t = useT();
   const snooze = useSnooze(workspaceId, threadId);
-  const [value, setValue] = useState("");
-  const choose = (v: string) => {
-    setValue("");
-    const at = (ms: number) => new Date(Date.now() + ms).toISOString();
-    if (v === "reply") snooze.mutate({ untilReply: true });
-    else if (v === "1h") snooze.mutate({ until: at(3_600_000), untilReply: false });
-    else if (v === "4h") snooze.mutate({ until: at(4 * 3_600_000), untilReply: false });
-    else if (v === "tomorrow") {
-      const d = new Date();
-      d.setDate(d.getDate() + 1);
-      d.setHours(9, 0, 0, 0);
-      snooze.mutate({ until: d.toISOString(), untilReply: false });
-    }
+  const pending = usePending(workspaceId, threadId);
+  const resumeAi = useResumeAi(workspaceId, threadId);
+  const at = (hours: number) => ({ until: new Date(Date.now() + hours * 3_600_000).toISOString(), untilReply: false });
+  const tomorrow = () => {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    d.setHours(9, 0, 0, 0);
+    return { until: d.toISOString(), untilReply: false };
   };
   return (
-    <Select
-      aria-label={t("inbox.action.snooze")}
-      value={value}
-      onChange={(e) => choose(e.target.value)}
-      className="w-auto"
-    >
-      <option value="">{t("inbox.action.snooze")}</option>
-      <option value="1h">{t("inbox.snooze.oneHour")}</option>
-      <option value="4h">{t("inbox.snooze.fourHours")}</option>
-      <option value="tomorrow">{t("inbox.snooze.tomorrow")}</option>
-      <option value="reply">{t("inbox.snooze.untilReply")}</option>
-    </Select>
+    <>
+      <Menu
+        label={t("inbox.action.more")}
+        align="end"
+        triggerClassName={buttonClasses("ghost", "compact")}
+        trigger={<MoreHorizontal className="size-icon" aria-hidden="true" />}
+      >
+        {(close) => (
+          <>
+            {handler !== "ai" ? (
+              <MenuItem onSelect={() => (close(), resumeAi.mutate())}>{t("inbox.action.resumeAi")}</MenuItem>
+            ) : null}
+            <MenuItem onSelect={() => (close(), pending.mutate())}>{t("inbox.action.pending")}</MenuItem>
+            <MenuItem onSelect={() => (close(), snooze.mutate(at(1)))}>{t("inbox.snooze.oneHour")}</MenuItem>
+            <MenuItem onSelect={() => (close(), snooze.mutate(at(4)))}>{t("inbox.snooze.fourHours")}</MenuItem>
+            <MenuItem onSelect={() => (close(), snooze.mutate(tomorrow()))}>{t("inbox.snooze.tomorrow")}</MenuItem>
+            <MenuItem onSelect={() => (close(), snooze.mutate({ untilReply: true }))}>
+              {t("inbox.snooze.untilReply")}
+            </MenuItem>
+          </>
+        )}
+      </Menu>
+      {snooze.isError ? <ProblemBanner error={snooze.error} /> : null}
+      {pending.isError ? <ProblemBanner error={pending.error} /> : null}
+      {resumeAi.isError ? <ProblemBanner error={resumeAi.error} /> : null}
+    </>
   );
 }
 

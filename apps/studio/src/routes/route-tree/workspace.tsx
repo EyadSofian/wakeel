@@ -1,5 +1,6 @@
 // The workspace frame and its pages outside an agent: home, a new agent, the agency, usage and settings.
 import { createRoute, redirect, useNavigate } from "@tanstack/react-router";
+import type { ChannelKind } from "@wakeel/contracts/browser";
 import { RequireSession } from "../../shell/RequireSession";
 import { WorkspaceFrame } from "../../shell/WorkspaceFrame";
 import { rootRoute } from "./root";
@@ -180,11 +181,23 @@ export const contactsRoute = createRoute({
   },
 });
 
+/** `?connect=whatsapp&agent=bot_…` opens the connect dialog at once (a link from an agent's Integrations page). */
 export const channelsRoute = createRoute({
   getParentRoute: () => workspaceRoute,
   path: "/channels",
+  validateSearch: (search: Record<string, unknown>): { connect?: string; agent?: string } => ({
+    ...(typeof search["connect"] === "string" ? { connect: search["connect"] } : {}),
+    ...(typeof search["agent"] === "string" && /^bot_[0-9a-hjkmnp-tv-z]{26}$/.test(search["agent"])
+      ? { agent: search["agent"] }
+      : {}),
+  }),
   component: function ChannelsRoute() {
     const { workspaceId } = workspaceRoute.useParams();
-    return <RequireSession>{() => <ChannelsScreen workspaceId={workspaceId} />}</RequireSession>;
+    const { connect, agent } = channelsRoute.useSearch();
+    return (
+      <RequireSession>
+        {() => <ChannelsScreen workspaceId={workspaceId} connect={connect as ChannelKind | undefined} agent={agent} />}
+      </RequireSession>
+    );
   },
 });

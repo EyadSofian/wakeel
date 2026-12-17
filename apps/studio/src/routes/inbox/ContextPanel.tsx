@@ -1,0 +1,116 @@
+import type { ThreadDetail } from "@wakeel/contracts/browser";
+import { Badge, Monogram } from "@wakeel/ui";
+import { Mail, Phone } from "lucide-react";
+import { useMemo } from "react";
+import { useMe, useThread } from "../../api/inbox";
+import { useLocale, useT } from "../../i18n";
+import { ChannelMark } from "./ChannelMark";
+import { HANDLER_LABEL, KIND_LABEL } from "./model";
+
+/**
+ * The right-hand side of the Inbox (ADR-113 §6): who the customer is, how they reached us, who has
+ * the conversation and what happened in earlier ones. Read-only; the actions live in the thread.
+ */
+export function ContextPanel({ workspaceId, threadId }: { workspaceId: string; threadId: string }) {
+  const t = useT();
+  const detail = useThread(workspaceId, threadId);
+  if (!detail.data) return <aside className="wk-inbox__context" aria-label={t("inbox.context.title")} />;
+  return <Loaded workspaceId={workspaceId} data={detail.data} />;
+}
+
+function Loaded({ workspaceId, data }: { workspaceId: string; data: ThreadDetail }) {
+  const t = useT();
+  const { locale } = useLocale();
+  const me = useMe(workspaceId);
+  const { thread, contact } = data;
+  const owner = me.members.find((m) => m.id === thread.ownerMembershipId);
+  const when = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: "medium" }), [locale]);
+  const windowText =
+    thread.windowState === "none"
+      ? t("inbox.context.windowNone")
+      : thread.windowState === "open"
+        ? t("inbox.context.windowOpen")
+        : thread.windowState === "tag"
+          ? t("inbox.context.windowTag")
+          : t("inbox.context.windowClosed");
+  return (
+    <aside className="wk-inbox__context" aria-label={t("inbox.context.title")}>
+      <section className="flex flex-col items-center gap-2 text-center">
+        <Monogram name={thread.displayName} shape="round" />
+        <h3 className="text-title text-primary">
+          <bdi dir="auto">{contact?.displayName ?? thread.displayName}</bdi>
+        </h3>
+        {contact ? (
+          <ul className="m-0 flex list-none flex-col gap-1 p-0 text-small text-secondary">
+            {contact.phoneE164 ? (
+              <li className="flex items-center justify-center gap-2">
+                <Phone className="size-icon" aria-hidden="true" />
+                <bdi dir="ltr">{contact.phoneE164}</bdi>
+              </li>
+            ) : null}
+            {contact.email ? (
+              <li className="flex items-center justify-center gap-2">
+                <Mail className="size-icon" aria-hidden="true" />
+                <bdi dir="ltr">{contact.email}</bdi>
+              </li>
+            ) : null}
+          </ul>
+        ) : (
+          <p className="text-small text-secondary">{t("inbox.context.noContact")}</p>
+        )}
+      </section>
+
+      <dl className="m-0 flex flex-col gap-3 text-small">
+        <div className="flex flex-col gap-1">
+          <dt className="text-secondary">{t("inbox.context.channel")}</dt>
+          <dd className="m-0 flex items-center gap-2 text-primary">
+            <ChannelMark kind={thread.channelKind} size="sm" />
+            <span>
+              {t(KIND_LABEL[thread.channelKind])} · <bdi dir="auto">{thread.channelName}</bdi>
+            </span>
+          </dd>
+        </div>
+        <div className="flex flex-col gap-1">
+          <dt className="text-secondary">{t("inbox.context.owner")}</dt>
+          <dd className="m-0 text-primary">
+            <Badge tone={thread.handler === "ai" ? "info" : thread.handler === "member" ? "success" : "warning"}>
+              {t(HANDLER_LABEL[thread.handler])}
+            </Badge>
+            {owner ? (
+              <span className="ms-2">
+                <bdi dir="auto">{owner.name ?? owner.id}</bdi>
+              </span>
+            ) : null}
+          </dd>
+        </div>
+        <div className="flex flex-col gap-1">
+          <dt className="text-secondary">{t("inbox.context.window")}</dt>
+          <dd className="m-0 text-primary">{windowText}</dd>
+        </div>
+      </dl>
+
+      {data.cycles.length > 1 ? (
+        <section className="flex flex-col gap-2">
+          <h4 className="text-small text-secondary">{t("inbox.context.history")}</h4>
+          <ul className="m-0 flex list-none flex-col gap-2 p-0 text-small">
+            {data.cycles.slice(1).map((c) => (
+              <li key={c.id} className="flex flex-col rounded-md border border-hairline p-2">
+                <span className="text-primary">
+                  {c.closingCategory ? t(`inbox.category.${c.closingCategory}`) : t("inbox.status.resolved")}
+                </span>
+                <span className="text-secondary">
+                  {t("inbox.context.openedOn", { date: when.format(new Date(c.openedAt)) })}
+                </span>
+                {c.closingSummary ? (
+                  <span className="text-secondary">
+                    <bdi dir="auto">{c.closingSummary}</bdi>
+                  </span>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+    </aside>
+  );
+}
