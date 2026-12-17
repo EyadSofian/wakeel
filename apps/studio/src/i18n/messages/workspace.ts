@@ -27,6 +27,7 @@ export const workspaceEn = {
   "workspace.role.owner": "Owner",
   "workspace.role.admin": "Admin",
   "workspace.role.builder": "Builder",
+  "workspace.role.agent": "Agent",
   "workspace.role.viewer": "Viewer",
 
   // General.

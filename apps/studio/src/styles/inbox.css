@@ -1,0 +1,123 @@
+/* The Inbox (ADR-113): the list beside the open conversation; one at a time when the page is narrow. Spacing follows the dashboard system. */
+.wk-inbox-wrap {
+  container-type: inline-size;
+  min-inline-size: 0;
+}
+
+.wk-inbox {
+  display: grid;
+  grid-template-columns: minmax(18rem, 22rem) minmax(0, 1fr);
+  gap: var(--space-7);
+  block-size: calc(100dvh - 15rem);
+  min-block-size: 32rem;
+}
+.wk-inbox[data-open="true"] {
+  grid-template-columns: minmax(18rem, 22rem) minmax(0, 1fr) 18rem;
+}
+
+.wk-panel-card {
+  display: flex;
+  min-block-size: 0;
+  min-inline-size: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-xl);
+  background: var(--bg-surface);
+}
+
+.wk-inbox__filter {
+  flex: none;
+  padding: var(--space-6) var(--space-7);
+  border-block-end: var(--size-hairline) solid var(--border-hairline);
+}
+.wk-inbox__scroll {
+  min-block-size: 0;
+  flex: 1;
+  overflow-y: auto;
+}
+
+.wk-inbox__thread {
+  display: flex;
+  min-block-size: 0;
+  min-inline-size: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-xl);
+  background: var(--bg-surface);
+}
+
+.wk-inbox__context {
+  display: flex;
+  min-block-size: 0;
+  min-inline-size: 0;
+  flex-direction: column;
+  gap: var(--space-7);
+  overflow-y: auto;
+  padding: var(--space-7);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-xl);
+  background: var(--bg-surface);
+}
+
+.wk-thread-row {
+  display: flex;
+  inline-size: 100%;
+  gap: var(--space-5);
+  padding: var(--space-6) var(--space-7);
+  border-block-start: var(--size-hairline) solid var(--border-hairline);
+  text-align: start;
+  background: transparent;
+}
+li:first-child > .wk-thread-row {
+  border-block-start: 0;
+}
+.wk-thread-row:hover {
+  background: var(--bg-subtle);
+}
+.wk-thread-row[data-active="true"] {
+  background: var(--accent-subtle);
+}
+.wk-thread-row__avatar {
+  position: relative;
+  flex: none;
+}
+.wk-thread-row__channel {
+  position: absolute;
+  inset-block-end: calc(var(--space-1) * -1);
+  inset-inline-end: calc(var(--space-1) * -1);
+  display: inline-flex;
+  border: var(--size-hairline) solid var(--bg-surface);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+}
+
+.wk-inbox__back {
+  display: none;
+}
+
+/* The context column gives way first, then the list and the thread take turns. */
+@container (max-width: 1100px) {
+  .wk-inbox,
+  .wk-inbox[data-open="true"] {
+    grid-template-columns: minmax(18rem, 22rem) minmax(0, 1fr);
+  }
+  .wk-inbox__context {
+    display: none;
+  }
+}
+
+@container (max-width: 760px) {
+  .wk-inbox,
+  .wk-inbox[data-open="true"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wk-inbox[data-open="true"] .wk-inbox__list,
+  .wk-inbox[data-open="false"] .wk-inbox__thread {
+    display: none;
+  }
+  .wk-inbox__back {
+    display: inline-flex;
+  }
+}

@@ -15,6 +15,7 @@ import { PartsList } from "./build/PartsList";
 import { ToolStrip } from "./build/ToolStrip";
 import { MIN_FIT_ZOOM, useAgentFit } from "./build/use-agent-fit";
 import { cardsPerRow } from "./build-model";
+import { CardLibrary } from "./cards/CardLibrary";
 import { AgentSettingsForm, Inspector } from "./Inspector";
 import { removeSelection, type Selection } from "./model";
 import { useAgent } from "./store";
@@ -58,6 +59,7 @@ function Build({ workspaceId, botId }: { workspaceId: string; botId: string }) {
     typeof window !== "undefined" && window.innerWidth < 1440 ? null : "components",
   );
   const [addTab, setAddTab] = useState<AddTab>("all");
+  const [library, setLibrary] = useState(false);
   const [tab, setTab] = useState<CanvasTab>("builder");
   const [pan, setPan] = useState(true);
   const [fullscreen, setFullscreen] = useState(false);
@@ -194,7 +196,13 @@ function Build({ workspaceId, botId }: { workspaceId: string; botId: string }) {
           </button>
         </header>
         {panel === "components" ? (
-          <ComponentsList choices={choices} tab={addTab} onTab={setAddTab} onSelect={select} />
+          <ComponentsList
+            choices={choices}
+            tab={addTab}
+            onTab={setAddTab}
+            onSelect={select}
+            onBrowse={() => setLibrary(true)}
+          />
         ) : (
           <ArchitectPanel workspaceId={workspaceId} botId={botId} onApplied={() => setBuild((n) => n + 1)} />
         )}
@@ -284,6 +292,7 @@ function Build({ workspaceId, botId }: { workspaceId: string; botId: string }) {
           {fullscreen ? null : <Inspector workspaceId={workspaceId} botId={botId} onAddTool={() => openAdd("tools")} />}
         </div>
       </div>
+      {library ? <CardLibrary workspaceId={workspaceId} spec={spec} onClose={() => setLibrary(false)} /> : null}
     </AppShell>
   );
 }

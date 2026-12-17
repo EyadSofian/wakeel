@@ -10,7 +10,7 @@ import { en } from "./en";
 describe("the Studio's catalogues", () => {
   test("Arabic translates every English key, keeps its placeholders, adds nothing, and nothing shouts", () => {
     // The brand lockup is the one deliberate bilingual exception (ADR-066); the capitals are names
-    // of protocols and file formats, not shouted labels. The HTTP header placeholders are example
+    // of protocols, file formats and kinds of business system, not shouted labels. The HTTP header placeholders are example
     // values a builder types as they are, in any language (ADR-107 §2).
     expect(
       catalogueIssues(en, ar, {
@@ -20,7 +20,7 @@ describe("the Studio's catalogues", () => {
           "inspector.http.prefixPlaceholder",
           "inspector.http.secretPlaceholder",
         ],
-        capitals: ["API", "HTTP", "MCP", "URL", "CSV", "JSON", "OCR", "PDF", "HTML"],
+        capitals: ["API", "HTTP", "MCP", "URL", "CSV", "JSON", "OCR", "PDF", "HTML", "CRM", "ERP"],
       }),
     ).toEqual([]);
   });

@@ -94,3 +94,13 @@ Merge contacts (and its re-linking of threads, deals and tasks), imports with re
 - `AgentSpec` gains the `crm` tool kind: a contract change with fixtures and an OpenAPI agreement test.
 - Pure rule modules `packages/crm` (deal and pipeline rules) and the tasks rules are table-tested at ≥ 90% coverage; API routes get integration tests and two-tenant tests on every table.
 - Reports (won value by source, conversion by stage, lost reasons) come in Phase 42 on the same tables; history rows already carry what they need.
+
+## Amendment: the agent's CRM tool (built)
+
+This replaces the tool list in §5 with what was built: six actions instead of `find_contact`, `upsert_contact`, `task_complete`, and `approval` defaulting to `never`, not `ask`. A `crm` tool kind in the agent spec expands to up to six tools (`<name>_find_deals`, `_create_deal`, `_move_stage`, `_set_next_step`, `_add_note`, `_create_task`), chosen per agent. What was decided while building it:
+
+- **Bound to the conversation's contact.** The worker resolves the contact from the inbox thread the conversation answers; no tool takes a contact id, and a deal that is not that contact's is `not_found`. A conversation outside the inbox, or a customer not saved as a contact, gets a clear refusal and nothing is written.
+- **No win, no lose, no override, no reassignment.** Those stay with people. A stage's requirements apply to the agent in full; the refusal tells the model what is missing.
+- **Repeat-safe.** Creating a deal or task that already exists (same title, same contact, still open) returns the existing one.
+- **Attributed.** Stage history records `agent`; audit entries use the `system` actor with `meta.source = "agent"`; a note by the agent has no author member (`deal_notes.author_member_id` is nullable in 0043, which is unreleased).
+- **Approval** follows the tool's own `approval` setting, default `never` like every tool, because a pause for a person's approval inside a live customer conversation would stall it. A builder who wants a person to approve each change sets it to `always`.

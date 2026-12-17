@@ -4,8 +4,14 @@
  */
 export const connectionsEn = {
   // List.
+  "connections.channels.title": "Answer on a channel",
+  "connections.channels.subtitle":
+    "Connect this agent to where your customers write. Every conversation lands in your inbox.",
+  "connections.developers.title": "Developer connections",
+  "connections.developers.subtitle":
+    "Systems that send messages to this agent and receive its replies by webhook, through the Bridge API.",
   "connections.title": "Integrations",
-  "connections.description": "Each bridge that sends messages to this bot and receives its replies by webhook.",
+  "connections.description": "Where this agent answers customers, and the systems connected to it.",
   "connections.new": "New connection",
   "connections.empty.title": "No connections yet",
   "connections.empty.detail":

@@ -53,6 +53,9 @@ export function toProblem(error: AppError, requestId: string): Problem {
     requestId,
   };
   if (error.detail !== undefined) problem.detail = error.detail;
+  if (error.code !== "internal_error" && Object.keys(error.params).length > 0) {
+    problem.params = Object.fromEntries(Object.entries(error.params).map(([k, v]) => [k, String(v)]));
+  }
   if (error.errors !== undefined) problem.errors = error.errors;
   if (error.current !== undefined) problem.current = error.current;
   return problem;

@@ -28,6 +28,12 @@ export const ConnectionsScreen = lazyRouteComponent(
   () => import("../connections/ConnectionsScreen"),
   "ConnectionsScreen",
 );
+export const InboxScreen = lazyRouteComponent(() => import("../inbox/InboxScreen"), "InboxScreen");
+export const ContactsScreen = lazyRouteComponent(() => import("../inbox/ContactsScreen"), "ContactsScreen");
+export const DealsScreen = lazyRouteComponent(() => import("../crm/DealsScreen"), "DealsScreen");
+export const TasksScreen = lazyRouteComponent(() => import("../crm/TasksScreen"), "TasksScreen");
+export const PipelinesScreen = lazyRouteComponent(() => import("../crm/PipelinesScreen"), "PipelinesScreen");
+export const ChannelsScreen = lazyRouteComponent(() => import("../inbox/ChannelsScreen"), "ChannelsScreen");
 export const AgencyScreen = lazyRouteComponent(() => import("../agency/AgencyScreen"), "AgencyScreen");
 export const KnowledgeScreen = lazyRouteComponent(() => import("../knowledge/KnowledgeScreen"), "KnowledgeScreen");
 export const ModelsSettings = lazyRouteComponent(() => import("../settings/models/ModelsSettings"), "ModelsSettings");
@@ -47,6 +53,9 @@ export const SecurityScreen = lazyRouteComponent(() => import("../account/Securi
  */
 export function preloadScreens(): void {
   for (const screen of [
+    InboxScreen,
+    ContactsScreen,
+    ChannelsScreen,
     AgentLayout,
     AgentsHome,
     BuildScreen,

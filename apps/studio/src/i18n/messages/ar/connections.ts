@@ -3,8 +3,13 @@ import type { connectionsEn } from "../connections";
 /** Arabic for `connectionsEn` (Modern Standard Arabic). Loaded only when the Studio is in Arabic. */
 export const connectionsAr: Record<keyof typeof connectionsEn, string> = {
   // List.
+  "connections.channels.title": "الإجابة على قناة",
+  "connections.channels.subtitle":
+    "اربط هذا الوكيل بالأماكن التي يكتب لك فيها عملاؤك. تصل كل المحادثات إلى صندوق الوارد.",
+  "connections.developers.title": "اتصالات المطورين",
+  "connections.developers.subtitle": "أنظمة ترسل الرسائل إلى هذا الوكيل وتستقبل ردوده عبر webhook، من خلال Bridge API.",
   "connections.title": "التكاملات",
-  "connections.description": "كل جسر يرسل الرسائل إلى هذا الوكيل ويتلقى ردوده عبر Webhook.",
+  "connections.description": "الأماكن التي يجيب فيها هذا الوكيل عملاءك، والأنظمة المتصلة به.",
   "connections.new": "اتصال جديد",
   "connections.empty.title": "لا توجد اتصالات بعد",
   "connections.empty.detail": "أنشئ اتصالًا لكل جسر، مثل محوّل Chatwoot، لتمنحه مفتاحًا وWebhook.",

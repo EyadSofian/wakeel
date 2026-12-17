@@ -263,12 +263,43 @@ export const HandoffToolSpec = z.object({
   kind: z.literal("handoff"),
 });
 
+/** What an agent may do to the CRM, one tool each (ADR-115 §5). The agent never wins or loses a deal and never overrides a stage's requirements. */
+export const CRM_TOOL_ACTIONS = [
+  "find_deals",
+  "create_deal",
+  "move_stage",
+  "set_next_step",
+  "add_note",
+  "create_task",
+] as const;
+export const CrmToolAction = z.enum(CRM_TOOL_ACTIONS);
+export type CrmToolAction = z.infer<typeof CrmToolAction>;
+
+/**
+ * Lets the agent work the CRM for the customer it is talking to. It expands to one tool per action,
+ * named `<name>_<action>`. Every action is bound to this conversation's contact: the model cannot
+ * name another contact, and a deal that is not theirs is not found.
+ */
+export const CrmToolSpec = z.object({
+  ...toolBase,
+  kind: z.literal("crm"),
+  actions: z
+    .array(CrmToolAction)
+    .min(1)
+    .max(CRM_TOOL_ACTIONS.length)
+    .default([...CRM_TOOL_ACTIONS]),
+});
+
+/** The name a CRM action's tool has, such as `crm_create_deal`. */
+export const crmToolName = (declared: string, action: CrmToolAction): string => `${declared}_${action}`.slice(0, 64);
+
 export const ToolSpec = z.discriminatedUnion("kind", [
   TableToolSpec,
   HttpToolSpec,
   McpToolSpec,
   CodeToolSpec,
   HandoffToolSpec,
+  CrmToolSpec,
 ]);
 export type ToolSpec = z.infer<typeof ToolSpec>;
 export type ToolKind = ToolSpec["kind"];
@@ -416,6 +447,8 @@ export const AgentSpec = z
       // The model calls a server's tools by their expanded names (ADR-109 §1), so those are claimed too.
       if (t.kind === "mcp")
         for (const s of t.allow) claim(mcpToolName(t.name, s), `tool "${t.name}"`, ["tools", i, "name"]);
+      if (t.kind === "crm")
+        for (const a of t.actions) claim(crmToolName(t.name, a), `tool "${t.name}"`, ["tools", i, "name"]);
     }
     for (const [i, s] of spec.subagents.entries()) claim(s.name, `sub-agent "${s.name}"`, ["subagents", i, "name"]);
 

@@ -42,6 +42,8 @@ export interface Stack {
   autoWork: { on: boolean };
   /** With `bridge: true`: what the webhook sender was asked to send, and what it answers. */
   webhook: { sent: WebhookRequest[]; answer: SendResult; jobs: string[] };
+  /** With `inbox: true`: what the inbox routes enqueued or published, in order. */
+  inbox: { outbound: string[]; turns: string[]; events: unknown[] };
   /** With `bridge: true`: Redis PUBLISH, as the worker does. */
   publish(channel: string, message: string): Promise<void>;
   /** The keyring the API seals signing secrets with. */
@@ -92,6 +94,8 @@ export async function startStack(
     platformProviders?: ModelProvider[];
     /** Payments through a fake Polar (ADR-106). Off by default, as in a deployment without the secrets. */
     billing?: BillingDeps;
+    /** Mounts the native inbox routes (ADR-114) with recording stand-ins for the queue and realtime. */
+    inbox?: boolean;
   } = {},
 ): Promise<Stack> {
   const [pg, redisContainer]: [StartedTestDatabase, StartedRedisContainer] = await Promise.all([
@@ -169,8 +173,24 @@ export async function startStack(
   const publisher = options.bridge ? new Redis(redisContainer.getConnectionUrl()) : undefined;
   const subscriber = options.bridge ? new Redis(redisContainer.getConnectionUrl()) : undefined;
   const work = publisher ? standInWorker(db, publisher) : undefined;
+  const inbox: Stack["inbox"] = { outbound: [], turns: [], events: [] };
   const app = buildApp({
     role: "all",
+    ...(options.inbox
+      ? {
+          inbox: {
+            db,
+            keyring,
+            objectStore,
+            publicBase: "https://api.wakeel.test",
+            enqueueOutbound: async (_workspaceId: string, outboundId: string) => void inbox.outbound.push(outboundId),
+            enqueueTurn: async (conversationId: string) => void inbox.turns.push(conversationId),
+            publish: async (_workspaceId: string, event: unknown) => void inbox.events.push(event),
+            subscribe: async () => async () => undefined,
+            http: () => async () => ({ status: 200, headers: {}, text: JSON.stringify({ name: "Page" }) }),
+          },
+        }
+      : {}),
     logger: createLogger({ service: "api", level: (process.env["TEST_LOG"] as "error" | undefined) ?? "silent" }),
     studio: deps,
     ...(options.knowledge ? { knowledge: options.knowledge } : {}),
@@ -211,6 +231,7 @@ export async function startStack(
     jobs,
     autoWork,
     webhook,
+    inbox,
     keyring,
     objectStore,
     auditIpKey,
@@ -246,7 +267,12 @@ export interface Browser {
   cookie: string;
   csrf: string;
   get(url: string): Promise<InjectResponse>;
-  send(method: "POST" | "PATCH" | "PUT" | "DELETE", url: string, body?: unknown): Promise<InjectResponse>;
+  send(
+    method: "POST" | "PATCH" | "PUT" | "DELETE",
+    url: string,
+    body?: unknown,
+    headers?: Record<string, string>,
+  ): Promise<InjectResponse>;
 }
 
 export const cookieHeader = (raw: unknown) =>
@@ -274,11 +300,11 @@ export function asBrowser(app: App, who: Pick<Browser, "userId" | "email" | "coo
   return {
     ...who,
     get: (url) => app.inject({ method: "GET", url, headers: { cookie } }),
-    send: (method, url, body) =>
+    send: (method, url, body, headers = {}) =>
       app.inject({
         method,
         url,
-        headers: { cookie, origin: STUDIO, "x-csrf-token": csrf },
+        headers: { cookie, origin: STUDIO, "x-csrf-token": csrf, ...headers },
         ...(body === undefined ? {} : { payload: body as object }),
       }),
   };

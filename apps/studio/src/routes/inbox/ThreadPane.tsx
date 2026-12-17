@@ -1,0 +1,576 @@
+import type { Handler, InboxMessage, InternalNote, ThreadDetail } from "@wakeel/contracts/browser";
+import {
+  Badge,
+  Button,
+  buttonClasses,
+  Dialog,
+  EmptyState,
+  Field,
+  Monogram,
+  Select,
+  Skeleton,
+  Textarea,
+} from "@wakeel/ui";
+import { fieldErrors } from "@wakeel/web/api";
+import { ArrowLeft, Check, Clock, MoreHorizontal, StickyNote } from "lucide-react";
+import { type FormEvent, Fragment, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useAddNote,
+  useClaim,
+  useMarkRead,
+  useMe,
+  usePending,
+  useResolve,
+  useResumeAi,
+  useRetrySend,
+  useSendReply,
+  useSnooze,
+  useThread,
+} from "../../api/inbox";
+import { useWorkspace } from "../../api/queries";
+import { useLocale, useT } from "../../i18n";
+import { Menu, MenuItem } from "../../shell/Menu";
+import { ProblemBanner } from "../../shell/ProblemBanner";
+import { ChannelMark } from "./ChannelMark";
+import { DeliveryIcon } from "./DeliveryIcon";
+import { clientKey, Drafts, HANDLER_LABEL, KIND_LABEL, retryKind, windowRemaining } from "./model";
+
+const CATEGORIES = ["resolved", "won", "booked", "not_interested", "support", "spam", "other"] as const;
+const SYSTEM_TEXT: Record<string, Parameters<ReturnType<typeof useT>>[0]> = {
+  claimed: "inbox.system.claim",
+  assigned: "inbox.system.assigned",
+  released: "inbox.system.released",
+  resolved: "inbox.system.resolved",
+  ai_resumed: "inbox.system.aiResumed",
+  agent_not_published: "inbox.system.agentNotPublished",
+  workspace_blocked: "inbox.system.workspaceBlocked",
+};
+
+type Entry = { at: string; kind: "message"; message: InboxMessage } | { at: string; kind: "note"; note: InternalNote };
+
+/** One open conversation: its timeline, the actions a person may take, and the composer. */
+export function ThreadPane({
+  workspaceId,
+  threadId,
+  onBack,
+}: {
+  workspaceId: string;
+  threadId: string;
+  onBack: () => void;
+}) {
+  const t = useT();
+  const detail = useThread(workspaceId, threadId);
+  const markRead = useMarkRead(workspaceId, threadId);
+  const readSeq = useRef(0);
+
+  // Opening a conversation, and every message that arrives while it is open, marks it read.
+  useEffect(() => {
+    const seq = detail.data?.lastSeq ?? 0;
+    if (seq > readSeq.current) {
+      readSeq.current = seq;
+      markRead.mutate({ seq });
+    }
+  }, [detail.data?.lastSeq, markRead.mutate]);
+
+  if (detail.isPending) {
+    return (
+      <div className="flex flex-col gap-5 p-7" role="status" aria-label={t("inbox.thread.loading")}>
+        <Skeleton className="h-4 w-1/3" />
+        <Skeleton className="h-10 w-2/3" />
+        <Skeleton className="h-10 w-1/2" />
+      </div>
+    );
+  }
+  if (detail.isError) {
+    return (
+      <div className="p-7">
+        <ProblemBanner error={detail.error} />
+      </div>
+    );
+  }
+  return <Loaded workspaceId={workspaceId} threadId={threadId} data={detail.data} onBack={onBack} />;
+}
+
+function Loaded({
+  workspaceId,
+  threadId,
+  data,
+  onBack,
+}: {
+  workspaceId: string;
+  threadId: string;
+  data: ThreadDetail;
+  onBack: () => void;
+}) {
+  const t = useT();
+  const { locale } = useLocale();
+  const workspace = useWorkspace(workspaceId);
+  const me = useMe(workspaceId);
+  const can = (p: string) => workspace.data?.permissions.includes(p) ?? false;
+  const thread = data.thread;
+  const claim = useClaim(workspaceId, threadId);
+  const [resolving, setResolving] = useState(false);
+  const logRef = useRef<HTMLDivElement>(null);
+  // Scrolls the conversation itself to the newest line, never the page around it.
+  useEffect(() => {
+    const log = logRef.current;
+    if (!log || data.lastSeq < 0) return;
+    const toEnd = () => {
+      log.scrollTop = log.scrollHeight;
+    };
+    toEnd();
+    // Fonts and long lines settle a frame later; follow them to the end.
+    const frame = requestAnimationFrame(toEnd);
+    return () => cancelAnimationFrame(frame);
+  }, [data.lastSeq]);
+  const mine = thread.ownerMembershipId !== null && thread.ownerMembershipId === me.membershipId;
+  const clock = useMemo(() => new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" }), [locale]);
+  const day = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: "medium" }), [locale]);
+
+  const entries = useMemo<Entry[]>(
+    () =>
+      [
+        ...data.messages.map((m): Entry => ({ at: m.createdAt, kind: "message", message: m })),
+        ...data.notes.map((n): Entry => ({ at: n.createdAt, kind: "note", note: n })),
+      ].sort((a, b) => a.at.localeCompare(b.at)),
+    [data.messages, data.notes],
+  );
+  const resolved = thread.status === "resolved";
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <header className="flex flex-col gap-5 border-b border-hairline p-6">
+        <div className="flex items-center gap-5">
+          <Button
+            variant="ghost"
+            size="compact"
+            className="wk-inbox__back"
+            onClick={onBack}
+            aria-label={t("inbox.thread.back")}
+            icon={<ArrowLeft className="rtl:rotate-180" />}
+          />
+          <Monogram name={thread.displayName} shape="round" />
+          <div className="min-w-0 flex-1">
+            <h2 className="truncate text-title text-primary">
+              <bdi dir="auto">{thread.displayName}</bdi>
+            </h2>
+            <p className="flex items-center gap-4 text-small text-secondary">
+              <ChannelMark kind={thread.channelKind} size="sm" />
+              <span className="truncate">
+                {t(KIND_LABEL[thread.channelKind])} · <bdi dir="auto">{thread.channelName}</bdi>
+              </span>
+            </p>
+          </div>
+          <Badge tone={thread.handler === "ai" ? "info" : thread.handler === "member" ? "success" : "warning"}>
+            {t(HANDLER_LABEL[thread.handler])}
+          </Badge>
+          {can("inbox.reply") && !resolved ? (
+            <>
+              {!mine ? (
+                <Button size="compact" variant="primary" disabled={claim.isPending} onClick={() => claim.mutate()}>
+                  {t("inbox.action.claim")}
+                </Button>
+              ) : null}
+              <Button size="compact" icon={<Check />} onClick={() => setResolving(true)}>
+                {t("inbox.action.resolve")}
+              </Button>
+              <MoreMenu workspaceId={workspaceId} threadId={threadId} handler={thread.handler} />
+            </>
+          ) : null}
+        </div>
+        {claim.isError ? <ProblemBanner error={claim.error} /> : null}
+      </header>
+
+      <div
+        className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto bg-subtle p-6"
+        role="log"
+        aria-label={t("inbox.thread.messages")}
+      >
+        {entries.length === 0 ? (
+          <EmptyState title={t("inbox.pick.title")} />
+        ) : (
+          entries.map((e, i) => {
+            const stamp = new Date(e.at);
+            const previous = entries[i - 1];
+            const newDay = !previous || new Date(previous.at).toDateString() !== stamp.toDateString();
+            return (
+              <Fragment key={e.kind === "note" ? e.note.id : e.message.id}>
+                {newDay ? (
+                  <p className="self-center rounded-full bg-muted px-5 py-2 text-micro text-secondary">
+                    {day.format(stamp)}
+                  </p>
+                ) : null}
+                {e.kind === "note" ? (
+                  <Note note={e.note} time={clock.format(stamp)} />
+                ) : (
+                  <Bubble
+                    workspaceId={workspaceId}
+                    threadId={threadId}
+                    message={e.message}
+                    time={clock.format(stamp)}
+                    canRetry={can("inbox.reply")}
+                  />
+                )}
+              </Fragment>
+            );
+          })
+        )}
+      </div>
+
+      {can("inbox.reply") && !resolved ? <Composer workspaceId={workspaceId} threadId={threadId} data={data} /> : null}
+      <ResolveDialog
+        workspaceId={workspaceId}
+        threadId={threadId}
+        open={resolving}
+        onClose={() => setResolving(false)}
+      />
+    </div>
+  );
+}
+
+function Bubble({
+  workspaceId,
+  threadId,
+  message: m,
+  time,
+  canRetry,
+}: {
+  workspaceId: string;
+  threadId: string;
+  message: InboxMessage;
+  time: string;
+  canRetry: boolean;
+}) {
+  const t = useT();
+  const retry = useRetrySend(workspaceId, threadId);
+  if (m.authorType === "system") {
+    const key = m.body ? SYSTEM_TEXT[m.body] : undefined;
+    return (
+      <p className="self-center text-small text-tertiary">
+        <bdi dir="auto">{key ? t(key) : (m.body ?? "")}</bdi> · {time}
+      </p>
+    );
+  }
+  const mine = m.direction === "outbound";
+  const kind = retryKind(m.delivery?.state);
+  const author =
+    m.authorType === "agent"
+      ? t("inbox.author.agent")
+      : m.authorType === "member"
+        ? t("inbox.author.member")
+        : m.authorType === "business_app"
+          ? t("inbox.author.businessApp")
+          : t("inbox.author.customer");
+  return (
+    <div className={`flex max-w-xl flex-col gap-2 ${mine ? "self-end" : "self-start"}`}>
+      <div className={`rounded-lg border border-hairline p-5 text-body ${mine ? "bg-accent-subtle" : "bg-surface"}`}>
+        <p className="whitespace-pre-wrap break-words" dir="auto">
+          {m.body ?? `[${m.kind}]`}
+        </p>
+        {m.attachments.map((a) => (
+          <p key={a.id} className="text-small text-secondary">
+            <bdi dir="auto">{a.fileName ?? a.mimeType}</bdi>
+          </p>
+        ))}
+      </div>
+      <p className="flex flex-wrap items-center gap-4 text-micro text-tertiary">
+        <span>{author}</span>
+        <span>{time}</span>
+        {m.delivery ? <DeliveryIcon state={m.delivery.state} /> : null}
+      </p>
+      {m.delivery?.state === "cancelled" && m.delivery.errorCode ? (
+        <p className="text-micro text-tertiary">{cancelText(t, m.delivery.errorCode)}</p>
+      ) : null}
+      {m.delivery?.errorDetail && kind ? (
+        <p className="text-micro text-error">
+          <bdi dir="auto">{m.delivery.errorDetail}</bdi>
+        </p>
+      ) : null}
+      {kind && canRetry && m.delivery ? (
+        <div className="flex flex-col gap-2">
+          {kind === "confirm" ? <p className="text-micro text-secondary">{t("inbox.retry.unknownHelp")}</p> : null}
+          <div>
+            <Button
+              size="compact"
+              disabled={retry.isPending}
+              onClick={() => retry.mutate({ outboundId: m.delivery?.id ?? "", confirmUnknown: kind === "confirm" })}
+            >
+              {kind === "confirm" ? t("inbox.retry.confirm") : t("inbox.retry")}
+            </Button>
+          </div>
+          {retry.isError ? <ProblemBanner error={retry.error} /> : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function cancelText(t: ReturnType<typeof useT>, code: string): string {
+  const key = `inbox.cancel.${code}` as const;
+  const known = ["taken_over", "stale_reply", "opted_out", "window_closed", "channel_not_active", "handler_changed"];
+  return known.includes(code) ? t(key as Parameters<typeof t>[0]) : t("inbox.delivery.cancelled");
+}
+
+function Note({ note, time }: { note: InternalNote; time: string }) {
+  const t = useT();
+  return (
+    <div className="flex max-w-xl flex-col gap-2 self-center rounded-lg border border-hairline bg-muted p-5">
+      <p className="flex items-center gap-4 text-micro text-secondary">
+        <StickyNote className="size-icon" aria-hidden="true" />
+        {t("inbox.note.label")} · {time}
+      </p>
+      <p className="whitespace-pre-wrap break-words text-body text-primary" dir="auto">
+        {note.body}
+      </p>
+    </div>
+  );
+}
+
+function Composer({ workspaceId, threadId, data }: { workspaceId: string; threadId: string; data: ThreadDetail }) {
+  const t = useT();
+  const send = useSendReply(workspaceId, threadId);
+  const addNote = useAddNote(workspaceId, threadId);
+  const drafts = useRef(new Drafts());
+  const [tab, setTab] = useState<"reply" | "note">("reply");
+  const [text, setText] = useState(() => drafts.current.get(threadId));
+  const key = useRef<{ text: string; value: string } | null>(null);
+  const window = data.thread.windowState;
+  const left = windowRemaining(data.thread.windowClosesAt, new Date());
+  const blocked = tab === "reply" && window === "closed";
+  const newActivity = send.isError && (send.error as { code?: string }).code === "new_activity_since_open";
+  const errors = fieldErrors(send.error);
+
+  // Each conversation keeps its own draft; this component is keyed by thread, so a switch remounts it.
+  useEffect(() => {
+    drafts.current.set(threadId, text);
+  }, [text, threadId]);
+
+  const submit = (e: FormEvent, confirmed = false) => {
+    e.preventDefault();
+    const body = text.trim();
+    if (!body || blocked) return;
+    if (tab === "note") {
+      addNote.mutate({ body, mentions: [] }, { onSuccess: () => setText("") });
+      return;
+    }
+    // The same text keeps its key, so a retry after a dropped connection is not a second message.
+    if (key.current?.text !== body) key.current = { text: body, value: clientKey() };
+    send.mutate(
+      { clientKey: key.current.value, body, attachmentIds: [], seenSeq: data.lastSeq, confirmedNewActivity: confirmed },
+      {
+        onSuccess: () => {
+          setText("");
+          key.current = null;
+        },
+      },
+    );
+  };
+
+  return (
+    <form className="flex flex-col gap-4 border-t border-hairline bg-surface p-5" onSubmit={submit}>
+      <div className="flex gap-4" role="tablist">
+        {(["reply", "note"] as const).map((id) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            className={`rounded-md px-5 py-2 text-small ${tab === id ? "bg-accent-subtle text-accent-text" : "text-secondary"}`}
+            onClick={() => setTab(id)}
+          >
+            {t(id === "reply" ? "inbox.composer.reply" : "inbox.composer.note")}
+          </button>
+        ))}
+      </div>
+      {tab === "reply" && data.thread.handler === "ai" && !data.thread.aiPaused ? (
+        <p className="text-small text-secondary">{t("inbox.composer.agentActive")}</p>
+      ) : null}
+      {tab === "reply" && window === "closed" ? (
+        <p className="text-small text-warning">{t("inbox.composer.templateOnly")}</p>
+      ) : null}
+      {tab === "reply" && window === "tag" ? (
+        <p className="text-small text-secondary">{t("inbox.composer.tag")}</p>
+      ) : null}
+      {tab === "reply" && window === "open" && left && left.hours < 3 ? (
+        <p className="flex items-center gap-2 text-small text-secondary">
+          <Clock className="size-icon" aria-hidden="true" />
+          {t("inbox.composer.windowLeft", { hours: left.hours, minutes: left.minutes })}
+        </p>
+      ) : null}
+      {newActivity ? (
+        <div className="flex flex-col gap-4 rounded-md border border-hairline bg-subtle p-4">
+          <p className="text-small text-primary">{t("inbox.newActivity")}</p>
+          <div>
+            <Button size="compact" onClick={(e) => submit(e as unknown as FormEvent, true)}>
+              {t("inbox.composer.sendAnyway")}
+            </Button>
+          </div>
+        </div>
+      ) : send.isError && Object.keys(errors).length === 0 ? (
+        <ProblemBanner error={send.error} />
+      ) : null}
+      {addNote.isError ? <ProblemBanner error={addNote.error} /> : null}
+      <div className="flex items-end gap-4">
+        <Textarea
+          aria-label={t(tab === "reply" ? "inbox.composer.reply" : "inbox.composer.note")}
+          dir="auto"
+          rows={2}
+          className="flex-1"
+          placeholder={t(tab === "reply" ? "inbox.composer.replyPlaceholder" : "inbox.composer.notePlaceholder")}
+          value={text}
+          disabled={blocked}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit(e as unknown as FormEvent);
+          }}
+        />
+        <Button
+          type="submit"
+          variant="primary"
+          disabled={blocked || text.trim() === "" || send.isPending || addNote.isPending}
+        >
+          {t(tab === "reply" ? "inbox.composer.send" : "inbox.composer.addNote")}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** Everything that is not the main action: wait for the customer, snooze, hand back to the agent. */
+function MoreMenu({ workspaceId, threadId, handler }: { workspaceId: string; threadId: string; handler: Handler }) {
+  const t = useT();
+  const snooze = useSnooze(workspaceId, threadId);
+  const pending = usePending(workspaceId, threadId);
+  const resumeAi = useResumeAi(workspaceId, threadId);
+  const at = (hours: number) => ({ until: new Date(Date.now() + hours * 3_600_000).toISOString(), untilReply: false });
+  const tomorrow = () => {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    d.setHours(9, 0, 0, 0);
+    return { until: d.toISOString(), untilReply: false };
+  };
+  return (
+    <>
+      <Menu
+        label={t("inbox.action.more")}
+        align="end"
+        triggerClassName={buttonClasses("ghost", "compact")}
+        trigger={<MoreHorizontal className="size-icon" aria-hidden="true" />}
+      >
+        {(close) => (
+          <>
+            {handler !== "ai" ? (
+              <MenuItem
+                onSelect={() => {
+                  close();
+                  resumeAi.mutate();
+                }}
+              >
+                {t("inbox.action.resumeAi")}
+              </MenuItem>
+            ) : null}
+            <MenuItem
+              onSelect={() => {
+                close();
+                pending.mutate();
+              }}
+            >
+              {t("inbox.action.pending")}
+            </MenuItem>
+            <MenuItem
+              onSelect={() => {
+                close();
+                snooze.mutate(at(1));
+              }}
+            >
+              {t("inbox.snooze.oneHour")}
+            </MenuItem>
+            <MenuItem
+              onSelect={() => {
+                close();
+                snooze.mutate(at(4));
+              }}
+            >
+              {t("inbox.snooze.fourHours")}
+            </MenuItem>
+            <MenuItem
+              onSelect={() => {
+                close();
+                snooze.mutate(tomorrow());
+              }}
+            >
+              {t("inbox.snooze.tomorrow")}
+            </MenuItem>
+            <MenuItem
+              onSelect={() => {
+                close();
+                snooze.mutate({ untilReply: true });
+              }}
+            >
+              {t("inbox.snooze.untilReply")}
+            </MenuItem>
+          </>
+        )}
+      </Menu>
+      {snooze.isError ? <ProblemBanner error={snooze.error} /> : null}
+      {pending.isError ? <ProblemBanner error={pending.error} /> : null}
+      {resumeAi.isError ? <ProblemBanner error={resumeAi.error} /> : null}
+    </>
+  );
+}
+
+function ResolveDialog({
+  workspaceId,
+  threadId,
+  open,
+  onClose,
+}: {
+  workspaceId: string;
+  threadId: string;
+  open: boolean;
+  onClose: () => void;
+}) {
+  const t = useT();
+  const resolve = useResolve(workspaceId, threadId);
+  const [category, setCategory] = useState<(typeof CATEGORIES)[number]>("resolved");
+  const [summary, setSummary] = useState("");
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    resolve.mutate({ category, ...(summary.trim() ? { summary: summary.trim() } : {}) }, { onSuccess: onClose });
+  };
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(o) => !o && onClose()}
+      title={t("inbox.resolve.title")}
+      footer={
+        <>
+          <Button size="large" onClick={onClose}>
+            {t("inbox.resolve.cancel")}
+          </Button>
+          <Button type="submit" form="resolve-form" variant="primary" size="large" disabled={resolve.isPending}>
+            {t("inbox.resolve.confirm")}
+          </Button>
+        </>
+      }
+    >
+      <form id="resolve-form" className="flex flex-col gap-7" onSubmit={submit} noValidate>
+        {resolve.isError ? <ProblemBanner error={resolve.error} /> : null}
+        <Field label={t("inbox.resolve.category")}>
+          {(p) => (
+            <Select {...p} value={category} onChange={(e) => setCategory(e.target.value as typeof category)}>
+              {CATEGORIES.map((c) => (
+                <option key={c} value={c}>
+                  {t(`inbox.category.${c}`)}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+        <Field label={t("inbox.resolve.summary")} help={t("inbox.resolve.summaryHelp")}>
+          {(p) => <Textarea {...p} dir="auto" rows={3} value={summary} onChange={(e) => setSummary(e.target.value)} />}
+        </Field>
+      </form>
+    </Dialog>
+  );
+}

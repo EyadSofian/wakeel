@@ -12,8 +12,11 @@ import { agentSettingsAr } from "./ar/agent-settings";
 import { agentsHomeAr } from "./ar/agents-home";
 import { billingAr } from "./ar/billing";
 import { buildAr } from "./ar/build";
+import { cardsAr } from "./ar/cards";
 import { connectionsAr } from "./ar/connections";
 import { conversationsAr } from "./ar/conversations";
+import { crmAr } from "./ar/crm";
+import { inboxAr } from "./ar/inbox";
 import { inspectorAr } from "./ar/inspector";
 import { knowledgeAr } from "./ar/knowledge";
 import { tablesAr } from "./ar/tables";
@@ -233,6 +236,9 @@ export const ar: Record<MessageKey, string> = {
   ...workspaceAr,
   ...agencyAr,
   ...connectionsAr,
+  ...inboxAr,
+  ...crmAr,
+  ...cardsAr,
   ...tablesAr,
   ...knowledgeAr,
   ...buildAr,

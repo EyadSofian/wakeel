@@ -1,6 +1,7 @@
 /** api service entry: load config, check dependencies, listen, shut down cleanly. */
 import { createAuthService, createEmailService } from "@wakeel/auth";
 import { egressSender } from "@wakeel/bridge";
+import { egressHttp } from "@wakeel/channels";
 import {
   API_LIMITS,
   apiEnv,
@@ -134,6 +135,10 @@ if (config) {
     secretAccessKey: config.s3SecretAccessKey.reveal(),
   });
   const syncQueue = new Queue("kb-sync", { connection: { url: redisUrl, maxRetriesPerRequest: null } });
+  // The native inbox (ADR-114): sends and realtime. Events are ids only; the page refetches.
+  const inboxQueue = new Queue("inbox", { connection: { url: redisUrl, maxRetriesPerRequest: null } });
+  const inboxPublisher = new Redis(redisUrl);
+  const inboxSignals = new Signals(subscriber);
   // ADR-088: platform keys first; a workspace's own key only for a provider the platform does not offer.
   const credentials = platformCredentials(
     platformKeysFrom({
@@ -240,6 +245,39 @@ if (config) {
       objectStore,
       auditIpKey: auditIpKey(config.adminAuditIpKey?.reveal(), config.authSecret.reveal()),
     },
+    inbox: {
+      db,
+      keyring,
+      objectStore,
+      publicBase: config.apiPublicUrl,
+      enqueueOutbound: async (workspaceId, outboundId) => {
+        await inboxQueue.add(
+          "outbound",
+          { kind: "outbound", workspaceId, outboundId },
+          { jobId: `outbound:${outboundId}`, removeOnComplete: true, removeOnFail: 100 },
+        );
+      },
+      enqueueTurn: async (conversationId) => {
+        await turnQueue.add(
+          "turn",
+          { conversationId },
+          { jobId: conversationId, removeOnComplete: true, removeOnFail: true },
+        );
+      },
+      publish: async (workspaceId, event) => {
+        await inboxPublisher.publish(`ws:${workspaceId}:inbox`, JSON.stringify(event));
+      },
+      subscribe: (workspaceId, handler) =>
+        inboxSignals.listen(`ws:${workspaceId}:inbox`, (message) => {
+          try {
+            handler(JSON.parse(message));
+          } catch {
+            // A malformed event is dropped; the page refetches on the next one.
+          }
+        }),
+      http: (workspaceId) =>
+        egressHttp({ egressUrl: config.egressUrl, egressToken: config.egressToken.reveal(), workspaceId }),
+    },
     bridge: {
       db,
       signals: new Signals(subscriber),
@@ -279,6 +317,8 @@ if (config) {
       webhookQueue.close(),
       syncQueue.close(),
       evalQueue.close(),
+      inboxQueue.close(),
+      inboxPublisher.quit(),
     ]);
     process.exit(0);
   };

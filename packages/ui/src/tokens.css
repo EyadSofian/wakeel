@@ -13,6 +13,13 @@
   --brand-medium-gray: #939599;
   --brand-turquoise: #2bcfce;
   --brand-orange: #ec4d25;
+  /* Channel marks (ADR-112): each channel's own colour, used only to tint its mark. A mark is a
+     trademark of its owner; this is how it is recognised, never a second accent for the interface. */
+  --channel-whatsapp: #25d366;
+  --channel-messenger: #0866ff;
+  --channel-instagram: #ff0069;
+  --channel-telegram: #26a5e4;
+  --channel-chatwoot: #1f93ff;
   --neutral-white: #ffffff;
   /* ADR-096: true neutrals (equal red, green and blue). The ADR-080 scale was zinc, which reads lilac
      next to the brand greys; each step keeps its old lightness, so every contrast pair holds. */

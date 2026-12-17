@@ -28,6 +28,7 @@ import type { LlmClient } from "@wakeel/llm";
 import { lexicalTokens } from "@wakeel/retrieval";
 import type { CodePort } from "@wakeel/sandbox-client";
 import { z } from "zod";
+import { crmPort } from "./crm-port";
 
 /**
  * The agent runtime's ports in the worker (ADR-079 §1): models through the model layer (workspace
@@ -325,6 +326,13 @@ export function agentPorts(deps: AgentPortDeps, turn: AgentTurnContext): AgentPo
       },
     },
     handoff: async ({ reason, summary }) => deps.handoff(reason, summary),
+    crm: crmPort({
+      db: deps.db,
+      workspaceId: turn.workspaceId,
+      botId: turn.botId,
+      conversationId: turn.conversationId,
+      now: deps.now,
+    }),
     ...(deps.endUser ? { endUser: deps.endUser } : {}),
     now: deps.now,
   };

@@ -1,11 +1,12 @@
 import { useNavigate } from "@tanstack/react-router";
 import type { AgentSpec } from "@wakeel/contracts/browser";
-import { CATEGORY_CLASSES, type Category, Count, Kbd, TypeTile } from "@wakeel/ui";
+import { Button, CATEGORY_CLASSES, type Category, Count, Kbd, TypeTile } from "@wakeel/ui";
 import {
   ArrowUpRight,
   BookOpenText,
   ChevronDown,
   GripVertical,
+  LayoutGrid,
   type LucideIcon,
   Plus,
   Search,
@@ -72,7 +73,7 @@ export function useComponentChoices({
   return useMemo<Choice[]>(() => {
     const usedKbs = new Set(spec.knowledge.map((k) => k.kbId));
     const freeKbs = (kbs.data?.pages.flatMap((p) => p.data) ?? []).filter((kb) => !usedKbs.has(kb.id));
-    const addTool = (kind: "http" | "code" | "handoff") => () => {
+    const addTool = (kind: "http" | "code" | "handoff" | "crm") => () => {
       const tool = newTool(spec, kind);
       edit((c) => ({ ...c, tools: [...(c.tools ?? []), tool] }));
       return { kind: "tool", name: tool.name } as Selection;
@@ -170,6 +171,16 @@ export function useComponentChoices({
         needs: t("inspector.add.handoff.needs"),
         run: addTool("handoff"),
       },
+      {
+        id: "crm",
+        group: "tools",
+        icon: TOOL_ICONS.crm,
+        category: "tool",
+        label: t("inspector.add.crm.label"),
+        detail: t("inspector.add.crm.detail"),
+        needs: t("inspector.add.crm.needs"),
+        run: addTool("crm"),
+      },
       ...freeKbs.map(
         (kb): Choice => ({
           id: `kb:${kb.id}`,
@@ -214,8 +225,11 @@ export function ComponentsList({
   tab,
   onTab: setTab,
   onSelect,
+  onBrowse,
 }: {
   choices: Choice[];
+  /** Opens the card library (ADR-116). */
+  onBrowse: () => void;
   /** The chip that is on; Build sets it when the inspector asks for a tool. */
   tab: AddTab;
   onTab: (tab: AddTab) => void;
@@ -270,6 +284,9 @@ export function ComponentsList({
           />
           <Kbd>{SEARCH_KEYS}</Kbd>
         </label>
+        <Button icon={<LayoutGrid className="size-icon" aria-hidden="true" />} onClick={onBrowse}>
+          {t("cards.library.browse")}
+        </Button>
         <fieldset className="wk-kind-chips">
           <legend className="sr-only">{t("inspector.add.kind")}</legend>
           {(

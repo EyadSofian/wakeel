@@ -59,6 +59,34 @@ export const AgencyMemberId = entityId("agm");
 /** ADR-098: a workspace's subscription. */
 export const SubscriptionId = entityId("sub");
 export const CheckoutIntentId = entityId("cki");
+/** ADR-113: the native inbox. */
+export const ContactId = entityId("ct");
+export const ChannelId = entityId("chn");
+export const ChannelIdentityId = entityId("cid");
+export const ThreadId = entityId("thr");
+export const CycleId = entityId("cyc");
+export const InboxMessageId = entityId("imsg");
+export const OutboundMessageId = entityId("iout");
+export const InboxAttachmentId = entityId("iatt");
+export const InternalNoteId = entityId("inote");
+export const OwnershipChangeId = entityId("own");
+export const ReadStateId = entityId("rd");
+export const ChannelReceiptId = entityId("rcp");
+/** ADR-115: the CRM and tasks. */
+export const CompanyId = entityId("co");
+export const LabelId = entityId("lbl");
+export const CustomFieldId = entityId("cfd");
+export const PipelineId = entityId("pip");
+export const StageId = entityId("stg");
+export const LostReasonId = entityId("lrs");
+export const DealId = entityId("deal");
+export const DealLineItemId = entityId("dli");
+export const DealStageChangeId = entityId("dsc");
+export const DealNoteId = entityId("dnt");
+/** A card a workspace made and published for its agents (ADR-116). */
+export const AgentCardId = entityId("acd");
+export type AgentCardId = z.infer<typeof AgentCardId>;
+export const TaskId = entityId("task");
 
 export const WorkflowId = elementId("wf");
 export const NodeId = elementId("node");

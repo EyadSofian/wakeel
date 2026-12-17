@@ -7,36 +7,50 @@
 - **Owner**: everything, including other owners and deleting the workspace. A workspace always has at least one owner (`last_owner`).
 - **Admin**: runs the workspace (members, API keys, secrets, settings, audit log, usage). Cannot make anyone an owner, change an owner or remove one.
 - **Builder**: builds, tests and publishes bots and manages their connections. Sees the member list. Cannot manage people, keys or secrets.
+- **Agent** (ADR-113): staff who work the inbox and contacts. Reads bots and conversations; replies, claims and writes contacts; cannot build bots or manage people, keys or channels.
 - **Viewer**: reads bots, conversations and traces. Changes nothing.
 
 ## Matrix
 
-| Permission | owner | admin | builder | viewer |
-|---|:-:|:-:|:-:|:-:|
-| `workspace.read` | ✓ | ✓ | ✓ | ✓ |
-| `workspace.update` | ✓ | ✓ |  |  |
-| `workspace.delete` | ✓ |  |  |  |
-| `member.read` | ✓ | ✓ | ✓ | ✓ |
-| `member.invite` | ✓ | ✓ |  |  |
-| `member.update_role` | ✓ | ✓ |  |  |
-| `member.remove` | ✓ | ✓ |  |  |
-| `api_key.read` | ✓ | ✓ |  |  |
-| `api_key.create` | ✓ | ✓ |  |  |
-| `api_key.revoke` | ✓ | ✓ |  |  |
-| `secret.read` | ✓ | ✓ |  |  |
-| `secret.write` | ✓ | ✓ |  |  |
-| `audit.read` | ✓ | ✓ |  |  |
-| `usage.read` | ✓ | ✓ |  |  |
-| `billing.manage` | ✓ |  |  |  |
-| `bot.read` | ✓ | ✓ | ✓ | ✓ |
-| `bot.create` | ✓ | ✓ | ✓ |  |
-| `bot.update` | ✓ | ✓ | ✓ |  |
-| `bot.delete` | ✓ | ✓ | ✓ |  |
-| `bot.publish` | ✓ | ✓ | ✓ |  |
-| `connection.read` | ✓ | ✓ | ✓ |  |
-| `connection.manage` | ✓ | ✓ | ✓ |  |
-| `conversation.read` | ✓ | ✓ | ✓ | ✓ |
-| `eval.run` | ✓ | ✓ | ✓ |  |
+| Permission | owner | admin | builder | agent | viewer |
+|---|:-:|:-:|:-:|:-:|:-:|
+| `workspace.read` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `workspace.update` | ✓ | ✓ |  |  |  |
+| `workspace.delete` | ✓ |  |  |  |  |
+| `member.read` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `member.invite` | ✓ | ✓ |  |  |  |
+| `member.update_role` | ✓ | ✓ |  |  |  |
+| `member.remove` | ✓ | ✓ |  |  |  |
+| `api_key.read` | ✓ | ✓ |  |  |  |
+| `api_key.create` | ✓ | ✓ |  |  |  |
+| `api_key.revoke` | ✓ | ✓ |  |  |  |
+| `secret.read` | ✓ | ✓ |  |  |  |
+| `secret.write` | ✓ | ✓ |  |  |  |
+| `audit.read` | ✓ | ✓ |  |  |  |
+| `usage.read` | ✓ | ✓ |  |  |  |
+| `billing.manage` | ✓ |  |  |  |  |
+| `bot.read` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `bot.create` | ✓ | ✓ | ✓ |  |  |
+| `bot.update` | ✓ | ✓ | ✓ |  |  |
+| `bot.delete` | ✓ | ✓ | ✓ |  |  |
+| `bot.publish` | ✓ | ✓ | ✓ |  |  |
+| `connection.read` | ✓ | ✓ | ✓ |  |  |
+| `connection.manage` | ✓ | ✓ | ✓ |  |  |
+| `conversation.read` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `eval.run` | ✓ | ✓ | ✓ |  |  |
+| `inbox.read` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `inbox.reply` | ✓ | ✓ | ✓ | ✓ |  |
+| `inbox.assign` | ✓ | ✓ |  |  |  |
+| `inbox.manage_channels` | ✓ | ✓ |  |  |  |
+| `contact.read` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `contact.write` | ✓ | ✓ | ✓ | ✓ |  |
+| `crm.read` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `crm.write` | ✓ | ✓ | ✓ | ✓ |  |
+| `crm.override` | ✓ | ✓ |  |  |  |
+| `crm.configure` | ✓ | ✓ |  |  |  |
+| `task.read` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `task.write` | ✓ | ✓ | ✓ | ✓ |  |
+| `task.manage` | ✓ | ✓ |  |  |  |
 
 ## Rules that depend on the target
 

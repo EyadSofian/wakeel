@@ -70,6 +70,37 @@ export interface EndUserRecord {
   conversation?: string;
 }
 
+/**
+ * The CRM as an agent may touch it (ADR-115 §5), already bound to this conversation's contact by the
+ * worker: no method takes a contact, and a deal that is not the contact's is not found. Every method
+ * throws an `AppError` the tool turns into a value the model can act on.
+ */
+export interface CrmPort {
+  findDeals(input: { signal: AbortSignal }): Promise<Json>;
+  createDeal(input: {
+    title: string;
+    value?: { amountMinor: number; currency: string };
+    nextStep?: string;
+    signal: AbortSignal;
+  }): Promise<Json>;
+  moveStage(input: { dealId: string; stage: string; signal: AbortSignal }): Promise<Json>;
+  setNextStep(input: {
+    dealId: string;
+    nextStep?: string;
+    noNextStepReason?: string;
+    dueAt?: string;
+    signal: AbortSignal;
+  }): Promise<Json>;
+  addNote(input: { dealId: string; body: string; signal: AbortSignal }): Promise<Json>;
+  createTask(input: {
+    title: string;
+    dealId?: string;
+    dueAt?: string;
+    type?: string;
+    signal: AbortSignal;
+  }): Promise<Json>;
+}
+
 export interface AgentPorts {
   /**
    * A LangChain chat model for a registry model, with the workspace's key. The port owns provider
@@ -109,6 +140,8 @@ export interface AgentPorts {
    * fields read only this; without it every bound `endUser` field is missing.
    */
   endUser?: EndUserRecord;
+  /** Present when the conversation belongs to a saved contact (ADR-115 §5); CRM tools fail without it. */
+  crm?: CrmPort;
   /** The clock; tests pass a fake one. */
   now(): Date;
 }

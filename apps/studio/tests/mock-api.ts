@@ -60,6 +60,13 @@ const permissions = [
   "connection.manage",
   "secret.read",
   "secret.write",
+  // ADR-113: the native inbox and contacts.
+  "inbox.read",
+  "inbox.reply",
+  "inbox.assign",
+  "inbox.manage_channels",
+  "contact.read",
+  "contact.write",
 ];
 
 /** Connection ids the Connections screens open (task 5.5). */

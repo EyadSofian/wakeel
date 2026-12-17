@@ -20,6 +20,9 @@
 @import "./styles/canvas-bar.css";
 @import "./styles/inspector.css";
 @import "./styles/dock.css";
+@import "./styles/channels.css";
+@import "./styles/inbox.css";
+@import "./styles/crm.css";
 @import "./styles/narrow.css";
 @import "./styles/account.css";
 

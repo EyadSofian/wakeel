@@ -12,12 +12,15 @@ import { authRoutes } from "./routes/auth";
 import { type BillingDeps, billingRoutes } from "./routes/billing";
 import { botRoutes } from "./routes/bots";
 import { type BridgeDeps, bridgeRoutes } from "./routes/bridge/index";
+import { cardRoutes } from "./routes/cards";
 import { configVarRoutes } from "./routes/config-vars";
 import { connectionRoutes } from "./routes/connections";
 import { conversationHistoryRoutes } from "./routes/conversation-history";
+import { crmRoutes } from "./routes/crm";
 import { emulatorRoutes } from "./routes/emulator";
 import { type EvalRoutesDeps, evalRoutes } from "./routes/evals";
 import { fileRoutes } from "./routes/files";
+import { type InboxRoutesDeps, inboxRoutes } from "./routes/inbox";
 import { invitationRoutes } from "./routes/invitations";
 import { type KnowledgeDeps, knowledgeRoutes } from "./routes/knowledge";
 import { memberRoutes } from "./routes/members";
@@ -71,6 +74,8 @@ export interface AppOptions {
   evals?: EvalRoutesDeps;
   /** The Studio API (sign-in, workspaces, members); mounted for roles studio and all. */
   studio?: Omit<StudioDeps, "now"> & { now?: () => Date };
+  /** The native inbox (ADR-112 to 114); mounted with the Studio API. Absent: the inbox routes are off. */
+  inbox?: Omit<InboxRoutesDeps, "studio">;
   /** Paying through Polar (ADR-106). Absent: payments are off and checkout says so. */
   billing?: BillingDeps;
   /** The Bridge API (task 4.5); mounted for roles bridge and all. */
@@ -176,6 +181,7 @@ export function buildApp(options: AppOptions) {
     void app.register(botRoutes, deps);
     void app.register(versionRoutes, deps);
     if (options.evals) void app.register(evalRoutes, { studio: deps, queue: options.evals });
+    void app.register(cardRoutes, deps);
     void app.register(configVarRoutes, deps);
     void app.register(fileRoutes, deps);
     void app.register(knowledgeRoutes, {
@@ -185,6 +191,8 @@ export function buildApp(options: AppOptions) {
     void app.register(portableRoutes, deps);
     void app.register(traceRoutes, deps);
     void app.register(conversationHistoryRoutes, deps);
+    if (options.inbox) void app.register(inboxRoutes, { studio: deps, ...options.inbox });
+    if (options.inbox) void app.register(crmRoutes, { studio: deps, db: options.inbox.db });
     void app.register(tableRoutes, deps);
     void app.register(tableRowRoutes, deps);
     void app.register(modelRoutes, {

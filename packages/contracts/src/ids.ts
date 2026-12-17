@@ -62,6 +62,32 @@ export const ENTITY_PREFIXES = [
   "sub",
   // ADR-077 §6, ADR-106: a checkout opened before sign-up, claimed afterwards.
   "cki",
+  // ADR-113: the native inbox. Contacts are workspace-level; a thread is one identity on one channel.
+  "ct",
+  "chn",
+  "cid",
+  "thr",
+  "cyc",
+  "imsg",
+  "iout",
+  "iatt",
+  "inote",
+  "own",
+  "rd",
+  "rcp",
+  // ADR-115: the CRM (companies, pipelines, deals) and tasks.
+  "co",
+  "lbl",
+  "cfd",
+  "pip",
+  "stg",
+  "lrs",
+  "deal",
+  "dli",
+  "dsc",
+  "dnt",
+  "task",
+  "acd",
 ] as const;
 export type EntityPrefix = (typeof ENTITY_PREFIXES)[number];
 

@@ -67,5 +67,6 @@ export const ROLE_LABELS = {
   owner: "workspace.role.owner",
   admin: "workspace.role.admin",
   builder: "workspace.role.builder",
+  agent: "workspace.role.agent",
   viewer: "workspace.role.viewer",
 } as const satisfies Record<string, MessageKey>;

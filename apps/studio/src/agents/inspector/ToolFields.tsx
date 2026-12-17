@@ -1,6 +1,12 @@
-import type { AgentSpecInput, HttpToolSpec, McpToolSpec, ToolSpec } from "@wakeel/contracts/browser";
-import { Field, Input, Switch, Textarea } from "@wakeel/ui";
-import { Code } from "lucide-react";
+import {
+  type AgentSpecInput,
+  CRM_TOOL_ACTIONS,
+  type HttpToolSpec,
+  type McpToolSpec,
+  type ToolSpec,
+} from "@wakeel/contracts/browser";
+import { Checkbox, Field, Input, Switch, Textarea } from "@wakeel/ui";
+import { Code, Handshake } from "lucide-react";
 import type { z } from "zod";
 import { useT } from "../../i18n";
 import { renameReference } from "../model";
@@ -108,6 +114,26 @@ export function ToolFields({
           access={tool.access ?? "read"}
           set={set}
         />
+      ) : null}
+      {tool.kind === "crm" ? (
+        <Section title={t("inspector.crm.title")} icon={Handshake}>
+          <p className="text-small text-secondary">{t("inspector.crm.help")}</p>
+          {CRM_TOOL_ACTIONS.map((a) => {
+            const on = (tool.actions ?? [...CRM_TOOL_ACTIONS]).includes(a);
+            const current = tool.actions ?? [...CRM_TOOL_ACTIONS];
+            return (
+              <Checkbox
+                key={a}
+                label={t(`inspector.crm.action.${a}`)}
+                checked={on}
+                disabled={on && current.length === 1}
+                onChange={(next) =>
+                  set({ actions: next ? [...current, a] : current.filter((x) => x !== a) } as Partial<ToolSpec>)
+                }
+              />
+            );
+          })}
+        </Section>
       ) : null}
       {tool.kind === "code" ? (
         <Section title={t("inspector.code.title")} icon={Code}>
