@@ -43,3 +43,5 @@ export * from "./usage";
 export * from "./validate/index";
 export * from "./variable";
 export * from "./workflow";
+export * from "./workspace-card-fields";
+export * from "./workspace-cards";

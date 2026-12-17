@@ -10,6 +10,7 @@ export const elementId = <P extends string>(prefix: P) =>
 
 export const WorkspaceId = entityId("ws");
 export const BotId = entityId("bot");
+export const WorkspaceCardId = entityId("wcard");
 export const VersionId = entityId("ver");
 export const ConnectionId = entityId("conn");
 export const EndUserId = entityId("eu");

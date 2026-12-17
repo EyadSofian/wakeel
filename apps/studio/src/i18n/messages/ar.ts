@@ -1,3 +1,4 @@
+import { workspaceCardsAr } from "./ar/workspace-cards";
 /**
  * Arabic catalogue (ADR-066 WP3). Typed as `Record<MessageKey, string>`, so adding a key to `en`
  * without translating it here fails `pnpm check` rather than falling back silently at runtime.
@@ -236,6 +237,7 @@ export const ar: Record<MessageKey, string> = {
   ...tablesAr,
   ...knowledgeAr,
   ...buildAr,
+  ...workspaceCardsAr,
   ...agentsHomeAr,
   ...inspectorAr,
 };

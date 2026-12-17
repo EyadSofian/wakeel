@@ -10,6 +10,7 @@ import { knowledgeEn } from "./knowledge";
 import { tablesEn } from "./tables";
 import { versionsEn } from "./versions";
 import { workspaceEn } from "./workspace";
+import { workspaceCardsEn } from "./workspace-cards";
 import { workspaceExtrasEn } from "./workspace-extras";
 
 /**
@@ -249,6 +250,7 @@ export const en = {
   ...tablesEn,
   ...knowledgeEn,
   ...buildEn,
+  ...workspaceCardsEn,
   ...agentsHomeEn,
   ...inspectorEn,
 } as const;

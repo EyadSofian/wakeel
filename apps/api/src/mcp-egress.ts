@@ -1,4 +1,4 @@
-import type { McpSend } from "@wakeel/agents";
+import type { McpHttpRequest, McpHttpResponse, McpSend } from "@wakeel/agents";
 import { AppError, Problem } from "@wakeel/contracts";
 import { z } from "zod";
 
@@ -15,9 +15,17 @@ const FetchResult = z.object({
   body: z.string(),
 });
 
-export function mcpThroughEgress(options: { egressUrl: string; egressToken: string }): McpEgress {
+export type StudioEgress = (
+  workspaceId: string,
+  request: Omit<McpHttpRequest, "body"> & {
+    method: "POST" | "GET";
+    body?: string;
+  },
+) => Promise<McpHttpResponse>;
+
+export function studioThroughEgress(options: { egressUrl: string; egressToken: string }): StudioEgress {
   const endpoint = new URL("/v1/fetch", options.egressUrl);
-  return (workspaceId) => async (request) => {
+  return async (workspaceId, request) => {
     const host = new URL(request.url).host;
     let res: Response;
     try {
@@ -27,7 +35,7 @@ export function mcpThroughEgress(options: { egressUrl: string; egressToken: stri
         body: JSON.stringify({
           workspaceId,
           url: request.url,
-          method: "POST",
+          method: request.method,
           headers: request.headers,
           body: request.body,
           redirect: "manual",
@@ -53,4 +61,9 @@ export function mcpThroughEgress(options: { egressUrl: string; egressToken: stri
       body: Buffer.from(r.body, "base64").toString("utf8"),
     };
   };
+}
+
+export function mcpThroughEgress(options: { egressUrl: string; egressToken: string }): McpEgress {
+  const send = studioThroughEgress(options);
+  return (workspaceId) => (request) => send(workspaceId, { ...request, method: "POST" });
 }

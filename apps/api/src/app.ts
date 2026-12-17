@@ -1,6 +1,7 @@
 import { AppError, newRequestId, REQUEST_ID_PATTERN } from "@wakeel/contracts";
 import { type Logger, METRICS_CONTENT_TYPE, renderMetrics } from "@wakeel/telemetry";
 import Fastify from "fastify";
+import type { StudioEgress } from "./mcp-egress";
 import { PROBLEM_CONTENT_TYPE, toAppError, toProblem } from "./problem";
 import { adminRoutes } from "./routes/admin";
 import { adminUserRoutes } from "./routes/admin-users";
@@ -30,6 +31,7 @@ import { tableRoutes } from "./routes/tables";
 import { traceRoutes } from "./routes/traces";
 import { usageRoutes } from "./routes/usage";
 import { versionRoutes } from "./routes/versions";
+import { workspaceCardRoutes } from "./routes/workspace-cards";
 import { workspaceRoutes } from "./routes/workspaces";
 import type { StudioDeps } from "./studio";
 
@@ -67,6 +69,7 @@ export interface AppOptions {
   /** Which providers the platform has keys for (ADR-088); names only, never a key. */
   models?: ModelRouteDeps["platform"];
   /** Studio v2 agents (ADR-079): the model layer the Architect drafts with, and MCP through egress (ADR-109). */
+  cardEgress?: StudioEgress;
   agents?: { llm: AgentRoutesDeps["llm"]; mcpEgress?: AgentRoutesDeps["mcpEgress"] };
   evals?: EvalRoutesDeps;
   /** The Studio API (sign-in, workspaces, members); mounted for roles studio and all. */
@@ -174,6 +177,7 @@ export function buildApp(options: AppOptions) {
     void app.register(auditRoutes, deps);
     void app.register(usageRoutes, deps);
     void app.register(botRoutes, deps);
+    void app.register(workspaceCardRoutes, { studio: deps, egress: options.cardEgress });
     void app.register(versionRoutes, deps);
     if (options.evals) void app.register(evalRoutes, { studio: deps, queue: options.evals });
     void app.register(configVarRoutes, deps);

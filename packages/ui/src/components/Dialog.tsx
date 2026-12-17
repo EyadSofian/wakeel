@@ -20,10 +20,22 @@ export interface DialogProps {
   footer: ReactNode;
   /** `wide` for a catalogue of cards (ADR-086 Add component); forms keep the default width. */
   size?: "default" | "wide";
+  /** An opaque, viewport-bounded dialog for longer forms. */
+  variant?: "plain";
 }
 
-export function Dialog({ open, onOpenChange, title, description, children, footer, size = "default" }: DialogProps) {
+export function Dialog({
+  open,
+  onOpenChange,
+  title,
+  description,
+  children,
+  footer,
+  size = "default",
+  variant,
+}: DialogProps) {
   const tokens = useMotionTokens();
+  const plain = variant === "plain";
   return (
     <MotionScope>
       <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
@@ -32,16 +44,18 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
             <RadixDialog.Portal forceMount>
               <RadixDialog.Overlay asChild forceMount>
                 <m.div
-                  className="wk-scrim-blur fixed inset-0 z-50 bg-scrim"
+                  className={`fixed inset-0 z-50 bg-scrim ${plain ? "" : "wk-scrim-blur"}`}
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1, transition: enterTransition(tokens).opacity }}
                   exit={{ opacity: 0, transition: exitTransition(tokens) }}
                 />
               </RadixDialog.Overlay>
-              <div className="pointer-events-none fixed inset-0 z-50 flex items-start justify-center pt-12">
+              <div
+                className={`pointer-events-none fixed inset-0 z-50 flex items-start justify-center pt-12 ${plain ? "px-4 pb-12" : ""}`}
+              >
                 <RadixDialog.Content asChild forceMount>
                   <m.div
-                    className={`pointer-events-auto flex ${size === "wide" ? "w-dialog-wide" : "w-inspector-max"} max-w-full flex-col rounded-xl border border-hairline bg-surface wk-glass-strong`}
+                    className={`pointer-events-auto flex ${size === "wide" ? "w-dialog-wide" : "w-inspector-max"} max-w-full flex-col rounded-xl border border-hairline bg-surface ${plain ? "max-h-full shadow-modal" : "wk-glass-strong"}`}
                     initial={{ opacity: 0, y: tokens.travel, scale: tokens.popScale }}
                     animate={{
                       opacity: 1,
@@ -60,7 +74,9 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
                         </RadixDialog.Description>
                       ) : null}
                     </div>
-                    <div className="flex flex-col gap-6 px-8 py-7">{children}</div>
+                    <div className={`flex flex-col gap-6 px-8 py-7 ${plain ? "min-h-0 overflow-y-auto" : ""}`}>
+                      {children}
+                    </div>
                     <div className="flex justify-end gap-4 rounded-b-xl border-t border-hairline bg-subtle px-8 py-6">
                       {footer}
                     </div>

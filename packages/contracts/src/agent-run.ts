@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { BotId, ConversationId, IsoDateTime, Json, TurnId } from "./common";
 import { CardBody, MAX_PAGE_CARDS } from "./message";
+import { WorkspaceCardRunRef } from "./workspace-card-fields";
 
 /**
  * What a running agent reports while it works (ADR-079 §1 "Streaming"). The runtime emits these
@@ -67,6 +68,7 @@ export const AgentRunEvent = z.discriminatedUnion("type", [
     callId: z.string().min(1).max(128),
     agent: AgentName,
     tool: z.string().max(64),
+    card: WorkspaceCardRunRef.optional(),
     input: Preview,
   }),
   z.object({
@@ -75,6 +77,7 @@ export const AgentRunEvent = z.discriminatedUnion("type", [
     callId: z.string().min(1).max(128),
     agent: AgentName,
     tool: z.string().max(64),
+    card: WorkspaceCardRunRef.optional(),
     ms: z.number().int().nonnegative(),
     ok: z.boolean(),
     output: Preview,

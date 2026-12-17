@@ -15,7 +15,7 @@ import { databaseNow, type StartedTestDatabase, startTestDatabase } from "@wakee
 import { createLogger } from "@wakeel/telemetry";
 import { Redis } from "ioredis";
 import { expect } from "vitest";
-import { type App, buildApp } from "../src/app";
+import { type App, type AppOptions, buildApp } from "../src/app";
 import type { AgentRoutesDeps } from "../src/routes/agents";
 import type { BillingDeps } from "../src/routes/billing";
 import { Signals } from "../src/routes/bridge/signals";
@@ -68,6 +68,7 @@ export async function startStack(
     now?: () => Date;
     extraRoutes?: (app: App, deps: StudioDeps) => void;
     bridge?: boolean;
+    cardEgress?: AppOptions["cardEgress"];
     knowledge?: KnowledgeDeps;
     /** Studio v2 agents: the model layer the Architect drafts with (a fake in tests). */
     agents?: { llm: AgentRoutesDeps["llm"]; mcpEgress?: AgentRoutesDeps["mcpEgress"] };
@@ -175,6 +176,7 @@ export async function startStack(
     studio: deps,
     ...(options.knowledge ? { knowledge: options.knowledge } : {}),
     ...(options.agents ? { agents: options.agents } : {}),
+    ...(options.cardEgress ? { cardEgress: options.cardEgress } : {}),
     models: { offeredProviders: () => options.platformProviders ?? [] },
     ...(options.billing ? { billing: options.billing } : {}),
     ...(subscriber && work

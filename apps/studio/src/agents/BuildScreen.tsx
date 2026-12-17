@@ -20,6 +20,7 @@ import { removeSelection, type Selection } from "./model";
 import { useAgent } from "./store";
 import { TestDock } from "./TestDock";
 import { useTestChat } from "./test-chat";
+import { CardLibrary } from "./workspace-cards/CardLibrary";
 
 /**
  * Build (ADR-089, Eyad's 2026-12-12 reference): the components panel and the Architect on the start
@@ -194,7 +195,23 @@ function Build({ workspaceId, botId }: { workspaceId: string; botId: string }) {
           </button>
         </header>
         {panel === "components" ? (
-          <ComponentsList choices={choices} tab={addTab} onTab={setAddTab} onSelect={select} />
+          <ComponentsList
+            choices={choices}
+            tab={addTab}
+            onTab={setAddTab}
+            onSelect={select}
+            workspacePanel={
+              addTab === "library" || addTab === "developer" ? (
+                <CardLibrary
+                  workspaceId={workspaceId}
+                  botId={botId}
+                  mode={addTab}
+                  onSelect={select}
+                  onPublished={() => setAddTab("library")}
+                />
+              ) : undefined
+            }
+          />
         ) : (
           <ArchitectPanel workspaceId={workspaceId} botId={botId} onApplied={() => setBuild((n) => n + 1)} />
         )}

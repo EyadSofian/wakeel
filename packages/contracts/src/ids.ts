@@ -13,6 +13,7 @@
 export const ENTITY_PREFIXES = [
   "ws",
   "bot",
+  "wcard",
   "ver",
   "conn",
   "eu",

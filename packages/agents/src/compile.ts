@@ -83,6 +83,7 @@ function subagentTool(
       now: () => opts.ports.now(),
       meter: opts.meter,
       boundFor: (name) => tools.get(name)?.bound?.(),
+      cardFor: (name) => tools.get(name)?.card,
     });
     built = createAgent({
       name: sub.name,
@@ -163,6 +164,7 @@ export async function compileAgent(opts: CompileOptions): Promise<CompiledAgent>
     now: () => ports.now(),
     meter: opts.meter,
     boundFor: (name) => tools.get(name)?.bound?.(),
+    cardFor: (name) => tools.get(name)?.card,
     ...(fast && fastId ? { modelName: (m: unknown) => (m === fast ? fastId : undefined) } : {}),
   });
   const all = [

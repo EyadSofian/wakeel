@@ -2,6 +2,7 @@ import { z } from "zod";
 import { Json, KnowledgeBaseId, TableId } from "./common";
 import { checkJsonSchema } from "./json-schema";
 import { LIMITS } from "./runtime";
+import { cardSettingsIssues, WorkspaceCardBinding } from "./workspace-card-fields";
 
 /**
  * The agent document (ADR-079 §2): everything a Studio v2 agent is, in one JSON object. The Studio
@@ -121,6 +122,7 @@ export const HttpToolSpec = z
   .object({
     ...toolBase,
     kind: z.literal("http"),
+    card: WorkspaceCardBinding.optional(),
     method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]),
     url: z
       .string()
@@ -137,6 +139,12 @@ export const HttpToolSpec = z
     timeoutMs: z.number().int().min(500).max(LIMITS.toolTimeoutMs).default(LIMITS.fetchTimeoutMs),
   })
   .superRefine((tool, ctx) => {
+    if (tool.card) {
+      for (const message of cardSettingsIssues(tool.input, tool.card.settings, tool.card.values))
+        ctx.addIssue({ code: "custom", path: ["card", "values"], message });
+      if (tool.method !== "GET" && tool.approval !== "always")
+        ctx.addIssue({ code: "custom", path: ["approval"], message: "Write cards require approval." });
+    }
     if (!tool.bind) return;
     const properties = tool.input["properties"];
     const shown = new Set(properties !== null && typeof properties === "object" ? Object.keys(properties) : []);
@@ -206,6 +214,7 @@ export const McpToolSpec = z
   .object({
     ...toolBase,
     kind: z.literal("mcp"),
+    card: WorkspaceCardBinding.optional(),
     ...McpServerFields.shape,
     /** The server's tools the agent may call; at least one, so nothing arrives implicitly. */
     allow: z.array(McpServerToolName).min(1).max(50),
@@ -214,6 +223,12 @@ export const McpToolSpec = z
     resultChars: z.number().int().min(1_000).max(24_000).default(MCP_RESULT_CHARS),
   })
   .superRefine((tool, ctx) => {
+    if (tool.card) {
+      if (tool.allow.length !== 1 || tool.pinned.length !== 1 || tool.approval !== "always")
+        ctx.addIssue({ code: "custom", path: ["card"], message: "Use one pinned MCP tool and require approval." });
+      for (const message of cardSettingsIssues(tool.pinned[0]?.inputSchema ?? {}, tool.card.settings, tool.card.values))
+        ctx.addIssue({ code: "custom", path: ["card", "values"], message });
+    }
     const allowed = new Set<string>();
     tool.allow.forEach((name, i) => {
       if (allowed.has(name))

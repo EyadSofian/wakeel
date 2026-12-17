@@ -60,4 +60,12 @@ export { CARDS_RULE, mainPrompt, subagentPrompt } from "./prompt";
 export { RUN_ERRORS, type RunTurnOptions, runTurn, type TurnInput, type TurnResult, type TurnStatus } from "./run";
 export { isSmallTalk } from "./small-talk";
 export { errorDetail, forModel, MAX_RESULT_CHARS, maskSecrets, preview } from "./text";
-export { type CompiledTool, compileTools, failure, fillUrl, isFailure, passagesForModel } from "./tools";
+export {
+  type CompiledTool,
+  compileTools,
+  failure,
+  fillUrl,
+  httpToolTarget,
+  isFailure,
+  passagesForModel,
+} from "./tools";

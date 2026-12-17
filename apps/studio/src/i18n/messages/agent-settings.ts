@@ -49,7 +49,7 @@ export const agentSettingsEn = {
   "agentSettings.badFile":
     "This file is not an agent export from Wakeelk. Export the agent again and choose that file.",
   "agentSettings.preview": "{name} · {model} · {tools} tools",
-  "agentSettings.dropped": "Left out: {items}. Add knowledge and tables to the new agent after importing.",
+  "agentSettings.dropped": "Left out: {items}. Add these components to the new agent after importing.",
   "agentSettings.newName": "Name of the new agent",
   "agentSettings.importNow": "Import as a new agent",
   "agentSettings.importing": "Importing…",

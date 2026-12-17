@@ -341,6 +341,14 @@ export const ERRORS_AR: Record<ErrorCode, { title: string; fix: string }> = {
     title: "فشلت أداة الشيفرة: {message}",
     fix: "افتح الأداة في الوكيل وأصلح شيفرتها، ثم اختبرها مرة أخرى.",
   },
+  workspace_card_test_failed: {
+    title: "تعذّر إكمال الاختبار المباشر للبطاقة",
+    fix: "راجع العنوان والسر في مساحة العمل ثم اختبر البطاقة مجدداً.",
+  },
+  workspace_card_output_invalid: {
+    title: "الاستجابة لا تطابق مخطط مخرجات البطاقة",
+    fix: "راجع المخرجات المحددة واستجابة الخدمة.",
+  },
   agent_mcp_failed: {
     title: "فشل خادم MCP على {host}: {message}",
     fix: "راجع عنوان الخادم وترويساته في أداة MCP الخاصة بالوكيل، ثم حمّل أدواته من جديد.",

@@ -26,7 +26,7 @@ import { Redis } from "ioredis";
 import { auditIpKey } from "./admin";
 import { buildApp } from "./app";
 import { polarHttpClient } from "./billing/polar";
-import { mcpThroughEgress } from "./mcp-egress";
+import { mcpThroughEgress, studioThroughEgress } from "./mcp-egress";
 import { Signals } from "./routes/bridge/signals";
 
 const config = loadConfigOrExit({
@@ -212,6 +212,7 @@ if (config) {
         });
       },
     },
+    cardEgress: studioThroughEgress({ egressUrl: config.egressUrl, egressToken: config.egressToken.reveal() }),
     agents: {
       llm,
       mcpEgress: mcpThroughEgress({ egressUrl: config.egressUrl, egressToken: config.egressToken.reveal() }),

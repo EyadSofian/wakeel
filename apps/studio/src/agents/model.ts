@@ -117,7 +117,7 @@ export function specToGraph(spec: AgentSpec): {
       selection: { kind: "tool", name: t.name } as Selection,
       category: TOOL_CATEGORY[t.kind],
       kindLabelKey: TOOL_LABEL_KEY[t.kind],
-      title: t.name,
+      title: (t.kind === "http" || t.kind === "mcp") && t.card ? t.card.label : t.name,
       detail: short(t.description),
       approval: t.approval === "always",
       uses: [],

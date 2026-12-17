@@ -12,6 +12,7 @@ import { type AuditEntry, appendAudit, type Tx } from "@wakeel/db";
 export const AUDIT_ACTIONS = [
   "workspace.created",
   "workspace.updated",
+  "workspace_card.published",
   "member.joined",
   "member.role_changed",
   "member.removed",

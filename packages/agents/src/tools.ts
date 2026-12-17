@@ -4,6 +4,7 @@ import {
   AppError,
   type BoundFieldSource,
   type CodeToolSpec,
+  cardInputSchema,
   type HttpToolSpec,
   type Json,
   type KnowledgeSpec,
@@ -14,6 +15,7 @@ import {
   type TableToolSpec,
   type ToolSpec,
   validateJson,
+  type WorkspaceCardBinding,
 } from "@wakeel/contracts";
 import type { z } from "zod";
 import type { CardLedger } from "./cards";
@@ -46,6 +48,7 @@ export interface ToolCallContext {
 
 export interface CompiledTool {
   name: string;
+  card?: Pick<WorkspaceCardBinding, "id" | "version" | "label">;
   /** Changes data or reaches someone outside the conversation. */
   writes: boolean;
   langchain: StructuredToolInterface;
@@ -67,7 +70,7 @@ function failureFrom(err: unknown): string {
 
 /** Wraps a tool body with the shared rules: input check, error as value, size limit. */
 function define(
-  spec: { name: string; description: string },
+  spec: { name: string; description: string; card?: WorkspaceCardBinding | undefined },
   schema: JsonObject,
   writes: boolean,
   run: (input: JsonObject, ctx: ToolCallContext) => Promise<unknown>,
@@ -95,7 +98,13 @@ function define(
     },
     { name: spec.name, description: spec.description, schema: schema as never },
   );
-  return { name: spec.name, writes, langchain: langchain as StructuredToolInterface };
+  const card = spec.card;
+  return {
+    name: spec.name,
+    writes,
+    langchain: langchain as StructuredToolInterface,
+    ...(card ? { card: { id: card.id, version: card.version, label: card.label } } : {}),
+  };
 }
 
 /**
@@ -236,38 +245,51 @@ export function boundValues(
   return missing === undefined ? { values } : { values, missing };
 }
 
+/** Build the request URL in the same way for a live card test and an agent call. */
+export function httpToolTarget(tool: Pick<HttpToolSpec, "url" | "method">, input: JsonObject) {
+  const { url, rest } = fillUrl(tool.url, input);
+  if (tool.method !== "GET" && tool.method !== "DELETE") return { url, body: rest as Json };
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(rest))
+    if (value !== undefined && value !== null) query.set(key, String(value));
+  const params = query.toString();
+  return { url: params ? `${url}${url.includes("?") ? "&" : "?"}${params}` : url };
+}
+
+function cardResult(card: WorkspaceCardBinding, result: unknown): unknown {
+  if (!validateJson(card.output, result).length) return result;
+  const error = new AppError("workspace_card_output_invalid");
+  return failure(error.title, error.fix, error.code);
+}
+
 function httpTool(t: z.infer<typeof HttpToolSpec>, ports: AgentPorts): CompiledTool {
   const writes = t.method !== "GET";
-  const compiled = define(t, t.input as JsonObject, writes, async (modelInput, ctx) => {
-    // Bound values are merged after the model's input is validated, and win over it.
-    const bound = boundValues(t.bind, ports.endUser);
-    if (bound.missing !== undefined) throw new AppError("agent_bound_field_missing", { field: bound.missing });
-    const input = { ...modelInput, ...bound.values };
-    const { url, rest } = fillUrl(t.url, input);
-    let target = url;
-    if (t.method === "GET" || t.method === "DELETE") {
-      const query = new URLSearchParams();
-      for (const [k, v] of Object.entries(rest)) if (v !== undefined && v !== null) query.set(k, String(v));
-      const q = query.toString();
-      if (q) target += (target.includes("?") ? "&" : "?") + q;
-    }
-    const response = await ports.http.send({
-      method: t.method,
-      url: target,
-      headers: t.headers,
-      ...(t.method === "GET" || t.method === "DELETE" ? {} : { body: rest as Json }),
-      timeoutMs: t.timeoutMs,
-      idempotencyKey: ctx.idempotencyKey,
-      signal: ctx.signal,
-    });
-    if (response.status >= 400) {
-      return failure(
-        `The service answered ${response.status}: ${forModel(response.body, 500)}`,
-        "Check the input, or tell the user the service is not available.",
-      );
-    }
-    return { status: response.status, data: response.body };
-  });
+  const compiled = define(
+    t,
+    t.card ? cardInputSchema(t.input, t.card.settings) : t.input,
+    writes,
+    async (modelInput, ctx) => {
+      // Bound values are merged after the model's input is validated, and win over it.
+      const bound = boundValues(t.bind, ports.endUser);
+      if (bound.missing !== undefined) throw new AppError("agent_bound_field_missing", { field: bound.missing });
+      const input = { ...modelInput, ...bound.values, ...t.card?.values };
+      const response = await ports.http.send({
+        ...httpToolTarget(t, input),
+        method: t.method,
+        headers: t.headers,
+        timeoutMs: t.timeoutMs,
+        idempotencyKey: ctx.idempotencyKey,
+        signal: ctx.signal,
+      });
+      if (response.status >= 400 || (t.card && response.status >= 300)) {
+        return failure(
+          `The service answered ${response.status}: ${forModel(response.body, 500)}`,
+          "Check the input, or tell the user the service is not available.",
+        );
+      }
+      return t.card ? cardResult(t.card, response.body) : { status: response.status, data: response.body };
+    },
+  );
   return t.bind ? { ...compiled, bound: () => boundValues(t.bind, ports.endUser).values } : compiled;
 }
 
@@ -300,8 +322,9 @@ async function mcpTools(
         {
           name: mcpToolName(t.name, pin.name),
           description: `${pin.description || pin.title || pin.name}\n(${t.description})`.slice(0, 1024),
+          card: t.card,
         },
-        pin.inputSchema as JsonObject,
+        t.card ? cardInputSchema(pin.inputSchema, t.card.settings) : pin.inputSchema,
         // A remote tool may change anything; approval is the builder's switch, writes are assumed.
         true,
         (input, ctx) =>
@@ -309,11 +332,22 @@ async function mcpTools(
             // A slow tool the builder allowed to wait longer (ADR-109 §1); the handshake keeps the server's limit.
             server: pin.timeoutMs === undefined ? server : { ...server, timeoutMs: pin.timeoutMs },
             tool: pin.name,
-            args: input as Json,
+            args: { ...input, ...t.card?.values } as Json,
             idempotencyKey: ctx.idempotencyKey,
             signal: ctx.signal,
           }),
-        (result) => mcpResultForModel(result as McpCallResult, t.resultChars),
+        (value) => {
+          const result = value as McpCallResult;
+          if (!t.card || result.isError) return mcpResultForModel(result, t.resultChars);
+          const text = result.content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("\n");
+          let decoded: unknown = text;
+          try {
+            decoded = JSON.parse(text);
+          } catch {
+            /* Plain text is a valid declared output. */
+          }
+          return forModel(cardResult(t.card, result.structuredContent ?? decoded), t.resultChars);
+        },
       ),
     ];
   });

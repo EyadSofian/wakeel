@@ -47,7 +47,7 @@ export const agentSettingsAr: Record<keyof typeof agentSettingsEn, string> = {
   "agentSettings.chooseFile": "اختر ملفًا",
   "agentSettings.badFile": "هذا الملف ليس ملف تصدير وكيل من وكيلك. صدّر الوكيل مرة أخرى واختر ذلك الملف.",
   "agentSettings.preview": "{name} · {model} · أدوات: {tools}",
-  "agentSettings.dropped": "لم يُنقل: {items}. أضف المعرفة والجداول إلى الوكيل الجديد بعد الاستيراد.",
+  "agentSettings.dropped": "لم يُنقل: {items}. أضف هذه المكوّنات إلى الوكيل الجديد بعد الاستيراد.",
   "agentSettings.newName": "اسم الوكيل الجديد",
   "agentSettings.importNow": "استيراد كوكيل جديد",
   "agentSettings.importing": "جارٍ الاستيراد…",

@@ -1,6 +1,6 @@
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import { AIMessage, type BaseMessage, HumanMessage, ToolMessage } from "@langchain/core/messages";
-import type { AgentLimits, AgentRunEvent, KnowledgeSpec, RunTokens } from "@wakeel/contracts";
+import type { AgentLimits, AgentRunEvent, KnowledgeSpec, RunTokens, WorkspaceCardRunRef } from "@wakeel/contracts";
 import { createMiddleware } from "langchain";
 import type { CardLedger } from "./cards";
 import { latestContext, userContextBlock, withContext } from "./context";
@@ -126,6 +126,7 @@ export function instrumentMiddleware(opts: {
    * input preview shows them with the model's input, as the service will receive it.
    */
   boundFor?: (tool: string) => Record<string, unknown> | undefined;
+  cardFor?: (tool: string) => WorkspaceCardRunRef | undefined;
   /** The registry id of the model a call actually uses, when a middleware swapped it (ADR-110 §4). */
   modelName?: (model: unknown) => string | undefined;
 }) {
@@ -191,6 +192,7 @@ export function instrumentMiddleware(opts: {
     wrapToolCall: async (request, handler) => {
       const callId = request.toolCall.id ?? `${agent}:${request.toolCall.name}`;
       const tool = request.toolCall.name;
+      const card = opts.cardFor?.(tool);
       const started = now();
       emit({
         type: "tool_started",
@@ -198,6 +200,7 @@ export function instrumentMiddleware(opts: {
         callId,
         agent,
         tool,
+        ...(card ? { card } : {}),
         input: preview({ ...request.toolCall.args, ...opts.boundFor?.(tool) }),
       });
       let result: Awaited<ReturnType<typeof handler>>;
@@ -231,6 +234,7 @@ export function instrumentMiddleware(opts: {
         callId,
         agent,
         tool,
+        ...(card ? { card } : {}),
         ms: Math.max(0, now().getTime() - started.getTime()),
         ok: !failed,
         output: preview(text),

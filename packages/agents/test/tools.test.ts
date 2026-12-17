@@ -1,6 +1,6 @@
 import { AIMessage, HumanMessage, ToolMessage } from "@langchain/core/messages";
-import { AgentSpec, AppError } from "@wakeel/contracts";
-import { describe, expect, test } from "vitest";
+import { AgentSpec, AppError, newId } from "@wakeel/contracts";
+import { describe, expect, test, vi } from "vitest";
 import { addTokens, budgetMessage, tokensOf, trimHistory } from "../src/middleware";
 import { mainPrompt, subagentPrompt } from "../src/prompt";
 import { runTurn } from "../src/run";
@@ -356,4 +356,79 @@ describe("prompts", () => {
     expect(sp).toContain('You are "advisor"');
     expect(sp).toContain("Recommend one course");
   });
+});
+
+test("workspace card settings win over model input and a mismatched output fails safely", async () => {
+  const h = harness();
+  const send = vi.fn(async () => ({ status: 200, body: { result: 42 } }));
+  h.ports.http.send = send;
+  const cardSpec = AgentSpec.parse({
+    ...spec(),
+    tools: [
+      {
+        kind: "http",
+        name: "course_lookup",
+        description: "Look up a course in the catalogue.",
+        method: "GET",
+        url: "https://catalogue.example.com/{catalogue}",
+        input: { type: "object", properties: { catalogue: { type: "string" } }, required: ["catalogue"] },
+        card: {
+          id: newId("wcard"),
+          version: 1,
+          label: "البحث في Catalogue",
+          settings: ["catalogue"],
+          values: { catalogue: "arabic" },
+          output: { type: "object", properties: { result: { type: "string" } }, required: ["result"] },
+        },
+      },
+    ],
+  });
+  const tools = await compileTools(cardSpec, h.ports, signal);
+  const result = await call(tools, "course_lookup", { catalogue: "model override" });
+  expect(send).toHaveBeenCalledWith(expect.objectContaining({ url: "https://catalogue.example.com/arabic" }));
+  expect(isFailure(result)).toBe(true);
+});
+
+test("a workspace MCP card calls just its pinned tool and validates structured output", async () => {
+  const h = harness();
+  const inputSchema = { type: "object", properties: { region: { type: "string" } }, required: ["region"] };
+  const id = newId("wcard");
+  const configured = AgentSpec.parse({
+    ...spec(),
+    tools: [
+      {
+        kind: "mcp",
+        name: "course_catalogue",
+        description: "Read from the configured course catalogue.",
+        url: "https://catalogue.example.com/mcp",
+        approval: "always",
+        allow: ["lookup"],
+        pinned: [{ name: "lookup", description: "Search courses", inputSchema, hash: "a".repeat(64) }],
+        card: {
+          id,
+          version: 2,
+          label: "دورات BIM",
+          settings: ["region"],
+          values: { region: "الخليج" },
+          output: { type: "object", properties: { title: { type: "string" } }, required: ["title"] },
+        },
+      },
+    ],
+  });
+  const list = vi.fn(h.ports.mcp.list);
+  h.ports.mcp.list = list;
+  const remote = vi.fn(async () => ({ structuredContent: { title: "دورة BIM" }, content: [] }));
+  h.ports.mcp.call = remote;
+  const compiled = await compileTools(configured, h.ports, signal);
+  expect(list).not.toHaveBeenCalled();
+  const result = await call(compiled, "course_catalogue_lookup", { region: "model override" });
+  expect(result).toEqual('{"title":"دورة BIM"}');
+  expect(remote).toHaveBeenCalledWith(
+    expect.objectContaining({
+      tool: "lookup",
+      args: { region: "الخليج" },
+      idempotencyKey: expect.any(String),
+    }),
+  );
+  expect(compiled.get("course_catalogue_lookup")?.card).toEqual({ id, version: 2, label: "دورات BIM" });
 });

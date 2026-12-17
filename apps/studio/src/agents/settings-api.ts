@@ -45,7 +45,7 @@ export async function fetchAgentExport(ws: string, botId: string): Promise<Agent
 
 const ImportResult = z.object({
   bot: z.object({ id: z.string(), name: z.string() }),
-  dropped: z.array(z.object({ kind: z.enum(["knowledge", "table"]), name: z.string() })).default([]),
+  dropped: z.array(z.object({ kind: z.enum(["knowledge", "table", "workspace_card"]), name: z.string() })).default([]),
 });
 
 export function useImportAgent(ws: string) {

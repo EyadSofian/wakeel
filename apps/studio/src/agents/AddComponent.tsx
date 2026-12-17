@@ -20,11 +20,11 @@ import { TOOL_ICONS } from "./agent-icons";
 import { addKnowledge, addSubagent, newMcpTool, newTableTool, newTool, type Selection } from "./model";
 import { useAgent } from "./store";
 
-export type AddTab = "all" | "agents" | "tools" | "knowledge";
+export type AddTab = "all" | "agents" | "tools" | "knowledge" | "library" | "developer";
 
 export interface Choice {
   id: string;
-  group: Exclude<AddTab, "all">;
+  group: Exclude<AddTab, "all" | "library" | "developer">;
   icon: LucideIcon;
   category: Category;
   label: string;
@@ -214,23 +214,25 @@ export function ComponentsList({
   tab,
   onTab: setTab,
   onSelect,
+  workspacePanel,
 }: {
   choices: Choice[];
   /** The chip that is on; Build sets it when the inspector asks for a tool. */
   tab: AddTab;
   onTab: (tab: AddTab) => void;
   onSelect: (s: Selection) => void;
+  workspacePanel?: React.ReactNode;
 }) {
   const t = useT();
   const [query, setQuery] = useState("");
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
-  const search = useRef<HTMLInputElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        search.current?.focus();
+        panel.current?.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
       }
     };
     window.addEventListener("keydown", onKey);
@@ -240,6 +242,7 @@ export function ComponentsList({
   // The query sits inside the sentence in its own isolate, wherever the locale puts it.
   const noMatch = t("inspector.add.noMatch").split("{query}");
   const q = query.trim().toLowerCase();
+  const workspaceTab = tab === "library" || tab === "developer";
   const shown = choices.filter(
     (c) =>
       (tab === "all" || c.group === tab) &&
@@ -255,21 +258,23 @@ export function ComponentsList({
     });
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div ref={panel} className="flex min-h-0 flex-1 flex-col">
       <div className="flex flex-col gap-5 px-6 pb-5">
-        <label className="wk-add-search">
-          <Search className="size-icon shrink-0 text-tertiary" aria-hidden="true" />
-          <input
-            ref={search}
-            aria-label={t("inspector.add.search")}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            dir="auto"
-            placeholder={t("inspector.add.searchPlaceholder")}
-            className="min-w-0 flex-1 bg-transparent text-body text-primary outline-none placeholder:text-tertiary"
-          />
-          <Kbd>{SEARCH_KEYS}</Kbd>
-        </label>
+        {!workspaceTab ? (
+          <label className="wk-add-search">
+            <Search className="size-icon shrink-0 text-tertiary" aria-hidden="true" />
+            <input
+              type="search"
+              aria-label={t("inspector.add.search")}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              dir="auto"
+              placeholder={t("inspector.add.searchPlaceholder")}
+              className="min-w-0 flex-1 bg-transparent text-body text-primary outline-none placeholder:text-tertiary"
+            />
+            <Kbd>{SEARCH_KEYS}</Kbd>
+          </label>
+        ) : null}
         <fieldset className="wk-kind-chips">
           <legend className="sr-only">{t("inspector.add.kind")}</legend>
           {(
@@ -291,91 +296,114 @@ export function ComponentsList({
             </button>
           ))}
         </fieldset>
+        <fieldset className="wk-kind-chips">
+          <legend className="sr-only">{t("cards.workspace")}</legend>
+          <button
+            type="button"
+            className="wk-kind-chip"
+            aria-pressed={tab === "library"}
+            onClick={() => setTab("library")}
+          >
+            {t("cards.library")}
+          </button>
+          <button
+            type="button"
+            className="wk-kind-chip"
+            aria-pressed={tab === "developer"}
+            onClick={() => setTab("developer")}
+          >
+            {t("cards.developer")}
+          </button>
+        </fieldset>
       </div>
-      <div className="wk-parts-list">
-        {groups.length === 0 ? (
-          <p className="px-6 py-6 text-small text-tertiary">
-            {noMatch[0]}
-            <bdi dir="auto">{query}</bdi>
-            {noMatch[1]}
-          </p>
-        ) : null}
-        {groups.map((g) => {
-          const open = !folded.has(g);
-          const GroupIcon = GROUP_ICON[g];
-          return (
-            <section key={g} className="flex flex-col">
-              <h3>
-                <button type="button" className="wk-parts-group" aria-expanded={open} onClick={() => toggle(g)}>
-                  <TypeTile icon={<GroupIcon />} tone="ink" size="sm" />
-                  <span className="flex-1 text-start">{t(GROUP_TITLE[g])}</span>
-                  <Count>{shown.filter((c) => c.group === g).length}</Count>
-                  <ChevronDown
-                    className={`size-icon text-tertiary transition-transform ${open ? "rotate-180" : ""}`}
-                    aria-hidden="true"
-                  />
-                </button>
-              </h3>
-              {open ? (
-                <ul className="flex flex-col gap-2 pb-4">
-                  {shown
-                    .filter((c) => c.group === g)
-                    .map((c) => {
-                      const Glyph = c.icon;
-                      return (
-                        <li key={c.id}>
-                          <button
-                            type="button"
-                            className="wk-part-row"
-                            data-category={c.category}
-                            title={t("inspector.add.needs", { needs: c.needs })}
-                            draggable={!c.leaves}
-                            onDragStart={(e) => {
-                              e.dataTransfer.setData(PART_DRAG_TYPE, c.id);
-                              e.dataTransfer.effectAllowed = "copy";
-                            }}
-                            onClick={() => {
-                              const s = c.run();
-                              if (s) onSelect(s);
-                            }}
-                          >
-                            <svg
-                              className="wk-part-row__shape"
-                              viewBox="0 0 96 96"
-                              aria-hidden="true"
-                              focusable="false"
+      {workspaceTab ? (
+        workspacePanel
+      ) : (
+        <div className="wk-parts-list">
+          {groups.length === 0 ? (
+            <p className="px-6 py-6 text-small text-tertiary">
+              {noMatch[0]}
+              <bdi dir="auto">{query}</bdi>
+              {noMatch[1]}
+            </p>
+          ) : null}
+          {groups.map((g) => {
+            const open = !folded.has(g);
+            const GroupIcon = GROUP_ICON[g];
+            return (
+              <section key={g} className="flex flex-col">
+                <h3>
+                  <button type="button" className="wk-parts-group" aria-expanded={open} onClick={() => toggle(g)}>
+                    <TypeTile icon={<GroupIcon />} tone="ink" size="sm" />
+                    <span className="flex-1 text-start">{t(GROUP_TITLE[g])}</span>
+                    <Count>{shown.filter((c) => c.group === g).length}</Count>
+                    <ChevronDown
+                      className={`size-icon text-tertiary transition-transform ${open ? "rotate-180" : ""}`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                </h3>
+                {open ? (
+                  <ul className="flex flex-col gap-2 pb-4">
+                    {shown
+                      .filter((c) => c.group === g)
+                      .map((c) => {
+                        const Glyph = c.icon;
+                        return (
+                          <li key={c.id}>
+                            <button
+                              type="button"
+                              className="wk-part-row"
+                              data-category={c.category}
+                              title={t("inspector.add.needs", { needs: c.needs })}
+                              draggable={!c.leaves}
+                              onDragStart={(e) => {
+                                e.dataTransfer.setData(PART_DRAG_TYPE, c.id);
+                                e.dataTransfer.effectAllowed = "copy";
+                              }}
+                              onClick={() => {
+                                const s = c.run();
+                                if (s) onSelect(s);
+                              }}
                             >
-                              <path d="M96 0V78C78 82 66 70 60 54C53 36 40 30 24 26C12 23 6 12 6 0Z" />
-                            </svg>
-                            <span className={`wk-node-tile ${CATEGORY_CLASSES[c.category].tile}`} aria-hidden="true">
-                              <Glyph className="size-icon-lg" />
-                            </span>
-                            <span className="flex min-w-0 flex-1 flex-col">
-                              <span dir="auto" className="truncate text-body font-semibold text-primary">
-                                {c.label}
+                              <svg
+                                className="wk-part-row__shape"
+                                viewBox="0 0 96 96"
+                                aria-hidden="true"
+                                focusable="false"
+                              >
+                                <path d="M96 0V78C78 82 66 70 60 54C53 36 40 30 24 26C12 23 6 12 6 0Z" />
+                              </svg>
+                              <span className={`wk-node-tile ${CATEGORY_CLASSES[c.category].tile}`} aria-hidden="true">
+                                <Glyph className="size-icon-lg" />
                               </span>
-                              <span dir="auto" className="line-clamp-2 text-small text-tertiary">
-                                {c.detail}
+                              <span className="flex min-w-0 flex-1 flex-col">
+                                <span dir="auto" className="truncate text-body font-semibold text-primary">
+                                  {c.label}
+                                </span>
+                                <span dir="auto" className="line-clamp-2 text-small text-tertiary">
+                                  {c.detail}
+                                </span>
                               </span>
-                            </span>
-                            {c.leaves ? (
-                              <ArrowUpRight
-                                className="wk-flip-rtl size-icon shrink-0 text-tertiary"
-                                aria-label={t("inspector.add.leaves")}
-                              />
-                            ) : (
-                              <GripVertical className="wk-part-handle size-icon-lg shrink-0" aria-hidden="true" />
-                            )}
-                          </button>
-                        </li>
-                      );
-                    })}
-                </ul>
-              ) : null}
-            </section>
-          );
-        })}
-      </div>
+                              {c.leaves ? (
+                                <ArrowUpRight
+                                  className="wk-flip-rtl size-icon shrink-0 text-tertiary"
+                                  aria-label={t("inspector.add.leaves")}
+                                />
+                              ) : (
+                                <GripVertical className="wk-part-handle size-icon-lg shrink-0" aria-hidden="true" />
+                              )}
+                            </button>
+                          </li>
+                        );
+                      })}
+                  </ul>
+                ) : null}
+              </section>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

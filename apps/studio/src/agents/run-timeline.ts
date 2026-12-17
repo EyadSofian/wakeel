@@ -115,11 +115,15 @@ export function timeline(
           key: `tool:${e.callId}`,
           kind: "tool",
           agent: e.agent,
-          label: e.tool,
+          label: e.card?.label ?? e.tool,
           startMs: offset(e.at),
           ms: undefined,
           status: "running",
-          detail: e.agent === AGENT_MAIN ? "" : t("build.run.by", { agent: e.agent }),
+          detail: e.card
+            ? cardRunDetail(e.card.version, t)
+            : e.agent === AGENT_MAIN
+              ? ""
+              : t("build.run.by", { agent: e.agent }),
           input: e.input,
         };
         byKey.set(row.key, row);
@@ -135,11 +139,11 @@ export function timeline(
             key: `tool:${e.callId}`,
             kind: "tool",
             agent: e.agent,
-            label: e.tool,
+            label: e.card?.label ?? e.tool,
             startMs: Math.max(0, offset(e.at) - e.ms),
             ms: e.ms,
             status: "ok",
-            detail: "",
+            detail: e.card ? cardRunDetail(e.card.version, t) : "",
           };
           byKey.set(row.key, row);
           rows.push(row);
@@ -243,4 +247,8 @@ export function liveStatus(events: readonly AgentRunEvent[], t: Translate): stri
   if (searched) return t("build.run.searched", { knowledge: searched });
   // Between a tool's answer and the next model call the agent is reading what came back.
   return events.some((e) => e.type !== "run_started") ? t("build.run.thinking") : t("build.live.starting");
+}
+
+function cardRunDetail(version: number, t: Translate): string {
+  return [t("cards.version", { version }), t("cards.costUnavailable")].join(" · ");
 }

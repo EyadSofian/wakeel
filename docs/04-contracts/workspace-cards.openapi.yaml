@@ -1,0 +1,171 @@
+openapi: 3.1.0
+info:
+  title: Wakeelk workspace cards
+  version: '1'
+paths:
+  /v1/workspaces/{workspaceId}/workspace-cards:
+    parameters:
+      - $ref: '#/components/parameters/Workspace'
+    get:
+      operationId: listWorkspaceCards
+      parameters:
+        - { name: after, in: query, schema: { $ref: '#/components/schemas/CardId' } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 30 } }
+      responses:
+        '200':
+          description: Latest published versions, ordered by card ID.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, next]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Version' } }
+                  next: { anyOf: [{ $ref: '#/components/schemas/CardId' }, { type: 'null' }] }
+    post:
+      operationId: publishWorkspaceCard
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [fixture]
+              properties:
+                previous: { $ref: '#/components/schemas/Binding' }
+                fixture: { $ref: '#/components/schemas/Fixture' }
+      responses:
+        '201': { $ref: '#/components/responses/Version' }
+        '400': { description: Invalid fixture or definition. }
+        '403': { description: The workspace role cannot publish cards. }
+        '404': { description: The previous version is outside the workspace or missing. }
+        '409': { description: The previous version is stale or the tool name is taken. }
+  /v1/workspaces/{workspaceId}/workspace-cards/{id}/{version}:
+    parameters:
+      - $ref: '#/components/parameters/Workspace'
+      - { name: id, in: path, required: true, schema: { $ref: '#/components/schemas/CardId' } }
+      - { name: version, in: path, required: true, schema: { type: integer, minimum: 1 } }
+    get:
+      operationId: getWorkspaceCard
+      responses:
+        '200': { $ref: '#/components/responses/Version' }
+        '404': { description: Version not found in this workspace. }
+  /v1/workspaces/{workspaceId}/workspace-cards/test:
+    parameters:
+      - $ref: '#/components/parameters/Workspace'
+    post:
+      operationId: testWorkspaceCardFixture
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Fixture' }
+            example:
+              definition:
+                label: البحث في Catalogue
+                tool:
+                  kind: http
+                  method: GET
+                  name: course_lookup
+                  description: Find a course in the workspace catalogue.
+                  url: https://catalogue.example.com/courses
+                  input:
+                    type: object
+                    properties: { query: { type: string } }
+                    required: [query]
+                output: { type: string }
+              input: { query: دورة BIM }
+              result: أساسيات BIM
+      responses:
+        '200': { $ref: '#/components/responses/Passed' }
+        '400': { description: The input or output fails validation. }
+  /v1/workspaces/{workspaceId}/bots/{botId}/agent/workspace-cards/live-test:
+    parameters:
+      - $ref: '#/components/parameters/Workspace'
+      - { name: botId, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: testWorkspaceCardEndpoint
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [definition, input]
+              properties:
+                definition: { $ref: '#/components/schemas/Definition' }
+                input: { type: object }
+      responses:
+        '200': { $ref: '#/components/responses/Passed' }
+        '400': { description: Invalid input or a tool other than read-only HTTP GET. }
+        '422': { description: The endpoint response failed output validation. }
+        '502': { description: Egress or the endpoint failed. }
+components:
+  parameters:
+    Workspace: { name: workspaceId, in: path, required: true, schema: { type: string } }
+  responses:
+    Version:
+      description: The immutable workspace card version.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Version' }
+    Passed:
+      description: The test passed. Samples and response bodies are not returned.
+      content:
+        application/json:
+          schema: { type: object, required: [passed], properties: { passed: { const: true } } }
+  schemas:
+    CardId: { type: string, pattern: '^wcard_[0-9a-hjkmnp-tv-z]{26}$' }
+    Binding:
+      type: object
+      required: [id, version]
+      properties:
+        id: { $ref: '#/components/schemas/CardId' }
+        version: { type: integer, minimum: 1 }
+    Definition:
+      type: object
+      additionalProperties: false
+      required: [label, tool, output]
+      properties:
+        label: { type: string, minLength: 1, maxLength: 80 }
+        tool:
+          type: object
+          required: [kind, name, description, url]
+          description: An existing v2 HTTP tool or one pinned MCP tool. Header values may only be secret references.
+          properties:
+            kind: { enum: [http, mcp] }
+            name: { type: string, pattern: '^[a-z][a-z0-9_]{1,47}$' }
+            description: { type: string, minLength: 10, maxLength: 1000 }
+            url: { type: string, maxLength: 2000 }
+          oneOf:
+            - required: [method]
+              properties:
+                kind: { const: http }
+                method: { enum: [GET, POST, PUT, PATCH, DELETE] }
+            - required: [approval, allow, pinned]
+              properties:
+                kind: { const: mcp }
+                approval: { const: always }
+                allow: { type: array, minItems: 1, maxItems: 1, items: { type: string } }
+                pinned: { type: array, minItems: 1, maxItems: 1, items: { type: object } }
+        output: { type: object, description: JSON Schema subset for the card output. }
+        settings: { type: array, maxItems: 20, items: { type: string } }
+    Fixture:
+      type: object
+      additionalProperties: false
+      required: [definition, input, result]
+      properties:
+        definition: { $ref: '#/components/schemas/Definition' }
+        input: { type: object }
+        result: {}
+    Version:
+      type: object
+      additionalProperties: false
+      required: [id, version, definition, publishedAt]
+      properties:
+        id: { $ref: '#/components/schemas/CardId' }
+        version: { type: integer, minimum: 1 }
+        definition: { $ref: '#/components/schemas/Definition' }
+        publishedAt: { type: string, format: date-time }

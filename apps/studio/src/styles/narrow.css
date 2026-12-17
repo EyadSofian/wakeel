@@ -120,3 +120,13 @@
     display: none;
   }
 }
+
+.wk-card-builder-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--size-resource-panel)), 1fr));
+  gap: var(--space-4);
+}
+
+.wk-card-builder-wide {
+  grid-column: 1 / -1;
+}

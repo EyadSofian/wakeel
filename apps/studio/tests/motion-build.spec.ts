@@ -88,3 +88,25 @@ for (const reduced of [false, true]) {
     await expect(panel).toHaveCount(0);
   });
 }
+
+for (const reduced of [false, true]) {
+  const mode = reduced ? "reduced" : "normal";
+  test(`workspace card builder dialog ${mode}`, async ({ page }) => {
+    test.skip(!run(), "Build review only");
+    await page.emulateMedia({ reducedMotion: reduced ? "reduce" : "no-preference" });
+    await mockAgents(page, "default");
+    await page.route("**/workspace-cards", (route) => route.fulfill({ json: { data: [], next: null } }));
+    await page.goto(`/w/${WS}/b/${BOT}`);
+    await page.getByRole("button", { name: "Developer", exact: true }).click();
+    const create = page.getByRole("button", { name: "Create card", exact: true });
+    await expect(create).toBeVisible();
+    await create.click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("button", { name: "Publish to workspace" })).toBeInViewport();
+    await expect.poll(() => dialog.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
+    mkdirSync(directory, { recursive: true });
+    await page.screenshot({ path: `${directory}/workspace-card-${mode}.png`, animations: "allow" });
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+  });
+}

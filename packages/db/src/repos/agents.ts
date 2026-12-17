@@ -16,6 +16,7 @@ import { bots, botVersions } from "../schema/bots";
 import { rethrowUnique } from "./errors";
 import { currentWorkspace } from "./scope";
 import { canonicalJson, getStoredVersion, type VersionSummary } from "./versions";
+import { assertWorkspaceCardBindings } from "./workspace-cards";
 
 /**
  * Studio v2 agents (ADR-079, migration 0026): the draft spec, publishing it as a version, the
@@ -47,6 +48,10 @@ export async function createAgent(
   input: { name: string; slug: string; spec: AgentSpec; createdBy: string | null; defaultLocale?: string },
 ): Promise<{ botId: string; draft: AgentDraft }> {
   const spec = AgentSpec.parse(input.spec);
+  await assertWorkspaceCardBindings(
+    tx,
+    spec.tools.filter((tool) => tool.kind === "http" || tool.kind === "mcp"),
+  );
   const [row] = await tx
     .insert(bots)
     .values({
@@ -85,6 +90,10 @@ export async function saveAgentDraft(
   input: { botId: string; expectedRev: number; spec: unknown; userId: string | null },
 ): Promise<AgentDraft> {
   const spec = AgentSpec.parse(input.spec);
+  await assertWorkspaceCardBindings(
+    tx,
+    spec.tools.filter((tool) => tool.kind === "http" || tool.kind === "mcp"),
+  );
   const result = await tx.execute(sql`update agent_drafts
     set spec = ${JSON.stringify(spec)}::jsonb, rev = rev + 1, updated_by = ${input.userId}, updated_at = now()
     where bot_id = ${input.botId} and rev = ${input.expectedRev}

@@ -1,9 +1,11 @@
 import type { AgentSpecInput, HttpToolSpec, McpToolSpec, ToolSpec } from "@wakeel/contracts/browser";
+import { WorkspaceCardTool, workspaceCardInput } from "@wakeel/contracts/browser";
 import { Field, Input, Switch, Textarea } from "@wakeel/ui";
 import { Code } from "lucide-react";
 import type { z } from "zod";
 import { useT } from "../../i18n";
 import { renameReference } from "../model";
+import { SettingsFields } from "../workspace-cards/SettingsFields";
 import { HttpFields } from "./HttpFields";
 import { InputFields, type Schema } from "./InputFields";
 import { McpFields } from "./McpFields";
@@ -34,9 +36,41 @@ export function ToolFields({
   const nameIssue = useIssue(`tools.${index}.name`);
   const descIssue = useIssue(`tools.${index}.description`);
   const sourceIssue = useIssue(`tools.${index}.source`);
+  const useCardIssue = useIssue(`tools.${index}.card.values`);
   if (!tool) return null;
   const set = (patch: Partial<ToolSpec>) =>
     edit((c) => ({ ...c, tools: (c.tools ?? []).map((x, i) => (i === index ? ({ ...x, ...patch } as ToolSpec) : x)) }));
+  if ((tool.kind === "http" || tool.kind === "mcp") && tool.card) {
+    const card = tool.card;
+    const parsed = WorkspaceCardTool.safeParse(tool);
+    const schema = parsed.success
+      ? workspaceCardInput(parsed.data)
+      : tool.kind === "http"
+        ? (tool.input ?? {})
+        : (tool.pinned?.[0]?.inputSchema ?? {});
+    return (
+      <Section>
+        <p dir="auto" className="text-body font-medium text-primary">
+          {card.label}
+        </p>
+        <p className="text-small text-secondary">
+          {t("cards.version", { version: card.version })} ·{" "}
+          {t(tool.approval === "always" ? "cards.approval" : "cards.read")}
+        </p>
+        <SettingsFields
+          fields={card.settings}
+          schema={schema}
+          values={card.values}
+          onChange={(values) => set({ card: { ...card, values } })}
+        />
+        {useCardIssue ? (
+          <p dir="auto" className="text-small text-error">
+            {useCardIssue}
+          </p>
+        ) : null}
+      </Section>
+    );
+  }
   if (tab === "inputs" && (tool.kind === "http" || tool.kind === "code"))
     return (
       <Section>

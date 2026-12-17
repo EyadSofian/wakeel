@@ -46,3 +46,5 @@ export * from "./typings";
 export * from "./usage";
 export * from "./variable";
 export * from "./workflow";
+export * from "./workspace-card-fields";
+export * from "./workspace-cards";

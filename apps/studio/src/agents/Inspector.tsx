@@ -30,7 +30,7 @@ function tabsFor(selection: Selection, tool: ToolSpec | undefined): { id: Inspec
     { id: "configuration", label: "inspector.tab.configuration" },
   ];
   if (selection.kind === "agent") tabs.push({ id: "conversation", label: "inspector.tab.conversation" });
-  if (tool && (tool.kind === "http" || tool.kind === "code"))
+  if (tool && (tool.kind === "code" || (tool.kind === "http" && !tool.card)))
     tabs.push({ id: "inputs", label: "inspector.tab.inputs" });
   return tabs;
 }

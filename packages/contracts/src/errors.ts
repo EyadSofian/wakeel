@@ -427,6 +427,16 @@ export const ERRORS = {
     fix: "Open the tool in the agent and fix its code, then test it again.",
   },
   // ADR-109: a remote MCP server, reached through egress, failed or answered outside the protocol.
+  workspace_card_test_failed: {
+    status: 502,
+    title: "The card could not complete the live test",
+    fix: "Check the address and workspace secret, then test the card again.",
+  },
+  workspace_card_output_invalid: {
+    status: 422,
+    title: "The response does not match the card output schema",
+    fix: "Check the declared output and the service response.",
+  },
   agent_mcp_failed: {
     status: 502,
     title: "The MCP server at {host} failed: {message}",
