@@ -76,6 +76,8 @@ export const inboxEn = {
   "inbox.system.released": "Released",
   "inbox.system.resolved": "Resolved",
   "inbox.system.aiResumed": "Handed back to the agent",
+  "inbox.system.agentNotPublished": "The agent is not published yet, so a person needs to answer.",
+  "inbox.system.workspaceBlocked": "This workspace cannot run agents right now, so a person needs to answer.",
   "inbox.system.handoff": "The agent asked for a person",
 
   "inbox.delivery.queued": "Waiting to send",
@@ -187,6 +189,7 @@ export const inboxEn = {
   "inbox.health.healthy": "Healthy",
   "inbox.health.warning": "Needs attention",
   "inbox.health.error": "Not working",
+  "inbox.channels.actions": "Actions",
   "inbox.channels.action.setup": "Setup details",
   "inbox.channels.action.check": "Check connection",
   "inbox.channels.action.pause": "Pause",

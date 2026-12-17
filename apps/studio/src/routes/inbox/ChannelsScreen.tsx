@@ -2,6 +2,7 @@ import type { Channel, ChannelKind, ChannelSetup } from "@wakeel/contracts/brows
 import {
   Badge,
   Button,
+  buttonClasses,
   Dialog,
   EmptyState,
   Field,
@@ -30,6 +31,7 @@ import {
 import { useBots, useWorkspace } from "../../api/queries";
 import { useLocale, useT } from "../../i18n";
 import { AppShell } from "../../shell/AppShell";
+import { Menu, MenuItem } from "../../shell/Menu";
 import { Page, PageHeader } from "../../shell/PageHeader";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 import { CONNECTABLE_KINDS, KIND_LABEL } from "./model";
@@ -177,34 +179,60 @@ function ChannelRow({
         <Td>{last}</Td>
         <Td>
           {manage ? (
-            <span className="flex flex-wrap gap-2">
-              {c.kind === "simulator" ? (
-                <Button size="compact" onClick={() => setTrying(true)}>
-                  {t("inbox.channels.action.try")}
-                </Button>
-              ) : (
-                <Button
-                  size="compact"
-                  disabled={setup.isPending}
-                  onClick={() => setup.mutate(c.id, { onSuccess: onSetup })}
-                >
-                  {t("inbox.channels.action.setup")}
-                </Button>
+            <Menu
+              label={t("inbox.channels.actions")}
+              align="end"
+              triggerClassName={buttonClasses("secondary", "compact")}
+              trigger={<span>{t("inbox.channels.actions")}</span>}
+            >
+              {(close) => (
+                <>
+                  {c.kind === "simulator" ? (
+                    <MenuItem
+                      onSelect={() => {
+                        close();
+                        setTrying(true);
+                      }}
+                    >
+                      {t("inbox.channels.action.try")}
+                    </MenuItem>
+                  ) : (
+                    <MenuItem
+                      onSelect={() => {
+                        close();
+                        setup.mutate(c.id, { onSuccess: onSetup });
+                      }}
+                    >
+                      {t("inbox.channels.action.setup")}
+                    </MenuItem>
+                  )}
+                  <MenuItem
+                    onSelect={() => {
+                      close();
+                      check.mutate(c.id);
+                    }}
+                  >
+                    {t("inbox.channels.action.check")}
+                  </MenuItem>
+                  <MenuItem
+                    onSelect={() => {
+                      close();
+                      update.mutate({ id: c.id, patch: { status: paused ? "active" : "paused" } });
+                    }}
+                  >
+                    {t(paused ? "inbox.channels.action.resume" : "inbox.channels.action.pause")}
+                  </MenuItem>
+                  <MenuItem
+                    onSelect={() => {
+                      close();
+                      setConfirm(true);
+                    }}
+                  >
+                    {t("inbox.channels.action.delete")}
+                  </MenuItem>
+                </>
               )}
-              <Button size="compact" disabled={check.isPending} onClick={() => check.mutate(c.id)}>
-                {t("inbox.channels.action.check")}
-              </Button>
-              <Button
-                size="compact"
-                disabled={update.isPending}
-                onClick={() => update.mutate({ id: c.id, patch: { status: paused ? "active" : "paused" } })}
-              >
-                {t(paused ? "inbox.channels.action.resume" : "inbox.channels.action.pause")}
-              </Button>
-              <Button size="compact" variant="danger" onClick={() => setConfirm(true)}>
-                {t("inbox.channels.action.delete")}
-              </Button>
-            </span>
+            </Menu>
           ) : null}
         </Td>
       </Tr>

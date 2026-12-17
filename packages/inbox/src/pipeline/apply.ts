@@ -73,10 +73,8 @@ export async function applyBatch(
         const forwarded = await forwardToAgent(tx, { threadId: r.threadId, messageId: r.messageId, now });
         if (forwarded.forwarded) out.turns.push(forwarded.event.conversationId);
         else if (forwarded.skipped !== "no_agent") {
-          const why = {
-            bot_not_published: "The agent is not published yet, so a person needs to answer.",
-            workspace_blocked: "This workspace cannot run agents right now, so a person needs to answer.",
-          }[forwarded.skipped];
+          // A code, not a sentence: the Studio says it in the reader's language.
+          const why = forwarded.skipped === "workspace_blocked" ? "workspace_blocked" : "agent_not_published";
           await handOffToPeople(tx, r.threadId, why);
           out.events.push({ type: "thread.updated", threadId: r.threadId as InboxEvent["threadId"] });
         }

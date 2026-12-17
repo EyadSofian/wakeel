@@ -72,9 +72,7 @@ export interface Lookups {
   /** Knowledge base sources whose re-sync schedule is due (task 8.5, ADR-042). */
   kbSourcesDue(now: Date, limit: number): Promise<{ sourceId: string; workspaceId: string }[]>;
   /** The channel behind a public webhook address: its workspace, kind and status (ADR-114 §2). */
-  inboxChannel(
-    channelId: string,
-  ): Promise<{ channelId: string; workspaceId: string; kind: string; status: string } | undefined>;
+  inboxChannel(channelId: string): Promise<{ channelId: string; workspaceId: string } | undefined>;
   /** Stored webhook bodies not yet processed and not leased (the inbox sweep). */
   inboxReceiptsDue(limit: number): Promise<{ receiptId: string; workspaceId: string }[]>;
   /** Queued sends whose time has come and whose lease is free. */
@@ -198,8 +196,8 @@ export function createDatabase(options: DatabaseOptions): Database {
         return rows;
       },
       async inboxChannel(channelId) {
-        const { rows } = await pool.query<{ channelId: string; workspaceId: string; kind: string; status: string }>(
-          'select channel_id as "channelId", workspace_id as "workspaceId", kind, status from lookup.channel_by_id($1)',
+        const { rows } = await pool.query<{ channelId: string; workspaceId: string }>(
+          'select channel_id as "channelId", workspace_id as "workspaceId" from lookup.channel_by_id($1)',
           [channelId],
         );
         return rows[0];

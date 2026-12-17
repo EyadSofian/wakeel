@@ -87,12 +87,12 @@ export function buildChannelsApp(deps: ChannelsDeps) {
 
   async function openChannel(channelId: string, kind?: string) {
     const found = await deps.db.lookup.inboxChannel(channelId);
-    if (!found || found.status !== "active" || (kind !== undefined && found.kind !== kind))
-      throw new AppError("channel_unavailable");
+    if (!found) throw new AppError("channel_unavailable");
     const { row, secrets } = await deps.db.withWorkspace(found.workspaceId, async (tx) => {
       const r = await getChannelRow(tx, channelId);
       return { row: r, secrets: await openChannelSecrets(tx, deps.keyring, r) };
     });
+    if (row.status !== "active" || (kind !== undefined && row.kind !== kind)) throw new AppError("channel_unavailable");
     return { workspaceId: found.workspaceId, row, secrets, settings: row.settings as Record<string, never> };
   }
 

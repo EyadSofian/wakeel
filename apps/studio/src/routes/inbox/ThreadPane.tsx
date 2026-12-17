@@ -28,6 +28,8 @@ const SYSTEM_TEXT: Record<string, Parameters<ReturnType<typeof useT>>[0]> = {
   released: "inbox.system.released",
   resolved: "inbox.system.resolved",
   ai_resumed: "inbox.system.aiResumed",
+  agent_not_published: "inbox.system.agentNotPublished",
+  workspace_blocked: "inbox.system.workspaceBlocked",
 };
 
 type Entry = { at: string; kind: "message"; message: InboxMessage } | { at: string; kind: "note"; note: InternalNote };
@@ -46,7 +48,6 @@ export function ThreadPane({
   const detail = useThread(workspaceId, threadId);
   const markRead = useMarkRead(workspaceId, threadId);
   const readSeq = useRef(0);
-  const endRef = useRef<HTMLDivElement>(null);
 
   // Opening a conversation, and every message that arrives while it is open, marks it read.
   useEffect(() => {
@@ -56,11 +57,6 @@ export function ThreadPane({
       markRead.mutate({ seq });
     }
   }, [detail.data?.lastSeq, markRead.mutate]);
-
-  const latest = detail.data?.lastSeq;
-  useEffect(() => {
-    if (latest !== undefined) endRef.current?.scrollIntoView({ block: "end" });
-  }, [latest]);
 
   if (detail.isPending) {
     return (
@@ -78,7 +74,7 @@ export function ThreadPane({
       </div>
     );
   }
-  return <Loaded workspaceId={workspaceId} threadId={threadId} data={detail.data} onBack={onBack} endRef={endRef} />;
+  return <Loaded workspaceId={workspaceId} threadId={threadId} data={detail.data} onBack={onBack} />;
 }
 
 function Loaded({
@@ -86,13 +82,11 @@ function Loaded({
   threadId,
   data,
   onBack,
-  endRef,
 }: {
   workspaceId: string;
   threadId: string;
   data: ThreadDetail;
   onBack: () => void;
-  endRef: React.RefObject<HTMLDivElement | null>;
 }) {
   const t = useT();
   const { locale } = useLocale();
@@ -104,6 +98,19 @@ function Loaded({
   const pending = usePending(workspaceId, threadId);
   const resumeAi = useResumeAi(workspaceId, threadId);
   const [resolving, setResolving] = useState(false);
+  const logRef = useRef<HTMLDivElement>(null);
+  // Scrolls the conversation itself to the newest line, never the page around it.
+  useEffect(() => {
+    const log = logRef.current;
+    if (!log || data.lastSeq < 0) return;
+    const toEnd = () => {
+      log.scrollTop = log.scrollHeight;
+    };
+    toEnd();
+    // Fonts and long lines settle a frame later; follow them to the end.
+    const frame = requestAnimationFrame(toEnd);
+    return () => cancelAnimationFrame(frame);
+  }, [data.lastSeq]);
   const owner = me.members.find((m) => m.id === thread.ownerMembershipId);
   const mine = thread.ownerMembershipId !== null && thread.ownerMembershipId === me.membershipId;
   const clock = useMemo(() => new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" }), [locale]);
@@ -126,7 +133,7 @@ function Loaded({
           <Button
             variant="ghost"
             size="compact"
-            className="md:hidden"
+            className="wk-inbox__back"
             onClick={onBack}
             aria-label={t("inbox.thread.back")}
             icon={<ArrowLeft className="rtl:rotate-180" />}
@@ -167,25 +174,31 @@ function Loaded({
         {claim.isError ? <ProblemBanner error={claim.error} /> : null}
         {pending.isError ? <ProblemBanner error={pending.error} /> : null}
         {resumeAi.isError ? <ProblemBanner error={resumeAi.error} /> : null}
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-small text-secondary">
-          <dt>{t("inbox.context.contact")}</dt>
-          <dd className="text-primary">
-            {data.contact ? <bdi dir="auto">{data.contact.displayName}</bdi> : t("inbox.context.noContact")}
-          </dd>
-          <dt>{t("inbox.context.owner")}</dt>
-          <dd className="text-primary">
-            {owner ? <bdi dir="auto">{(owner as { name?: string }).name ?? owner.id}</bdi> : t("inbox.context.nobody")}
-          </dd>
-          <dt>{t("inbox.context.window")}</dt>
-          <dd className="text-primary">
-            {thread.windowState === "none"
-              ? t("inbox.context.windowNone")
-              : thread.windowState === "open"
-                ? t("inbox.context.windowOpen")
-                : thread.windowState === "tag"
-                  ? t("inbox.context.windowTag")
-                  : t("inbox.context.windowClosed")}
-          </dd>
+        <dl className="m-0 flex flex-wrap gap-x-6 gap-y-1 text-small text-secondary">
+          <div className="flex gap-1">
+            <dt>{t("inbox.context.contact")}:</dt>
+            <dd className="m-0 text-primary">
+              {data.contact ? <bdi dir="auto">{data.contact.displayName}</bdi> : t("inbox.context.noContact")}
+            </dd>
+          </div>
+          <div className="flex gap-1">
+            <dt>{t("inbox.context.owner")}:</dt>
+            <dd className="m-0 text-primary">
+              {owner ? <bdi dir="auto">{owner.name ?? owner.id}</bdi> : t("inbox.context.nobody")}
+            </dd>
+          </div>
+          <div className="flex gap-1">
+            <dt>{t("inbox.context.window")}:</dt>
+            <dd className="m-0 text-primary">
+              {thread.windowState === "none"
+                ? t("inbox.context.windowNone")
+                : thread.windowState === "open"
+                  ? t("inbox.context.windowOpen")
+                  : thread.windowState === "tag"
+                    ? t("inbox.context.windowTag")
+                    : t("inbox.context.windowClosed")}
+            </dd>
+          </div>
         </dl>
       </header>
 
@@ -212,7 +225,6 @@ function Loaded({
             ),
           )
         )}
-        <div ref={endRef} />
       </div>
 
       {can("inbox.reply") && !resolved ? <Composer workspaceId={workspaceId} threadId={threadId} data={data} /> : null}

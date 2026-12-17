@@ -369,7 +369,7 @@ describe("an agent that cannot answer", () => {
     expect(detail.summary).toMatchObject({ handler: "unassigned", aiPaused: true });
     expect(detail.messages.at(-1)).toMatchObject({
       authorType: "system",
-      body: expect.stringContaining("not published"),
+      body: "agent_not_published",
     });
     expect(applied.events.map((e) => e.type)).toContain("thread.updated");
   });

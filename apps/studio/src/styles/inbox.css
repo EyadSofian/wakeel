@@ -1,0 +1,50 @@
+/* The Inbox (ADR-113): the list beside the open conversation; one at a time when the page is narrow. */
+.wk-inbox-wrap {
+  container-type: inline-size;
+  min-inline-size: 0;
+}
+
+.wk-inbox {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: var(--space-4);
+  block-size: calc(100dvh - 14rem);
+  min-block-size: 32rem;
+}
+
+.wk-inbox__list {
+  display: flex;
+  min-block-size: 0;
+  min-inline-size: 0;
+  flex-direction: column;
+  gap: var(--space-3);
+  overflow-y: auto;
+}
+
+.wk-inbox__thread {
+  display: flex;
+  min-block-size: 0;
+  min-inline-size: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+
+.wk-inbox__back {
+  display: none;
+}
+
+@container (max-width: 760px) {
+  .wk-inbox {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wk-inbox[data-open="true"] .wk-inbox__list,
+  .wk-inbox[data-open="false"] .wk-inbox__thread {
+    display: none;
+  }
+  .wk-inbox__back {
+    display: inline-flex;
+  }
+}

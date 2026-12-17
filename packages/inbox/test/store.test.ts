@@ -608,7 +608,7 @@ describe("receipts", () => {
       a.ws,
       async () => (await bare.query("select * from lookup.channel_by_id($1)", [a.channel.id])).rows,
     );
-    expect(channel).toEqual([{ channel_id: a.channel.id, workspace_id: a.ws, kind: "web_chat", status: "active" }]);
+    expect(channel).toEqual([{ channel_id: a.channel.id, workspace_id: a.ws }]);
     const due = (await bare.query("select receipt_id, workspace_id from lookup.receipts_due(10)")).rows;
     expect(due.some((r) => r.workspace_id === a.ws)).toBe(true);
   });

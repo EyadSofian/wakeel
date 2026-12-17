@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import type { InboxView, ThreadSummary } from "@wakeel/contracts/browser";
-import { Badge, Button, EmptyState, HeaderSearch, SEGMENT_ITEM, Skeleton, useDebounced } from "@wakeel/ui";
+import { Badge, Button, EmptyState, HeaderSearch, Skeleton, useDebounced } from "@wakeel/ui";
 import { Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useChannels, useInboxCounts, useInboxEvents, useThreads } from "../../api/inbox";
@@ -53,74 +53,74 @@ export function InboxScreen({
             />
           </div>
         ) : (
-          <div className="grid min-h-0 gap-4 md:grid-cols-3">
-            <section className={`${threadId ? "hidden md:flex" : "flex"} flex-col gap-3`} aria-label={t("inbox.list")}>
-              <HeaderSearch
-                label={t("inbox.search")}
-                placeholder={t("inbox.searchPlaceholder")}
-                value={typed}
-                onChange={setTyped}
-                icon={<Search />}
-              />
-              <fieldset className="wk-segments m-0 flex-wrap" aria-label={t("inbox.views")}>
-                {VIEWS.map((v) => {
-                  const n = v.count ? counts.data?.[v.count] : undefined;
-                  return (
-                    <button
-                      key={v.id}
-                      type="button"
-                      className={SEGMENT_ITEM}
-                      aria-pressed={view === v.id}
-                      onClick={() => setView(v.id)}
-                    >
-                      {t(v.key)}
-                      {n ? ` ${n}` : ""}
-                    </button>
-                  );
-                })}
-              </fieldset>
-              {list.isError ? (
-                <ProblemBanner error={list.error} />
-              ) : list.isPending ? (
-                <div className="flex flex-col gap-2" aria-hidden="true">
-                  {[0, 1, 2, 3].map((i) => (
-                    <Skeleton key={i} className="h-5 w-full" />
-                  ))}
-                </div>
-              ) : rows.length === 0 ? (
-                <EmptyState
-                  title={t(search ? "inbox.empty.filteredTitle" : "inbox.empty.title")}
-                  detail={t(search ? "inbox.empty.filteredDetail" : "inbox.empty.detail")}
+          <div className="wk-inbox-wrap">
+            <div className="wk-inbox" data-open={threadId ? "true" : "false"}>
+              <section className="wk-inbox__list" aria-label={t("inbox.list")}>
+                <HeaderSearch
+                  label={t("inbox.search")}
+                  placeholder={t("inbox.searchPlaceholder")}
+                  value={typed}
+                  onChange={setTyped}
+                  icon={<Search />}
                 />
-              ) : (
-                <ul className="flex flex-col divide-y divide-hairline rounded-lg border border-hairline bg-surface">
-                  {rows.map((r) => (
-                    <li key={r.id}>
-                      <ThreadRow row={r} active={r.id === threadId} onOpen={() => onOpen(r.id)} />
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {list.hasNextPage ? (
-                <Button onClick={() => void list.fetchNextPage()} disabled={list.isFetchingNextPage}>
-                  {t("inbox.loadMore")}
-                </Button>
-              ) : null}
-            </section>
-            <section
-              className={`${threadId ? "flex" : "hidden md:flex"} min-h-0 flex-col overflow-hidden rounded-lg border border-hairline bg-surface md:col-span-2`}
-            >
-              {threadId ? (
-                <ThreadPane
-                  key={threadId}
-                  workspaceId={workspaceId}
-                  threadId={threadId}
-                  onBack={() => onOpen(undefined)}
-                />
-              ) : (
-                <EmptyState title={t("inbox.pick.title")} detail={t("inbox.pick.detail")} />
-              )}
-            </section>
+                <fieldset className="m-0 flex flex-wrap gap-2 border-0 p-0" aria-label={t("inbox.views")}>
+                  {VIEWS.map((v) => {
+                    const n = v.count ? counts.data?.[v.count] : undefined;
+                    return (
+                      <button
+                        key={v.id}
+                        type="button"
+                        aria-pressed={view === v.id}
+                        className={`rounded-full border border-hairline px-3 py-1 text-small ${view === v.id ? "bg-accent-subtle text-accent-text" : "bg-surface text-secondary"}`}
+                        onClick={() => setView(v.id)}
+                      >
+                        {t(v.key)}
+                        {n ? ` ${n}` : ""}
+                      </button>
+                    );
+                  })}
+                </fieldset>
+                {list.isError ? (
+                  <ProblemBanner error={list.error} />
+                ) : list.isPending ? (
+                  <div className="flex flex-col gap-2" aria-hidden="true">
+                    {[0, 1, 2, 3].map((i) => (
+                      <Skeleton key={i} className="h-5 w-full" />
+                    ))}
+                  </div>
+                ) : rows.length === 0 ? (
+                  <EmptyState
+                    title={t(search ? "inbox.empty.filteredTitle" : "inbox.empty.title")}
+                    detail={t(search ? "inbox.empty.filteredDetail" : "inbox.empty.detail")}
+                  />
+                ) : (
+                  <ul className="flex flex-col divide-y divide-hairline rounded-lg border border-hairline bg-surface">
+                    {rows.map((r) => (
+                      <li key={r.id}>
+                        <ThreadRow row={r} active={r.id === threadId} onOpen={() => onOpen(r.id)} />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {list.hasNextPage ? (
+                  <Button onClick={() => void list.fetchNextPage()} disabled={list.isFetchingNextPage}>
+                    {t("inbox.loadMore")}
+                  </Button>
+                ) : null}
+              </section>
+              <section className="wk-inbox__thread">
+                {threadId ? (
+                  <ThreadPane
+                    key={threadId}
+                    workspaceId={workspaceId}
+                    threadId={threadId}
+                    onBack={() => onOpen(undefined)}
+                  />
+                ) : (
+                  <EmptyState title={t("inbox.pick.title")} detail={t("inbox.pick.detail")} />
+                )}
+              </section>
+            </div>
           </div>
         )}
       </Page>

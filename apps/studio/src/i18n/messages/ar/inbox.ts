@@ -74,6 +74,8 @@ export const inboxAr: Record<keyof typeof inboxEn, string> = {
   "inbox.system.released": "تم التحرير",
   "inbox.system.resolved": "تم الإنهاء",
   "inbox.system.aiResumed": "أُعيدت إلى الوكيل",
+  "inbox.system.agentNotPublished": "الوكيل غير منشور بعد، لذلك يحتاج الأمر إلى شخص يجيب.",
+  "inbox.system.workspaceBlocked": "لا يمكن لمساحة العمل هذه تشغيل الوكلاء الآن، لذلك يحتاج الأمر إلى شخص يجيب.",
   "inbox.system.handoff": "طلب الوكيل تدخّل شخص",
 
   "inbox.delivery.queued": "بانتظار الإرسال",
@@ -184,6 +186,7 @@ export const inboxAr: Record<keyof typeof inboxEn, string> = {
   "inbox.health.healthy": "سليمة",
   "inbox.health.warning": "تحتاج انتباهًا",
   "inbox.health.error": "لا تعمل",
+  "inbox.channels.actions": "إجراءات",
   "inbox.channels.action.setup": "تفاصيل الإعداد",
   "inbox.channels.action.check": "فحص الاتصال",
   "inbox.channels.action.pause": "إيقاف مؤقت",

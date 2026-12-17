@@ -324,19 +324,20 @@ create index channel_receipts_due_idx on channel_receipts (received_at) where st
 -- The channel intake knows only a channel id from the URL; the workers know only what is due. Each
 -- function returns ids and the few columns it needs, runs as app_lookup, and is granted to app_rw.
 
-grant select (id, workspace_id, kind, status) on inbox_channels to app_lookup;
+grant select (id, workspace_id) on inbox_channels to app_lookup;
 grant select (id, workspace_id, status, lease_until, received_at) on channel_receipts to app_lookup;
 grant select (id, workspace_id, state, next_attempt_at, lease_until) on outbound_messages to app_lookup;
 grant select (id, workspace_id, agent_conversation_id, agent_out_seq) on inbox_threads to app_lookup;
 grant select (conversation_id, seq) on outbox_events to app_lookup;
 grant select (id, workspace_id, status, snoozed_until) on thread_cycles to app_lookup;
 
+-- Ids only (ADR-015): the caller reads the channel's kind and status inside withWorkspace.
 create function lookup.channel_by_id(p_channel_id text)
-returns table (channel_id text, workspace_id text, kind text, status text)
+returns table (channel_id text, workspace_id text)
 language sql stable security definer
 set search_path = pg_catalog, public
 as $$
-  select c.id, c.workspace_id, c.kind, c.status from public.inbox_channels c where c.id = p_channel_id
+  select c.id, c.workspace_id from public.inbox_channels c where c.id = p_channel_id
 $$;
 
 create function lookup.receipts_due(p_limit integer)
