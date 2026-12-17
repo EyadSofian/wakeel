@@ -1,27 +1,26 @@
-import { CreateIntegrationRequest } from "@wakeel/contracts";
+import { CreateIntegrationRequest, type IntegrationProvider } from "@wakeel/contracts";
 import { type HttpPort, isRecord, jsonOf } from "./http";
+import { type CredentialCheck, checkGoogleSheets, checkZoho, credentialsFailure } from "./oauth";
 
-type CheckResult =
-  | { ok: true; settings: Record<string, string>; secrets: Record<string, string> }
-  | {
-      ok: false;
-      code: "integration_credentials_rejected" | "integration_unreachable";
-      provider: "Odoo";
-      detail: string;
-    };
-
-const fail = (code: "integration_credentials_rejected" | "integration_unreachable", detail: string): CheckResult => ({
-  ok: false,
-  code,
-  provider: "Odoo",
-  detail,
-});
-
-/** Checks the supplied credentials before saving and identifies fields to seal. */
+/** Checks supplied credentials and identifies which fields to seal. */
 export async function checkCredentials(
   r: CreateIntegrationRequest,
-  { http }: { http: HttpPort },
-): Promise<CheckResult> {
+  { http, now = () => new Date() }: { http: HttpPort; now?: () => Date },
+): Promise<CredentialCheck> {
+  switch (r.provider) {
+    case "google_sheets":
+      return checkGoogleSheets(r, http, now());
+    case "zoho_crm":
+      return checkZoho(r, http);
+    case "odoo":
+      return checkOdoo(r, http);
+  }
+}
+
+async function checkOdoo(
+  r: Extract<CreateIntegrationRequest, { provider: "odoo" }>,
+  http: HttpPort,
+): Promise<CredentialCheck> {
   let response: Awaited<ReturnType<HttpPort>>;
   try {
     response = await http({
@@ -37,19 +36,23 @@ export async function checkCredentials(
       timeoutMs: 10_000,
     });
   } catch {
-    return fail("integration_unreachable", "No answer from the address.");
+    return credentialsFailure("Odoo", "integration_unreachable", "No answer from the address.");
   }
   const body = jsonOf(response);
   if (response.status !== 200 || !isRecord(body) || body["jsonrpc"] !== "2.0") {
-    return fail("integration_unreachable", `The address answered ${response.status}, not as Odoo.`);
+    return credentialsFailure(
+      "Odoo",
+      "integration_unreachable",
+      `The address answered ${response.status}, not as Odoo.`,
+    );
   }
   if (isRecord(body["error"])) {
     // Provider errors may echo the submitted key. Keep diagnostics in our own words.
-    return fail("integration_credentials_rejected", "Check the database, login and API key.");
+    return credentialsFailure("Odoo", "integration_credentials_rejected", "Check the database, login and API key.");
   }
   const uid = body["result"];
   if (typeof uid !== "number" || !Number.isSafeInteger(uid) || uid < 1) {
-    return fail("integration_credentials_rejected", "The login or the API key is wrong.");
+    return credentialsFailure("Odoo", "integration_credentials_rejected", "The login or the API key is wrong.");
   }
   return {
     ok: true,
@@ -58,12 +61,32 @@ export async function checkCredentials(
   };
 }
 
-/** Rebuilds the connection request from its public settings and opened key. */
+/** Rebuilds a check request without exposing the opened secrets on public connection data. */
 export function storedRequest(
+  provider: IntegrationProvider,
   name: string,
   settings: Record<string, unknown>,
   secrets: Record<string, string>,
 ): CreateIntegrationRequest | null {
-  const parsed = CreateIntegrationRequest.safeParse({ ...settings, provider: "odoo", name, apiKey: secrets["apiKey"] });
+  const fields = { provider, name };
+  const input =
+    provider === "google_sheets"
+      ? { ...fields, serviceAccountJson: secrets["serviceAccountJson"] }
+      : provider === "zoho_crm"
+        ? {
+            ...fields,
+            dataCentre: settings["dataCentre"],
+            clientId: secrets["clientId"],
+            clientSecret: secrets["clientSecret"],
+            refreshToken: secrets["refreshToken"],
+          }
+        : {
+            ...fields,
+            url: settings["url"],
+            database: settings["database"],
+            login: settings["login"],
+            apiKey: secrets["apiKey"],
+          };
+  const parsed = CreateIntegrationRequest.safeParse(input);
   return parsed.success ? parsed.data : null;
 }

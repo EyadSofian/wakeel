@@ -1,10 +1,6 @@
-/**
- * Integration connections (ADR-120). Kept in its own file so screens translated in parallel do not
- * collide in one catalogue; `en.ts` and `ar.ts` spread these in. Arabic is Modern Standard Arabic.
- */
+/** Route-local catalogue for the Integrations settings screen (ADR-102 §3). */
 export const integrationsEn = {
   "integrations.loadMore": "Load more",
-  "integrations.tab": "Integrations",
   "integrations.connected.title": "Your connections",
   "integrations.gallery.title": "Connect an app",
   "integrations.connect": "Connect",
@@ -48,3 +44,5 @@ export const integrationsEn = {
   "integrations.steps.odoo.4": "Use a user whose access rights fit what the agent may do.",
   "integrations.openGuide": "Open {provider}",
 } as const;
+
+export type IntegrationMessageKey = keyof typeof integrationsEn;

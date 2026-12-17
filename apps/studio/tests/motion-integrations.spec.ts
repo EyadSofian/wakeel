@@ -6,8 +6,15 @@ const selected = process.env["REVIEW_SCREEN"];
 
 if (!selected || selected === "integrations") {
   test.use({ video: { mode: "on", size: { width: 1280, height: 720 } } });
-  for (const motion of ["no-preference", "reduce"] as const) {
-    test(`Odoo connection dialog with ${motion} motion`, async ({ page }) => {
+  for (const [provider, motion] of [
+    ["Odoo", "no-preference"],
+    ["Odoo", "reduce"],
+    ["Google Sheets", "no-preference"],
+    ["Google Sheets", "reduce"],
+    ["Zoho CRM", "no-preference"],
+    ["Zoho CRM", "reduce"],
+  ] as const) {
+    test(`${provider} connection dialog with ${motion} motion`, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: motion });
       await page.setViewportSize({ width: 1280, height: 720 });
       await mockApi(page, "default", "typical", "conversation", { integrations: true });
@@ -15,7 +22,9 @@ if (!selected || selected === "integrations") {
         json(route, 200, { data: [], nextCursor: null }),
       );
       await page.goto(`/w/${WS}/settings/integrations`);
-      const connect = page.getByRole("button", { name: "Connect", exact: true });
+      const connect = page
+        .getByRole("article", { name: provider, exact: true })
+        .getByRole("button", { name: "Connect", exact: true });
       await connect.focus();
       await page.keyboard.press("Enter");
       const dialog = page.getByRole("dialog");

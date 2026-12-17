@@ -1,4 +1,4 @@
-import type { IntegrationConnection } from "@wakeel/contracts/browser";
+import type { IntegrationConnection, IntegrationProvider } from "@wakeel/contracts/browser";
 import { Button, buttonClasses, Dialog, EmptyState, Field, Input, Skeleton } from "@wakeel/ui";
 import { MoreHorizontal, Plus } from "lucide-react";
 import { type FormEvent, useRef, useState } from "react";
@@ -10,10 +10,11 @@ import {
   useUpdateIntegration,
 } from "../../api/integrations";
 import { useWorkspace } from "../../api/queries";
-import { type MessageKey, useLocale, useT } from "../../i18n";
+import { useLocale } from "../../i18n";
 import { Menu, MenuItem } from "../../shell/Menu";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 import { ConnectIntegrationDialog } from "./ConnectIntegrationDialog";
+import { integrationProviders, useIntegrationMessages, useIntegrationProviderCopy } from "./integration-provider-copy";
 import { SettingsLayout } from "./SettingsLayout";
 
 /**
@@ -21,7 +22,8 @@ import { SettingsLayout } from "./SettingsLayout";
  * connect. Connecting checks the details with the app first; nothing secret is ever shown back.
  */
 export function Integrations({ workspaceId }: { workspaceId: string }) {
-  const t = useT();
+  const t = useIntegrationMessages();
+  const { provider: providerCopy } = useIntegrationProviderCopy();
   const workspace = useWorkspace(workspaceId);
   const canManage = workspace.data?.permissions.includes("integration.manage") ?? false;
   const canRead = workspace.data?.permissions.includes("integration.read") ?? false;
@@ -31,10 +33,11 @@ export function Integrations({ workspaceId }: { workspaceId: string }) {
   const [dialog, setDialog] = useState<{
     open: boolean;
     instance: number;
+    provider: IntegrationProvider;
     replacing: IntegrationConnection | undefined;
   }>();
-  const connect = (replacing?: IntegrationConnection) =>
-    setDialog((current) => ({ open: true, instance: (current?.instance ?? 0) + 1, replacing }));
+  const connect = (provider: IntegrationProvider, replacing?: IntegrationConnection) =>
+    setDialog((current) => ({ open: true, instance: (current?.instance ?? 0) + 1, provider, replacing }));
 
   return (
     <SettingsLayout workspaceId={workspaceId} tab="integrations">
@@ -65,7 +68,7 @@ export function Integrations({ workspaceId }: { workspaceId: string }) {
                       workspaceId={workspaceId}
                       connection={c}
                       canManage={canManage}
-                      onReplace={() => connect(c)}
+                      onReplace={() => connect(c.provider, c)}
                     />
                   </li>
                 ))}
@@ -84,22 +87,29 @@ export function Integrations({ workspaceId }: { workspaceId: string }) {
             <h2 id="int-gallery" className="wk-int__title">
               {t("integrations.gallery.title")}
             </h2>
-            <article className="wk-int-app">
-              <AppMark size="lg" />
-              <div>
-                <h3 className="wk-int-app__name">{t("integrations.provider.odoo")}</h3>
-                <p className="wk-int-app__about">{t("integrations.about.odoo")}</p>
-              </div>
-              {canManage ? (
-                <Button
-                  ref={connectButton}
-                  icon={<Plus className="size-icon" aria-hidden="true" />}
-                  onClick={() => connect()}
-                >
-                  {t("integrations.connect")}
-                </Button>
-              ) : null}
-            </article>
+            {integrationProviders.map((provider) => {
+              const { name, description } = providerCopy(provider);
+              return (
+                <article className="wk-int-app" key={provider} aria-label={name}>
+                  <AppMark provider={provider} size="lg" />
+                  <div>
+                    <h3 className="wk-int-app__name">{name}</h3>
+                    <p className="wk-int-app__about">{description}</p>
+                  </div>
+                  {canManage ? (
+                    <Button
+                      icon={<Plus className="size-icon" aria-hidden="true" />}
+                      onClick={(event) => {
+                        connectButton.current = event.currentTarget;
+                        connect(provider);
+                      }}
+                    >
+                      {t("integrations.connect")}
+                    </Button>
+                  ) : null}
+                </article>
+              );
+            })}
           </section>
         </div>
       )}
@@ -107,6 +117,7 @@ export function Integrations({ workspaceId }: { workspaceId: string }) {
         <ConnectIntegrationDialog
           key={dialog.instance}
           open={dialog.open}
+          provider={dialog.provider}
           workspaceId={workspaceId}
           replacing={dialog.replacing}
           onCloseAutoFocus={(event) => {
@@ -120,12 +131,6 @@ export function Integrations({ workspaceId }: { workspaceId: string }) {
   );
 }
 
-const SETTING_LABEL: Record<string, MessageKey> = {
-  url: "integrations.setting.url",
-  database: "integrations.setting.database",
-  login: "integrations.setting.login",
-};
-
 function ConnectionCard({
   workspaceId,
   connection: c,
@@ -137,22 +142,30 @@ function ConnectionCard({
   canManage: boolean;
   onReplace: () => void;
 }) {
-  const t = useT();
+  const t = useIntegrationMessages();
+  const { provider: providerCopy, labels } = useIntegrationProviderCopy();
+  const { name } = providerCopy(c.provider);
   const { formatDate } = useLocale();
   const check = useCheckIntegration(workspaceId);
   const disconnect = useDisconnectIntegration(workspaceId);
   const [renaming, setRenaming] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const settings = Object.entries(c.settings).filter(([k, v]) => SETTING_LABEL[k] && typeof v === "string");
+  const settings = [
+    [t("integrations.setting.url"), c.settings.url],
+    [t("integrations.setting.database"), c.settings.database],
+    [t("integrations.setting.login"), c.settings.login],
+    [labels.accountEmail, c.settings.accountEmail],
+    [labels.region, c.settings.dataCentre],
+  ].filter(([, value]) => value !== undefined);
   return (
     <article className="wk-int-card" aria-labelledby={`int-${c.id}`}>
       <header className="wk-int-card__head">
-        <AppMark />
+        <AppMark provider={c.provider} />
         <div className="wk-int-card__who">
           <h3 id={`int-${c.id}`} className="wk-int-card__name">
             <bdi dir="auto">{c.name}</bdi>
           </h3>
-          <span className="wk-int-card__provider">{t("integrations.provider.odoo")}</span>
+          <span className="wk-int-card__provider">{name}</span>
         </div>
         {canManage ? (
           <Menu
@@ -203,9 +216,7 @@ function ConnectionCard({
       <div className="flex flex-col gap-2">
         <span className="wk-int-status" data-status={c.status} aria-live="polite">
           <span className="wk-int-status__label">
-            {check.isPending
-              ? t("integrations.connecting", { provider: t("integrations.provider.odoo") })
-              : t(`integrations.status.${c.status}` as MessageKey)}
+            {check.isPending ? t("integrations.connecting", { provider: name }) : t(`integrations.status.${c.status}`)}
           </span>
           {c.lastCheckedAt && !check.isPending ? (
             <span>
@@ -218,15 +229,17 @@ function ConnectionCard({
         </span>
         {c.statusDetail && c.status !== "connected" ? (
           <p className="wk-int-card__problem">
-            {t(c.status === "error" ? "integrations.status.error.help" : "integrations.status.expired.help")}
+            {c.provider === "odoo"
+              ? t(c.status === "error" ? "integrations.status.error.help" : "integrations.status.expired.help")
+              : labels.checkHelp}
           </p>
         ) : null}
       </div>
       {settings.length > 0 ? (
         <dl className="wk-props">
-          {settings.map(([k, v]) => (
-            <div key={k} className="contents">
-              <dt>{t(SETTING_LABEL[k] as MessageKey)}</dt>
+          {settings.map(([label, v]) => (
+            <div key={label} className="contents">
+              <dt>{label}</dt>
               <dd>
                 <bdi dir="ltr" className="truncate" title={String(v)}>
                   {String(v)}
@@ -242,7 +255,9 @@ function ConnectionCard({
         open={confirming}
         onOpenChange={setConfirming}
         title={t("integrations.disconnect.title", { name: c.name })}
-        description={t("integrations.disconnect.detail", { provider: t("integrations.provider.odoo") })}
+        description={
+          c.provider === "zoho_crm" ? labels.revoke : t("integrations.disconnect.detail", { provider: name })
+        }
         footer={
           <>
             <Button onClick={() => setConfirming(false)}>{t("integrations.cancel")}</Button>
@@ -277,7 +292,7 @@ function RenameDialog({
   open: boolean;
   onClose: () => void;
 }) {
-  const t = useT();
+  const t = useIntegrationMessages();
   const update = useUpdateIntegration(workspaceId);
   const [name, setName] = useState(connection.name);
   const submit = (e: FormEvent) => {

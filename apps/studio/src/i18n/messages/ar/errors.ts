@@ -686,7 +686,11 @@ export const ERRORS_AR: Record<ErrorCode, { title: string; fix: string }> = {
   card_name_taken: { title: "توجد بطاقة بهذا الاسم", fix: "اختر اسمًا مختلفًا." },
   integration_credentials_rejected: {
     title: "لم يقبل {provider} هذه البيانات",
-    fix: "راجع اسم قاعدة البيانات واسم الدخول ومفتاح API، ثم حاول مرة أخرى.",
+    fix: "راجع بيانات الحساب في النموذج وحاول مرة أخرى.",
+  },
+  integration_google_key_invalid: {
+    title: "مفتاح حساب خدمة Google غير صالح",
+    fix: "نزّل مفتاح JSON لحساب الخدمة واستخدم الملف كاملًا.",
   },
   integration_unreachable: {
     title: "تعذّر الوصول إلى {provider}",

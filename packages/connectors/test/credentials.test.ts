@@ -61,8 +61,8 @@ describe("Odoo", () => {
 
   it("rechecks only complete stored credentials", () => {
     const { name, url, database, login, apiKey } = request;
-    expect(storedRequest(name, { url, database, login }, { apiKey })).toEqual(request);
-    expect(storedRequest(name, { url }, { apiKey })).toBeNull();
+    expect(storedRequest("odoo", name, { url, database, login }, { apiKey })).toEqual(request);
+    expect(storedRequest("odoo", name, { url }, { apiKey })).toBeNull();
   });
 
   it("says unreachable when the address does not answer as Odoo", async () => {

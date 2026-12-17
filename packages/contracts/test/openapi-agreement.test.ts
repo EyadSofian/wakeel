@@ -131,7 +131,9 @@ const integrationsSpec = parse(
 
 describe("the integrations OpenAPI and zod agree", () => {
   test.each([
-    ["CreateIntegrationRequest", c.CreateIntegrationRequest],
+    ["OdooConnectionRequest", c.CreateIntegrationRequest.options[0]],
+    ["GoogleConnectionRequest", c.CreateIntegrationRequest.options[1]],
+    ["ZohoConnectionRequest", c.CreateIntegrationRequest.options[2]],
     ["UpdateIntegrationRequest", c.UpdateIntegrationRequest],
     ["IntegrationConnection", c.IntegrationConnection],
     ["IntegrationList", c.IntegrationList],
@@ -149,7 +151,7 @@ describe("the integrations OpenAPI and zod agree", () => {
       apiKey: "fixture-key",
       url: "https://erp.example.test/",
     };
-    expect(c.CreateIntegrationRequest.parse(fixture).url).toBe("https://erp.example.test");
+    expect(c.CreateIntegrationRequest.parse(fixture)).toMatchObject({ url: "https://erp.example.test" });
     for (const url of [
       "http://erp.example.test",
       "https://user:fixture-key@erp.example.test",

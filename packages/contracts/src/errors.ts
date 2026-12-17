@@ -937,7 +937,12 @@ export const ERRORS = {
   integration_credentials_rejected: {
     status: 422,
     title: "{provider} did not accept these details",
-    fix: "Check the database, login and API key, then try again.",
+    fix: "Check the account details in the form and try again.",
+  },
+  integration_google_key_invalid: {
+    status: 422,
+    title: "The Google service account key is invalid",
+    fix: "Download a JSON key for the service account and use the entire file.",
   },
   integration_unreachable: {
     status: 502,
