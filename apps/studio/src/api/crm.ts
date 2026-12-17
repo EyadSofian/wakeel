@@ -46,7 +46,10 @@ export const usePipelines = (ws: string) =>
     queryFn: () => api<{ data: Pipeline[] }>("GET", `${base(ws)}/pipelines`).then((p) => p.data),
   });
 
-export function useDeals(ws: string, filter: { pipelineId?: string; status?: string; needsAttention?: boolean }) {
+export function useDeals(
+  ws: string,
+  filter: { pipelineId?: string; status?: string; needsAttention?: boolean; search?: string },
+) {
   const key = JSON.stringify(filter);
   return useInfiniteQuery({
     queryKey: crmKeys.deals(ws, key),
@@ -57,6 +60,7 @@ export function useDeals(ws: string, filter: { pipelineId?: string; status?: str
       if (filter.pipelineId) q.set("pipelineId", filter.pipelineId);
       if (filter.status) q.set("status", filter.status);
       if (filter.needsAttention) q.set("needsAttention", "true");
+      if (filter.search) q.set("search", filter.search);
       if (pageParam) q.set("cursor", pageParam);
       return api<DealPage>("GET", `${base(ws)}/deals?${q}`);
     },

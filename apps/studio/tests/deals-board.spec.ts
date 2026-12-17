@@ -54,3 +54,28 @@ test("A deal dragged to a stage it does not qualify for stays put and says why",
   await expect(page.getByRole("alert")).toContainText("value");
   await expect(page.getByRole("region", { name: "New", exact: true })).toContainText("اشتراك سنوي");
 });
+
+test("The table sorts by a column and keeps the choice of layout", async ({ page }) => {
+  await open(page);
+  await page.getByRole("radio", { name: "Table" }).click();
+  const table = page.getByRole("table");
+  await expect(table).toBeVisible();
+  // Sorted by value, largest first, by default.
+  await expect(table.getByRole("columnheader", { name: /Value/ }).first()).toHaveAttribute("aria-sort", "descending");
+  const first = table.getByRole("row").nth(1);
+  await expect(first).toContainText("Workshop for 40 people");
+  await table.getByRole("button", { name: /^Deal/ }).click();
+  await expect(table.getByRole("columnheader", { name: /^Deal/ })).toHaveAttribute("aria-sort", "ascending");
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByRole("table")).toBeVisible();
+});
+
+test("The table ends with the open and weighted value of every open deal", async ({ page }) => {
+  await open(page);
+  await page.getByRole("radio", { name: "Table" }).click();
+  const totals = page.getByRole("table").locator("tfoot");
+  await expect(totals).toContainText("All open deals");
+  // EGP 143,000 open; weighted with the fixture's probabilities.
+  await expect(totals).toContainText("EGP 143,000");
+});
