@@ -19,6 +19,8 @@ export const contacts = pgTable("contacts", {
   email: text("email"),
   language: text("language").notNull().default("ar"),
   ownerMemberId: text("owner_member_id"),
+  /** ADR-115: the company a contact works for. */
+  companyId: text("company_id"),
   consent: jsonb("consent").notNull().default(emptyObject),
   customFields: jsonb("custom_fields").notNull().default(emptyObject),
   status: text("status").notNull().default("active"),

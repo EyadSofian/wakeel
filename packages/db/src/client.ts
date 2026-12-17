@@ -85,6 +85,8 @@ export interface Lookups {
   ): Promise<{ threadId: string; workspaceId: string } | undefined>;
   /** Snoozed cycles whose time has come. */
   inboxSnoozesDue(limit: number): Promise<{ cycleId: string; workspaceId: string }[]>;
+  /** Open tasks whose reminder time has come and has not fired (ADR-115 §3). */
+  crmTaskRemindersDue(limit: number): Promise<{ taskId: string; workspaceId: string }[]>;
 }
 
 /** Opens a pool for the app_rw role. The pool itself is never exposed. */
@@ -233,6 +235,13 @@ export function createDatabase(options: DatabaseOptions): Database {
       async inboxSnoozesDue(limit) {
         const { rows } = await pool.query<{ cycleId: string; workspaceId: string }>(
           'select cycle_id as "cycleId", workspace_id as "workspaceId" from lookup.snoozes_due($1)',
+          [limit],
+        );
+        return rows;
+      },
+      async crmTaskRemindersDue(limit) {
+        const { rows } = await pool.query<{ taskId: string; workspaceId: string }>(
+          'select task_id as "taskId", workspace_id as "workspaceId" from lookup.task_reminders_due($1)',
           [limit],
         );
         return rows;

@@ -33,7 +33,7 @@ import { Menu, MenuItem } from "../../shell/Menu";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 import { ChannelMark } from "./ChannelMark";
 import { DeliveryIcon } from "./DeliveryIcon";
-import { clientKey, DELIVERY_LABEL, Drafts, HANDLER_LABEL, KIND_LABEL, retryKind, windowRemaining } from "./model";
+import { clientKey, Drafts, HANDLER_LABEL, KIND_LABEL, retryKind, windowRemaining } from "./model";
 
 const CATEGORIES = ["resolved", "won", "booked", "not_interested", "support", "spam", "other"] as const;
 const SYSTEM_TEXT: Record<string, Parameters<ReturnType<typeof useT>>[0]> = {
@@ -460,13 +460,53 @@ function MoreMenu({ workspaceId, threadId, handler }: { workspaceId: string; thr
         {(close) => (
           <>
             {handler !== "ai" ? (
-              <MenuItem onSelect={() => (close(), resumeAi.mutate())}>{t("inbox.action.resumeAi")}</MenuItem>
+              <MenuItem
+                onSelect={() => {
+                  close();
+                  resumeAi.mutate();
+                }}
+              >
+                {t("inbox.action.resumeAi")}
+              </MenuItem>
             ) : null}
-            <MenuItem onSelect={() => (close(), pending.mutate())}>{t("inbox.action.pending")}</MenuItem>
-            <MenuItem onSelect={() => (close(), snooze.mutate(at(1)))}>{t("inbox.snooze.oneHour")}</MenuItem>
-            <MenuItem onSelect={() => (close(), snooze.mutate(at(4)))}>{t("inbox.snooze.fourHours")}</MenuItem>
-            <MenuItem onSelect={() => (close(), snooze.mutate(tomorrow()))}>{t("inbox.snooze.tomorrow")}</MenuItem>
-            <MenuItem onSelect={() => (close(), snooze.mutate({ untilReply: true }))}>
+            <MenuItem
+              onSelect={() => {
+                close();
+                pending.mutate();
+              }}
+            >
+              {t("inbox.action.pending")}
+            </MenuItem>
+            <MenuItem
+              onSelect={() => {
+                close();
+                snooze.mutate(at(1));
+              }}
+            >
+              {t("inbox.snooze.oneHour")}
+            </MenuItem>
+            <MenuItem
+              onSelect={() => {
+                close();
+                snooze.mutate(at(4));
+              }}
+            >
+              {t("inbox.snooze.fourHours")}
+            </MenuItem>
+            <MenuItem
+              onSelect={() => {
+                close();
+                snooze.mutate(tomorrow());
+              }}
+            >
+              {t("inbox.snooze.tomorrow")}
+            </MenuItem>
+            <MenuItem
+              onSelect={() => {
+                close();
+                snooze.mutate({ untilReply: true });
+              }}
+            >
               {t("inbox.snooze.untilReply")}
             </MenuItem>
           </>

@@ -72,6 +72,18 @@ export const InternalNoteId = entityId("inote");
 export const OwnershipChangeId = entityId("own");
 export const ReadStateId = entityId("rd");
 export const ChannelReceiptId = entityId("rcp");
+/** ADR-115: the CRM and tasks. */
+export const CompanyId = entityId("co");
+export const LabelId = entityId("lbl");
+export const CustomFieldId = entityId("cfd");
+export const PipelineId = entityId("pip");
+export const StageId = entityId("stg");
+export const LostReasonId = entityId("lrs");
+export const DealId = entityId("deal");
+export const DealLineItemId = entityId("dli");
+export const DealStageChangeId = entityId("dsc");
+export const DealNoteId = entityId("dnt");
+export const TaskId = entityId("task");
 
 export const WorkflowId = elementId("wf");
 export const NodeId = elementId("node");

@@ -20,6 +20,7 @@ export * from "./card";
 export * from "./common";
 export * from "./connections";
 export * from "./conversation-history";
+export * from "./crm";
 export * from "./diff";
 export * from "./entitlement";
 export * from "./errors";

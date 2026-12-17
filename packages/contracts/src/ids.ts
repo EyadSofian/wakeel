@@ -75,6 +75,18 @@ export const ENTITY_PREFIXES = [
   "own",
   "rd",
   "rcp",
+  // ADR-115: the CRM (companies, pipelines, deals) and tasks.
+  "co",
+  "lbl",
+  "cfd",
+  "pip",
+  "stg",
+  "lrs",
+  "deal",
+  "dli",
+  "dsc",
+  "dnt",
+  "task",
 ] as const;
 export type EntityPrefix = (typeof ENTITY_PREFIXES)[number];
 

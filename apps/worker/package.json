@@ -19,6 +19,7 @@
     "@wakeel/db": "workspace:*",
     "@wakeel/engine": "workspace:*",
     "@wakeel/evals": "workspace:*",
+    "@wakeel/crm": "workspace:*",
     "@wakeel/inbox": "workspace:*",
     "@wakeel/llm": "workspace:*",
     "@wakeel/retrieval": "workspace:*",

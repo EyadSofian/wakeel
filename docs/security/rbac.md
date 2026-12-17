@@ -44,6 +44,13 @@
 | `inbox.manage_channels` | ✓ | ✓ |  |  |  |
 | `contact.read` | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `contact.write` | ✓ | ✓ | ✓ | ✓ |  |
+| `crm.read` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `crm.write` | ✓ | ✓ | ✓ | ✓ |  |
+| `crm.override` | ✓ | ✓ |  |  |  |
+| `crm.configure` | ✓ | ✓ |  |  |  |
+| `task.read` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `task.write` | ✓ | ✓ | ✓ | ✓ |  |
+| `task.manage` | ✓ | ✓ |  |  |  |
 
 ## Rules that depend on the target
 

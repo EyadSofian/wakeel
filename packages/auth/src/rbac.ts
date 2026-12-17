@@ -54,6 +54,17 @@ export const PERMISSIONS = {
   "inbox.manage_channels": ["owner", "admin"],
   "contact.read": ["owner", "admin", "builder", "agent", "viewer"],
   "contact.write": ["owner", "admin", "builder", "agent"],
+
+  // ADR-115: deals, pipelines and tasks. Every role that reads sees the whole pipeline, which is the
+  // ADR's default for small teams; the store already takes a narrower viewer for when a workspace
+  // setting can restrict `agent` to the deals they own.
+  "crm.read": ["owner", "admin", "builder", "agent", "viewer"],
+  "crm.write": ["owner", "admin", "builder", "agent"],
+  "crm.override": ["owner", "admin"],
+  "crm.configure": ["owner", "admin"],
+  "task.read": ["owner", "admin", "builder", "agent", "viewer"],
+  "task.write": ["owner", "admin", "builder", "agent"],
+  "task.manage": ["owner", "admin"],
 } as const satisfies Record<string, readonly WorkspaceRole[]>;
 
 export type Permission = keyof typeof PERMISSIONS;

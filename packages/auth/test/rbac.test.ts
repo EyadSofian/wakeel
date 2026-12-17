@@ -48,6 +48,13 @@ inbox.assign        Y Y . . .
 inbox.manage_channels Y Y . . .
 contact.read        Y Y Y Y Y
 contact.write       Y Y Y Y .
+crm.read            Y Y Y Y Y
+crm.write           Y Y Y Y .
+crm.override        Y Y . . .
+crm.configure       Y Y . . .
+task.read           Y Y Y Y Y
+task.write          Y Y Y Y .
+task.manage         Y Y . . .
 `
   .trim()
   .split("\n")

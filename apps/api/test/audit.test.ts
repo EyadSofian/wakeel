@@ -125,7 +125,10 @@ describe("every Phase 1 mutation route writes one entry", () => {
     // agency actions in agencies.test.ts; channel, contact, thread and message actions in inbox.test.ts.
     expect([...seen].sort()).toEqual(
       AUDIT_ACTIONS.filter(
-        (a) => !/^(secret|bot|workflow|connection|config_var|file|agency|channel|contact|thread|message)\./.test(a),
+        (a) =>
+          !/^(secret|bot|workflow|connection|config_var|file|agency|channel|contact|thread|message|pipeline|deal|task|crm_setting)\./.test(
+            a,
+          ),
       ).sort(),
     );
   });

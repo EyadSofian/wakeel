@@ -1,5 +1,6 @@
 import { driverFor, egressHttp } from "@wakeel/channels";
 import type { InboxEvent } from "@wakeel/contracts";
+import { fireReminder } from "@wakeel/crm/store";
 import type { Database, Keyring } from "@wakeel/db";
 import { applyBatch, dispatchOutbound } from "@wakeel/inbox/pipeline";
 import {
@@ -24,7 +25,8 @@ export type InboxJob =
   | { kind: "receipt"; workspaceId: string; receiptId: string }
   | { kind: "agent-output"; workspaceId: string; threadId: string }
   | { kind: "outbound"; workspaceId: string; outboundId: string }
-  | { kind: "wake"; workspaceId: string; cycleId: string };
+  | { kind: "wake"; workspaceId: string; cycleId: string }
+  | { kind: "task-reminder"; workspaceId: string; taskId: string };
 
 export interface InboxDeps {
   db: Database;
@@ -52,7 +54,9 @@ export function inboxEnqueuer(queue: Queue): (job: InboxJob, delayMs?: number) =
           ? `agent-output:${job.threadId}`
           : job.kind === "outbound"
             ? `outbound:${job.outboundId}`
-            : `wake:${job.cycleId}`;
+            : job.kind === "wake"
+              ? `wake:${job.cycleId}`
+              : `task-reminder:${job.taskId}`;
     await queue.add(job.kind, job, {
       jobId: delayMs ? `${id}:${Date.now()}` : id,
       ...(delayMs ? { delay: delayMs } : {}),
@@ -143,19 +147,31 @@ async function processWake(deps: InboxDeps, workspaceId: string, cycleId: string
   if (woke) deps.logger.debug({ cycleId }, "snoozed conversation woke");
 }
 
+/**
+ * Marks a task's reminder fired once. The Studio shows a reminding task from its times alone; the
+ * flag only makes the worker's pass idempotent, so a duplicate or late job is a no-op.
+ */
+async function processTaskReminder(deps: InboxDeps, workspaceId: string, taskId: string): Promise<void> {
+  const now = (deps.now ?? (() => new Date()))();
+  const task = await deps.db.withWorkspace(workspaceId, (tx) => fireReminder(tx, taskId, now));
+  if (task) deps.logger.debug({ taskId }, "task reminder fired");
+}
+
 /** Finds what is due and enqueues it. Runs every second; every enqueue is de-duplicated by id. */
 export async function sweepInbox(deps: InboxDeps): Promise<number> {
-  const [receipts, outbound, threads, snoozes] = await Promise.all([
+  const [receipts, outbound, threads, snoozes, reminders] = await Promise.all([
     deps.db.lookup.inboxReceiptsDue(50),
     deps.db.lookup.inboxOutboundDue(50),
     deps.db.lookup.inboxThreadsWithAgentOutput(50),
     deps.db.lookup.inboxSnoozesDue(50),
+    deps.db.lookup.crmTaskRemindersDue(50),
   ]);
   for (const r of receipts) await deps.add({ kind: "receipt", ...r });
   for (const o of outbound) await deps.add({ kind: "outbound", ...o });
   for (const t of threads) await deps.add({ kind: "agent-output", ...t });
   for (const s of snoozes) await deps.add({ kind: "wake", ...s });
-  return receipts.length + outbound.length + threads.length + snoozes.length;
+  for (const r of reminders) await deps.add({ kind: "task-reminder", ...r });
+  return receipts.length + outbound.length + threads.length + snoozes.length + reminders.length;
 }
 
 export function inboxProcessor(deps: InboxDeps): Processor {
@@ -171,6 +187,8 @@ export function inboxProcessor(deps: InboxDeps): Processor {
         return processOutbound(deps, data.workspaceId, data.outboundId);
       case "wake":
         return processWake(deps, data.workspaceId, data.cycleId);
+      case "task-reminder":
+        return processTaskReminder(deps, data.workspaceId, data.taskId);
     }
   };
 }

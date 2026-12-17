@@ -59,6 +59,23 @@ export const AUDIT_ACTIONS = [
   "thread.resolved",
   "thread.ai_resumed",
   "message.retried",
+  // ADR-115: CRM. Meta holds ids and stage names, never notes, values of custom fields or contact text.
+  "pipeline.created",
+  "pipeline.updated",
+  "pipeline.archived",
+  "deal.created",
+  "deal.updated",
+  "deal.stage_changed",
+  "deal.won",
+  "deal.lost",
+  "deal.reopened",
+  "deal.assigned",
+  "task.created",
+  "task.updated",
+  "task.completed",
+  "task.cancelled",
+  "task.reassigned",
+  "crm_setting.changed",
 ] as const;
 export type AuditActionName = (typeof AUDIT_ACTIONS)[number];
 

@@ -267,7 +267,12 @@ export interface Browser {
   cookie: string;
   csrf: string;
   get(url: string): Promise<InjectResponse>;
-  send(method: "POST" | "PATCH" | "PUT" | "DELETE", url: string, body?: unknown): Promise<InjectResponse>;
+  send(
+    method: "POST" | "PATCH" | "PUT" | "DELETE",
+    url: string,
+    body?: unknown,
+    headers?: Record<string, string>,
+  ): Promise<InjectResponse>;
 }
 
 export const cookieHeader = (raw: unknown) =>
@@ -295,11 +300,11 @@ export function asBrowser(app: App, who: Pick<Browser, "userId" | "email" | "coo
   return {
     ...who,
     get: (url) => app.inject({ method: "GET", url, headers: { cookie } }),
-    send: (method, url, body) =>
+    send: (method, url, body, headers = {}) =>
       app.inject({
         method,
         url,
-        headers: { cookie, origin: STUDIO, "x-csrf-token": csrf },
+        headers: { cookie, origin: STUDIO, "x-csrf-token": csrf, ...headers },
         ...(body === undefined ? {} : { payload: body as object }),
       }),
   };

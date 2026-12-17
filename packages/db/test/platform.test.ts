@@ -290,6 +290,7 @@ describe("lookups (ADR-015)", () => {
       "outbound_due",
       "receipts_due",
       "snoozes_due",
+      "task_reminders_due",
       "thread_of_agent_conversation",
       "threads_with_agent_output",
       "user_workspace_counts",
@@ -334,8 +335,8 @@ describe("lookups (ADR-015)", () => {
     ]);
     expect(rows.filter((row) => maintenance.has(row.fn))).toHaveLength(2);
     // Nine lookups since 0032 added kb_sources_due_v2 (ADR-087 §6); twelve since 0035 (ADR-098 §6);
-    // eighteen since 0042 (the inbox: channel, receipts, sends, agent output, snoozes, thread of a conversation).
-    expect(rows.filter((row) => !maintenance.has(row.fn))).toHaveLength(18);
+    // eighteen since 0042 (the inbox: channel, receipts, sends, agent output, snoozes, thread of a conversation); nineteen since 0043 (task reminders).
+    expect(rows.filter((row) => !maintenance.has(row.fn))).toHaveLength(19);
     for (const r of rows) {
       const ddl = maintenance.has(r.fn);
       expect(r, r.fn).toMatchObject({ owner: ddl ? "app_migrator" : "app_lookup", public_exec: false, rw_exec: true });

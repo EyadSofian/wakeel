@@ -1,22 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { BRIDGE_EVENT_TYPES, type ChannelKind, type StudioConnection } from "@wakeel/contracts/browser";
-import {
-  Badge,
-  Button,
-  buttonClasses,
-  Card,
-  Dialog,
-  EmptyState,
-  Field,
-  Input,
-  Select,
-  Skeleton,
-  Table,
-  Td,
-  THead,
-  Th,
-  Tr,
-} from "@wakeel/ui";
+import { Badge, Button, buttonClasses, Card, Dialog, EmptyState, Field, Input, Select, Skeleton } from "@wakeel/ui";
 import { fieldErrors } from "@wakeel/web/api";
 import { Plus } from "lucide-react";
 import { type FormEvent, useState } from "react";

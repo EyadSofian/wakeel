@@ -15,6 +15,7 @@ import { type BridgeDeps, bridgeRoutes } from "./routes/bridge/index";
 import { configVarRoutes } from "./routes/config-vars";
 import { connectionRoutes } from "./routes/connections";
 import { conversationHistoryRoutes } from "./routes/conversation-history";
+import { crmRoutes } from "./routes/crm";
 import { emulatorRoutes } from "./routes/emulator";
 import { type EvalRoutesDeps, evalRoutes } from "./routes/evals";
 import { fileRoutes } from "./routes/files";
@@ -189,6 +190,7 @@ export function buildApp(options: AppOptions) {
     void app.register(traceRoutes, deps);
     void app.register(conversationHistoryRoutes, deps);
     if (options.inbox) void app.register(inboxRoutes, { studio: deps, ...options.inbox });
+    if (options.inbox) void app.register(crmRoutes, { studio: deps, db: options.inbox.db });
     void app.register(tableRoutes, deps);
     void app.register(tableRowRoutes, deps);
     void app.register(modelRoutes, {
