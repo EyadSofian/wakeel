@@ -1,6 +1,6 @@
 # ADR-117 — Studio card library, developer cards and Voice Pack
 
-**Status: proposed.** Review before scheduling implementation. Workspace publishing, execution permissions, and media delivery require human review.
+**Status: accepted.** Eyad approved ADR-117 in writing on 2026-12-17 and asked to implement the HTTP/MCP Card Builder and workspace library first, followed by the Voice Pack. Workspace publishing, execution permissions, and media delivery require human review.
 
 ## Context
 
