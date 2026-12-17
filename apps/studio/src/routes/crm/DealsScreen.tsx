@@ -1,38 +1,51 @@
-import type { Currency, Deal, Pipeline } from "@wakeel/contracts/browser";
+import type { Currency, Deal, Pipeline, Stage } from "@wakeel/contracts/browser";
 import {
   Badge,
   Button,
   Card,
   EmptyState,
-  FloatingSwitcher,
-  HeaderSearch,
-  SEGMENT_ITEM,
-  SegmentedActions,
+  Monogram,
   Select,
   Skeleton,
-  StatCard,
   Table,
   Td,
   THead,
   Th,
   Tr,
   useDebounced,
-  WidgetGrid,
 } from "@wakeel/ui";
-import { CircleAlert, Clock, Handshake, Plus, Search, Trophy, Wallet } from "lucide-react";
-import { useMemo, useState } from "react";
-import { useDealSummary, useDeals, usePipelines } from "../../api/crm";
+import { ApiError } from "@wakeel/web/api";
+import { CircleAlert, Clock, Plus, Search } from "lucide-react";
+import { type DragEvent, type KeyboardEvent, useMemo, useState } from "react";
+import { useDealSummary, useDeals, useMoveDeal, usePipelines } from "../../api/crm";
+import { useMe } from "../../api/inbox";
 import { useLocale, useT } from "../../i18n";
 import { AppShell } from "../../shell/AppShell";
-import { Page, PageHeader } from "../../shell/PageHeader";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 import { CreateDealDialog } from "./CreateDealDialog";
 import { DealSheet } from "./DealSheet";
-import { formatMoney, formatMoneyShort } from "./model";
+import {
+  daysInStage,
+  formatMoney,
+  formatMoneyShort,
+  neighbourStage,
+  requirementNames,
+  withPendingMoves,
+} from "./model";
 
 type View = "open" | "attention" | "won" | "lost";
 
-/** The first total is the figure; any others (another currency) ride in the trend line, never summed. */
+const VIEWS: {
+  value: View;
+  key: "crm.deals.show.open" | "crm.deals.show.attention" | "crm.deals.show.won" | "crm.deals.show.lost";
+}[] = [
+  { value: "open", key: "crm.deals.show.open" },
+  { value: "attention", key: "crm.deals.show.attention" },
+  { value: "won", key: "crm.deals.show.won" },
+  { value: "lost", key: "crm.deals.show.lost" },
+];
+
+/** The first total is the figure; any others (another currency) follow it, never summed. */
 function money(totals: { currency: string; amountMinor: number }[] | undefined, locale: string, short = false) {
   const [first, ...rest] = totals ?? [];
   const show = short ? formatMoneyShort : formatMoney;
@@ -42,9 +55,14 @@ function money(totals: { currency: string; amountMinor: number }[] | undefined, 
   };
 }
 
+/** The MIME type a dragged deal travels under, so a drop from anywhere else is ignored. */
+const DEAL_DRAG = "application/x-wakeelk-deal";
+
 /**
- * Deals (ADR-115 §2): the figures come from the database over every deal, not over the page on
- * screen. Open deals are a board with one column per stage; Won, Lost and "No next step" are lists.
+ * Deals (ADR-115 §2, ADR-119 §4): a working board, not a dashboard. One toolbar, a slim strip of
+ * figures (from the database over every deal, not the page on screen), then the stages edge to edge.
+ * Deals move between stages by drag and drop or with Shift and an arrow key; stage requirements
+ * still apply, and a refused move goes back with the reason above the board.
  */
 export function DealsScreen({
   workspaceId,
@@ -72,203 +90,209 @@ export function DealsScreen({
     ...(search ? { search } : {}),
   });
   const summary = useDealSummary(workspaceId, pipeline?.id);
-  const rows = useMemo(() => deals.data?.pages.flatMap((p) => p.data) ?? [], [deals.data]);
+  const move = useMoveDeal(workspaceId);
+  const [pending, setPending] = useState<Record<string, string>>({});
+  const fetched = useMemo(() => deals.data?.pages.flatMap((p) => p.data) ?? [], [deals.data]);
+  const rows = useMemo(() => withPendingMoves(fetched, pending), [fetched, pending]);
   const columns = (pipeline?.stages ?? []).filter((s) => s.kind === "open" && !s.archived);
   const s = summary.data;
   const open = money(s?.openTotals, locale, true);
   const won = money(s?.wonLast30Days, locale, true);
 
+  const moveTo = (deal: Deal, toStageId: string) => {
+    if (deal.stageId === toStageId) return;
+    setPending((p) => ({ ...p, [deal.id]: toStageId }));
+    move.mutate(
+      { deal, toStageId },
+      {
+        // Either way the board refetches (useCrmWrite); the pending move is dropped once it has.
+        onSettled: () =>
+          setPending((p) => {
+            const { [deal.id]: _done, ...rest } = p;
+            return rest;
+          }),
+      },
+    );
+  };
+
+  const refusal = move.error instanceof ApiError ? move.error.problem : null;
+  const missing =
+    refusal?.code === "deal_stage_requirements"
+      ? requirementNames(refusal.params?.["missing"]?.split(", ") ?? [], t)
+      : "";
+
   return (
     <AppShell bar={false} workspaceId={workspaceId}>
-      <Page>
-        <PageHeader
-          title={t("crm.deals.title")}
-          description={t("crm.deals.description")}
-          actions={
-            <>
-              <HeaderSearch label={t("crm.deals.search")} value={typed} onChange={setTyped} icon={<Search />} />
-              {(pipelines.data?.length ?? 0) > 1 ? (
-                <Select
-                  aria-label={t("crm.deals.pipeline")}
-                  value={pipeline?.id ?? ""}
-                  onChange={(e) => setPicked(e.target.value)}
-                >
-                  {pipelines.data?.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </Select>
-              ) : null}
-              <SegmentedActions label={t("crm.deals.actions")}>
-                <button type="button" className={SEGMENT_ITEM} data-primary="" onClick={() => setCreating(true)}>
-                  <Plus />
-                  {t("crm.deals.new")}
-                </button>
-              </SegmentedActions>
-            </>
-          }
-        />
-        {pipelines.isError ? <ProblemBanner error={pipelines.error} /> : null}
-
-        <WidgetGrid>
-          <StatCard
-            icon={<Handshake />}
-            tone="ink"
-            loading={!s}
-            locale={locale}
-            value={s?.open ?? 0}
-            caption={t("crm.stats.open")}
-          />
-          <StatCard
-            icon={<CircleAlert />}
-            tone="neutral"
-            loading={!s}
-            locale={locale}
-            value={s?.needsAttention ?? 0}
-            caption={t("crm.stats.attention")}
-          />
-          <StatCard
-            icon={<Wallet />}
-            tone="highlight"
-            loading={!s}
-            locale={locale}
-            value={open.value}
-            caption={t("crm.stats.value")}
-            {...(open.others ? { trend: { label: open.others, good: null } } : {})}
-          />
-          <StatCard
-            icon={<Trophy />}
-            tone="accent"
-            loading={!s}
-            locale={locale}
-            value={won.value}
-            caption={t("crm.stats.won30")}
-            {...(won.others ? { trend: { label: won.others, good: null } } : {})}
-          />
-        </WidgetGrid>
-
-        {deals.isError ? (
-          <ProblemBanner error={deals.error} />
-        ) : deals.isPending || !pipeline ? (
-          <div className="wk-board" aria-hidden="true">
-            {[0, 1, 2, 3].map((i) => (
-              <div key={i} className="wk-column">
-                <Skeleton className="h-5 w-11" />
-                <Skeleton className="h-11 w-full" />
-                <Skeleton className="h-11 w-full" />
-              </div>
+      <div className="wk-deals">
+        <header className="wk-deals__bar">
+          <h1 className="wk-deals__title">{t("crm.deals.title")}</h1>
+          {(pipelines.data?.length ?? 0) > 1 ? (
+            <Select
+              aria-label={t("crm.deals.pipeline")}
+              value={pipeline?.id ?? ""}
+              onChange={(e) => setPicked(e.target.value)}
+            >
+              {pipelines.data?.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </Select>
+          ) : null}
+          <div className="wk-seg" role="radiogroup" aria-label={t("crm.deals.view")}>
+            {VIEWS.map((v) => (
+              // biome-ignore lint/a11y/useSemanticElements: a segmented control styled as one strip
+              <button
+                key={v.value}
+                type="button"
+                role="radio"
+                aria-checked={view === v.value}
+                className="wk-seg__item"
+                onClick={() => setView(v.value)}
+              >
+                {t(v.key)}
+              </button>
             ))}
           </div>
-        ) : view === "open" && s?.open === 0 && !search ? (
-          <Card label={t("crm.deals.title")}>
-            <EmptyState
-              title={t("crm.deals.first.title")}
-              detail={t("crm.deals.first.detail")}
-              action={
-                <Button
-                  variant="primary"
-                  icon={<Plus className="size-icon" aria-hidden="true" />}
-                  onClick={() => setCreating(true)}
-                >
-                  {t("crm.deals.new")}
-                </Button>
-              }
+          <span className="wk-deals__spacer" />
+          <label className="wk-deals__search">
+            <Search aria-hidden="true" />
+            <span className="sr-only">{t("crm.deals.search")}</span>
+            <input
+              type="search"
+              placeholder={t("crm.deals.search")}
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              dir="auto"
             />
-          </Card>
-        ) : view === "open" ? (
-          <div className="wk-board-wrap">
-            <div className="wk-board">
-              {columns.map((stage) => {
-                const inStage = rows.filter((d) => d.stageId === stage.id);
-                const total = money(
-                  s?.openTotalsByStage.filter((x) => x.stageId === stage.id),
-                  locale,
-                );
-                const count = s?.openByStage.find((x) => x.stageId === stage.id)?.count ?? inStage.length;
-                return (
-                  <section key={stage.id} className="wk-column" aria-label={stage.name}>
-                    <div className="wk-column__head">
-                      <h2 className="wk-column__title">
-                        <bdi dir="auto">{locale === "ar" && stage.nameAr ? stage.nameAr : stage.name}</bdi>
-                        <span className="wk-count">{count}</span>
-                      </h2>
-                      {total.value !== "—" ? (
-                        <span className="text-small text-secondary">
-                          {[total.value, total.others].filter(Boolean).join(" · ")}
-                        </span>
-                      ) : null}
-                    </div>
-                    {inStage.length === 0 ? (
-                      <p className="wk-deal__empty">{t("crm.deals.columnEmpty")}</p>
-                    ) : (
-                      inStage.map((d) => <DealCard key={d.id} deal={d} locale={locale} onOpen={() => onOpen(d.id)} />)
-                    )}
-                  </section>
-                );
-              })}
-            </div>
-          </div>
-        ) : rows.length === 0 ? (
-          <Card label={t("crm.deals.title")}>
-            <EmptyState title={t("crm.deals.empty.title")} detail={t("crm.deals.empty.detail")} />
-          </Card>
-        ) : (
-          <Card flush label={t("crm.deals.title")}>
-            <Table label={t("crm.deals.title")}>
-              <THead>
-                <tr>
-                  <Th>{t("crm.col.deal")}</Th>
-                  <Th>{t("crm.col.contact")}</Th>
-                  <Th>{t("crm.col.stage")}</Th>
-                  <Th>{t("crm.col.value")}</Th>
-                </tr>
-              </THead>
-              <tbody>
-                {rows.map((d) => (
-                  <Tr key={d.id} className="cursor-pointer" onClick={() => onOpen(d.id)}>
-                    <Td>
-                      <bdi dir="auto" className="font-medium text-primary">
-                        {d.title}
-                      </bdi>
-                    </Td>
-                    <Td>
-                      <bdi dir="auto" className="text-secondary">
-                        {d.contactName ?? ""}
-                      </bdi>
-                    </Td>
-                    <Td>
-                      <Badge tone={d.status === "won" ? "success" : d.status === "lost" ? "error" : undefined}>
-                        {d.status === "open" ? d.stageName : t(`crm.status.${d.status}`)}
-                      </Badge>
-                    </Td>
-                    <Td>{d.value ? formatMoney(d.value.amountMinor, d.value.currency as Currency, locale) : "—"}</Td>
-                  </Tr>
-                ))}
-              </tbody>
-            </Table>
-          </Card>
-        )}
-        {deals.hasNextPage ? (
-          <div>
-            <Button onClick={() => void deals.fetchNextPage()} disabled={deals.isFetchingNextPage}>
-              {t("crm.deals.loadMore")}
-            </Button>
+          </label>
+          <Button
+            variant="primary"
+            icon={<Plus className="size-icon" aria-hidden="true" />}
+            onClick={() => setCreating(true)}
+          >
+            {t("crm.deals.new")}
+          </Button>
+        </header>
+
+        <dl className="wk-deals__figures" aria-busy={!s}>
+          <Figure label={t("crm.stats.open")} value={s ? String(s.open) : "—"} />
+          <Figure label={t("crm.stats.value")} value={open.value} extra={open.others} />
+          <Figure
+            label={t("crm.stats.attention")}
+            value={s ? String(s.needsAttention) : "—"}
+            alert={(s?.needsAttention ?? 0) > 0}
+          />
+          <Figure label={t("crm.stats.won30")} value={won.value} extra={won.others} />
+        </dl>
+
+        {pipelines.isError ? <ProblemBanner error={pipelines.error} /> : null}
+        {move.isError ? (
+          <div className="wk-deals__notice">
+            {missing ? (
+              <p role="alert" className="wk-deals__refusal">
+                <CircleAlert aria-hidden="true" />
+                {t("crm.board.refused", { missing })}
+              </p>
+            ) : (
+              <ProblemBanner error={move.error} />
+            )}
           </div>
         ) : null}
-        <FloatingSwitcher
-          label={t("crm.deals.filters")}
-          title={t("crm.deals.view")}
-          value={view}
-          onChange={setView}
-          options={[
-            { value: "open", label: t("crm.deals.show.open") },
-            { value: "attention", label: t("crm.deals.show.attention") },
-            { value: "won", label: t("crm.deals.show.won") },
-            { value: "lost", label: t("crm.deals.show.lost") },
-          ]}
-        />
-      </Page>
+
+        <div className="wk-deals__body">
+          {deals.isError ? (
+            <div className="p-7">
+              <ProblemBanner error={deals.error} />
+            </div>
+          ) : deals.isPending || !pipeline ? (
+            <div className="wk-board" aria-hidden="true">
+              {[0, 1, 2, 3, 4].map((i) => (
+                <div key={i} className="wk-column">
+                  <Skeleton className="h-5 w-11" />
+                  <Skeleton className="h-12 w-full" />
+                  <Skeleton className="h-12 w-full" />
+                </div>
+              ))}
+            </div>
+          ) : view === "open" && s?.open === 0 && !search ? (
+            <div className="wk-deals__empty">
+              <EmptyState
+                title={t("crm.deals.first.title")}
+                detail={t("crm.deals.first.detail")}
+                action={
+                  <Button
+                    variant="primary"
+                    icon={<Plus className="size-icon" aria-hidden="true" />}
+                    onClick={() => setCreating(true)}
+                  >
+                    {t("crm.deals.new")}
+                  </Button>
+                }
+              />
+            </div>
+          ) : view === "open" ? (
+            <Board
+              workspaceId={workspaceId}
+              columns={columns}
+              rows={rows}
+              summary={s}
+              onOpen={onOpen}
+              onMove={moveTo}
+            />
+          ) : rows.length === 0 ? (
+            <div className="wk-deals__empty">
+              <EmptyState title={t("crm.deals.empty.title")} detail={t("crm.deals.empty.detail")} />
+            </div>
+          ) : (
+            <div className="p-7">
+              <Card flush label={t("crm.deals.title")}>
+                <Table label={t("crm.deals.title")}>
+                  <THead>
+                    <tr>
+                      <Th>{t("crm.col.deal")}</Th>
+                      <Th>{t("crm.col.contact")}</Th>
+                      <Th>{t("crm.col.stage")}</Th>
+                      <Th>{t("crm.col.value")}</Th>
+                    </tr>
+                  </THead>
+                  <tbody>
+                    {rows.map((d) => (
+                      <Tr key={d.id} className="cursor-pointer" onClick={() => onOpen(d.id)}>
+                        <Td>
+                          <bdi dir="auto" className="font-medium text-primary">
+                            {d.title}
+                          </bdi>
+                        </Td>
+                        <Td>
+                          <bdi dir="auto" className="text-secondary">
+                            {d.contactName ?? ""}
+                          </bdi>
+                        </Td>
+                        <Td>
+                          <Badge tone={d.status === "won" ? "success" : d.status === "lost" ? "error" : undefined}>
+                            {d.status === "open" ? d.stageName : t(`crm.status.${d.status}`)}
+                          </Badge>
+                        </Td>
+                        <Td>
+                          {d.value ? formatMoney(d.value.amountMinor, d.value.currency as Currency, locale) : "—"}
+                        </Td>
+                      </Tr>
+                    ))}
+                  </tbody>
+                </Table>
+              </Card>
+            </div>
+          )}
+          {deals.hasNextPage ? (
+            <div className="px-7 pb-7">
+              <Button onClick={() => void deals.fetchNextPage()} disabled={deals.isFetchingNextPage}>
+                {t("crm.deals.loadMore")}
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      </div>
       <CreateDealDialog
         workspaceId={workspaceId}
         open={creating}
@@ -286,43 +310,220 @@ export function DealsScreen({
   );
 }
 
-function DealCard({ deal, locale, onOpen }: { deal: Deal; locale: string; onOpen: () => void }) {
+function Figure({
+  label,
+  value,
+  extra,
+  alert = false,
+}: {
+  label: string;
+  value: string;
+  extra?: string;
+  alert?: boolean;
+}) {
+  return (
+    <div className="wk-deals__figure">
+      <dt>{label}</dt>
+      <dd data-alert={alert ? "true" : undefined}>
+        {value}
+        {extra ? <span className="wk-deals__figure-extra">{extra}</span> : null}
+      </dd>
+    </div>
+  );
+}
+
+type Summary = ReturnType<typeof useDealSummary>["data"];
+
+function Board({
+  workspaceId,
+  columns,
+  rows,
+  summary,
+  onOpen,
+  onMove,
+}: {
+  workspaceId: string;
+  columns: Stage[];
+  rows: Deal[];
+  summary: Summary;
+  onOpen: (dealId: string) => void;
+  onMove: (deal: Deal, toStageId: string) => void;
+}) {
+  const t = useT();
+  const { locale } = useLocale();
+  const me = useMe(workspaceId);
+  const [dragging, setDragging] = useState<string | undefined>();
+  const [over, setOver] = useState<string | undefined>();
+  const now = useMemo(() => new Date(), []);
+  const byId = useMemo(() => new Map(rows.map((d) => [d.id, d])), [rows]);
+
+  const drop = (e: DragEvent, stageId: string) => {
+    e.preventDefault();
+    setOver(undefined);
+    const deal = byId.get(e.dataTransfer.getData(DEAL_DRAG));
+    if (deal) onMove(deal, stageId);
+  };
+
+  const keyMove = (e: KeyboardEvent, deal: Deal) => {
+    if (!e.shiftKey || (e.key !== "ArrowRight" && e.key !== "ArrowLeft")) return;
+    e.preventDefault();
+    const rtl = getComputedStyle(e.currentTarget).direction === "rtl";
+    const forward = (e.key === "ArrowRight") !== rtl;
+    const to = neighbourStage(columns, deal.stageId, forward ? "next" : "previous");
+    if (to) onMove(deal, to.id);
+  };
+
+  return (
+    <div className="wk-board" aria-describedby="wk-board-help">
+      <p id="wk-board-help" className="sr-only">
+        {t("crm.board.help")}
+      </p>
+      {columns.map((stage) => {
+        const inStage = rows.filter((d) => d.stageId === stage.id);
+        const total = money(
+          summary?.openTotalsByStage.filter((x) => x.stageId === stage.id),
+          locale,
+        );
+        const count = summary?.openByStage.find((x) => x.stageId === stage.id)?.count ?? inStage.length;
+        const name = locale === "ar" && stage.nameAr ? stage.nameAr : stage.name;
+        return (
+          <section
+            key={stage.id}
+            className="wk-column"
+            data-over={over === stage.id ? "true" : undefined}
+            aria-label={name}
+            onDragOver={(e) => {
+              if (!e.dataTransfer.types.includes(DEAL_DRAG)) return;
+              e.preventDefault();
+              e.dataTransfer.dropEffect = "move";
+              if (over !== stage.id) setOver(stage.id);
+            }}
+            onDragLeave={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(undefined);
+            }}
+            onDrop={(e) => drop(e, stage.id)}
+          >
+            <header className="wk-column__head">
+              <h2 className="wk-column__title">
+                <bdi dir="auto" className="truncate">
+                  {name}
+                </bdi>
+                <span className="wk-count">{count}</span>
+              </h2>
+              <span className="wk-column__total">
+                {total.value === "—" ? "" : [total.value, total.others].filter(Boolean).join(" · ")}
+              </span>
+            </header>
+            <ul className="wk-column__list">
+              {inStage.length === 0 ? (
+                <li className="wk-deal__empty">{t("crm.deals.columnEmpty")}</li>
+              ) : (
+                inStage.map((d) => {
+                  const owner = me.members.find((m) => m.id === d.ownerMembershipId);
+                  return (
+                    <li key={d.id}>
+                      <DealCard
+                        deal={d}
+                        locale={locale}
+                        days={daysInStage(d, now)}
+                        owner={owner?.name ?? undefined}
+                        dragging={dragging === d.id}
+                        onOpen={() => onOpen(d.id)}
+                        onKeyDown={(e) => keyMove(e, d)}
+                        onDragStart={(e) => {
+                          e.dataTransfer.setData(DEAL_DRAG, d.id);
+                          e.dataTransfer.effectAllowed = "move";
+                          setDragging(d.id);
+                        }}
+                        onDragEnd={() => {
+                          setDragging(undefined);
+                          setOver(undefined);
+                        }}
+                      />
+                    </li>
+                  );
+                })
+              )}
+            </ul>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+function DealCard({
+  deal,
+  locale,
+  days,
+  owner,
+  dragging,
+  onOpen,
+  onKeyDown,
+  onDragStart,
+  onDragEnd,
+}: {
+  deal: Deal;
+  locale: string;
+  days: number;
+  owner: string | undefined;
+  dragging: boolean;
+  onOpen: () => void;
+  onKeyDown: (e: KeyboardEvent) => void;
+  onDragStart: (e: DragEvent) => void;
+  onDragEnd: () => void;
+}) {
   const t = useT();
   return (
-    <button type="button" className="wk-deal" onClick={onOpen}>
-      <bdi dir="auto" className="wk-deal__title">
-        {deal.title}
-      </bdi>
-      <span className="wk-deal__row">
-        <bdi dir="auto" className="min-w-0 truncate">
-          {deal.contactName ?? ""}
+    <button
+      type="button"
+      className="wk-deal"
+      draggable
+      data-dragging={dragging ? "true" : undefined}
+      aria-keyshortcuts="Shift+ArrowLeft Shift+ArrowRight"
+      onClick={onOpen}
+      onKeyDown={onKeyDown}
+      onDragStart={onDragStart}
+      onDragEnd={onDragEnd}
+    >
+      <span className="wk-deal__top">
+        <bdi dir="auto" className="wk-deal__title">
+          {deal.title}
         </bdi>
         {deal.value ? (
-          <span className="font-medium text-primary">
+          <span className="wk-deal__value">
             {formatMoney(deal.value.amountMinor, deal.value.currency as Currency, locale)}
           </span>
         ) : null}
       </span>
+      <bdi dir="auto" className="wk-deal__contact">
+        {deal.contactName ?? ""}
+      </bdi>
       {deal.needsAttention ? (
         <span className="wk-deal__note" data-alert="">
           <CircleAlert aria-hidden="true" />
           {t("crm.deal.needsStep")}
         </span>
-      ) : deal.nextStep ? (
+      ) : deal.nextStep || deal.noNextStepReason ? (
         <span className="wk-deal__note">
           <Clock aria-hidden="true" />
           <bdi dir="auto" className="truncate">
-            {deal.nextStep}
+            {deal.nextStep ?? deal.noNextStepReason}
           </bdi>
         </span>
-      ) : (
-        <span className="wk-deal__note">
-          <Clock aria-hidden="true" />
-          <bdi dir="auto" className="truncate">
-            {deal.noNextStepReason ?? ""}
-          </bdi>
+      ) : null}
+      <span className="wk-deal__foot">
+        {owner ? (
+          <span className="wk-deal__owner" title={owner}>
+            <Monogram name={owner} shape="round" />
+          </span>
+        ) : (
+          <span />
+        )}
+        <span className="wk-deal__age" title={t("crm.board.daysInStage", { n: String(days) })}>
+          {t("crm.board.days", { n: String(days) })}
         </span>
-      )}
+      </span>
     </button>
   );
 }

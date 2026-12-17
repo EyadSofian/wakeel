@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import type { ThreadDetail } from "@wakeel/contracts/browser";
-import { Badge, Button, Monogram } from "@wakeel/ui";
+import { Button, Monogram } from "@wakeel/ui";
 import { Handshake, ListChecks, Mail, Phone } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useMe, useThread } from "../../api/inbox";
@@ -90,9 +90,12 @@ function Loaded({ workspaceId, data }: { workspaceId: string; data: ThreadDetail
         <div className="flex flex-col gap-2">
           <dt className="text-secondary">{t("inbox.context.owner")}</dt>
           <dd className="m-0 text-primary">
-            <Badge tone={thread.handler === "ai" ? "info" : thread.handler === "member" ? "success" : "warning"}>
+            <span
+              className="wk-handler"
+              data-handler={thread.handler === "ai" ? "ai" : thread.handler === "member" ? "person" : "waiting"}
+            >
               {t(HANDLER_LABEL[thread.handler])}
-            </Badge>
+            </span>
             {owner ? (
               <span className="ms-4">
                 <bdi dir="auto">{owner.name ?? owner.id}</bdi>

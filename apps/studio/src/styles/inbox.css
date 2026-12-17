@@ -1,18 +1,232 @@
 /* The Inbox (ADR-113): the list beside the open conversation; one at a time when the page is narrow. Spacing follows the dashboard system. */
-.wk-inbox-wrap {
-  container-type: inline-size;
-  min-inline-size: 0;
+/* ADR-119 §2: the Inbox on the workspace app frame. Panes and their widths come from AppPanes;
+   this file styles what is inside them. */
+.wk-inbox-empty {
+  display: grid;
+  block-size: 100%;
+  place-items: center;
+  padding: var(--space-10);
 }
 
-.wk-inbox {
-  display: grid;
-  grid-template-columns: minmax(18rem, 22rem) minmax(0, 1fr);
-  gap: var(--space-7);
-  block-size: calc(100dvh - 15rem);
-  min-block-size: 32rem;
+/* Views pane: quiet rows, the current one marked by the accent tint; counts that wait on someone
+   are orange (ADR-118). */
+.wk-views {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-5) var(--space-7);
 }
-.wk-inbox[data-open="true"] {
-  grid-template-columns: minmax(18rem, 22rem) minmax(0, 1fr) 18rem;
+.wk-views__list {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  flex-direction: column;
+  gap: var(--space-1);
+  list-style: none;
+}
+.wk-views__heading {
+  margin: var(--space-7) var(--space-5) var(--space-3);
+  color: var(--text-tertiary);
+  font-size: var(--font-size-micro);
+  font-weight: 600;
+}
+.wk-views__row {
+  display: flex;
+  inline-size: 100%;
+  align-items: center;
+  gap: var(--space-5);
+  min-block-size: var(--size-row);
+  padding-inline: var(--space-5);
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+  font-size: var(--font-size-body);
+  text-align: start;
+  background: transparent;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+.wk-views__row:hover {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+.wk-views__row[data-active="true"] {
+  background: var(--accent-subtle);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.wk-views__label {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wk-views__count {
+  display: inline-grid;
+  min-inline-size: var(--size-icon-lg);
+  padding-inline: var(--space-3);
+  place-items: center;
+  border-radius: var(--radius-full);
+  background: var(--bg-muted);
+  color: var(--text-secondary);
+  font-size: var(--font-size-micro);
+  font-variant-numeric: tabular-nums;
+}
+.wk-views__count[data-urgent="true"] {
+  background: var(--highlight);
+  color: var(--text-on-highlight);
+  font-weight: 600;
+}
+
+/* When the views pane gives way, the list's title becomes a view picker. */
+.wk-list-title__views {
+  display: none;
+}
+@media (max-width: 1535px) {
+  .wk-list-title[data-narrow="roomy"] .wk-list-title__name {
+    display: none;
+  }
+  .wk-list-title[data-narrow="roomy"] .wk-list-title__views {
+    display: inline-flex;
+  }
+}
+@media (max-width: 1279px) {
+  .wk-list-title .wk-list-title__name {
+    display: none;
+  }
+  .wk-list-title .wk-list-title__views {
+    display: inline-flex;
+  }
+}
+
+/* List pane search, flush under the pane header. */
+.wk-inbox-search {
+  position: relative;
+  flex: none;
+  padding: var(--space-5) var(--space-7);
+  border-block-end: var(--size-hairline) solid var(--border-hairline);
+}
+.wk-inbox-search__icon {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: calc(var(--space-7) + var(--space-5));
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
+  color: var(--text-tertiary);
+  translate: 0 -50%;
+  pointer-events: none;
+}
+.wk-inbox-search__input {
+  inline-size: 100%;
+  block-size: var(--size-control);
+  padding-inline: calc(var(--space-5) * 2 + var(--size-icon)) var(--space-5);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-size: var(--font-size-body);
+}
+.wk-inbox-search__input:focus-visible {
+  outline: var(--size-focus-ring) solid var(--semantic-ring);
+  outline-offset: 0;
+  background: var(--bg-surface);
+}
+
+/* No conversation open: the work waiting, as four tinted stat tiles that open their view. */
+.wk-inbox-overview {
+  display: flex;
+  block-size: 100%;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-8);
+  padding: var(--space-10);
+  margin-inline: auto;
+  inline-size: 100%;
+  max-inline-size: var(--size-inspector-max);
+}
+.wk-inbox-overview__head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.wk-inbox-overview__grid {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-6);
+  list-style: none;
+}
+.wk-inbox-overview__tile {
+  inline-size: 100%;
+  text-align: start;
+  cursor: pointer;
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    translate var(--duration-fast) var(--ease-out);
+}
+.wk-inbox-overview__tile:hover {
+  border-color: var(--border-strong);
+  translate: 0 calc(var(--space-1) * -1);
+}
+.wk-inbox-overview__tile:focus-visible {
+  outline: var(--size-focus-ring) solid var(--semantic-ring);
+  outline-offset: var(--size-focus-ring);
+}
+
+/* The contact pane fills its column; the column draws the edge. */
+.wk-inbox__context {
+  display: flex;
+  min-block-size: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-7);
+  overflow-y: auto;
+  padding: var(--space-7);
+}
+
+/* Who is answering: turquoise for an agent, blue for a person, orange while it waits (ADR-118). */
+.wk-handler {
+  display: inline-flex;
+  align-items: center;
+  block-size: var(--size-tile-sm);
+  padding-inline: var(--space-4);
+  border-radius: var(--radius-full);
+  font-size: var(--font-size-micro);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.wk-handler[data-handler="ai"] {
+  background: var(--accent-subtle);
+  color: var(--accent-text);
+}
+.wk-handler[data-handler="person"] {
+  background: var(--info-subtle);
+  color: var(--info-text);
+}
+.wk-handler[data-handler="waiting"] {
+  background: var(--highlight-subtle);
+  color: var(--highlight-text);
+}
+.wk-thread-row__unread {
+  display: inline-grid;
+  flex: none;
+  min-inline-size: var(--size-icon-lg);
+  padding-inline: var(--space-3);
+  place-items: center;
+  border-radius: var(--radius-full);
+  background: var(--highlight);
+  color: var(--text-on-highlight);
+  font-size: var(--font-size-micro);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.wk-thread-row[data-unread="true"] {
+  box-shadow: inset var(--size-focus-ring) 0 0 var(--highlight);
+}
+:where([dir="rtl"]) .wk-thread-row[data-unread="true"] {
+  box-shadow: inset calc(var(--size-focus-ring) * -1) 0 0 var(--highlight);
 }
 
 .wk-panel-card {
@@ -21,41 +235,6 @@
   min-inline-size: 0;
   flex-direction: column;
   overflow: hidden;
-  border: var(--size-hairline) solid var(--border-hairline);
-  border-radius: var(--radius-xl);
-  background: var(--bg-surface);
-}
-
-.wk-inbox__filter {
-  flex: none;
-  padding: var(--space-6) var(--space-7);
-  border-block-end: var(--size-hairline) solid var(--border-hairline);
-}
-.wk-inbox__scroll {
-  min-block-size: 0;
-  flex: 1;
-  overflow-y: auto;
-}
-
-.wk-inbox__thread {
-  display: flex;
-  min-block-size: 0;
-  min-inline-size: 0;
-  flex-direction: column;
-  overflow: hidden;
-  border: var(--size-hairline) solid var(--border-hairline);
-  border-radius: var(--radius-xl);
-  background: var(--bg-surface);
-}
-
-.wk-inbox__context {
-  display: flex;
-  min-block-size: 0;
-  min-inline-size: 0;
-  flex-direction: column;
-  gap: var(--space-7);
-  overflow-y: auto;
-  padding: var(--space-7);
   border: var(--size-hairline) solid var(--border-hairline);
   border-radius: var(--radius-xl);
   background: var(--bg-surface);
@@ -96,27 +275,8 @@ li:first-child > .wk-thread-row {
 .wk-inbox__back {
   display: none;
 }
-
-/* The context column gives way first, then the list and the thread take turns. */
-@container (max-width: 1100px) {
-  .wk-inbox,
-  .wk-inbox[data-open="true"] {
-    grid-template-columns: minmax(18rem, 22rem) minmax(0, 1fr);
-  }
-  .wk-inbox__context {
-    display: none;
-  }
-}
-
-@container (max-width: 760px) {
-  .wk-inbox,
-  .wk-inbox[data-open="true"] {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .wk-inbox[data-open="true"] .wk-inbox__list,
-  .wk-inbox[data-open="false"] .wk-inbox__thread {
-    display: none;
-  }
+/* Below the medium width the list and the conversation take turns, with a way back. */
+@media (max-width: 959px) {
   .wk-inbox__back {
     display: inline-flex;
   }

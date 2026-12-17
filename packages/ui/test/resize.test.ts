@@ -134,6 +134,9 @@ describe("the agent page's panes", () => {
     expect(PANES.trace.initial).toBe(token("size-resource-panel"));
     expect(PANES.run.initial).toBe(token("size-inspector-max"));
     expect(PANES.runGraph.initial).toBe(token("size-picker-height"));
+    expect(PANES.appViews.initial).toBe(token("size-pane-views"));
+    expect(PANES.appList.initial).toBe(token("size-pane-list"));
+    expect(PANES.appContext.initial).toBe(token("size-pane-context"));
   });
 
   test("every pane starts inside its own bounds", () => {

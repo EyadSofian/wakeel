@@ -1,19 +1,8 @@
 import type { Handler, InboxMessage, InternalNote, ThreadDetail } from "@wakeel/contracts/browser";
-import {
-  Badge,
-  Button,
-  buttonClasses,
-  Dialog,
-  EmptyState,
-  Field,
-  Monogram,
-  Select,
-  Skeleton,
-  Textarea,
-} from "@wakeel/ui";
+import { Button, buttonClasses, Dialog, EmptyState, Field, Monogram, Select, Skeleton, Textarea } from "@wakeel/ui";
 import { fieldErrors } from "@wakeel/web/api";
 import { ArrowLeft, Check, Clock, MoreHorizontal, StickyNote } from "lucide-react";
-import { type FormEvent, Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { type FormEvent, Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import {
   useAddNote,
   useClaim,
@@ -53,10 +42,13 @@ export function ThreadPane({
   workspaceId,
   threadId,
   onBack,
+  tools,
 }: {
   workspaceId: string;
   threadId: string;
   onBack: () => void;
+  /** Controls the screen adds at the end of the header (ADR-119: fold the contact pane). */
+  tools?: ReactNode;
 }) {
   const t = useT();
   const detail = useThread(workspaceId, threadId);
@@ -88,7 +80,7 @@ export function ThreadPane({
       </div>
     );
   }
-  return <Loaded workspaceId={workspaceId} threadId={threadId} data={detail.data} onBack={onBack} />;
+  return <Loaded workspaceId={workspaceId} threadId={threadId} data={detail.data} onBack={onBack} tools={tools} />;
 }
 
 function Loaded({
@@ -96,11 +88,13 @@ function Loaded({
   threadId,
   data,
   onBack,
+  tools,
 }: {
   workspaceId: string;
   threadId: string;
   data: ThreadDetail;
   onBack: () => void;
+  tools?: ReactNode;
 }) {
   const t = useT();
   const { locale } = useLocale();
@@ -161,9 +155,12 @@ function Loaded({
               </span>
             </p>
           </div>
-          <Badge tone={thread.handler === "ai" ? "info" : thread.handler === "member" ? "success" : "warning"}>
+          <span
+            className="wk-handler"
+            data-handler={thread.handler === "ai" ? "ai" : thread.handler === "member" ? "person" : "waiting"}
+          >
             {t(HANDLER_LABEL[thread.handler])}
-          </Badge>
+          </span>
           {can("inbox.reply") && !resolved ? (
             <>
               {!mine ? (
@@ -177,6 +174,7 @@ function Loaded({
               <MoreMenu workspaceId={workspaceId} threadId={threadId} handler={thread.handler} />
             </>
           ) : null}
+          {tools}
         </div>
         {claim.isError ? <ProblemBanner error={claim.error} /> : null}
       </header>
