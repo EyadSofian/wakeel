@@ -41,21 +41,21 @@ function Loaded({ workspaceId, data }: { workspaceId: string; data: ThreadDetail
           : t("inbox.context.windowClosed");
   return (
     <aside className="wk-inbox__context" aria-label={t("inbox.context.title")}>
-      <section className="flex flex-col items-center gap-2 text-center">
+      <section className="flex flex-col items-center gap-4 text-center">
         <Monogram name={thread.displayName} shape="round" />
         <h3 className="text-title text-primary">
           <bdi dir="auto">{contact?.displayName ?? thread.displayName}</bdi>
         </h3>
         {contact ? (
-          <ul className="m-0 flex list-none flex-col gap-1 p-0 text-small text-secondary">
+          <ul className="m-0 flex list-none flex-col gap-2 p-0 text-small text-secondary">
             {contact.phoneE164 ? (
-              <li className="flex items-center justify-center gap-2">
+              <li className="flex items-center justify-center gap-4">
                 <Phone className="size-icon" aria-hidden="true" />
                 <bdi dir="ltr">{contact.phoneE164}</bdi>
               </li>
             ) : null}
             {contact.email ? (
-              <li className="flex items-center justify-center gap-2">
+              <li className="flex items-center justify-center gap-4">
                 <Mail className="size-icon" aria-hidden="true" />
                 <bdi dir="ltr">{contact.email}</bdi>
               </li>
@@ -66,7 +66,7 @@ function Loaded({ workspaceId, data }: { workspaceId: string; data: ThreadDetail
         )}
       </section>
 
-      <section className="flex flex-wrap justify-center gap-2" aria-label={t("inbox.context.crm")}>
+      <section className="flex flex-wrap justify-center gap-4" aria-label={t("inbox.context.crm")}>
         {contact ? (
           <Button icon={<Handshake className="size-icon" aria-hidden="true" />} onClick={() => setDealing(true)}>
             {t("inbox.context.newDeal")}
@@ -77,41 +77,41 @@ function Loaded({ workspaceId, data }: { workspaceId: string; data: ThreadDetail
         </Button>
       </section>
 
-      <dl className="m-0 flex flex-col gap-3 text-small">
-        <div className="flex flex-col gap-1">
+      <dl className="m-0 flex flex-col gap-5 text-small">
+        <div className="flex flex-col gap-2">
           <dt className="text-secondary">{t("inbox.context.channel")}</dt>
-          <dd className="m-0 flex items-center gap-2 text-primary">
+          <dd className="m-0 flex items-center gap-4 text-primary">
             <ChannelMark kind={thread.channelKind} size="sm" />
             <span>
               {t(KIND_LABEL[thread.channelKind])} · <bdi dir="auto">{thread.channelName}</bdi>
             </span>
           </dd>
         </div>
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-2">
           <dt className="text-secondary">{t("inbox.context.owner")}</dt>
           <dd className="m-0 text-primary">
             <Badge tone={thread.handler === "ai" ? "info" : thread.handler === "member" ? "success" : "warning"}>
               {t(HANDLER_LABEL[thread.handler])}
             </Badge>
             {owner ? (
-              <span className="ms-2">
+              <span className="ms-4">
                 <bdi dir="auto">{owner.name ?? owner.id}</bdi>
               </span>
             ) : null}
           </dd>
         </div>
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-2">
           <dt className="text-secondary">{t("inbox.context.window")}</dt>
           <dd className="m-0 text-primary">{windowText}</dd>
         </div>
       </dl>
 
       {data.cycles.length > 1 ? (
-        <section className="flex flex-col gap-2">
+        <section className="flex flex-col gap-4">
           <h4 className="text-small text-secondary">{t("inbox.context.history")}</h4>
-          <ul className="m-0 flex list-none flex-col gap-2 p-0 text-small">
+          <ul className="m-0 flex list-none flex-col gap-4 p-0 text-small">
             {data.cycles.slice(1).map((c) => (
-              <li key={c.id} className="flex flex-col rounded-md border border-hairline p-2">
+              <li key={c.id} className="flex flex-col rounded-md border border-hairline p-4">
                 <span className="text-primary">
                   {c.closingCategory ? t(`inbox.category.${c.closingCategory}`) : t("inbox.status.resolved")}
                 </span>

@@ -74,7 +74,7 @@ export function ThreadPane({
 
   if (detail.isPending) {
     return (
-      <div className="flex flex-col gap-3 p-5" role="status" aria-label={t("inbox.thread.loading")}>
+      <div className="flex flex-col gap-5 p-7" role="status" aria-label={t("inbox.thread.loading")}>
         <Skeleton className="h-4 w-1/3" />
         <Skeleton className="h-10 w-2/3" />
         <Skeleton className="h-10 w-1/2" />
@@ -83,7 +83,7 @@ export function ThreadPane({
   }
   if (detail.isError) {
     return (
-      <div className="p-5">
+      <div className="p-7">
         <ProblemBanner error={detail.error} />
       </div>
     );
@@ -139,8 +139,8 @@ function Loaded({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header className="flex flex-col gap-3 border-b border-hairline p-4">
-        <div className="flex items-center gap-3">
+      <header className="flex flex-col gap-5 border-b border-hairline p-6">
+        <div className="flex items-center gap-5">
           <Button
             variant="ghost"
             size="compact"
@@ -154,7 +154,7 @@ function Loaded({
             <h2 className="truncate text-title text-primary">
               <bdi dir="auto">{thread.displayName}</bdi>
             </h2>
-            <p className="flex items-center gap-2 text-small text-secondary">
+            <p className="flex items-center gap-4 text-small text-secondary">
               <ChannelMark kind={thread.channelKind} size="sm" />
               <span className="truncate">
                 {t(KIND_LABEL[thread.channelKind])} · <bdi dir="auto">{thread.channelName}</bdi>
@@ -182,7 +182,7 @@ function Loaded({
       </header>
 
       <div
-        className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto bg-subtle p-4"
+        className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto bg-subtle p-6"
         role="log"
         aria-label={t("inbox.thread.messages")}
       >
@@ -196,7 +196,7 @@ function Loaded({
             return (
               <Fragment key={e.kind === "note" ? e.note.id : e.message.id}>
                 {newDay ? (
-                  <p className="self-center rounded-full bg-muted px-3 py-1 text-micro text-secondary">
+                  <p className="self-center rounded-full bg-muted px-5 py-2 text-micro text-secondary">
                     {day.format(stamp)}
                   </p>
                 ) : null}
@@ -262,8 +262,8 @@ function Bubble({
           ? t("inbox.author.businessApp")
           : t("inbox.author.customer");
   return (
-    <div className={`flex max-w-xl flex-col gap-1 ${mine ? "self-end" : "self-start"}`}>
-      <div className={`rounded-lg border border-hairline p-3 text-body ${mine ? "bg-accent-subtle" : "bg-surface"}`}>
+    <div className={`flex max-w-xl flex-col gap-2 ${mine ? "self-end" : "self-start"}`}>
+      <div className={`rounded-lg border border-hairline p-5 text-body ${mine ? "bg-accent-subtle" : "bg-surface"}`}>
         <p className="whitespace-pre-wrap break-words" dir="auto">
           {m.body ?? `[${m.kind}]`}
         </p>
@@ -273,7 +273,7 @@ function Bubble({
           </p>
         ))}
       </div>
-      <p className="flex flex-wrap items-center gap-2 text-micro text-tertiary">
+      <p className="flex flex-wrap items-center gap-4 text-micro text-tertiary">
         <span>{author}</span>
         <span>{time}</span>
         {m.delivery ? <DeliveryIcon state={m.delivery.state} /> : null}
@@ -287,7 +287,7 @@ function Bubble({
         </p>
       ) : null}
       {kind && canRetry && m.delivery ? (
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-2">
           {kind === "confirm" ? <p className="text-micro text-secondary">{t("inbox.retry.unknownHelp")}</p> : null}
           <div>
             <Button
@@ -314,8 +314,8 @@ function cancelText(t: ReturnType<typeof useT>, code: string): string {
 function Note({ note, time }: { note: InternalNote; time: string }) {
   const t = useT();
   return (
-    <div className="flex max-w-xl flex-col gap-1 self-center rounded-lg border border-hairline bg-muted p-3">
-      <p className="flex items-center gap-2 text-micro text-secondary">
+    <div className="flex max-w-xl flex-col gap-2 self-center rounded-lg border border-hairline bg-muted p-5">
+      <p className="flex items-center gap-4 text-micro text-secondary">
         <StickyNote className="size-icon" aria-hidden="true" />
         {t("inbox.note.label")} · {time}
       </p>
@@ -367,15 +367,15 @@ function Composer({ workspaceId, threadId, data }: { workspaceId: string; thread
   };
 
   return (
-    <form className="flex flex-col gap-2 border-t border-hairline bg-surface p-3" onSubmit={submit}>
-      <div className="flex gap-2" role="tablist">
+    <form className="flex flex-col gap-4 border-t border-hairline bg-surface p-5" onSubmit={submit}>
+      <div className="flex gap-4" role="tablist">
         {(["reply", "note"] as const).map((id) => (
           <button
             key={id}
             type="button"
             role="tab"
             aria-selected={tab === id}
-            className={`rounded-md px-3 py-1 text-small ${tab === id ? "bg-accent-subtle text-accent-text" : "text-secondary"}`}
+            className={`rounded-md px-5 py-2 text-small ${tab === id ? "bg-accent-subtle text-accent-text" : "text-secondary"}`}
             onClick={() => setTab(id)}
           >
             {t(id === "reply" ? "inbox.composer.reply" : "inbox.composer.note")}
@@ -392,13 +392,13 @@ function Composer({ workspaceId, threadId, data }: { workspaceId: string; thread
         <p className="text-small text-secondary">{t("inbox.composer.tag")}</p>
       ) : null}
       {tab === "reply" && window === "open" && left && left.hours < 3 ? (
-        <p className="flex items-center gap-1 text-small text-secondary">
+        <p className="flex items-center gap-2 text-small text-secondary">
           <Clock className="size-icon" aria-hidden="true" />
           {t("inbox.composer.windowLeft", { hours: left.hours, minutes: left.minutes })}
         </p>
       ) : null}
       {newActivity ? (
-        <div className="flex flex-col gap-2 rounded-md border border-hairline bg-subtle p-2">
+        <div className="flex flex-col gap-4 rounded-md border border-hairline bg-subtle p-4">
           <p className="text-small text-primary">{t("inbox.newActivity")}</p>
           <div>
             <Button size="compact" onClick={(e) => submit(e as unknown as FormEvent, true)}>
@@ -410,7 +410,7 @@ function Composer({ workspaceId, threadId, data }: { workspaceId: string; thread
         <ProblemBanner error={send.error} />
       ) : null}
       {addNote.isError ? <ProblemBanner error={addNote.error} /> : null}
-      <div className="flex items-end gap-2">
+      <div className="flex items-end gap-4">
         <Textarea
           aria-label={t(tab === "reply" ? "inbox.composer.reply" : "inbox.composer.note")}
           dir="auto"
@@ -554,7 +554,7 @@ function ResolveDialog({
         </>
       }
     >
-      <form id="resolve-form" className="flex flex-col gap-5" onSubmit={submit} noValidate>
+      <form id="resolve-form" className="flex flex-col gap-7" onSubmit={submit} noValidate>
         {resolve.isError ? <ProblemBanner error={resolve.error} /> : null}
         <Field label={t("inbox.resolve.category")}>
           {(p) => (

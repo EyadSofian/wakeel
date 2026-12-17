@@ -1,10 +1,13 @@
 import {
   Button,
+  Card,
   Dialog,
   EmptyState,
   Field,
   HeaderSearch,
   Input,
+  SEGMENT_ITEM,
+  SegmentedActions,
   Select,
   Skeleton,
   Table,
@@ -37,33 +40,34 @@ export function ContactsScreen({ workspaceId }: { workspaceId: string }) {
           title={t("inbox.contacts.title")}
           description={t("inbox.contacts.description")}
           actions={
-            <Button
-              variant="primary"
-              icon={<Plus className="size-icon" aria-hidden="true" />}
-              onClick={() => setCreating(true)}
-            >
-              {t("inbox.contacts.new")}
-            </Button>
+            <>
+              <HeaderSearch
+                label={t("inbox.contacts.search")}
+                placeholder={t("inbox.contacts.searchPlaceholder")}
+                value={typed}
+                onChange={setTyped}
+                icon={<Search />}
+              />
+              <SegmentedActions label={t("inbox.contacts.title")}>
+                <button type="button" className={SEGMENT_ITEM} data-primary="" onClick={() => setCreating(true)}>
+                  <Plus />
+                  {t("inbox.contacts.new")}
+                </button>
+              </SegmentedActions>
+            </>
           }
-        />
-        <HeaderSearch
-          label={t("inbox.contacts.search")}
-          placeholder={t("inbox.contacts.searchPlaceholder")}
-          value={typed}
-          onChange={setTyped}
-          icon={<Search />}
         />
         {contacts.isError ? (
           <ProblemBanner error={contacts.error} />
         ) : contacts.data && contacts.data.length === 0 ? (
-          <div className="wk-dashboard-table">
+          <Card label={t("inbox.contacts.title")}>
             <EmptyState
               title={t(search ? "inbox.contacts.empty.filteredTitle" : "inbox.contacts.empty.title")}
               detail={t(search ? "inbox.contacts.empty.filteredDetail" : "inbox.contacts.empty.detail")}
             />
-          </div>
+          </Card>
         ) : (
-          <div className="wk-dashboard-table">
+          <Card flush label={t("inbox.contacts.title")}>
             <Table label={t("inbox.contacts.table")}>
               <THead>
                 <tr>
@@ -87,20 +91,26 @@ export function ContactsScreen({ workspaceId }: { workspaceId: string }) {
                   : (contacts.data ?? []).map((c) => (
                       <Tr key={c.id}>
                         <Td>
-                          <bdi dir="auto">{c.displayName}</bdi>
+                          <bdi dir="auto" className="font-medium text-primary">
+                            {c.displayName}
+                          </bdi>
                         </Td>
                         <Td>
-                          <bdi dir="ltr">{c.phoneE164 ?? ""}</bdi>
+                          <bdi dir="ltr" className="text-secondary">
+                            {c.phoneE164 ?? ""}
+                          </bdi>
                         </Td>
                         <Td>
-                          <bdi dir="ltr">{c.email ?? ""}</bdi>
+                          <bdi dir="ltr" className="text-secondary">
+                            {c.email ?? ""}
+                          </bdi>
                         </Td>
                         <Td>{t(c.language === "ar" ? "inbox.contacts.language.ar" : "inbox.contacts.language.en")}</Td>
                       </Tr>
                     ))}
               </tbody>
             </Table>
-          </div>
+          </Card>
         )}
       </Page>
       <CreateContactDialog workspaceId={workspaceId} open={creating} onClose={() => setCreating(false)} />

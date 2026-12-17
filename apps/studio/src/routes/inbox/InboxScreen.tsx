@@ -1,6 +1,17 @@
 import { Link } from "@tanstack/react-router";
 import type { InboxView, ThreadSummary } from "@wakeel/contracts/browser";
-import { Badge, Button, EmptyState, HeaderSearch, Monogram, Skeleton, useDebounced } from "@wakeel/ui";
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  HeaderSearch,
+  Monogram,
+  Select,
+  Skeleton,
+  tabClasses,
+  useDebounced,
+} from "@wakeel/ui";
 import { Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useChannels, useInboxCounts, useInboxEvents, useThreads } from "../../api/inbox";
@@ -41,9 +52,21 @@ export function InboxScreen({
   return (
     <AppShell bar={false} workspaceId={workspaceId}>
       <Page>
-        <PageHeader title={t("inbox.title")} description={t("inbox.description")} />
+        <PageHeader
+          title={t("inbox.title")}
+          description={t("inbox.description")}
+          actions={
+            <HeaderSearch
+              label={t("inbox.search")}
+              placeholder={t("inbox.searchPlaceholder")}
+              value={typed}
+              onChange={setTyped}
+              icon={<Search />}
+            />
+          }
+        />
         {noChannels ? (
-          <div className="wk-dashboard-table">
+          <Card label={t("inbox.title")}>
             <EmptyState
               title={t("inbox.noChannels.title")}
               detail={t("inbox.noChannels.detail")}
@@ -53,62 +76,61 @@ export function InboxScreen({
                 </Link>
               }
             />
-          </div>
+          </Card>
         ) : (
           <div className="wk-inbox-wrap">
             <div className="wk-inbox" data-open={threadId ? "true" : "false"}>
-              <section className="wk-inbox__list" aria-label={t("inbox.list")}>
-                <HeaderSearch
-                  label={t("inbox.search")}
-                  placeholder={t("inbox.searchPlaceholder")}
-                  value={typed}
-                  onChange={setTyped}
-                  icon={<Search />}
-                />
-                <fieldset className="m-0 flex flex-wrap gap-2 border-0 p-0" aria-label={t("inbox.views")}>
-                  {VIEWS.map((v) => {
-                    const n = v.count ? counts.data?.[v.count] : undefined;
-                    return (
-                      <button
-                        key={v.id}
-                        type="button"
-                        aria-pressed={view === v.id}
-                        className={`rounded-full border border-hairline px-3 py-1 text-small ${view === v.id ? "bg-accent-subtle text-accent-text" : "bg-surface text-secondary"}`}
-                        onClick={() => setView(v.id)}
-                      >
-                        {t(v.key)}
-                        {n ? ` ${n}` : ""}
-                      </button>
-                    );
-                  })}
-                </fieldset>
-                {list.isError ? (
-                  <ProblemBanner error={list.error} />
-                ) : list.isPending ? (
-                  <div className="flex flex-col gap-2" aria-hidden="true">
-                    {[0, 1, 2, 3].map((i) => (
-                      <Skeleton key={i} className="h-5 w-full" />
-                    ))}
-                  </div>
-                ) : rows.length === 0 ? (
-                  <EmptyState
-                    title={t(search ? "inbox.empty.filteredTitle" : "inbox.empty.title")}
-                    detail={t(search ? "inbox.empty.filteredDetail" : "inbox.empty.detail")}
-                  />
-                ) : (
-                  <ul className="m-0 flex list-none flex-col divide-y divide-hairline rounded-lg border border-hairline bg-surface p-0">
-                    {rows.map((r) => (
-                      <li key={r.id}>
-                        <ThreadRow row={r} active={r.id === threadId} onOpen={() => onOpen(r.id)} />
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {list.hasNextPage ? (
-                  <Button onClick={() => void list.fetchNextPage()} disabled={list.isFetchingNextPage}>
-                    {t("inbox.loadMore")}
-                  </Button>
-                ) : null}
+              <section className="wk-panel-card wk-inbox__list" aria-label={t("inbox.list")}>
+                <div className="wk-inbox__filter">
+                  <Select
+                    aria-label={t("inbox.views")}
+                    value={view}
+                    onChange={(e) => setView(e.target.value as InboxView)}
+                  >
+                    {VIEWS.map((v) => {
+                      const n = v.count ? counts.data?.[v.count] : undefined;
+                      return (
+                        <option key={v.id} value={v.id}>
+                          {t(v.key)}
+                          {n ? ` (${n})` : ""}
+                        </option>
+                      );
+                    })}
+                  </Select>
+                </div>
+                <div className="wk-inbox__scroll">
+                  {list.isError ? (
+                    <div className="p-7">
+                      <ProblemBanner error={list.error} />
+                    </div>
+                  ) : list.isPending ? (
+                    <div className="flex flex-col gap-6 p-7" aria-hidden="true">
+                      {[0, 1, 2, 3].map((i) => (
+                        <Skeleton key={i} className="h-9 w-full" />
+                      ))}
+                    </div>
+                  ) : rows.length === 0 ? (
+                    <EmptyState
+                      title={t(search ? "inbox.empty.filteredTitle" : "inbox.empty.title")}
+                      detail={t(search ? "inbox.empty.filteredDetail" : "inbox.empty.detail")}
+                    />
+                  ) : (
+                    <ul className="m-0 list-none p-0">
+                      {rows.map((r) => (
+                        <li key={r.id}>
+                          <ThreadRow row={r} active={r.id === threadId} onOpen={() => onOpen(r.id)} />
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {list.hasNextPage ? (
+                    <div className="p-7">
+                      <Button onClick={() => void list.fetchNextPage()} disabled={list.isFetchingNextPage}>
+                        {t("inbox.loadMore")}
+                      </Button>
+                    </div>
+                  ) : null}
+                </div>
               </section>
               <section className="wk-inbox__thread">
                 {threadId ? (
@@ -150,22 +172,22 @@ function ThreadRow({ row, active, onOpen }: { row: ThreadSummary; active: boolea
           <ChannelMark kind={row.channelKind} size="sm" />
         </span>
       </span>
-      <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="flex items-baseline justify-between gap-2">
-          <span className={`truncate text-body ${unread ? "font-semibold" : ""} text-primary`}>
-            <bdi dir="auto">{row.displayName}</bdi>
+      <span className="flex min-w-0 flex-1 flex-col gap-2">
+        <span className="flex items-baseline justify-between gap-4">
+          <span dir="auto" className={`truncate text-body ${unread ? "font-semibold" : ""} text-primary`}>
+            {row.displayName}
           </span>
           {row.lastMessageAt ? (
             <span className="shrink-0 text-micro text-tertiary">{when.format(new Date(row.lastMessageAt))}</span>
           ) : null}
         </span>
-        <span className="flex items-center justify-between gap-2">
-          <span className={`truncate text-small ${unread ? "text-primary" : "text-secondary"}`}>
-            <bdi dir="auto">{row.preview ?? ""}</bdi>
+        <span className="flex items-center justify-between gap-4">
+          <span dir="auto" className={`truncate text-small ${unread ? "text-primary" : "text-secondary"}`}>
+            {row.preview ?? ""}
           </span>
           {unread ? <Badge tone="info">{row.unread}</Badge> : null}
         </span>
-        <span className="flex flex-wrap items-center gap-2 text-micro text-tertiary">
+        <span className="flex flex-wrap items-center gap-4 text-micro text-tertiary">
           <span>{t(HANDLER_LABEL[row.handler])}</span>
           {row.hasFailedSend ? <span className="text-error">{t("inbox.view.failed")}</span> : null}
         </span>
