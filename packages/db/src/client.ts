@@ -71,6 +71,22 @@ export interface Lookups {
   webhookStreamsDue(now: Date, limit: number): Promise<{ conversationId: string; workspaceId: string }[]>;
   /** Knowledge base sources whose re-sync schedule is due (task 8.5, ADR-042). */
   kbSourcesDue(now: Date, limit: number): Promise<{ sourceId: string; workspaceId: string }[]>;
+  /** The channel behind a public webhook address: its workspace, kind and status (ADR-114 §2). */
+  inboxChannel(
+    channelId: string,
+  ): Promise<{ channelId: string; workspaceId: string; kind: string; status: string } | undefined>;
+  /** Stored webhook bodies not yet processed and not leased (the inbox sweep). */
+  inboxReceiptsDue(limit: number): Promise<{ receiptId: string; workspaceId: string }[]>;
+  /** Queued sends whose time has come and whose lease is free. */
+  inboxOutboundDue(limit: number): Promise<{ outboundId: string; workspaceId: string }[]>;
+  /** Threads whose agent said something the inbox has not turned into messages yet. */
+  inboxThreadsWithAgentOutput(limit: number): Promise<{ threadId: string; workspaceId: string }[]>;
+  /** The thread an agent conversation belongs to, so a finished turn can wake it. */
+  inboxThreadOfAgentConversation(
+    conversationId: string,
+  ): Promise<{ threadId: string; workspaceId: string } | undefined>;
+  /** Snoozed cycles whose time has come. */
+  inboxSnoozesDue(limit: number): Promise<{ cycleId: string; workspaceId: string }[]>;
 }
 
 /** Opens a pool for the app_rw role. The pool itself is never exposed. */
@@ -178,6 +194,48 @@ export function createDatabase(options: DatabaseOptions): Database {
         const { rows } = await pool.query<{ sourceId: string; workspaceId: string }>(
           'select source_id as "sourceId", workspace_id as "workspaceId" from lookup.kb_sources_due_v2($1, $2)',
           [now, limit],
+        );
+        return rows;
+      },
+      async inboxChannel(channelId) {
+        const { rows } = await pool.query<{ channelId: string; workspaceId: string; kind: string; status: string }>(
+          'select channel_id as "channelId", workspace_id as "workspaceId", kind, status from lookup.channel_by_id($1)',
+          [channelId],
+        );
+        return rows[0];
+      },
+      async inboxReceiptsDue(limit) {
+        const { rows } = await pool.query<{ receiptId: string; workspaceId: string }>(
+          'select receipt_id as "receiptId", workspace_id as "workspaceId" from lookup.receipts_due($1)',
+          [limit],
+        );
+        return rows;
+      },
+      async inboxOutboundDue(limit) {
+        const { rows } = await pool.query<{ outboundId: string; workspaceId: string }>(
+          'select outbound_id as "outboundId", workspace_id as "workspaceId" from lookup.outbound_due($1)',
+          [limit],
+        );
+        return rows;
+      },
+      async inboxThreadsWithAgentOutput(limit) {
+        const { rows } = await pool.query<{ threadId: string; workspaceId: string }>(
+          'select thread_id as "threadId", workspace_id as "workspaceId" from lookup.threads_with_agent_output($1)',
+          [limit],
+        );
+        return rows;
+      },
+      async inboxThreadOfAgentConversation(conversationId) {
+        const { rows } = await pool.query<{ threadId: string; workspaceId: string }>(
+          'select thread_id as "threadId", workspace_id as "workspaceId" from lookup.thread_of_agent_conversation($1)',
+          [conversationId],
+        );
+        return rows[0];
+      },
+      async inboxSnoozesDue(limit) {
+        const { rows } = await pool.query<{ cycleId: string; workspaceId: string }>(
+          'select cycle_id as "cycleId", workspace_id as "workspaceId" from lookup.snoozes_due($1)',
+          [limit],
         );
         return rows;
       },

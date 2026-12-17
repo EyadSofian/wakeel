@@ -629,6 +629,9 @@ importers:
 
   packages/inbox:
     dependencies:
+      '@wakeel/channels':
+        specifier: workspace:*
+        version: link:../channels
       '@wakeel/contracts':
         specifier: workspace:*
         version: link:../contracts

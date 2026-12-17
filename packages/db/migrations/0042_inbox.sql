@@ -374,6 +374,15 @@ as $$
   limit p_limit
 $$;
 
+-- The thread an agent conversation answers, for the turn that just finished.
+create function lookup.thread_of_agent_conversation(p_conversation_id text)
+returns table (thread_id text, workspace_id text)
+language sql stable security definer
+set search_path = pg_catalog, public
+as $$
+  select t.id, t.workspace_id from public.inbox_threads t where t.agent_conversation_id = p_conversation_id
+$$;
+
 create function lookup.snoozes_due(p_limit integer)
 returns table (cycle_id text, workspace_id text)
 language sql stable security definer
@@ -390,14 +399,17 @@ revoke all on function lookup.receipts_due(integer) from public;
 revoke all on function lookup.outbound_due(integer) from public;
 revoke all on function lookup.threads_with_agent_output(integer) from public;
 revoke all on function lookup.snoozes_due(integer) from public;
+revoke all on function lookup.thread_of_agent_conversation(text) from public;
 grant execute on function lookup.channel_by_id(text) to app_rw;
 grant execute on function lookup.receipts_due(integer) to app_rw;
 grant execute on function lookup.outbound_due(integer) to app_rw;
 grant execute on function lookup.threads_with_agent_output(integer) to app_rw;
 grant execute on function lookup.snoozes_due(integer) to app_rw;
+grant execute on function lookup.thread_of_agent_conversation(text) to app_rw;
 
 alter function lookup.channel_by_id(text) owner to app_lookup;
 alter function lookup.receipts_due(integer) owner to app_lookup;
 alter function lookup.outbound_due(integer) owner to app_lookup;
 alter function lookup.threads_with_agent_output(integer) owner to app_lookup;
 alter function lookup.snoozes_due(integer) owner to app_lookup;
+alter function lookup.thread_of_agent_conversation(text) owner to app_lookup;

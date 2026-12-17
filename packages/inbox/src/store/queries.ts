@@ -98,7 +98,8 @@ function viewCondition(view: InboxView, viewer: Viewer) {
 }
 
 const toSummary = (r: Row, now: Date): ThreadSummary => {
-  const window = windowFor(r.channel_kind as ChannelKind, r.last_inbound_at, now);
+  // Raw SQL rows carry timestamps as the driver returns them (text or Date): normalise once.
+  const window = windowFor(r.channel_kind as ChannelKind, r.last_inbound_at ? new Date(r.last_inbound_at) : null, now);
   return {
     id: r.id as ThreadSummary["id"],
     channelId: r.channel_id as ThreadSummary["channelId"],

@@ -426,3 +426,16 @@ export async function messagesSince(tx: Tx, threadId: string, afterSeq: number, 
     .limit(limit);
   return rows.reverse();
 }
+
+/**
+ * The agent cannot answer this thread (it is not published, the workspace is blocked, or it
+ * failed): the thread goes to people with a line saying why, instead of waiting in silence.
+ */
+export async function handOffToPeople(tx: Tx, threadId: string, reason: string): Promise<void> {
+  const locked = await lockThread(tx, threadId);
+  if (!locked.cycle) return;
+  const result = rules.handoff(toState(locked.cycle));
+  if (!result.ok) return;
+  await applyToCycle(tx, locked, result, null);
+  await insertSystemMessage(tx, locked.thread, locked.cycle.id, reason, { event: "handoff", reason });
+}

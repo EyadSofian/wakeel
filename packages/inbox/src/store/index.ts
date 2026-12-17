@@ -4,6 +4,7 @@ export * from "./channels";
 export * from "./contacts";
 export * from "./cycles";
 export * from "./dispatch";
+export * from "./echo";
 export * from "./ingest";
 export * from "./ops";
 export * from "./queries";
