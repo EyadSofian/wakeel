@@ -9,3 +9,4 @@ export * from "./ingest";
 export * from "./ops";
 export * from "./queries";
 export * from "./receipts";
+export * from "./webchat";

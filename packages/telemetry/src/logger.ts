@@ -23,7 +23,7 @@ export const REDACTED_PATHS = [
 ];
 
 export interface LoggerOptions {
-  service: "api" | "worker" | "sandbox" | "egress" | "parser" | "tools";
+  service: "api" | "worker" | "sandbox" | "egress" | "parser" | "tools" | "channels";
   level?: string;
   /** Where lines go; stdout by default. Tests pass a stream to read them. */
   destination?: DestinationStream;
