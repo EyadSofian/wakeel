@@ -23,6 +23,7 @@ export interface TimelineRow {
   ms: number | undefined;
   status: "running" | "ok" | "error";
   detail: string;
+  connectionName?: string;
   input?: string;
   output?: string;
   error?: RunError;
@@ -147,6 +148,7 @@ export function timeline(
         row.ms = e.ms;
         row.status = e.ok ? "ok" : "error";
         row.output = e.output;
+        if (e.connectionName) row.connectionName = e.connectionName;
         if (e.error) row.error = e.error;
         break;
       }

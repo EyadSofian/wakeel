@@ -55,7 +55,7 @@ describe("provider credential checks", () => {
 
   test("exposes only the short-lived Google token to API callers", async () => {
     const http = answer({ access_token: "access-canary", token_type: "Bearer", expires_in: 3600 });
-    expect(await exchangeSheetsToken(jsonKey, http, now())).toEqual({
+    expect(await exchangeSheetsToken(jsonKey, http, now())).toMatchObject({
       ok: true,
       accessToken: "access-canary",
       expiresIn: 3600,

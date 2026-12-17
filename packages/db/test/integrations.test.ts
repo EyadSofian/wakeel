@@ -3,6 +3,8 @@ import { newId } from "@wakeel/contracts";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, inject, test } from "vitest";
 import {
+  claimConnectorWrite,
+  confirmConnectorWrite,
   createDatabase,
   createIntegration,
   createWorkspace,
@@ -162,5 +164,34 @@ describe("integration connections", () => {
     // Both still exist for their owners.
     expect((await db.withWorkspace(one.ws, (tx) => getIntegration(tx, mine.id))).id).toBe(mine.id);
     expect((await db.withWorkspace(two.ws, (tx) => getIntegration(tx, theirs.id))).id).toBe(theirs.id);
+  });
+});
+
+describe("connector write receipts (ADR-121)", () => {
+  const stamp = { callKey: "turn:tool", fingerprint: "a".repeat(64) };
+
+  test("commits a single claim across concurrent workers and blocks an identical new call while uncertain", async () => {
+    const { ws } = await tenant();
+    const claim = (callKey: string) => db.withWorkspace(ws, (tx) => claimConnectorWrite(tx, { ...stamp, callKey }));
+    const claimed = await Promise.all([claim(stamp.callKey), claim(stamp.callKey)]);
+    expect(claimed.map((r) => r.kind).sort()).toEqual(["claimed", "uncertain"]);
+    expect(await claim("turn:changed-model-id")).toEqual({ kind: "uncertain" });
+    await db.withWorkspace(ws, (tx) => confirmConnectorWrite(tx, { ...stamp, result: { row: 2 } }));
+    expect(await claim(stamp.callKey)).toEqual({ kind: "confirmed", result: { row: 2 } });
+    expect(await claim("turn:explicit-new-call")).toEqual({ kind: "claimed" });
+  });
+
+  test("rejects changed input on replay and isolates the same keys between two workspaces", async () => {
+    const a = await tenant();
+    const b = await tenant();
+    await db.withWorkspace(a.ws, (tx) => claimConnectorWrite(tx, stamp));
+    await expect(
+      db.withWorkspace(a.ws, (tx) => claimConnectorWrite(tx, { ...stamp, fingerprint: "b".repeat(64) })),
+    ).rejects.toMatchObject({ code: "connector_write_conflict" });
+    expect(await db.withWorkspace(b.ws, (tx) => claimConnectorWrite(tx, stamp))).toEqual({ kind: "claimed" });
+    await db.withWorkspace(b.ws, (tx) => confirmConnectorWrite(tx, { ...stamp, result: { tenant: "b" } }));
+    expect(await db.withWorkspace(a.ws, (tx) => claimConnectorWrite(tx, stamp))).toEqual({ kind: "uncertain" });
+    const withoutScope = await bare.query("select call_key from connector_write_receipts");
+    expect(withoutScope.rows).toHaveLength(0);
   });
 });

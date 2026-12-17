@@ -46,6 +46,7 @@ export interface GraphEdge {
 
 /** Colour by what a node is (ADR-065 categories): the agent is AI, specialists logic, tools tool, knowledge trigger, people human. */
 export const TOOL_CATEGORY: Record<ToolKind, Category> = {
+  connector: "tool",
   http: "tool",
   table: "tool",
   code: "tool",
@@ -56,6 +57,7 @@ export const TOOL_CATEGORY: Record<ToolKind, Category> = {
 
 /** What each kind of tool is called, as catalogue keys. */
 export const TOOL_LABEL_KEY: Record<ToolKind, MessageKey> = {
+  connector: "integrations.tab",
   http: "build.kind.http",
   table: "build.kind.table",
   code: "build.kind.code",
@@ -159,7 +161,7 @@ export function freeName(spec: AgentSpecInput, base: string): string {
 }
 
 /** A new tool of `kind`, ready to fill in, with a description the builder replaces. */
-export function newTool(spec: AgentSpecInput, kind: Exclude<ToolKind, "table" | "mcp">): ToolSpec {
+export function newTool(spec: AgentSpecInput, kind: Exclude<ToolKind, "table" | "mcp" | "connector">): ToolSpec {
   switch (kind) {
     case "http":
       return {

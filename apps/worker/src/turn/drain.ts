@@ -671,6 +671,7 @@ class ConversationRun {
           knowledge: agents.knowledge(ctx),
           code: agents.code(ctx),
           egress: agents.egress,
+          ...(this.deps.keyring ? { keyring: this.deps.keyring } : {}),
           secret: async (name) => config.values[name],
           ...(endUser.credential ? { credential: endUser.credential } : {}),
           // ADR-110 §3: bound tool fields read the same record ADR-107 loaded above, in this

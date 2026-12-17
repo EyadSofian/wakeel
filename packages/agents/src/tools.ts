@@ -545,6 +545,14 @@ export async function compileTools(
       case "handoff":
         add(handoffTool(t, ports));
         break;
+      case "connector":
+        add(
+          define(t, t.input, t.action === "append_row" || t.action === "update_record", (input, ctx) => {
+            if (!ports.connector) throw new AppError("connector_request_failed");
+            return ports.connector.run({ tool: t, input, ...ctx });
+          }),
+        );
+        break;
       case "crm":
         for (const c of crmTools(t, ports)) add(c);
         break;
