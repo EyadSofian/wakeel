@@ -358,7 +358,7 @@ function handoffTool(t: ToolSpec & { kind: "handoff" }, ports: AgentPorts): Comp
   });
 }
 
-/** The CRM tools of one declared `crm` tool: one per allowed action, bound to the conversation's contact (ADR-115 §7). */
+/** The CRM tools of one declared `crm` tool: one per allowed action, bound to the conversation's contact (ADR-115 §5). */
 function crmTools(t: z.infer<typeof CrmToolSpec>, ports: AgentPorts): CompiledTool[] {
   const crm = () => {
     if (!ports.crm) {

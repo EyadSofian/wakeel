@@ -17,7 +17,7 @@ import type { Database, Tx } from "@wakeel/db";
 import { audit } from "@wakeel/telemetry";
 
 /**
- * The agent's hands in the CRM (ADR-115 §7). Every call runs in the conversation's workspace, for
+ * The agent's hands in the CRM (ADR-115 §5). Every call runs in the conversation's workspace, for
  * the contact of the inbox thread this conversation answers. The model never names a contact, a deal
  * that is not that contact's is `not_found`, and the agent cannot win or lose a deal, override a
  * stage's requirements, or reassign anything. What it changes is attributed to the agent.

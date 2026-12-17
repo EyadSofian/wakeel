@@ -263,7 +263,7 @@ export const HandoffToolSpec = z.object({
   kind: z.literal("handoff"),
 });
 
-/** What an agent may do to the CRM, one tool each (ADR-115 §7). The agent never wins or loses a deal and never overrides a stage's requirements. */
+/** What an agent may do to the CRM, one tool each (ADR-115 §5). The agent never wins or loses a deal and never overrides a stage's requirements. */
 export const CRM_TOOL_ACTIONS = [
   "find_deals",
   "create_deal",

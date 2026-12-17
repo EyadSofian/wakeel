@@ -71,7 +71,7 @@ export interface EndUserRecord {
 }
 
 /**
- * The CRM as an agent may touch it (ADR-115 §7), already bound to this conversation's contact by the
+ * The CRM as an agent may touch it (ADR-115 §5), already bound to this conversation's contact by the
  * worker: no method takes a contact, and a deal that is not the contact's is not found. Every method
  * throws an `AppError` the tool turns into a value the model can act on.
  */
@@ -140,7 +140,7 @@ export interface AgentPorts {
    * fields read only this; without it every bound `endUser` field is missing.
    */
   endUser?: EndUserRecord;
-  /** Present when the conversation belongs to a saved contact (ADR-115 §7); CRM tools fail without it. */
+  /** Present when the conversation belongs to a saved contact (ADR-115 §5); CRM tools fail without it. */
   crm?: CrmPort;
   /** The clock; tests pass a fake one. */
   now(): Date;

@@ -425,7 +425,7 @@ export async function dealsUsingReason(tx: Tx, code: string): Promise<number> {
 // The customer of an agent conversation -------------------------------------------------------------
 
 /**
- * The inbox thread an agent conversation answers and the saved contact behind it (ADR-115 §7), or
+ * The inbox thread an agent conversation answers and the saved contact behind it (ADR-115 §5), or
  * `undefined` when the conversation is not in the inbox or its customer is not saved as a contact.
  */
 export async function contactOfConversation(

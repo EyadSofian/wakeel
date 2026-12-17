@@ -184,7 +184,7 @@ describe("AgentRunEvent", () => {
   });
 });
 
-describe("the CRM tool (ADR-115 §7)", () => {
+describe("the CRM tool (ADR-115 §5)", () => {
   const withCrm = (tool: Record<string, unknown>, more: Record<string, unknown>[] = []) =>
     AgentSpec.safeParse({
       ...full,

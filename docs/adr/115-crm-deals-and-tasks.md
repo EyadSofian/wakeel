@@ -97,7 +97,7 @@ Merge contacts (and its re-linking of threads, deals and tasks), imports with re
 
 ## Amendment: the agent's CRM tool (built)
 
-A `crm` tool kind in the agent spec expands to up to six tools (`<name>_find_deals`, `_create_deal`, `_move_stage`, `_set_next_step`, `_add_note`, `_create_task`), chosen per agent. What was decided while building it:
+This replaces the tool list in §5 with what was built: six actions instead of `find_contact`, `upsert_contact`, `task_complete`, and `approval` defaulting to `never`, not `ask`. A `crm` tool kind in the agent spec expands to up to six tools (`<name>_find_deals`, `_create_deal`, `_move_stage`, `_set_next_step`, `_add_note`, `_create_task`), chosen per agent. What was decided while building it:
 
 - **Bound to the conversation's contact.** The worker resolves the contact from the inbox thread the conversation answers; no tool takes a contact id, and a deal that is not that contact's is `not_found`. A conversation outside the inbox, or a customer not saved as a contact, gets a clear refusal and nothing is written.
 - **No win, no lose, no override, no reassignment.** Those stay with people. A stage's requirements apply to the agent in full; the refusal tells the model what is missing.

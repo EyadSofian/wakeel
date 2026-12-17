@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { crmPort } from "../src/agent/crm-port";
 
 /**
- * ADR-115 §7 against real Postgres: the agent's CRM port works only on the contact of the inbox
+ * ADR-115 §5 against real Postgres: the agent's CRM port works only on the contact of the inbox
  * thread its conversation answers, attributes what it changes to the agent, repeats safely, and
  * cannot reach another contact's deals.
  */
