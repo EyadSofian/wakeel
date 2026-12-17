@@ -57,6 +57,9 @@ importers:
       '@wakeel/bridge':
         specifier: workspace:*
         version: link:../../packages/bridge
+      '@wakeel/channels':
+        specifier: workspace:*
+        version: link:../../packages/channels
       '@wakeel/config':
         specifier: workspace:*
         version: link:../../packages/config
@@ -66,6 +69,9 @@ importers:
       '@wakeel/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@wakeel/inbox':
+        specifier: workspace:*
+        version: link:../../packages/inbox
       '@wakeel/llm':
         specifier: workspace:*
         version: link:../../packages/llm
@@ -78,6 +84,9 @@ importers:
       bullmq:
         specifier: 6.7.6
         version: 6.7.6(ioredis@6.0.0)(pg@8.23.1)
+      drizzle-orm:
+        specifier: 0.45.4
+        version: 0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1)
       fastify:
         specifier: 5.12.8
         version: 5.12.8
@@ -400,6 +409,9 @@ importers:
       '@wakeel/bridge':
         specifier: workspace:*
         version: link:../../packages/bridge
+      '@wakeel/channels':
+        specifier: workspace:*
+        version: link:../../packages/channels
       '@wakeel/config':
         specifier: workspace:*
         version: link:../../packages/config
@@ -415,6 +427,9 @@ importers:
       '@wakeel/evals':
         specifier: workspace:*
         version: link:../../packages/evals
+      '@wakeel/inbox':
+        specifier: workspace:*
+        version: link:../../packages/inbox
       '@wakeel/llm':
         specifier: workspace:*
         version: link:../../packages/llm

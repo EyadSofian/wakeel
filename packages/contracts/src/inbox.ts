@@ -179,6 +179,21 @@ export const CreateChannelRequest = z.strictObject({
 });
 export type CreateChannelRequest = z.infer<typeof CreateChannelRequest>;
 
+/**
+ * What an admin needs to finish connecting a channel: the address to paste into the provider and the
+ * secrets the platform made for them. Everything the provider issued (access token, app secret) is
+ * never returned.
+ */
+export const ChannelSetup = z.object({
+  webhookUrl: z.string().nullable(),
+  verifyToken: z.string().nullable(),
+  signingKey: z.string().nullable(),
+});
+export type ChannelSetup = z.infer<typeof ChannelSetup>;
+
+export const ChannelCreated = z.object({ channel: Channel, setup: ChannelSetup });
+export type ChannelCreated = z.infer<typeof ChannelCreated>;
+
 export const UpdateChannelRequest = z.strictObject({
   name: text(100).optional(),
   status: ChannelStatus.optional(),
@@ -333,10 +348,12 @@ export const SendReplyRequest = z.strictObject({
 });
 export type SendReplyRequest = z.infer<typeof SendReplyRequest>;
 
+/** A reply accepted and queued. A repeat with the same `clientKey` answers with `replayed: true`. */
 export const SendReplyResponse = z.object({
-  message: InboxMessage,
-  /** Present when the reply was not sent because activity arrived after `seenSeq`. */
-  warning: z.enum(["new_activity"]).nullable(),
+  messageId: InboxMessageId,
+  outboundId: OutboundMessageId,
+  seq: z.number().int().positive(),
+  replayed: z.boolean(),
 });
 export type SendReplyResponse = z.infer<typeof SendReplyResponse>;
 
@@ -397,3 +414,19 @@ export const InboxEvent = z.object({
   membershipId: MembershipId.optional(),
 });
 export type InboxEvent = z.infer<typeof InboxEvent>;
+
+/** A staff member typing as a customer on a simulator channel. */
+export const SimulatorMessageRequest = z.strictObject({
+  channelId: ChannelId,
+  /** The simulated customer; the same id continues the same thread. */
+  customer: z.string().trim().min(1).max(100).default("customer-1"),
+  name: z.string().trim().max(200).optional(),
+  text: text(4096),
+});
+export type SimulatorMessageRequest = z.infer<typeof SimulatorMessageRequest>;
+
+export const ChannelHealthCheck = z.object({
+  health: ChannelHealth,
+  detail: z.string().nullable(),
+});
+export type ChannelHealthCheck = z.infer<typeof ChannelHealthCheck>;

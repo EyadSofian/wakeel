@@ -13,6 +13,7 @@ import {
 } from "@wakeel/contracts";
 import {
   contacts,
+  files,
   inboxAttachments,
   inboxMessages,
   internalNotes,
@@ -342,3 +343,16 @@ export async function getThreadDetail(
 /** Whether a message's payload json carries media the Studio should render (kept for completeness). */
 export const payloadOf = (m: typeof inboxMessages.$inferSelect): Record<string, Json> =>
   m.payload as Record<string, Json>;
+
+/** The stored object behind an attachment, for the API to sign a short-lived link. */
+export async function attachmentFileKey(
+  tx: Tx,
+  attachmentId: string,
+): Promise<{ key: string; name: string | null } | null> {
+  const [row] = await tx
+    .select({ key: files.key, name: inboxAttachments.fileName })
+    .from(inboxAttachments)
+    .innerJoin(files, eq(files.id, inboxAttachments.fileId))
+    .where(and(eq(inboxAttachments.id, attachmentId), eq(inboxAttachments.status, "stored")));
+  return row ?? null;
+}

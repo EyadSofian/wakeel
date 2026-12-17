@@ -48,6 +48,17 @@ export const AUDIT_ACTIONS = [
   "bot.archived",
   "bot.unarchived",
   "bot.purged",
+  // ADR-112 to 114: the native inbox. Meta never holds message text.
+  "channel.created",
+  "channel.updated",
+  "channel.deleted",
+  "channel.setup_revealed",
+  "contact.created",
+  "contact.updated",
+  "thread.assigned",
+  "thread.resolved",
+  "thread.ai_resumed",
+  "message.retried",
 ] as const;
 export type AuditActionName = (typeof AUDIT_ACTIONS)[number];
 
