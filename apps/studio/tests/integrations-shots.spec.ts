@@ -75,7 +75,7 @@ if (!selected || screen.startsWith(selected)) {
           if (state === "connect" || state === "connect-rtl" || state === "rejected") {
             await connect.click();
             const dialog = page.getByRole("dialog");
-            await expect(dialog).toBeVisible();
+            await expect(dialog).toHaveCSS("opacity", "1");
             if (state === "rejected") {
               await dialog.getByLabel("Odoo address").fill(row.settings.url);
               await dialog.getByLabel("Database").fill(row.settings.database);

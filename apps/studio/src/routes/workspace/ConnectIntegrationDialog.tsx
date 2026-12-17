@@ -105,7 +105,7 @@ export function ConnectIntegrationDialog({
           <Button type="submit" form="int-connect-form" variant="primary" disabled={busy}>
             {busy
               ? t("integrations.connecting", { provider: name })
-              : t(replacing ? "integrations.saveReplace" : "integrations.save")}
+              : t(replacing ? "integrations.saveReplace" : "integrations.connect")}
           </Button>
         </>
       }
@@ -122,7 +122,7 @@ export function ConnectIntegrationDialog({
             <p className="m-0 text-small text-secondary">{t("integrations.about.odoo")}</p>
           </div>
 
-          <Field label={t("integrations.field.name")} help={t("integrations.field.name.help")} error={errors["name"]}>
+          <Field label={t("integrations.field.name")} error={errors["name"]}>
             {(p) => <Input {...p} dir="auto" maxLength={80} value={value("name")} onChange={set("name")} required />}
           </Field>
 

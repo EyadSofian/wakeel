@@ -81,12 +81,9 @@ export function Integrations({ workspaceId }: { workspaceId: string }) {
           ) : null}
 
           <section className="wk-int__section" aria-labelledby="int-gallery">
-            <div className="wk-int__heading">
-              <h2 id="int-gallery" className="wk-int__title">
-                {t("integrations.gallery.title")}
-              </h2>
-              <p className="wk-int__detail">{t("integrations.gallery.detail")}</p>
-            </div>
+            <h2 id="int-gallery" className="wk-int__title">
+              {t("integrations.gallery.title")}
+            </h2>
             <article className="wk-int-app">
               <AppMark size="lg" />
               <div>
@@ -254,7 +251,7 @@ function ConnectionCard({
               disabled={disconnect.isPending}
               onClick={() => disconnect.mutate(c.id, { onSuccess: () => setConfirming(false) })}
             >
-              {t("integrations.disconnect.confirm")}
+              {t("integrations.action.disconnect")}
             </Button>
           </>
         }
