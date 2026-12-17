@@ -87,6 +87,7 @@ export const ENTITY_PREFIXES = [
   "dsc",
   "dnt",
   "task",
+  "acd",
 ] as const;
 export type EntityPrefix = (typeof ENTITY_PREFIXES)[number];
 

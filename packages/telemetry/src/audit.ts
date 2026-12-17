@@ -76,6 +76,10 @@ export const AUDIT_ACTIONS = [
   "task.cancelled",
   "task.reassigned",
   "crm_setting.changed",
+  // ADR-116: cards a workspace made. Meta holds the card id, name and version, never its definition.
+  "card.created",
+  "card.updated",
+  "card.deleted",
 ] as const;
 export type AuditActionName = (typeof AUDIT_ACTIONS)[number];
 

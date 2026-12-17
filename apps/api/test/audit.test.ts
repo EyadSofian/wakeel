@@ -126,7 +126,7 @@ describe("every Phase 1 mutation route writes one entry", () => {
     expect([...seen].sort()).toEqual(
       AUDIT_ACTIONS.filter(
         (a) =>
-          !/^(secret|bot|workflow|connection|config_var|file|agency|channel|contact|thread|message|pipeline|deal|task|crm_setting)\./.test(
+          !/^(secret|bot|workflow|connection|config_var|file|agency|channel|contact|thread|message|pipeline|deal|task|crm_setting|card)\./.test(
             a,
           ),
       ).sort(),

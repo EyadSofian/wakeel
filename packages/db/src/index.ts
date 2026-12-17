@@ -11,6 +11,7 @@ export * from "./rls";
 export * from "./roles";
 export * from "./schema/back-office";
 export * from "./schema/bots";
+export * from "./schema/cards";
 export * from "./schema/crm";
 export * from "./schema/inbox";
 export * from "./schema/kb";

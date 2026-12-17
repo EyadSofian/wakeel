@@ -279,3 +279,115 @@
   inline-size: 100%;
   min-inline-size: 9rem;
 }
+
+/* The card library (ADR-116): categories beside a grid of cards, each one a tile, a title, one line and one action. */
+.wk-library {
+  display: grid;
+  grid-template-columns: 13rem minmax(0, 1fr);
+  gap: var(--space-7);
+  min-block-size: 24rem;
+}
+.wk-library__nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.wk-library__cat {
+  display: flex;
+  min-block-size: var(--size-control);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding-inline: var(--space-5);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-size: var(--font-size-body);
+  text-align: start;
+}
+.wk-library__cat:hover {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+.wk-library__cat[aria-pressed="true"] {
+  background: var(--accent-subtle);
+  color: var(--accent-text);
+  font-weight: var(--type-weight-medium);
+}
+.wk-library__main {
+  display: flex;
+  min-inline-size: 0;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+.wk-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: var(--space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wk-lib-card {
+  display: flex;
+  min-inline-size: 0;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-6);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+.wk-lib-card[data-soon] {
+  background: var(--bg-subtle);
+}
+.wk-lib-card__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.wk-lib-card__title {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--font-size-body);
+  font-weight: var(--type-weight-semibold);
+}
+.wk-lib-card__detail {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  color: var(--text-secondary);
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-body);
+}
+.wk-lib-card__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+.wk-editor {
+  display: flex;
+  max-block-size: calc(100dvh - 25rem);
+  flex-direction: column;
+  gap: var(--space-7);
+  overflow-y: auto;
+  padding-inline-end: var(--space-2);
+}
+.wk-field-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 10rem auto;
+  gap: var(--space-5);
+}
+
+/* A dialog body that scrolls inside the viewport instead of running off it. */
+.wk-dialog-scroll {
+  display: flex;
+  max-block-size: calc(100dvh - 25rem);
+  flex-direction: column;
+  gap: var(--space-7);
+  overflow-y: auto;
+  padding-inline-end: var(--space-2);
+}

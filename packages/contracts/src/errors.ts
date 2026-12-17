@@ -929,6 +929,9 @@ export const ERRORS = {
   task_outcome_too_long: { status: 400, title: "The outcome is too long", fix: "Keep it to 1,000 characters." },
   task_reminder_not_due: { status: 400, title: "The reminder is not due yet", fix: "Nothing to send." },
   task_reminder_already_fired: { status: 409, title: "The reminder was already sent", fix: "Nothing to send." },
+
+  // ADR-116: cards.
+  card_name_taken: { status: 409, title: "A card with this name already exists", fix: "Choose a different name." },
 } as const satisfies Record<string, { status: number; title: string; fix: string }>;
 
 export type ErrorCode = keyof typeof ERRORS;

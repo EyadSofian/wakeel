@@ -83,6 +83,9 @@ export const DealId = entityId("deal");
 export const DealLineItemId = entityId("dli");
 export const DealStageChangeId = entityId("dsc");
 export const DealNoteId = entityId("dnt");
+/** A card a workspace made and published for its agents (ADR-116). */
+export const AgentCardId = entityId("acd");
+export type AgentCardId = z.infer<typeof AgentCardId>;
 export const TaskId = entityId("task");
 
 export const WorkflowId = elementId("wf");

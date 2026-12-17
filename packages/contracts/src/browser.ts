@@ -7,6 +7,7 @@ export * from "./admin";
 export * from "./admin-api";
 export * from "./admin-users";
 export * from "./agency";
+export * from "./agent-card";
 export * from "./agent-mcp";
 export * from "./agent-portable";
 export * from "./agent-run";

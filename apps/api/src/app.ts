@@ -12,6 +12,7 @@ import { authRoutes } from "./routes/auth";
 import { type BillingDeps, billingRoutes } from "./routes/billing";
 import { botRoutes } from "./routes/bots";
 import { type BridgeDeps, bridgeRoutes } from "./routes/bridge/index";
+import { cardRoutes } from "./routes/cards";
 import { configVarRoutes } from "./routes/config-vars";
 import { connectionRoutes } from "./routes/connections";
 import { conversationHistoryRoutes } from "./routes/conversation-history";
@@ -180,6 +181,7 @@ export function buildApp(options: AppOptions) {
     void app.register(botRoutes, deps);
     void app.register(versionRoutes, deps);
     if (options.evals) void app.register(evalRoutes, { studio: deps, queue: options.evals });
+    void app.register(cardRoutes, deps);
     void app.register(configVarRoutes, deps);
     void app.register(fileRoutes, deps);
     void app.register(knowledgeRoutes, {

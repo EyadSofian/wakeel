@@ -298,3 +298,49 @@ export async function mockCrm(page: Page, state: CrmState) {
   await page.route(`${w}/labels**`, (r) => wrap(r, { data: LABELS, nextCursor: null }));
   await page.route(`${w}/custom-fields**`, (r) => wrap(r, { data: FIELDS, nextCursor: null }));
 }
+
+/** One published card and one draft, for the card library's "Your cards" tab (ADR-116). */
+export async function mockCards(page: Page) {
+  const tool = (name: string) => ({
+    kind: "http",
+    name,
+    description: "Turns a customer's voice note into text through the company's own service.",
+    method: "POST",
+    url: "https://stt.example.com/transcribe",
+    headers: {},
+    input: { type: "object", properties: { audioUrl: { type: "string" } }, required: ["audioUrl"] },
+    timeoutMs: 10_000,
+    approval: "never",
+  });
+  const manifest = (name: string, title: string, titleAr: string, pack: string | null) => ({
+    manifestVersion: 1,
+    name,
+    title,
+    titleAr,
+    description: "Turns a customer's voice note into text through the company's own service.",
+    category: "voice",
+    pack,
+    inputs: [{ name: "audioUrl", label: "Audio", type: "file" }],
+    outputs: [{ name: "text", label: "Text", type: "text" }],
+    permissions: ["network"],
+    tool: tool(name),
+  });
+  const card = (n: number, status: string, version: number, m: unknown) => ({
+    id: id("acd", n),
+    revision: 1,
+    version,
+    status,
+    manifest: m,
+    createdAt: ago(60 * 24),
+    updatedAt: ago(60),
+  });
+  await page.route(`**/v1/workspaces/${WS}/cards`, (route) =>
+    json(route, 200, {
+      data: [
+        card(1, "published", 3, manifest("transcribe_voice", "Transcribe voice note", "تفريغ رسالة صوتية", "Voice")),
+        card(2, "draft", 1, manifest("voice_reply", "Voice reply", "رد صوتي", "Voice")),
+      ],
+      nextCursor: null,
+    }),
+  );
+}

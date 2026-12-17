@@ -1,11 +1,12 @@
 import { useNavigate } from "@tanstack/react-router";
 import type { AgentSpec } from "@wakeel/contracts/browser";
-import { CATEGORY_CLASSES, type Category, Count, Kbd, TypeTile } from "@wakeel/ui";
+import { Button, CATEGORY_CLASSES, type Category, Count, Kbd, TypeTile } from "@wakeel/ui";
 import {
   ArrowUpRight,
   BookOpenText,
   ChevronDown,
   GripVertical,
+  LayoutGrid,
   type LucideIcon,
   Plus,
   Search,
@@ -224,8 +225,11 @@ export function ComponentsList({
   tab,
   onTab: setTab,
   onSelect,
+  onBrowse,
 }: {
   choices: Choice[];
+  /** Opens the card library (ADR-116). */
+  onBrowse: () => void;
   /** The chip that is on; Build sets it when the inspector asks for a tool. */
   tab: AddTab;
   onTab: (tab: AddTab) => void;
@@ -280,6 +284,9 @@ export function ComponentsList({
           />
           <Kbd>{SEARCH_KEYS}</Kbd>
         </label>
+        <Button icon={<LayoutGrid className="size-icon" aria-hidden="true" />} onClick={onBrowse}>
+          {t("cards.library.browse")}
+        </Button>
         <fieldset className="wk-kind-chips">
           <legend className="sr-only">{t("inspector.add.kind")}</legend>
           {(

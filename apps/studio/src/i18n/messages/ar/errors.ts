@@ -682,6 +682,9 @@ export const ERRORS_AR: Record<ErrorCode, { title: string; fix: string }> = {
   task_reminder_not_due: { title: "لم يحن موعد التذكير بعد", fix: "لا شيء لإرساله." },
   task_reminder_already_fired: { title: "أُرسل التذكير بالفعل", fix: "لا شيء لإرساله." },
 
+  // ADR-116: cards.
+  card_name_taken: { title: "توجد بطاقة بهذا الاسم", fix: "اختر اسمًا مختلفًا." },
+
   internal_error: {
     title: "حدث خطأ من جهتنا",
     fix: "حاول مرة أخرى. وإذا استمرت المشكلة، فتواصل مع الدعم وأرسل معرّف الطلب {requestId}.",
