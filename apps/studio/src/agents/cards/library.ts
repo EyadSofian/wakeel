@@ -107,6 +107,17 @@ export const CATEGORY_KEY: Record<CardCategory, MessageKey> = {
   utilities: "cards.category.utilities",
 };
 
+/** The dashboard tile tone of each category: the palette's accent, ink, highlight and neutral, never a colour of its own (ADR-092, ADR-096). */
+export const CATEGORY_TONE: Record<CardCategory, "accent" | "ink" | "highlight" | "neutral"> = {
+  inbox_crm: "accent",
+  apps_data: "ink",
+  ai_knowledge: "highlight",
+  utilities: "neutral",
+  voice: "highlight",
+  media: "accent",
+  documents: "ink",
+};
+
 export const titleKey = (id: string) => `cards.item.${id}.title` as MessageKey;
 export const detailKey = (id: string) => `cards.item.${id}.detail` as MessageKey;
 

@@ -31,6 +31,9 @@ export const crmEn = {
   "crm.tasks.actions": "Task actions",
   "crm.tasks.doneWeek": "Done this week",
   "crm.field.amount": "Amount",
+  "crm.deals.first.title": "Create your first deal",
+  "crm.deals.first.detail":
+    "Deals follow a customer from the first message to a sale. Open one from here, or from a conversation in the Inbox.",
   "crm.cancel": "Cancel",
   "crm.add": "Add",
   "crm.deals.title": "Deals",

@@ -30,6 +30,9 @@ export const crmAr: Record<keyof typeof crmEn, string> = {
   "crm.tasks.actions": "إجراءات المهام",
   "crm.tasks.doneWeek": "منجزة هذا الأسبوع",
   "crm.field.amount": "المبلغ",
+  "crm.deals.first.title": "أنشئ أول صفقة",
+  "crm.deals.first.detail":
+    "تتابع الصفقة العميل من أول رسالة حتى البيع. افتح واحدة من هنا، أو من محادثة في صندوق الوارد.",
   "crm.cancel": "إلغاء",
   "crm.add": "إضافة",
   "crm.deals.title": "الصفقات",

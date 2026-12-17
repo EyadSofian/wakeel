@@ -160,6 +160,22 @@ export function DealsScreen({
               </div>
             ))}
           </div>
+        ) : view === "open" && s?.open === 0 && !search ? (
+          <Card label={t("crm.deals.title")}>
+            <EmptyState
+              title={t("crm.deals.first.title")}
+              detail={t("crm.deals.first.detail")}
+              action={
+                <Button
+                  variant="primary"
+                  icon={<Plus className="size-icon" aria-hidden="true" />}
+                  onClick={() => setCreating(true)}
+                >
+                  {t("crm.deals.new")}
+                </Button>
+              }
+            />
+          </Card>
         ) : view === "open" ? (
           <div className="wk-board-wrap">
             <div className="wk-board">

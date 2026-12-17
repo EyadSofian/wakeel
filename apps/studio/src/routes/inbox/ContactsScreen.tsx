@@ -6,6 +6,7 @@ import {
   Field,
   HeaderSearch,
   Input,
+  Monogram,
   SEGMENT_ITEM,
   SegmentedActions,
   Select,
@@ -91,9 +92,12 @@ export function ContactsScreen({ workspaceId }: { workspaceId: string }) {
                   : (contacts.data ?? []).map((c) => (
                       <Tr key={c.id}>
                         <Td>
-                          <bdi dir="auto" className="font-medium text-primary">
-                            {c.displayName}
-                          </bdi>
+                          <span className="flex items-center gap-5">
+                            <Monogram name={c.displayName} shape="round" />
+                            <bdi dir="auto" className="font-medium text-primary">
+                              {c.displayName}
+                            </bdi>
+                          </span>
                         </Td>
                         <Td>
                           <bdi dir="ltr" className="text-secondary">

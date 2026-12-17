@@ -11,6 +11,7 @@ import { CardEditor } from "./CardEditor";
 import {
   CATEGORY_KEY,
   CATEGORY_ORDER,
+  CATEGORY_TONE,
   detailKey,
   LIBRARY,
   libraryTool,
@@ -234,7 +235,7 @@ export function CardLibrary({
                       const Icon = c.icon;
                       return (
                         <li key={c.id} className="wk-lib-card" data-soon={c.ready ? undefined : ""}>
-                          <TypeTile icon={<Icon />} tone={c.ready ? "ink" : "neutral"} size="md" />
+                          <TypeTile icon={<Icon />} tone={c.ready ? CATEGORY_TONE[c.category] : "neutral"} size="md" />
                           <div className="wk-lib-card__text">
                             <h4 className="wk-lib-card__title">{t(titleKey(c.id))}</h4>
                             <p className="wk-lib-card__detail">{t(detailKey(c.id))}</p>
