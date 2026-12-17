@@ -1,0 +1,154 @@
+openapi: 3.1.0
+info:
+  title: Wakeelk Studio integrations
+  version: "1.0.0"
+  description: Workspace connection management for ADR-120. Credential checks run before saving. Writes from sessions require the Studio CSRF header.
+paths:
+  /v1/workspaces/{workspaceId}/integrations:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+    get:
+      operationId: listIntegrations
+      parameters:
+        - name: cursor
+          in: query
+          schema: { $ref: "#/components/schemas/IntegrationId" }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 30 }
+      responses:
+        "200":
+          description: Workspace connections in ascending ID order
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/IntegrationList" }
+        default: { $ref: "./bridge-api.openapi.yaml#/components/responses/Problem" }
+    post:
+      operationId: createIntegration
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateIntegrationRequest" }
+      responses:
+        "201": { $ref: "#/components/responses/Connection" }
+        default: { $ref: "./bridge-api.openapi.yaml#/components/responses/Problem" }
+  /v1/workspaces/{workspaceId}/integrations/{integrationId}:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+      - $ref: "#/components/parameters/IntegrationId"
+    get:
+      operationId: getIntegration
+      responses:
+        "200": { $ref: "#/components/responses/Connection" }
+        default: { $ref: "./bridge-api.openapi.yaml#/components/responses/Problem" }
+    patch:
+      operationId: updateIntegration
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateIntegrationRequest" }
+      responses:
+        "200": { $ref: "#/components/responses/Connection" }
+        default: { $ref: "./bridge-api.openapi.yaml#/components/responses/Problem" }
+    delete:
+      operationId: deleteIntegration
+      responses:
+        "204": { description: Workspace connection removed }
+        default: { $ref: "./bridge-api.openapi.yaml#/components/responses/Problem" }
+  /v1/workspaces/{workspaceId}/integrations/{integrationId}/check:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+      - $ref: "#/components/parameters/IntegrationId"
+    post:
+      operationId: checkIntegration
+      responses:
+        "200": { $ref: "#/components/responses/Connection" }
+        default: { $ref: "./bridge-api.openapi.yaml#/components/responses/Problem" }
+components:
+  parameters:
+    WorkspaceId:
+      name: workspaceId
+      in: path
+      required: true
+      schema: { type: string }
+    IntegrationId:
+      name: integrationId
+      in: path
+      required: true
+      schema: { $ref: "#/components/schemas/IntegrationId" }
+  responses:
+    Connection:
+      description: Public connection details
+      headers:
+        ETag:
+          description: Quoted connection revision
+          schema: { type: string }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/IntegrationConnection" }
+  schemas:
+    IntegrationId:
+      type: string
+      pattern: "^int_[0-9a-hjkmnp-tv-z]{26}$"
+    CreateIntegrationRequest:
+      type: object
+      additionalProperties: false
+      required: [provider, name, url, database, login, apiKey]
+      properties:
+        provider: { type: string, const: odoo }
+        name: { type: string, minLength: 1, maxLength: 80 }
+        url:
+          type: string
+          format: uri
+          maxLength: 300
+          description: Public HTTPS address without embedded credentials, query or fragment
+        database: { type: string, minLength: 1, maxLength: 120 }
+        login: { type: string, minLength: 1, maxLength: 200 }
+        apiKey: { type: string, minLength: 1, maxLength: 200, writeOnly: true }
+    UpdateIntegrationRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        credentials: { $ref: "#/components/schemas/CreateIntegrationRequest" }
+    IntegrationSettings:
+      type: object
+      properties:
+        url: { type: string }
+        database: { type: string }
+        login: { type: string }
+    IntegrationConnection:
+      type: object
+      required: [id, revision, provider, name, settings, status, statusDetail, lastCheckedAt, createdAt, updatedAt]
+      properties:
+        id: { $ref: "#/components/schemas/IntegrationId" }
+        revision: { type: integer, minimum: 0 }
+        provider: { type: string, enum: [odoo] }
+        name: { type: string }
+        settings: { $ref: "#/components/schemas/IntegrationSettings" }
+        status: { type: string, enum: [connected, error, expired] }
+        statusDetail: { type: ["string", "null"] }
+        lastCheckedAt:
+          anyOf:
+            - { type: string, format: date-time }
+            - { type: "null" }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    IntegrationList:
+      type: object
+      required: [data, nextCursor]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/IntegrationConnection" }
+        nextCursor:
+          anyOf:
+            - { $ref: "#/components/schemas/IntegrationId" }
+            - { type: "null" }

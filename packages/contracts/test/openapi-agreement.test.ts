@@ -125,6 +125,42 @@ describe("the public plans OpenAPI and zod agree", () => {
   });
 });
 
+const integrationsSpec = parse(
+  readFileSync(new URL("../../../docs/04-contracts/integrations-api.openapi.yaml", import.meta.url), "utf8"),
+) as Record<string, unknown>;
+
+describe("the integrations OpenAPI and zod agree", () => {
+  test.each([
+    ["CreateIntegrationRequest", c.CreateIntegrationRequest],
+    ["UpdateIntegrationRequest", c.UpdateIntegrationRequest],
+    ["IntegrationConnection", c.IntegrationConnection],
+    ["IntegrationList", c.IntegrationList],
+  ] as [string, z.ZodType][])("%s", (name, schema) => {
+    const api = toShape({ $ref: `#/components/schemas/${name}` }, integrationsSpec);
+    expect(compareShapes(zodShape(schema), api)).toEqual([]);
+  });
+
+  test("accepts an Odoo instance and rejects URLs that contain secrets or parameters", () => {
+    const fixture = {
+      provider: "odoo",
+      name: "ERP",
+      database: "sales",
+      login: "builder@example.test",
+      apiKey: "fixture-key",
+      url: "https://erp.example.test/",
+    };
+    expect(c.CreateIntegrationRequest.parse(fixture).url).toBe("https://erp.example.test");
+    for (const url of [
+      "http://erp.example.test",
+      "https://user:fixture-key@erp.example.test",
+      "https://erp.example.test?key=fixture-key",
+      "https://erp.example.test#fragment",
+    ]) {
+      expect(c.CreateIntegrationRequest.safeParse({ ...fixture, url }).success).toBe(false);
+    }
+  });
+});
+
 describe("the comparison catches drift", () => {
   test("a renamed field, a changed required list, an enum value and a union member", () => {
     const drifted = z.object({

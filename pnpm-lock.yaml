@@ -63,6 +63,9 @@ importers:
       '@wakeel/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@wakeel/connectors':
+        specifier: workspace:*
+        version: link:../../packages/connectors
       '@wakeel/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -437,6 +440,9 @@ importers:
       '@wakeel/db':
         specifier: workspace:*
         version: link:../../packages/db
+      axe-core:
+        specifier: 4.11.1
+        version: 4.11.1
       tailwindcss:
         specifier: 4.3.5
         version: 4.3.5
@@ -610,6 +616,15 @@ importers:
         version: 4.23.15
 
   packages/config:
+    dependencies:
+      '@wakeel/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
+  packages/connectors:
     dependencies:
       '@wakeel/contracts':
         specifier: workspace:*
@@ -2544,6 +2559,10 @@ packages:
 
   avvio@9.3.1:
     resolution: {integrity: sha512-QyTKW61/qlba+cUQBm/sT9X8lri4UdomqSDwCnrnj1IvLVDRRiXRkz4CgBRWB+/cmfC7SK5WQc8T1vSdGvaUcQ==}
+
+  axe-core@4.11.1:
+    resolution: {integrity: sha512-BASOg+YwO2C+346x3LZOeoovTIoTrRqEsqMa6fmfAV0P+U9mFr9NsyOEpiYvFjbc64NMrSswhV50WdXzdb/Z5A==}
+    engines: {node: '>=4'}
 
   b4a@1.9.0:
     resolution: {integrity: sha512-dpfcF9fDNR6++cthXR67iyhgqWy9CBouAvIWhIntzBG6cvK/cnIPiZQjBwi/ZqjjBEDGfoNDtmB0kTjroOJ3pQ==}
@@ -5630,6 +5649,8 @@ snapshots:
     dependencies:
       '@fastify/error': 4.2.1
       fastq: 1.20.3
+
+  axe-core@4.11.1: {}
 
   b4a@1.9.0: {}
 

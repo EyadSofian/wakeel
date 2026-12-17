@@ -19,6 +19,7 @@ import { type App, buildApp } from "../src/app";
 import type { AgentRoutesDeps } from "../src/routes/agents";
 import type { BillingDeps } from "../src/routes/billing";
 import { Signals } from "../src/routes/bridge/signals";
+import type { IntegrationRoutesDeps } from "../src/routes/integrations";
 import type { KnowledgeDeps } from "../src/routes/knowledge";
 import type { StudioDeps } from "../src/studio";
 import { standInWorker } from "./stand-in-worker";
@@ -96,6 +97,8 @@ export async function startStack(
     billing?: BillingDeps;
     /** Mounts the native inbox routes (ADR-114) with recording stand-ins for the queue and realtime. */
     inbox?: boolean;
+    /** Mounts the integration routes (ADR-120) with this network in place of egress. */
+    integrationsHttp?: IntegrationRoutesDeps["http"];
   } = {},
 ): Promise<Stack> {
   const [pg, redisContainer]: [StartedTestDatabase, StartedRedisContainer] = await Promise.all([
@@ -197,6 +200,7 @@ export async function startStack(
     ...(options.agents ? { agents: options.agents } : {}),
     models: { offeredProviders: () => options.platformProviders ?? [] },
     ...(options.billing ? { billing: options.billing } : {}),
+    ...(options.integrationsHttp ? { integrations: { http: options.integrationsHttp } } : {}),
     ...(subscriber && work
       ? {
           bridge: {

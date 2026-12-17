@@ -684,6 +684,15 @@ export const ERRORS_AR: Record<ErrorCode, { title: string; fix: string }> = {
 
   // ADR-116: cards.
   card_name_taken: { title: "توجد بطاقة بهذا الاسم", fix: "اختر اسمًا مختلفًا." },
+  integration_credentials_rejected: {
+    title: "لم يقبل {provider} هذه البيانات",
+    fix: "راجع اسم قاعدة البيانات واسم الدخول ومفتاح API، ثم حاول مرة أخرى.",
+  },
+  integration_unreachable: {
+    title: "تعذّر الوصول إلى {provider}",
+    fix: "تأكد من العنوان ومن أن الخدمة تعمل، ثم حاول مرة أخرى.",
+  },
+  integration_name_taken: { title: "يوجد اتصال بهذا الاسم", fix: "اختر اسمًا مختلفًا." },
 
   internal_error: {
     title: "حدث خطأ من جهتنا",

@@ -28,7 +28,7 @@ export default defineConfig({
     },
     {
       name: "motion",
-      testMatch: /motion(-models|-dashboard|-build|-auth|-navigation|-notch|-rail|-layout)?\.spec\.ts/,
+      testMatch: /motion(-models|-dashboard|-build|-auth|-navigation|-notch|-rail|-layout|-integrations)?\.spec\.ts/,
     },
     // Flows on the mock API that need no dev stack: trace playback of a recorded turn (task 6.9).
     {
