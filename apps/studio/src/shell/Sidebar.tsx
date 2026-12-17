@@ -7,9 +7,11 @@ import {
   Bot,
   Check,
   ChevronsUpDown,
+  Handshake,
   History,
   Inbox,
   LayoutGrid,
+  ListChecks,
   type LucideIcon,
   MessagesSquare,
   PanelLeft,
@@ -23,6 +25,7 @@ import {
   TrendingUp,
   UserRound,
   Users,
+  Workflow,
 } from "lucide-react";
 import { useAgencies, useBots, useQuota, useWorkspace, useWorkspaces } from "../api/queries";
 import { type LocaleContextValue, type MessageKey, useT } from "../i18n";
@@ -52,6 +55,9 @@ type To =
   | "/w/$workspaceId/inbox"
   | "/w/$workspaceId/contacts"
   | "/w/$workspaceId/channels"
+  | "/w/$workspaceId/deals"
+  | "/w/$workspaceId/tasks"
+  | "/w/$workspaceId/pipelines"
   | "/w/$workspaceId/agency"
   | "/w/$workspaceId/usage"
   | "/w/$workspaceId/settings/members"
@@ -85,7 +91,10 @@ const AGENT_ITEMS: NavEntry[] = [
 const CUSTOMERS: NavEntry[] = [
   { labelKey: "inbox.nav.inbox", icon: Inbox, to: "/w/$workspaceId/inbox" },
   { labelKey: "inbox.nav.contacts", icon: UserRound, to: "/w/$workspaceId/contacts" },
+  { labelKey: "crm.nav.deals", icon: Handshake, to: "/w/$workspaceId/deals" },
+  { labelKey: "crm.nav.tasks", icon: ListChecks, to: "/w/$workspaceId/tasks" },
   { labelKey: "inbox.nav.channels", icon: Plug, to: "/w/$workspaceId/channels" },
+  { labelKey: "crm.nav.pipelines", icon: Workflow, to: "/w/$workspaceId/pipelines" },
 ];
 
 /** After the divider: who works here, the agency's workspaces, and the rest of the settings. */

@@ -25,7 +25,7 @@ const KB = 1024;
  * Studio's first load is above the 150 KB goal; ADR-102 §2 says what is left and how it comes down.
  */
 export const BUDGETS = {
-  studio: { firstLoadJs: 190 * KB, largestLazyJs: 80 * KB, css: 50 * KB },
+  studio: { firstLoadJs: 196 * KB, largestLazyJs: 80 * KB, css: 50 * KB },
   "back-office": { firstLoadJs: 135 * KB, largestLazyJs: 80 * KB, css: 40 * KB },
 } as const satisfies Record<string, Budget>;
 

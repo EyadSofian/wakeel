@@ -15,7 +15,8 @@ let started: StartedTestDatabase;
 let db: Database;
 const ring: Keyring = { current: { version: 1, key: new Uint8Array(randomBytes(32)) } };
 const q = (text: string, values: unknown[] = []) => superuserQuery(started.urls, text, values);
-let clock = new Date("2026-12-17T10:00:00Z");
+// Rows take their created_at from the database clock, so the fake clock starts at or after the real one.
+let clock = new Date(Math.ceil(Date.now() / 60_000) * 60_000 + 60_000);
 const now = () => clock;
 const later = (minutes: number) => {
   clock = new Date(clock.getTime() + minutes * 60_000);

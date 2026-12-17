@@ -129,6 +129,10 @@ export const inboxAr: Record<keyof typeof inboxEn, string> = {
   "inbox.context.windowTag": "بوسم الموظف البشري فقط",
   "inbox.context.windowClosed": "مغلقة",
   "inbox.context.history": "محادثات سابقة",
+  "inbox.context.crm": "المتابعة",
+  "inbox.context.newDeal": "صفقة جديدة",
+  "inbox.context.newTask": "مهمة جديدة",
+  "inbox.context.openDeal": "افتح الصفقة التي أنشأتها",
   "inbox.context.openedOn": "فُتحت {date}",
   "inbox.context.createContact": "إنشاء جهة اتصال",
 

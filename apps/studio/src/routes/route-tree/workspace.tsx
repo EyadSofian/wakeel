@@ -13,11 +13,14 @@ import {
   ChannelsScreen,
   ContactsScreen,
   CreateAgent,
+  DealsScreen,
   General,
   InboxScreen,
   Members,
   ModelsSettings,
+  PipelinesScreen,
   preloadScreens,
+  TasksScreen,
   UsageScreen,
 } from "./screens";
 
@@ -199,5 +202,52 @@ export const channelsRoute = createRoute({
         {() => <ChannelsScreen workspaceId={workspaceId} connect={connect as ChannelKind | undefined} agent={agent} />}
       </RequireSession>
     );
+  },
+});
+
+/** Deals (ADR-115): `?deal=` keeps the open deal in the address, so it survives a reload and can be shared. */
+export const dealsRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: "/deals",
+  validateSearch: (search: Record<string, unknown>): { deal?: string } => ({
+    ...(typeof search["deal"] === "string" && /^deal_[0-9a-hjkmnp-tv-z]{26}$/.test(search["deal"])
+      ? { deal: search["deal"] }
+      : {}),
+  }),
+  component: function DealsRoute() {
+    const { workspaceId } = workspaceRoute.useParams();
+    const { deal } = dealsRoute.useSearch();
+    const navigate = useNavigate();
+    return (
+      <RequireSession>
+        {() => (
+          <DealsScreen
+            workspaceId={workspaceId}
+            dealId={deal}
+            onOpen={(id) =>
+              void navigate({ to: "/w/$workspaceId/deals", params: { workspaceId }, search: id ? { deal: id } : {} })
+            }
+          />
+        )}
+      </RequireSession>
+    );
+  },
+});
+
+export const tasksRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: "/tasks",
+  component: function TasksRoute() {
+    const { workspaceId } = workspaceRoute.useParams();
+    return <RequireSession>{() => <TasksScreen workspaceId={workspaceId} />}</RequireSession>;
+  },
+});
+
+export const pipelinesRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: "/pipelines",
+  component: function PipelinesRoute() {
+    const { workspaceId } = workspaceRoute.useParams();
+    return <RequireSession>{() => <PipelinesScreen workspaceId={workspaceId} />}</RequireSession>;
   },
 });

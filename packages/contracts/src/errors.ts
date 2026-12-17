@@ -943,6 +943,8 @@ export const Problem = z.object({
   detail: z.string().optional(),
   fix: z.string(),
   requestId: z.string(),
+  /** What a refusal names, such as the stage requirements a deal is missing; for screens that list them. */
+  params: z.record(z.string(), z.string()).optional(),
   errors: z.array(z.object({ path: z.string(), code: z.string(), message: z.string() })).optional(),
   /** `revision_conflict` only: the server's copy, so the client can merge or reload (architecture §3). */
   current: z.object({ rev: z.number().int(), doc: z.unknown() }).optional(),

@@ -131,6 +131,10 @@ export const inboxEn = {
   "inbox.context.windowTag": "Human agent tag only",
   "inbox.context.windowClosed": "Closed",
   "inbox.context.history": "Earlier conversations",
+  "inbox.context.crm": "Follow up",
+  "inbox.context.newDeal": "New deal",
+  "inbox.context.newTask": "New task",
+  "inbox.context.openDeal": "Open the deal you created",
   "inbox.context.openedOn": "Opened {date}",
   "inbox.context.createContact": "Create a contact",
 

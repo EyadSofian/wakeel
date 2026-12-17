@@ -1,0 +1,129 @@
+/* The deals board and the figures above it (ADR-115). Tokens only. */
+.wk-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--space-3);
+}
+.wk-stat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+
+.wk-board-wrap {
+  container-type: inline-size;
+  min-inline-size: 0;
+}
+.wk-board {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(15rem, 1fr);
+  gap: var(--space-3);
+  overflow-x: auto;
+  padding-block-end: var(--space-3);
+}
+.wk-column {
+  display: flex;
+  min-inline-size: 0;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-lg);
+  background: var(--bg-subtle);
+}
+.wk-column__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-inline: var(--space-1);
+}
+.wk-deal {
+  display: flex;
+  inline-size: 100%;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  text-align: start;
+}
+.wk-deal:hover {
+  border-color: var(--border-strong);
+}
+.wk-deal__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.wk-sheet-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  padding: var(--space-5);
+}
+.wk-sheet-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.wk-kv {
+  display: grid;
+  grid-template-columns: minmax(7rem, 9rem) minmax(0, 1fr);
+  gap: var(--space-2) var(--space-4);
+  align-items: baseline;
+}
+.wk-history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wk-history li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-inline-start: var(--space-4);
+  border-inline-start: var(--size-hairline) solid var(--border-hairline);
+}
+
+.wk-task-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+.wk-stage-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+}
+
+/* Form rows whose columns are not equal: a field and a small control beside it. */
+.wk-row {
+  display: grid;
+  align-items: end;
+  gap: var(--space-3);
+}
+.wk-row--value {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.wk-row--reason {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+}
+.wk-row--label {
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+}

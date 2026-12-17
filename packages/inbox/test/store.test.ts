@@ -46,7 +46,8 @@ const bare = {
   }),
 };
 const ring: Keyring = { current: { version: 1, key: new Uint8Array(randomBytes(32)) } };
-const now = new Date("2026-12-17T10:00:00Z");
+// Rows take their created_at from the database clock, so the fake clock starts at or after the real one.
+const now = new Date(Math.ceil(Date.now() / 60_000) * 60_000 + 60_000);
 const at = (minutes: number) => new Date(now.getTime() + minutes * 60_000);
 
 beforeAll(async () => {

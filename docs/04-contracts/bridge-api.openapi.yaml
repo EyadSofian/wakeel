@@ -1076,6 +1076,10 @@ components:
         detail: { type: string }
         fix: { type: string }
         requestId: { type: string }
+        params:
+          type: object
+          description: What a refusal names, such as the requirements a deal is missing (Studio API).
+          additionalProperties: { type: string }
         errors:
           type: array
           items:

@@ -1,9 +1,12 @@
+import { Link } from "@tanstack/react-router";
 import type { ThreadDetail } from "@wakeel/contracts/browser";
-import { Badge, Monogram } from "@wakeel/ui";
-import { Mail, Phone } from "lucide-react";
-import { useMemo } from "react";
+import { Badge, Button, Monogram } from "@wakeel/ui";
+import { Handshake, ListChecks, Mail, Phone } from "lucide-react";
+import { useMemo, useState } from "react";
 import { useMe, useThread } from "../../api/inbox";
 import { useLocale, useT } from "../../i18n";
+import { CreateDealDialog } from "../crm/CreateDealDialog";
+import { CreateTaskDialog } from "../crm/CreateTaskDialog";
 import { ChannelMark } from "./ChannelMark";
 import { HANDLER_LABEL, KIND_LABEL } from "./model";
 
@@ -22,6 +25,9 @@ function Loaded({ workspaceId, data }: { workspaceId: string; data: ThreadDetail
   const t = useT();
   const { locale } = useLocale();
   const me = useMe(workspaceId);
+  const [dealing, setDealing] = useState(false);
+  const [tasking, setTasking] = useState(false);
+  const [createdDeal, setCreatedDeal] = useState<string | undefined>();
   const { thread, contact } = data;
   const owner = me.members.find((m) => m.id === thread.ownerMembershipId);
   const when = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: "medium" }), [locale]);
@@ -58,6 +64,17 @@ function Loaded({ workspaceId, data }: { workspaceId: string; data: ThreadDetail
         ) : (
           <p className="text-small text-secondary">{t("inbox.context.noContact")}</p>
         )}
+      </section>
+
+      <section className="flex flex-wrap justify-center gap-2" aria-label={t("inbox.context.crm")}>
+        {contact ? (
+          <Button icon={<Handshake className="size-icon" aria-hidden="true" />} onClick={() => setDealing(true)}>
+            {t("inbox.context.newDeal")}
+          </Button>
+        ) : null}
+        <Button icon={<ListChecks className="size-icon" aria-hidden="true" />} onClick={() => setTasking(true)}>
+          {t("inbox.context.newTask")}
+        </Button>
       </section>
 
       <dl className="m-0 flex flex-col gap-3 text-small">
@@ -110,6 +127,34 @@ function Loaded({ workspaceId, data }: { workspaceId: string; data: ThreadDetail
             ))}
           </ul>
         </section>
+      ) : null}
+      {contact ? (
+        <CreateDealDialog
+          workspaceId={workspaceId}
+          open={dealing}
+          contactId={contact.id}
+          threadId={thread.id}
+          title={contact.displayName}
+          onClose={() => setDealing(false)}
+          onCreated={(deal) => setCreatedDeal(deal)}
+        />
+      ) : null}
+      <CreateTaskDialog
+        workspaceId={workspaceId}
+        open={tasking}
+        {...(contact ? { contactId: contact.id } : {})}
+        threadId={thread.id}
+        onClose={() => setTasking(false)}
+      />
+      {createdDeal ? (
+        <Link
+          to="/w/$workspaceId/deals"
+          params={{ workspaceId }}
+          search={{ deal: createdDeal }}
+          className="text-small text-accent-text"
+        >
+          {t("inbox.context.openDeal")}
+        </Link>
       ) : null}
     </aside>
   );
