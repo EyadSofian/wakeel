@@ -1,21 +1,7 @@
 import type { Currency, Deal, Pipeline, Stage } from "@wakeel/contracts/browser";
-import {
-  Badge,
-  Button,
-  Card,
-  EmptyState,
-  Monogram,
-  Select,
-  Skeleton,
-  Table,
-  Td,
-  THead,
-  Th,
-  Tr,
-  useDebounced,
-} from "@wakeel/ui";
+import { Button, EmptyState, Monogram, Select, Skeleton, useDebounced } from "@wakeel/ui";
 import { ApiError } from "@wakeel/web/api";
-import { CircleAlert, Clock, Plus, Search } from "lucide-react";
+import { CircleAlert, Clock, Kanban, Plus, Rows3, Search, User } from "lucide-react";
 import { type DragEvent, type KeyboardEvent, useMemo, useState } from "react";
 import { useDealSummary, useDeals, useMoveDeal, usePipelines } from "../../api/crm";
 import { useMe } from "../../api/inbox";
@@ -24,6 +10,8 @@ import { AppShell } from "../../shell/AppShell";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 import { CreateDealDialog } from "./CreateDealDialog";
 import { DealSheet } from "./DealSheet";
+import { DealsTable } from "./DealsTable";
+import { stageProbability, weightedTotals } from "./forecast";
 import {
   daysInStage,
   formatMoney,
@@ -34,6 +22,17 @@ import {
 } from "./model";
 
 type View = "open" | "attention" | "won" | "lost";
+type Layout = "board" | "table";
+
+/** The layout a person last chose, kept in this browser. */
+const LAYOUT_KEY = "wakeel-deals-layout";
+function readLayout(): Layout {
+  try {
+    return localStorage.getItem(LAYOUT_KEY) === "table" ? "table" : "board";
+  } catch {
+    return "board";
+  }
+}
 
 const VIEWS: {
   value: View;
@@ -96,7 +95,21 @@ export function DealsScreen({
   const rows = useMemo(() => withPendingMoves(fetched, pending), [fetched, pending]);
   const columns = (pipeline?.stages ?? []).filter((s) => s.kind === "open" && !s.archived);
   const s = summary.data;
-  const open = money(s?.openTotals, locale, true);
+  const _open = money(s?.openTotals, locale, true);
+  // The forecast for every open deal in the pipeline, from the database totals (not the loaded page).
+  const openTotal = money(s?.openTotals, locale);
+  const weightedTotal = money(weightedTotals(columns, s?.openTotalsByStage ?? []), locale);
+  const [layout, setLayout] = useState<Layout>(readLayout);
+  const pickLayout = (next: Layout) => {
+    setLayout(next);
+    try {
+      localStorage.setItem(LAYOUT_KEY, next);
+    } catch {
+      // Without storage the choice lasts for this page only.
+    }
+  };
+  // Only open deals have a board; the other views (no next step, won, lost) are always a table.
+  const asTable = view !== "open" || layout === "table";
 
   const moveTo = (deal: Deal, toStageId: string) => {
     if (deal.stageId === toStageId) return;
@@ -126,11 +139,6 @@ export function DealsScreen({
         <header className="wk-deals__bar">
           <div className="wk-deals__heading">
             <h1 className="wk-deals__title">{t("crm.deals.title")}</h1>
-            {s && open.value !== "—" ? (
-              <span className="wk-deals__meta">
-                {t("crm.board.openValue", { value: [open.value, open.others].filter(Boolean).join(" · ") })}
-              </span>
-            ) : null}
           </div>
           {(pipelines.data?.length ?? 0) > 1 ? (
             <Select
@@ -165,6 +173,24 @@ export function DealsScreen({
             ))}
           </div>
           <span className="wk-deals__spacer" />
+          {view === "open" ? (
+            <div className="wk-seg" role="radiogroup" aria-label={t("crm.layout.label")}>
+              {(["board", "table"] as const).map((l) => (
+                // biome-ignore lint/a11y/useSemanticElements: a segmented control styled as one strip
+                <button
+                  key={l}
+                  type="button"
+                  role="radio"
+                  aria-checked={layout === l}
+                  className="wk-seg__item"
+                  onClick={() => pickLayout(l)}
+                >
+                  {l === "board" ? <Kanban aria-hidden="true" /> : <Rows3 aria-hidden="true" />}
+                  {t(l === "board" ? "crm.layout.board" : "crm.layout.table")}
+                </button>
+              ))}
+            </div>
+          ) : null}
           <label className="wk-deals__search">
             <Search aria-hidden="true" />
             <span className="sr-only">{t("crm.deals.search")}</span>
@@ -230,7 +256,7 @@ export function DealsScreen({
                 }
               />
             </div>
-          ) : view === "open" ? (
+          ) : view === "open" && !asTable ? (
             <Board
               workspaceId={workspaceId}
               columns={columns}
@@ -244,44 +270,25 @@ export function DealsScreen({
               <EmptyState title={t("crm.deals.empty.title")} detail={t("crm.deals.empty.detail")} />
             </div>
           ) : (
-            <div className="p-7">
-              <Card flush label={t("crm.deals.title")}>
-                <Table label={t("crm.deals.title")}>
-                  <THead>
-                    <tr>
-                      <Th>{t("crm.col.deal")}</Th>
-                      <Th>{t("crm.col.contact")}</Th>
-                      <Th>{t("crm.col.stage")}</Th>
-                      <Th>{t("crm.col.value")}</Th>
-                    </tr>
-                  </THead>
-                  <tbody>
-                    {rows.map((d) => (
-                      <Tr key={d.id} className="cursor-pointer" onClick={() => onOpen(d.id)}>
-                        <Td>
-                          <bdi dir="auto" className="font-medium text-primary">
-                            {d.title}
-                          </bdi>
-                        </Td>
-                        <Td>
-                          <bdi dir="auto" className="text-secondary">
-                            {d.contactName ?? ""}
-                          </bdi>
-                        </Td>
-                        <Td>
-                          <Badge tone={d.status === "won" ? "success" : d.status === "lost" ? "error" : undefined}>
-                            {d.status === "open" ? d.stageName : t(`crm.status.${d.status}`)}
-                          </Badge>
-                        </Td>
-                        <Td>
-                          {d.value ? formatMoney(d.value.amountMinor, d.value.currency as Currency, locale) : "—"}
-                        </Td>
-                      </Tr>
-                    ))}
-                  </tbody>
-                </Table>
-              </Card>
-            </div>
+            <>
+              <DealsTable
+                workspaceId={workspaceId}
+                rows={rows}
+                stages={columns}
+                onOpen={onOpen}
+                {...(view === "open" && s
+                  ? {
+                      totals: {
+                        open: [openTotal.value, openTotal.others].filter(Boolean).join(" · "),
+                        weighted: [weightedTotal.value, weightedTotal.others].filter(Boolean).join(" · "),
+                      },
+                    }
+                  : {})}
+              />
+              {deals.hasNextPage ? (
+                <p className="wk-deals__partial">{t("crm.table.partial", { n: String(rows.length) })}</p>
+              ) : null}
+            </>
           )}
           {deals.hasNextPage ? (
             <div className="px-7 pb-7">
@@ -355,7 +362,7 @@ function Board({
       <p id="wk-board-help" className="sr-only">
         {t("crm.board.help")}
       </p>
-      {columns.map((stage) => {
+      {columns.map((stage, index) => {
         const inStage = rows.filter((d) => d.stageId === stage.id);
         const total = money(
           summary?.openTotalsByStage.filter((x) => x.stageId === stage.id),
@@ -388,7 +395,10 @@ function Board({
                 <span className="wk-count">{count}</span>
               </h2>
               <span className="wk-column__total">
-                {total.value === "—" ? "" : [total.value, total.others].filter(Boolean).join(" · ")}
+                <span>{total.value === "—" ? "" : [total.value, total.others].filter(Boolean).join(" · ")}</span>
+                <span className="wk-column__chance" title={t("crm.forecast.help")}>
+                  {stageProbability(stage, index, columns.length)}%
+                </span>
               </span>
             </header>
             <ul className="wk-column__list">
@@ -463,26 +473,24 @@ function DealCard({
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
     >
-      <span className="wk-deal__top">
-        <bdi dir="auto" className="wk-deal__title">
-          {deal.title}
-        </bdi>
-        {deal.value ? (
-          <span className="wk-deal__value">
-            {formatMoney(deal.value.amountMinor, deal.value.currency as Currency, locale)}
-          </span>
-        ) : null}
-      </span>
-      <bdi dir="auto" className="wk-deal__contact">
-        {deal.contactName ?? ""}
+      <bdi dir="auto" className="wk-deal__title">
+        {deal.title}
       </bdi>
+      {deal.contactName ? (
+        <span className="wk-deal__line">
+          <User aria-hidden="true" />
+          <bdi dir="auto" className="truncate">
+            {deal.contactName}
+          </bdi>
+        </span>
+      ) : null}
       {deal.needsAttention ? (
-        <span className="wk-deal__note" data-alert="">
+        <span className="wk-deal__line" data-alert="">
           <CircleAlert aria-hidden="true" />
           {t("crm.deal.needsStep")}
         </span>
       ) : deal.nextStep || deal.noNextStepReason ? (
-        <span className="wk-deal__note">
+        <span className="wk-deal__line">
           <Clock aria-hidden="true" />
           <bdi dir="auto" className="truncate">
             {deal.nextStep ?? deal.noNextStepReason}
@@ -490,16 +498,19 @@ function DealCard({
         </span>
       ) : null}
       <span className="wk-deal__foot">
+        <span className="wk-deal__value" data-empty={deal.value ? undefined : ""}>
+          {deal.value
+            ? formatMoney(deal.value.amountMinor, deal.value.currency as Currency, locale)
+            : t("crm.deal.noValue")}
+        </span>
+        <span className="wk-deal__age" title={t("crm.board.daysInStage", { n: String(days) })}>
+          {t("crm.board.days", { n: String(days) })}
+        </span>
         {owner ? (
           <span className="wk-deal__owner" title={owner}>
             <Monogram name={owner} shape="round" />
           </span>
-        ) : (
-          <span />
-        )}
-        <span className="wk-deal__age" title={t("crm.board.daysInStage", { n: String(days) })}>
-          {t("crm.board.days", { n: String(days) })}
-        </span>
+        ) : null}
       </span>
     </button>
   );

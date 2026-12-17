@@ -307,6 +307,9 @@
   --size-props-label: 104px;
   /* ADR-119 §4: one stage column on the deals board. */
   --size-deal-column: 296px;
+  /* The deals toolbar search, and the widest a table cell grows before it truncates. */
+  --size-deals-search: 220px;
+  --size-grid-cell: 180px;
   --size-minimap-w: 120px;
   --size-minimap-h: 80px;
   --size-inspector: 360px;

@@ -1815,8 +1815,10 @@
   flex-direction: column;
   background: var(--bg-surface);
 }
+/* A navigation pane sits on the page colour, the same as the rail's notch, so the active row
+   flows into it without a seam. */
 .wk-app-pane[data-tone="subtle"] {
-  background: var(--bg-subtle);
+  background: var(--bg-canvas);
 }
 .wk-app-pane[data-edge="inline-end"] {
   border-inline-end: var(--size-hairline) solid var(--border-hairline);
