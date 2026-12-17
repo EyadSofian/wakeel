@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./store": "./src/store/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -12,9 +13,14 @@
   },
   "dependencies": {
     "@wakeel/contracts": "workspace:*",
-    "@wakeel/retrieval": "workspace:*"
+    "@wakeel/retrieval": "workspace:*",
+    "@wakeel/db": "workspace:*",
+    "drizzle-orm": "0.45.4",
+    "zod": "4.6.7"
   },
   "devDependencies": {
-    "@wakeel/testing": "workspace:*"
+    "@wakeel/testing": "workspace:*",
+    "pg": "8.23.1",
+    "@types/pg": "8.23.1"
   }
 }

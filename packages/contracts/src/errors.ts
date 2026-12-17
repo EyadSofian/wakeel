@@ -668,6 +668,88 @@ export const ERRORS = {
     title: "Something went wrong on our side",
     fix: "Try again. If it continues, contact support with request id {requestId}.",
   },
+  // ADR-112 to 114: the native inbox, contacts and channels.
+  contact_phone_taken: {
+    status: 409,
+    title: "A contact with this phone number already exists",
+    fix: "Open the existing contact, or use a different number.",
+  },
+  invalid_phone: {
+    status: 400,
+    title: "That phone number is not valid",
+    fix: "Enter it with the country code, like +20 101 234 5678.",
+  },
+  cycle_resolved: {
+    status: 409,
+    title: "This conversation is resolved",
+    fix: "A new message from the customer opens it again.",
+  },
+  thread_already_owned: {
+    status: 409,
+    title: "Someone else is handling this conversation",
+    fix: "Ask a manager to assign it to you.",
+  },
+  no_agent_on_channel: {
+    status: 409,
+    title: "This channel has no agent to resume",
+    fix: "Choose an agent in the channel settings first.",
+  },
+  ai_not_paused: {
+    status: 409,
+    title: "The agent is already handling this conversation",
+    fix: "Nothing to resume.",
+  },
+  closing_summary_required: {
+    status: 400,
+    title: "Add a short summary before resolving",
+    fix: "Write one line about how this conversation ended.",
+  },
+  snooze_needs_time: {
+    status: 400,
+    title: "Choose when to bring this conversation back",
+    fix: "Pick a time, or snooze until the customer replies.",
+  },
+  snooze_in_past: {
+    status: 400,
+    title: "That time has already passed",
+    fix: "Choose a time in the future.",
+  },
+  not_snoozed: { status: 409, title: "This conversation is not snoozed", fix: "Nothing to wake." },
+  window_closed: {
+    status: 409,
+    title: "The reply window for this customer is closed",
+    fix: "Send an approved template, or wait for the customer to write again.",
+  },
+  channel_not_active: {
+    status: 409,
+    title: "This channel is paused or disconnected",
+    fix: "Turn the channel on in Channels, then send again.",
+  },
+  send_not_retryable: {
+    status: 409,
+    title: "This message cannot be sent again",
+    fix: "Only a failed message, or one marked as possibly delivered, can be retried.",
+  },
+  send_unknown_needs_confirmation: {
+    status: 409,
+    title: "This message may already have been delivered",
+    fix: "Check the customer's phone or the provider, then confirm to send it again.",
+  },
+  new_activity_since_open: {
+    status: 409,
+    title: "The customer or a teammate wrote after you opened this",
+    fix: "Read the new messages, then send again to confirm.",
+  },
+  channel_signature_invalid: {
+    status: 401,
+    title: "The signature on this webhook is not valid",
+    fix: "Check the app secret saved in the channel settings matches the provider's.",
+  },
+  channel_unavailable: {
+    status: 404,
+    title: "This channel does not accept messages",
+    fix: "Check the address, and that the channel is active.",
+  },
 } as const satisfies Record<string, { status: number; title: string; fix: string }>;
 
 export type ErrorCode = keyof typeof ERRORS;

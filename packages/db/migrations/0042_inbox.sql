@@ -97,6 +97,8 @@ create table channel_identities (
   display_name text check (length(display_name) <= 200),
   -- Null until matched. Matching is exact phone or email supplied by the provider, never a name.
   contact_id text,
+  -- Normalised name, phone and address for the inbox search, written with the contact's normaliser.
+  search_text text not null default '',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (id, workspace_id),
@@ -106,6 +108,7 @@ create table channel_identities (
 );
 call app_internal.enable_tenant_rls('channel_identities');
 create index channel_identities_contact_idx on channel_identities (contact_id) where contact_id is not null;
+create index channel_identities_search_idx on channel_identities using gin (search_text gin_trgm_ops);
 
 -- Threads and cycles -----------------------------------------------------------------------------
 

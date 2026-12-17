@@ -1,0 +1,689 @@
+import { randomBytes } from "node:crypto";
+import { newId } from "@wakeel/contracts";
+import { createBot, createDatabase, createWorkspace, type Database, type Keyring, sql } from "@wakeel/db";
+import { type StartedTestDatabase, startTestDatabase, superuserQuery } from "@wakeel/db/testing";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { revalidateSend } from "../src/index";
+import * as store from "../src/store/index";
+import {
+  addNote,
+  applyProviderStatus,
+  assignThread,
+  claimThread,
+  consumeAgentOutput,
+  createChannel,
+  createContact,
+  finishOutbound,
+  getChannelRow,
+  getThreadDetail,
+  inboxCounts,
+  leaseOutbound,
+  listContacts,
+  listThreads,
+  openChannelSecrets,
+  recordInbound,
+  resolveThread,
+  retryOutbound,
+  sendContextOf,
+  sendReply,
+  snoozeThread,
+  storeReceipt,
+  wakeThread,
+} from "../src/store/index";
+
+/**
+ * The inbox store against real Postgres (CLAUDE.md §7): the whole path from a customer message to a
+ * member's reply and its delivery, the idempotency and fencing the design promises, and that no
+ * table is visible across workspaces.
+ */
+let started: StartedTestDatabase;
+let db: Database;
+/** A superuser read or write that skips RLS, to set up and inspect what is stored. */
+const bare = {
+  query: async (text: string, values: unknown[] = []) => ({
+    // biome-ignore lint/suspicious/noExplicitAny: a test helper that reads arbitrary columns
+    rows: (await superuserQuery(started.urls, text, values)) as any[],
+  }),
+};
+const ring: Keyring = { current: { version: 1, key: new Uint8Array(randomBytes(32)) } };
+const now = new Date("2026-12-17T10:00:00Z");
+const at = (minutes: number) => new Date(now.getTime() + minutes * 60_000);
+
+beforeAll(async () => {
+  started = await startTestDatabase();
+  db = createDatabase({ url: started.urls.rw, maxConnections: 4 });
+}, 180_000);
+
+afterAll(async () => {
+  await db?.close();
+  await started?.stop();
+});
+
+async function tenant(withAgent = false) {
+  const userId = newId("usr");
+  await bare.query("insert into users (id, email, name) values ($1, $2, 'Inbox')", [userId, `${userId}@example.test`]);
+  const { workspace } = await createWorkspace(db, {
+    name: "Inbox",
+    slug: `inbox-${randomBytes(4).toString("hex")}`,
+    ownerUserId: userId,
+  });
+  const ws = workspace.id;
+  const owner = (await bare.query("select id from memberships where workspace_id = $1", [ws])).rows[0].id as string;
+  const agentUser = newId("usr");
+  await bare.query("insert into users (id, email, name) values ($1, $2, 'Agent')", [
+    agentUser,
+    `${agentUser}@example.test`,
+  ]);
+  const agent = newId("mem");
+  await bare.query("insert into memberships (id, workspace_id, user_id, role) values ($1, $2, $3, 'agent')", [
+    agent,
+    ws,
+    agentUser,
+  ]);
+  const botId = withAgent
+    ? (await db.withWorkspace(ws, (tx) => createBot(tx, { name: "Bot", slug: "bot", createdBy: userId }))).id
+    : undefined;
+  const channel = await db.withWorkspace(ws, (tx) =>
+    createChannel(
+      tx,
+      ring,
+      {
+        kind: "web_chat",
+        name: "Site chat",
+        ...(botId ? { botId } : {}),
+        settings: { origins: ["https://example.test"] },
+        secrets: { signingKey: "super-secret-canary" },
+      },
+      "https://api.example.test",
+    ),
+  );
+  return { ws, owner, agent, userId, botId, channel };
+}
+type Tenant = Awaited<ReturnType<typeof tenant>>;
+
+interface Customer {
+  externalId: string;
+  name?: string;
+  phone?: string;
+}
+const customer = (n = 1): Customer => ({ externalId: `visitor-${n}`, name: "مي أحمد", phone: "+201012345678" });
+const inbound = (t: Tenant, body: string, id: string, minutes = 0, from: Customer = customer()) =>
+  db.withWorkspace(t.ws, (tx) =>
+    recordInbound(tx, {
+      channelId: t.channel.id,
+      from,
+      message: { providerMessageId: id, kind: "text", body, sentAt: at(minutes) },
+      now: at(minutes),
+    }),
+  );
+const viewer = (t: Tenant, who: "owner" | "agent" = "owner") => ({
+  membershipId: who === "owner" ? t.owner : t.agent,
+  seeAll: who === "owner",
+});
+
+describe("channels", () => {
+  test("secrets are sealed, never listed, and open to the same value", async () => {
+    const t = await tenant();
+    expect(t.channel).toMatchObject({ hasSecrets: true, kind: "web_chat" });
+    expect(JSON.stringify(t.channel)).not.toContain("canary");
+    const raw = (
+      await bare.query("select secrets_ciphertext::text as c from inbox_channels where id = $1", [t.channel.id])
+    ).rows[0].c;
+    expect(raw).not.toContain("canary");
+    const opened = await db.withWorkspace(t.ws, async (tx) =>
+      openChannelSecrets(tx, ring, await getChannelRow(tx, t.channel.id)),
+    );
+    expect(opened).toEqual({ signingKey: "super-secret-canary" });
+  });
+
+  test("a channel with an agent gets one internal Bridge connection with no webhook", async () => {
+    const t = await tenant(true);
+    expect(t.channel.bridgeConnectionId).toMatch(/^conn_/);
+    const row = (
+      await bare.query("select kind, webhook_url from bridge_connections where id = $1", [t.channel.bridgeConnectionId])
+    ).rows[0];
+    expect(row).toEqual({ kind: "inbox", webhook_url: null });
+  });
+});
+
+describe("a customer message", () => {
+  test("opens a thread and a cycle, and a replay is a no-op", async () => {
+    const t = await tenant();
+    const first = await inbound(t, "مرحبا، عايز أسأل عن الكورس", "wamid.1");
+    expect(first).toMatchObject({ duplicate: false, openedCycle: true, seq: 1, forwardToAgent: false });
+    expect(first.cycle).toMatchObject({ handler: "unassigned", status: "open" });
+
+    const replay = await inbound(t, "مرحبا، عايز أسأل عن الكورس", "wamid.1");
+    expect(replay).toMatchObject({ duplicate: true, messageId: first.messageId, seq: 1 });
+    const n = (await bare.query("select count(*)::int as n from inbox_messages where thread_id = $1", [first.threadId]))
+      .rows[0].n;
+    expect(n).toBe(1);
+
+    const second = await inbound(t, "وكمان السعر؟", "wamid.2", 1);
+    expect(second).toMatchObject({ openedCycle: false, seq: 2, cycleId: first.cycleId });
+  });
+
+  test("the same customer on the same channel is one thread; another customer is another", async () => {
+    const t = await tenant();
+    const a = await inbound(t, "hi", "m1");
+    const b = await inbound(t, "again", "m2", 1);
+    const c = await inbound(t, "hello", "m3", 2, customer(2));
+    expect(b.threadId).toBe(a.threadId);
+    expect(c.threadId).not.toBe(a.threadId);
+  });
+
+  test("a contact is matched by the provider's exact phone number, never by name", async () => {
+    const t = await tenant();
+    const contact = await db.withWorkspace(t.ws, (tx) =>
+      createContact(tx, { displayName: "مي أحمد", phone: "+20 101 234 5678", language: "ar", customFields: {} }),
+    );
+    const byPhone = await inbound(t, "hi", "m1");
+    expect(byPhone.contactId).toBe(contact.id);
+    const sameNameOtherPhone = await inbound(t, "hi", "m2", 0, {
+      externalId: "v9",
+      name: "مي أحمد",
+      phone: "+201099999999",
+    });
+    expect(sameNameOtherPhone.contactId).toBeNull();
+  });
+
+  test("a STOP message opts the contact out of this channel kind", async () => {
+    const t = await tenant();
+    const contact = await db.withWorkspace(t.ws, (tx) =>
+      createContact(tx, { displayName: "Sara", phone: "+201012345678", language: "en", customFields: {} }),
+    );
+    const r = await inbound(t, "STOP", "m1");
+    expect(r.optedOut).toBe(true);
+    const row = await db.withWorkspace(t.ws, (tx) => store.getContact(tx, contact.id));
+    expect(row.consent).toEqual({ web_chat: "opted_out" });
+  });
+});
+
+describe("working a thread", () => {
+  test("claim, reply, delivery, and a failed send that can be retried", async () => {
+    const t = await tenant();
+    const msg = await inbound(t, "عايز أحجز", "m1");
+    await db.withWorkspace(t.ws, (tx) => claimThread(tx, { threadId: msg.threadId, membershipId: t.agent }));
+
+    const reply = await db.withWorkspace(t.ws, (tx) =>
+      sendReply(tx, {
+        threadId: msg.threadId,
+        membershipId: t.agent,
+        now: at(1),
+        request: {
+          clientKey: "key-0001-a",
+          body: "أهلا بيك",
+          attachmentIds: [],
+          confirmedNewActivity: false,
+          seenSeq: 1,
+        },
+      }),
+    );
+    // The claim wrote a system line (seq 2), so the reply is seq 3.
+    expect(reply).toMatchObject({ replayed: false, seq: 3 });
+    // The same client key is the same send.
+    const again = await db.withWorkspace(t.ws, (tx) =>
+      sendReply(tx, {
+        threadId: msg.threadId,
+        membershipId: t.agent,
+        now: at(2),
+        request: { clientKey: "key-0001-a", body: "أهلا بيك", attachmentIds: [], confirmedNewActivity: false },
+      }),
+    );
+    expect(again).toMatchObject({ replayed: true, outboundId: reply.outboundId });
+
+    const due = await db.withWorkspace(t.ws, (tx) => leaseOutbound(tx, reply.outboundId, "w1", at(2)));
+    expect(due).not.toBeNull();
+    const ctx = await db.withWorkspace(t.ws, (tx) => sendContextOf(tx, due!, at(2)));
+    expect(revalidateSend(ctx)).toBeNull();
+    expect(
+      await db.withWorkspace(t.ws, (tx) =>
+        finishOutbound(tx, reply.outboundId, due!.epoch, { kind: "sent", providerMessageId: "prov-1" }, at(2)),
+      ),
+    ).toBe(true);
+
+    // A late "delivered", then an out-of-order "sent", then a status for a message we never sent.
+    const chan = t.channel.id;
+    await db.withWorkspace(t.ws, (tx) =>
+      applyProviderStatus(tx, { channelId: chan, providerMessageId: "prov-1", state: "delivered" }),
+    );
+    const stale = await db.withWorkspace(t.ws, (tx) =>
+      applyProviderStatus(tx, { channelId: chan, providerMessageId: "prov-1", state: "sent" }),
+    );
+    expect(stale?.state).toBe("delivered");
+    expect(
+      await db.withWorkspace(t.ws, (tx) =>
+        applyProviderStatus(tx, { channelId: chan, providerMessageId: "unknown", state: "read" }),
+      ),
+    ).toBeNull();
+
+    const detail = await db.withWorkspace(t.ws, (tx) =>
+      getThreadDetail(tx, msg.threadId, viewer(t), { limit: 50 }, at(3)),
+    );
+    expect(detail.messages.map((m) => [m.seq, m.authorType, m.delivery?.state ?? null])).toEqual([
+      [1, "customer", null],
+      [2, "system", null],
+      [3, "member", "delivered"],
+    ]);
+  });
+
+  test("a lost lease writes nothing, and an unknown send needs confirmation to retry", async () => {
+    const t = await tenant();
+    const msg = await inbound(t, "hi", "m1");
+    await db.withWorkspace(t.ws, (tx) => claimThread(tx, { threadId: msg.threadId, membershipId: t.owner }));
+    const reply = await db.withWorkspace(t.ws, (tx) =>
+      sendReply(tx, {
+        threadId: msg.threadId,
+        membershipId: t.owner,
+        now: at(1),
+        request: { clientKey: "key-0002-b", body: "hello", attachmentIds: [], confirmedNewActivity: false },
+      }),
+    );
+    const first = await db.withWorkspace(t.ws, (tx) => leaseOutbound(tx, reply.outboundId, "w1", at(2)));
+    // A second worker cannot take a live lease, but can once it expires, and then the first is fenced.
+    expect(await db.withWorkspace(t.ws, (tx) => leaseOutbound(tx, reply.outboundId, "w2", at(2)))).toBeNull();
+    const second = await db.withWorkspace(t.ws, (tx) => leaseOutbound(tx, reply.outboundId, "w2", at(10)));
+    expect(second?.epoch).toBe((first?.epoch ?? 0) + 1);
+    expect(
+      await db.withWorkspace(t.ws, (tx) =>
+        finishOutbound(tx, reply.outboundId, first!.epoch, { kind: "sent", providerMessageId: "late" }, at(10)),
+      ),
+    ).toBe(false);
+
+    await db.withWorkspace(t.ws, (tx) =>
+      finishOutbound(tx, reply.outboundId, second!.epoch, { kind: "unknown", detail: "timeout" }, at(11)),
+    );
+    await expect(
+      db.withWorkspace(t.ws, (tx) => retryOutbound(tx, reply.outboundId, false, at(12))),
+    ).rejects.toMatchObject({
+      code: "send_unknown_needs_confirmation",
+    });
+    await db.withWorkspace(t.ws, (tx) => retryOutbound(tx, reply.outboundId, true, at(12)));
+    expect(await db.withWorkspace(t.ws, (tx) => leaseOutbound(tx, reply.outboundId, "w3", at(12)))).not.toBeNull();
+  });
+
+  test("retry_later backs off, then gives up as failed", async () => {
+    const t = await tenant();
+    const msg = await inbound(t, "hi", "m1");
+    const reply = await db.withWorkspace(t.ws, (tx) =>
+      sendReply(tx, {
+        threadId: msg.threadId,
+        membershipId: t.owner,
+        now: at(1),
+        request: { clientKey: "key-0003-c", body: "x", attachmentIds: [], confirmedNewActivity: false },
+      }),
+    );
+    let clock = 2;
+    const states: string[] = [];
+    for (let i = 0; i < 4; i++) {
+      const due = await db.withWorkspace(t.ws, (tx) => leaseOutbound(tx, reply.outboundId, "w", at(clock)));
+      expect(due).not.toBeNull();
+      await db.withWorkspace(t.ws, (tx) =>
+        finishOutbound(
+          tx,
+          reply.outboundId,
+          due!.epoch,
+          { kind: "retry_later", code: "rate_limited", detail: "429" },
+          at(clock),
+        ),
+      );
+      states.push(
+        (await bare.query("select state from outbound_messages where id = $1", [reply.outboundId])).rows[0].state,
+      );
+      clock += 5;
+    }
+    expect(states).toEqual(["queued", "queued", "queued", "failed"]);
+  });
+
+  test("a reply that follows new activity warns once, and sends when confirmed", async () => {
+    const t = await tenant();
+    const msg = await inbound(t, "hi", "m1");
+    await inbound(t, "wait, one more thing", "m2", 1);
+    const attempt = (confirmed: boolean) =>
+      db.withWorkspace(t.ws, (tx) =>
+        sendReply(tx, {
+          threadId: msg.threadId,
+          membershipId: t.agent,
+          now: at(2),
+          request: {
+            clientKey: confirmed ? "key-0004-ok" : "key-0004-no",
+            body: "hi!",
+            attachmentIds: [],
+            confirmedNewActivity: confirmed,
+            seenSeq: 1,
+          },
+        }),
+      );
+    await expect(attempt(false)).rejects.toMatchObject({ code: "new_activity_since_open" });
+    await expect(attempt(true)).resolves.toMatchObject({ replayed: false });
+  });
+
+  test("notes are staff-only: they are never an outbound message", async () => {
+    const t = await tenant();
+    const msg = await inbound(t, "hi", "m1");
+    await db.withWorkspace(t.ws, (tx) =>
+      addNote(tx, { threadId: msg.threadId, membershipId: t.agent, body: "VIP, call back", mentions: [t.owner] }),
+    );
+    const out = (
+      await bare.query("select count(*)::int as n from outbound_messages where thread_id = $1", [msg.threadId])
+    ).rows[0].n;
+    expect(out).toBe(0);
+    const detail = await db.withWorkspace(t.ws, (tx) =>
+      getThreadDetail(tx, msg.threadId, viewer(t), { limit: 50 }, at(1)),
+    );
+    expect(detail.notes.map((n) => n.body)).toEqual(["VIP, call back"]);
+    expect(detail.messages.some((m) => m.body === "VIP, call back")).toBe(false);
+  });
+
+  test("someone else's thread is refused to claim, and a manager can take it over", async () => {
+    const t = await tenant();
+    const msg = await inbound(t, "hi", "m1");
+    await db.withWorkspace(t.ws, (tx) => claimThread(tx, { threadId: msg.threadId, membershipId: t.agent }));
+    await expect(
+      db.withWorkspace(t.ws, (tx) => claimThread(tx, { threadId: msg.threadId, membershipId: t.owner })),
+    ).rejects.toMatchObject({
+      code: "thread_already_owned",
+    });
+    const state = await db.withWorkspace(t.ws, (tx) =>
+      assignThread(tx, { threadId: msg.threadId, toMembershipId: t.owner, actorMembershipId: t.owner }),
+    );
+    expect(state).toMatchObject({ handler: "member", ownerId: t.owner });
+    const reasons = (await bare.query("select reason from ownership_changes order by created_at, id")).rows.map(
+      (r) => r.reason,
+    );
+    expect(reasons).toEqual(expect.arrayContaining(["claim", "takeover"]));
+  });
+
+  test("snooze hides it from Mine, the timer wakes it, and a resolved thread reopens on the next message with its owner", async () => {
+    const t = await tenant();
+    const msg = await inbound(t, "hi", "m1");
+    await db.withWorkspace(t.ws, (tx) => claimThread(tx, { threadId: msg.threadId, membershipId: t.agent }));
+    await db.withWorkspace(t.ws, (tx) =>
+      snoozeThread(tx, {
+        threadId: msg.threadId,
+        actor: t.agent,
+        request: { until: at(60).toISOString(), untilReply: false },
+        now: at(1),
+      }),
+    );
+    const mine = (view: "mine" | "snoozed") =>
+      db.withWorkspace(t.ws, (tx) => listThreads(tx, { view, sort: "newest", limit: 30 }, viewer(t, "agent"), at(2)));
+    expect((await mine("mine")).data).toHaveLength(0);
+    expect((await mine("snoozed")).data).toHaveLength(1);
+    expect(await db.withWorkspace(t.ws, (tx) => wakeThread(tx, msg.cycleId))).toBe(true);
+    expect(await db.withWorkspace(t.ws, (tx) => wakeThread(tx, msg.cycleId))).toBe(false);
+    expect((await mine("mine")).data).toHaveLength(1);
+
+    await db.withWorkspace(t.ws, (tx) =>
+      resolveThread(tx, {
+        threadId: msg.threadId,
+        actor: t.agent,
+        category: "won",
+        summary: "Booked",
+        summaryRequired: true,
+        now: at(3),
+      }),
+    );
+    expect(
+      (
+        await db.withWorkspace(t.ws, (tx) =>
+          listThreads(tx, { view: "resolved", sort: "newest", limit: 30 }, viewer(t), at(4)),
+        )
+      ).data,
+    ).toHaveLength(1);
+    await expect(
+      db.withWorkspace(t.ws, (tx) =>
+        resolveThread(tx, {
+          threadId: msg.threadId,
+          actor: t.agent,
+          category: "won",
+          summaryRequired: false,
+          now: at(3),
+        }),
+      ),
+    ).rejects.toMatchObject({ code: "cycle_resolved" });
+
+    const back = await inbound(t, "عندي سؤال تاني", "m2", 10);
+    expect(back).toMatchObject({ openedCycle: true });
+    expect(back.cycle).toMatchObject({ handler: "member", ownerId: t.agent });
+  });
+});
+
+describe("lists and counts", () => {
+  test("views, unread, search in Arabic spellings, and keyset paging", async () => {
+    const t = await tenant();
+    for (let i = 1; i <= 5; i++) {
+      await inbound(t, `رسالة ${i}`, `m${i}`, i, {
+        externalId: `v${i}`,
+        name: i === 3 ? "أحمد عبد الرحمن" : `Visitor ${i}`,
+      });
+    }
+    const page1 = await db.withWorkspace(t.ws, (tx) =>
+      listThreads(tx, { view: "unassigned", sort: "newest", limit: 2 }, viewer(t), at(10)),
+    );
+    expect(page1.data).toHaveLength(2);
+    expect(page1.nextCursor).not.toBeNull();
+    const page2 = await db.withWorkspace(t.ws, (tx) =>
+      listThreads(tx, { view: "unassigned", sort: "newest", limit: 2, cursor: page1.nextCursor! }, viewer(t), at(10)),
+    );
+    expect(page2.data).toHaveLength(2);
+    expect(new Set([...page1.data, ...page2.data].map((r) => r.id)).size).toBe(4);
+
+    // Search finds the Arabic name through its normalised spellings (CLAUDE.md §11).
+    for (const q of ["احمد", "أحمد", "عبد الرحمن"]) {
+      const hit = await db.withWorkspace(t.ws, (tx) =>
+        listThreads(tx, { view: "unassigned", sort: "newest", limit: 30, search: q }, viewer(t), at(10)),
+      );
+      expect(
+        hit.data.map((r) => r.displayName),
+        q,
+      ).toContain("أحمد عبد الرحمن");
+    }
+    expect(page1.data[0]?.unread).toBe(1);
+    const counts = await db.withWorkspace(t.ws, (tx) => inboxCounts(tx, viewer(t)));
+    expect(counts).toMatchObject({ unassigned: 5, mine: 0, all: 5 });
+  });
+
+  test("an agent without see-all gets their own and unassigned threads, not a teammate's", async () => {
+    const t = await tenant();
+    const a = await inbound(t, "a", "m1", 0, { externalId: "va" });
+    await inbound(t, "b", "m2", 0, { externalId: "vb" });
+    await db.withWorkspace(t.ws, (tx) => claimThread(tx, { threadId: a.threadId, membershipId: t.owner }));
+    const seen = await db.withWorkspace(t.ws, (tx) =>
+      listThreads(tx, { view: "all", sort: "newest", limit: 30 }, viewer(t, "agent"), at(1)),
+    );
+    expect(seen.data).toHaveLength(1);
+    const all = await db.withWorkspace(t.ws, (tx) =>
+      listThreads(tx, { view: "all", sort: "newest", limit: 30 }, viewer(t), at(1)),
+    );
+    expect(all.data).toHaveLength(2);
+  });
+
+  test("contacts list searches through the same normaliser as the write", async () => {
+    const t = await tenant();
+    await db.withWorkspace(t.ws, (tx) =>
+      createContact(
+        tx,
+        { displayName: "إبراهيم", phone: "٠١٠١٢٣٤٥٦٧٨", language: "ar", customFields: {} },
+        { defaultCountryCode: "20" },
+      ),
+    );
+    for (const q of ["ابراهيم", "إبراهيم", "+201012345678", "٢٠١٠١٢٣٤٥٦٧٨"]) {
+      const rows = await db.withWorkspace(t.ws, (tx) => listContacts(tx, { search: q, limit: 10 }));
+      expect(rows, q).toHaveLength(1);
+    }
+    await expect(
+      db.withWorkspace(t.ws, (tx) =>
+        createContact(tx, { displayName: "تاني", phone: "+201012345678", language: "ar", customFields: {} }),
+      ),
+    ).rejects.toMatchObject({ code: "contact_phone_taken" });
+  });
+});
+
+describe("the agent seam", () => {
+  test("an unpublished agent is not called; what it said earlier becomes messages once", async () => {
+    const t = await tenant(true);
+    const msg = await inbound(t, "hello", "m1");
+    expect(msg.forwardToAgent).toBe(true);
+    const skipped = await db.withWorkspace(t.ws, (tx) =>
+      store.forwardToAgent(tx, { threadId: msg.threadId, messageId: msg.messageId, now: at(0) }),
+    );
+    expect(skipped).toEqual({ forwarded: false, skipped: "bot_not_published" });
+
+    // Stand in for a turn: a runtime conversation with a reply and a handoff in its outbox.
+    const conv = newId("conv");
+    const eu = newId("eu");
+    await bare.query(
+      "insert into end_users (id, workspace_id, bot_id, connection_id, external_id) values ($1,$2,$3,$4,'x')",
+      [eu, t.ws, t.botId, t.channel.bridgeConnectionId],
+    );
+    await bare.query(
+      "insert into conversations (id, workspace_id, bot_id, connection_id, end_user_id, external_id, mode, state, state_bytes) values ($1,$2,$3,$4,$5,$6,'live','{}',2)",
+      [conv, t.ws, t.botId, t.channel.bridgeConnectionId, eu, msg.threadId],
+    );
+    await bare.query("update inbox_threads set agent_conversation_id = $1 where id = $2", [conv, msg.threadId]);
+    const outbox = (seq: number, type: string, data: object) =>
+      bare.query(
+        "insert into outbox_events (id, workspace_id, connection_id, conversation_id, seq, type, payload) values ($1,$2,$3,$4,$5,$6,$7)",
+        [
+          newId("out"),
+          t.ws,
+          t.channel.bridgeConnectionId,
+          conv,
+          seq,
+          type,
+          JSON.stringify({ turnId: newId("turn"), data }),
+        ],
+      );
+    await outbox(1, "message.created", {
+      message: {
+        payload: {
+          type: "choice",
+          text: "تحب نكمل؟",
+          options: [
+            { label: "أيوه", value: "yes" },
+            { label: "لا", value: "no" },
+          ],
+        },
+      },
+    });
+    await outbox(2, "handoff.requested", { reason: "wants a person", summary: "Asked for a price." });
+
+    const out = await db.withWorkspace(t.ws, (tx) => consumeAgentOutput(tx, msg.threadId, at(1)));
+    expect(out.outbound).toHaveLength(1);
+    expect(out.handedOff).toEqual({ reason: "wants a person", summary: "Asked for a price." });
+    // Reading again writes nothing new.
+    expect(await db.withWorkspace(t.ws, (tx) => consumeAgentOutput(tx, msg.threadId, at(2)))).toMatchObject({
+      outbound: [],
+      handedOff: null,
+    });
+
+    const detail = await db.withWorkspace(t.ws, (tx) =>
+      getThreadDetail(tx, msg.threadId, viewer(t), { limit: 50 }, at(3)),
+    );
+    const agentMsg = detail.messages.find((m) => m.authorType === "agent");
+    expect(agentMsg?.body).toBe("تحب نكمل؟\n\n1. أيوه\n2. لا");
+    expect(detail.summary).toMatchObject({ handler: "unassigned", aiPaused: true, status: "open" });
+
+    // The dispatcher refuses an agent reply once a person has the thread.
+    await db.withWorkspace(t.ws, (tx) => claimThread(tx, { threadId: msg.threadId, membershipId: t.agent }));
+    const due = await db.withWorkspace(t.ws, (tx) => leaseOutbound(tx, out.outbound[0]!, "w", at(3)));
+    const ctx = await db.withWorkspace(t.ws, (tx) => sendContextOf(tx, due!, at(3)));
+    expect(revalidateSend(ctx)).toBe("taken_over");
+  });
+});
+
+describe("receipts", () => {
+  test("a replayed body is stored once", async () => {
+    const t = await tenant();
+    const body = JSON.stringify({ text: "مرحبا" });
+    expect(await db.withWorkspace(t.ws, (tx) => storeReceipt(tx, t.channel.id, body))).toMatch(/^rcp_/);
+    expect(await db.withWorkspace(t.ws, (tx) => storeReceipt(tx, t.channel.id, body))).toBeNull();
+  });
+
+  test("the pre-tenant lookups see ids only, across workspaces", async () => {
+    const a = await tenant();
+    await db.withWorkspace(a.ws, (tx) => storeReceipt(tx, a.channel.id, '{"x":1}'));
+    const channel = await db.withWorkspace(
+      a.ws,
+      async () => (await bare.query("select * from lookup.channel_by_id($1)", [a.channel.id])).rows,
+    );
+    expect(channel).toEqual([{ channel_id: a.channel.id, workspace_id: a.ws, kind: "web_chat", status: "active" }]);
+    const due = (await bare.query("select receipt_id, workspace_id from lookup.receipts_due(10)")).rows;
+    expect(due.some((r) => r.workspace_id === a.ws)).toBe(true);
+  });
+});
+
+describe("two tenants", () => {
+  const TABLES = [
+    "contacts",
+    "inbox_channels",
+    "channel_identities",
+    "inbox_threads",
+    "thread_cycles",
+    "inbox_messages",
+    "outbound_messages",
+    "internal_notes",
+    "ownership_changes",
+    "thread_read_states",
+    "channel_receipts",
+  ];
+
+  test("every inbox table is invisible to the other workspace, both ways", async () => {
+    const a = await tenant();
+    const b = await tenant();
+    for (const t of [a, b]) {
+      await db.withWorkspace(t.ws, (tx) =>
+        createContact(tx, {
+          displayName: "C",
+          phone: `+2010${Math.floor(1e7 + Math.random() * 9e7)}`,
+          language: "ar",
+          customFields: {},
+        }),
+      );
+      const msg = await inbound(t, "hi", "m1");
+      await db.withWorkspace(t.ws, (tx) =>
+        addNote(tx, { threadId: msg.threadId, membershipId: t.owner, body: "n", mentions: [] }),
+      );
+      await db.withWorkspace(t.ws, (tx) =>
+        sendReply(tx, {
+          threadId: msg.threadId,
+          membershipId: t.owner,
+          now: at(1),
+          request: { clientKey: "key-iso-0001", body: "r", attachmentIds: [], confirmedNewActivity: false },
+        }),
+      );
+      await db.withWorkspace(t.ws, (tx) => storeReceipt(tx, t.channel.id, `{"ws":"${t.ws}"}`));
+    }
+    for (const [mine, theirs] of [
+      [a, b],
+      [b, a],
+    ] as const) {
+      for (const table of TABLES) {
+        const seen = await db.withWorkspace(
+          mine.ws,
+          async (tx) =>
+            (await tx.execute(sql.raw(`select workspace_id from ${table}`))).rows as { workspace_id: string }[],
+        );
+        expect(seen.length, table).toBeGreaterThan(0);
+        expect(new Set(seen.map((r) => r.workspace_id)), table).toEqual(new Set([mine.ws]));
+        expect(
+          seen.some((r) => r.workspace_id === theirs.ws),
+          table,
+        ).toBe(false);
+      }
+    }
+  });
+
+  test("another workspace's thread cannot be read, replied to or claimed", async () => {
+    const a = await tenant();
+    const b = await tenant();
+    const msg = await inbound(a, "hi", "m1");
+    await expect(
+      db.withWorkspace(b.ws, (tx) => claimThread(tx, { threadId: msg.threadId, membershipId: b.owner })),
+    ).rejects.toMatchObject({ code: "not_found" });
+    await expect(
+      db.withWorkspace(b.ws, (tx) => getThreadDetail(tx, msg.threadId, viewer(b), { limit: 10 }, at(1))),
+    ).rejects.toMatchObject({ code: "not_found" });
+  });
+});

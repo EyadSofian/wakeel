@@ -2,6 +2,9 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
+    // The store tests start a Postgres container; a cold machine can take a minute to pull it.
+    hookTimeout: 180_000,
+    testTimeout: 30_000,
     coverage: {
       provider: "v8",
       include: ["src/**"],
