@@ -279,4 +279,7 @@ export const inboxAr: Record<keyof typeof inboxEn, string> = {
   "inbox.pick.unassigned": "بانتظار من يتولاها",
   "inbox.pick.ai": "مع وكلائك",
   "inbox.pick.failed": "رسائل لم تُرسل",
+  "inbox.context.phone": "الهاتف",
+  "inbox.context.email": "البريد الإلكتروني",
+  "inbox.context.conversation": "المحادثة",
 };

@@ -97,7 +97,6 @@ export function DealsScreen({
   const columns = (pipeline?.stages ?? []).filter((s) => s.kind === "open" && !s.archived);
   const s = summary.data;
   const open = money(s?.openTotals, locale, true);
-  const won = money(s?.wonLast30Days, locale, true);
 
   const moveTo = (deal: Deal, toStageId: string) => {
     if (deal.stageId === toStageId) return;
@@ -125,7 +124,14 @@ export function DealsScreen({
     <AppShell bar={false} workspaceId={workspaceId}>
       <div className="wk-deals">
         <header className="wk-deals__bar">
-          <h1 className="wk-deals__title">{t("crm.deals.title")}</h1>
+          <div className="wk-deals__heading">
+            <h1 className="wk-deals__title">{t("crm.deals.title")}</h1>
+            {s && open.value !== "—" ? (
+              <span className="wk-deals__meta">
+                {t("crm.board.openValue", { value: [open.value, open.others].filter(Boolean).join(" · ") })}
+              </span>
+            ) : null}
+          </div>
           {(pipelines.data?.length ?? 0) > 1 ? (
             <Select
               aria-label={t("crm.deals.pipeline")}
@@ -151,6 +157,10 @@ export function DealsScreen({
                 onClick={() => setView(v.value)}
               >
                 {t(v.key)}
+                {v.value === "open" && s ? <span className="wk-seg__count">{s.open}</span> : null}
+                {v.value === "attention" && s && s.needsAttention > 0 ? (
+                  <span className="wk-seg__count">{s.needsAttention}</span>
+                ) : null}
               </button>
             ))}
           </div>
@@ -174,17 +184,6 @@ export function DealsScreen({
             {t("crm.deals.new")}
           </Button>
         </header>
-
-        <dl className="wk-deals__figures" aria-busy={!s}>
-          <Figure label={t("crm.stats.open")} value={s ? String(s.open) : "—"} />
-          <Figure label={t("crm.stats.value")} value={open.value} extra={open.others} />
-          <Figure
-            label={t("crm.stats.attention")}
-            value={s ? String(s.needsAttention) : "—"}
-            alert={(s?.needsAttention ?? 0) > 0}
-          />
-          <Figure label={t("crm.stats.won30")} value={won.value} extra={won.others} />
-        </dl>
 
         {pipelines.isError ? <ProblemBanner error={pipelines.error} /> : null}
         {move.isError ? (
@@ -307,28 +306,6 @@ export function DealsScreen({
         onClose={() => onOpen(undefined)}
       />
     </AppShell>
-  );
-}
-
-function Figure({
-  label,
-  value,
-  extra,
-  alert = false,
-}: {
-  label: string;
-  value: string;
-  extra?: string;
-  alert?: boolean;
-}) {
-  return (
-    <div className="wk-deals__figure">
-      <dt>{label}</dt>
-      <dd data-alert={alert ? "true" : undefined}>
-        {value}
-        {extra ? <span className="wk-deals__figure-extra">{extra}</span> : null}
-      </dd>
-    </div>
   );
 }
 

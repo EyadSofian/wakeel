@@ -221,4 +221,5 @@ export const crmAr: Record<keyof typeof crmEn, string> = {
   "crm.board.help": "اسحب الصفقة إلى مرحلة أخرى، أو حدّدها واضغط Shift مع السهم الأيمن أو الأيسر.",
   "crm.board.days": "{n} ي",
   "crm.board.daysInStage": "{n} يوم في هذه المرحلة",
+  "crm.board.openValue": "{value} مفتوحة",
 };

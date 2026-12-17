@@ -284,4 +284,7 @@ export const inboxEn = {
   "inbox.pick.unassigned": "Waiting for someone",
   "inbox.pick.ai": "With your agents",
   "inbox.pick.failed": "Messages that did not send",
+  "inbox.context.phone": "Phone",
+  "inbox.context.email": "Email",
+  "inbox.context.conversation": "Conversation",
 } as const;

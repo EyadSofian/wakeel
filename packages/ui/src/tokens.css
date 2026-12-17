@@ -303,6 +303,8 @@
   --size-pane-list: 320px;
   --size-pane-context: 320px;
   --size-pane-strip: 48px;
+  /* The label column of a property list (the contact pane, record details). */
+  --size-props-label: 104px;
   /* ADR-119 §4: one stage column on the deals board. */
   --size-deal-column: 296px;
   --size-minimap-w: 120px;

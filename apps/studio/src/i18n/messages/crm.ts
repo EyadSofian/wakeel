@@ -224,4 +224,5 @@ export const crmEn = {
   "crm.board.help": "Drag a deal to another stage, or focus it and press Shift with the left or right arrow.",
   "crm.board.days": "{n}d",
   "crm.board.daysInStage": "{n} days in this stage",
+  "crm.board.openValue": "{value} open",
 } as const;

@@ -22,9 +22,19 @@
   padding: var(--space-5) var(--space-8);
   border-block-end: var(--size-hairline) solid var(--border-hairline);
 }
+.wk-deals__heading {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-5);
+  margin-inline-end: var(--space-4);
+}
+.wk-deals__meta {
+  color: var(--text-secondary);
+  font-size: var(--font-size-small);
+  font-variant-numeric: tabular-nums;
+}
 .wk-deals__title {
   margin: 0;
-  margin-inline-end: var(--space-4);
   color: var(--text-primary);
   font-size: var(--font-size-heading);
   font-weight: var(--type-weight-semibold);
@@ -70,6 +80,9 @@
   background: var(--bg-muted);
 }
 .wk-seg__item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
   block-size: calc(var(--size-control) - var(--space-1) * 2);
   padding-inline: var(--space-5);
   border-radius: var(--radius-sm);
@@ -79,6 +92,13 @@
   transition:
     background-color var(--duration-fast) var(--ease-out),
     color var(--duration-fast) var(--ease-out);
+}
+.wk-seg__count {
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+.wk-seg__item[aria-checked="true"] .wk-seg__count {
+  color: var(--text-secondary);
 }
 .wk-seg__item:hover {
   color: var(--text-primary);
@@ -92,48 +112,6 @@
   outline: var(--size-focus-ring) solid var(--semantic-ring);
 }
 
-/* The figures: four numbers on one line, divided by hairlines, the size of a table header. */
-.wk-deals__figures {
-  display: flex;
-  flex: none;
-  margin: 0;
-  padding: var(--space-5) var(--space-8);
-  border-block-end: var(--size-hairline) solid var(--border-hairline);
-}
-.wk-deals__figure {
-  display: flex;
-  min-inline-size: 0;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding-inline: var(--space-8);
-  border-inline-start: var(--size-hairline) solid var(--border-hairline);
-}
-.wk-deals__figure:first-child {
-  padding-inline-start: 0;
-  border-inline-start: 0;
-}
-.wk-deals__figure dt {
-  color: var(--text-secondary);
-  font-size: var(--font-size-micro);
-}
-.wk-deals__figure dd {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-4);
-  margin: 0;
-  color: var(--text-primary);
-  font-size: var(--font-size-title);
-  font-weight: var(--type-weight-semibold);
-  font-variant-numeric: tabular-nums;
-}
-.wk-deals__figure dd[data-alert="true"] {
-  color: var(--warning);
-}
-.wk-deals__figure-extra {
-  color: var(--text-secondary);
-  font-size: var(--font-size-small);
-  font-weight: var(--type-weight-medium);
-}
 .wk-deals__notice {
   flex: none;
   padding: var(--space-5) var(--space-8) 0;

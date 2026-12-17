@@ -74,8 +74,7 @@
   font-variant-numeric: tabular-nums;
 }
 .wk-views__count[data-urgent="true"] {
-  background: var(--highlight);
-  color: var(--text-on-highlight);
+  color: var(--text-primary);
   font-weight: 600;
 }
 
@@ -175,18 +174,129 @@
   outline-offset: var(--size-focus-ring);
 }
 
-/* The contact pane fills its column; the column draws the edge. */
+/* The contact pane: a header like the conversation's, then labelled sections separated by
+   hairlines. Every field is a row of the same grid, label on the start side, value on the end. */
 .wk-inbox__context {
   display: flex;
   min-block-size: 0;
   flex: 1;
   flex-direction: column;
-  gap: var(--space-7);
   overflow-y: auto;
-  padding: var(--space-7);
+}
+.wk-contact__head {
+  display: flex;
+  flex: none;
+  min-block-size: var(--size-topbar);
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-5) var(--space-7);
+  border-block-end: var(--size-hairline) solid var(--border-hairline);
+}
+.wk-contact__who {
+  display: flex;
+  min-inline-size: 0;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.wk-contact__name {
+  margin: 0;
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: var(--font-size-title);
+  font-weight: var(--type-weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wk-contact__sub {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--font-size-small);
+}
+.wk-contact__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-6) var(--space-7);
+  border-block-end: var(--size-hairline) solid var(--border-hairline);
+}
+.wk-contact__heading {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--font-size-small);
+  font-weight: var(--type-weight-semibold);
+}
+.wk-props {
+  display: grid;
+  grid-template-columns: var(--size-props-label) minmax(0, 1fr);
+  row-gap: var(--space-4);
+  column-gap: var(--space-5);
+  margin: 0;
+  font-size: var(--font-size-small);
+}
+.wk-props dt {
+  color: var(--text-secondary);
+}
+.wk-props dd {
+  display: flex;
+  min-inline-size: 0;
+  margin: 0;
+  color: var(--text-primary);
+}
+.wk-props__value {
+  display: inline-flex;
+  min-inline-size: 0;
+  align-items: center;
+  gap: var(--space-3);
+}
+.wk-props__value > svg {
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
+  flex: none;
+  color: var(--text-tertiary);
+}
+.wk-props__empty {
+  margin: 0;
+  color: var(--text-tertiary);
+  font-size: var(--font-size-small);
+}
+.wk-contact__actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+.wk-contact__history {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  flex-direction: column;
+  gap: var(--space-4);
+  list-style: none;
+}
+.wk-contact__history li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-small);
+}
+.wk-contact__history-title {
+  color: var(--text-primary);
+  font-weight: var(--type-weight-medium);
+}
+.wk-contact__history-date {
+  color: var(--text-tertiary);
+}
+.wk-contact__history-text {
+  grid-column: 1 / -1;
+  color: var(--text-secondary);
 }
 
-/* Who is answering: turquoise for an agent, blue for a person, orange while it waits (ADR-118). */
+/* Who is answering: turquoise for an agent, blue for a person, neutral while it waits (ADR-118). */
 .wk-handler {
   display: inline-flex;
   align-items: center;
@@ -206,8 +316,8 @@
   color: var(--info-text);
 }
 .wk-handler[data-handler="waiting"] {
-  background: var(--highlight-subtle);
-  color: var(--highlight-text);
+  background: var(--bg-muted);
+  color: var(--text-secondary);
 }
 .wk-thread-row__unread {
   display: inline-grid;
@@ -216,17 +326,11 @@
   padding-inline: var(--space-3);
   place-items: center;
   border-radius: var(--radius-full);
-  background: var(--highlight);
-  color: var(--text-on-highlight);
+  background: var(--accent);
+  color: var(--text-on-accent);
   font-size: var(--font-size-micro);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-}
-.wk-thread-row[data-unread="true"] {
-  box-shadow: inset var(--size-focus-ring) 0 0 var(--highlight);
-}
-:where([dir="rtl"]) .wk-thread-row[data-unread="true"] {
-  box-shadow: inset calc(var(--size-focus-ring) * -1) 0 0 var(--highlight);
 }
 
 .wk-panel-card {
@@ -280,4 +384,299 @@ li:first-child > .wk-thread-row {
   .wk-inbox__back {
     display: inline-flex;
   }
+}
+
+/* ADR-119 §2: the conversation. One reading column, every message laid out the same way: the
+   bubble, then one meta line under it on the same side. Customer on the start side, our side
+   (agent, team, notes) on the end side. A failure is one line under the message with its retry. */
+.wk-thread-head {
+  display: flex;
+  flex: none;
+  min-block-size: var(--size-topbar);
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-7);
+  border-block-end: var(--size-hairline) solid var(--border-hairline);
+}
+.wk-thread-head__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+}
+.wk-thread-head__who {
+  display: flex;
+  min-inline-size: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.wk-thread-head__name {
+  margin: 0;
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: var(--font-size-title);
+  font-weight: var(--type-weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wk-thread-head__sub {
+  display: flex;
+  min-inline-size: 0;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--font-size-small);
+}
+
+.wk-thread-log {
+  display: flex;
+  min-block-size: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-6);
+  overflow-y: auto;
+  padding: var(--space-7) var(--space-8);
+  background: var(--bg-canvas);
+}
+.wk-msg-day {
+  align-self: center;
+  margin: var(--space-3) 0;
+  padding: var(--space-1) var(--space-5);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-full);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: var(--font-size-micro);
+  font-weight: var(--type-weight-medium);
+}
+/* An event (handoff, take over) sits between hairlines, quieter than any message. */
+.wk-msg-event {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  margin: 0;
+  color: var(--text-tertiary);
+  font-size: var(--font-size-micro);
+}
+.wk-msg-event::before,
+.wk-msg-event::after {
+  flex: 1;
+  block-size: var(--size-hairline);
+  background: var(--border-hairline);
+  content: "";
+}
+
+.wk-msg {
+  display: flex;
+  max-inline-size: min(72%, var(--size-inspector-max));
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.wk-msg[data-side="out"] {
+  align-self: flex-end;
+  align-items: flex-end;
+}
+.wk-msg__bubble {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-5) var(--space-6);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+.wk-msg[data-side="in"] .wk-msg__bubble {
+  border-end-start-radius: var(--radius-sm);
+}
+.wk-msg[data-side="out"] .wk-msg__bubble {
+  border-end-end-radius: var(--radius-sm);
+}
+/* The agent's replies carry the AI colour; a person's replies are neutral ink-on-grey. */
+.wk-msg[data-author="agent"] .wk-msg__bubble {
+  border-color: var(--accent-border);
+  background: var(--accent-subtle);
+}
+.wk-msg[data-author="member"] .wk-msg__bubble,
+.wk-msg[data-author="business_app"] .wk-msg__bubble {
+  border-color: var(--border-strong);
+  background: var(--bg-muted);
+}
+/* A private note: dashed, so it never reads as something the customer saw. */
+.wk-msg[data-author="note"] .wk-msg__bubble {
+  border-style: dashed;
+  border-color: var(--border-strong);
+  background: var(--bg-subtle);
+}
+.wk-msg[data-failed="true"] .wk-msg__bubble {
+  border-color: var(--error);
+}
+.wk-msg__text {
+  margin: 0;
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.wk-msg__file,
+.wk-msg__label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--font-size-micro);
+  font-weight: var(--type-weight-medium);
+}
+.wk-msg__label svg {
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
+}
+.wk-msg__meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  padding-inline: var(--space-2);
+  color: var(--text-tertiary);
+  font-size: var(--font-size-micro);
+}
+.wk-msg__failure {
+  display: flex;
+  max-inline-size: 100%;
+  align-items: center;
+  gap: var(--space-3);
+  padding-inline: var(--space-2);
+  color: var(--error);
+  font-size: var(--font-size-micro);
+}
+.wk-msg__failure > svg {
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
+  flex: none;
+}
+.wk-msg__failure-text {
+  display: flex;
+  min-inline-size: 0;
+  gap: var(--space-3);
+  overflow: hidden;
+  white-space: nowrap;
+}
+.wk-msg__failure-text > :last-child:not(strong) {
+  overflow: hidden;
+  color: var(--text-secondary);
+  text-overflow: ellipsis;
+}
+.wk-msg__retry {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--accent-text);
+  font-weight: var(--type-weight-semibold);
+}
+.wk-msg__retry:hover:not(:disabled) {
+  background: var(--accent-subtle);
+}
+.wk-msg__retry svg {
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
+}
+
+/* The composer: one bordered box. Tabs on top, the text, then hints and Send on one line. */
+.wk-composer {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-7) var(--space-5);
+  border-block-start: var(--size-hairline) solid var(--border-hairline);
+  background: var(--bg-surface);
+}
+.wk-composer__notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-5);
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  font-size: var(--font-size-small);
+}
+.wk-composer__notice p {
+  margin: 0;
+}
+.wk-composer__box {
+  display: flex;
+  flex-direction: column;
+  border: var(--size-hairline) solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  transition: border-color var(--duration-fast) var(--ease-out);
+}
+.wk-composer__box:focus-within {
+  border-color: var(--accent);
+}
+.wk-composer[data-mode="note"] .wk-composer__box {
+  border-style: dashed;
+  background: var(--bg-subtle);
+}
+.wk-composer__tabs {
+  display: flex;
+  gap: var(--space-6);
+  padding-inline: var(--space-6);
+  border-block-end: var(--size-hairline) solid var(--border-hairline);
+}
+.wk-composer__tab {
+  padding-block: var(--space-4);
+  border-block-end: var(--size-focus-ring) solid transparent;
+  margin-block-end: calc(var(--size-hairline) * -1);
+  color: var(--text-secondary);
+  font-size: var(--font-size-small);
+  font-weight: var(--type-weight-medium);
+}
+.wk-composer__tab[aria-selected="true"] {
+  border-block-end-color: var(--accent);
+  color: var(--text-primary);
+}
+.wk-composer__input {
+  min-block-size: calc(var(--line-height-body) * 2);
+  padding: var(--space-4) var(--space-6);
+  resize: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
+  outline: none;
+}
+.wk-composer__input::placeholder {
+  color: var(--text-tertiary);
+}
+.wk-composer__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-5);
+  padding: 0 var(--space-4) var(--space-4) var(--space-6);
+}
+.wk-composer__hint {
+  display: flex;
+  min-inline-size: 0;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--font-size-micro);
+}
+.wk-composer__hint[data-tone="warning"] {
+  color: var(--warning);
+}
+.wk-composer__hint svg {
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
 }

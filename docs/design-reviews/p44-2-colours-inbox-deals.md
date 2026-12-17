@@ -42,6 +42,21 @@ Shots opened and read:
   - Each move sends the card's revision, and the card moves at once.
   - If the stage requirements refuse the move, the card goes back and the reason above the board names what is missing.
 
+## Second review by Eyad, and what changed
+
+Eyad's verdict on the first push: the orange line and the orange unread count by the messages look bad; inside the conversation and the contact profile (the failed-send field, "Send again", Mai Abdullah's profile) nothing is aligned and nothing reads as enterprise; and the Deals figures row looks very bad.
+
+| Finding | Action |
+|---|---|
+| The orange edge and orange count on unread rows. | Both removed. An unread row shows its name and time in bold, plus a small turquoise count. The "Unassigned" pill and the view counts are neutral. |
+| Messages: three different layouts (a bubble, a free-floating red sentence, a separate "Send again" button). | One layout for every message: a bubble, then one meta line on the same side (author, time, delivery). The customer is on the start side in white. On the end side, the agent's replies are turquoise and a person's are grey. Events sit between hairlines. A failure is one line: icon, "Not sent", the reason (truncated, with the full text in a tooltip) and an inline "Send again". |
+| Notes centred in grey, easy to mistake for a message. | Notes sit on the end side with a dashed border and a "Private note" label. |
+| The composer: loose tabs, a textarea and a button. | One bordered box: underline tabs (Reply, Private note), the text, then a bar with the hint and Send. A note is dashed. Two lines tall, so the conversation keeps its room. |
+| The contact profile: everything centred, with buttons, labels and values at different alignments. | A header at the same 64 px height as the other panes' headers: avatar, name and channel. Then sections with a heading (Contact, Conversation, Follow up, Earlier conversations) and hairlines between them. Every field is a row in one grid: label on the start side (104 px, `--size-props-label`), value on the end. The two follow-up buttons share one row. |
+| The Deals figures row. | Removed. The open value is a quiet line beside the title ("EGP 143K · SAR 12K open"), and the counts sit inside the view control ("Open 5", "No next step 3"). Won in 30 days belongs in the reports (ADR-119 §5). |
+
+Eyad approved the result from the shots ("Lock it in"), and every Inbox and CRM state was re-shot after that.
+
 ## Bug found on the way
 
 `problemFrom` in `packages/web/src/api.ts` dropped the problem document's `params`. Because of this, the deal sheet's "Fill in {missing}" message never named the missing fields in production. `params` is now kept, and a test in `packages/web/test/api.test.ts` covers it.

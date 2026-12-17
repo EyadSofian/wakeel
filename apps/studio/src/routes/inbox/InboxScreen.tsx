@@ -291,7 +291,7 @@ export function InboxScreen({
   );
 }
 
-/** Views that hold work waiting for someone: their count is orange when it is not zero (ADR-118). */
+/** Views that hold work waiting for someone: their count is set in the primary ink, not grey. */
 function isUrgent(count: keyof InboxCounts | undefined): boolean {
   return count === "mine" || count === "unassigned" || count === "failedSends";
 }
@@ -409,7 +409,7 @@ function ThreadRow({ row, active, onOpen }: { row: ThreadSummary; active: boolea
             {row.displayName}
           </span>
           {row.lastMessageAt ? (
-            <span className={`shrink-0 text-micro ${unread ? "text-highlight-text" : "text-tertiary"}`}>
+            <span className={`shrink-0 text-micro ${unread ? "font-semibold text-primary" : "text-tertiary"}`}>
               {when.format(new Date(row.lastMessageAt))}
             </span>
           ) : null}

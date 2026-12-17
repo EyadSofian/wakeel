@@ -1,7 +1,16 @@
 import type { Handler, InboxMessage, InternalNote, ThreadDetail } from "@wakeel/contracts/browser";
 import { Button, buttonClasses, Dialog, EmptyState, Field, Monogram, Select, Skeleton, Textarea } from "@wakeel/ui";
 import { fieldErrors } from "@wakeel/web/api";
-import { ArrowLeft, Check, Clock, MoreHorizontal, StickyNote } from "lucide-react";
+import {
+  ArrowLeft,
+  Check,
+  CircleAlert,
+  Clock,
+  MoreHorizontal,
+  RotateCw,
+  SendHorizontal,
+  StickyNote,
+} from "lucide-react";
 import { type FormEvent, Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import {
   useAddNote,
@@ -133,8 +142,8 @@ function Loaded({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header className="flex flex-col gap-5 border-b border-hairline p-6">
-        <div className="flex items-center gap-5">
+      <header className="wk-thread-head">
+        <div className="wk-thread-head__row">
           <Button
             variant="ghost"
             size="compact"
@@ -144,11 +153,11 @@ function Loaded({
             icon={<ArrowLeft className="rtl:rotate-180" />}
           />
           <Monogram name={thread.displayName} shape="round" />
-          <div className="min-w-0 flex-1">
-            <h2 className="truncate text-title text-primary">
+          <div className="wk-thread-head__who">
+            <h2 className="wk-thread-head__name">
               <bdi dir="auto">{thread.displayName}</bdi>
             </h2>
-            <p className="flex items-center gap-4 text-small text-secondary">
+            <p className="wk-thread-head__sub">
               <ChannelMark kind={thread.channelKind} size="sm" />
               <span className="truncate">
                 {t(KIND_LABEL[thread.channelKind])} · <bdi dir="auto">{thread.channelName}</bdi>
@@ -179,11 +188,7 @@ function Loaded({
         {claim.isError ? <ProblemBanner error={claim.error} /> : null}
       </header>
 
-      <div
-        className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto bg-subtle p-6"
-        role="log"
-        aria-label={t("inbox.thread.messages")}
-      >
+      <div className="wk-thread-log" role="log" aria-label={t("inbox.thread.messages")}>
         {entries.length === 0 ? (
           <EmptyState title={t("inbox.pick.title")} />
         ) : (
@@ -193,11 +198,7 @@ function Loaded({
             const newDay = !previous || new Date(previous.at).toDateString() !== stamp.toDateString();
             return (
               <Fragment key={e.kind === "note" ? e.note.id : e.message.id}>
-                {newDay ? (
-                  <p className="self-center rounded-full bg-muted px-5 py-2 text-micro text-secondary">
-                    {day.format(stamp)}
-                  </p>
-                ) : null}
+                {newDay ? <p className="wk-msg-day">{day.format(stamp)}</p> : null}
                 {e.kind === "note" ? (
                   <Note note={e.note} time={clock.format(stamp)} />
                 ) : (
@@ -244,13 +245,16 @@ function Bubble({
   if (m.authorType === "system") {
     const key = m.body ? SYSTEM_TEXT[m.body] : undefined;
     return (
-      <p className="self-center text-small text-tertiary">
-        <bdi dir="auto">{key ? t(key) : (m.body ?? "")}</bdi> · {time}
+      <p className="wk-msg-event">
+        <span>
+          <bdi dir="auto">{key ? t(key) : (m.body ?? "")}</bdi> · {time}
+        </span>
       </p>
     );
   }
   const mine = m.direction === "outbound";
   const kind = retryKind(m.delivery?.state);
+  const failed = kind !== null && kind !== undefined;
   const author =
     m.authorType === "agent"
       ? t("inbox.author.agent")
@@ -260,45 +264,58 @@ function Bubble({
           ? t("inbox.author.businessApp")
           : t("inbox.author.customer");
   return (
-    <div className={`flex max-w-xl flex-col gap-2 ${mine ? "self-end" : "self-start"}`}>
-      <div className={`rounded-lg border border-hairline p-5 text-body ${mine ? "bg-accent-subtle" : "bg-surface"}`}>
-        <p className="whitespace-pre-wrap break-words" dir="auto">
+    <div
+      className="wk-msg"
+      data-side={mine ? "out" : "in"}
+      data-author={m.authorType}
+      data-failed={failed || undefined}
+    >
+      <div className="wk-msg__bubble">
+        <p className="wk-msg__text" dir="auto">
           {m.body ?? `[${m.kind}]`}
         </p>
         {m.attachments.map((a) => (
-          <p key={a.id} className="text-small text-secondary">
+          <p key={a.id} className="wk-msg__file">
             <bdi dir="auto">{a.fileName ?? a.mimeType}</bdi>
           </p>
         ))}
       </div>
-      <p className="flex flex-wrap items-center gap-4 text-micro text-tertiary">
+      <div className="wk-msg__meta">
         <span>{author}</span>
+        <span aria-hidden="true">·</span>
         <span>{time}</span>
-        {m.delivery ? <DeliveryIcon state={m.delivery.state} /> : null}
-      </p>
+        {m.delivery && !failed ? <DeliveryIcon state={m.delivery.state} /> : null}
+      </div>
       {m.delivery?.state === "cancelled" && m.delivery.errorCode ? (
-        <p className="text-micro text-tertiary">{cancelText(t, m.delivery.errorCode)}</p>
+        <p className="wk-msg__meta">{cancelText(t, m.delivery.errorCode)}</p>
       ) : null}
-      {m.delivery?.errorDetail && kind ? (
-        <p className="text-micro text-error">
-          <bdi dir="auto">{m.delivery.errorDetail}</bdi>
-        </p>
-      ) : null}
-      {kind && canRetry && m.delivery ? (
-        <div className="flex flex-col gap-2">
-          {kind === "confirm" ? <p className="text-micro text-secondary">{t("inbox.retry.unknownHelp")}</p> : null}
-          <div>
-            <Button
-              size="compact"
+      {failed && m.delivery ? (
+        <div className="wk-msg__failure" role="status">
+          <CircleAlert aria-hidden="true" />
+          <span className="wk-msg__failure-text">
+            <strong>{t(kind === "confirm" ? "inbox.delivery.unknown" : "inbox.delivery.failed")}</strong>
+            {m.delivery.errorDetail ? (
+              <bdi dir="auto" title={m.delivery.errorDetail}>
+                {m.delivery.errorDetail}
+              </bdi>
+            ) : kind === "confirm" ? (
+              <span>{t("inbox.retry.unknownHelp")}</span>
+            ) : null}
+          </span>
+          {canRetry ? (
+            <button
+              type="button"
+              className="wk-msg__retry"
               disabled={retry.isPending}
               onClick={() => retry.mutate({ outboundId: m.delivery?.id ?? "", confirmUnknown: kind === "confirm" })}
             >
+              <RotateCw aria-hidden="true" />
               {kind === "confirm" ? t("inbox.retry.confirm") : t("inbox.retry")}
-            </Button>
-          </div>
-          {retry.isError ? <ProblemBanner error={retry.error} /> : null}
+            </button>
+          ) : null}
         </div>
       ) : null}
+      {retry.isError ? <ProblemBanner error={retry.error} /> : null}
     </div>
   );
 }
@@ -312,14 +329,19 @@ function cancelText(t: ReturnType<typeof useT>, code: string): string {
 function Note({ note, time }: { note: InternalNote; time: string }) {
   const t = useT();
   return (
-    <div className="flex max-w-xl flex-col gap-2 self-center rounded-lg border border-hairline bg-muted p-5">
-      <p className="flex items-center gap-4 text-micro text-secondary">
-        <StickyNote className="size-icon" aria-hidden="true" />
-        {t("inbox.note.label")} · {time}
-      </p>
-      <p className="whitespace-pre-wrap break-words text-body text-primary" dir="auto">
-        {note.body}
-      </p>
+    <div className="wk-msg" data-side="out" data-author="note">
+      <div className="wk-msg__bubble">
+        <p className="wk-msg__label">
+          <StickyNote aria-hidden="true" />
+          {t("inbox.note.label")}
+        </p>
+        <p className="wk-msg__text" dir="auto">
+          {note.body}
+        </p>
+      </div>
+      <div className="wk-msg__meta">
+        <span>{time}</span>
+      </div>
     </div>
   );
 }
@@ -365,55 +387,38 @@ function Composer({ workspaceId, threadId, data }: { workspaceId: string; thread
   };
 
   return (
-    <form className="flex flex-col gap-4 border-t border-hairline bg-surface p-5" onSubmit={submit}>
-      <div className="flex gap-4" role="tablist">
-        {(["reply", "note"] as const).map((id) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={tab === id}
-            className={`rounded-md px-5 py-2 text-small ${tab === id ? "bg-accent-subtle text-accent-text" : "text-secondary"}`}
-            onClick={() => setTab(id)}
-          >
-            {t(id === "reply" ? "inbox.composer.reply" : "inbox.composer.note")}
-          </button>
-        ))}
-      </div>
-      {tab === "reply" && data.thread.handler === "ai" && !data.thread.aiPaused ? (
-        <p className="text-small text-secondary">{t("inbox.composer.agentActive")}</p>
-      ) : null}
-      {tab === "reply" && window === "closed" ? (
-        <p className="text-small text-warning">{t("inbox.composer.templateOnly")}</p>
-      ) : null}
-      {tab === "reply" && window === "tag" ? (
-        <p className="text-small text-secondary">{t("inbox.composer.tag")}</p>
-      ) : null}
-      {tab === "reply" && window === "open" && left && left.hours < 3 ? (
-        <p className="flex items-center gap-2 text-small text-secondary">
-          <Clock className="size-icon" aria-hidden="true" />
-          {t("inbox.composer.windowLeft", { hours: left.hours, minutes: left.minutes })}
-        </p>
-      ) : null}
+    <form className="wk-composer" data-mode={tab} onSubmit={submit}>
       {newActivity ? (
-        <div className="flex flex-col gap-4 rounded-md border border-hairline bg-subtle p-4">
-          <p className="text-small text-primary">{t("inbox.newActivity")}</p>
-          <div>
-            <Button size="compact" onClick={(e) => submit(e as unknown as FormEvent, true)}>
-              {t("inbox.composer.sendAnyway")}
-            </Button>
-          </div>
+        <div className="wk-composer__notice">
+          <p>{t("inbox.newActivity")}</p>
+          <Button size="compact" onClick={(e) => submit(e as unknown as FormEvent, true)}>
+            {t("inbox.composer.sendAnyway")}
+          </Button>
         </div>
       ) : send.isError && Object.keys(errors).length === 0 ? (
         <ProblemBanner error={send.error} />
       ) : null}
       {addNote.isError ? <ProblemBanner error={addNote.error} /> : null}
-      <div className="flex items-end gap-4">
-        <Textarea
+      <div className="wk-composer__box">
+        <div className="wk-composer__tabs" role="tablist">
+          {(["reply", "note"] as const).map((id) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={tab === id}
+              className="wk-composer__tab"
+              onClick={() => setTab(id)}
+            >
+              {t(id === "reply" ? "inbox.composer.reply" : "inbox.composer.note")}
+            </button>
+          ))}
+        </div>
+        <textarea
           aria-label={t(tab === "reply" ? "inbox.composer.reply" : "inbox.composer.note")}
           dir="auto"
           rows={2}
-          className="flex-1"
+          className="wk-composer__input"
           placeholder={t(tab === "reply" ? "inbox.composer.replyPlaceholder" : "inbox.composer.notePlaceholder")}
           value={text}
           disabled={blocked}
@@ -422,13 +427,31 @@ function Composer({ workspaceId, threadId, data }: { workspaceId: string; thread
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit(e as unknown as FormEvent);
           }}
         />
-        <Button
-          type="submit"
-          variant="primary"
-          disabled={blocked || text.trim() === "" || send.isPending || addNote.isPending}
-        >
-          {t(tab === "reply" ? "inbox.composer.send" : "inbox.composer.addNote")}
-        </Button>
+        <div className="wk-composer__bar">
+          <p className="wk-composer__hint" data-tone={tab === "reply" && window === "closed" ? "warning" : undefined}>
+            {tab === "reply" && window === "closed" ? (
+              t("inbox.composer.templateOnly")
+            ) : tab === "reply" && data.thread.handler === "ai" && !data.thread.aiPaused ? (
+              t("inbox.composer.agentActive")
+            ) : tab === "reply" && window === "tag" ? (
+              t("inbox.composer.tag")
+            ) : tab === "reply" && window === "open" && left && left.hours < 3 ? (
+              <>
+                <Clock aria-hidden="true" />
+                {t("inbox.composer.windowLeft", { hours: left.hours, minutes: left.minutes })}
+              </>
+            ) : null}
+          </p>
+          <Button
+            type="submit"
+            variant="primary"
+            size="compact"
+            icon={<SendHorizontal className="size-icon wk-flip-rtl" aria-hidden="true" />}
+            disabled={blocked || text.trim() === "" || send.isPending || addNote.isPending}
+          >
+            {t(tab === "reply" ? "inbox.composer.send" : "inbox.composer.addNote")}
+          </Button>
+        </div>
       </div>
     </form>
   );
