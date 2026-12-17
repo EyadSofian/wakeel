@@ -36,6 +36,7 @@ export const PipelinesScreen = lazyRouteComponent(() => import("../crm/Pipelines
 export const ChannelsScreen = lazyRouteComponent(() => import("../inbox/ChannelsScreen"), "ChannelsScreen");
 export const AgencyScreen = lazyRouteComponent(() => import("../agency/AgencyScreen"), "AgencyScreen");
 export const KnowledgeScreen = lazyRouteComponent(() => import("../knowledge/KnowledgeScreen"), "KnowledgeScreen");
+export const Integrations = lazyRouteComponent(() => import("../workspace/Integrations"), "Integrations");
 export const ModelsSettings = lazyRouteComponent(() => import("../settings/models/ModelsSettings"), "ModelsSettings");
 export const TablesScreen = lazyRouteComponent(() => import("../tables/TablesScreen"), "TablesScreen");
 export const AuditLog = lazyRouteComponent(() => import("../workspace/AuditLog"), "AuditLog");

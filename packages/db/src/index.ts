@@ -14,6 +14,7 @@ export * from "./schema/bots";
 export * from "./schema/cards";
 export * from "./schema/crm";
 export * from "./schema/inbox";
+export * from "./schema/integrations";
 export * from "./schema/kb";
 export * from "./schema/platform";
 export * from "./schema/runtime";

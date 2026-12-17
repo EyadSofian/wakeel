@@ -20,6 +20,10 @@
   --channel-instagram: #ff0069;
   --channel-telegram: #26a5e4;
   --channel-chatwoot: #1f93ff;
+  /* ADR-120 §4: app marks on connector cards (simple-icons colours). Used only on the mark's own
+     tile, solid behind a white mark; never an interface accent (ADR-118). */
+  --brand-mark-odoo: #714b67;
+  --text-on-brand-mark: #ffffff;
   --neutral-white: #ffffff;
   /* ADR-096: true neutrals (equal red, green and blue). The ADR-080 scale was zinc, which reads lilac
      next to the brand greys; each step keeps its old lightness, so every contrast pair holds. */

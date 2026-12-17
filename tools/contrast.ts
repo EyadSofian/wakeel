@@ -52,6 +52,7 @@ export const PAIRS: { text: string; background: string; min: number }[] = [
   { text: "--highlight-text", background: "--bg-canvas", min: 4.5 },
   { text: "--highlight-text", background: "--highlight-subtle", min: 4.5 },
   { text: "--chart-series-2", background: "--bg-surface", min: 3 },
+  { text: "--text-on-brand-mark", background: "--brand-mark-odoo", min: 3 },
   ...CATEGORIES.flatMap((c) => [
     { text: `--cat-${c}`, background: `--cat-${c}-subtle`, min: 3 },
     { text: `--cat-${c}`, background: "--bg-surface", min: 3 },

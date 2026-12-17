@@ -932,6 +932,23 @@ export const ERRORS = {
 
   // ADR-116: cards.
   card_name_taken: { status: 409, title: "A card with this name already exists", fix: "Choose a different name." },
+
+  // ADR-120: integration connections.
+  integration_credentials_rejected: {
+    status: 422,
+    title: "{provider} did not accept these details",
+    fix: "Check the database, login and API key, then try again.",
+  },
+  integration_unreachable: {
+    status: 502,
+    title: "{provider} could not be reached",
+    fix: "Check the address and that the service is online, then try again.",
+  },
+  integration_name_taken: {
+    status: 409,
+    title: "A connection with this name already exists",
+    fix: "Choose a different name.",
+  },
 } as const satisfies Record<string, { status: number; title: string; fix: string }>;
 
 export type ErrorCode = keyof typeof ERRORS;

@@ -80,6 +80,11 @@ export const AUDIT_ACTIONS = [
   "card.created",
   "card.updated",
   "card.deleted",
+  // ADR-120: integration connections. Meta holds the provider and name, never a credential.
+  "integration.connected",
+  "integration.renamed",
+  "integration.credentials_replaced",
+  "integration.disconnected",
 ] as const;
 export type AuditActionName = (typeof AUDIT_ACTIONS)[number];
 

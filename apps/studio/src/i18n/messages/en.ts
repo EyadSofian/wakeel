@@ -9,6 +9,7 @@ import { conversationsEn } from "./conversations";
 import { crmEn } from "./crm";
 import { inboxEn } from "./inbox";
 import { inspectorEn } from "./inspector";
+import { integrationsEn } from "./integrations";
 import { knowledgeEn } from "./knowledge";
 import { tablesEn } from "./tables";
 import { versionsEn } from "./versions";
@@ -250,6 +251,7 @@ export const en = {
   ...agencyEn,
   ...connectionsEn,
   ...inboxEn,
+  ...integrationsEn,
   ...crmEn,
   ...cardsEn,
   ...tablesEn,

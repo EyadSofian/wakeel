@@ -23,6 +23,9 @@ for (let i = 0; i < args.length; i++) {
       process.exit(2);
     }
     env["REVIEW_SCREEN"] = id;
+    if (id === "integrations") {
+      playwrightArgs.push(kind === "shots" ? "integrations-shots.spec.ts" : "motion-integrations.spec.ts");
+    }
   } else if (arg === "--update") {
     playwrightArgs.push("--update-snapshots");
   } else {

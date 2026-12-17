@@ -63,6 +63,7 @@ export const CheckoutIntentId = entityId("cki");
 export const ContactId = entityId("ct");
 export const ChannelId = entityId("chn");
 export const ChannelIdentityId = entityId("cid");
+export const IntegrationConnectionId = entityId("int");
 export const ThreadId = entityId("thr");
 export const CycleId = entityId("cyc");
 export const InboxMessageId = entityId("imsg");

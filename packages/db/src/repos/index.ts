@@ -12,6 +12,7 @@ export * from "./end-user-credentials";
 export * from "./eval-publish";
 export * from "./evals";
 export * from "./files";
+export * from "./integrations";
 export * from "./invitations";
 export * from "./kb";
 export * from "./memberships";
