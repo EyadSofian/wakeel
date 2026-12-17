@@ -401,6 +401,24 @@
   padding-inline: var(--space-5);
   padding-block-end: var(--space-6);
 }
+/* The dashboard's scrolling surfaces keep the entire width available to the notch and page.
+ * A classic scrollbar reserves space and breaks the join, even with a transparent track. */
+.wk-frame-nav__rows,
+.wk-frame__content main.wk-scroll {
+  scrollbar-width: none;
+  scroll-behavior: smooth;
+}
+.wk-frame-nav__rows::-webkit-scrollbar,
+.wk-frame__content main.wk-scroll::-webkit-scrollbar {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wk-frame-nav__rows,
+  .wk-frame__content main.wk-scroll {
+    scroll-behavior: auto;
+  }
+}
+
 /* The rows run to the column's end edge, so the active one can join the content. */
 .wk-frame-nav__rows {
   display: flex;

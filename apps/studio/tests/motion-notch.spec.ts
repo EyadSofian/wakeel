@@ -51,8 +51,12 @@ async function stopRecording(page: Page): Promise<Frame[]> {
   });
 }
 
-const row = (page: Page, name: string) =>
-  page.getByRole("navigation", { name: "Studio" }).getByRole("link", { name, exact: true });
+const row = (page: Page, name: "Team" | "Settings") =>
+  page.getByRole("navigation", { name: /^(Studio|الاستوديو)$/ }).getByRole("link", {
+    name: name === "Team" ? /^(Team|الفريق)$/ : /^(Settings|الإعدادات)$/,
+  });
+const expand = /^(Expand the sidebar|توسيع الشريط الجانبي)$/;
+const collapse = /^(Collapse the sidebar|طي الشريط الجانبي)$/;
 
 for (const reduced of [false, true])
   for (const dir of ["ltr", "rtl"] as const)
@@ -121,7 +125,7 @@ for (const reduced of [false, true])
 
           // The column collapsing or expanding moves the notch with its row, never as a glide.
           await startRecording(page);
-          await page.getByRole("button", { name: collapsed ? "Expand the sidebar" : "Collapse the sidebar" }).click();
+          await page.getByRole("button", { name: collapsed ? expand : collapse }).click();
           await page.waitForTimeout(500);
           const toggle = await stopRecording(page);
           const off = toggle.filter((f) => f.rowTop !== null && Math.abs(f.top - f.rowTop) > 0.5).length;
@@ -137,8 +141,8 @@ for (const reduced of [false, true])
 
           // Frames of the move for the review: the notch's own transition paused at each point.
           if (!reduced) {
-            await row(page, collapsed ? "Settings" : "Settings").waitFor();
-            await page.getByRole("button", { name: collapsed ? "Collapse the sidebar" : "Expand the sidebar" }).click();
+            await row(page, "Settings").waitFor();
+            await page.getByRole("button", { name: collapsed ? collapse : expand }).click();
             await page.waitForTimeout(400);
             await row(page, "Team").click();
             await page.waitForTimeout(500);
