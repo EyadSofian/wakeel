@@ -23,6 +23,7 @@ export const workspaceAr: Record<keyof typeof workspaceEn, string> = {
   "workspace.role.owner": "مالك",
   "workspace.role.admin": "مسؤول",
   "workspace.role.builder": "منشئ",
+  "workspace.role.agent": "موظف المحادثات",
   "workspace.role.viewer": "مشاهد",
 
   "workspace.general.saving": "جارٍ الحفظ…",

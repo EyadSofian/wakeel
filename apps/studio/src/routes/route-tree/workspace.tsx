@@ -1,5 +1,5 @@
 // The workspace frame and its pages outside an agent: home, a new agent, the agency, usage and settings.
-import { createRoute, redirect } from "@tanstack/react-router";
+import { createRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { RequireSession } from "../../shell/RequireSession";
 import { WorkspaceFrame } from "../../shell/WorkspaceFrame";
 import { rootRoute } from "./root";
@@ -9,8 +9,11 @@ import {
   ApiKeys,
   AuditLog,
   Billing,
+  ChannelsScreen,
+  ContactsScreen,
   CreateAgent,
   General,
+  InboxScreen,
   Members,
   ModelsSettings,
   preloadScreens,
@@ -136,5 +139,52 @@ export const billingRoute = createRoute({
   component: function BillingRoute() {
     const { workspaceId } = workspaceRoute.useParams();
     return <RequireSession>{() => <Billing workspaceId={workspaceId} />}</RequireSession>;
+  },
+});
+
+/** The Inbox (ADR-113): `?thread=` keeps the open conversation in the address, so it survives a reload and can be shared. */
+export const inboxRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: "/inbox",
+  validateSearch: (search: Record<string, unknown>): { thread?: string } => ({
+    ...(typeof search["thread"] === "string" && /^thr_[0-9a-hjkmnp-tv-z]{26}$/.test(search["thread"])
+      ? { thread: search["thread"] }
+      : {}),
+  }),
+  component: function InboxRoute() {
+    const { workspaceId } = workspaceRoute.useParams();
+    const { thread } = inboxRoute.useSearch();
+    const navigate = useNavigate();
+    return (
+      <RequireSession>
+        {() => (
+          <InboxScreen
+            workspaceId={workspaceId}
+            threadId={thread}
+            onOpen={(id) =>
+              void navigate({ to: "/w/$workspaceId/inbox", params: { workspaceId }, search: id ? { thread: id } : {} })
+            }
+          />
+        )}
+      </RequireSession>
+    );
+  },
+});
+
+export const contactsRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: "/contacts",
+  component: function ContactsRoute() {
+    const { workspaceId } = workspaceRoute.useParams();
+    return <RequireSession>{() => <ContactsScreen workspaceId={workspaceId} />}</RequireSession>;
+  },
+});
+
+export const channelsRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: "/channels",
+  component: function ChannelsRoute() {
+    const { workspaceId } = workspaceRoute.useParams();
+    return <RequireSession>{() => <ChannelsScreen workspaceId={workspaceId} />}</RequireSession>;
   },
 });

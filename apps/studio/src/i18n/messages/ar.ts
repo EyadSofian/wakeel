@@ -14,6 +14,7 @@ import { billingAr } from "./ar/billing";
 import { buildAr } from "./ar/build";
 import { connectionsAr } from "./ar/connections";
 import { conversationsAr } from "./ar/conversations";
+import { inboxAr } from "./ar/inbox";
 import { inspectorAr } from "./ar/inspector";
 import { knowledgeAr } from "./ar/knowledge";
 import { tablesAr } from "./ar/tables";
@@ -233,6 +234,7 @@ export const ar: Record<MessageKey, string> = {
   ...workspaceAr,
   ...agencyAr,
   ...connectionsAr,
+  ...inboxAr,
   ...tablesAr,
   ...knowledgeAr,
   ...buildAr,

@@ -5,6 +5,7 @@ import { billingEn } from "./billing";
 import { buildEn } from "./build";
 import { connectionsEn } from "./connections";
 import { conversationsEn } from "./conversations";
+import { inboxEn } from "./inbox";
 import { inspectorEn } from "./inspector";
 import { knowledgeEn } from "./knowledge";
 import { tablesEn } from "./tables";
@@ -246,6 +247,7 @@ export const en = {
   ...workspaceEn,
   ...agencyEn,
   ...connectionsEn,
+  ...inboxEn,
   ...tablesEn,
   ...knowledgeEn,
   ...buildEn,

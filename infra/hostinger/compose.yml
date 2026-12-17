@@ -171,6 +171,17 @@ services:
     depends_on: [api]
     mem_limit: 512m
 
+  # ADR-114: public webhooks and the website chat widget. Reached through the edge at
+  # api.wakeelk.org/hooks/* and /chat/*; it stores and enqueues, the worker does the rest.
+  channels:
+    <<: *app
+    image: wakeel/channels:${REV_CHANNELS}
+    env_file: env/channels.env
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    mem_limit: 512m
+
   adapter-chatwoot:
     <<: *app
     image: wakeel/adapter-chatwoot:${REV_ADAPTER}
@@ -191,7 +202,7 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
       - caddy-config:/config
-    depends_on: [studio, api, demo, adapter-chatwoot, objects]
+    depends_on: [studio, api, demo, adapter-chatwoot, channels, objects]
     mem_limit: 512m
 
 volumes:
