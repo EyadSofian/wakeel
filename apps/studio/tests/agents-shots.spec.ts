@@ -163,6 +163,8 @@ const SHOTS: Shot[] = [
     route: `/w/${WS}`,
     states: ["default", "empty", "loading", "error", "rtl"],
     prepare: async (page, state) => {
+      // Wait for the dashboard's data-loading skeleton after the route's code-loading skeleton.
+      if (state === "loading") await expect(page.getByRole("heading", { level: 1, name: /^Good / })).toBeVisible();
       // A 500 is retried twice before it is shown; shoot the problem, not the skeleton.
       if (state === "error")
         await expect(page.getByText("Something went wrong on our side")).toBeVisible({ timeout: 10_000 });

@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
-import { mockAgents, WS } from "./agents-fixtures";
+import { BOT, mockAgents, WS } from "./agents-fixtures";
 import { THEMES } from "./screens";
 
 /**
@@ -49,3 +49,51 @@ for (const dir of ["ltr", "rtl"] as const)
       });
       await expect(swap).toHaveCSS("opacity", "1");
     });
+
+for (const dir of ["ltr", "rtl"] as const)
+  for (const reduced of [false, true]) {
+    test(`scrolling keeps the sidebar joined to the page (${dir}, reduced: ${reduced})`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: reduced ? "reduce" : "no-preference" });
+      await page.addInitScript((direction) => {
+        localStorage.setItem("wakeel-studio-sidebar", "expanded");
+        if (direction === "rtl") localStorage.setItem("wakeel-studio-locale", "ar");
+      }, dir);
+      await page.setViewportSize({ width: 1280, height: 480 });
+      await mockAgents(page, "default");
+      await page.goto(`/w/${WS}/b/${BOT}/tables`);
+      const rows = page.locator(".wk-frame-nav__rows");
+      const notch = rows.locator(".wk-frame-notch");
+      await expect(notch).toBeVisible();
+      await expect(rows).toHaveCSS("scrollbar-width", "none");
+      await expect(rows).toHaveCSS("scroll-behavior", reduced ? "auto" : "smooth");
+      await expect(page.locator("main")).toHaveCSS("scrollbar-width", "none");
+      await expect(page.locator("main")).toHaveCSS("scroll-behavior", reduced ? "auto" : "smooth");
+      const gap = await notch.evaluate((element, direction) => {
+        const tab = element.getBoundingClientRect();
+        const content = document.querySelector(".wk-frame__content")?.getBoundingClientRect();
+        if (!content) throw new Error("No dashboard content");
+        return direction === "rtl" ? tab.left - content.right : content.left - tab.right;
+      }, dir);
+      expect(Math.abs(gap)).toBeLessThan(1);
+      await rows.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+      await expect.poll(() => rows.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+      await expect
+        .poll(() => rows.evaluate((element) => element.scrollHeight - element.clientHeight - element.scrollTop))
+        .toBeLessThan(1);
+      await rows.evaluate((element) => element.scrollTo(0, 0));
+      await expect.poll(() => rows.evaluate((element) => element.scrollTop)).toBe(0);
+      await rows.hover();
+      await page.mouse.wheel(0, 300);
+      await expect.poll(() => rows.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+
+      await page.goto(`/w/${WS}`);
+      const main = page.locator("main");
+      await expect(main).toBeVisible();
+      await expect
+        .poll(() => main.evaluate((element) => element.scrollHeight - element.clientHeight))
+        .toBeGreaterThan(0);
+      await main.hover();
+      await page.mouse.wheel(0, 300);
+      await expect.poll(() => main.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    });
+  }
