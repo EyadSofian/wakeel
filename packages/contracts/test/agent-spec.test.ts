@@ -183,3 +183,46 @@ describe("AgentRunEvent", () => {
     ).toBe(false);
   });
 });
+
+describe("the CRM tool (ADR-115 §7)", () => {
+  const withCrm = (tool: Record<string, unknown>, more: Record<string, unknown>[] = []) =>
+    AgentSpec.safeParse({
+      ...full,
+      subagents: [],
+      tests: [],
+      tools: [{ kind: "crm", name: "crm", description: "Keeps the sales record of this customer.", ...tool }, ...more],
+    });
+
+  test("has every action unless the builder narrows it", () => {
+    const all = withCrm({});
+    expect(all.success && all.data.tools[0]).toMatchObject({
+      kind: "crm",
+      approval: "never",
+      actions: ["find_deals", "create_deal", "move_stage", "set_next_step", "add_note", "create_task"],
+    });
+    const narrow = withCrm({ actions: ["find_deals", "add_note"] });
+    expect(narrow.success && narrow.data.tools[0]).toMatchObject({ actions: ["find_deals", "add_note"] });
+  });
+
+  test("refuses no actions, an unknown action, and win or lose", () => {
+    expect(withCrm({ actions: [] }).success).toBe(false);
+    expect(withCrm({ actions: ["win_deal"] }).success).toBe(false);
+    expect(withCrm({ actions: ["lose_deal"] }).success).toBe(false);
+    // A contact is never part of the spec: it is the conversation's, and an extra key is dropped.
+    const extra = withCrm({ contactId: "ct_x" });
+    expect(extra.success && "contactId" in (extra.data.tools[0] as object)).toBe(false);
+  });
+
+  test("claims the expanded names, so no other tool can take one", () => {
+    const clash = withCrm({}, [
+      { kind: "handoff", name: "crm_add_note", description: "Passes the chat to a person when asked." },
+    ]);
+    expect(clash.success).toBe(false);
+    expect(!clash.success && clash.error.issues[0]?.message).toContain("crm_add_note");
+  });
+
+  test("its approval setting reaches approvalTools like any tool's", () => {
+    const parsed = withCrm({ approval: "always" });
+    expect(parsed.success && approvalTools(parsed.data)).toEqual(["crm"]);
+  });
+});

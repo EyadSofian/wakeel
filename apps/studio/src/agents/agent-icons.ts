@@ -1,5 +1,16 @@
 import type { AgentSpec, ToolKind } from "@wakeel/contracts/browser";
-import { BookOpenText, Bot, Code, Globe, Headset, type LucideIcon, Plug, Table, Workflow } from "lucide-react";
+import {
+  BookOpenText,
+  Bot,
+  Code,
+  Globe,
+  Handshake,
+  Headset,
+  type LucideIcon,
+  Plug,
+  Table,
+  Workflow,
+} from "lucide-react";
 import { ICONS } from "./appearance";
 import type { Selection } from "./model";
 
@@ -10,6 +21,7 @@ export const TOOL_ICONS: Record<ToolKind, LucideIcon> = {
   code: Code,
   mcp: Plug,
   handoff: Headset,
+  crm: Handshake,
 };
 
 export function partIcon(selection: Selection, spec: AgentSpec): LucideIcon {

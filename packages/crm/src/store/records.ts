@@ -12,7 +12,18 @@ import {
   type UpdateCompanyRequest,
   type UpdateLabelRequest,
 } from "@wakeel/contracts";
-import { companies, contacts, customFieldDefs, deals, labels, lostReasons, recordLabels, type Tx } from "@wakeel/db";
+import {
+  channelIdentities,
+  companies,
+  contacts,
+  customFieldDefs,
+  deals,
+  inboxThreads,
+  labels,
+  lostReasons,
+  recordLabels,
+  type Tx,
+} from "@wakeel/db";
 import { contactSearchText } from "@wakeel/inbox";
 import { and, asc, desc, eq, inArray, lt, or, sql } from "drizzle-orm";
 import { ensureDefaults } from "./defaults";
@@ -409,4 +420,27 @@ export async function updateLostReason(
 export async function dealsUsingReason(tx: Tx, code: string): Promise<number> {
   const [r] = await tx.select({ n: sql<number>`count(*)::int` }).from(deals).where(eq(deals.lostReasonCode, code));
   return r?.n ?? 0;
+}
+
+// The customer of an agent conversation -------------------------------------------------------------
+
+/**
+ * The inbox thread an agent conversation answers and the saved contact behind it (ADR-115 §7), or
+ * `undefined` when the conversation is not in the inbox or its customer is not saved as a contact.
+ */
+export async function contactOfConversation(
+  tx: Tx,
+  conversationId: string,
+): Promise<
+  { threadId: string; contact: typeof contacts.$inferSelect } | { threadId: string | undefined; contact: undefined }
+> {
+  const [thread] = await tx.select().from(inboxThreads).where(eq(inboxThreads.agentConversationId, conversationId));
+  if (!thread) return { threadId: undefined, contact: undefined };
+  const [identity] = await tx.select().from(channelIdentities).where(eq(channelIdentities.id, thread.identityId));
+  if (!identity?.contactId) return { threadId: thread.id, contact: undefined };
+  const [contact] = await tx
+    .select()
+    .from(contacts)
+    .where(and(eq(contacts.id, identity.contactId), eq(contacts.status, "active")));
+  return contact ? { threadId: thread.id, contact } : { threadId: thread.id, contact: undefined };
 }

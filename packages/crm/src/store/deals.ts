@@ -187,7 +187,7 @@ export async function getDeal(tx: Tx, id: string, viewer: Viewer): Promise<Deal>
   return deal;
 }
 
-async function defaultOwner(tx: Tx, contactOwner: string | null): Promise<string> {
+export async function defaultOwner(tx: Tx, contactOwner: string | null): Promise<string> {
   if (contactOwner) return contactOwner;
   const [m] = await tx
     .select({ id: memberships.id })
@@ -582,7 +582,7 @@ export async function addDealNote(
   tx: Tx,
   id: string,
   body: string,
-  authorMembershipId: string,
+  authorMembershipId: string | null,
   viewer: Viewer,
 ): Promise<{ id: string }> {
   const [row] = await tx

@@ -382,7 +382,7 @@ export type TimelineItem = z.infer<typeof TimelineItem>;
 
 export const DealNote = z.object({
   id: DealNoteId,
-  authorMembershipId: MembershipId,
+  authorMembershipId: MembershipId.nullable(),
   body: z.string(),
   createdAt: IsoDateTime,
 });

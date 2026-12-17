@@ -102,6 +102,7 @@ export const buildAr: Record<keyof typeof buildEn, string> = {
   "build.kind.table": "جدول",
   "build.kind.code": "أداة برمجية",
   "build.kind.mcp": "خادم MCP",
+  "build.kind.crm": "سجل المبيعات",
   "build.kind.handoff": "تحويل إلى موظف",
 
   "build.issues.title":

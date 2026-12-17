@@ -140,7 +140,7 @@ export const dealNotes = pgTable("deal_notes", {
   id: text("id").primaryKey(),
   workspaceId: text("workspace_id").notNull(),
   dealId: text("deal_id").notNull(),
-  authorMemberId: text("author_member_id").notNull(),
+  authorMemberId: text("author_member_id"),
   body: text("body").notNull(),
   createdAt: at("created_at").notNull().defaultNow(),
 });

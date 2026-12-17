@@ -72,7 +72,7 @@ export function useComponentChoices({
   return useMemo<Choice[]>(() => {
     const usedKbs = new Set(spec.knowledge.map((k) => k.kbId));
     const freeKbs = (kbs.data?.pages.flatMap((p) => p.data) ?? []).filter((kb) => !usedKbs.has(kb.id));
-    const addTool = (kind: "http" | "code" | "handoff") => () => {
+    const addTool = (kind: "http" | "code" | "handoff" | "crm") => () => {
       const tool = newTool(spec, kind);
       edit((c) => ({ ...c, tools: [...(c.tools ?? []), tool] }));
       return { kind: "tool", name: tool.name } as Selection;
@@ -169,6 +169,16 @@ export function useComponentChoices({
         detail: t("inspector.add.handoff.detail"),
         needs: t("inspector.add.handoff.needs"),
         run: addTool("handoff"),
+      },
+      {
+        id: "crm",
+        group: "tools",
+        icon: TOOL_ICONS.crm,
+        category: "tool",
+        label: t("inspector.add.crm.label"),
+        detail: t("inspector.add.crm.detail"),
+        needs: t("inspector.add.crm.needs"),
+        run: addTool("crm"),
       },
       ...freeKbs.map(
         (kb): Choice => ({

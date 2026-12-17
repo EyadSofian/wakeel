@@ -102,6 +102,7 @@ export const buildEn = {
   "build.kind.table": "Table",
   "build.kind.code": "Code tool",
   "build.kind.mcp": "MCP server",
+  "build.kind.crm": "Sales record",
   "build.kind.handoff": "Hand over",
 
   "build.issues.title":

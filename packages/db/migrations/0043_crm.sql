@@ -202,7 +202,8 @@ create table deal_notes (
   id text primary key check (id ~ '^dnt_[0-9a-hjkmnp-tv-z]{26}$'),
   workspace_id text not null references workspaces (id) on delete cascade,
   deal_id text not null,
-  author_member_id text not null,
+  -- Null when the agent wrote it (ADR-115 §7); the timeline shows who.
+  author_member_id text,
   body text not null check (length(body) between 1 and 4000),
   created_at timestamptz not null default now(),
   foreign key (deal_id, workspace_id) references deals (id, workspace_id) on delete cascade,

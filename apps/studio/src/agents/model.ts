@@ -1,6 +1,7 @@
 import {
   AgentSpec,
   type AgentSpecInput,
+  CRM_TOOL_ACTIONS,
   searchToolName,
   type ToolKind,
   type ToolSpec,
@@ -50,6 +51,7 @@ export const TOOL_CATEGORY: Record<ToolKind, Category> = {
   code: "tool",
   mcp: "tool",
   handoff: "human",
+  crm: "tool",
 };
 
 /** What each kind of tool is called, as catalogue keys. */
@@ -59,6 +61,7 @@ export const TOOL_LABEL_KEY: Record<ToolKind, MessageKey> = {
   code: "build.kind.code",
   mcp: "build.kind.mcp",
   handoff: "build.kind.handoff",
+  crm: "build.kind.crm",
 };
 
 /** Card width plus the gap between columns, the drop from the agent, and one card's height with its gap. */
@@ -186,6 +189,14 @@ export function newTool(spec: AgentSpecInput, kind: Exclude<ToolKind, "table" | 
         description:
           "Passes the conversation to a person on the team when the user asks for one or the agent cannot help.",
         approval: "never",
+      };
+    case "crm":
+      return {
+        kind,
+        name: freeName(spec, "crm"),
+        description: "Keeps the sales record of the customer in this chat: their deals, next steps, notes and tasks.",
+        approval: "never",
+        actions: [...CRM_TOOL_ACTIONS],
       };
   }
 }
