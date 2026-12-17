@@ -2,7 +2,7 @@
 import type { ByLocale } from "../i18n";
 
 const en = {
-  langSwitch: { label: "العربية", aria: "اقرأ الموقع بالعربية", lang: "ar" },
+  langSwitch: { label: "العربية", aria: "اقرأ الموقع بالعربية", lang: "ar", menuLabel: "Language" },
   skip: "Skip to content",
   brandHome: "Wakeelk home",
   ctas: { primary: "Take a demo", secondary: "Explore the platform", pricing: "See pricing", signIn: "Log in" },
@@ -226,7 +226,7 @@ const en = {
 export type Strings = typeof en;
 
 const ar: Strings = {
-  langSwitch: { label: "English", aria: "Read the site in English", lang: "en" },
+  langSwitch: { label: "English", aria: "Read the site in English", lang: "en", menuLabel: "اللغة" },
   skip: "انتقل إلى المحتوى",
   brandHome: "الصفحة الرئيسية لوكيلك",
   ctas: { primary: "جرّب المنصة", secondary: "استكشف المنصة", pricing: "شاهد الأسعار", signIn: "تسجيل الدخول" },
