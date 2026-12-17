@@ -1,30 +1,187 @@
-/* The deals board, the deal sheet and the settings rows (ADR-115). Tokens only; spacing follows the dashboard system (gap 20 between blocks, 16 inside). */
-.wk-board-wrap {
-  container-type: inline-size;
-  min-inline-size: 0;
+/* The deals board, the deal sheet and the settings rows (ADR-115, ADR-119 §4). Tokens only. */
+
+/* The Deals screen fills the content area: a toolbar, a slim strip of figures, then the board,
+   which scrolls on its own both ways. No page padding and no stat cards: it is a working tool. */
+.wk-deals {
+  display: flex;
+  block-size: 100%;
+  min-block-size: 0;
+  flex-direction: column;
+  background: var(--bg-surface);
 }
-.wk-board {
+.wk-frame__content main.wk-scroll:has(> .wk-deals) {
+  overflow: hidden;
+}
+.wk-deals__bar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-5);
+  min-block-size: var(--size-topbar);
+  padding: var(--space-5) var(--space-8);
+  border-block-end: var(--size-hairline) solid var(--border-hairline);
+}
+.wk-deals__heading {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-5);
+  margin-inline-end: var(--space-4);
+}
+.wk-deals__meta {
+  color: var(--text-secondary);
+  font-size: var(--font-size-small);
+  font-variant-numeric: tabular-nums;
+}
+.wk-deals__title {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--font-size-heading);
+  font-weight: var(--type-weight-semibold);
+}
+.wk-deals__spacer {
+  flex: 1;
+}
+.wk-deals__search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  inline-size: var(--size-resource-panel);
+  block-size: var(--size-control);
+  padding-inline: var(--space-5);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  color: var(--text-tertiary);
+}
+.wk-deals__search:focus-within {
+  outline: var(--size-focus-ring) solid var(--semantic-ring);
+  background: var(--bg-surface);
+}
+.wk-deals__search svg {
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
+  flex: none;
+}
+.wk-deals__search input {
+  min-inline-size: 0;
+  flex: 1;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: var(--font-size-body);
+  outline: none;
+}
+
+/* A segmented control: one strip, the current item raised on the surface. */
+.wk-seg {
+  display: inline-flex;
+  padding: var(--space-1);
+  border-radius: var(--radius-md);
+  background: var(--bg-muted);
+}
+.wk-seg__item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  block-size: calc(var(--size-control) - var(--space-1) * 2);
+  padding-inline: var(--space-5);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-size: var(--font-size-small);
+  font-weight: var(--type-weight-medium);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+.wk-seg__count {
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+.wk-seg__item[aria-checked="true"] .wk-seg__count {
+  color: var(--text-secondary);
+}
+.wk-seg__item:hover {
+  color: var(--text-primary);
+}
+.wk-seg__item[aria-checked="true"] {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  outline: var(--size-hairline) solid var(--border-hairline);
+}
+.wk-seg__item:focus-visible {
+  outline: var(--size-focus-ring) solid var(--semantic-ring);
+}
+
+.wk-deals__notice {
+  flex: none;
+  padding: var(--space-5) var(--space-8) 0;
+}
+.wk-deals__refusal {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin: 0;
+  padding: var(--space-5) var(--space-6);
+  border-radius: var(--radius-md);
+  background: var(--warning-subtle);
+  color: var(--text-primary);
+  font-size: var(--font-size-small);
+}
+.wk-deals__refusal svg {
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
+  flex: none;
+  color: var(--warning);
+}
+.wk-deals__body {
+  display: flex;
+  min-block-size: 0;
+  flex: 1;
+  flex-direction: column;
+  overflow: auto;
+  background: var(--bg-canvas);
+}
+.wk-deals__empty {
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(14rem, 1fr);
-  gap: var(--space-7);
+  flex: 1;
+  place-items: center;
+  padding: var(--space-10);
+}
+
+/* The board: fixed-width neutral columns edge to edge, each scrolling on its own. */
+.wk-board {
+  display: flex;
+  min-block-size: 0;
+  flex: 1;
+  align-items: stretch;
+  gap: var(--space-5);
   overflow-x: auto;
-  padding-block-end: var(--space-5);
+  padding: var(--space-6) var(--space-8);
 }
 .wk-column {
   display: flex;
-  min-inline-size: 0;
+  min-block-size: 0;
+  flex: 0 0 var(--size-deal-column);
   flex-direction: column;
-  gap: var(--space-5);
-  padding: var(--space-6);
-  border-radius: var(--radius-xl);
-  background: var(--bg-muted);
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: var(--size-hairline) solid transparent;
+  border-radius: var(--radius-lg);
+  background: var(--bg-subtle);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+}
+/* Where a dragged deal will land: the accent marks the target, as it marks any selection. */
+.wk-column[data-over="true"] {
+  border-color: var(--accent-border);
+  background: var(--accent-subtle);
 }
 .wk-column__head {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  padding-inline: var(--space-2);
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-3) var(--space-2);
 }
 .wk-column__title {
   display: flex;
@@ -32,9 +189,26 @@
   align-items: center;
   gap: var(--space-4);
   margin: 0;
+  color: var(--text-primary);
   font-size: var(--font-size-body);
   font-weight: var(--type-weight-semibold);
-  color: var(--text-primary);
+}
+.wk-column__total {
+  min-block-size: var(--line-height-body);
+  color: var(--text-secondary);
+  font-size: var(--font-size-small);
+  font-variant-numeric: tabular-nums;
+}
+.wk-column__list {
+  display: flex;
+  min-block-size: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  overflow-y: auto;
+  padding: 0;
+  list-style: none;
 }
 .wk-count {
   display: inline-grid;
@@ -42,11 +216,13 @@
   place-items: center;
   padding-inline: var(--space-3);
   border-radius: var(--radius-full);
-  background: var(--bg-surface);
+  background: var(--bg-muted);
   color: var(--text-secondary);
   font-size: var(--font-size-small);
   font-weight: var(--type-weight-medium);
 }
+
+/* A deal: title and value on the first line, the customer, the next step, then owner and age. */
 .wk-deal {
   display: flex;
   inline-size: 100%;
@@ -54,56 +230,97 @@
   gap: var(--space-4);
   padding: var(--space-6);
   border: var(--size-hairline) solid var(--border-hairline);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   background: var(--bg-surface);
   text-align: start;
+  cursor: grab;
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out),
+    opacity var(--duration-fast) var(--ease-out);
 }
 .wk-deal:hover {
   border-color: var(--border-strong);
+}
+.wk-deal:active {
+  cursor: grabbing;
+}
+.wk-deal[data-dragging="true"] {
+  opacity: 0.4;
 }
 .wk-deal:focus-visible {
   outline: var(--size-focus-ring) solid var(--accent);
   outline-offset: var(--size-focus-ring);
 }
+.wk-deal__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
 .wk-deal__title {
   display: -webkit-box;
+  min-inline-size: 0;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   color: var(--text-primary);
   font-size: var(--font-size-body);
-  font-weight: var(--type-weight-medium);
+  font-weight: var(--type-weight-semibold);
   line-height: var(--line-height-body);
 }
-.wk-deal__row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
+.wk-deal__value {
+  flex: none;
+  color: var(--text-primary);
+  font-size: var(--font-size-body);
+  font-weight: var(--type-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+.wk-deal__contact {
+  overflow: hidden;
   color: var(--text-secondary);
   font-size: var(--font-size-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .wk-deal__note {
   display: flex;
+  min-inline-size: 0;
   align-items: center;
   gap: var(--space-3);
-  min-inline-size: 0;
   color: var(--text-secondary);
   font-size: var(--font-size-small);
 }
 .wk-deal__note[data-alert] {
-  color: var(--status-warning-text, var(--text-primary));
+  color: var(--warning);
 }
 .wk-deal__note svg {
-  flex: none;
   inline-size: var(--size-icon);
   block-size: var(--size-icon);
+  flex: none;
+}
+.wk-deal__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-block-start: var(--space-4);
+  border-block-start: var(--size-hairline) solid var(--border-hairline);
+}
+.wk-deal__owner .wk-monogram {
+  inline-size: var(--size-tile-sm);
+  block-size: var(--size-tile-sm);
+  font-size: var(--font-size-micro);
+}
+.wk-deal__age {
+  color: var(--text-tertiary);
+  font-size: var(--font-size-micro);
+  font-variant-numeric: tabular-nums;
 }
 .wk-deal__empty {
-  margin: 0;
-  padding: var(--space-6) var(--space-2);
+  padding: var(--space-7) var(--space-4);
   color: var(--text-tertiary);
   font-size: var(--font-size-small);
+  text-align: center;
 }
 
 /* The deal sheet. */

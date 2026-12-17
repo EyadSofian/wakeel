@@ -116,6 +116,14 @@ export function problemFrom(status: number, body: unknown): Problem {
     requestId: text(doc["requestId"]) ?? "",
     ...(text(doc["detail"]) === undefined ? {} : { detail: text(doc["detail"]) as string }),
     ...(errors === undefined ? {} : { errors }),
+    // What a refusal names (a deal's missing stage requirements): kept so screens can list it.
+    ...(isRecord(doc["params"])
+      ? {
+          params: Object.fromEntries(
+            Object.entries(doc["params"]).filter((e): e is [string, string] => typeof e[1] === "string"),
+          ),
+        }
+      : {}),
     ...(isRecord(doc["current"]) && typeof doc["current"]["rev"] === "number"
       ? { current: { rev: doc["current"]["rev"], doc: doc["current"]["doc"] } }
       : {}),

@@ -217,4 +217,9 @@ export const crmAr: Record<keyof typeof crmEn, string> = {
   "crm.fields.options": "الخيارات",
   "crm.fields.optionsHelp": "افصل بينها بفواصل.",
   "crm.fields.archive": "أرشفة",
+  "crm.board.refused": "لا يمكن نقل هذه الصفقة بعد. أكمل {missing} في الصفقة ثم انقلها مرة أخرى.",
+  "crm.board.help": "اسحب الصفقة إلى مرحلة أخرى، أو حدّدها واضغط Shift مع السهم الأيمن أو الأيسر.",
+  "crm.board.days": "{n} ي",
+  "crm.board.daysInStage": "{n} يوم في هذه المرحلة",
+  "crm.board.openValue": "{value} مفتوحة",
 };

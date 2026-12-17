@@ -65,6 +65,41 @@
   --highlight-border: color-mix(in srgb, var(--brand-orange) 38%, var(--brand-light-gray));
   --highlight-text: color-mix(in srgb, var(--brand-orange) 70%, var(--neutral-950));
   --text-on-highlight: var(--neutral-950);
+  /* ADR-118: blue, the third brand colour. It marks people and records (a human handler, a contact,
+     a deal in progress, an information banner); never a button, a link, focus or a selection. */
+  --brand-blue: oklch(0.56 0.15 250);
+  --info: var(--brand-blue);
+  --info-subtle: color-mix(in srgb, var(--brand-blue) 12%, var(--neutral-white));
+  --info-border: color-mix(in srgb, var(--brand-blue) 38%, var(--brand-light-gray));
+  --info-text: color-mix(in srgb, var(--brand-blue) 85%, var(--neutral-950));
+  --text-on-info: var(--neutral-white);
+  /* ADR-118 §2: tinted card surfaces, one family per card. */
+  --accent-surface: color-mix(in srgb, var(--brand-turquoise) 6%, var(--bg-surface));
+  --accent-surface-border: color-mix(in srgb, var(--brand-turquoise) 18%, var(--border-hairline));
+  --highlight-surface: color-mix(in srgb, var(--brand-orange) 6%, var(--bg-surface));
+  --highlight-surface-border: color-mix(in srgb, var(--brand-orange) 18%, var(--border-hairline));
+  --info-surface: color-mix(in srgb, var(--brand-blue) 6%, var(--bg-surface));
+  --info-surface-border: color-mix(in srgb, var(--brand-blue) 18%, var(--border-hairline));
+  /* ADR-118 §2: the ordered stage ramp (pipeline stages, lifecycle stages, labels). Each step has a
+     strip (a graphic, 3:1), a tint and a text colour that passes 4.5:1 on its tint and on surfaces. */
+  --ramp-1: var(--info);
+  --ramp-1-subtle: var(--info-subtle);
+  --ramp-1-text: var(--info-text);
+  --ramp-2: var(--accent-text);
+  --ramp-2-subtle: var(--accent-subtle);
+  --ramp-2-text: var(--accent-text);
+  --ramp-3: oklch(0.55 0.11 185);
+  --ramp-3-subtle: oklch(0.955 0.03 185);
+  --ramp-3-text: oklch(0.47 0.09 185);
+  --ramp-4: oklch(0.62 0.13 75);
+  --ramp-4-subtle: oklch(0.965 0.035 85);
+  --ramp-4-text: oklch(0.47 0.1 70);
+  --ramp-5: var(--highlight);
+  --ramp-5-subtle: var(--highlight-subtle);
+  --ramp-5-text: var(--highlight-text);
+  --ramp-6: oklch(0.55 0 0);
+  --ramp-6-subtle: var(--bg-muted);
+  --ramp-6-text: var(--text-secondary);
   --scrim: oklch(0.21 0 0 / 0.32);
 
   /* Shared semantic contract. Existing shorter aliases above remain for established components. */
@@ -262,6 +297,16 @@
   /* ADR-089: the compact canvas card, the test dock's height and its trace column. */
   --size-node-compact: 236px;
   --size-dock: 256px;
+  /* ADR-119 §1: the workspace app frame's panes (inbox views, the list, the contact pane) and the
+     strip a folded pane leaves. */
+  --size-pane-views: 220px;
+  --size-pane-list: 320px;
+  --size-pane-context: 320px;
+  --size-pane-strip: 48px;
+  /* The label column of a property list (the contact pane, record details). */
+  --size-props-label: 104px;
+  /* ADR-119 §4: one stage column on the deals board. */
+  --size-deal-column: 296px;
   --size-minimap-w: 120px;
   --size-minimap-h: 80px;
   --size-inspector: 360px;
@@ -411,6 +456,24 @@
     --highlight-subtle: color-mix(in srgb, var(--brand-orange) 16%, var(--neutral-900));
     --highlight-border: color-mix(in srgb, var(--brand-orange) 48%, var(--neutral-700));
     --highlight-text: color-mix(in srgb, var(--brand-orange) 85%, var(--neutral-white));
+    --info: oklch(0.7 0.13 250);
+    --info-subtle: color-mix(in srgb, var(--brand-blue) 20%, var(--neutral-900));
+    --info-border: color-mix(in srgb, var(--brand-blue) 55%, var(--neutral-700));
+    --info-text: oklch(0.78 0.11 250);
+    --text-on-info: var(--neutral-950);
+    --accent-surface: color-mix(in srgb, var(--brand-turquoise) 10%, var(--bg-surface));
+    --accent-surface-border: color-mix(in srgb, var(--brand-turquoise) 28%, var(--border-hairline));
+    --highlight-surface: color-mix(in srgb, var(--brand-orange) 10%, var(--bg-surface));
+    --highlight-surface-border: color-mix(in srgb, var(--brand-orange) 28%, var(--border-hairline));
+    --info-surface: color-mix(in srgb, var(--brand-blue) 10%, var(--bg-surface));
+    --info-surface-border: color-mix(in srgb, var(--brand-blue) 28%, var(--border-hairline));
+    --ramp-3: oklch(0.74 0.11 185);
+    --ramp-3-subtle: oklch(0.27 0.04 185);
+    --ramp-3-text: oklch(0.8 0.1 185);
+    --ramp-4: oklch(0.78 0.13 80);
+    --ramp-4-subtle: oklch(0.28 0.05 80);
+    --ramp-4-text: oklch(0.83 0.12 80);
+    --ramp-6: oklch(0.62 0 0);
     --error: oklch(0.7 0.17 27);
     --error-subtle: oklch(0.27 0.06 27);
     --warning: oklch(0.8 0.13 80);
@@ -486,6 +549,24 @@
   --highlight-subtle: color-mix(in srgb, var(--brand-orange) 16%, var(--neutral-900));
   --highlight-border: color-mix(in srgb, var(--brand-orange) 48%, var(--neutral-700));
   --highlight-text: color-mix(in srgb, var(--brand-orange) 85%, var(--neutral-white));
+  --info: oklch(0.7 0.13 250);
+  --info-subtle: color-mix(in srgb, var(--brand-blue) 20%, var(--neutral-900));
+  --info-border: color-mix(in srgb, var(--brand-blue) 55%, var(--neutral-700));
+  --info-text: oklch(0.78 0.11 250);
+  --text-on-info: var(--neutral-950);
+  --accent-surface: color-mix(in srgb, var(--brand-turquoise) 10%, var(--bg-surface));
+  --accent-surface-border: color-mix(in srgb, var(--brand-turquoise) 28%, var(--border-hairline));
+  --highlight-surface: color-mix(in srgb, var(--brand-orange) 10%, var(--bg-surface));
+  --highlight-surface-border: color-mix(in srgb, var(--brand-orange) 28%, var(--border-hairline));
+  --info-surface: color-mix(in srgb, var(--brand-blue) 10%, var(--bg-surface));
+  --info-surface-border: color-mix(in srgb, var(--brand-blue) 28%, var(--border-hairline));
+  --ramp-3: oklch(0.74 0.11 185);
+  --ramp-3-subtle: oklch(0.27 0.04 185);
+  --ramp-3-text: oklch(0.8 0.1 185);
+  --ramp-4: oklch(0.78 0.13 80);
+  --ramp-4-subtle: oklch(0.28 0.05 80);
+  --ramp-4-text: oklch(0.83 0.12 80);
+  --ramp-6: oklch(0.62 0 0);
   --error: oklch(0.7 0.17 27);
   --error-subtle: oklch(0.27 0.06 27);
   --warning: oklch(0.8 0.13 80);

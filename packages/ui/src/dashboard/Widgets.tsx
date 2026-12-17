@@ -7,8 +7,12 @@ import { formatStat, type ProgressTone, progressOf } from "./model";
  * neutrals, and status colours only where there is a status.
  */
 
-/** ADR-096: `highlight` is the orange tile, for the one figure a page wants to set apart. */
-export type WidgetTone = "accent" | "ink" | "neutral" | "highlight";
+/**
+ * ADR-096: `highlight` is the orange tile, for the one figure a page wants to set apart.
+ * ADR-118: `info` is the blue tile, for people and records. A row of stat cards reads ink, info,
+ * highlight, accent.
+ */
+export type WidgetTone = "accent" | "ink" | "neutral" | "highlight" | "info";
 
 /** A small coloured square holding an icon: stat cards, card headers and a table's type column. */
 export function TypeTile({
