@@ -9,7 +9,7 @@ import { IntegrationConnectionId, IsoDateTime } from "./common";
  * and the status of the last check.
  */
 
-export const IntegrationProvider = z.enum(["odoo"]);
+export const IntegrationProvider = z.enum(["odoo", "google_sheets", "zoho_crm"]);
 export type IntegrationProvider = z.infer<typeof IntegrationProvider>;
 
 export const IntegrationStatus = z.enum(["connected", "error", "expired"]);
@@ -34,7 +34,7 @@ const httpsUrl = z
   .transform((v) => v.replace(/\/+$/, ""));
 
 /** What a builder fills in to connect, per provider. Secrets go to the keyring; the rest is settings. */
-export const CreateIntegrationRequest = z.strictObject({
+const OdooConnectionRequest = z.strictObject({
   provider: z.literal("odoo"),
   name,
   url: httpsUrl,
@@ -42,6 +42,29 @@ export const CreateIntegrationRequest = z.strictObject({
   login: z.string().trim().min(1).max(200),
   apiKey: secret(200),
 });
+export const ZohoDataCentre = z.enum(["com", "eu", "in", "com.au", "jp", "ca", "sa", "uk", "com.cn"]);
+export type ZohoDataCentre = z.infer<typeof ZohoDataCentre>;
+
+const GoogleConnectionRequest = z.strictObject({
+  provider: z.literal("google_sheets"),
+  name,
+  serviceAccountJson: secret(12_000),
+});
+
+const ZohoConnectionRequest = z.strictObject({
+  provider: z.literal("zoho_crm"),
+  name,
+  dataCentre: ZohoDataCentre,
+  clientId: secret(200),
+  clientSecret: secret(500),
+  refreshToken: secret(1_000),
+});
+
+export const CreateIntegrationRequest = z.discriminatedUnion("provider", [
+  OdooConnectionRequest,
+  GoogleConnectionRequest,
+  ZohoConnectionRequest,
+]);
 export type CreateIntegrationRequest = z.infer<typeof CreateIntegrationRequest>;
 
 /** Rename, or replace the credentials (the same fields as connecting, all at once). */
@@ -56,6 +79,8 @@ export const IntegrationSettings = z.object({
   url: z.string().optional(),
   database: z.string().optional(),
   login: z.string().optional(),
+  accountEmail: z.email().optional(),
+  dataCentre: ZohoDataCentre.optional(),
 });
 export type IntegrationSettings = z.infer<typeof IntegrationSettings>;
 

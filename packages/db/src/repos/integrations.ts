@@ -190,10 +190,15 @@ export async function openIntegrationSecrets(
   return { provider: row.provider, settings: row.settings, secrets: JSON.parse(plain.toString("utf8")) };
 }
 
-export async function deleteIntegration(tx: Tx, id: string): Promise<void> {
+export async function deleteIntegration(tx: Tx, id: string, revision?: number): Promise<void> {
   const deleted = await tx
     .delete(integrationConnections)
-    .where(eq(integrationConnections.id, id))
+    .where(
+      and(
+        eq(integrationConnections.id, id),
+        revision === undefined ? undefined : eq(integrationConnections.revision, revision),
+      ),
+    )
     .returning({ id: integrationConnections.id });
-  if (deleted.length === 0) throw new AppError("not_found");
+  if (deleted.length === 0) throw new AppError(revision === undefined ? "not_found" : "revision_conflict");
 }

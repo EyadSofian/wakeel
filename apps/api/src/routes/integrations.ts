@@ -1,4 +1,4 @@
-import { checkCredentials, type HttpPort, storedRequest } from "@wakeel/connectors";
+import { checkCredentials, type HttpPort, revokeZohoToken, storedRequest } from "@wakeel/connectors";
 import {
   AppError,
   CreateIntegrationRequest,
@@ -43,7 +43,7 @@ export async function integrationRoutes(app: FastifyInstance, deps: IntegrationR
   const now = deps.now ?? (() => new Date());
 
   const check = async (workspaceId: string, request: CreateIntegrationRequest) => {
-    const result = await checkCredentials(request, { http: deps.http(workspaceId) });
+    const result = await checkCredentials(request, { http: deps.http(workspaceId), now });
     if (!result.ok) throw new AppError(result.code, { provider: result.provider, detail: result.detail });
     return result;
   };
@@ -93,6 +93,9 @@ export async function integrationRoutes(app: FastifyInstance, deps: IntegrationR
     const revision = expectedRevision(request);
     const current = await db.withWorkspace(m.workspaceId, (tx) => getIntegration(tx, integrationId));
     if (current.revision !== revision) throw new AppError("revision_conflict");
+    if (body.credentials && body.credentials.provider !== current.provider) {
+      throw new AppError("validation_failed");
+    }
     const checked = body.credentials ? await check(m.workspaceId, body.credentials) : undefined;
     const name = body.name ?? body.credentials?.name;
     const updated = await db.withWorkspace(m.workspaceId, async (tx) => {
@@ -118,9 +121,14 @@ export async function integrationRoutes(app: FastifyInstance, deps: IntegrationR
       connection: await getIntegration(tx, integrationId),
       opened: await openIntegrationSecrets(tx, deps.studio.keyring, integrationId),
     }));
-    const original = storedRequest(stored.connection.name, stored.opened.settings, stored.opened.secrets);
+    const original = storedRequest(
+      stored.connection.provider,
+      stored.connection.name,
+      stored.opened.settings,
+      stored.opened.secrets,
+    );
     const result = original
-      ? await checkCredentials(original, { http: deps.http(m.workspaceId) })
+      ? await checkCredentials(original, { http: deps.http(m.workspaceId), now })
       : {
           ok: false as const,
           code: "integration_credentials_rejected" as const,
@@ -138,13 +146,27 @@ export async function integrationRoutes(app: FastifyInstance, deps: IntegrationR
   app.delete(`${root}/:integrationId`, async (request, reply) => {
     const m = await requireMember(deps.studio, request, reply, "integration.manage");
     const { integrationId } = pathParams(IntegrationP, request);
+    const { connection, zoho } = await db.withWorkspace(m.workspaceId, async (tx) => {
+      const connection = await getIntegration(tx, integrationId);
+      const opened =
+        connection.provider === "zoho_crm"
+          ? await openIntegrationSecrets(tx, deps.studio.keyring, integrationId)
+          : undefined;
+      const zoho = opened ? storedRequest(connection.provider, connection.name, opened.settings, opened.secrets) : null;
+      return { connection, zoho };
+    });
+    if (connection.provider === "zoho_crm") {
+      if (zoho?.provider !== "zoho_crm")
+        throw new AppError("integration_credentials_rejected", { provider: "Zoho CRM" });
+      const result = await revokeZohoToken(zoho, deps.http(m.workspaceId));
+      if (!result.ok) throw new AppError(result.code, { provider: result.provider, detail: result.detail });
+    }
     await db.withWorkspace(m.workspaceId, async (tx) => {
-      const c = await getIntegration(tx, integrationId);
-      await deleteIntegration(tx, integrationId);
+      await deleteIntegration(tx, integrationId, connection.revision);
       await audit(tx, auditActor(m, request), {
         action: "integration.disconnected",
         target: { type: "integration", id: integrationId },
-        meta: { provider: c.provider, name: c.name },
+        meta: { provider: connection.provider, name: connection.name },
       });
     });
     return reply.code(204).send();

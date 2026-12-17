@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { generateKeyPairSync, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import type { HttpRequest } from "@wakeel/connectors";
 import { IntegrationConnection, IntegrationList } from "@wakeel/contracts";
@@ -15,12 +15,55 @@ import { type Browser, type Stack, signUp, startStack } from "./stack";
 const KEY = "odoo-key-canary-91b3";
 const sent: HttpRequest[] = [];
 let accept = true;
+let acceptOAuth = true;
+let acceptRevocation = true;
+const refreshToken = "zoho-refresh-canary";
+const privateKey = generateKeyPairSync("rsa", { modulusLength: 2048 })
+  .privateKey.export({ format: "pem", type: "pkcs8" })
+  .toString();
+const googleCredential = {
+  provider: "google_sheets",
+  name: "Learning sheets",
+  serviceAccountJson: JSON.stringify({
+    type: "service_account",
+    client_email: "fixture@example.iam.gserviceaccount.com",
+    private_key_id: "fixture-sheets",
+    private_key: privateKey,
+  }),
+};
+const zohoCredential = {
+  provider: "zoho_crm",
+  name: "Sales CRM",
+  dataCentre: "eu",
+  clientId: "test-client",
+  clientSecret: "test-client-secret",
+  refreshToken,
+};
 
 let stack: Stack;
 beforeAll(async () => {
   stack = await startStack({
     integrationsHttp: () => async (r) => {
       sent.push(r);
+      if (r.url.endsWith("/oauth/v2/revoke/token")) {
+        return { status: acceptRevocation ? 200 : 503, headers: {}, text: "{}" };
+      }
+      if (r.url.endsWith("/token")) {
+        return {
+          status: acceptOAuth ? 200 : 400,
+          headers: {},
+          text: JSON.stringify(
+            acceptOAuth
+              ? {
+                  access_token: "temporary-canary",
+                  expires_in: 3600,
+                  token_type: "Bearer",
+                  api_domain: "https://www.zohoapis.eu",
+                }
+              : { error: refreshToken },
+          ),
+        };
+      }
       const body = { jsonrpc: "2.0", id: 1, result: accept ? 5 : false };
       return { status: 200, headers: {}, text: JSON.stringify(body) };
     },
@@ -92,6 +135,49 @@ test("every successful operation in the integrations API conforms to OpenAPI", a
   const removed = await t.builder.send("DELETE", `${t.base}/${id}`);
   expect(document.paths[entryPath ?? ""]?.["delete"]?.responses).toHaveProperty(String(removed.statusCode));
   expect(removed.body).toBe("");
+});
+
+describe("OAuth-backed connection verification", () => {
+  test.each([
+    [googleCredential, { accountEmail: "fixture@example.iam.gserviceaccount.com" }],
+    [zohoCredential, { dataCentre: "eu" }],
+  ] as const)("checks and isolates the connection for $provider", async (credentials, settings) => {
+    acceptOAuth = true;
+    const owner = await team();
+    const other = await team();
+    const created = await owner.builder.send("POST", owner.base, credentials);
+    expect(created.statusCode).toBe(201);
+    const connection = IntegrationConnection.parse(created.json());
+    expect(connection.settings).toEqual(settings);
+    expect(created.body).not.toMatch(/PRIVATE KEY|temporary-canary|zoho-refresh-canary|test-client-secret/);
+    const path = `${owner.base}/${connection.id}`;
+    const otherPath = `${other.base}/${connection.id}`;
+    expect((await other.owner.send("POST", `${otherPath}/check`, {})).statusCode).toBe(404);
+    acceptOAuth = false;
+    const rejected = await owner.builder.send("POST", `${path}/check`, {});
+    expect(rejected.statusCode).toBe(200);
+    expect(rejected.json()).toMatchObject({ status: "expired" });
+    expect(rejected.body).not.toContain(refreshToken);
+    acceptOAuth = true;
+    const restored = await owner.builder.send("POST", `${path}/check`, {});
+    expect(restored.json()).toMatchObject({ status: "connected" });
+    expect(restored.body).not.toContain("temporary-canary");
+  });
+
+  test("retains the Zoho connection to retry when revocation is unavailable", async () => {
+    acceptOAuth = true;
+    const owner = await team();
+    const created = await owner.builder.send("POST", owner.base, zohoCredential);
+    expect(created.statusCode).toBe(201);
+    const path = `${owner.base}/${created.json().id}`;
+    acceptRevocation = false;
+    expect((await owner.builder.send("DELETE", path)).statusCode).toBe(502);
+    expect((await owner.builder.get(path)).statusCode).toBe(200);
+    acceptRevocation = true;
+    expect((await owner.builder.send("DELETE", path)).statusCode).toBe(204);
+    expect(sent.at(-1)?.url).toBe("https://accounts.zoho.eu/oauth/v2/revoke/token");
+    expect((await owner.builder.get(path)).statusCode).toBe(404);
+  });
 });
 
 describe("integration connections", () => {

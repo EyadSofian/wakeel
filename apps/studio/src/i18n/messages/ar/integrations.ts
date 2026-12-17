@@ -3,7 +3,6 @@ import type { integrationsEn } from "../integrations";
 /** Arabic for `integrationsEn` (Modern Standard Arabic). Loaded only when the Studio is in Arabic. */
 export const integrationsAr: Record<keyof typeof integrationsEn, string> = {
   "integrations.loadMore": "حمّل المزيد",
-  "integrations.tab": "التكاملات",
   "integrations.connected.title": "اتصالاتك",
   "integrations.gallery.title": "اربط تطبيقًا",
   "integrations.connect": "اربط",

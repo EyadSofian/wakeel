@@ -98,6 +98,17 @@ components:
       type: string
       pattern: "^int_[0-9a-hjkmnp-tv-z]{26}$"
     CreateIntegrationRequest:
+      oneOf:
+        - { $ref: "#/components/schemas/OdooConnectionRequest" }
+        - { $ref: "#/components/schemas/GoogleConnectionRequest" }
+        - { $ref: "#/components/schemas/ZohoConnectionRequest" }
+      discriminator:
+        propertyName: provider
+        mapping:
+          odoo: "#/components/schemas/OdooConnectionRequest"
+          google_sheets: "#/components/schemas/GoogleConnectionRequest"
+          zoho_crm: "#/components/schemas/ZohoConnectionRequest"
+    OdooConnectionRequest:
       type: object
       additionalProperties: false
       required: [provider, name, url, database, login, apiKey]
@@ -112,6 +123,28 @@ components:
         database: { type: string, minLength: 1, maxLength: 120 }
         login: { type: string, minLength: 1, maxLength: 200 }
         apiKey: { type: string, minLength: 1, maxLength: 200, writeOnly: true }
+    GoogleConnectionRequest:
+      type: object
+      additionalProperties: false
+      required: [provider, name, serviceAccountJson]
+      properties:
+        provider: { type: string, const: google_sheets }
+        name: { type: string, minLength: 1, maxLength: 80 }
+        serviceAccountJson: { type: string, minLength: 1, maxLength: 12000, writeOnly: true }
+    ZohoDataCentre:
+      type: string
+      enum: [com, eu, in, com.au, jp, ca, sa, uk, com.cn]
+    ZohoConnectionRequest:
+      type: object
+      additionalProperties: false
+      required: [provider, name, dataCentre, clientId, clientSecret, refreshToken]
+      properties:
+        provider: { type: string, const: zoho_crm }
+        name: { type: string, minLength: 1, maxLength: 80 }
+        dataCentre: { $ref: "#/components/schemas/ZohoDataCentre" }
+        clientId: { type: string, minLength: 1, maxLength: 200, writeOnly: true }
+        clientSecret: { type: string, minLength: 1, maxLength: 500, writeOnly: true }
+        refreshToken: { type: string, minLength: 1, maxLength: 1000, writeOnly: true }
     UpdateIntegrationRequest:
       type: object
       additionalProperties: false
@@ -124,13 +157,15 @@ components:
         url: { type: string }
         database: { type: string }
         login: { type: string }
+        accountEmail: { type: string, format: email }
+        dataCentre: { $ref: "#/components/schemas/ZohoDataCentre" }
     IntegrationConnection:
       type: object
       required: [id, revision, provider, name, settings, status, statusDetail, lastCheckedAt, createdAt, updatedAt]
       properties:
         id: { $ref: "#/components/schemas/IntegrationId" }
         revision: { type: integer, minimum: 0 }
-        provider: { type: string, enum: [odoo] }
+        provider: { type: string, enum: [odoo, google_sheets, zoho_crm] }
         name: { type: string }
         settings: { $ref: "#/components/schemas/IntegrationSettings" }
         status: { type: string, enum: [connected, error, expired] }

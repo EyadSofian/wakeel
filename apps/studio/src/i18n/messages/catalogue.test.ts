@@ -1,7 +1,9 @@
 import { catalogueIssues } from "@wakeel/web/i18n-check";
 import { describe, expect, test } from "vitest";
 import { ar } from "./ar";
+import { integrationsAr } from "./ar/integrations";
 import { en } from "./en";
+import { integrationsEn } from "./integrations";
 
 /**
  * The Studio's two catalogues stay in step (ADR-066 WP3). The locale rules themselves (detection,
@@ -13,15 +15,19 @@ describe("the Studio's catalogues", () => {
     // of protocols, file formats and kinds of business system, not shouted labels. The HTTP header placeholders are example
     // values a builder types as they are, in any language (ADR-107 §2).
     expect(
-      catalogueIssues(en, ar, {
-        notArabic: [
-          "brand.name",
-          "brand.nameAr",
-          "inspector.http.prefixPlaceholder",
-          "inspector.http.secretPlaceholder",
-        ],
-        capitals: ["API", "HTTP", "MCP", "URL", "CSV", "JSON", "OCR", "PDF", "HTML", "CRM", "ERP"],
-      }),
+      catalogueIssues(
+        { ...en, ...integrationsEn },
+        { ...ar, ...integrationsAr },
+        {
+          notArabic: [
+            "brand.name",
+            "brand.nameAr",
+            "inspector.http.prefixPlaceholder",
+            "inspector.http.secretPlaceholder",
+          ],
+          capitals: ["API", "HTTP", "MCP", "URL", "CSV", "JSON", "OCR", "PDF", "HTML", "CRM", "ERP"],
+        },
+      ),
     ).toEqual([]);
   });
 });

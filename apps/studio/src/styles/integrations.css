@@ -7,6 +7,12 @@
   background: var(--brand-mark-odoo);
   color: var(--text-on-brand-mark);
 }
+.wk-app-mark[data-provider="google_sheets"] {
+  background: var(--brand-mark-google-sheets);
+}
+.wk-app-mark[data-provider="zoho_crm"] {
+  background: var(--brand-mark-zoho-crm);
+}
 .wk-app-mark svg {
   inline-size: 56%;
   block-size: 56%;
@@ -196,4 +202,26 @@
   color: var(--accent-text);
   font-size: var(--font-size-small);
   font-weight: var(--type-weight-medium);
+}
+
+.wk-int-file {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+  gap: var(--space-4);
+}
+.wk-int-file__control {
+  position: relative;
+  flex: none;
+}
+.wk-int-file__control:focus-within {
+  outline: var(--size-focus-ring) solid var(--accent);
+  outline-offset: var(--size-focus-ring);
+}
+.wk-int-file__control .wk-int-file__input {
+  position: absolute;
+  inset: 0;
+  block-size: 100%;
+  cursor: pointer;
+  opacity: 0;
 }
