@@ -69,7 +69,7 @@ All routes run as a member with `inbox.manage_channels`, in `withWorkspace`, and
 
 - **Look:**
   - title, subtitle and avatar address;
-  - colour: the token swatches as presets, plus a hex field;
+  - colour: the browser's own colour picker, plus a hex field (no preset swatches: drawing a customer's colour in Studio chrome would need an inline colour style, which CLAUDE.md §6 forbids);
   - language and launcher side;
   - greeting;
   - up to four starters;
@@ -88,7 +88,10 @@ All routes run as a member with `inbox.manage_channels`, in `withWorkspace`, and
 
 - The Studio posts the unsaved settings into the frame. The preview page draws the widget with those settings, in preview mode, which never opens a session and never sends a message.
 - A "Page" field lets the builder try the popup rules as if on a given address and title, and as a guest or as a signed-in visitor.
-- The preview page is a new route, `GET /chat/v1/preview.html`, on `apps/channels`. It is static and sends `Content-Security-Policy: frame-ancestors` for the Studio's origin only.
+- The preview page is a new route, `GET /chat/v1/preview.html`, on `apps/channels`. It is static and sends `Content-Security-Policy: frame-ancestors` for the Studio's origin only (`STUDIO_ORIGIN`, now also read by `apps/channels`). Its only script is allowed by hash; it is transparent and declares `color-scheme: light dark`, so the frame follows the Studio's theme.
+- To run the same code in both places, the widget script becomes one runtime function of its settings (`WIDGET_RUNTIME`). The embed calls it once. The preview page calls it on every posted change, with `cfg.preview` set: no session, no request, no focus taken from the Studio, the page address and title from `preview`, an optional popup held on screen while it is edited, and a message back to the Studio with the popups that would show.
+- `widgetSettings()`, the reader with the widget's defaults, moves to `packages/contracts` next to the schemas, so the Studio normalises the unsaved draft exactly as the embed does.
+- The preview frame uses three new size tokens: `--size-webchat-preview` (420 px), `--size-webchat-preview-height` (700 px) and `--size-webchat-preview-min` (500 px), and `--size-webchat-preview-offset` (360 px) for what sits above it.
 
 **Saving.**
 
@@ -101,6 +104,7 @@ All routes run as a member with `inbox.manage_channels`, in `withWorkspace`, and
 - Empty, loading, error and RTL states.
 - Arabic and English copy.
 - Tokens only (CLAUDE.md §6). All edits go through a small store with commands (add, update, move, duplicate, remove, replace-all), unit-tested like the agent store.
+- The page's copy, English and Arabic, is loaded with its route chunk (`useWebChatT`), not with the Studio's main catalogue. In the main catalogue it put the first load 2.6 KB over the ADR-102 §2 budget. A test holds it to the same rules as the main catalogue. The sidebar label stays in the main catalogue.
 
 ### 4. Draft popups with AI
 
