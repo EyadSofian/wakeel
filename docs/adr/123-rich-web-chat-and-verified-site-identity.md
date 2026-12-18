@@ -23,65 +23,79 @@ What the old stack did that has to be kept:
 
 ## Decision
 
-### 1. Rich messages on web chat
+On 2026-12-18 Eyad chose to **keep Chatwoot** as the place where Engosoft's staff take over. So the website chat is a Wakeelk widget in front of a Chatwoot API inbox, and Majed answers that inbox through the existing Chatwoot adapter. Nothing in the chain is Botpress or «نور».
 
-- **Inbox side.** When the Inbox stores an agent message for a channel whose capabilities say `rich: true`, it keeps the original Bridge payload in `inbox_messages.payload.bot`. That payload can be a card, a carousel, a choice or an image. The text rendering stays in `body` for the Inbox screen and for search.
-- `web_chat` declares `rich: true`. No other driver changes.
-- **Widget messages route.** `GET /chat/v1/<id>/messages` returns `bot` next to `text` when the message has one.
-- **What the widget draws, all with `textContent` and `dir="auto"`, never HTML from the network:**
-  - cards: the picture (`https` only, `referrerpolicy="no-referrer"`), the title, the subtitle and link buttons;
-  - carousels: horizontal scroll with snap;
-  - choices: quick-reply pills that send their value;
-  - images.
-- **Buttons from agents.** An agent cannot send a `choice` message yet (ADR-108 is unfinished). Until it can, a reply whose last line is `[[buttons: a | b]]` becomes a `choice` in the Inbox outbound step, before storage. This happens on every channel, so WhatsApp gets numbered options instead of a raw tag. The Studio test chat applies the same parse.
-- **Widget look.**
-  - Header: avatar, name and "online" line.
-  - Launcher: the avatar, or an icon from the icon set (no emoji).
-  - A typing indicator while a turn runs.
-  - Links in the text are clickable.
-  - Colour comes from the channel's accent setting. The widget's CSS is generated from tokens (no raw colours in components).
-- **Settings.** `avatarUrl`, `subtitle`, `launcherLabel` and up to four `starters`, which are shown as pills before the first message.
-- **Faster replies.** The widget polls every 1 s for 20 s after each send. SSE for the widget is a later step.
+```
+engosoft.com (Odoo) ── <script> Wakeelk widget ──▶ apps/channels  (web_chat, desk: chatwoot)
+                                                     │  Chatwoot account API (existing token)
+                                                     ▼
+                                   Chatwoot API inbox (29) ── agent bot ──▶ adapter-chatwoot pair ──▶ Majed (Bridge)
+                                                     ▲                                                     │
+                                   staff reply here  └──────────── cards, choices, text ◀──────────────────┘
+```
 
-### 2. A verified site identity
+### 1. A Chatwoot desk for the web chat channel
 
-- **The secret.** A web chat channel can have an **identity secret** (a workspace secret, write-only, shown once, like a bridge key).
-- **What the site signs.** For a logged-in user, the host site signs a short token on its server:
+- A `web_chat` channel gets an optional **desk** setting: `{ kind: "chatwoot", baseUrl, accountId, inboxId }`, with the account token as a channel secret. The existing `CHATWOOT_API_TOKEN` is reused; it is not rotated.
+- **With a desk,** the channel's widget routes stop using the Wakeelk Inbox. `apps/channels` becomes a thin proxy:
+  - The first message creates or finds the Chatwoot contact (by the verified identity, §2, or by the visitor id) and a conversation in that inbox.
+  - The visitor token then carries the contact and conversation ids, signed.
+  - Messages are posted as `incoming`, with the page (§3) as `content_attributes.page`.
+  - `GET …/messages` reads the conversation's public messages from Chatwoot and returns: bot and staff messages, `content_type` (`text`, `cards`, `input_select`), `content_attributes` and attachments. Private notes are never returned.
+  - Reads are cached for one second per conversation, so open widgets do not hammer Chatwoot. Push through the inbox webhook is a later step.
+- The Chatwoot agent bot on that inbox points at an `adapter-chatwoot` pair for Majed's Bridge connection. The adapter is unchanged except for one thing: a text whose last line is `[[buttons: a | b]]` becomes an `input_select`. Agents cannot send a `choice` message yet (ADR-108).
+- **Hand-over is the adapter's** (private note with the summary, `open`, team 2, label `bot-handoff`). Setting the conversation back to `pending` gives it back to Majed. Staff replies reach the widget through the same read.
+
+### 2. The widget, professional and rich
+
+The widget renders everything with `textContent` and `dir="auto"`, never HTML from the network:
+
+- Cards (`cards`): the picture (`https` only, `referrerpolicy="no-referrer"`), title, description, link buttons and postback buttons. Several cards scroll sideways.
+- Choices (`input_select`): pills that send their value. The pills go away once one is picked.
+- Images and file attachments.
+- Plain links are made clickable.
+
+Look and feel:
+
+- Header with avatar, name and subtitle.
+- An avatar launcher (no emoji).
+- A typing indicator while waiting for the first reply.
+- Up to four starters before the first message.
+- RTL by channel language.
+- Accent colour from settings.
+
+Settings add `avatarUrl`, `subtitle` and `starters`. Polling is 1 s for 30 s after a send, then 3 s while open and 15 s while closed.
+
+### 3. A verified site identity, and the page
+
+- A channel can have an **identity secret** (write-only, shown once). The host site signs a token on its own server:
 
   ```text
   base64url(JSON { sub, name?, email?, phone?, attributes?, exp }) + "." + hex(HMAC-SHA256(secret, payload))
   ```
 
   `exp` is at most 24 h away, and `attributes` is at most 8 KB.
-- **How the widget uses it.** The widget reads it from `window.WakeelkChat = { identity }` and sends it on `POST /chat/v1/<id>/identify` with the visitor token.
-- **What the channel service does with it:**
-  - It verifies the token in constant time.
-  - It links the visitor to the identity `site:<sub>`, so a trainee keeps one thread on every device.
-  - It stores name, email and phone on the contact.
-  - It sends `attributes` as the Bridge user's attributes (ADR-107 §1).
-  - A bad or expired token is ignored with a logged code. The visitor stays anonymous.
-- **Trust.** Nothing the browser sends unsigned is trusted as identity.
-- **Page per message.** Each message carries `page: { path, title }` from the browser as message metadata (ADR-107 §2). It is labelled as page data the visitor's browser reported. It is never used as identity.
+- The page sets `window.WakeelkChat = { identity }`, and the widget sends it with the session request.
+- `apps/channels` checks the token in constant time:
+  - **Valid:** the Chatwoot contact is found or created with `identifier = site:<sub>`, so a trainee keeps one contact on every device. Name and email are set, and `attributes` go to the contact's `custom_attributes`. The adapter already passes these to the agent as `user.attributes` (ADR-107).
+  - **Invalid or expired:** it is ignored with a logged code, and the visitor stays anonymous. Nothing the browser sends unsigned is trusted as identity.
+- Each message carries `page: { path, title }`. The adapter passes `content_attributes.page` as message metadata, so Majed knows the page, labelled as reported by the browser.
 
-### 3. The Odoo module
+### 4. The Odoo module
 
-`ai_user_context_webhook` 17.0.5.0.0, in the addons repo, does three things:
+`ai_user_context_webhook` 17.0.5.0.0 (addons repo):
 
 - It injects `<script src="https://api.wakeelk.org/chat/v1/<channel id>.js" async>` instead of «نور».
-- For a logged-in user, it renders `window.WakeelkChat = { identity: "<token>" }`. The token is signed on the Odoo server from `build_full_payload`, reduced to:
-  - `isEnrolled`;
-  - name;
-  - the first three courses with their progress and next lesson;
-  - the totals.
-- It stores the channel id and the identity secret in System Parameters (`wakeelk.chat_channel_id`, `wakeelk.chat_identity_secret`, group `base.group_system`).
+- For a logged-in user, it renders the signed identity. The token is built on the Odoo server from `build_full_payload`, reduced to `isEnrolled`, name, email, the first three courses with progress and next lesson, and the totals.
+- It reads the channel id and identity secret from System Parameters (`wakeelk.chat_channel_id`, `wakeelk.chat_identity_secret`).
+- `/ai_webhook/user_context` stays, unused by the widget.
 
-`/ai_webhook/user_context` stays for other users of it, but the widget no longer calls it.
+### 5. Majed's agent
 
-### 4. Majed's agent
-
-- **Hand-over.** It uses the `handoff` tool. The Inbox unassigns the thread, writes the summary as a note, and staff answer from the Wakeelk Inbox. Chatwoot inbox 29 and team 2 are no longer used for the website.
-- **The three n8n tools stay:** notes PDF, calendar and quiz e-mail.
-- **The idle follow-up**, which the bridge did before, has no home yet. Scheduled messages are not built (ADR-114 has none). It is left out until an inbox automation exists, and the report says so.
+- Majed is unchanged except for the cards (ADR-122) and the fast model.
+- Its `handoff_to_staff` tool is the adapter's hand-over.
+- The n8n tools stay.
+- **The idle follow-up**, which «نور»'s bridge sent after 3 minutes, moves to the adapter's inactivity feature. It is built for router pairs (ADR-110 §2) and can be extended to agent-bot pairs.
 
 ## Not built in this ADR
 
@@ -95,11 +109,17 @@ The old widget's other features are left out for now:
 
 ## Consequences
 
-- **Engosoft's staff** answer website hand-overs in the Wakeelk Inbox, not in Chatwoot. They need Wakeelk accounts in the Engosoft workspace.
-- **One identity scheme** serves every customer who has a logged-in site, not only Odoo.
-- **New table columns: none.** The rich payload goes in the existing `inbox_messages.payload` JSON, parsed with its schema.
+- **Staff:** Engosoft's staff keep Chatwoot (inbox 29, team 2). Every customer, bot and staff message is in Chatwoot, as with «نور».
+- **New code:**
+  - the desk proxy and identity check in `apps/channels`;
+  - the richer widget;
+  - the adapter's buttons line;
+  - the Odoo module change.
+- **Not used for this channel:** the Wakeelk Inbox.
+- **Identity:** one identity scheme serves any customer with a logged-in site.
 - **Tests:**
-  - the widget renders a card, a carousel and choices from fixtures, in Arabic and in mixed direction;
-  - the identity token is accepted, then refused when tampered, expired, from another channel or over size;
-  - the `[[buttons:]]` parse handles a single option, empty labels and Arabic;
-  - two-tenant tests on the identify route.
+  - the widget renders cards, choices and images from fixtures, in Arabic and mixed direction;
+  - identity tokens are accepted, then refused when tampered, expired, from another channel or over size;
+  - the proxy never returns private notes and never trusts a conversation id the token does not carry;
+  - the buttons-line parse;
+  - two-tenant tests on any new query.
