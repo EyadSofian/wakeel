@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { AgentPorts } from "@wakeel/agents";
 import {
+  type ConnectorSession,
   exchangeSheetsToken,
   type HttpPort,
   prepareConnectorAction,
@@ -52,7 +53,7 @@ export function connectorPort(deps: ConnectorDeps, turn: AgentTurnContext): NonN
       });
       deps.onConnectorConnection?.(tool.name, connection.name);
       const creds = storedRequest(connection.provider, connection.name, opened.settings, opened.secrets);
-      if (!creds || creds.provider === "odoo") throw new AppError("connector_request_failed");
+      if (!creds) throw new AppError("connector_request_failed");
 
       const identity = action.writes
         ? {
@@ -86,24 +87,35 @@ export function connectorPort(deps: ConnectorDeps, turn: AgentTurnContext): NonN
           text: Buffer.from(response.body).toString("utf8"),
         };
       };
-      const token =
-        creds.provider === "google_sheets"
-          ? await exchangeSheetsToken(creds.serviceAccountJson, http, deps.now())
-          : await refreshZohoToken(creds, http);
-      if (!token.ok) {
-        if (token.code !== "integration_unreachable") {
-          await deps.db.withWorkspace(turn.workspaceId, (r) =>
-            setIntegrationStatus(r, connection.id, connection.revision, "expired", token.detail, deps.now()),
-          );
+      let session: ConnectorSession;
+      if (creds.provider === "odoo") {
+        const uid = Number(opened.secrets["uid"]);
+        if (!Number.isSafeInteger(uid) || uid < 1) throw new AppError("connector_request_failed");
+        session = {
+          accessToken: creds.apiKey,
+          apiOrigin: creds.url,
+          odoo: { database: creds.database, uid },
+          redact: Object.values(opened.secrets),
+        };
+      } else {
+        const token =
+          creds.provider === "google_sheets"
+            ? await exchangeSheetsToken(creds.serviceAccountJson, http, deps.now())
+            : await refreshZohoToken(creds, http);
+        if (!token.ok) {
+          if (token.code !== "integration_unreachable") {
+            await deps.db.withWorkspace(turn.workspaceId, (r) =>
+              setIntegrationStatus(r, connection.id, connection.revision, "expired", token.detail, deps.now()),
+            );
+          }
+          throw new AppError(token.code, { provider: token.provider });
         }
-        throw new AppError(token.code, { provider: token.provider });
+        session = {
+          accessToken: token.accessToken,
+          apiOrigin: "apiOrigin" in token ? String(token.apiOrigin) : "https://sheets.googleapis.com",
+          redact: [...Object.values(opened.secrets), ...("privateKey" in token ? [token.privateKey] : [])],
+        };
       }
-
-      const session = {
-        accessToken: token.accessToken,
-        apiOrigin: "apiOrigin" in token ? String(token.apiOrigin) : "https://sheets.googleapis.com",
-        redact: [...Object.values(opened.secrets), ...("privateKey" in token ? [token.privateKey] : [])],
-      };
       if (!identity) return action.send(http, session);
       signalWithDeadline.throwIfAborted();
       const claim = await deps.db.withWorkspace(turn.workspaceId, (r) => claimConnectorWrite(r, identity));

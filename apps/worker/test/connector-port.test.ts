@@ -161,3 +161,56 @@ test("returns a confirmed receipt on a replay and blocks writes from the emulato
   });
   expect(egress).toHaveBeenCalledTimes(2);
 });
+
+test("runs Odoo with the sealed key and user id through egress and hides the key in results", async () => {
+  const { workspaceId, userId } = await workspace();
+  const apiKey = "fixture-odoo-api-key";
+  const connection = await db.withWorkspace(workspaceId, (tx) =>
+    createIntegration(tx, keyring, {
+      provider: "odoo",
+      name: "أودو الاختبار",
+      settings: { url: "https://erp.example.test", database: "fixture", login: "bot@example.test" },
+      userId,
+      checkedAt: now(),
+      secrets: { apiKey, uid: "7" },
+    }),
+  );
+  const egress = vi.fn(async (_request: EgressRequest) =>
+    body({ jsonrpc: "2.0", id: 1, result: [{ id: 3, name: `دورة ${apiKey}` }] }),
+  );
+  const ctx: AgentTurnContext = {
+    workspaceId,
+    botId: newId("bot"),
+    conversationId: newId("conv"),
+    turnId: newId("turn"),
+    epoch: 1,
+    mode: "live",
+  };
+  const tool = ConnectorToolSpec.parse({
+    kind: "connector",
+    name: "find_course",
+    description: "Find a synthetic course.",
+    connector: "odoo",
+    action: "search_records",
+    connectionId: connection.id,
+    fixed: { model: "product.template", fields: ["name"], searchFields: ["name"] },
+    input: { type: "object" },
+  });
+  await expect(
+    connectorPort({ db, keyring, egress, now }, ctx).run({
+      tool,
+      input: { query: "دورة" },
+      idempotencyKey: "t:1",
+      signal,
+    }),
+  ).resolves.toEqual({ records: [{ id: 3, name: "دورة [redacted]" }], count: 1 });
+  const sent = egress.mock.calls[0]?.[0];
+  expect(sent).toMatchObject({ workspaceId, url: "https://erp.example.test/jsonrpc", method: "POST" });
+  expect(JSON.parse(String(sent?.body)).params.args.slice(0, 5)).toEqual([
+    "fixture",
+    7,
+    apiKey,
+    "product.template",
+    "search_read",
+  ]);
+});

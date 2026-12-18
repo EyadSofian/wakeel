@@ -3,6 +3,22 @@
  * and `ar.ts` spread these in. Arabic is Modern Standard Arabic.
  */
 export const cardsEn = {
+  "cards.item.odoo_find.title": "Find in Odoo",
+  "cards.item.odoo_find.detail": "Look a product, course or customer up in Odoo and answer from the real record.",
+  "cards.item.odoo_create.title": "Create in Odoo",
+  "cards.item.odoo_create.detail": "Create a lead or any record in Odoo with the fields you allow.",
+  "cards.item.sheets_find.title": "Find rows in a sheet",
+  "cards.item.sheets_find.detail": "Find rows in Google Sheets whose column matches what the customer gave.",
+  "cards.item.sheets_append.title": "Add a row to a sheet",
+  "cards.item.sheets_append.detail": "Save a lead, a booking or an order as a new row in Google Sheets.",
+  "cards.item.zoho_find.title": "Find in Zoho CRM",
+  "cards.item.zoho_find.detail": "Search contacts, leads, deals or accounts in Zoho CRM.",
+  "cards.item.zoho_create.title": "Create in Zoho CRM",
+  "cards.item.zoho_create.detail": "Create a lead or a contact in Zoho CRM with the customer's details.",
+  "cards.item.zoho_note.title": "Note in Zoho CRM",
+  "cards.item.zoho_note.detail": "Add a note to a Zoho CRM record with what the customer asked or decided.",
+  "cards.item.http_request.title": "HTTP request",
+  "cards.item.http_request.detail": "Call any API with a method, an address, headers from secrets and a body.",
   "cards.item.sales_record.title": "Sales record",
   "cards.item.sales_record.detail":
     "Open deals, move them, note next steps and create tasks for the customer in the chat.",
@@ -12,10 +28,6 @@ export const cardsEn = {
   "cards.item.chatwoot_note.detail": "Add a private note to a Chatwoot conversation for your team.",
   "cards.item.chatwoot_assign.title": "Chatwoot assign",
   "cards.item.chatwoot_assign.detail": "Assign a Chatwoot conversation to a person or a team.",
-  "cards.item.odoo_lookup.title": "Odoo lookup",
-  "cards.item.odoo_lookup.detail": "Look a course, product or customer up in Odoo and answer from the real record.",
-  "cards.item.sheets_lookup.title": "Google Sheets lookup",
-  "cards.item.sheets_lookup.detail": "Read a row from a sheet through a web app address you publish.",
   "cards.item.payment_link.title": "Generate payment link",
   "cards.item.payment_link.detail": "Create a payment link for an amount. A person approves it first.",
   "cards.item.n8n_workflow.title": "Run n8n or Make workflow",
