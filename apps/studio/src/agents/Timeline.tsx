@@ -2,7 +2,7 @@ import type { AgentRunEvent } from "@wakeel/contracts/browser";
 import { CATEGORY_CLASSES, type Category } from "@wakeel/ui";
 import { ChevronRight } from "lucide-react";
 import { useMemo, useState } from "react";
-import { useLocale } from "../i18n";
+import { localiseProblem, useLocale } from "../i18n";
 import { fmtMs, type RowKind, type TimelineRow, timeline } from "./run-timeline";
 
 /**
@@ -83,6 +83,7 @@ function Row({ row, total }: { row: TimelineRow; total: number }) {
   const left = `${Math.min(98, (row.startMs / total) * 100)}%`;
   const width = `${Math.max(1.5, ((row.ms ?? total - row.startMs) / total) * 100)}%`;
   const expandable = Boolean(row.input || row.output || row.error);
+  const problem = row.error ? localiseProblem(row.error, locale) : undefined;
   return (
     <li className="border-b border-hairline last:border-b-0">
       <button
@@ -108,6 +109,11 @@ function Row({ row, total }: { row: TimelineRow; total: number }) {
                 <span className="text-tertiary"> · {row.agent}</span>
               ) : null}
             </span>
+            {row.connectionName ? (
+              <span dir="auto" className="break-words text-small text-secondary">
+                {row.connectionName}
+              </span>
+            ) : null}
             {row.detail ? (
               <span dir="auto" className="truncate text-small text-tertiary">
                 {row.detail}
@@ -132,12 +138,12 @@ function Row({ row, total }: { row: TimelineRow; total: number }) {
         </span>
       </button>
       {open ? (
-        <div className="flex flex-col gap-4 pb-5 ps-9">
-          {row.error ? (
+        <div className={`flex flex-col gap-4 pb-5 ps-9 ${row.connectionName ? "pt-2" : ""}`}>
+          {problem ? (
             <p className="text-small">
-              <span className="font-medium text-error">{row.error.title}</span>
-              {row.error.fix ? <span className="text-secondary"> {row.error.fix}</span> : null}
-              {row.error.detail ? (
+              <span className="font-medium text-error">{problem.title}</span>
+              {problem.fix ? <span className="text-secondary"> {problem.fix}</span> : null}
+              {row.error?.detail ? (
                 <span dir="auto" className="block break-words font-mono text-tertiary">
                   {row.error.detail}
                 </span>

@@ -684,6 +684,35 @@ export const ERRORS_AR: Record<ErrorCode, { title: string; fix: string }> = {
 
   // ADR-116: cards.
   card_name_taken: { title: "توجد بطاقة بهذا الاسم", fix: "اختر اسمًا مختلفًا." },
+  connector_request_failed: {
+    title: "تعذّر تنفيذ طلب التكامل",
+    fix: "تحقّق من الاتصال وإعدادات الأداة.",
+  },
+  connector_test_write_requires_confirmation: {
+    title: "لا يسمح هذا الاختبار بالكتابة لدى المزوّد",
+    fix: "استخدم اختبار بطاقة مؤكّدًا بحساب اختبار.",
+  },
+  connector_write_conflict: {
+    title: "هذا الاستدعاء مرتبط بعملية كتابة مختلفة",
+    fix: "راجع الاستدعاء في سجل التشغيل.",
+  },
+  connector_write_uncertain: {
+    title: "تعذّر تأكيد عملية الكتابة لدى المزوّد",
+    fix: "تحقّق من النتيجة لدى المزوّد قبل إعادة المحاولة.",
+  },
+  integration_credentials_rejected: {
+    title: "لم يقبل {provider} هذه البيانات",
+    fix: "راجع بيانات الحساب في النموذج وحاول مرة أخرى.",
+  },
+  integration_google_key_invalid: {
+    title: "مفتاح حساب خدمة Google غير صالح",
+    fix: "نزّل مفتاح JSON لحساب الخدمة واستخدم الملف كاملًا.",
+  },
+  integration_unreachable: {
+    title: "تعذّر الوصول إلى {provider}",
+    fix: "تأكد من العنوان ومن أن الخدمة تعمل، ثم حاول مرة أخرى.",
+  },
+  integration_name_taken: { title: "يوجد اتصال بهذا الاسم", fix: "اختر اسمًا مختلفًا." },
 
   internal_error: {
     title: "حدث خطأ من جهتنا",

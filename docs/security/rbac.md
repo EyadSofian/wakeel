@@ -36,6 +36,8 @@
 | `bot.publish` | ✓ | ✓ | ✓ |  |  |
 | `connection.read` | ✓ | ✓ | ✓ |  |  |
 | `connection.manage` | ✓ | ✓ | ✓ |  |  |
+| `integration.read` | ✓ | ✓ | ✓ |  |  |
+| `integration.manage` | ✓ | ✓ | ✓ |  |  |
 | `conversation.read` | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `eval.run` | ✓ | ✓ | ✓ |  |  |
 | `inbox.read` | ✓ | ✓ | ✓ | ✓ | ✓ |

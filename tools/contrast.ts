@@ -67,6 +67,9 @@ export const PAIRS: { text: string; background: string; min: number }[] = [
     { text: `--ramp-${n}-text`, background: "--bg-surface", min: 4.5 },
     { text: `--ramp-${n}`, background: "--bg-surface", min: 3 },
   ]),
+  { text: "--text-on-brand-mark", background: "--brand-mark-odoo", min: 3 },
+  { text: "--text-on-brand-mark", background: "--brand-mark-google-sheets", min: 3 },
+  { text: "--text-on-brand-mark", background: "--brand-mark-zoho-crm", min: 3 },
   ...CATEGORIES.flatMap((c) => [
     { text: `--cat-${c}`, background: `--cat-${c}-subtle`, min: 3 },
     { text: `--cat-${c}`, background: "--bg-surface", min: 3 },

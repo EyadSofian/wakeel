@@ -7,6 +7,7 @@ import {
   type CrmToolAction,
   type CrmToolSpec,
   CURRENCIES,
+  connectorActionWrites,
   crmToolName,
   type HttpToolSpec,
   type Json,
@@ -544,6 +545,14 @@ export async function compileTools(
         break;
       case "handoff":
         add(handoffTool(t, ports));
+        break;
+      case "connector":
+        add(
+          define(t, t.input, connectorActionWrites(t.action), (input, ctx) => {
+            if (!ports.connector) throw new AppError("connector_request_failed");
+            return ports.connector.run({ tool: t, input, ...ctx });
+          }),
+        );
         break;
       case "crm":
         for (const c of crmTools(t, ports)) add(c);

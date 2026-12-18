@@ -18,6 +18,7 @@ import {
   deleteCheckpointThread,
   getCheckpoint,
   getTable,
+  type Keyring,
   listCheckpoints,
   listCheckpointWrites,
   putCheckpoint,
@@ -28,6 +29,7 @@ import type { LlmClient } from "@wakeel/llm";
 import { lexicalTokens } from "@wakeel/retrieval";
 import type { CodePort } from "@wakeel/sandbox-client";
 import { z } from "zod";
+import { connectorPort } from "./connector-port";
 import { crmPort } from "./crm-port";
 
 /**
@@ -54,6 +56,8 @@ export interface KnowledgeSearch {
 
 export interface AgentPortDeps {
   db: Database;
+  keyring?: Keyring;
+  onConnectorConnection?(tool: string, name: string): void;
   llm: Pick<LlmClient, "chatModel">;
   knowledge: KnowledgeSearch;
   code: CodePort;
@@ -267,6 +271,7 @@ export function agentPorts(deps: AgentPortDeps, turn: AgentTurnContext): AgentPo
         }
       },
     },
+    ...(deps.keyring ? { connector: connectorPort({ ...deps, keyring: deps.keyring }, turn) } : {}),
     http: {
       async send(request) {
         const headers = await resolveHeaders(request.headers, deps);

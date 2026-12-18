@@ -21,6 +21,7 @@ import { emulatorRoutes } from "./routes/emulator";
 import { type EvalRoutesDeps, evalRoutes } from "./routes/evals";
 import { fileRoutes } from "./routes/files";
 import { type InboxRoutesDeps, inboxRoutes } from "./routes/inbox";
+import { type IntegrationRoutesDeps, integrationRoutes } from "./routes/integrations";
 import { invitationRoutes } from "./routes/invitations";
 import { type KnowledgeDeps, knowledgeRoutes } from "./routes/knowledge";
 import { memberRoutes } from "./routes/members";
@@ -76,6 +77,8 @@ export interface AppOptions {
   studio?: Omit<StudioDeps, "now"> & { now?: () => Date };
   /** The native inbox (ADR-112 to 114); mounted with the Studio API. Absent: the inbox routes are off. */
   inbox?: Omit<InboxRoutesDeps, "studio">;
+  /** Integration connections (ADR-120). Absent: the routes are off. */
+  integrations?: Omit<IntegrationRoutesDeps, "studio">;
   /** Paying through Polar (ADR-106). Absent: payments are off and checkout says so. */
   billing?: BillingDeps;
   /** The Bridge API (task 4.5); mounted for roles bridge and all. */
@@ -182,6 +185,7 @@ export function buildApp(options: AppOptions) {
     void app.register(versionRoutes, deps);
     if (options.evals) void app.register(evalRoutes, { studio: deps, queue: options.evals });
     void app.register(cardRoutes, deps);
+    if (options.integrations) void app.register(integrationRoutes, { studio: deps, ...options.integrations });
     void app.register(configVarRoutes, deps);
     void app.register(fileRoutes, deps);
     void app.register(knowledgeRoutes, {

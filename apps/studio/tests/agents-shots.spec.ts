@@ -25,6 +25,8 @@ interface Shot {
   prepare?: (page: Page, state: ShotState) => Promise<void>;
   /** The test chat's answer comes with page cards (ADR-093). */
   cards?: boolean;
+  connectorRun?: boolean;
+  connector?: "connected" | "none";
 }
 
 /** Reloads the page with the quota answering this subscription phase (ADR-098 §4). */
@@ -338,6 +340,33 @@ const SHOTS: Shot[] = [
     },
   },
   {
+    // ADR-120: an Odoo card in the inspector: its account, action and pinned values.
+    screen: "agent-build-connector",
+    route: `/w/${WS}/b/${BOT}`,
+    states: ["default", "rtl"],
+    connector: "connected",
+    prepare: async (page) => {
+      await page.getByText("find_course", { exact: true }).first().click();
+      await expect(page.getByText("Odoo · Academy").first()).toBeAttached();
+      await page
+        .getByRole("combobox", { name: await say(page, "inspector.connector.action") })
+        .scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    // ADR-120 §1a: no Odoo account yet, so the card offers Connect in place.
+    screen: "agent-build-connector-none",
+    route: `/w/${WS}/b/${BOT}`,
+    states: ["default", "rtl"],
+    connector: "none",
+    prepare: async (page) => {
+      await page.getByText("find_course", { exact: true }).first().click();
+      const section = page.getByRole("heading", { name: await say(page, "inspector.connector.title") });
+      await expect(section).toBeVisible();
+      await section.evaluate((el) => el.scrollIntoView({ block: "start" }));
+    },
+  },
+  {
     // ADR-107 §2: the HTTP tool's headers, one from a secret and one forwarding the signed-in
     // user's credential with a prefix.
     screen: "agent-build-tool-headers",
@@ -538,9 +567,37 @@ const SHOTS: Shot[] = [
       if (state === "default") await page.getByText("متى يصل طلبي رقم 10482؟").first().click();
     },
   },
+  {
+    screen: "connector-run",
+    route: `/w/${WS}/b/${BOT}/runs?view=runs`,
+    states: ["default", "empty", "loading", "error", "rtl", "focus"],
+    connectorRun: true,
+    prepare: async (page, state) => {
+      if (state !== "default" && state !== "rtl" && state !== "focus") return;
+      await page.getByText("متى يصل طلبي رقم 10482؟").first().click();
+      const connection = page.getByText("مبيعات Google Sheets 2026 · حساب الاختبار");
+      await expect(connection).toBeVisible();
+      await expect(connection).toHaveAttribute("dir", "auto");
+      if (state === "default") return;
+      await expect(
+        page.getByText(
+          state === "rtl" ? "تعذّر تأكيد عملية الكتابة لدى المزوّد" : "The provider write could not be confirmed",
+        ),
+      ).toBeVisible();
+      if (state === "focus") {
+        const row = page.getByRole("button", { name: /append_lead/ });
+        await row.focus();
+        await page.keyboard.press("Enter");
+        await expect(row).toHaveAttribute("aria-expanded", "false");
+        await page.keyboard.press("Enter");
+        await expect(row).toHaveAttribute("aria-expanded", "true");
+      }
+    },
+  },
 ];
 
 for (const shot of SHOTS) {
+  if (process.env["REVIEW_SCREEN"] && !shot.screen.startsWith(process.env["REVIEW_SCREEN"])) continue;
   for (const theme of THEMES) {
     for (const [width, height] of SIZES) {
       for (const state of shot.states) {
@@ -554,6 +611,8 @@ for (const shot of SHOTS) {
           await page.setViewportSize({ width, height });
           await mockAgents(page, state === "rtl" || state === "focus" ? "default" : state, {
             cards: shot.cards ?? false,
+            ...(shot.connectorRun ? { connectorRun: state === "default" ? "confirmed" : "uncertain" } : {}),
+            ...(shot.connector ? { connector: shot.connector } : {}),
           });
           await page.clock.setFixedTime(SHOT_TIME);
           await page.goto(shot.route);

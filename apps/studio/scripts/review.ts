@@ -23,6 +23,12 @@ for (let i = 0; i < args.length; i++) {
       process.exit(2);
     }
     env["REVIEW_SCREEN"] = id;
+    if (id === "connector-run") {
+      playwrightArgs.push(kind === "shots" ? "agents-shots.spec.ts" : "motion-connector-run.spec.ts");
+    }
+    if (id === "integrations") {
+      playwrightArgs.push(kind === "shots" ? "integrations-shots.spec.ts" : "motion-integrations.spec.ts");
+    }
   } else if (arg === "--update") {
     playwrightArgs.push("--update-snapshots");
   } else {

@@ -93,6 +93,41 @@ export const SPEC = {
   tests: [],
 };
 
+const INT = "int_01m9es2j2qzp9vvvrfg07epa06";
+/** ADR-120: an Odoo account and a card that finds a course in it. */
+const ODOO_CONNECTION = {
+  id: INT,
+  provider: "odoo",
+  name: "Odoo · Academy",
+  status: "connected",
+  statusDetail: null,
+  settings: { url: "https://academy.odoo.example.test", database: "academy", login: "bot@academy.example.test" },
+  revision: 1,
+  lastCheckedAt: SHOT_TIME.toISOString(),
+  createdAt: SHOT_TIME.toISOString(),
+  updatedAt: SHOT_TIME.toISOString(),
+};
+const ODOO_TOOL = {
+  kind: "connector",
+  name: "find_course",
+  description: "Looks a course up in Odoo by name and returns its real price and next start date.",
+  approval: "never",
+  connector: "odoo",
+  action: "search_records",
+  connectionId: INT,
+  fixed: {
+    model: "product.template",
+    fields: ["name", "list_price", "description_sale"],
+    searchFields: ["name"],
+    limit: 5,
+  },
+  input: {
+    type: "object",
+    properties: { query: { type: "string", description: "Words to look for.", minLength: 1 } },
+    required: ["query"],
+  },
+};
+
 export const PROPOSED = {
   ...SPEC,
   instructions: `${SPEC.instructions}\n- اجعل الردود قصيرة وواضحة.`,
@@ -274,7 +309,16 @@ function pagePicture(hue: "teal" | "amber"): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><rect width="640" height="360" fill="${bg}"/><circle cx="520" cy="80" r="140" fill="${a}" opacity="0.35"/><rect x="60" y="150" width="220" height="150" rx="16" fill="${b}"/><rect x="300" y="110" width="140" height="190" rx="16" fill="${a}"/><rect x="460" y="200" width="120" height="100" rx="16" fill="${b}" opacity="0.8"/></svg>`;
 }
 
-export async function mockAgents(page: Page, state: MockState, opts: { invalid?: boolean; cards?: boolean } = {}) {
+export async function mockAgents(
+  page: Page,
+  state: MockState,
+  opts: {
+    invalid?: boolean;
+    cards?: boolean;
+    connectorRun?: "confirmed" | "uncertain";
+    connector?: "connected" | "none";
+  } = {},
+) {
   await mockApi(page, state === "empty" ? "empty" : state === "loading" || state === "error" ? state : "default");
   // The pages' pictures come from the company's own site; here, from the fixture.
   await page.route("https://academy.example.test/img/**", (route) => {
@@ -445,10 +489,12 @@ export async function mockAgents(page: Page, state: MockState, opts: { invalid?:
               ],
       });
     }
+    if (path === `/v1/workspaces/${WS}/integrations` && method === "GET")
+      return json(route, 200, { data: opts.connector === "connected" ? [ODOO_CONNECTION] : [], nextCursor: null });
     if (path === agentBase && method === "GET") {
       if (state === "loading") return;
       if (state === "error") return json(route, 500, problem);
-      const spec = opts.invalid ? { ...SPEC } : SPEC;
+      const spec = opts.connector ? { ...SPEC, tools: [...SPEC.tools, ODOO_TOOL] } : opts.invalid ? { ...SPEC } : SPEC;
       return route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -461,13 +507,38 @@ export async function mockAgents(page: Page, state: MockState, opts: { invalid?:
     // The Architect proposes a refunds specialist, a payments tool and shorter replies.
     if (path === `${agentBase}/architect` && method === "POST")
       return json(route, 200, { rev: 8, spec: PROPOSED, updatedAt: at(0), notes: "" });
-    if (path === `${agentBase}/runs`)
+    if (path === `${agentBase}/runs`) {
+      if (opts.connectorRun && state === "loading") return;
+      if (opts.connectorRun && state === "error") return json(route, 500, problem);
       return json(route, 200, { data: state === "empty" ? [] : RUNS, nextBefore: null });
+    }
     if (path.startsWith(`${agentBase}/runs/`)) {
       return json(route, 200, {
         turnId: TURN,
         conversationId: CONV,
-        events: EVENTS,
+        events: opts.connectorRun
+          ? EVENTS.map((event) => {
+              if (event.type === "tool_started")
+                return { ...event, tool: "append_lead", input: '{"values":["اختبار"]}' };
+              if (event.type !== "tool_finished") return event;
+              const append = {
+                ...event,
+                tool: "append_lead",
+                connectionName: "مبيعات Google Sheets 2026 · حساب الاختبار",
+              };
+              if (opts.connectorRun === "confirmed") return { ...append, output: '{"range":"Leads!A2:A2","rows":1}' };
+              return {
+                ...append,
+                ok: false,
+                output: "",
+                error: {
+                  code: "connector_write_uncertain",
+                  title: "The provider write could not be confirmed",
+                  fix: "Verify the result at the provider before retrying.",
+                },
+              };
+            })
+          : EVENTS,
         messages: [
           {
             id: "msg_01m9es2j2qzp9vvvrfg07epa11",

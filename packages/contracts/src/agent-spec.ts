@@ -1,5 +1,7 @@
 import { z } from "zod";
-import { Json, KnowledgeBaseId, TableId } from "./common";
+import { IntegrationConnectionId, Json, KnowledgeBaseId, TableId } from "./common";
+import { ConnectorAction, isConnectorAction, parseConnectorFixed } from "./connector-actions";
+import { IntegrationProvider } from "./integrations";
 import { checkJsonSchema } from "./json-schema";
 import { LIMITS } from "./runtime";
 
@@ -293,6 +295,32 @@ export const CrmToolSpec = z.object({
 /** The name a CRM action's tool has, such as `crm_create_deal`. */
 export const crmToolName = (declared: string, action: CrmToolAction): string => `${declared}_${action}`.slice(0, 64);
 
+/** ADR-120 §2: the worker uses the pinned connection and action, outside of the model's input. */
+export const ConnectorToolSpec = z
+  .strictObject({
+    ...toolBase,
+    approval: ToolApproval.default("always"),
+    kind: z.literal("connector"),
+    connector: IntegrationProvider,
+    action: ConnectorAction,
+    connectionId: IntegrationConnectionId,
+    fixed: z.record(z.string(), Json),
+    input: ToolInputSchema,
+  })
+  .superRefine((tool, ctx) => {
+    if (!isConnectorAction(tool.connector, tool.action)) {
+      ctx.addIssue({ code: "custom", path: ["action"], message: "Choose an action for the selected provider." });
+      return;
+    }
+    const fixed = parseConnectorFixed(tool.connector, tool.action, tool.fixed);
+    if (!fixed.success) {
+      for (const issue of fixed.error.issues) {
+        ctx.addIssue({ code: "custom", path: ["fixed", ...issue.path.map(String)], message: issue.message });
+      }
+    }
+  });
+export type ConnectorToolSpec = z.infer<typeof ConnectorToolSpec>;
+
 export const ToolSpec = z.discriminatedUnion("kind", [
   TableToolSpec,
   HttpToolSpec,
@@ -300,6 +328,7 @@ export const ToolSpec = z.discriminatedUnion("kind", [
   CodeToolSpec,
   HandoffToolSpec,
   CrmToolSpec,
+  ConnectorToolSpec,
 ]);
 export type ToolSpec = z.infer<typeof ToolSpec>;
 export type ToolKind = ToolSpec["kind"];
