@@ -48,4 +48,5 @@ export * from "./trace";
 export * from "./typings";
 export * from "./usage";
 export * from "./variable";
+export * from "./web-chat";
 export * from "./workflow";
