@@ -46,6 +46,16 @@ export {
   tokensOf,
   trimHistory,
 } from "./middleware";
+export {
+  assemblePopups,
+  type DraftedPopup,
+  draftPopups,
+  MAX_DRAFT_POPUPS,
+  POPUP_DRAFTER_SYSTEM,
+  PopupDraft,
+  type PopupDraftInput,
+  pageTypes,
+} from "./popup-drafter";
 export type {
   AgentPorts,
   CrmPort,

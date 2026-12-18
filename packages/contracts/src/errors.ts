@@ -755,6 +755,17 @@ export const ERRORS = {
     title: "The chat desk did not answer",
     fix: "Try again in a minute. If it keeps failing, check the channel's Chatwoot address, inbox and token.",
   },
+  // ADR-124 §4: drafting the web chat's popups with AI.
+  popup_draft_no_pages: {
+    status: 422,
+    title: "The agent knows no pages of your website yet",
+    fix: "Add your website to the agent's knowledge, wait for it to finish reading, then draft again.",
+  },
+  popup_draft_failed: {
+    status: 502,
+    title: "The popups could not be drafted",
+    fix: "Try again. Check the model key in Settings → Models if it keeps failing.",
+  },
 
   // ADR-115: pipelines, deals, tasks, labels and custom fields.
   pipeline_name_invalid: {

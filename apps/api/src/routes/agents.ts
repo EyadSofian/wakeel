@@ -1,4 +1,4 @@
-import { draftAgent, maskList, maskValues, mcpClient, pinTool } from "@wakeel/agents";
+import { draftAgent, draftPopups, maskList, maskValues, mcpClient, pinTool } from "@wakeel/agents";
 import { SSE_HEADERS } from "@wakeel/bridge";
 import {
   ACTIVITY_DAYS,
@@ -9,12 +9,15 @@ import {
   AppError,
   ApprovalDecision,
   BotId,
+  ChannelId,
   DEFAULT_AGENT_MODEL,
   FIELD_ERRORS,
   fill,
   type Json,
   McpToolsRequest,
   McpToolsResponse,
+  PopupDraftRequest,
+  PopupDraftResponse,
   TurnId,
   tierAllows,
   UserData,
@@ -43,6 +46,7 @@ import {
   sql,
   type Tx,
 } from "@wakeel/db";
+import { getChannelRow } from "@wakeel/inbox/store";
 import { type LlmClient, registry } from "@wakeel/llm";
 import { turnKnowledge } from "@wakeel/retrieval/service";
 import { audit } from "@wakeel/telemetry";
@@ -361,6 +365,71 @@ export async function agentRoutes(app: FastifyInstance, deps: AgentRoutesDeps): 
     return reply
       .header("etag", etag(saved.rev))
       .send({ botId, rev: saved.rev, spec: saved.spec, updatedAt: saved.updatedAt.toISOString(), notes: result.notes });
+  });
+
+  /**
+   * ADR-124 §4: proposes popups for a web chat channel from the pages its agent knows. One structured
+   * call on the workspace's default model, metered as builder help (emulator), never as live traffic.
+   * Saves nothing: the builder reviews the proposals and saves the widget themselves.
+   */
+  app.post(`${ws}/channels/:channelId/widget/popups/draft`, async (request, reply) => {
+    const member = await requireMember(studio, request, reply, "inbox.manage_channels");
+    const { channelId } = z.object({ channelId: ChannelId }).parse(request.params);
+    const body = PopupDraftRequest.parse(request.body ?? {});
+    const context = await studio.db.withWorkspace(member.workspaceId, async (tx) => {
+      const channel = await getChannelRow(tx, channelId);
+      if (channel.kind !== "web_chat") throw new AppError("not_found");
+      if (!channel.botId)
+        throw new AppError(
+          "validation_failed",
+          {},
+          { detail: "Choose the agent this web chat talks to, then draft its popups." },
+        );
+      const botId = channel.botId;
+      const draft = await getAgentDraft(tx, botId);
+      const kbs = await listKnowledgeBases(tx, botId);
+      const pages: { url: string; title: string }[] = [];
+      for (const kb of kbs) {
+        for (const d of await listDocuments(tx, { kbId: kb.id })) {
+          if (/^https?:\/\//i.test(d.uri)) pages.push({ url: d.uri, title: d.title });
+        }
+      }
+      const settings = (channel.settings ?? {}) as Record<string, unknown>;
+      const spec = AgentSpec.safeParse(draft.spec);
+      return {
+        botId,
+        pages,
+        kbIds: kbs.map((kb) => ({ kbId: kb.id })),
+        agent: spec.success ? { name: spec.data.name, summary: spec.data.summary } : { name: "Assistant" },
+        language: body.language ?? (settings["language"] === "en" ? "en" : "ar"),
+        model: (await getWorkspace(tx)).settings.defaultModel ?? DEFAULT_AGENT_MODEL,
+      } as const;
+    });
+    if (context.pages.length === 0) throw new AppError("popup_draft_no_pages");
+    const excerpts = await companyExcerpts(studio, deps.llm, member.workspaceId, context.botId, context.kbIds);
+    const model = await deps.llm.chatModel({
+      model: context.model,
+      reasoning: "low",
+      chatCompletions: true,
+      purpose: "web_chat.popup_draft",
+      context: { workspaceId: member.workspaceId, mode: "emulator", botId: context.botId },
+    });
+    try {
+      const result = await draftPopups(
+        model,
+        {
+          agent: context.agent,
+          language: context.language,
+          pages: context.pages,
+          ...(excerpts.length ? { excerpts: excerpts.slice(0, 8) } : {}),
+        },
+        AbortSignal.timeout(90_000),
+      );
+      return reply.send(PopupDraftResponse.parse({ ...result, pagesRead: Math.min(context.pages.length, 200) }));
+    } catch (cause) {
+      if (cause instanceof AppError) throw cause;
+      throw new AppError("popup_draft_failed", {}, { cause });
+    }
   });
 
   app.post(`${ws}/bots/:botId/agent/publish`, async (request, reply) => {
