@@ -22,9 +22,10 @@ const MAX_TAG = 26;
 export interface CardLedger {
   /**
    * Records a search's hits and returns, per hit, its card code or undefined when the page cannot be
-   * shown (no page, no picture, no title, or cards are off for this knowledge entry).
+   * shown (no page, no picture, no title, or cards are off for this knowledge entry). With `price`
+   * false the cards leave out the page's price (ADR-122).
    */
-  offer(hits: readonly KnowledgeHit[], enabled: boolean): (string | undefined)[];
+  offer(hits: readonly KnowledgeHit[], enabled: boolean, price?: boolean): (string | undefined)[];
   /** The card for a code, or undefined when this turn's hits did not offer it. */
   resolve(code: string): CardBody | undefined;
   /** Codes the model wrote that resolved to nothing, for the trace. */
@@ -32,13 +33,13 @@ export interface CardLedger {
 }
 
 export function createCardLedger(): CardLedger {
-  const pages = new Map<string, { documentId: string; page: ShowablePage }>();
+  const pages = new Map<string, { documentId: string; page: ShowablePage; price: boolean }>();
   // A picture two different pages share is the site's default image (a logo or banner): not a card.
   const byImage = new Map<string, Set<string>>();
   const dropped: string[] = [];
   const generic = (image: string) => (byImage.get(image)?.size ?? 0) > 1;
   return {
-    offer(hits, enabled) {
+    offer(hits, enabled, price = true) {
       return hits.map((hit) => {
         if (!enabled || !hit.documentId || !isShowablePage(hit.page)) return undefined;
         const code = cardCode(hit.documentId);
@@ -49,7 +50,7 @@ export function createCardLedger(): CardLedger {
           dropped.push(code);
           return undefined;
         }
-        pages.set(code, { documentId: hit.documentId, page: hit.page });
+        pages.set(code, { documentId: hit.documentId, page: hit.page, price });
         const seen = byImage.get(hit.page.image) ?? new Set<string>();
         seen.add(hit.documentId);
         byImage.set(hit.page.image, seen);
@@ -62,15 +63,19 @@ export function createCardLedger(): CardLedger {
         dropped.push(code);
         return undefined;
       }
-      return pageCard(found.documentId, found.page);
+      return pageCard(found.documentId, found.page, { price: found.price });
     },
     dropped: () => [...dropped],
   };
 }
 
-/** ADR-093 §3: a page as a card: picture, title, one short line, and its site's name as the link. */
-export function pageCard(documentId: string, page: ShowablePage): CardBody {
-  const subtitle = shortLine(page);
+/**
+ * ADR-093 §3: a page as a card: picture, title, one short line, and its site's name as the link.
+ * `price: false` (ADR-122) leaves the page's price out of the line, for a business that never states
+ * prices in chat.
+ */
+export function pageCard(documentId: string, page: ShowablePage, opts: { price?: boolean } = {}): CardBody {
+  const subtitle = shortLine(opts.price === false ? { ...page, price: undefined } : page);
   return {
     title: clip(page.title, 120),
     ...(subtitle ? { subtitle } : {}),
