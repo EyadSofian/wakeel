@@ -21,7 +21,6 @@ import { inspectorAr } from "./ar/inspector";
 import { knowledgeAr } from "./ar/knowledge";
 import { tablesAr } from "./ar/tables";
 import { versionsAr } from "./ar/versions";
-import { webChatAr } from "./ar/web-chat";
 import { workspaceAr } from "./ar/workspace";
 import { workspaceExtrasAr } from "./ar/workspace-extras";
 import type { MessageKey } from "./en";
@@ -232,7 +231,7 @@ export const ar: Record<MessageKey, string> = {
   ...versionsAr,
   ...conversationsAr,
   ...agentSettingsAr,
-  ...webChatAr,
+  "webChat.nav": "دردشة الموقع",
   ...workspaceExtrasAr,
   ...billingAr,
   ...workspaceAr,

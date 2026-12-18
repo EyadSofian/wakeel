@@ -1,7 +1,8 @@
 import type { WidgetSettings } from "@wakeel/contracts/browser";
 import { Field, Input, Select } from "@wakeel/ui";
 import { useEffect, useRef, useState } from "react";
-import { useT } from "../../i18n";
+import { useWebChatT as useT } from "./copy";
+import { ADDRESS_EXAMPLE } from "./model";
 
 /** What the builder tries the popup rules on: an address, a title, and who is visiting. */
 export interface PreviewPage {
@@ -108,7 +109,7 @@ export function Preview({
               {...c}
               dir="ltr"
               value={page.address}
-              placeholder="/courses/revit"
+              placeholder={ADDRESS_EXAMPLE}
               onChange={(e) => onPage({ ...page, address: e.target.value })}
             />
           )}

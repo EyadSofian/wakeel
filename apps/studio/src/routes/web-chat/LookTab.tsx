@@ -1,8 +1,8 @@
 import { MAX_WIDGET_STARTERS } from "@wakeel/contracts/browser";
 import { Field, Input, Select, Textarea } from "@wakeel/ui";
 import { useStore } from "zustand";
-import { useT } from "../../i18n";
-import { DEFAULT_WIDGET_COLOR } from "./model";
+import { useWebChatT as useT } from "./copy";
+import { DEFAULT_WIDGET_COLOR, URL_PLACEHOLDER } from "./model";
 import type { WidgetStore } from "./store";
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -50,7 +50,7 @@ export function LookTab({ store, errors }: { store: WidgetStore; errors: Record<
                 {...c}
                 type="url"
                 dir="ltr"
-                placeholder="https://"
+                placeholder={URL_PLACEHOLDER}
                 value={d.avatarUrl ?? ""}
                 onChange={(e) => s.setField("avatarUrl", e.target.value)}
               />

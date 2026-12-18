@@ -2,8 +2,16 @@ import { MAX_WIDGET_POPUPS } from "@wakeel/contracts/browser";
 import { Badge, Banner, Button, Checkbox, EmptyState, Field, Input, Select, Textarea } from "@wakeel/ui";
 import { ArrowDown, ArrowUp, Copy, Plus, Sparkles, Trash2 } from "lucide-react";
 import { useStore } from "zustand";
-import { type MessageKey, useT } from "../../i18n";
-import { DEFAULT_POPUP_DELAY_MS, DEFAULT_POPUP_ROTATE_MS, type PopupDraft, popupTargets, toMs } from "./model";
+import { type WebChatKey as MessageKey, useWebChatT as useT } from "./copy";
+import {
+  DEFAULT_POPUP_DELAY_MS,
+  DEFAULT_POPUP_ROTATE_MS,
+  type PopupDraft,
+  popupTargets,
+  SELECTOR_EXAMPLE,
+  toMs,
+  URL_PLACEHOLDER,
+} from "./model";
 import type { WidgetStore } from "./store";
 
 const icon = (Icon: typeof Plus) => <Icon className="size-icon" strokeWidth={1.5} aria-hidden="true" />;
@@ -241,7 +249,7 @@ function PopupEditor({
                 {...c}
                 dir="ltr"
                 type="url"
-                placeholder="https://"
+                placeholder={URL_PLACEHOLDER}
                 value={popup.link ?? ""}
                 onChange={(e) => onChange({ link: e.target.value })}
               />
@@ -325,7 +333,7 @@ function PopupEditor({
                 {...c}
                 dir="ltr"
                 value={popup.showOnSelector ?? ""}
-                placeholder=".course-page"
+                placeholder={SELECTOR_EXAMPLE}
                 onChange={(e) => onChange({ showOnSelector: e.target.value })}
               />
             )}

@@ -65,3 +65,9 @@ Screens: `web-chat` (default, empty, loading, error, rtl), `web-chat-popups` (de
 
 - No motion recording (`pnpm studio:motion`). The screen adds no animation of its own. The widget's popup entrance is the widget's, unchanged from #353, and is off under reduced motion.
 - No narrow-window shot. The CSS stacks the preview under the form below 1024 px and turns field pairs into one column below 640 px, but no shot covers this.
+
+## Baselines of other screens
+
+The new "Web chat" row is in the agent column. The whole shots project ran with this branch: 1392 passed, plus 8 `channels-create` failures that predate this work, since the "Connect a channel" button it clicks no longer exists on `main`.
+
+A forced refresh (`--update-snapshots=all`) rewrote 806 baselines, and 760 of them differ by more than 0.1 % of pixels. That includes screens with no agent column at all, such as Agency (2.4 %) and the account menu. So the baselines on `main` have drifted for reasons outside this change. I kept only the new `web-chat-*` baselines; a full refresh belongs in its own PR.

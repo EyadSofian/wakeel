@@ -2,7 +2,6 @@ import type { webChatEn } from "../web-chat";
 
 /** Arabic for `webChatEn` (Modern Standard Arabic). Loaded only when the Studio is in Arabic. */
 export const webChatAr: Record<keyof typeof webChatEn, string> = {
-  "webChat.nav": "دردشة الموقع",
   "webChat.title": "دردشة الموقع",
   "webChat.description": "شكل الدردشة على موقعك، والنوافذ المنبثقة بجانبها، وطريقة تركيبها.",
   "webChat.loading": "جارٍ تحميل دردشة الموقع",

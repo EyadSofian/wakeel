@@ -1,7 +1,7 @@
 import type { PopupDraftResponse } from "@wakeel/contracts/browser";
 import { Button, Dialog } from "@wakeel/ui";
 import { useEffect, useState } from "react";
-import { useT } from "../../i18n";
+import { useWebChatT as useT } from "./copy";
 import { type PopupDraft, popupTargets } from "./model";
 
 /**

@@ -2,10 +2,10 @@ import type { WebChatWidgetView } from "@wakeel/contracts/browser";
 import { Badge, Button } from "@wakeel/ui";
 import { KeyRound } from "lucide-react";
 import { useState } from "react";
-import { useT } from "../../i18n";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 import { CodeBlock, ShownOnceDialog } from "../connections/parts";
 import { useIdentitySecret } from "./api";
+import { useWebChatT as useT } from "./copy";
 import { IDENTITY_EXAMPLES, snippetFor } from "./model";
 
 /**

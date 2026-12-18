@@ -126,3 +126,8 @@ export const toMs = (seconds: string): number | undefined => {
 };
 
 export { DEFAULT_POPUP_DELAY_MS, DEFAULT_POPUP_ROTATE_MS, DEFAULT_WIDGET_COLOR } from "@wakeel/contracts/browser";
+
+/** Not copy: a URL scheme, a CSS selector and an address read the same in every language. */
+export const URL_PLACEHOLDER = "https://";
+export const SELECTOR_EXAMPLE = ".course-page";
+export const ADDRESS_EXAMPLE = "/courses/revit";

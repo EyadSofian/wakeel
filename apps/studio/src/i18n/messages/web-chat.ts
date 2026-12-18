@@ -3,7 +3,6 @@
  * and popups drafted by AI. Spread into `en.ts` and `ar.ts`.
  */
 export const webChatEn = {
-  "webChat.nav": "Web chat",
   "webChat.title": "Web chat",
   "webChat.description": "How the chat looks on your website, the popups beside it, and how to install it.",
   "webChat.loading": "Loading the web chat",
