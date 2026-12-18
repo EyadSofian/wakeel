@@ -42,6 +42,7 @@ import {
   Workflow,
 } from "lucide-react";
 import type { MessageKey } from "../../i18n";
+import type { CardItemKey } from "../../i18n/messages/card-items";
 import { freeName, newTool } from "../model";
 import { connectorCard, connectorTool } from "./connector-cards";
 
@@ -149,8 +150,8 @@ export const CATEGORY_TONE: Record<CardCategory, "accent" | "ink" | "highlight" 
   documents: "ink",
 };
 
-export const titleKey = (id: string) => `cards.item.${id}.title` as MessageKey;
-export const detailKey = (id: string) => `cards.item.${id}.detail` as MessageKey;
+export const titleKey = (id: string) => `cards.item.${id}.title` as CardItemKey;
+export const detailKey = (id: string) => `cards.item.${id}.detail` as CardItemKey;
 
 const text = (description: string) => ({ type: "string", description });
 const object = (properties: Record<string, unknown>, required: string[] = []) => ({

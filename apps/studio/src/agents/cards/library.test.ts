@@ -1,6 +1,7 @@
 import { AgentSpec, CardManifest, newId } from "@wakeel/contracts/browser";
 import { describe, expect, test } from "vitest";
-import { catalogue } from "../../i18n/catalogues-test-helper";
+import { cardItemsAr } from "../../i18n/messages/ar/card-items";
+import { cardItemsEn } from "../../i18n/messages/card-items";
 import { LIBRARY, libraryTool, manifestTool, suggestions } from "./library";
 
 const base = {
@@ -50,7 +51,8 @@ describe("the card library", () => {
   });
 
   test("every card has its English and Arabic title and line", () => {
-    const { en, ar } = catalogue();
+    const en: Record<string, string> = cardItemsEn;
+    const ar: Record<string, string> = cardItemsAr;
     for (const card of LIBRARY) {
       for (const k of [`cards.item.${card.id}.title`, `cards.item.${card.id}.detail`]) {
         expect(en[k], k).toBeTruthy();
