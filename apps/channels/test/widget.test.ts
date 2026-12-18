@@ -14,6 +14,11 @@ describe("the widget script", () => {
       avatarUrl: "",
       starters: [],
       cardLinkLabel: "",
+      popups: [],
+      popupDelayMs: 3500,
+      popupRotateMs: 9000,
+      courseNameSelector: "",
+      position: "left",
     });
     const s = widgetSettings({
       title: "ماجد",
@@ -42,5 +47,37 @@ describe("the widget script", () => {
     expect(js).not.toMatch(/\\u\{1F4AC\}|💬/u);
     expect(js).toContain("no-referrer");
     expect(js).toContain('dir = "auto"');
+  });
+});
+
+describe("popups (ADR-123 §2)", () => {
+  test("valid popups are kept, a bad one is dropped alone, and http links or long text are refused", () => {
+    const s = widgetSettings({
+      popups: [
+        { text: "هل تحتاج مساعدة في شراء «{{course}}»؟", ask: "أحتاج مساعدة", askLabel: "ساعدني", showOn: ["/shop/"] },
+        { text: "رابط غير آمن", link: "http://engosoft.example/x" },
+        { text: "x".repeat(501) },
+        {
+          text: "🎁 دورة **مجانية**",
+          link: "https://engosoft.example/free",
+          code: "free100",
+          guestOnly: true,
+          en: { text: "Free" },
+        },
+        "not an object",
+      ],
+      popupDelayMs: -5,
+      popupRotateMs: 10,
+    });
+    expect(s.popups.map((p) => p.text)).toEqual(["هل تحتاج مساعدة في شراء «{{course}}»؟", "🎁 دورة **مجانية**"]);
+    expect(s.popupDelayMs).toBe(0);
+    expect(s.popupRotateMs).toBe(3000);
+  });
+
+  test("popup text reaches the page as JSON data, never as markup", () => {
+    const js = widgetScript("chn_x", widgetSettings({ popups: [{ text: "<img src=x onerror=alert(1)> **مرحبًا**" }] }));
+    expect(js).not.toContain("<img");
+    expect(js).toContain("\\u003cimg");
+    expect(js).not.toContain("innerHTML");
   });
 });
