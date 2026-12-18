@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { widgetScript, widgetSettings } from "../src/widget";
+import { WIDGET_RUNTIME, widgetPreviewPage, widgetScript, widgetSettings } from "../src/widget";
 
 /** ADR-123 §2: the widget script is built from settings only, and nothing in them can break out. */
 
@@ -79,5 +79,30 @@ describe("popups (ADR-123 §2)", () => {
     expect(js).not.toContain("<img");
     expect(js).toContain("\\u003cimg");
     expect(js).not.toContain("innerHTML");
+  });
+});
+
+describe("the preview runtime (ADR-124 §3)", () => {
+  test("the embedded script calls the same runtime with the channel's settings", () => {
+    const js = widgetScript("chn_x", widgetSettings({ title: "ماجد" }));
+    expect(js.startsWith(`(${WIDGET_RUNTIME})(`)).toBe(true);
+    expect(js).toContain('"title":"ماجد"');
+  });
+
+  test("in preview the runtime makes no request, focuses nothing and reports the popups that show", () => {
+    expect(WIDGET_RUNTIME).toContain('if (preview) throw new Error("preview")');
+    expect(WIDGET_RUNTIME).toContain("if (preview) return;");
+    expect(WIDGET_RUNTIME).toContain("if (!preview) input.focus()");
+    expect(WIDGET_RUNTIME).toContain("wakeelk-preview-visible");
+    // Every request goes through `call`, which refuses in preview.
+    expect(WIDGET_RUNTIME.match(/fetch\(/g)).toHaveLength(1);
+  });
+
+  test("the preview page holds no settings and never closes its script early", () => {
+    const { html } = widgetPreviewPage();
+    expect(html.match(/<\/script>/g)).toHaveLength(1);
+    expect(html).not.toContain("chn_");
+    expect(html).toContain('d.type !== "wakeelk-preview"');
+    expect(html).toContain("e.source !== parent");
   });
 });

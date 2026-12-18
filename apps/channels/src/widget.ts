@@ -1,4 +1,7 @@
-import { type WidgetPopup, widgetPopups } from "@wakeel/channels";
+import { createHash } from "node:crypto";
+import { type WidgetSettings, widgetSettings } from "@wakeel/contracts";
+
+export { type WidgetSettings, widgetSettings };
 
 /**
  * The website chat widget (ADR-114 §7, ADR-123 §2): one self-contained script, no third-party calls,
@@ -12,69 +15,31 @@ import { type WidgetPopup, widgetPopups } from "@wakeel/channels";
  * §3), sent once per page with the session request. The browser never vouches for anyone itself.
  */
 
-export interface WidgetSettings {
-  title: string;
-  subtitle: string;
-  greeting: string;
-  color: string;
-  lang: "ar" | "en";
-  /** An https picture for the header and the launcher; a drawn chat icon without one. */
-  avatarUrl: string;
-  /** Up to four suggestions shown before the first message. */
-  starters: string[];
-  /** Replaces a card link labelled with a bare site name ("example.com"). */
-  cardLinkLabel: string;
-  /** The bubble beside the launcher (ADR-123 §2), with when it first shows and how often it changes. */
-  popups: WidgetPopup[];
-  popupDelayMs: number;
-  popupRotateMs: number;
-  /** Where a course page keeps the course name, for `{{course}}`; the page title without one. */
-  courseNameSelector: string;
-  /** Which corner the launcher sits in; by default the reading side's end (left for Arabic). */
-  position: "left" | "right";
-}
-
-/** Reads the widget settings from a channel's stored settings, with safe defaults. */
-export function widgetSettings(s: Record<string, unknown>): WidgetSettings {
-  const text = (v: unknown, max: number, fallback = "") => (typeof v === "string" ? v.trim().slice(0, max) : fallback);
-  const ms = (v: unknown, fallback: number, min: number, max: number) =>
-    typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : fallback;
-  const avatar = text(s["avatarUrl"], 500);
-  return {
-    title: text(s["title"], 60, "Chat") || "Chat",
-    subtitle: text(s["subtitle"], 80),
-    greeting: text(s["greeting"], 300),
-    color: typeof s["color"] === "string" && /^#[0-9a-fA-F]{6}$/.test(s["color"]) ? s["color"] : "#0e7c7b",
-    lang: s["language"] === "en" ? "en" : "ar",
-    avatarUrl: /^https:\/\/\S+$/.test(avatar) ? avatar : "",
-    starters: (Array.isArray(s["starters"]) ? s["starters"] : [])
-      .filter((x): x is string => typeof x === "string" && x.trim().length > 0)
-      .map((x) => x.trim().slice(0, 80))
-      .slice(0, 4),
-    cardLinkLabel: text(s["cardLinkLabel"], 40),
-    popups: widgetPopups(s["popups"]),
-    popupDelayMs: ms(s["popupDelayMs"], 3500, 0, 120_000),
-    popupRotateMs: ms(s["popupRotateMs"], 9000, 3000, 120_000),
-    courseNameSelector: text(s["courseNameSelector"], 200),
-    position:
-      s["position"] === "right" || s["position"] === "left" ? s["position"] : s["language"] === "en" ? "right" : "left",
-  };
-}
-
 export function widgetScript(channelId: string, settings: WidgetSettings): string {
   // JSON in a script: `<` is escaped so a setting can never close the script element.
   const config = JSON.stringify({ id: channelId, ...settings }).replace(/</g, "\\u003c");
-  return String.raw`(() => {
-  const cfg = ${config};
-  if (window.__wakeelkChat && window.__wakeelkChat[cfg.id]) return;
-  (window.__wakeelkChat = window.__wakeelkChat || {})[cfg.id] = true;
+  return `(${WIDGET_RUNTIME})(${config});`;
+}
+
+/**
+ * The widget itself, as the source of one function of its settings. The script a site embeds calls it
+ * once; the Studio's preview page (ADR-124 §3) calls it again on every edit with `cfg.preview` set,
+ * which opens no session, sends nothing, reads the page address and title from `preview` instead of
+ * the frame, and reports which popups would show there.
+ */
+export const WIDGET_RUNTIME = String.raw`(cfg) => {
+  const preview = cfg.preview || null;
+  if (!preview) {
+    if (window.__wakeelkChat && window.__wakeelkChat[cfg.id]) return;
+    (window.__wakeelkChat = window.__wakeelkChat || {})[cfg.id] = true;
+  }
   const script = document.currentScript;
   const base = new URL(script ? script.src : location.href).origin;
   const api = base + "/chat/v1/" + cfg.id;
   const rtl = cfg.lang === "ar";
   const T = rtl
-    ? { send: "إرسال", placeholder: "اكتب رسالتك", open: "افتح المحادثة", close: "إغلاق المحادثة", error: "تعذر الإرسال. حاول مرة أخرى.", typing: "يكتب…", staff: "فريق الدعم" }
-    : { send: "Send", placeholder: "Type your message", open: "Open chat", close: "Close chat", error: "Could not send. Try again.", typing: "Typing…", staff: "Support team" };
+    ? { send: "إرسال", placeholder: "اكتب رسالتك", open: "افتح المحادثة", close: "إغلاق المحادثة", error: "تعذر الإرسال. حاول مرة أخرى.", typing: "يكتب…", staff: "فريق الدعم", preview: "هذه معاينة، ولا تُرسل الرسائل منها." }
+    : { send: "Send", placeholder: "Type your message", open: "Open chat", close: "Close chat", error: "Could not send. Try again.", typing: "Typing…", staff: "Support team", preview: "This is a preview. Messages are not sent." };
   const store = "wakeel-chat-" + cfg.id;
   let session = null;
   try { session = JSON.parse(localStorage.getItem(store) || "null"); } catch (e) { session = null; }
@@ -225,11 +190,12 @@ export function widgetScript(channelId: string, settings: WidgetSettings): strin
     if (m.choices && m.choices.length) lastPills = pills(m.choices, (it) => submit(it.value, it.label));
   };
   const call = async (path, body) => {
+    if (preview) throw new Error("preview");
     const r = await fetch(api + path, { method: body ? "POST" : "GET", headers: Object.assign({ "content-type": "application/json" }, session ? { authorization: "Bearer " + session.token } : {}), body: body ? JSON.stringify(body) : undefined });
     if (!r.ok) throw new Error(String(r.status));
     return r.json();
   };
-  const identity = () => { const w = window.WakeelkChat; return w && typeof w.identity === "string" ? w.identity : ""; };
+  const identity = () => { if (preview) return preview.signedIn ? "preview" : ""; const w = window.WakeelkChat; return w && typeof w.identity === "string" ? w.identity : ""; };
   const ensure = async () => {
     const id = identity();
     if (session && (identityTried || !id || session.identified)) return;
@@ -240,6 +206,7 @@ export function widgetScript(channelId: string, settings: WidgetSettings): strin
   const cadence = () => (Date.now() < fastUntil ? 1000 : openNow ? 3000 : 15000);
   const poll = async () => {
     clearTimeout(timer);
+    if (preview) return;
     try {
       await ensure();
       const r = await call("/messages?after=" + last);
@@ -253,10 +220,11 @@ export function widgetScript(channelId: string, settings: WidgetSettings): strin
     bubble(label || text, true); echoes.push(text);
     if (starterWrap) { starterWrap.remove(); starterWrap = null; }
     if (lastPills) { lastPills.remove(); lastPills = null; }
+    if (preview) { bubble(T.preview, false); return; }
     waiting = Date.now(); setTyping(true); fastUntil = Date.now() + 30000;
     try {
       await ensure();
-      const r = await call("/messages", { text, clientId: "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), page: { path: location.pathname.slice(0, 500), title: document.title.slice(0, 300) } });
+      const r = await call("/messages", { text, clientId: "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), page: { path: here().pathname.slice(0, 500), title: docTitle().slice(0, 300) } });
       if (r && r.token) { session.token = r.token; save(); }
       poll();
     } catch (e) { waiting = 0; setTyping(false); bubble(T.error, false); }
@@ -265,34 +233,38 @@ export function widgetScript(channelId: string, settings: WidgetSettings): strin
     openNow = open === undefined ? !openNow : open;
     panel.style.display = openNow ? "flex" : "none";
     launcher.setAttribute("aria-expanded", String(openNow));
-    if (openNow) { hidePop(); input.focus(); scroll(); poll(); }
+    if (openNow) { hidePop(); if (!preview) input.focus(); scroll(); poll(); }
   };
   launcher.addEventListener("click", () => toggle());
   closeBtn.addEventListener("click", () => toggle(false));
-  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && openNow) toggle(false); });
+  const onKey = (ev) => { if (ev.key === "Escape" && openNow) toggle(false); };
+  document.addEventListener("keydown", onKey);
   form.addEventListener("submit", (ev) => { ev.preventDefault(); const text = input.value.trim(); input.value = ""; submit(text); });
   // ---- Popups (ADR-123 §2): the business's words, page by page; the visitor can close them. ----
+  // The preview tries the rules on the address and title the builder typed, not the preview frame's.
+  function here() { return preview ? { host: preview.host || "", pathname: preview.path || "/", search: "" } : location; }
+  function docTitle() { return preview ? preview.title || "" : document.title || ""; }
   const loggedIn = () => !!identity();
   const pageLang = () => {
     const l = (document.documentElement.getAttribute("lang") || "").toLowerCase();
     if (l.indexOf("en") === 0) return "en";
     if (l.indexOf("ar") === 0) return "ar";
-    return /^\/en(?:[-_][a-z]{2,3})?(?:\/|$)/i.test(location.pathname) ? "en" : "ar";
+    return /^\/en(?:[-_][a-z]{2,3})?(?:\/|$)/i.test(here().pathname) ? "en" : "ar";
   };
   const words = (p, key) => (pageLang() === "en" && p.en && p.en[key] ? p.en[key] : p[key]);
   const urlHas = (pats) => {
-    const here = (location.host + location.pathname + location.search).toLowerCase();
-    let dec = here; try { dec = decodeURIComponent(here); } catch (e) { /* keep encoded */ }
-    return (pats || []).some((p) => { const q = String(p).trim().toLowerCase(); return !!q && (here.indexOf(q) !== -1 || dec.indexOf(q) !== -1); });
+    const at = here(), addr = (at.host + at.pathname + at.search).toLowerCase();
+    let dec = addr; try { dec = decodeURIComponent(addr); } catch (e) { /* keep encoded */ }
+    return (pats || []).some((p) => { const q = String(p).trim().toLowerCase(); return !!q && (addr.indexOf(q) !== -1 || dec.indexOf(q) !== -1); });
   };
   const hasEl = (sel) => { try { return !!(sel && document.querySelector(sel)); } catch (e) { return false; } };
   const textHas = (pats) => {
-    const parts = [document.title || ""];
+    const parts = [docTitle()];
     try { document.querySelectorAll("h1, .breadcrumb").forEach((n, i) => { if (i < 6) parts.push(n.textContent || ""); }); } catch (e) { /* none */ }
     const txt = parts.join(" ").replace(/\s+/g, " ").toLowerCase();
     return (pats || []).some((p) => { const q = String(p).trim().toLowerCase(); return !!q && txt.indexOf(q) !== -1; });
   };
-  const isHome = () => /^\/(?:(?:ar|en)(?:[_-][a-z0-9]{2,4})?\/?)?(?:home\/?)?$/.test(location.pathname.toLowerCase());
+  const isHome = () => /^\/(?:(?:ar|en)(?:[_-][a-z0-9]{2,4})?\/?)?(?:home\/?)?$/.test(here().pathname.toLowerCase());
   const inWindow = (p) => {
     const now = Date.now(), from = p.activeFrom ? Date.parse(p.activeFrom) : NaN, until = p.activeUntil ? Date.parse(p.activeUntil) : NaN;
     return !(!isNaN(from) && now < from) && !(!isNaN(until) && now >= until);
@@ -313,7 +285,7 @@ export function widgetScript(channelId: string, settings: WidgetSettings): strin
   };
   const courseName = () => {
     const pick = (sel) => { try { const n = sel && document.querySelector(sel); return n ? (n.textContent || "").replace(/\s+/g, " ").trim().slice(0, 80) : ""; } catch (e) { return ""; } };
-    const name = pick(cfg.courseNameSelector) || (document.title || "").split(/\s[|\-–—•·]\s/)[0].trim().slice(0, 80);
+    const name = pick(cfg.courseNameSelector) || docTitle().split(/\s[|\-–—•·]\s/)[0].trim().slice(0, 80);
     return name.length > 2 ? name : pageLang() === "en" ? "this course" : "هذه الدورة";
   };
   const fill = (s) => (s && s.indexOf("{{course}}") !== -1 ? s.split("{{course}}").join(courseName()) : s || "");
@@ -322,10 +294,12 @@ export function widgetScript(channelId: string, settings: WidgetSettings): strin
     text.split("**").forEach((part, i) => { if (!part) return; if (i % 2) node.append(el("b", "", part)); else node.append(document.createTextNode(part)); });
   };
   const dismissKey = "wakeel-pop-off-" + cfg.id + "-" + (loggedIn() ? "in" : "out");
-  const dismissed = () => { try { return sessionStorage.getItem(dismissKey) === "1"; } catch (e) { return false; } };
+  const dismissed = () => { if (preview) return false; try { return sessionStorage.getItem(dismissKey) === "1"; } catch (e) { return false; } };
   let popIndex = 0, popTimer = 0, popRotate = 0, popOn = false;
+  // The preview can hold one popup on screen, the one being edited, whatever its rules say.
+  const pinned = () => (preview && typeof preview.pin === "number" ? cfg.popups[preview.pin] || null : null);
   const renderPop = () => {
-    const list = visible(); const p = list[popIndex % list.length]; if (!p) return false;
+    const list = pinned() ? [pinned()] : visible(); const p = list[popIndex % list.length]; if (!p) return false;
     const en = pageLang() === "en";
     pop.replaceChildren(avatar());
     pop.dir = en ? "ltr" : "rtl";
@@ -363,8 +337,8 @@ export function widgetScript(channelId: string, settings: WidgetSettings): strin
     popTimer = setTimeout(() => {
       if (openNow || dismissed() || !renderPop()) return;
       pop.classList.add("on"); popOn = true;
-      popRotate = setInterval(() => { if (!popOn || visible().length < 2) return; popIndex++; renderPop(); }, cfg.popupRotateMs);
-    }, cfg.popupDelayMs);
+      popRotate = setInterval(() => { if (!popOn || pinned() || visible().length < 2) return; popIndex++; renderPop(); }, cfg.popupRotateMs);
+    }, preview ? 0 : cfg.popupDelayMs);
   };
   pop.addEventListener("click", () => { hidePop(); toggle(true); });
   closeBtn.addEventListener("click", () => setTimeout(showPop, 0));
@@ -373,5 +347,34 @@ export function widgetScript(channelId: string, settings: WidgetSettings): strin
   if (cfg.greeting) bubble(cfg.greeting, false);
   if (cfg.starters.length && !session) starterWrap = pills(cfg.starters.map((s) => ({ label: s, value: s })), (it) => submit(it.value));
   poll();
+  if (preview) {
+    const shownHere = visible();
+    try { parent.postMessage({ type: "wakeelk-preview-visible", indexes: cfg.popups.map((p, i) => (shownHere.indexOf(p) >= 0 ? i : -1)).filter((i) => i >= 0) }, "*"); } catch (e) { /* not framed */ }
+    if (preview.open) toggle(true);
+    window.__wakeelkPreviewStop = () => { clearTimeout(timer); hidePop(); host.remove(); style.remove(); document.removeEventListener("keydown", onKey); };
+  }
+}`;
+
+/** What runs in the preview page: the widget, redrawn on every settings message from the Studio. */
+const PREVIEW_SCRIPT = `(() => {
+  const run = ${WIDGET_RUNTIME};
+  addEventListener("message", (e) => {
+    const d = e.data;
+    if (e.source !== parent || !d || d.type !== "wakeelk-preview" || !d.settings) return;
+    if (window.__wakeelkPreviewStop) { window.__wakeelkPreviewStop(); window.__wakeelkPreviewStop = null; }
+    try { run(Object.assign({}, d.settings, { id: "preview", preview: d.page || {} })); } catch (err) { /* a half-typed draft never breaks the page */ }
+  });
+  parent.postMessage({ type: "wakeelk-preview-ready" }, "*");
 })();`;
+
+/**
+ * The Studio's live preview of the real widget (ADR-124 §3): a static page with no data of its own.
+ * The Studio frames it sandboxed (`allow-scripts`, no same origin) and posts the unsaved settings
+ * into it; the page opens no session and makes no request. Its `lang` is left out so the widget reads
+ * the page language from the address the builder typed, as it would on the site.
+ */
+export function widgetPreviewPage(): { html: string; scriptHash: string } {
+  const scriptHash = createHash("sha256").update(PREVIEW_SCRIPT).digest("base64");
+  const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Web chat preview</title><style>html,body{margin:0;height:100%;background:#f5f7f8}</style></head><body><script>${PREVIEW_SCRIPT}</script></body></html>`;
+  return { html, scriptHash };
 }

@@ -168,3 +168,69 @@ export const PopupDraftResponse = z.object({
   pagesRead: z.number().int().nonnegative(),
 });
 export type PopupDraftResponse = z.infer<typeof PopupDraftResponse>;
+
+/** The channel's popups, each checked on its own: one bad entry is dropped, not the whole list. */
+export function widgetPopups(value: unknown): WidgetPopup[] {
+  if (!Array.isArray(value)) return [];
+  return value.slice(0, MAX_WIDGET_POPUPS).flatMap((p) => {
+    const parsed = WidgetPopup.safeParse(p);
+    return parsed.success ? [parsed.data] : [];
+  });
+}
+
+/** The widget's settings as it draws them: every key present, with its default. */
+export interface WidgetSettings {
+  title: string;
+  subtitle: string;
+  greeting: string;
+  color: string;
+  lang: "ar" | "en";
+  /** An https picture for the header and the launcher; a drawn chat icon without one. */
+  avatarUrl: string;
+  /** Up to four suggestions shown before the first message. */
+  starters: string[];
+  /** Replaces a card link labelled with a bare site name ("example.com"). */
+  cardLinkLabel: string;
+  /** The bubble beside the launcher (ADR-123 §2), with when it first shows and how often it changes. */
+  popups: WidgetPopup[];
+  popupDelayMs: number;
+  popupRotateMs: number;
+  /** Where a course page keeps the course name, for `{{course}}`; the page title without one. */
+  courseNameSelector: string;
+  /** Which corner the launcher sits in; by default the reading side's end (left for Arabic). */
+  position: "left" | "right";
+}
+
+export const DEFAULT_WIDGET_COLOR = "#0e7c7b";
+export const DEFAULT_POPUP_DELAY_MS = 3500;
+export const DEFAULT_POPUP_ROTATE_MS = 9000;
+
+/**
+ * Reads the widget settings from a channel's stored settings, with safe defaults. The one function
+ * the widget script and the Studio's live preview both use (ADR-124 §3), so they draw the same thing.
+ */
+export function widgetSettings(s: Record<string, unknown>): WidgetSettings {
+  const text = (v: unknown, max: number, fallback = "") => (typeof v === "string" ? v.trim().slice(0, max) : fallback);
+  const ms = (v: unknown, fallback: number, min: number, max: number) =>
+    typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : fallback;
+  const avatar = text(s["avatarUrl"], 500);
+  return {
+    title: text(s["title"], 60, "Chat") || "Chat",
+    subtitle: text(s["subtitle"], 80),
+    greeting: text(s["greeting"], 300),
+    color: typeof s["color"] === "string" && /^#[0-9a-fA-F]{6}$/.test(s["color"]) ? s["color"] : DEFAULT_WIDGET_COLOR,
+    lang: s["language"] === "en" ? "en" : "ar",
+    avatarUrl: /^https:\/\/\S+$/.test(avatar) ? avatar : "",
+    starters: (Array.isArray(s["starters"]) ? s["starters"] : [])
+      .filter((x): x is string => typeof x === "string" && x.trim().length > 0)
+      .map((x) => x.trim().slice(0, 80))
+      .slice(0, MAX_WIDGET_STARTERS),
+    cardLinkLabel: text(s["cardLinkLabel"], 40),
+    popups: widgetPopups(s["popups"]),
+    popupDelayMs: ms(s["popupDelayMs"], DEFAULT_POPUP_DELAY_MS, 0, 120_000),
+    popupRotateMs: ms(s["popupRotateMs"], DEFAULT_POPUP_ROTATE_MS, 3000, 120_000),
+    courseNameSelector: text(s["courseNameSelector"], 200),
+    position:
+      s["position"] === "right" || s["position"] === "left" ? s["position"] : s["language"] === "en" ? "right" : "left",
+  };
+}

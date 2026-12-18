@@ -20,7 +20,7 @@ import type { Database, Keyring } from "@wakeel/db";
 import { applyBatch } from "@wakeel/inbox/pipeline";
 import { getChannelRow, openChannelSecrets, readWebChat, storeReceipt } from "@wakeel/inbox/store";
 import Fastify from "fastify";
-import { widgetScript, widgetSettings } from "./widget";
+import { widgetPreviewPage, widgetScript, widgetSettings } from "./widget";
 
 /**
  * The public channel intake (ADR-114 §2). Two surfaces: provider webhooks, which are verified on
@@ -30,6 +30,8 @@ import { widgetScript, widgetSettings } from "./widget";
 
 export interface ChannelsDeps {
   db: Database;
+  /** ADR-124 §3: the only origin that may frame the widget preview page. */
+  studioOrigin?: string;
   keyring: Keyring;
   enqueueReceipt(workspaceId: string, receiptId: string): Promise<void>;
   enqueueTurn(conversationId: string): Promise<void>;
@@ -154,8 +156,21 @@ export function buildChannelsApp(deps: ChannelsDeps) {
     }
   };
 
+  const preview = widgetPreviewPage();
   app.get("/chat/v1/:file", async (request, reply) => {
     const file = (request.params as { file: string }).file;
+    if (file === "preview.html") {
+      // No data, no requests: the only script is this page's own, and only the Studio may frame it.
+      return reply
+        .type("text/html; charset=utf-8")
+        .header("cache-control", "public, max-age=300")
+        .header(
+          "content-security-policy",
+          `default-src 'none'; script-src 'sha256-${preview.scriptHash}'; style-src 'unsafe-inline'; img-src https: data:; frame-ancestors ${deps.studioOrigin ?? "'none'"}`,
+        )
+        .header("x-content-type-options", "nosniff")
+        .send(preview.html);
+    }
     if (!file.endsWith(".js")) throw new AppError("not_found");
     const channel = await openChannel(file.slice(0, -3), "web_chat");
     return reply
