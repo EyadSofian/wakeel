@@ -348,9 +348,7 @@ const SHOTS: Shot[] = [
     prepare: async (page) => {
       await page.getByText("find_course", { exact: true }).first().click();
       await expect(page.getByText("Odoo · Academy").first()).toBeAttached();
-      await page
-        .getByRole("combobox", { name: await say(page, "inspector.connector.action") })
-        .scrollIntoViewIfNeeded();
+      await page.getByRole("combobox", { name: /^(Action|الإجراء)$/ }).scrollIntoViewIfNeeded();
     },
   },
   {
@@ -361,7 +359,7 @@ const SHOTS: Shot[] = [
     connector: "none",
     prepare: async (page) => {
       await page.getByText("find_course", { exact: true }).first().click();
-      const section = page.getByRole("heading", { name: await say(page, "inspector.connector.title") });
+      const section = page.getByRole("heading", { name: /^(App action|إجراء التطبيق)$/ });
       await expect(section).toBeVisible();
       await section.evaluate((el) => el.scrollIntoView({ block: "start" }));
     },
