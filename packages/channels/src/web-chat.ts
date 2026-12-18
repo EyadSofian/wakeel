@@ -15,16 +15,33 @@ interface TokenPayload {
   c: string;
   v: string;
   exp: number;
+  /** ADR-123: with a Chatwoot desk, the contact and conversation this visitor writes to. */
+  d?: DeskIds;
+}
+
+/** The desk records a visitor token is bound to; signed, so a visitor cannot read another's. */
+export interface DeskIds {
+  contact: number;
+  conversation?: number;
+  /** Set when the contact came from a verified site identity. */
+  verified?: boolean;
 }
 
 const b64 = (value: string) => Buffer.from(value, "utf8").toString("base64url");
 
-export function signVisitorToken(secret: string, channelId: string, visitorId: string, nowSeconds: number): string {
+export function signVisitorToken(
+  secret: string,
+  channelId: string,
+  visitorId: string,
+  nowSeconds: number,
+  desk?: DeskIds,
+): string {
   const payload = b64(
     JSON.stringify({
       c: channelId,
       v: visitorId,
       exp: nowSeconds + VISITOR_TOKEN_DAYS * 86_400,
+      ...(desk ? { d: desk } : {}),
     } satisfies TokenPayload),
   );
   return `${payload}.${hmacHex(secret, payload)}`;
@@ -35,14 +52,23 @@ export function verifyVisitorToken(
   channelId: string,
   token: string | undefined,
   nowSeconds: number,
-): { ok: true; visitorId: string } | { ok: false } {
+): { ok: true; visitorId: string; desk?: DeskIds } | { ok: false } {
   if (!token) return { ok: false };
   const [payload, signature] = token.split(".");
   if (!payload || !signature || !safeEqual(signature, hmacHex(secret, payload))) return { ok: false };
   try {
     const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as TokenPayload;
     if (data.c !== channelId || data.exp < nowSeconds || typeof data.v !== "string") return { ok: false };
-    return { ok: true, visitorId: data.v };
+    const d = data.d;
+    const desk =
+      d && Number.isInteger(d.contact) && (d.conversation === undefined || Number.isInteger(d.conversation))
+        ? {
+            contact: d.contact,
+            ...(d.conversation ? { conversation: d.conversation } : {}),
+            ...(d.verified ? { verified: true } : {}),
+          }
+        : undefined;
+    return { ok: true, visitorId: data.v, ...(desk ? { desk } : {}) };
   } catch {
     return { ok: false };
   }
@@ -58,6 +84,11 @@ export function originAllowed(origin: string | undefined, allowed: unknown): boo
 export const WebChatMessage = z.object({
   clientId: z.string().min(8).max(100),
   text: z.string().trim().min(1).max(4096),
+  /** ADR-123 §3: where the visitor is, as their browser reports it. */
+  page: z
+    .object({ path: z.string().trim().min(1).max(500), title: z.string().trim().max(300).optional() })
+    .optional()
+    .catch(undefined),
   name: z.string().trim().max(200).optional(),
   email: z.string().trim().max(254).optional(),
   phone: z.string().trim().max(32).optional(),

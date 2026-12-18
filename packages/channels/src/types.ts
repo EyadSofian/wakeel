@@ -109,7 +109,7 @@ export type SendResult =
   | { outcome: "unknown"; detail: string };
 
 export interface HttpRequest {
-  method: "GET" | "POST";
+  method: "GET" | "POST" | "PUT";
   url: string;
   headers?: Record<string, string>;
   body?: string;
