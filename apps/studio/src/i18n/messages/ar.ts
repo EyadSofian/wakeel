@@ -231,6 +231,7 @@ export const ar: Record<MessageKey, string> = {
   ...versionsAr,
   ...conversationsAr,
   ...agentSettingsAr,
+  "webChat.nav": "دردشة الموقع",
   ...workspaceExtrasAr,
   ...billingAr,
   ...workspaceAr,

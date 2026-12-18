@@ -244,6 +244,7 @@ export const en = {
   ...versionsEn,
   ...conversationsEn,
   ...agentSettingsEn,
+  "webChat.nav": "Web chat",
   ...workspaceExtrasEn,
   ...billingEn,
   ...workspaceEn,

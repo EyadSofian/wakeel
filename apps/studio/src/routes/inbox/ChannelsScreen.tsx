@@ -1,3 +1,4 @@
+import { useNavigate } from "@tanstack/react-router";
 import type { Channel, ChannelKind, ChannelSetup } from "@wakeel/contracts/browser";
 import {
   Badge,
@@ -181,6 +182,7 @@ function ChannelCard({
   const check = useCheckChannel(workspaceId);
   const del = useDeleteChannel(workspaceId);
   const setup = useChannelSetup(workspaceId);
+  const navigate = useNavigate();
   const [confirm, setConfirm] = useState(false);
   const [trying, setTrying] = useState(false);
   const paused = c.status === "paused";
@@ -233,6 +235,20 @@ function ChannelCard({
                     {t("inbox.channels.action.setup")}
                   </MenuItem>
                 )}
+                {c.kind === "web_chat" && c.botId ? (
+                  <MenuItem
+                    onSelect={() => {
+                      close();
+                      void navigate({
+                        to: "/w/$workspaceId/b/$botId/web-chat",
+                        params: { workspaceId, botId: c.botId as string },
+                        search: { channel: c.id },
+                      });
+                    }}
+                  >
+                    {t("inbox.channels.action.customize")}
+                  </MenuItem>
+                ) : null}
                 <MenuItem
                   onSelect={() => {
                     close();

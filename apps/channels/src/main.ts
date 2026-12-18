@@ -1,6 +1,14 @@
 /** channels service entry: public webhooks and the website chat widget (ADR-114). */
 import { egressHttp } from "@wakeel/channels";
-import { commonEnv, databaseEnv, egressClientEnv, loadConfigOrExit, masterKeyEnv, redisEnv } from "@wakeel/config";
+import {
+  authEnv,
+  commonEnv,
+  databaseEnv,
+  egressClientEnv,
+  loadConfigOrExit,
+  masterKeyEnv,
+  redisEnv,
+} from "@wakeel/config";
 import { createDatabase } from "@wakeel/db";
 import { createLogger } from "@wakeel/telemetry";
 import { Queue } from "bullmq";
@@ -28,6 +36,8 @@ const config = loadConfigOrExit({
   ...masterKeyEnv,
   ...egressClientEnv,
   ...channelsEnv,
+  // ADR-124 §3: the Studio frames the widget preview page; no other site may.
+  studioOrigin: authEnv.studioOrigin,
 });
 if (config) {
   const logger = createLogger({ service: "channels", level: config.logLevel });
@@ -49,6 +59,7 @@ if (config) {
   };
   const app = buildChannelsApp({
     db,
+    studioOrigin: config.studioOrigin,
     keyring,
     enqueueReceipt: async (workspaceId, receiptId) => {
       await inboxQueue.add(

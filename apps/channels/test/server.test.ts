@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { type HttpRequest, hmacHex, signSiteIdentity } from "@wakeel/channels";
 import { newId } from "@wakeel/contracts";
 import { createDatabase, createWorkspace, type Database, type Keyring } from "@wakeel/db";
@@ -28,6 +28,7 @@ beforeAll(async () => {
     enqueueReceipt: async (_ws, id) => void receipts.push(id),
     enqueueTurn: async (id) => void turns.push(id),
     publish: async () => undefined,
+    studioOrigin: "https://studio.example.test",
   });
   await app.ready();
 }, 180_000);
@@ -535,5 +536,20 @@ describe("website chat with a Chatwoot desk (ADR-123)", () => {
     expect((res.json() as { code: string }).code).toBe("channel_desk_failed");
     expect(logs).toEqual(["desk_failed"]);
     expect(res.body).not.toContain("cw-token-canary");
+  });
+});
+
+describe("the widget preview page (ADR-124 §3)", () => {
+  test("is static, runs only its own script and may be framed by the Studio alone", async () => {
+    const res = await app.inject({ method: "GET", url: "/chat/v1/preview.html" });
+    expect(res.statusCode).toBe(200);
+    expect(res.headers["content-type"]).toContain("text/html");
+    const csp = String(res.headers["content-security-policy"]);
+    expect(csp).toContain("default-src 'none'");
+    expect(csp).toContain("frame-ancestors https://studio.example.test");
+    expect(csp).not.toContain("connect-src");
+    const script = /<script>([\s\S]*)<\/script>/.exec(res.body)?.[1] ?? "";
+    const hash = createHash("sha256").update(script).digest("base64");
+    expect(csp).toContain(`script-src 'sha256-${hash}'`);
   });
 });
