@@ -750,6 +750,11 @@ export const ERRORS = {
     title: "This channel does not accept messages",
     fix: "Check the address, and that the channel is active.",
   },
+  channel_desk_failed: {
+    status: 502,
+    title: "The chat desk did not answer",
+    fix: "Try again in a minute. If it keeps failing, check the channel's Chatwoot address, inbox and token.",
+  },
 
   // ADR-115: pipelines, deals, tasks, labels and custom fields.
   pipeline_name_invalid: {

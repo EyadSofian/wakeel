@@ -587,6 +587,10 @@ export const ERRORS_AR: Record<ErrorCode, { title: string; fix: string }> = {
     title: "هذه القناة لا تستقبل الرسائل",
     fix: "تحقق من العنوان ومن أن القناة تعمل.",
   },
+  channel_desk_failed: {
+    title: "لم يستجب مكتب المحادثة",
+    fix: "حاول مرة أخرى بعد دقيقة. إن استمر الخطأ فتحقق من عنوان Chatwoot وصندوق الوارد والرمز في إعدادات القناة.",
+  },
 
   // ADR-115: pipelines, deals, tasks, labels and custom fields.
   pipeline_name_invalid: { title: "يحتاج مسار المبيعات إلى اسم", fix: "اكتب اسمًا لا يزيد عن 100 حرف." },
