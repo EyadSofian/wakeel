@@ -13,8 +13,9 @@ import { Plug, Plus } from "lucide-react";
 import { useState } from "react";
 import type { z } from "zod";
 import { useIntegrations } from "../../api/integrations";
-import { type MessageKey, useT } from "../../i18n";
+import type { IntegrationMessageKey as MessageKey } from "../../i18n/messages/integrations";
 import { ConnectIntegrationDialog } from "../../routes/workspace/ConnectIntegrationDialog";
+import { useIntegrationMessages } from "../../routes/workspace/integration-provider-copy";
 import { AppMark } from "../cards/AppMark";
 import { Section, useIssue } from "./parts";
 
@@ -62,7 +63,7 @@ export function ConnectorFields({
   tool: z.input<typeof ConnectorToolSpec>;
   set: (p: Partial<ToolSpec>) => void;
 }) {
-  const t = useT();
+  const t = useIntegrationMessages();
   const integrations = useIntegrations(workspaceId);
   const [connecting, setConnecting] = useState(false);
   const connectionIssue = useIssue(`tools.${index}.connectionId`);
