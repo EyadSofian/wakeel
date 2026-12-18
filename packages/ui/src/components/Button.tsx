@@ -55,7 +55,7 @@ export function IconButton({
   children,
   className,
   ...rest
-}: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "aria-label" | "title"> & { label: string; children: ReactNode }) {
+}: Omit<ComponentPropsWithRef<"button">, "aria-label" | "title"> & { label: string; children: ReactNode }) {
   return (
     <button
       type="button"
