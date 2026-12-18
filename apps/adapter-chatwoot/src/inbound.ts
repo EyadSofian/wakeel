@@ -166,7 +166,7 @@ async function onMessage(deps: InboundDeps, hook: ChatwootWebhook): Promise<void
   const base = {
     userId: externalUserId(pair, sender.id),
     user: userData(sender, conversation, hook.inbox?.id),
-    metadata: { chatwootStatus: conversation.status ?? null },
+    metadata: { chatwootStatus: conversation.status ?? null, ...pageOf(hook.content_attributes) },
   } satisfies Omit<SendMessageRequest, "message">;
   const parts: { message: SendMessageRequest["message"]; suffix: string }[] = [];
 
@@ -225,4 +225,19 @@ async function onConversationOpened(deps: InboundDeps, hook: ChatwootWebhook): P
     name: "conversation_started",
     payload: {},
   });
+}
+
+/**
+ * ADR-123 §3: the page a website widget reports with a message (`content_attributes.page`), kept to
+ * its path and title. It is what the visitor's browser said, never identity.
+ */
+const ReportedPage = z.object({
+  path: z.string().trim().min(1).max(500),
+  title: z.string().trim().max(300).optional(),
+});
+
+function pageOf(attributes: Record<string, unknown> | null | undefined): { page?: { path: string; title?: string } } {
+  const parsed = ReportedPage.safeParse(attributes?.["page"]);
+  if (!parsed.success) return {};
+  return { page: { path: parsed.data.path, ...(parsed.data.title ? { title: parsed.data.title } : {}) } };
 }
