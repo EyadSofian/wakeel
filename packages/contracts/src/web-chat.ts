@@ -155,3 +155,16 @@ export function canonicalJson(value: unknown): string {
       .join(",")}}`;
   return JSON.stringify(value) ?? "null";
 }
+
+/** "Draft popups with AI" (ADR-124 §4): the request. The widget's own language is used when absent. */
+export const PopupDraftRequest = z.strictObject({ language: z.enum(["ar", "en"]).optional() });
+export type PopupDraftRequest = z.infer<typeof PopupDraftRequest>;
+
+/** Proposed popups with the model's reason for each, for the builder to review. Nothing is saved. */
+export const PopupDraftResponse = z.object({
+  popups: z.array(z.object({ popup: WidgetPopup, why: z.string() })),
+  notes: z.string(),
+  /** How many of the agent's site pages the draft read. */
+  pagesRead: z.number().int().nonnegative(),
+});
+export type PopupDraftResponse = z.infer<typeof PopupDraftResponse>;

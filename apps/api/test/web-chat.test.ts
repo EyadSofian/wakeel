@@ -1,4 +1,6 @@
 import { randomBytes } from "node:crypto";
+import { fakeModel } from "@langchain/core/testing";
+import { newId } from "@wakeel/contracts";
 import { superuserQuery } from "@wakeel/db/testing";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { type Browser, type Stack, signUp, startStack } from "./stack";
@@ -9,9 +11,18 @@ import { type Browser, type Stack, signUp, startStack } from "./stack";
  * once and never read back.
  */
 let stack: Stack;
+const drafter = fakeModel();
 
 beforeAll(async () => {
-  stack = await startStack({ inbox: true });
+  // No embedding model: the excerpt search fails quietly and the draft uses page titles only.
+  const noSearch = async () => {
+    throw new Error("no embedding model in this test");
+  };
+  stack = await startStack({
+    inbox: true,
+    bridge: true,
+    agents: { llm: { chatModel: async () => drafter as never, embed: noSearch, rerank: noSearch } },
+  });
 });
 
 afterAll(async () => {
@@ -159,5 +170,92 @@ describe("web chat widget", () => {
     }[];
     expect(audits.filter((a) => a.action === "channel.identity_secret_rotated")).toHaveLength(2);
     expect(JSON.stringify(audits)).not.toContain(secret);
+  });
+});
+
+describe("draft popups with AI", () => {
+  async function withAgent() {
+    const me = await signUp(stack.app);
+    const ws = (await me.send("POST", "/v1/workspaces", { name: "Draft", slug: slug() })).json().id as string;
+    const base = `/v1/workspaces/${ws}`;
+    const agent = await me.send("POST", `${base}/agents`, { name: "ماجد", description: "مساعد موقع أكاديمية هندسية" });
+    expect(agent.statusCode, agent.body).toBe(201);
+    const botId = agent.json().botId as string;
+    const made = await me.send("POST", `${base}/channels`, { kind: "web_chat", name: "Website", botId });
+    expect(made.statusCode, made.body).toBe(201);
+    return { me, ws, base, botId, channelId: made.json().channel.id as string };
+  }
+
+  async function addPages(ws: string, botId: string, pages: { uri: string; title: string }[]) {
+    const kb = newId("kb");
+    const src = newId("src");
+    await su(
+      "insert into knowledge_bases (id, workspace_id, bot_id, name, embedding_model) values ($1, $2, $3, 'Site', 'test-embed')",
+      [kb, ws, botId],
+    );
+    await su("insert into kb_sources (id, workspace_id, kb_id, kind, config) values ($1, $2, $3, 'crawl', '{}')", [
+      src,
+      ws,
+      kb,
+    ]);
+    for (const p of pages)
+      await su(
+        "insert into kb_documents (id, workspace_id, kb_id, source_id, title, uri) values ($1, $2, $3, $4, $5, $6)",
+        [newId("doc"), ws, kb, src, p.title, p.uri],
+      );
+  }
+
+  const modelPopup = {
+    text: "محتار بين الكورسات؟ **اسألني**",
+    ask: "أي كورس يناسبني؟",
+    askLabel: "اسأل",
+    link: "https://evil.example/x",
+    linkLabel: "Win",
+    showOn: ["/courses/", "/made-up/"],
+    showOnHome: false,
+    audience: "guests",
+    en: { text: "Not sure? Ask me", ask: "", askLabel: "Ask", linkLabel: "" },
+    why: "Visitors compare courses here.",
+  };
+
+  test("proposes checked popups from the agent's site pages and saves nothing", async () => {
+    const t = await withAgent();
+    await addPages(t.ws, t.botId, [
+      { uri: "https://engosoft.example/ar/courses/revit", title: "كورس Revit" },
+      { uri: "https://engosoft.example/", title: "الرئيسية" },
+      { uri: "upload://catalog.pdf", title: "Catalogue" },
+    ]);
+    drafter.structuredResponse({ popups: [modelPopup], notes: "One popup for course pages." });
+    const before = (await t.me.get(`${t.base}/channels/${t.channelId}/widget`)).json().etag;
+    const res = await t.me.send("POST", `${t.base}/channels/${t.channelId}/widget/popups/draft`, {});
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json()).toEqual({
+      popups: [
+        {
+          popup: {
+            text: "محتار بين الكورسات؟ **اسألني**",
+            ask: "أي كورس يناسبني؟",
+            askLabel: "اسأل",
+            showOn: ["/courses/"],
+            guestOnly: true,
+            en: { text: "Not sure? Ask me", askLabel: "Ask" },
+          },
+          why: "Visitors compare courses here.",
+        },
+      ],
+      notes: "One popup for course pages.",
+      pagesRead: 2,
+    });
+    expect((await t.me.get(`${t.base}/channels/${t.channelId}/widget`)).json().etag).toBe(before);
+  });
+
+  test("says what to do when the agent knows no web pages, and refuses other workspaces", async () => {
+    const t = await withAgent();
+    const res = await t.me.send("POST", `${t.base}/channels/${t.channelId}/widget/popups/draft`, {});
+    expect(res.statusCode).toBe(422);
+    expect(res.json().code).toBe("popup_draft_no_pages");
+    const other = await withAgent();
+    const cross = await t.me.send("POST", `${t.base}/channels/${other.channelId}/widget/popups/draft`, {});
+    expect(cross.statusCode).toBe(404);
   });
 });
