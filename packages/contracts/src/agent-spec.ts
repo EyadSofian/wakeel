@@ -321,6 +321,63 @@ export const ConnectorToolSpec = z
   });
 export type ConnectorToolSpec = z.infer<typeof ConnectorToolSpec>;
 
+/** ADR-120 §2: one model call on the platform keys with a structured answer. */
+export const AI_TASKS = ["extract", "classify", "translate", "summarize"] as const;
+export const AiTask = z.enum(AI_TASKS);
+export type AiTask = z.infer<typeof AiTask>;
+
+const extractField = z.strictObject({
+  name: z.string().regex(/^[a-z][a-z0-9_]{0,39}$/, "Use lower case, digits and underscores."),
+  type: z.enum(["string", "number", "boolean"]).default("string"),
+  description: z.string().trim().max(200).default(""),
+});
+
+/**
+ * The text comes from the model's call; the task and its settings are the builder's. The text is
+ * passed to the task model as a user message, never in its instructions (CLAUDE.md §9).
+ */
+export const AiTaskToolSpec = z
+  .strictObject({
+    ...toolBase,
+    kind: z.literal("ai_task"),
+    task: AiTask,
+    /** classify: the labels to choose from. */
+    labels: z.array(z.string().trim().min(1).max(60)).min(2).max(30).optional(),
+    /** extract: the fields to fill. */
+    fields: z.array(extractField).min(1).max(30).optional(),
+    /** translate: the language to translate into, such as Arabic or English. */
+    targetLanguage: z.string().trim().min(2).max(40).optional(),
+    /** summarize: how long the summary is. */
+    length: z.enum(["short", "medium", "long"]).default("short"),
+    /** Extra guidance from the builder, such as a label's meaning. Never end-user text. */
+    instructions: z.string().trim().max(1000).optional(),
+  })
+  .superRefine((tool, ctx) => {
+    const need = { classify: "labels", extract: "fields", translate: "targetLanguage" } as const;
+    const key = need[tool.task as keyof typeof need];
+    if (key && tool[key] === undefined)
+      ctx.addIssue({ code: "custom", path: [key], message: "Fill this in for the chosen task." });
+  });
+export type AiTaskToolSpec = z.infer<typeof AiTaskToolSpec>;
+
+export const IMAGE_PROVIDERS = ["openai", "google"] as const;
+export const IMAGE_SIZES = ["1024x1024", "1024x1536", "1536x1024"] as const;
+
+/**
+ * ADR-120 §2: generates an image on the platform keys, stores it and offers it to the reply as a
+ * card. It costs money, so a person approves each image unless the builder lowers it.
+ */
+export const ImageToolSpec = z.strictObject({
+  ...toolBase,
+  approval: ToolApproval.default("always"),
+  kind: z.literal("image"),
+  provider: z.enum(IMAGE_PROVIDERS).default("openai"),
+  size: z.enum(IMAGE_SIZES).default("1024x1024"),
+  /** The look every image keeps, such as the brand's colours. Builder text, added to the prompt. */
+  style: z.string().trim().max(500).optional(),
+});
+export type ImageToolSpec = z.infer<typeof ImageToolSpec>;
+
 export const ToolSpec = z.discriminatedUnion("kind", [
   TableToolSpec,
   HttpToolSpec,
@@ -329,6 +386,8 @@ export const ToolSpec = z.discriminatedUnion("kind", [
   HandoffToolSpec,
   CrmToolSpec,
   ConnectorToolSpec,
+  AiTaskToolSpec,
+  ImageToolSpec,
 ]);
 export type ToolSpec = z.infer<typeof ToolSpec>;
 export type ToolKind = ToolSpec["kind"];

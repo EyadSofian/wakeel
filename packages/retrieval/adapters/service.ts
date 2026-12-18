@@ -311,8 +311,10 @@ export function recordUsage(db: Database) {
         quantity:
           e.kind === "rerank_units"
             ? (e.rerankUnits ?? 0)
-            : e.usage.inputTokens + e.usage.cachedInputTokens + e.usage.cacheWriteTokens + e.usage.outputTokens,
-        unit: e.kind === "rerank_units" ? "units" : "tokens",
+            : e.kind === "images"
+              ? (e.images ?? 0)
+              : e.usage.inputTokens + e.usage.cachedInputTokens + e.usage.cacheWriteTokens + e.usage.outputTokens,
+        unit: e.kind === "rerank_units" ? "units" : e.kind === "images" ? "images" : "tokens",
         model: e.model,
         costMicroUsd: e.costMicroUsd,
         mode: e.mode,

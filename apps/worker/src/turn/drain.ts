@@ -149,6 +149,7 @@ export interface AgentWorkerDeps {
   knowledge(turn: AgentTurnContext): AgentTurnRun["ports"]["knowledge"];
   code(turn: AgentTurnContext): AgentTurnRun["ports"]["code"];
   egress: AgentTurnRun["ports"]["egress"];
+  images?: AgentTurnRun["ports"]["images"];
 }
 
 /** What the worker's handoff summarizer is asked for (task 5.4); `model` is the bot's utility model. */
@@ -671,6 +672,7 @@ class ConversationRun {
           knowledge: agents.knowledge(ctx),
           code: agents.code(ctx),
           egress: agents.egress,
+          ...(agents.images ? { images: agents.images } : {}),
           ...(this.deps.keyring ? { keyring: this.deps.keyring } : {}),
           secret: async (name) => config.values[name],
           ...(endUser.credential ? { credential: endUser.credential } : {}),

@@ -2,6 +2,8 @@ import type { CardItemKey } from "../card-items";
 
 /** The library cards' titles and lines in Modern Standard Arabic. */
 export const cardItemsAr: Record<CardItemKey, string> = {
+  "cards.item.summarize_text.title": "تلخيص نص",
+  "cards.item.summarize_text.detail": "اختصر نصًا طويلًا، مثل محادثة أو مستند، في جمل قليلة.",
   "cards.item.odoo_find.title": "بحث في أودو",
   "cards.item.odoo_find.detail": "ابحث عن منتج أو دورة أو عميل في أودو وأجب من السجل الحقيقي.",
   "cards.item.odoo_create.title": "إنشاء في أودو",

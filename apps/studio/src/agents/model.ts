@@ -1,6 +1,7 @@
 import {
   AgentSpec,
   type AgentSpecInput,
+  type AiTask,
   CRM_TOOL_ACTIONS,
   searchToolName,
   type ToolKind,
@@ -47,6 +48,8 @@ export interface GraphEdge {
 /** Colour by what a node is (ADR-065 categories): the agent is AI, specialists logic, tools tool, knowledge trigger, people human. */
 export const TOOL_CATEGORY: Record<ToolKind, Category> = {
   connector: "tool",
+  ai_task: "ai",
+  image: "tool",
   http: "tool",
   table: "tool",
   code: "tool",
@@ -57,7 +60,9 @@ export const TOOL_CATEGORY: Record<ToolKind, Category> = {
 
 /** What each kind of tool is called, as catalogue keys. */
 export const TOOL_LABEL_KEY: Record<ToolKind, MessageKey> = {
-  connector: "integrations.tab",
+  connector: "build.kind.connector",
+  ai_task: "build.kind.aiTask",
+  image: "build.kind.image",
   http: "build.kind.http",
   table: "build.kind.table",
   code: "build.kind.code",
@@ -161,7 +166,10 @@ export function freeName(spec: AgentSpecInput, base: string): string {
 }
 
 /** A new tool of `kind`, ready to fill in, with a description the builder replaces. */
-export function newTool(spec: AgentSpecInput, kind: Exclude<ToolKind, "table" | "mcp" | "connector">): ToolSpec {
+export function newTool(
+  spec: AgentSpecInput,
+  kind: Exclude<ToolKind, "table" | "mcp" | "connector" | "ai_task" | "image">,
+): ToolSpec {
   switch (kind) {
     case "http":
       return {
@@ -201,6 +209,61 @@ export function newTool(spec: AgentSpecInput, kind: Exclude<ToolKind, "table" | 
         actions: [...CRM_TOOL_ACTIONS],
       };
   }
+}
+
+/** ADR-120 §2: an AI task card, ready for its task's settings. */
+export function newAiTaskTool(spec: AgentSpecInput, task: AiTask): ToolSpec {
+  const base = { kind: "ai_task" as const, approval: "never" as const, length: "short" as const };
+  switch (task) {
+    case "classify":
+      return {
+        ...base,
+        task,
+        name: freeName(spec, "classify_message"),
+        description: "Sorts what the customer wants into one label, so the agent can route or answer the right way.",
+        labels: ["Question", "Purchase", "Complaint", "Other"],
+      };
+    case "extract":
+      return {
+        ...base,
+        task,
+        name: freeName(spec, "extract_details"),
+        description: "Takes the customer's details out of a message as fields, such as their name, phone and request.",
+        fields: [
+          { name: "name", type: "string", description: "The customer's name." },
+          { name: "phone", type: "string", description: "The phone number." },
+          { name: "request", type: "string", description: "What they asked for." },
+        ],
+      };
+    case "translate":
+      return {
+        ...base,
+        task,
+        name: freeName(spec, "translate_text"),
+        description: "Translates a text into the language the team works in before it is saved or passed on.",
+        targetLanguage: "English",
+      };
+    case "summarize":
+      return {
+        ...base,
+        task,
+        name: freeName(spec, "summarize_text"),
+        description: "Summarises a long text, such as a conversation or a document, in a few sentences.",
+      };
+  }
+}
+
+/** ADR-120 §2: an image card on the platform keys; a person approves each image by default. */
+export function newImageTool(spec: AgentSpecInput): ToolSpec {
+  return {
+    kind: "image",
+    name: freeName(spec, "make_image"),
+    description:
+      "Makes an image the customer asked for, such as a poster or a product picture, and shows it in the reply.",
+    approval: "always",
+    provider: "openai",
+    size: "1024x1024",
+  };
 }
 
 /** A new MCP server, with no tools until the builder loads the server's list and ticks some (ADR-109 §4). */

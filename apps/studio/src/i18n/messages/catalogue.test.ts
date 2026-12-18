@@ -1,6 +1,8 @@
 import { catalogueIssues } from "@wakeel/web/i18n-check";
 import { describe, expect, test } from "vitest";
+import { aiCardsEn } from "./ai-cards";
 import { ar } from "./ar";
+import { aiCardsAr } from "./ar/ai-cards";
 import { cardItemsAr } from "./ar/card-items";
 import { integrationsAr } from "./ar/integrations";
 import { cardItemsEn } from "./card-items";
@@ -18,10 +20,13 @@ describe("the Studio's catalogues", () => {
     // values a builder types as they are, in any language (ADR-107 §2).
     expect(
       catalogueIssues(
-        { ...en, ...integrationsEn, ...cardItemsEn },
-        { ...ar, ...integrationsAr, ...cardItemsAr },
+        { ...en, ...integrationsEn, ...cardItemsEn, ...aiCardsEn },
+        { ...ar, ...integrationsAr, ...cardItemsAr, ...aiCardsAr },
         {
           notArabic: [
+            // Provider names, the same in every language.
+            "aiCards.image.openai",
+            "aiCards.image.google",
             "brand.name",
             "brand.nameAr",
             "inspector.http.prefixPlaceholder",

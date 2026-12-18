@@ -103,6 +103,9 @@ export const buildEn = {
   "build.kind.code": "Code tool",
   "build.kind.mcp": "MCP server",
   "build.kind.crm": "Sales record",
+  "build.kind.connector": "App action",
+  "build.kind.aiTask": "AI task",
+  "build.kind.image": "Image",
   "build.kind.handoff": "Hand over",
 
   "build.issues.title":

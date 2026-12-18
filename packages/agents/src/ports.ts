@@ -1,6 +1,7 @@
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import type {
   ConnectorToolSpec,
+  ImageToolSpec,
   Json,
   ModelSpec,
   PageMeta,
@@ -20,7 +21,7 @@ import type { McpCallResult, McpListedTool } from "./mcp";
  */
 
 /** Why a model is being asked, so the port can choose settings and meter usage under the right name. */
-export type ModelPurpose = "agent" | "subagent" | "architect";
+export type ModelPurpose = "agent" | "subagent" | "architect" | "ai_task";
 
 /** One passage found in a knowledge base. `text` is untrusted data, never instructions. */
 export interface KnowledgeHit {
@@ -158,6 +159,18 @@ export interface AgentPorts {
       idempotencyKey: string;
       signal: AbortSignal;
     }): Promise<Json>;
+  };
+  /**
+   * ADR-120 §2: makes one image on the platform keys and stores it. The port enforces the per-turn
+   * and monthly limits and meters the image; it returns an address the reply can show.
+   */
+  image?: {
+    generate(request: {
+      tool: ImageToolSpec;
+      prompt: string;
+      idempotencyKey: string;
+      signal: AbortSignal;
+    }): Promise<{ url: string }>;
   };
   /** The clock; tests pass a fake one. */
   now(): Date;
