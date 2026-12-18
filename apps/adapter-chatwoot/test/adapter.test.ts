@@ -160,6 +160,20 @@ describe("Chatwoot → platform", () => {
     });
   });
 
+  test("the page the widget reports rides as message metadata, trimmed; anything else in it is dropped (ADR-123 §3)", async () => {
+    const a = await start();
+    const page = { path: "/shop/hvac-system-design-1223", title: "دورة تكييف وتبريد شاملة - انجو سوفت", cookie: "x" };
+    await a.chatwoot(incoming({ content_attributes: { page } }));
+    expect(a.calls[0]?.body).toMatchObject({
+      metadata: { chatwootStatus: "pending", page: { path: page.path, title: page.title } },
+    });
+    expect(JSON.stringify(a.calls[0]?.body)).not.toContain("cookie");
+    const b = await start();
+    await b.chatwoot(incoming({ content_attributes: { page: { path: 42 } } }));
+    expect(b.calls[0]?.body).toMatchObject({ metadata: { chatwootStatus: "pending" } });
+    expect(JSON.stringify(b.calls[0]?.body)).not.toContain('"page"');
+  });
+
   test("outgoing messages, private notes and agent messages are ignored", async () => {
     const a = await start();
     await a.chatwoot(incoming({ message_type: "outgoing" }));
@@ -305,6 +319,39 @@ describe("platform → Chatwoot", () => {
       incoming({ id: 502, content: "٢", conversation: { id: 900, status: "pending", channel: "Channel::Whatsapp" } }),
     );
     expect(b.calls[0]?.body).toMatchObject({ message: { type: "postback", value: "fields", label: "٢" } });
+  });
+
+  test("a last line [[buttons: a | b]] becomes input_select on a widget and a numbered list elsewhere", async () => {
+    const a = await start();
+    const text =
+      "أهلاً بك، أنا ماجد من إنجوسوفت.\nفي أي مجال تفكّر؟\n[[buttons: أبحث عن دورة تناسبني | مجالات التدريب ]]";
+    await a.bridge(botMessage({ type: "text", text, format: "markdown" }));
+    expect(a.calls[0]?.body).toEqual({
+      message_type: "outgoing",
+      content: "أهلاً بك، أنا ماجد من إنجوسوفت.\nفي أي مجال تفكّر؟",
+      content_type: "input_select",
+      content_attributes: {
+        items: [
+          { title: "أبحث عن دورة تناسبني", value: "أبحث عن دورة تناسبني" },
+          { title: "مجالات التدريب", value: "مجالات التدريب" },
+        ],
+      },
+    });
+    const b = await start();
+    await b.chatwoot(incoming({ conversation: { id: 900, status: "pending", channel: "Channel::Whatsapp" } }));
+    b.calls.length = 0;
+    await b.bridge(botMessage({ type: "text", text: "اختر:\n[[buttons: نعم | لا]]", format: "plain" }));
+    expect(b.calls[0]?.body).toEqual({ message_type: "outgoing", content: "اختر:\n\n1. نعم\n2. لا" });
+  });
+
+  test("a buttons line with no labels, or in the middle of the text, is left as written", async () => {
+    const a = await start();
+    for (const [i, text] of ["نص\n[[buttons: | ]]", "[[buttons: أ | ب]]\nثم نص بعده"].entries()) {
+      a.calls.length = 0;
+      const event = { ...botMessage({ type: "text", text, format: "plain" }), id: `evt_01m7gxdey4gehxa8njzgyc22f${i}` };
+      await a.bridge(event);
+      expect(a.calls[0]?.body).toEqual({ message_type: "outgoing", content: text });
+    }
   });
 
   test("page cards: rich cards with links on the widget, one text with its link per card elsewhere (ADR-093)", async () => {
