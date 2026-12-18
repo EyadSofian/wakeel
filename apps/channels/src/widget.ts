@@ -1,3 +1,5 @@
+import { type WidgetPopup, widgetPopups } from "@wakeel/channels";
+
 /**
  * The website chat widget (ADR-114 §7, ADR-123 §2): one self-contained script, no third-party calls,
  * no HTML from the network. Visitor, agent and bot text is only ever set with `textContent`, and
@@ -22,11 +24,21 @@ export interface WidgetSettings {
   starters: string[];
   /** Replaces a card link labelled with a bare site name ("example.com"). */
   cardLinkLabel: string;
+  /** The bubble beside the launcher (ADR-123 §2), with when it first shows and how often it changes. */
+  popups: WidgetPopup[];
+  popupDelayMs: number;
+  popupRotateMs: number;
+  /** Where a course page keeps the course name, for `{{course}}`; the page title without one. */
+  courseNameSelector: string;
+  /** Which corner the launcher sits in; by default the reading side's end (left for Arabic). */
+  position: "left" | "right";
 }
 
 /** Reads the widget settings from a channel's stored settings, with safe defaults. */
 export function widgetSettings(s: Record<string, unknown>): WidgetSettings {
   const text = (v: unknown, max: number, fallback = "") => (typeof v === "string" ? v.trim().slice(0, max) : fallback);
+  const ms = (v: unknown, fallback: number, min: number, max: number) =>
+    typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : fallback;
   const avatar = text(s["avatarUrl"], 500);
   return {
     title: text(s["title"], 60, "Chat") || "Chat",
@@ -40,6 +52,12 @@ export function widgetSettings(s: Record<string, unknown>): WidgetSettings {
       .map((x) => x.trim().slice(0, 80))
       .slice(0, 4),
     cardLinkLabel: text(s["cardLinkLabel"], 40),
+    popups: widgetPopups(s["popups"]),
+    popupDelayMs: ms(s["popupDelayMs"], 3500, 0, 120_000),
+    popupRotateMs: ms(s["popupRotateMs"], 9000, 3000, 120_000),
+    courseNameSelector: text(s["courseNameSelector"], 200),
+    position:
+      s["position"] === "right" || s["position"] === "left" ? s["position"] : s["language"] === "en" ? "right" : "left",
   };
 }
 
@@ -67,7 +85,7 @@ export function widgetScript(channelId: string, settings: WidgetSettings): strin
   const echoes = [];
   const C = cfg.color;
   const css = [
-    ".wk-host{position:fixed;bottom:20px;" + (rtl ? "left" : "right") + ":20px;z-index:2147483000;font:15px/1.55 system-ui,-apple-system,'Segoe UI',Tahoma,sans-serif;color:#14181c}",
+    ".wk-host{position:fixed;bottom:20px;" + cfg.position + ":20px;z-index:2147483000;font:15px/1.55 system-ui,-apple-system,'Segoe UI',Tahoma,sans-serif;color:#14181c}",
     ".wk-panel{display:none;width:370px;max-width:calc(100vw - 32px);height:560px;max-height:calc(100vh - 110px);background:#fff;border:1px solid #dfe3e6;border-radius:16px;flex-direction:column;overflow:hidden;margin-bottom:12px;box-shadow:0 12px 32px rgba(16,24,32,.18)}",
     ".wk-head{display:flex;align-items:center;gap:10px;padding:12px 14px;background:" + C + ";color:#fff}",
     ".wk-head img,.wk-av{width:36px;height:36px;border-radius:50%;object-fit:cover;background:rgba(255,255,255,.2);flex:none}",
@@ -96,9 +114,19 @@ export function widgetScript(channelId: string, settings: WidgetSettings): strin
     ".wk-in{flex:1;padding:10px 12px;border:1px solid #cfd5da;border-radius:10px;font:inherit;min-width:0}",
     ".wk-in:focus{outline:2px solid " + C + ";outline-offset:-1px}",
     ".wk-send{padding:0 16px;border:0;border-radius:10px;background:" + C + ";color:#fff;font:inherit;font-weight:600;cursor:pointer}",
-    ".wk-launch{width:60px;height:60px;border:0;border-radius:50%;background:" + C + ";cursor:pointer;padding:0;overflow:hidden;box-shadow:0 6px 18px rgba(16,24,32,.25);display:flex;align-items:center;justify-content:center;margin-inline-start:auto}",
+    ".wk-launch{width:60px;height:60px;border:0;border-radius:50%;background:" + C + ";cursor:pointer;padding:0;overflow:hidden;box-shadow:0 6px 18px rgba(16,24,32,.25);display:flex;align-items:center;justify-content:center;margin-" + cfg.position + ":0;margin-" + (cfg.position === "left" ? "right" : "left") + ":auto}",
     ".wk-launch img{width:100%;height:100%;object-fit:cover}",
-    "@media (prefers-reduced-motion:no-preference){.wk-panel{transition:opacity .15s}}",
+    ".wk-pop{display:none;position:relative;width:300px;max-width:calc(100vw - 32px);background:#fff;border:1px solid #dfe3e6;border-radius:16px;padding:12px 14px;margin-bottom:12px;box-shadow:0 10px 28px rgba(16,24,32,.16);cursor:pointer}",
+    ".wk-pop.on{display:flex;gap:10px;align-items:flex-start}",
+    ".wk-pop img,.wk-pop .wk-av{width:34px;height:34px;flex:none}.wk-pop .wk-av{background:" + C + "}",
+    ".wk-pop .wk-pt{white-space:pre-wrap;font-size:14px;line-height:1.6;padding-inline-end:16px}",
+    ".wk-pop .wk-pa{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}",
+    ".wk-pop .wk-pa button,.wk-pop .wk-pa a{padding:6px 10px;border-radius:999px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;text-decoration:none;border:1px solid " + C + ";background:#fff;color:" + C + "}",
+    ".wk-pop .wk-pa .go{background:" + C + ";color:#fff}",
+    ".wk-pop .wk-px{position:absolute;top:6px;inset-inline-end:6px;width:24px;height:24px;border:0;border-radius:6px;background:transparent;color:#5c6670;cursor:pointer;font-size:16px;line-height:1}",
+    ".wk-pop .wk-px:hover{background:#f0f2f4}",
+    "@media (prefers-reduced-motion:no-preference){.wk-panel{transition:opacity .15s}.wk-pop.on{animation:wkIn .25s ease both}}",
+    "@keyframes wkIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}",
   ].join("");
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
   const style = el("style"); style.textContent = css; document.head.append(style);
@@ -131,7 +159,8 @@ export function widgetScript(channelId: string, settings: WidgetSettings): strin
     svg.append(p); return svg;
   };
   launcher.append(cfg.avatarUrl ? picture(cfg.avatarUrl, "", (i) => i.replaceWith(chatIcon())) : chatIcon());
-  host.append(panel, launcher); document.body.append(host);
+  const pop = el("div", "wk-pop"); pop.setAttribute("role", "status");
+  host.append(pop, panel, launcher); document.body.append(host);
   const scroll = () => { list.scrollTop = list.scrollHeight; };
   // Text with its https links as anchors, built node by node: no HTML is ever parsed.
   const linkify = (node, text) => {
@@ -236,12 +265,111 @@ export function widgetScript(channelId: string, settings: WidgetSettings): strin
     openNow = open === undefined ? !openNow : open;
     panel.style.display = openNow ? "flex" : "none";
     launcher.setAttribute("aria-expanded", String(openNow));
-    if (openNow) { input.focus(); scroll(); poll(); }
+    if (openNow) { hidePop(); input.focus(); scroll(); poll(); }
   };
   launcher.addEventListener("click", () => toggle());
   closeBtn.addEventListener("click", () => toggle(false));
   document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && openNow) toggle(false); });
   form.addEventListener("submit", (ev) => { ev.preventDefault(); const text = input.value.trim(); input.value = ""; submit(text); });
+  // ---- Popups (ADR-123 §2): the business's words, page by page; the visitor can close them. ----
+  const loggedIn = () => !!identity();
+  const pageLang = () => {
+    const l = (document.documentElement.getAttribute("lang") || "").toLowerCase();
+    if (l.indexOf("en") === 0) return "en";
+    if (l.indexOf("ar") === 0) return "ar";
+    return /^\/en(?:[-_][a-z]{2,3})?(?:\/|$)/i.test(location.pathname) ? "en" : "ar";
+  };
+  const words = (p, key) => (pageLang() === "en" && p.en && p.en[key] ? p.en[key] : p[key]);
+  const urlHas = (pats) => {
+    const here = (location.host + location.pathname + location.search).toLowerCase();
+    let dec = here; try { dec = decodeURIComponent(here); } catch (e) { /* keep encoded */ }
+    return (pats || []).some((p) => { const q = String(p).trim().toLowerCase(); return !!q && (here.indexOf(q) !== -1 || dec.indexOf(q) !== -1); });
+  };
+  const hasEl = (sel) => { try { return !!(sel && document.querySelector(sel)); } catch (e) { return false; } };
+  const textHas = (pats) => {
+    const parts = [document.title || ""];
+    try { document.querySelectorAll("h1, .breadcrumb").forEach((n, i) => { if (i < 6) parts.push(n.textContent || ""); }); } catch (e) { /* none */ }
+    const txt = parts.join(" ").replace(/\s+/g, " ").toLowerCase();
+    return (pats || []).some((p) => { const q = String(p).trim().toLowerCase(); return !!q && txt.indexOf(q) !== -1; });
+  };
+  const isHome = () => /^\/(?:(?:ar|en)(?:[_-][a-z0-9]{2,4})?\/?)?(?:home\/?)?$/.test(location.pathname.toLowerCase());
+  const inWindow = (p) => {
+    const now = Date.now(), from = p.activeFrom ? Date.parse(p.activeFrom) : NaN, until = p.activeUntil ? Date.parse(p.activeUntil) : NaN;
+    return !(!isNaN(from) && now < from) && !(!isNaN(until) && now >= until);
+  };
+  const targeted = (p) => !!(p.showOn || p.showOnSelector || p.showOnHome || p.showOnText);
+  const matches = (p) => {
+    if (!inWindow(p)) return false;
+    if (p.excludeOn && urlHas(p.excludeOn)) return false;
+    if (p.excludeOnSelector && hasEl(p.excludeOnSelector)) return false;
+    if (!targeted(p)) return true;
+    return !!((p.showOnHome && isHome()) || (p.showOnSelector && hasEl(p.showOnSelector)) || (p.showOn && urlHas(p.showOn)) || (p.showOnText && textHas(p.showOnText)));
+  };
+  const visible = () => {
+    const logged = loggedIn();
+    const list = cfg.popups.filter(matches).filter((p) => (p.guestOnly ? !logged : p.loggedInOnly ? logged : true));
+    const first = list.filter((p) => p.priority), rest = list.filter((p) => !p.priority);
+    return first.concat(rest.filter(targeted), rest.filter((p) => !targeted(p)));
+  };
+  const courseName = () => {
+    const pick = (sel) => { try { const n = sel && document.querySelector(sel); return n ? (n.textContent || "").replace(/\s+/g, " ").trim().slice(0, 80) : ""; } catch (e) { return ""; } };
+    const name = pick(cfg.courseNameSelector) || (document.title || "").split(/\s[|\-–—•·]\s/)[0].trim().slice(0, 80);
+    return name.length > 2 ? name : pageLang() === "en" ? "this course" : "هذه الدورة";
+  };
+  const fill = (s) => (s && s.indexOf("{{course}}") !== -1 ? s.split("{{course}}").join(courseName()) : s || "");
+  // Double-asterisk bold and line breaks only, built as text nodes.
+  const rich = (node, text) => {
+    text.split("**").forEach((part, i) => { if (!part) return; if (i % 2) node.append(el("b", "", part)); else node.append(document.createTextNode(part)); });
+  };
+  const dismissKey = "wakeel-pop-off-" + cfg.id + "-" + (loggedIn() ? "in" : "out");
+  const dismissed = () => { try { return sessionStorage.getItem(dismissKey) === "1"; } catch (e) { return false; } };
+  let popIndex = 0, popTimer = 0, popRotate = 0, popOn = false;
+  const renderPop = () => {
+    const list = visible(); const p = list[popIndex % list.length]; if (!p) return false;
+    const en = pageLang() === "en";
+    pop.replaceChildren(avatar());
+    pop.dir = en ? "ltr" : "rtl";
+    const body = el("div"); const t = el("div", "wk-pt"); t.dir = "auto"; rich(t, fill(words(p, "text"))); body.append(t);
+    const acts = el("div", "wk-pa");
+    const ask = words(p, "ask");
+    if (ask) {
+      const b = el("button", "go", words(p, "askLabel") || (en ? "Chat with us" : "تحدث معنا")); b.type = "button";
+      b.addEventListener("click", (ev) => { ev.stopPropagation(); hidePop(); toggle(true); submit(fill(ask)); });
+      acts.append(b);
+    }
+    if (p.link) {
+      const a = el("a", "", words(p, "linkLabel") || (en ? "Open" : "افتح الرابط")); a.href = p.link; a.target = "_blank"; a.rel = "noopener noreferrer";
+      a.addEventListener("click", (ev) => ev.stopPropagation()); acts.append(a);
+    }
+    if (p.code) {
+      const label = words(p, "codeLabel") || p.code;
+      const b = el("button", "", label + ": " + p.code); b.type = "button";
+      b.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        const done = () => { b.textContent = (en ? "Copied: " : "تم النسخ: ") + p.code; setTimeout(() => { b.textContent = label + ": " + p.code; }, 2200); };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(p.code).then(done, done); else done();
+      });
+      acts.append(b);
+    }
+    if (acts.childNodes.length) body.append(acts);
+    const x = el("button", "wk-px", "×"); x.type = "button"; x.setAttribute("aria-label", en ? "Dismiss" : "إخفاء");
+    x.addEventListener("click", (ev) => { ev.stopPropagation(); hidePop(); try { sessionStorage.setItem(dismissKey, "1"); } catch (e) { /* private mode */ } });
+    pop.append(body, x);
+    return true;
+  };
+  function hidePop() { clearTimeout(popTimer); clearInterval(popRotate); pop.classList.remove("on"); popOn = false; }
+  const showPop = () => {
+    if (!cfg.popups.length || dismissed() || openNow || popOn) return;
+    popTimer = setTimeout(() => {
+      if (openNow || dismissed() || !renderPop()) return;
+      pop.classList.add("on"); popOn = true;
+      popRotate = setInterval(() => { if (!popOn || visible().length < 2) return; popIndex++; renderPop(); }, cfg.popupRotateMs);
+    }, cfg.popupDelayMs);
+  };
+  pop.addEventListener("click", () => { hidePop(); toggle(true); });
+  closeBtn.addEventListener("click", () => setTimeout(showPop, 0));
+  showPop();
+
   if (cfg.greeting) bubble(cfg.greeting, false);
   if (cfg.starters.length && !session) starterWrap = pills(cfg.starters.map((s) => ({ label: s, value: s })), (it) => submit(it.value));
   poll();

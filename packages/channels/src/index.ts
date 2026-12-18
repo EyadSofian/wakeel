@@ -10,3 +10,4 @@ export * from "./site-identity";
 export * from "./types";
 export * from "./web-chat";
 export * from "./whatsapp";
+export * from "./widget-popups";
