@@ -27,6 +27,7 @@ interface Shot {
   cards?: boolean;
   connectorRun?: boolean;
   connector?: "connected" | "none";
+  aiCards?: boolean;
 }
 
 /** Reloads the page with the quota answering this subscription phase (ADR-098 §4). */
@@ -352,6 +353,32 @@ const SHOTS: Shot[] = [
     },
   },
   {
+    // ADR-120 §2: an AI task card that classifies into the builder's labels.
+    screen: "agent-build-ai-task",
+    route: `/w/${WS}/b/${BOT}`,
+    states: ["default", "rtl"],
+    aiCards: true,
+    prepare: async (page) => {
+      await page.getByText("classify_message", { exact: true }).first().click();
+      const section = page.getByRole("heading", { name: /^(AI task|مهمة ذكاء اصطناعي)$/ });
+      await expect(section).toBeVisible();
+      await section.evaluate((el) => el.scrollIntoView({ block: "start" }));
+    },
+  },
+  {
+    // ADR-120 §2: an image card on Google with a portrait shape and a house style.
+    screen: "agent-build-image",
+    route: `/w/${WS}/b/${BOT}`,
+    states: ["default", "rtl"],
+    aiCards: true,
+    prepare: async (page) => {
+      await page.getByText("make_poster", { exact: true }).first().click();
+      const section = page.getByRole("heading", { name: /^(Image|صورة)$/ });
+      await expect(section).toBeVisible();
+      await section.evaluate((el) => el.scrollIntoView({ block: "start" }));
+    },
+  },
+  {
     // ADR-120 §1a: no Odoo account yet, so the card offers Connect in place.
     screen: "agent-build-connector-none",
     route: `/w/${WS}/b/${BOT}`,
@@ -611,6 +638,7 @@ for (const shot of SHOTS) {
             cards: shot.cards ?? false,
             ...(shot.connectorRun ? { connectorRun: state === "default" ? "confirmed" : "uncertain" } : {}),
             ...(shot.connector ? { connector: shot.connector } : {}),
+            ...(shot.aiCards ? { aiCards: true } : {}),
           });
           await page.clock.setFixedTime(SHOT_TIME);
           await page.goto(shot.route);

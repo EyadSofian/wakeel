@@ -3,7 +3,7 @@ import { createGoogle } from "@ai-sdk/google";
 import { createOpenAI } from "@ai-sdk/openai";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { AppError } from "@wakeel/contracts";
-import type { EmbeddingModel, LanguageModel } from "ai";
+import type { EmbeddingModel, ImageModel, LanguageModel } from "ai";
 import type { ModelEntry } from "./registry";
 
 /**
@@ -21,6 +21,8 @@ export interface Credential {
 export interface ModelFactory {
   language(model: ModelEntry, credential: Credential): LanguageModel;
   embedding(model: ModelEntry, credential: Credential): EmbeddingModel;
+  /** ADR-120 §2: an image model on the platform key. */
+  image?(provider: "openai" | "google", modelId: string, credential: Credential): ImageModel;
 }
 
 export const aiSdkModels: ModelFactory = {
@@ -43,6 +45,11 @@ export const aiSdkModels: ModelFactory = {
       case "tei":
         throw new AppError("model_not_configured");
     }
+  },
+  image(provider, modelId, c) {
+    return provider === "openai"
+      ? createOpenAI({ apiKey: c.apiKey }).image(modelId)
+      : createGoogle({ apiKey: c.apiKey }).image(modelId);
   },
   embedding(model, c) {
     switch (model.provider) {

@@ -41,12 +41,13 @@ describe("the card library", () => {
     expect(second?.name).toBe("run_workflow_2");
   });
 
-  test("ids are unique, and the voice, media and documents categories are listed as coming", () => {
+  test("ids are unique; voice and documents are coming, and media has only image generation ready", () => {
     expect(new Set(LIBRARY.map((c) => c.id)).size).toBe(LIBRARY.length);
     for (const cat of ["voice", "media", "documents"] as const) {
       const cards = LIBRARY.filter((c) => c.category === cat);
       expect(cards.length).toBeGreaterThan(0);
-      expect(cards.every((c) => !c.ready)).toBe(true);
+      // ADR-120 §2: generate_image runs on the platform keys (46.6); the rest of media waits.
+      expect(cards.filter((c) => c.ready).map((c) => c.id)).toEqual(cat === "media" ? ["generate_image"] : []);
     }
   });
 

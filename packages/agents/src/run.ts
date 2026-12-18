@@ -227,7 +227,12 @@ export async function runTurn(opts: RunTurnOptions): Promise<TurnResult> {
           const cards = cardsFor(stripped.codes, ledger);
           if (!text && cards.length === 0) continue;
           if (text) messages.push(text);
-          const dropped = stripped.codes.filter((c) => !cards.some((card) => card.source?.documentId.endsWith(c)));
+          const shownImages = new Set(cards.map((card) => card.imageUrl));
+          const dropped = stripped.codes.filter(
+            (c) =>
+              !cards.some((card) => card.source?.documentId.endsWith(c)) &&
+              !(c.toLowerCase().startsWith("img") && shownImages.has(ledger.resolve(c)?.imageUrl)),
+          );
           opts.emit({
             type: "message",
             at: ports.now().toISOString(),

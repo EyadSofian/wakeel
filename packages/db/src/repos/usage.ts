@@ -110,3 +110,14 @@ export async function usageByDay(
     quantity: z.number().parse(row["quantity"]),
   }));
 }
+
+/**
+ * ADR-120 §2: images this workspace made since the start of the UTC month, in every mode, for the
+ * monthly image limit. Emulator images cost the platform the same, so they count towards the cap
+ * (they are still never billed: billing reads only live usage).
+ */
+export async function imagesThisMonth(tx: Tx, now: Date): Promise<number> {
+  const result = await tx.execute(sql`select coalesce(sum(quantity), 0)::float8 as n from usage_events
+    where kind = 'images' and at >= date_trunc('month', ${now.toISOString()}::timestamptz at time zone 'UTC') at time zone 'UTC'`);
+  return z.number().parse(result.rows[0]?.["n"]);
+}

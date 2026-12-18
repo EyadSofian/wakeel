@@ -128,6 +128,27 @@ const ODOO_TOOL = {
   },
 };
 
+/** ADR-120 §2: an AI task that sorts messages and an image card with a house style. */
+const CLASSIFY_TOOL = {
+  kind: "ai_task",
+  name: "classify_message",
+  description: "Sorts what the customer wants into one label, so the agent can route or answer the right way.",
+  approval: "never",
+  task: "classify",
+  labels: ["استفسار", "شراء", "شكوى", "أخرى"],
+  length: "short",
+  instructions: "شكوى تعني مشكلة في التوصيل أو الدفع.",
+};
+const IMAGE_TOOL = {
+  kind: "image",
+  name: "make_poster",
+  description: "Makes a course poster the customer asked for and shows it in the reply.",
+  approval: "always",
+  provider: "google",
+  size: "1024x1536",
+  style: "Flat illustration, brand turquoise and white, Arabic title at the top.",
+};
+
 export const PROPOSED = {
   ...SPEC,
   instructions: `${SPEC.instructions}\n- اجعل الردود قصيرة وواضحة.`,
@@ -317,6 +338,7 @@ export async function mockAgents(
     cards?: boolean;
     connectorRun?: "confirmed" | "uncertain";
     connector?: "connected" | "none";
+    aiCards?: boolean;
   } = {},
 ) {
   await mockApi(page, state === "empty" ? "empty" : state === "loading" || state === "error" ? state : "default");
@@ -494,7 +516,13 @@ export async function mockAgents(
     if (path === agentBase && method === "GET") {
       if (state === "loading") return;
       if (state === "error") return json(route, 500, problem);
-      const spec = opts.connector ? { ...SPEC, tools: [...SPEC.tools, ODOO_TOOL] } : opts.invalid ? { ...SPEC } : SPEC;
+      const spec = opts.aiCards
+        ? { ...SPEC, tools: [...SPEC.tools, CLASSIFY_TOOL, IMAGE_TOOL] }
+        : opts.connector
+          ? { ...SPEC, tools: [...SPEC.tools, ODOO_TOOL] }
+          : opts.invalid
+            ? { ...SPEC }
+            : SPEC;
       return route.fulfill({
         status: 200,
         contentType: "application/json",

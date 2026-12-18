@@ -1,5 +1,7 @@
 /** Route-local catalogue: the library cards' titles and lines (ADR-102 §3), loaded with the library. */
 export const cardItemsEn = {
+  "cards.item.summarize_text.title": "Summarise text",
+  "cards.item.summarize_text.detail": "Shorten a long text, such as a conversation or a document, to a few sentences.",
   "cards.item.odoo_find.title": "Find in Odoo",
   "cards.item.odoo_find.detail": "Look a product, course or customer up in Odoo and answer from the real record.",
   "cards.item.odoo_create.title": "Create in Odoo",
