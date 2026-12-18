@@ -303,12 +303,12 @@ export function autoRetrieveMiddleware(opts: {
               hits: hits.length,
               ms: Math.max(0, opts.ports.now().getTime() - started.getTime()),
             });
-            return hits.map((hit) => ({ hit, cards: k.cards }));
+            return hits.map((hit) => ({ hit, cards: k.cards, price: k.cardPrices }));
           }),
         );
         const found = results.flat().sort((a, b) => b.hit.score - a.hit.score);
         const hits = found.map((f) => f.hit);
-        const codes = found.map((f) => opts.ledger?.offer([f.hit], f.cards)[0]);
+        const codes = found.map((f) => opts.ledger?.offer([f.hit], f.cards, f.price)[0]);
         cached = { question, block: hits.length > 0 ? passagesForModel(hits, codes) : "" };
       }
       if (!cached.block) return handler(request);

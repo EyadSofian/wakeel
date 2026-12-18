@@ -138,7 +138,7 @@ export function knowledgeTool(k: KnowledgeSpec, ports: AgentPorts, ledger?: Card
       topK: k.topK,
       signal: ctx.signal,
     });
-    return passagesForModel(hits, ledger?.offer(hits, k.cards) ?? []);
+    return passagesForModel(hits, ledger?.offer(hits, k.cards, k.cardPrices) ?? []);
   });
 }
 

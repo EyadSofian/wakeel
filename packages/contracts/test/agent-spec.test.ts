@@ -48,7 +48,7 @@ describe("AgentSpec", () => {
     expect(spec.language).toBe("auto");
     expect(spec.model).toEqual({ id: "gpt-6.1-terra", fallbacks: [], reasoning: "auto" });
     expect(spec.limits).toEqual({ modelCalls: 12, toolCalls: 24, turnSeconds: 120 });
-    expect(spec.knowledge[0]).toMatchObject({ topK: 6, autoRetrieve: false });
+    expect(spec.knowledge[0]).toMatchObject({ topK: 6, autoRetrieve: false, cards: true, cardPrices: true });
     expect(spec.tools[0]).toMatchObject({ approval: "never", access: "read" });
     expect(approvalTools(spec)).toEqual(["create_lead"]);
     expect(searchToolName(spec.knowledge[0]!)).toBe("search_courses");
@@ -64,6 +64,14 @@ describe("AgentSpec", () => {
     });
     expect(AgentSpec.safeParse({ ...full, appearance: { icon: "https://x.example/a.png" } }).success).toBe(false);
     expect(AgentSpec.safeParse({ ...full, appearance: { color: "#ff00ff" } }).success).toBe(false);
+  });
+
+  test("a knowledge entry can show page cards without prices (ADR-122)", () => {
+    const spec = AgentSpec.parse({ ...full, knowledge: [{ ...full.knowledge[0], cardPrices: false }] });
+    expect(spec.knowledge[0]).toMatchObject({ cards: true, cardPrices: false });
+    expect(AgentSpec.safeParse({ ...full, knowledge: [{ ...full.knowledge[0], cardPrices: "no" }] }).success).toBe(
+      false,
+    );
   });
 
   test("keeps Arabic and mixed-direction text as written", () => {
