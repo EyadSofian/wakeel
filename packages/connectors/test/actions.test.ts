@@ -1,5 +1,5 @@
-import { expect, test, vi } from "vitest";
-import { prepareConnectorAction } from "../src/actions";
+import { describe, expect, test, vi } from "vitest";
+import { columnLetter, prepareConnectorAction, rangeStart } from "../src/actions";
 import type { HttpRequest } from "../src/http";
 
 const sheet = {
@@ -210,4 +210,165 @@ test("Zoho search treats no content as no records, and notes go to the given rec
   );
   await expect(note.send(post, { ...secrets, apiOrigin: "https://www.zohoapis.com" })).resolves.toEqual({ id: "900" });
   expect(post.mock.calls[0]?.[0]?.url).toBe("https://www.zohoapis.com/crm/v8/Contacts/12001/Notes");
+});
+
+describe("edge cases", () => {
+  const reply = (status: number, payload: unknown) => async () => ({
+    status,
+    headers: {},
+    text: typeof payload === "string" ? payload : JSON.stringify(payload),
+  });
+
+  test("A1 helpers find where a pinned range starts", () => {
+    expect(columnLetter(0)).toBe("A");
+    expect(columnLetter(26)).toBe("AA");
+    expect(rangeStart("Leads!B2:F")).toEqual({ sheet: "Leads", col: 1, row: 2 });
+    expect(rangeStart("A:C")).toEqual({ sheet: null, col: 0, row: 1 });
+    expect(() => rangeStart("Leads!:")).toThrow();
+  });
+
+  test("Odoo get returns found false, turns links and lists into text, and refuses bad shapes", async () => {
+    const spec = {
+      connector: "odoo" as const,
+      action: "get_record",
+      fixed: { model: "res.partner", fields: ["name", "tag_ids", "parent_id", "active", "country", "note"] },
+    };
+    const get = prepareConnectorAction(spec, { id: 9 });
+    await expect(get.send(rpc([]), odooSession)).resolves.toEqual({ found: false });
+    await expect(
+      get.send(
+        rpc([
+          {
+            id: 9,
+            name: "Mona",
+            tag_ids: [1, 2],
+            parent_id: false,
+            active: true,
+            country: { name: "Egypt" },
+            note: null,
+          },
+        ]),
+        odooSession,
+      ),
+    ).resolves.toEqual({
+      found: true,
+      record: { id: 9, name: "Mona", tag_ids: "1, 2", parent_id: false, active: true, country: "Egypt", note: null },
+    });
+    await expect(get.send(rpc("nope"), odooSession)).rejects.toMatchObject({ code: "connector_request_failed" });
+    await expect(get.send(reply(500, "oops"), odooSession)).rejects.toMatchObject({ code: "connector_request_failed" });
+    await expect(get.send(reply(200, "[]"), odooSession)).rejects.toMatchObject({ code: "connector_request_failed" });
+    await expect(get.send(rpc([]), { ...odooSession, odoo: undefined } as never)).rejects.toMatchObject({
+      code: "connector_request_failed",
+    });
+    expect(() => prepareConnectorAction(spec, { id: "9" })).toThrow();
+  });
+
+  test("Odoo error without a name is reported generically", async () => {
+    const search = prepareConnectorAction(
+      {
+        connector: "odoo",
+        action: "search_records",
+        fixed: { model: "res.partner", fields: ["name"], searchFields: ["name"] },
+      },
+      { query: "x" },
+    );
+    await expect(
+      search.send(reply(200, { jsonrpc: "2.0", error: { message: "x" } }), odooSession),
+    ).rejects.toMatchObject({
+      detail: "Odoo refused the call with an error.",
+    });
+  });
+
+  test("Sheets append by named columns fills missing cells, and unknown columns fail", async () => {
+    const http = vi.fn(async (_request: HttpRequest) => ({
+      status: 200,
+      headers: {},
+      text: JSON.stringify({ updates: { updatedRange: "Leads!A5:C5", updatedRows: 1 } }),
+    }));
+    const append = prepareConnectorAction(
+      {
+        connector: "google_sheets",
+        action: "append_row",
+        fixed: { ...sheet.fixed, columns: ["Name", "Phone", "Note"] },
+      },
+      { Name: "منى", Phone: "0100" },
+    );
+    await append.send(http, secrets);
+    expect(JSON.parse(http.mock.calls[0]?.[0]?.body ?? "").values).toEqual([["منى", "0100", ""]]);
+    const find = prepareConnectorAction(
+      { connector: "google_sheets", action: "find_rows", fixed: { ...sheet.fixed, matchColumn: "Missing" } },
+      { value: "x" },
+    );
+    await expect(find.send(reply(200, { values: [["Name"]] }), secrets)).rejects.toMatchObject({
+      detail: "The sheet has no column named Missing.",
+    });
+    await expect(find.send(reply(200, {}), secrets)).rejects.toMatchObject({ code: "connector_request_failed" });
+  });
+
+  test("Sheets update reports a missing row without writing", async () => {
+    const http = vi.fn(
+      reply(200, {
+        values: [
+          ["Phone", "Status"],
+          ["0100", "new"],
+        ],
+      }),
+    );
+    const update = prepareConnectorAction(
+      {
+        connector: "google_sheets",
+        action: "update_row",
+        fixed: { spreadsheetId: "fixture_sheet", range: "B3:C", matchColumn: "Phone", columns: ["Status"] },
+      },
+      { match: "0999", values: { Status: "won" } },
+    );
+    await expect(update.send(http, secrets)).resolves.toEqual({ updated: false, reason: "No row has that value." });
+    expect(http).toHaveBeenCalledTimes(1);
+  });
+
+  test("Zoho get, create and update with the record id from the model", async () => {
+    const region = { ...secrets, apiOrigin: "https://www.zohoapis.com" };
+    const get = prepareConnectorAction(
+      { connector: "zoho_crm", action: "get_record", fixed: { module: "Deals", fields: ["Deal_Name"] } },
+      { recordId: "55" },
+    );
+    await expect(get.send(reply(200, { data: [{ id: "55", Deal_Name: "Big" }] }), region)).resolves.toEqual({
+      data: [{ id: "55", Deal_Name: "Big" }],
+    });
+    await expect(get.send(reply(200, { data: [{ id: "66" }] }), region)).rejects.toMatchObject({
+      detail: "Zoho answered with another record.",
+    });
+    await expect(get.send(reply(204, ""), region)).resolves.toEqual({ data: [] });
+    const ok = { data: [{ status: "success", details: { id: "55" } }] };
+    const create = prepareConnectorAction(
+      { connector: "zoho_crm", action: "create_record", fixed: { module: "Leads", writableFields: ["Last_Name"] } },
+      { Last_Name: "Ali" },
+    );
+    await expect(create.send(reply(201, ok), region)).resolves.toEqual({ id: "55" });
+    expect(() =>
+      prepareConnectorAction(
+        {
+          ...create,
+          connector: "zoho_crm",
+          action: "create_record",
+          fixed: { module: "Leads", writableFields: ["Last_Name"] },
+        },
+        {},
+      ),
+    ).toThrow();
+    const update = prepareConnectorAction(
+      { connector: "zoho_crm", action: "update_record", fixed: { module: "Leads", writableFields: ["Phone"] } },
+      { recordId: "77", values: { Phone: "1" } },
+    );
+    await expect(update.send(reply(200, ok), region)).rejects.toMatchObject({
+      detail: "Zoho answered with another record.",
+    });
+    await expect(update.send(reply(200, { data: [{ status: "error" }] }), region)).rejects.toMatchObject({
+      code: "connector_request_failed",
+    });
+  });
+
+  test("an unsupported pair is refused before anything is sent", () => {
+    expect(() => prepareConnectorAction({ connector: "zoho_crm", action: "find_rows", fixed: {} }, {})).toThrow();
+  });
 });
