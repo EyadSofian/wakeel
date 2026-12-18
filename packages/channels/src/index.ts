@@ -1,3 +1,4 @@
+export * from "./chatwoot-desk";
 export * from "./crypto";
 export * from "./custom";
 export * from "./graph";
@@ -5,6 +6,7 @@ export * from "./http";
 export * from "./messenger";
 export * from "./registry";
 export * from "./simulator";
+export * from "./site-identity";
 export * from "./types";
 export * from "./web-chat";
 export * from "./whatsapp";

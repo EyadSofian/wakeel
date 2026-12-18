@@ -1,10 +1,17 @@
 import { randomBytes } from "node:crypto";
 import {
+  ChatwootDesk,
+  DeskError,
+  type DeskIds,
+  DeskSettings,
   driverFor,
+  type HttpPort,
   originAllowed,
   signVisitorToken,
+  verifySiteIdentity,
   verifyVisitorToken,
   WebChatMessage,
+  type WidgetMessage,
   webChatDriver,
 } from "@wakeel/channels";
 import { BRAND } from "@wakeel/config/brand";
@@ -13,7 +20,7 @@ import type { Database, Keyring } from "@wakeel/db";
 import { applyBatch } from "@wakeel/inbox/pipeline";
 import { getChannelRow, openChannelSecrets, readWebChat, storeReceipt } from "@wakeel/inbox/store";
 import Fastify from "fastify";
-import { widgetScript } from "./widget";
+import { widgetScript, widgetSettings } from "./widget";
 
 /**
  * The public channel intake (ADR-114 §2). Two surfaces: provider webhooks, which are verified on
@@ -30,6 +37,10 @@ export interface ChannelsDeps {
   now?: () => Date;
   /** Requests per channel per minute before the intake answers 429. */
   ratePerMinute?: number;
+  /** ADR-123: how a desk channel reaches its Chatwoot (egress in production). */
+  deskHttp?: (workspaceId: string) => HttpPort;
+  /** Logs a refused identity or a desk failure: a code, never the token or a secret. */
+  log?: (code: string, data: Record<string, unknown>) => void;
 }
 
 const PROBLEM = "application/problem+json";
@@ -54,12 +65,15 @@ export function buildChannelsApp(deps: ChannelsDeps) {
   };
 
   app.setErrorHandler(async (error, request, reply) => {
+    if (error instanceof DeskError) deps.log?.("desk_failed", { operation: error.operation, status: error.status });
     const appError =
       error instanceof AppError
         ? error
-        : (error as { statusCode?: number }).statusCode === 413
-          ? new AppError("payload_too_large", { limit: "1 MB" })
-          : new AppError("internal_error");
+        : error instanceof DeskError
+          ? new AppError("channel_desk_failed")
+          : (error as { statusCode?: number }).statusCode === 413
+            ? new AppError("payload_too_large", { limit: "1 MB" })
+            : new AppError("internal_error");
     const problem: Problem = {
       type: `${BRAND.errorTypeBase}:${appError.code}`,
       title: appError.title,
@@ -144,19 +158,10 @@ export function buildChannelsApp(deps: ChannelsDeps) {
     const file = (request.params as { file: string }).file;
     if (!file.endsWith(".js")) throw new AppError("not_found");
     const channel = await openChannel(file.slice(0, -3), "web_chat");
-    const s = channel.settings as Record<string, unknown>;
-    const color = typeof s["color"] === "string" && /^#[0-9a-fA-F]{6}$/.test(s["color"]) ? s["color"] : "#0e7c7b";
     return reply
       .type("application/javascript; charset=utf-8")
       .header("cache-control", "public, max-age=300")
-      .send(
-        widgetScript(channel.row.id, {
-          title: typeof s["title"] === "string" ? s["title"].slice(0, 60) : "Chat",
-          greeting: typeof s["greeting"] === "string" ? s["greeting"].slice(0, 300) : "",
-          color,
-          lang: s["language"] === "en" ? "en" : "ar",
-        }),
-      );
+      .send(widgetScript(channel.row.id, widgetSettings(channel.settings as Record<string, unknown>)));
   });
 
   app.options("/chat/v1/:channelId/*", async (request, reply) => {
@@ -185,9 +190,70 @@ export function buildChannelsApp(deps: ChannelsDeps) {
     if (limited(`session:${request.ip}`)) return reply.code(429).send();
     const signingKey = channel.secrets["signingKey"];
     if (!signingKey) throw new AppError("channel_unavailable");
-    const visitorId = `v_${randomBytes(12).toString("base64url")}`;
-    return { token: signVisitorToken(signingKey, channelId, visitorId, Math.floor(now().getTime() / 1000)), visitorId };
+    const seconds = Math.floor(now().getTime() / 1000);
+    // A visitor who already has a token keeps their id, so signing in on the site continues the chat.
+    const header = request.headers["authorization"];
+    const prior = verifyVisitorToken(
+      signingKey,
+      channelId,
+      typeof header === "string" ? header.replace(/^Bearer\s+/i, "") : undefined,
+      seconds,
+    );
+    const visitorId = prior.ok ? prior.visitorId : `v_${randomBytes(12).toString("base64url")}`;
+    const desk = deskOf(channel);
+    if (!desk) return { token: signVisitorToken(signingKey, channelId, visitorId, seconds), visitorId };
+    // ADR-123 §3: a site identity is trusted only when its signature verifies; otherwise the visitor
+    // stays anonymous, and keeps whatever their own token already held.
+    const body = (safeJson(typeof request.body === "string" ? request.body : "") ?? {}) as { identity?: unknown };
+    let ids: DeskIds | undefined = prior.ok ? prior.desk : undefined;
+    if (typeof body.identity === "string" && body.identity) {
+      const checked = verifySiteIdentity(channel.secrets["identitySecret"] ?? "", body.identity, seconds);
+      if (checked.ok) {
+        const id = checked.identity;
+        const contact = await desk.client.contactFor({
+          identifier: `site:${id.sub}`,
+          ...(id.name ? { name: id.name } : {}),
+          ...(id.email ? { email: id.email } : {}),
+          ...(id.phone ? { phone: id.phone } : {}),
+          ...(id.attributes ? { attributes: id.attributes } : {}),
+        });
+        const conversation = await desk.client.conversationFor(contact);
+        ids = { contact, conversation, verified: true };
+      } else {
+        deps.log?.(checked.code, { channelId });
+      }
+    }
+    return {
+      token: signVisitorToken(signingKey, channelId, visitorId, seconds, ids),
+      visitorId,
+      identified: ids?.verified === true,
+    };
   });
+
+  /** ADR-123 §1: the channel's Chatwoot desk, or undefined for an Inbox-backed web chat. */
+  const deskOf = (channel: {
+    workspaceId: string;
+    settings: Record<string, unknown>;
+    secrets: Record<string, string>;
+  }) => {
+    const parsed = DeskSettings.safeParse(channel.settings["desk"]);
+    if (!parsed.success) return undefined;
+    const token = channel.secrets["chatwootToken"];
+    if (!token || !deps.deskHttp) throw new AppError("channel_unavailable");
+    return { settings: parsed.data, client: new ChatwootDesk(parsed.data, token, deps.deskHttp(channel.workspaceId)) };
+  };
+
+  // Many open widgets read the same conversation: one Chatwoot read a second, per conversation.
+  const deskCache = new Map<number, { at: number; messages: WidgetMessage[] }>();
+  const readDesk = async (client: ChatwootDesk, conversation: number): Promise<WidgetMessage[]> => {
+    const t = now().getTime();
+    const hit = deskCache.get(conversation);
+    if (hit && t - hit.at < 1_000) return hit.messages;
+    const messages = await client.messages(conversation);
+    deskCache.set(conversation, { at: t, messages });
+    if (deskCache.size > 5_000) deskCache.delete(deskCache.keys().next().value as number);
+    return messages;
+  };
 
   const authed = async (
     request: { params: unknown; headers: Record<string, string | string[] | undefined> },
@@ -199,12 +265,41 @@ export function buildChannelsApp(deps: ChannelsDeps) {
     const token = typeof header === "string" ? header.replace(/^Bearer\s+/i, "") : undefined;
     const checked = verifyVisitorToken(signingKey, v.channelId, token, Math.floor(now().getTime() / 1000));
     if (!checked.ok) throw new AppError("channel_signature_invalid");
-    return { ...v, visitorId: checked.visitorId };
+    return { ...v, visitorId: checked.visitorId, desk: checked.desk };
   };
 
   app.post("/chat/v1/:channelId/messages", async (request, reply) => {
     const v = await authed(request, reply);
     if (limited(`chat:${v.visitorId}`)) return reply.code(429).send();
+    const desk = deskOf(v.channel);
+    if (desk) {
+      const parsed = WebChatMessage.safeParse(safeJson(typeof request.body === "string" ? request.body : ""));
+      if (!parsed.success) {
+        throw new AppError(
+          "validation_failed",
+          {},
+          { errors: [{ path: "text", code: "invalid", message: "Write a message of 1 to 4000 characters." }] },
+        );
+      }
+      let ids = v.desk;
+      if (!ids) {
+        const contact = await desk.client.contactFor({
+          identifier: `visitor:${v.visitorId}`,
+          ...(parsed.data.name ? { name: parsed.data.name } : {}),
+          ...(parsed.data.email ? { email: parsed.data.email } : {}),
+          ...(parsed.data.phone ? { phone: parsed.data.phone } : {}),
+        });
+        ids = { contact };
+      }
+      if (!ids.conversation) ids = { ...ids, conversation: await desk.client.conversationFor(ids.contact) };
+      await desk.client.postVisitorMessage(ids.conversation as number, parsed.data.text, parsed.data.page);
+      deskCache.delete(ids.conversation as number);
+      const signingKey = v.channel.secrets["signingKey"] ?? "";
+      return reply.code(202).send({
+        ok: true,
+        token: signVisitorToken(signingKey, v.channelId, v.visitorId, Math.floor(now().getTime() / 1000), ids),
+      });
+    }
     const raw = {
       method: "POST",
       rawBody: typeof request.body === "string" ? request.body : "",
@@ -235,6 +330,15 @@ export function buildChannelsApp(deps: ChannelsDeps) {
   app.get("/chat/v1/:channelId/messages", async (request, reply) => {
     const v = await authed(request, reply);
     const after = Number((request.query as { after?: string }).after ?? 0);
+    const desk = deskOf(v.channel);
+    if (desk) {
+      const conversation = v.desk?.conversation;
+      if (!conversation) return reply.header("cache-control", "no-store").send({ messages: [] });
+      if (limited(`read:${v.visitorId}`)) return reply.code(429).send();
+      const messages = await readDesk(desk.client, conversation);
+      const from = Number.isFinite(after) && after >= 0 ? after : 0;
+      return reply.header("cache-control", "no-store").send({ messages: messages.filter((m) => m.id > from) });
+    }
     const read = await deps.db.withWorkspace(v.channel.workspaceId, (tx) =>
       readWebChat(tx, {
         channelId: v.channelId,

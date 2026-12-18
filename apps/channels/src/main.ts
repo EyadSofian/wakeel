@@ -1,5 +1,6 @@
 /** channels service entry: public webhooks and the website chat widget (ADR-114). */
-import { commonEnv, databaseEnv, loadConfigOrExit, masterKeyEnv, redisEnv } from "@wakeel/config";
+import { egressHttp } from "@wakeel/channels";
+import { commonEnv, databaseEnv, egressClientEnv, loadConfigOrExit, masterKeyEnv, redisEnv } from "@wakeel/config";
 import { createDatabase } from "@wakeel/db";
 import { createLogger } from "@wakeel/telemetry";
 import { Queue } from "bullmq";
@@ -20,7 +21,14 @@ const channelsEnv = {
   },
 };
 
-const config = loadConfigOrExit({ ...commonEnv, ...databaseEnv, ...redisEnv, ...masterKeyEnv, ...channelsEnv });
+const config = loadConfigOrExit({
+  ...commonEnv,
+  ...databaseEnv,
+  ...redisEnv,
+  ...masterKeyEnv,
+  ...egressClientEnv,
+  ...channelsEnv,
+});
 if (config) {
   const logger = createLogger({ service: "channels", level: config.logLevel });
   const db = createDatabase({ url: config.databaseUrl, applicationName: "wakeel-channels" });
@@ -59,6 +67,10 @@ if (config) {
     publish: async (workspaceId, event) => {
       await publisher.publish(`ws:${workspaceId}:inbox`, JSON.stringify(event));
     },
+    // ADR-123: a desk channel's Chatwoot is a tenant address, so it is reached only through egress.
+    deskHttp: (workspaceId) =>
+      egressHttp({ egressUrl: config.egressUrl, egressToken: config.egressToken.reveal(), workspaceId }),
+    log: (code, data) => logger.warn({ code, ...data }, "web chat desk"),
   });
   await app.listen({ port: config.channelsPort, host: config.channelsHost });
   logger.info({ port: config.channelsPort }, "channels listening");
