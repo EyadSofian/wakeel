@@ -405,6 +405,8 @@ export const KnowledgeSpec = z.object({
   autoRetrieve: z.boolean().default(false),
   /** ADR-093 §2: passages from pages with a picture may be shown as cards under the reply. */
   cards: z.boolean().default(true),
+  /** ADR-122: false shows those cards without the page's price (the date or description instead). */
+  cardPrices: z.boolean().default(true),
 });
 export type KnowledgeSpec = z.infer<typeof KnowledgeSpec>;
 

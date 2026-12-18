@@ -53,6 +53,7 @@ describe("assemble", () => {
         topK: 6,
         autoRetrieve: true,
         cards: true,
+        cardPrices: true,
       },
     ]);
     expect(spec.subagents[0]).toMatchObject({ name: "course_advisor", knowledge: ["knowledge_1"], tools: [] });
