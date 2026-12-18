@@ -269,6 +269,12 @@
   --size-inspector-max: 520px;
   /* ADR-086: the Add component catalogue, two cards to a row. */
   --size-dialog-wide: 720px;
+  /* ADR-124 §3: the web chat preview frame holds the widget's 370 px panel, its margins and the launcher. */
+  --size-webchat-preview: 420px;
+  --size-webchat-preview-height: 700px;
+  --size-webchat-preview-min: 500px;
+  /* What sits above the frame in the viewport: the top bar, the preview's heading and page controls. */
+  --size-webchat-preview-offset: 360px;
   --size-emulator: 380px;
   --size-emulator-min: 340px;
   --size-emulator-max: 560px;

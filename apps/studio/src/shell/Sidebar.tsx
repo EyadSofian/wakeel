@@ -13,6 +13,7 @@ import {
   LayoutGrid,
   ListChecks,
   type LucideIcon,
+  MessageSquareText,
   MessagesSquare,
   PanelLeft,
   PencilRuler,
@@ -52,6 +53,7 @@ type To =
   | "/w/$workspaceId/b/$botId/knowledge"
   | "/w/$workspaceId/b/$botId/tables"
   | "/w/$workspaceId/b/$botId/connections"
+  | "/w/$workspaceId/b/$botId/web-chat"
   | "/w/$workspaceId/inbox"
   | "/w/$workspaceId/contacts"
   | "/w/$workspaceId/channels"
@@ -82,6 +84,7 @@ const AGENT_ITEMS: NavEntry[] = [
   { labelKey: "workspace.nav.knowledge", icon: BookOpenText, to: "/w/$workspaceId/b/$botId/knowledge" },
   { labelKey: "workspace.nav.tables", icon: Table, to: "/w/$workspaceId/b/$botId/tables" },
   { labelKey: "workspace.nav.integrations", icon: PlugZap, to: "/w/$workspaceId/b/$botId/connections" },
+  { labelKey: "webChat.nav", icon: MessageSquareText, to: "/w/$workspaceId/b/$botId/web-chat" },
   { labelKey: "conversations.title", icon: MessagesSquare, to: "/w/$workspaceId/b/$botId/runs" },
   { labelKey: "versions.title", icon: History, to: "/w/$workspaceId/b/$botId/versions" },
   { labelKey: "agentSettings.title", icon: SlidersHorizontal, to: "/w/$workspaceId/b/$botId/settings" },

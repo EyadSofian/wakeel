@@ -12,6 +12,7 @@ import { inspectorEn } from "./inspector";
 import { knowledgeEn } from "./knowledge";
 import { tablesEn } from "./tables";
 import { versionsEn } from "./versions";
+import { webChatEn } from "./web-chat";
 import { workspaceEn } from "./workspace";
 import { workspaceExtrasEn } from "./workspace-extras";
 
@@ -244,6 +245,7 @@ export const en = {
   ...versionsEn,
   ...conversationsEn,
   ...agentSettingsEn,
+  ...webChatEn,
   ...workspaceExtrasEn,
   ...billingEn,
   ...workspaceEn,

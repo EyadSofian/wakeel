@@ -76,7 +76,7 @@ export const WIDGET_RUNTIME = String.raw`(cfg) => {
     ".wk-img{max-width:84%;border-radius:12px;border:1px solid #e3e7ea;align-self:flex-start}",
     ".wk-typing{align-self:flex-start;font-size:13px;color:#5c6670;padding:4px 2px}",
     ".wk-form{display:flex;gap:8px;padding:10px;border-top:1px solid #e3e7ea;background:#fff}",
-    ".wk-in{flex:1;padding:10px 12px;border:1px solid #cfd5da;border-radius:10px;font:inherit;min-width:0}",
+    ".wk-in{flex:1;padding:10px 12px;border:1px solid #cfd5da;border-radius:10px;font:inherit;min-width:0;background:#fff;color:#14181c}",
     ".wk-in:focus{outline:2px solid " + C + ";outline-offset:-1px}",
     ".wk-send{padding:0 16px;border:0;border-radius:10px;background:" + C + ";color:#fff;font:inherit;font-weight:600;cursor:pointer}",
     ".wk-launch{width:60px;height:60px;border:0;border-radius:50%;background:" + C + ";cursor:pointer;padding:0;overflow:hidden;box-shadow:0 6px 18px rgba(16,24,32,.25);display:flex;align-items:center;justify-content:center;margin-" + cfg.position + ":0;margin-" + (cfg.position === "left" ? "right" : "left") + ":auto}",
@@ -370,11 +370,11 @@ const PREVIEW_SCRIPT = `(() => {
 /**
  * The Studio's live preview of the real widget (ADR-124 §3): a static page with no data of its own.
  * The Studio frames it sandboxed (`allow-scripts`, no same origin) and posts the unsaved settings
- * into it; the page opens no session and makes no request. Its `lang` is left out so the widget reads
+ * into it; the page opens no session and makes no request. The page is transparent, so the Studio's own frame colour shows in light and dark. Its `lang` is left out so the widget reads
  * the page language from the address the builder typed, as it would on the site.
  */
 export function widgetPreviewPage(): { html: string; scriptHash: string } {
   const scriptHash = createHash("sha256").update(PREVIEW_SCRIPT).digest("base64");
-  const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Web chat preview</title><style>html,body{margin:0;height:100%;background:#f5f7f8}</style></head><body><script>${PREVIEW_SCRIPT}</script></body></html>`;
+  const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>Web chat preview</title><style>html,body{margin:0;height:100%;background:transparent}</style></head><body><script>${PREVIEW_SCRIPT}</script></body></html>`;
   return { html, scriptHash };
 }
