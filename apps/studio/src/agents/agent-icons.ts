@@ -6,8 +6,10 @@ import {
   Globe,
   Handshake,
   Headset,
+  ImagePlus,
   type LucideIcon,
   Plug,
+  ScanText,
   Table,
   Workflow,
 } from "lucide-react";
@@ -17,6 +19,8 @@ import type { Selection } from "./model";
 /** One icon per kind of agent part (ADR-080), shared by the outline, the graph and the inspector. */
 export const TOOL_ICONS: Record<ToolKind, LucideIcon> = {
   connector: Plug,
+  ai_task: ScanText,
+  image: ImagePlus,
   http: Globe,
   table: Table,
   code: Code,

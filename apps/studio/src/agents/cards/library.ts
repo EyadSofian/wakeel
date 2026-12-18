@@ -43,7 +43,7 @@ import {
 } from "lucide-react";
 import type { MessageKey } from "../../i18n";
 import type { CardItemKey } from "../../i18n/messages/card-items";
-import { freeName, newTool } from "../model";
+import { freeName, newAiTaskTool, newImageTool, newTool } from "../model";
 import { connectorCard, connectorTool } from "./connector-cards";
 
 /**
@@ -94,9 +94,10 @@ export const LIBRARY: readonly LibraryCard[] = [
   { id: "payment_link", category: "apps_data", icon: CreditCard, ready: true, pack: null },
   { id: "n8n_workflow", category: "apps_data", icon: Workflow, ready: true, pack: "Automation" },
   { id: "calendar", category: "apps_data", icon: CalendarClock, ready: false, pack: "Calendar" },
-  { id: "extract_json", category: "ai_knowledge", icon: Braces, ready: false, pack: null },
-  { id: "classify_intent", category: "ai_knowledge", icon: Tags, ready: false, pack: null },
-  { id: "translate", category: "ai_knowledge", icon: Languages, ready: false, pack: null },
+  { id: "extract_json", category: "ai_knowledge", icon: Braces, ready: true, pack: null },
+  { id: "classify_intent", category: "ai_knowledge", icon: Tags, ready: true, pack: null },
+  { id: "translate", category: "ai_knowledge", icon: Languages, ready: true, pack: null },
+  { id: "summarize_text", category: "ai_knowledge", icon: FileText, ready: true, pack: null },
   { id: "compare_sources", category: "ai_knowledge", icon: GitCompare, ready: false, pack: null },
   { id: "validate_input", category: "utilities", icon: ShieldCheck, ready: true, pack: null },
   { id: "map_fields", category: "utilities", icon: ArrowLeftRight, ready: true, pack: null },
@@ -107,7 +108,7 @@ export const LIBRARY: readonly LibraryCard[] = [
   { id: "send_audio", category: "voice", icon: Send, ready: false, pack: "Voice" },
   { id: "detect_language", category: "voice", icon: Languages, ready: false, pack: "Voice" },
   { id: "translate_dub", category: "voice", icon: Podcast, ready: false, pack: "Voice" },
-  { id: "generate_image", category: "media", icon: ImagePlus, ready: false, pack: "Media" },
+  { id: "generate_image", category: "media", icon: ImagePlus, ready: true, pack: "Media" },
   { id: "analyze_image", category: "media", icon: ScanEye, ready: false, pack: "Media" },
   { id: "ocr", category: "media", icon: ScanText, ready: false, pack: "Media" },
   { id: "resize_image", category: "media", icon: Minimize2, ready: false, pack: "Media" },
@@ -230,6 +231,16 @@ export function libraryTool(
       );
     case "http_request":
       return newTool(spec, "http");
+    case "extract_json":
+      return newAiTaskTool(spec, "extract");
+    case "classify_intent":
+      return newAiTaskTool(spec, "classify");
+    case "translate":
+      return newAiTaskTool(spec, "translate");
+    case "summarize_text":
+      return newAiTaskTool(spec, "summarize");
+    case "generate_image":
+      return newImageTool(spec);
     case "payment_link":
       return http(
         "payment_link",

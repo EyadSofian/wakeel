@@ -1,8 +1,10 @@
 import {
   type AgentSpecInput,
+  type AiTaskToolSpec,
   type ConnectorToolSpec,
   CRM_TOOL_ACTIONS,
   type HttpToolSpec,
+  type ImageToolSpec,
   type McpToolSpec,
   type ToolSpec,
 } from "@wakeel/contracts/browser";
@@ -11,6 +13,7 @@ import { Code, Handshake } from "lucide-react";
 import type { z } from "zod";
 import { useT } from "../../i18n";
 import { renameReference } from "../model";
+import { AiTaskFields, ImageFields } from "./AiCardFields";
 import { ConnectorFields } from "./ConnectorFields";
 import { HttpFields } from "./HttpFields";
 import { InputFields, type Schema } from "./InputFields";
@@ -107,6 +110,10 @@ export function ToolFields({
           set={set}
         />
       ) : null}
+      {tool.kind === "ai_task" ? (
+        <AiTaskFields index={index} tool={tool as z.input<typeof AiTaskToolSpec>} set={set} />
+      ) : null}
+      {tool.kind === "image" ? <ImageFields tool={tool as z.input<typeof ImageToolSpec>} set={set} /> : null}
       {tool.kind === "mcp" ? (
         <McpFields
           workspaceId={workspaceId}

@@ -1,6 +1,6 @@
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import { AppError } from "@wakeel/contracts";
-import { APICallError, embedMany, type LanguageModelUsage, streamText } from "ai";
+import { APICallError, embedMany, generateImage, type LanguageModelUsage, streamText } from "ai";
 import { z } from "zod";
 import { aiSdkModels, type Credential, type ModelFactory } from "./adapters";
 import { type ChatReasoning, langchainChatModel } from "./langchain";
@@ -113,9 +113,28 @@ export interface ReadImageRequest {
   context: CallContext;
 }
 
+/** ADR-120 §2: one image on the platform's key for the chosen provider. */
+export interface GenerateImageRequest {
+  provider: ImageProvider;
+  prompt: string;
+  size: `${number}x${number}`;
+  purpose: string;
+  context: CallContext;
+  signal?: AbortSignal;
+}
+
+export interface GeneratedImage {
+  image: Uint8Array;
+  mediaType: string;
+  model: string;
+  costMicroUsd: number;
+}
+
 export interface UsageEvent {
-  kind: "llm_tokens" | "embedding_tokens" | "rerank_units";
+  kind: "llm_tokens" | "embedding_tokens" | "rerank_units" | "images";
   rerankUnits?: number;
+  /** `images`: how many images the call made. */
+  images?: number;
   workspaceId: string;
   mode: UsageMode;
   botId?: string;
@@ -224,9 +243,26 @@ export interface LlmClient {
   embed(request: EmbedRequest): Promise<{ embeddings: number[][]; model: string; usage: TokenUsage }>;
   readImage(request: ReadImageRequest): Promise<StreamResult>;
   rerank(request: RerankRequest): Promise<{ index: number; score: number }[]>;
+  generateImage(request: GenerateImageRequest): Promise<GeneratedImage>;
 }
 
 const BASE_BACKOFF_MS = 500;
+
+export type ImageProvider = "openai" | "google";
+
+/**
+ * The image model per provider and its list price per image at the default quality and size, in
+ * micro-USD. Prices are the providers' published rates as of 2026-12; check them before billing.
+ */
+export const IMAGE_MODELS: Record<ImageProvider, { model: string; costMicroUsd: number }> = {
+  openai: { model: "gpt-image-2", costMicroUsd: 40_000 },
+  google: { model: "gemini-2.5-flash-image", costMicroUsd: 39_000 },
+};
+
+/** Gemini image models take an aspect ratio, not pixel sizes. */
+function aspectOf(size: string): `${number}:${number}` {
+  return size === "1024x1536" ? "2:3" : size === "1536x1024" ? "3:2" : "1:1";
+}
 
 export function createLlm(deps: LlmDeps): LlmClient {
   const registry = deps.registry ?? shippedRegistry;
@@ -311,6 +347,46 @@ export function createLlm(deps: LlmDeps): LlmClient {
   }
 
   return {
+    async generateImage(request) {
+      const entry = IMAGE_MODELS[request.provider];
+      const found = await deps.credentials.platformKey(request.provider);
+      // Images use the platform's key only (ADR-088): there is no workspace image key to fall back to.
+      const platform = found ? withSource(found, "platform") : undefined;
+      if (!platform?.apiKey) throw new AppError("model_not_configured");
+      const factory = deps.models?.image ? deps.models : aiSdkModels;
+      let file: { uint8Array: Uint8Array; mediaType: string };
+      try {
+        const out = await generateImage({
+          model: (factory.image as NonNullable<ModelFactory["image"]>)(request.provider, entry.model, platform),
+          prompt: request.prompt,
+          n: 1,
+          ...(request.provider === "openai" ? { size: request.size } : { aspectRatio: aspectOf(request.size) }),
+          maxRetries: retries,
+          ...(request.signal ? { abortSignal: request.signal } : {}),
+        });
+        file = out.image;
+      } catch (err) {
+        deps.onError?.(request.provider);
+        throw new AppError("image_generation_failed", {}, { cause: err });
+      }
+      await deps.onUsage({
+        kind: "images",
+        images: 1,
+        ...request.context,
+        model: entry.model,
+        provider: request.provider,
+        keySource: "platform",
+        purpose: request.purpose,
+        usage: { inputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0, outputTokens: 0 },
+        costMicroUsd: entry.costMicroUsd,
+      });
+      return {
+        image: file.uint8Array,
+        mediaType: file.mediaType,
+        model: entry.model,
+        costMicroUsd: entry.costMicroUsd,
+      };
+    },
     async chatModel(request) {
       const model = registry.get(request.model);
       await assertInPlan(request.context.workspaceId, model.id);

@@ -954,6 +954,26 @@ export const ERRORS = {
     title: "The provider write could not be confirmed",
     fix: "Verify the result at the provider before retrying.",
   },
+  image_generation_failed: {
+    status: 502,
+    title: "The image could not be made",
+    fix: "Try again with a simpler description, or choose the other image provider on the card.",
+  },
+  image_turn_limit: {
+    status: 429,
+    title: "This reply already has its images",
+    fix: "Each reply can make up to 2 images. Send the ones made so far.",
+  },
+  image_budget_exceeded: {
+    status: 429,
+    title: "This month's images are used up",
+    fix: "The workspace reached its monthly image limit. It resets on the first of the month.",
+  },
+  ai_task_failed: {
+    status: 502,
+    title: "The AI task did not return an answer",
+    fix: "Try again, or shorten the text the agent sends.",
+  },
   integration_credentials_rejected: {
     status: 422,
     title: "{provider} did not accept these details",
