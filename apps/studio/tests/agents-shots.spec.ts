@@ -26,6 +26,7 @@ interface Shot {
   /** The test chat's answer comes with page cards (ADR-093). */
   cards?: boolean;
   connectorRun?: boolean;
+  connector?: "connected" | "none";
 }
 
 /** Reloads the page with the quota answering this subscription phase (ADR-098 §4). */
@@ -339,6 +340,31 @@ const SHOTS: Shot[] = [
     },
   },
   {
+    // ADR-120: an Odoo card in the inspector: its account, action and pinned values.
+    screen: "agent-build-connector",
+    route: `/w/${WS}/b/${BOT}`,
+    states: ["default", "rtl"],
+    connector: "connected",
+    prepare: async (page) => {
+      await page.getByText("find_course", { exact: true }).first().click();
+      await expect(page.getByText("Odoo · Academy").first()).toBeAttached();
+      await page.getByRole("combobox", { name: /^(Action|الإجراء)$/ }).scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    // ADR-120 §1a: no Odoo account yet, so the card offers Connect in place.
+    screen: "agent-build-connector-none",
+    route: `/w/${WS}/b/${BOT}`,
+    states: ["default", "rtl"],
+    connector: "none",
+    prepare: async (page) => {
+      await page.getByText("find_course", { exact: true }).first().click();
+      const section = page.getByRole("heading", { name: /^(App action|إجراء التطبيق)$/ });
+      await expect(section).toBeVisible();
+      await section.evaluate((el) => el.scrollIntoView({ block: "start" }));
+    },
+  },
+  {
     // ADR-107 §2: the HTTP tool's headers, one from a secret and one forwarding the signed-in
     // user's credential with a prefix.
     screen: "agent-build-tool-headers",
@@ -584,6 +610,7 @@ for (const shot of SHOTS) {
           await mockAgents(page, state === "rtl" || state === "focus" ? "default" : state, {
             cards: shot.cards ?? false,
             ...(shot.connectorRun ? { connectorRun: state === "default" ? "confirmed" : "uncertain" } : {}),
+            ...(shot.connector ? { connector: shot.connector } : {}),
           });
           await page.clock.setFixedTime(SHOT_TIME);
           await page.goto(shot.route);

@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { IntegrationConnectionId, Json, KnowledgeBaseId, TableId } from "./common";
+import { ConnectorAction, isConnectorAction, parseConnectorFixed } from "./connector-actions";
+import { IntegrationProvider } from "./integrations";
 import { checkJsonSchema } from "./json-schema";
 import { LIMITS } from "./runtime";
 
@@ -299,15 +301,22 @@ export const ConnectorToolSpec = z
     ...toolBase,
     approval: ToolApproval.default("always"),
     kind: z.literal("connector"),
-    connector: z.enum(["google_sheets", "zoho_crm"]),
-    action: z.enum(["read_range", "append_row", "get_record", "update_record"]),
+    connector: IntegrationProvider,
+    action: ConnectorAction,
     connectionId: IntegrationConnectionId,
     fixed: z.record(z.string(), Json),
     input: ToolInputSchema,
   })
   .superRefine((tool, ctx) => {
-    if ((tool.connector === "zoho_crm") !== (tool.action === "get_record" || tool.action === "update_record")) {
+    if (!isConnectorAction(tool.connector, tool.action)) {
       ctx.addIssue({ code: "custom", path: ["action"], message: "Choose an action for the selected provider." });
+      return;
+    }
+    const fixed = parseConnectorFixed(tool.connector, tool.action, tool.fixed);
+    if (!fixed.success) {
+      for (const issue of fixed.error.issues) {
+        ctx.addIssue({ code: "custom", path: ["fixed", ...issue.path.map(String)], message: issue.message });
+      }
     }
   });
 export type ConnectorToolSpec = z.infer<typeof ConnectorToolSpec>;

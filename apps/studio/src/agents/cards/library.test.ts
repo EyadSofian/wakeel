@@ -1,6 +1,7 @@
-import { AgentSpec, CardManifest } from "@wakeel/contracts/browser";
+import { AgentSpec, CardManifest, newId } from "@wakeel/contracts/browser";
 import { describe, expect, test } from "vitest";
-import { catalogue } from "../../i18n/catalogues-test-helper";
+import { cardItemsAr } from "../../i18n/messages/ar/card-items";
+import { cardItemsEn } from "../../i18n/messages/card-items";
 import { LIBRARY, libraryTool, manifestTool, suggestions } from "./library";
 
 const base = {
@@ -13,10 +14,19 @@ const base = {
 describe("the card library", () => {
   test("every ready card builds a tool the agent spec accepts", () => {
     for (const card of LIBRARY.filter((c) => c.ready)) {
-      const tool = libraryTool(card.id, base as never);
+      const connections = (["odoo", "google_sheets", "zoho_crm"] as const).map((provider) => ({
+        id: newId("int"),
+        provider,
+      }));
+      const tool = libraryTool(card.id, base as never, connections as never);
       expect(tool, card.id).toBeDefined();
       const parsed = AgentSpec.safeParse({ ...base, tools: [tool] });
-      expect(parsed.success, `${card.id}: ${parsed.success ? "" : parsed.error.issues[0]?.message}`).toBe(true);
+      // A sheet card leaves the spreadsheet, and the HTTP card the address, for the builder to paste.
+      const left = parsed.success ? [] : parsed.error.issues.map((i) => i.path.join("."));
+      expect(
+        left.filter((p) => p !== "tools.0.fixed.spreadsheetId" && p !== "tools.0.url"),
+        `${card.id}: ${parsed.success ? "" : parsed.error.issues[0]?.message}`,
+      ).toEqual([]);
     }
   });
 
@@ -25,10 +35,10 @@ describe("the card library", () => {
   });
 
   test("adding the same card twice gives two differently named tools", () => {
-    const first = libraryTool("odoo_lookup", base as never);
-    const second = libraryTool("odoo_lookup", { ...base, tools: [first] } as never);
-    expect(first?.name).toBe("odoo_lookup");
-    expect(second?.name).toBe("odoo_lookup_2");
+    const first = libraryTool("n8n_workflow", base as never);
+    const second = libraryTool("n8n_workflow", { ...base, tools: [first] } as never);
+    expect(first?.name).toBe("run_workflow");
+    expect(second?.name).toBe("run_workflow_2");
   });
 
   test("ids are unique, and the voice, media and documents categories are listed as coming", () => {
@@ -41,7 +51,8 @@ describe("the card library", () => {
   });
 
   test("every card has its English and Arabic title and line", () => {
-    const { en, ar } = catalogue();
+    const en: Record<string, string> = cardItemsEn;
+    const ar: Record<string, string> = cardItemsAr;
     for (const card of LIBRARY) {
       for (const k of [`cards.item.${card.id}.title`, `cards.item.${card.id}.detail`]) {
         expect(en[k], k).toBeTruthy();
@@ -87,5 +98,24 @@ describe("suggestions", () => {
     expect(suggestions({ channels: 2, hasCrm: false, hasHandoff: false, hasHttpOrMcp: false })).toEqual(["crm", "erp"]);
     expect(suggestions({ channels: 2, hasCrm: true, hasHandoff: true, hasHttpOrMcp: false })).toEqual(["erp"]);
     expect(suggestions({ channels: 2, hasCrm: true, hasHandoff: true, hasHttpOrMcp: true })).toEqual([]);
+  });
+});
+
+const ODOO_ID = newId("int");
+
+describe("connector cards (ADR-120)", () => {
+  test("bind the workspace's connection and derive the model's inputs from the pinned fields", () => {
+    const tool = libraryTool("odoo_create", base as never, [{ id: ODOO_ID, provider: "odoo" } as never]) as unknown as {
+      kind: string;
+      connectionId: string;
+      approval: string;
+      input: { properties: object };
+    };
+    expect(tool.kind).toBe("connector");
+    expect(tool.connectionId).toBe(ODOO_ID);
+    expect(tool.approval).toBe("always");
+    expect(Object.keys(tool.input.properties)).toContain("phone");
+    const read = libraryTool("zoho_find", base as never) as unknown as { approval: string; connectionId: string };
+    expect(read).toMatchObject({ approval: "never", connectionId: "" });
   });
 });

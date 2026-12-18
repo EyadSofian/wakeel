@@ -93,6 +93,41 @@ export const SPEC = {
   tests: [],
 };
 
+const INT = "int_01m9es2j2qzp9vvvrfg07epa06";
+/** ADR-120: an Odoo account and a card that finds a course in it. */
+const ODOO_CONNECTION = {
+  id: INT,
+  provider: "odoo",
+  name: "Odoo · Academy",
+  status: "connected",
+  statusDetail: null,
+  settings: { url: "https://academy.odoo.example.test", database: "academy", login: "bot@academy.example.test" },
+  revision: 1,
+  lastCheckedAt: SHOT_TIME.toISOString(),
+  createdAt: SHOT_TIME.toISOString(),
+  updatedAt: SHOT_TIME.toISOString(),
+};
+const ODOO_TOOL = {
+  kind: "connector",
+  name: "find_course",
+  description: "Looks a course up in Odoo by name and returns its real price and next start date.",
+  approval: "never",
+  connector: "odoo",
+  action: "search_records",
+  connectionId: INT,
+  fixed: {
+    model: "product.template",
+    fields: ["name", "list_price", "description_sale"],
+    searchFields: ["name"],
+    limit: 5,
+  },
+  input: {
+    type: "object",
+    properties: { query: { type: "string", description: "Words to look for.", minLength: 1 } },
+    required: ["query"],
+  },
+};
+
 export const PROPOSED = {
   ...SPEC,
   instructions: `${SPEC.instructions}\n- اجعل الردود قصيرة وواضحة.`,
@@ -277,7 +312,12 @@ function pagePicture(hue: "teal" | "amber"): string {
 export async function mockAgents(
   page: Page,
   state: MockState,
-  opts: { invalid?: boolean; cards?: boolean; connectorRun?: "confirmed" | "uncertain" } = {},
+  opts: {
+    invalid?: boolean;
+    cards?: boolean;
+    connectorRun?: "confirmed" | "uncertain";
+    connector?: "connected" | "none";
+  } = {},
 ) {
   await mockApi(page, state === "empty" ? "empty" : state === "loading" || state === "error" ? state : "default");
   // The pages' pictures come from the company's own site; here, from the fixture.
@@ -449,10 +489,12 @@ export async function mockAgents(
               ],
       });
     }
+    if (path === `/v1/workspaces/${WS}/integrations` && method === "GET")
+      return json(route, 200, { data: opts.connector === "connected" ? [ODOO_CONNECTION] : [], nextCursor: null });
     if (path === agentBase && method === "GET") {
       if (state === "loading") return;
       if (state === "error") return json(route, 500, problem);
-      const spec = opts.invalid ? { ...SPEC } : SPEC;
+      const spec = opts.connector ? { ...SPEC, tools: [...SPEC.tools, ODOO_TOOL] } : opts.invalid ? { ...SPEC } : SPEC;
       return route.fulfill({
         status: 200,
         contentType: "application/json",

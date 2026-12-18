@@ -26,6 +26,7 @@ export function ConnectIntegrationDialog({
   replacing,
   onClose,
   onCloseAutoFocus,
+  onConnected,
 }: {
   open: boolean;
   workspaceId: string;
@@ -33,6 +34,8 @@ export function ConnectIntegrationDialog({
   replacing?: IntegrationConnection | undefined;
   onClose: () => void;
   onCloseAutoFocus: (event: Event) => void;
+  /** Called with the new connection, so a card can pick it at once (ADR-120 §1a). */
+  onConnected?: (connection: IntegrationConnection) => void;
 }) {
   const t = useIntegrationMessages();
   const formId = useId();
@@ -110,7 +113,13 @@ export function ConnectIntegrationDialog({
         break;
     }
     if (replacing) update.mutate({ connection: replacing, patch: { credentials: body } }, { onSuccess: close });
-    else connect.mutate(body, { onSuccess: close });
+    else
+      connect.mutate(body, {
+        onSuccess: (connection) => {
+          onConnected?.(connection);
+          close();
+        },
+      });
   };
 
   const field = (key: string, label: string, opts: { secret?: boolean; placeholder?: string } = {}) => (

@@ -63,12 +63,26 @@ describe("AgentSpec", () => {
       connector: "google_sheets",
       action: "read_range",
       connectionId: newId("int"),
-      fixed: { spreadsheetId: "fixture_sheet", range: "Sales!A:A" },
+      fixed: { spreadsheetId: "fixture_sheet_0001", range: "Sales!A:A" },
       input: { type: "object" },
     };
     expect(ConnectorToolSpec.parse(tool)).toMatchObject({ approval: "always" });
     expect(ConnectorToolSpec.safeParse({ ...tool, action: "get_record" }).success).toBe(false);
     expect(ConnectorToolSpec.safeParse({ ...tool, accessToken: "fixture-token" }).success).toBe(false);
+    expect(ConnectorToolSpec.safeParse({ ...tool, fixed: { ...tool.fixed, url: "https://x.test" } }).success).toBe(
+      false,
+    );
+    const odoo = {
+      ...tool,
+      connector: "odoo",
+      action: "search_records",
+      fixed: { model: "res.partner", fields: ["name", "phone"], searchFields: ["name"] },
+    };
+    expect(ConnectorToolSpec.parse(odoo).fixed).toMatchObject({ model: "res.partner" });
+    expect(ConnectorToolSpec.safeParse({ ...odoo, fixed: { ...odoo.fixed, model: "res.partner; drop" } }).success).toBe(
+      false,
+    );
+    expect(ConnectorToolSpec.safeParse({ ...odoo, action: "append_row" }).success).toBe(false);
   });
 
   test("an appearance is optional, defaults its parts and accepts only the fixed icons and colours", () => {
