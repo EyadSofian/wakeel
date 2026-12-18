@@ -53,7 +53,7 @@ All routes run as a member with `inbox.manage_channels`, in `withWorkspace`, and
 | `POST /v1/workspaces/{ws}/channels/{id}/widget/identity-secret` | Makes a new identity secret, stores it as the channel secret `identitySecret` and returns it once. Audit `channel.identity_secret_rotated`. |
 | `POST /v1/workspaces/{ws}/channels/{id}/widget/popups/draft` | §4. Returns proposed popups. Saves nothing. |
 
-- **ETag.** The ETag is a hash of the stored widget keys (`"w-" + first 16 hex of sha256(canonical JSON)`). There is no `rev` column, because the document is part of the channel row. The `PUT` re-reads the row `FOR UPDATE` and compares hashes in the same transaction. A mismatch is `412 revision_conflict` (the existing code).
+- **ETag.** The ETag is a hash of the stored widget keys (`"w-" + first 16 hex of sha256(canonical JSON)`). There is no `rev` column, because the document is part of the channel row. The `PUT` re-reads the row `FOR UPDATE` and compares hashes in the same transaction. A mismatch is `409 revision_conflict` (the existing code and status).
 - **Errors.** Errors are problem documents. Validation errors carry the field path, for example `popups.2.link`, so the Studio can put the message on the right field.
 
 ### 3. The Studio screen
@@ -94,7 +94,7 @@ All routes run as a member with `inbox.manage_channels`, in `withWorkspace`, and
 
 - An explicit "Save changes" button, with no autosave: popups go live on a real website at once.
 - A dirty marker, and a guard when leaving the page with unsaved edits.
-- On `412`, a banner offers "Reload" without losing the builder's copy.
+- On `409 revision_conflict`, a banner offers "Reload" without losing the builder's copy.
 
 **States and rules.**
 
