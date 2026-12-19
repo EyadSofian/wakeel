@@ -1,0 +1,59 @@
+/*
+ * ADR-125: the way back out of an agent reads quieter than the pages, and its arrow points back in
+ * either direction; the open agent's own row carries its name in the strong weight.
+ */
+.wk-nav-back {
+  color: var(--frame-rail-text-muted);
+}
+.wk-nav-back .wk-frame-item__icon {
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+.wk-nav-back:hover .wk-frame-item__icon {
+  transform: translateX(calc(-1 * var(--space-1)));
+}
+[dir="rtl"] .wk-nav-back .wk-frame-item__icon {
+  transform: scaleX(-1);
+}
+[dir="rtl"] .wk-nav-back:hover .wk-frame-item__icon {
+  transform: scaleX(-1) translateX(calc(-1 * var(--space-1)));
+}
+.wk-nav-agent {
+  color: var(--frame-rail-text-strong);
+  font-weight: var(--type-weight-semibold);
+}
+
+/* ADR-125: the pages of an open row (Web chat), indented under it on a quiet guide line. */
+.wk-nav-children {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-block: var(--space-1) var(--space-2);
+  margin-inline: calc(var(--space-5) + var(--size-icon) / 2) var(--space-5);
+  padding-inline-start: var(--space-6);
+  border-inline-start: var(--size-hairline) solid var(--frame-rail-border);
+}
+.wk-nav-child {
+  display: flex;
+  align-items: center;
+  block-size: var(--size-control);
+  padding-inline: var(--space-4);
+  border-radius: var(--radius-sm);
+  color: var(--frame-rail-text-muted);
+  font-size: var(--font-size-small);
+  font-weight: var(--type-weight-medium);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+.wk-nav-child:hover {
+  background: var(--frame-rail-hover);
+  color: var(--frame-rail-text-strong);
+}
+.wk-nav-child[aria-current="page"] {
+  background: var(--frame-rail-card);
+  color: var(--frame-rail-text-strong);
+}
+.wk-nav-child:focus-visible {
+  outline: var(--size-focus-ring) solid var(--accent);
+  outline-offset: calc(-1 * var(--size-focus-ring));
+}

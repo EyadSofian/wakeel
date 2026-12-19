@@ -178,6 +178,8 @@
   --spacing-inspector-min: var(--size-inspector-min);
   --spacing-inspector-max: var(--size-inspector-max);
   --spacing-dialog-wide: var(--size-dialog-wide);
+  --spacing-webchat-preview: var(--size-webchat-preview);
+  --spacing-webchat-preview-height: var(--size-webchat-preview-height);
   --spacing-emulator: var(--size-emulator);
   --spacing-emulator-min: var(--size-emulator-min);
   --spacing-emulator-max: var(--size-emulator-max);

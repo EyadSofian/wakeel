@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { widgetScript, widgetSettings } from "../src/widget";
+import { WIDGET_RUNTIME, widgetPreviewPage, widgetScript, widgetSettings } from "../src/widget";
 
 /** ADR-123 §2: the widget script is built from settings only, and nothing in them can break out. */
 
@@ -9,7 +9,9 @@ describe("the widget script", () => {
       title: "Chat",
       subtitle: "",
       greeting: "",
-      color: "#0e7c7b",
+      color: "#2bcfce",
+      accent: "#ec4d25",
+      theme: "light",
       lang: "ar",
       avatarUrl: "",
       starters: [],
@@ -23,11 +25,18 @@ describe("the widget script", () => {
     const s = widgetSettings({
       title: "ماجد",
       color: "red",
+      accentColor: "blue",
       avatarUrl: "http://insecure.example/a.png",
       starters: ["أ", "ب", "ج", "د", "هـ", 5, "  "],
       language: "en",
     });
-    expect(s).toMatchObject({ title: "ماجد", color: "#0e7c7b", avatarUrl: "", lang: "en" });
+    expect(s).toMatchObject({ title: "ماجد", color: "#2bcfce", accent: "#ec4d25", avatarUrl: "", lang: "en" });
+    expect(widgetSettings({ theme: "dark" }).theme).toBe("dark");
+    expect(widgetSettings({ theme: "neon" }).theme).toBe("light");
+    expect(widgetSettings({ color: "#0e7c7b", accentColor: "#F5A623" })).toMatchObject({
+      color: "#0e7c7b",
+      accent: "#F5A623",
+    });
     expect(s.starters).toEqual(["أ", "ب", "ج", "د"]);
   });
 
@@ -79,5 +88,30 @@ describe("popups (ADR-123 §2)", () => {
     expect(js).not.toContain("<img");
     expect(js).toContain("\\u003cimg");
     expect(js).not.toContain("innerHTML");
+  });
+});
+
+describe("the preview runtime (ADR-124 §3)", () => {
+  test("the embedded script calls the same runtime with the channel's settings", () => {
+    const js = widgetScript("chn_x", widgetSettings({ title: "ماجد" }));
+    expect(js.startsWith(`(${WIDGET_RUNTIME})(`)).toBe(true);
+    expect(js).toContain('"title":"ماجد"');
+  });
+
+  test("in preview the runtime makes no request, focuses nothing and reports the popups that show", () => {
+    expect(WIDGET_RUNTIME).toContain('if (preview) throw new Error("preview")');
+    expect(WIDGET_RUNTIME).toContain("if (preview) return;");
+    expect(WIDGET_RUNTIME).toContain("if (!preview && !embedded) input.focus()");
+    expect(WIDGET_RUNTIME).toContain("wakeelk-preview-visible");
+    // Every request goes through `call`, which refuses in preview.
+    expect(WIDGET_RUNTIME.match(/fetch\(/g)).toHaveLength(1);
+  });
+
+  test("the preview page holds no settings and never closes its script early", () => {
+    const { html } = widgetPreviewPage();
+    expect(html.match(/<\/script>/g)).toHaveLength(1);
+    expect(html).not.toContain("chn_");
+    expect(html).toContain('d.type !== "wakeelk-preview"');
+    expect(html).toContain("e.source !== parent");
   });
 });

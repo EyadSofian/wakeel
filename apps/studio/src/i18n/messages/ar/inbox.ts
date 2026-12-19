@@ -206,6 +206,7 @@ export const inboxAr: Record<keyof typeof inboxEn, string> = {
   "inbox.health.error": "لا تعمل",
   "inbox.channels.actions": "إجراءات",
   "inbox.channels.action.setup": "تفاصيل الإعداد",
+  "inbox.channels.action.customize": "تخصيص",
   "inbox.channels.action.check": "فحص الاتصال",
   "inbox.channels.action.pause": "إيقاف مؤقت",
   "inbox.channels.action.resume": "تشغيل",

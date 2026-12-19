@@ -14,6 +14,7 @@ import {
   tablesRoute,
   testRoute,
   versionsRoute,
+  webChatRoute,
 } from "./routes/route-tree/agent";
 import {
   billingWelcomeRoute,
@@ -114,6 +115,7 @@ export const router = createRouter({
         runsRoute,
         versionsRoute,
         agentSettingsRoute,
+        webChatRoute,
         botConnectionsRoute,
         knowledgeRoute,
         tablesRoute,
