@@ -83,11 +83,20 @@ export interface AppOptions {
   billing?: BillingDeps;
   /** The Bridge API (task 4.5); mounted for roles bridge and all. */
   bridge?: Omit<BridgeDeps, "now"> & { now?: () => Date };
-  /** Fastify `trustProxy`: which proxies may set X-Forwarded-For. Off by default. */
+  /** Fastify `trustProxy`: which proxies may set X-Forwarded-For. Default: `TRUSTED_PROXIES`. */
   trustProxy?: boolean | string | string[];
 }
 
 const REQUEST_ID_HEADER = "x-request-id";
+
+/**
+ * Security finding F-02: the proxies whose X-Forwarded-For is believed. The api is only reachable
+ * through our own Caddy (the edge, and for wakeelk.org/v1 the Studio's too), which sit on the private
+ * container network; no api port is public. So a hop from a private or loopback address is ours, and
+ * the client address is the nearest one that is not. A sender on the public internet is never
+ * trusted, so it cannot choose its address with the header.
+ */
+export const TRUSTED_PROXIES = ["loopback", "uniquelocal"];
 
 /**
  * The api service (architecture §1.1): one Fastify instance; `role` selects which route groups mount
@@ -106,7 +115,7 @@ export function buildApp(options: AppOptions) {
       return typeof incoming === "string" && REQUEST_ID_PATTERN.test(incoming) ? incoming : newRequestId();
     },
     return503OnClosing: true,
-    trustProxy: options.trustProxy ?? false,
+    trustProxy: options.trustProxy ?? TRUSTED_PROXIES,
   });
 
   app.addHook("onRequest", async (request, reply) => {
