@@ -2,12 +2,13 @@
 
 /* The Deals screen fills the content area: a toolbar, a slim strip of figures, then the board,
    which scrolls on its own both ways. No page padding and no stat cards: it is a working tool. */
+/* The page colour, the same as the rail's notch, so the selected row flows into the page. */
 .wk-deals {
   display: flex;
   block-size: 100%;
   min-block-size: 0;
   flex-direction: column;
-  background: var(--bg-surface);
+  background: var(--bg-canvas);
 }
 .wk-frame__content main.wk-scroll:has(> .wk-deals) {
   overflow: hidden;
@@ -15,7 +16,7 @@
 .wk-deals__bar {
   display: flex;
   flex: none;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: var(--space-5);
   min-block-size: var(--size-topbar);
@@ -27,11 +28,6 @@
   align-items: baseline;
   gap: var(--space-5);
   margin-inline-end: var(--space-4);
-}
-.wk-deals__meta {
-  color: var(--text-secondary);
-  font-size: var(--font-size-small);
-  font-variant-numeric: tabular-nums;
 }
 .wk-deals__title {
   margin: 0;
@@ -46,7 +42,9 @@
   display: flex;
   align-items: center;
   gap: var(--space-4);
-  inline-size: var(--size-resource-panel);
+  inline-size: var(--size-deals-search);
+  min-inline-size: 0;
+  flex-shrink: 1;
   block-size: var(--size-control);
   padding-inline: var(--space-5);
   border: var(--size-hairline) solid var(--border-hairline);
@@ -93,11 +91,27 @@
     background-color var(--duration-fast) var(--ease-out),
     color var(--duration-fast) var(--ease-out);
 }
+.wk-seg__item svg {
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
+}
+.wk-column__chance {
+  color: var(--text-tertiary);
+  font-size: var(--font-size-micro);
+}
 .wk-seg__count {
   color: var(--text-tertiary);
   font-variant-numeric: tabular-nums;
 }
-.wk-seg__item[aria-checked="true"] .wk-seg__count {
+.wk-seg__item[aria-checked="true"] .wk-seg__item svg {
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
+}
+.wk-column__chance {
+  color: var(--text-tertiary);
+  font-size: var(--font-size-micro);
+}
+.wk-seg__count {
   color: var(--text-secondary);
 }
 .wk-seg__item:hover {
@@ -194,6 +208,9 @@
   font-weight: var(--type-weight-semibold);
 }
 .wk-column__total {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
   min-block-size: var(--line-height-body);
   color: var(--text-secondary);
   font-size: var(--font-size-small);
@@ -222,13 +239,14 @@
   font-weight: var(--type-weight-medium);
 }
 
-/* A deal: title and value on the first line, the customer, the next step, then owner and age. */
+/* A deal card, the way mature CRMs lay it out: the name, who it is for, the next step, then the
+   value with the owner and the time in stage on one footer line. Nothing decorative. */
 .wk-deal {
   display: flex;
   inline-size: 100%;
   flex-direction: column;
-  gap: var(--space-4);
-  padding: var(--space-6);
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-6);
   border: var(--size-hairline) solid var(--border-hairline);
   border-radius: var(--radius-md);
   background: var(--bg-surface);
@@ -236,7 +254,6 @@
   cursor: grab;
   transition:
     border-color var(--duration-fast) var(--ease-out),
-    box-shadow var(--duration-fast) var(--ease-out),
     opacity var(--duration-fast) var(--ease-out);
 }
 .wk-deal:hover {
@@ -252,15 +269,8 @@
   outline: var(--size-focus-ring) solid var(--accent);
   outline-offset: var(--size-focus-ring);
 }
-.wk-deal__top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-4);
-}
 .wk-deal__title {
   display: -webkit-box;
-  min-inline-size: 0;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -269,21 +279,7 @@
   font-weight: var(--type-weight-semibold);
   line-height: var(--line-height-body);
 }
-.wk-deal__value {
-  flex: none;
-  color: var(--text-primary);
-  font-size: var(--font-size-body);
-  font-weight: var(--type-weight-semibold);
-  font-variant-numeric: tabular-nums;
-}
-.wk-deal__contact {
-  overflow: hidden;
-  color: var(--text-secondary);
-  font-size: var(--font-size-small);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.wk-deal__note {
+.wk-deal__line {
   display: flex;
   min-inline-size: 0;
   align-items: center;
@@ -291,36 +287,207 @@
   color: var(--text-secondary);
   font-size: var(--font-size-small);
 }
-.wk-deal__note[data-alert] {
-  color: var(--warning);
-}
-.wk-deal__note svg {
+.wk-deal__line > svg {
   inline-size: var(--size-icon);
   block-size: var(--size-icon);
   flex: none;
+  color: var(--text-tertiary);
+}
+.wk-deal__line[data-alert] {
+  color: var(--warning);
+}
+.wk-deal__line[data-alert] > svg {
+  color: var(--warning);
 }
 .wk-deal__foot {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding-block-start: var(--space-4);
-  border-block-start: var(--size-hairline) solid var(--border-hairline);
+  gap: var(--space-4);
+  margin-block-start: var(--space-2);
 }
-.wk-deal__owner .wk-monogram {
-  inline-size: var(--size-tile-sm);
-  block-size: var(--size-tile-sm);
-  font-size: var(--font-size-micro);
+.wk-deal__value {
+  flex: 1;
+  min-inline-size: 0;
+  color: var(--text-primary);
+  font-size: var(--font-size-body);
+  font-weight: var(--type-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+.wk-deal__value[data-empty] {
+  color: var(--text-tertiary);
+  font-weight: var(--type-weight-normal);
 }
 .wk-deal__age {
   color: var(--text-tertiary);
   font-size: var(--font-size-micro);
   font-variant-numeric: tabular-nums;
 }
+.wk-deal__owner .wk-monogram {
+  inline-size: var(--size-tile-sm);
+  block-size: var(--size-tile-sm);
+  font-size: var(--font-size-micro);
+}
 .wk-deal__empty {
   padding: var(--space-7) var(--space-4);
   color: var(--text-tertiary);
   font-size: var(--font-size-small);
   text-align: center;
+}
+
+/* The deals table: edge to edge under the toolbar, a sticky header, dense rows, numbers aligned to
+   the end. Clicking a header sorts; the current sort shows an arrow, the others a quiet pair. */
+.wk-grid-wrap {
+  flex: 1;
+  min-block-size: 0;
+  overflow: auto;
+}
+.wk-grid {
+  inline-size: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--font-size-body);
+}
+.wk-grid th {
+  position: sticky;
+  z-index: 1;
+  inset-block-start: 0;
+  block-size: var(--size-control-lg);
+  padding-inline: var(--space-5);
+  border-block-end: var(--size-hairline) solid var(--border-hairline);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: var(--font-size-small);
+  font-weight: var(--type-weight-medium);
+  text-align: start;
+  white-space: nowrap;
+}
+.wk-grid th:first-child,
+.wk-grid td:first-child {
+  padding-inline-start: var(--space-8);
+}
+.wk-grid th[data-numeric="true"],
+.wk-grid td[data-numeric="true"] {
+  text-align: end;
+}
+.wk-grid__sort {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: inherit;
+  font: inherit;
+}
+.wk-grid__sort:hover,
+.wk-grid th[aria-sort] .wk-grid__sort {
+  color: var(--text-primary);
+}
+.wk-grid__sort svg {
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
+}
+.wk-grid__sort-idle {
+  opacity: 0;
+}
+.wk-grid__sort:hover .wk-grid__sort-idle,
+.wk-grid__sort:focus-visible .wk-grid__sort-idle {
+  opacity: 1;
+}
+.wk-grid__sort:focus-visible {
+  outline: var(--size-focus-ring) solid var(--semantic-ring);
+  border-radius: var(--radius-sm);
+}
+.wk-grid td {
+  block-size: var(--size-row-table);
+  max-inline-size: var(--size-grid-cell);
+  overflow: hidden;
+  padding-inline: var(--space-5);
+  border-block-end: var(--size-hairline) solid var(--border-hairline);
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wk-grid tbody tr {
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+.wk-grid tbody tr:hover {
+  background: var(--bg-subtle);
+}
+.wk-grid tbody tr:focus-visible {
+  outline: var(--size-focus-ring) solid var(--semantic-ring);
+  outline-offset: calc(var(--size-focus-ring) * -1);
+}
+.wk-grid tfoot th,
+.wk-grid tfoot td {
+  max-inline-size: none;
+  overflow: visible;
+  position: sticky;
+  inset-block-end: 0;
+  block-size: var(--size-control-lg);
+  border-block-start: var(--size-hairline) solid var(--border-strong);
+  border-block-end: 0;
+  background: var(--bg-subtle);
+  font-size: var(--font-size-small);
+}
+.wk-grid tfoot th {
+  inset-block-start: auto;
+  color: var(--text-primary);
+  font-weight: var(--type-weight-semibold);
+}
+.wk-grid__title {
+  font-weight: var(--type-weight-medium);
+}
+.wk-grid__strong {
+  font-weight: var(--type-weight-semibold);
+}
+.wk-grid__muted {
+  color: var(--text-secondary);
+}
+.wk-grid__wide {
+  max-inline-size: var(--size-grid-cell);
+}
+.wk-grid__stage {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+.wk-grid__stage .wk-grid__muted {
+  font-size: var(--font-size-micro);
+}
+.wk-grid__status {
+  font-weight: var(--type-weight-medium);
+}
+.wk-grid__status[data-status="won"] {
+  color: var(--success);
+}
+.wk-grid__status[data-status="lost"] {
+  color: var(--text-secondary);
+}
+.wk-grid__alert {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--warning);
+}
+.wk-grid__alert svg {
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
+}
+.wk-grid__owner {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+.wk-grid__owner .wk-monogram {
+  inline-size: var(--size-tile-sm);
+  block-size: var(--size-tile-sm);
+  font-size: var(--font-size-micro);
+}
+.wk-deals__partial {
+  margin: 0;
+  padding: var(--space-4) var(--space-8);
+  color: var(--text-secondary);
+  font-size: var(--font-size-small);
 }
 
 /* The deal sheet. */
