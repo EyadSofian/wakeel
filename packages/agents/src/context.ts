@@ -135,6 +135,19 @@ export function changedContext(next: UserContextInput, seen: UserContextInput): 
   return out;
 }
 
+/** An opening or closing context tag, however it is spaced or cased. */
+const CONTEXT_TAG = /<(\s*\/?\s*user_context)/gi;
+
+/**
+ * Security finding AI-01: the user's own text with any context tag made inert. Without it a visitor
+ * could type a copy of the block, and the model, and `latestContext`, would take it for the host
+ * app's facts. Only the `<` before the tag changes, to `&lt;`, so the text still reads the same and
+ * an ordinary `<` (a price, a comparison) is left alone.
+ */
+export function plainUserText(text: string): string {
+  return text.replace(CONTEXT_TAG, "&lt;$1");
+}
+
 /** The turn's human message: the block (when it is to be sent) first, then the user's text. */
 export function withContext(text: string, block: string | undefined): string {
   return block ? `${block}\n\n${text}` : text;
