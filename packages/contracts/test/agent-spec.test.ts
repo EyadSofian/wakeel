@@ -7,6 +7,7 @@ import {
   defaultApproval,
   searchToolName,
   ToolSpec,
+  unconfirmedWriteTools,
 } from "../src/agent-spec";
 import { newId } from "../src/ids";
 
@@ -336,5 +337,44 @@ describe("approval defaults (ADR-128)", () => {
     expect(defaultApproval({ kind: "code", source: "return 1" })).toBe("never");
     expect(defaultApproval({ kind: "crm" })).toBe("never");
     expect(defaultApproval({ kind: "handoff" })).toBe("never");
+  });
+});
+
+/** ADR-128 §E: Publish lists every tool that can change something and runs with nobody confirming. */
+describe("tools that act without anyone confirming (ADR-128 §E)", () => {
+  let n = 0;
+  const tool = (t: Record<string, unknown>) =>
+    ToolSpec.parse({ name: `tool_${++n}`, description: "A tool used in these tests.", ...t });
+  const names = (tools: ToolSpec[]) => unconfirmedWriteTools({ tools }).map((x) => x.kind);
+
+  test("lists writes set to never, of every kind that can write", () => {
+    const listed = names([
+      tool({ kind: "http", method: "POST", url: "https://api.example.com/x", approval: "never" }),
+      tool({ kind: "mcp", url: "https://mcp.example.com/sse", allow: ["lookup"], approval: "never" }),
+      tool({ kind: "code", source: "return await fetch(u)", approval: "never" }),
+      tool({ kind: "table", tableId, access: "read_write" }),
+      tool({ kind: "crm" }),
+    ]);
+    expect(listed).toEqual(["http", "mcp", "code", "table", "crm"]);
+  });
+
+  test("leaves out reads, approved writes, hand-over and computing code", () => {
+    const listed = names([
+      tool({ kind: "http", method: "GET", url: "https://api.example.com/x" }),
+      tool({ kind: "http", method: "POST", url: "https://api.example.com/y" }),
+      tool({ kind: "table", tableId, access: "read" }),
+      tool({ kind: "crm", actions: ["find_deals"] }),
+      tool({ kind: "code", source: "return 1" }),
+      tool({ kind: "handoff" }),
+    ]);
+    expect(listed).toEqual([]);
+  });
+
+  test("a connector counts only for an action that changes the customer's system", () => {
+    // Only kind, action and approval matter here; a full connector card needs fields per action.
+    const card = (action: string, approval: string) =>
+      ({ kind: "connector", name: `odoo_${action}`, connector: "odoo", action, approval }) as unknown as ToolSpec;
+    expect(names([card("create_record", "never"), card("search_records", "never")])).toEqual(["connector"]);
+    expect(names([card("create_record", "always")])).toEqual([]);
   });
 });

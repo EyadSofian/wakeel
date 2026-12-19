@@ -330,6 +330,24 @@ function pagePicture(hue: "teal" | "amber"): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><rect width="640" height="360" fill="${bg}"/><circle cx="520" cy="80" r="140" fill="${a}" opacity="0.35"/><rect x="60" y="150" width="220" height="150" rx="16" fill="${b}"/><rect x="300" y="110" width="140" height="190" rx="16" fill="${a}"/><rect x="460" y="200" width="120" height="100" rx="16" fill="${b}" opacity="0.8"/></svg>`;
 }
 
+/** ADR-128 §E: the fixture's POST tool switched to run without approval, as a builder might. */
+const lowered = (tool: (typeof SPEC.tools)[number]) =>
+  tool.kind === "http" && tool.method === "POST" ? { ...tool, approval: "never" as const } : tool;
+
+/** An MCP server set to run without approval, the second line of the Publish warning. */
+const MCP_UNCONFIRMED = {
+  kind: "mcp" as const,
+  name: "insights_hub",
+  description: "أرقام المبيعات والتسويق من Insights Hub.",
+  approval: "never" as const,
+  url: "https://insights.example.test/mcp",
+  headers: {},
+  allow: ["insights_read"],
+  pinned: [],
+  resultChars: 6000,
+  timeoutMs: 10_000,
+};
+
 export async function mockAgents(
   page: Page,
   state: MockState,
@@ -339,6 +357,8 @@ export async function mockAgents(
     connectorRun?: "confirmed" | "uncertain";
     connector?: "connected" | "none";
     aiCards?: boolean;
+    /** ADR-128 §E: the agent has write tools set to run with nobody confirming. */
+    unconfirmed?: boolean;
   } = {},
 ) {
   await mockApi(page, state === "empty" ? "empty" : state === "loading" || state === "error" ? state : "default");
@@ -516,13 +536,15 @@ export async function mockAgents(
     if (path === agentBase && method === "GET") {
       if (state === "loading") return;
       if (state === "error") return json(route, 500, problem);
-      const spec = opts.aiCards
-        ? { ...SPEC, tools: [...SPEC.tools, CLASSIFY_TOOL, IMAGE_TOOL] }
-        : opts.connector
-          ? { ...SPEC, tools: [...SPEC.tools, ODOO_TOOL] }
-          : opts.invalid
-            ? { ...SPEC }
-            : SPEC;
+      const spec = opts.unconfirmed
+        ? { ...SPEC, tools: [...SPEC.tools.map(lowered), MCP_UNCONFIRMED] }
+        : opts.aiCards
+          ? { ...SPEC, tools: [...SPEC.tools, CLASSIFY_TOOL, IMAGE_TOOL] }
+          : opts.connector
+            ? { ...SPEC, tools: [...SPEC.tools, ODOO_TOOL] }
+            : opts.invalid
+              ? { ...SPEC }
+              : SPEC;
       return route.fulfill({
         status: 200,
         contentType: "application/json",
