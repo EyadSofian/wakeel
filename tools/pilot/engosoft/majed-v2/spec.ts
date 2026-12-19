@@ -96,6 +96,8 @@ export function majedTools(webhooks: MajedWebhooks): ToolSpec[] {
   const tools: AgentSpecInput["tools"] = [
     {
       kind: "http",
+      // Live in production without a person to approve; ADR-128 keeps it as it was.
+      approval: "never",
       name: "save_notes",
       description:
         "Saves the trainee's organised notes or lesson summary and e-mails them as a PDF. Only after he reviewed the notes and confirmed the e-mail address.",
@@ -115,6 +117,8 @@ export function majedTools(webhooks: MajedWebhooks): ToolSpec[] {
     },
     {
       kind: "http",
+      // Live in production without a person to approve; ADR-128 keeps it as it was.
+      approval: "never",
       name: "create_calendar_event",
       description:
         "Adds a study session or reminder to the trainee's Google Calendar (Cairo time). Only after he confirmed the title, date, time and e-mail address.",
@@ -137,6 +141,8 @@ export function majedTools(webhooks: MajedWebhooks): ToolSpec[] {
     },
     {
       kind: "http",
+      // Live in production without a person to approve; ADR-128 keeps it as it was.
+      approval: "never",
       name: "email_quiz_result",
       description:
         "E-mails the trainee his finished quiz and score. Only after the quiz ended and he confirmed the address.",
@@ -163,6 +169,8 @@ export function majedTools(webhooks: MajedWebhooks): ToolSpec[] {
     },
     {
       kind: "code",
+      // Live in production without a person to approve; ADR-128 keeps it as it was.
+      approval: "never",
       name: "cairo_now",
       description: "Today's date, weekday and current time in Cairo. Call it before working out any reminder date.",
       source: CAIRO_NOW_SOURCE,

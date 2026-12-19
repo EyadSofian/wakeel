@@ -27,6 +27,29 @@ export type ToolName = z.infer<typeof ToolName>;
 export const ToolApproval = z.enum(["never", "always"]);
 export type ToolApproval = z.infer<typeof ToolApproval>;
 
+/** Calls `fetch`, which in the sandbox reaches other systems through egress. */
+const USES_NETWORK = /\bfetch\s*\(/;
+
+/**
+ * ADR-128 §D: the approval a tool starts with when nobody chose one. A tool that can act outside
+ * Wakeel (an HTTP call that is not a GET, any MCP server, code that calls `fetch`) needs a person's
+ * approval, so a prompt injection cannot drive it unseen. A tool that reads, hands over, or writes
+ * only the customer's own record (CRM, tables, ADR-115) does not. Connector and image tools keep the
+ * `always` of ADR-120 in their own schemas. An explicit value always wins, so saved agents keep theirs.
+ */
+export function defaultApproval(tool: { kind: string; method?: string; source?: string }): ToolApproval {
+  switch (tool.kind) {
+    case "http":
+      return tool.method !== undefined && tool.method !== "GET" ? "always" : "never";
+    case "mcp":
+      return "always";
+    case "code":
+      return USES_NETWORK.test(tool.source ?? "") ? "always" : "never";
+    default:
+      return "never";
+  }
+}
+
 /** A sentence the model reads to decide when to use something. */
 const Description = z.string().trim().min(10).max(1000);
 
@@ -122,6 +145,8 @@ const BoundFieldName = z
 export const HttpToolSpec = z
   .object({
     ...toolBase,
+    /** ADR-128: unset, it follows the method (see `defaultApproval`). */
+    approval: ToolApproval.optional(),
     kind: z.literal("http"),
     method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]),
     url: z
@@ -151,7 +176,8 @@ export const HttpToolSpec = z
           message: `"${name}" is bound, so the model must not fill it; remove it from the tool's input`,
         });
     }
-  });
+  })
+  .transform((tool) => ({ ...tool, approval: tool.approval ?? defaultApproval(tool) }));
 export type HttpToolSpec = z.infer<typeof HttpToolSpec>;
 
 /** The names of a tool's bound fields, sorted; none for a tool without `bind`. */
@@ -207,6 +233,8 @@ export type McpServerFields = z.infer<typeof McpServerFields>;
 export const McpToolSpec = z
   .object({
     ...toolBase,
+    /** ADR-128: a remote server may change anything, so a person approves unless the builder says not. */
+    approval: ToolApproval.default("always"),
     kind: z.literal("mcp"),
     ...McpServerFields.shape,
     /** The server's tools the agent may call; at least one, so nothing arrives implicitly. */
@@ -252,12 +280,16 @@ export function mcpToolName(declared: string, serverTool: string): string {
  * JavaScript run in the sandbox as the body of an async function: `input` holds the tool's input and
  * the result is what it returns (`return { … }`). It is not a module, so `export default` does not parse.
  */
-export const CodeToolSpec = z.object({
-  ...toolBase,
-  kind: z.literal("code"),
-  source: z.string().min(1).max(50_000),
-  input: ToolInputSchema.default(EMPTY_INPUT),
-});
+export const CodeToolSpec = z
+  .object({
+    ...toolBase,
+    /** ADR-128: unset, it is `always` when the source calls `fetch` (see `defaultApproval`). */
+    approval: ToolApproval.optional(),
+    kind: z.literal("code"),
+    source: z.string().min(1).max(50_000),
+    input: ToolInputSchema.default(EMPTY_INPUT),
+  })
+  .transform((tool) => ({ ...tool, approval: tool.approval ?? defaultApproval(tool) }));
 
 /** Hands the conversation to a person through the Bridge. */
 export const HandoffToolSpec = z.object({

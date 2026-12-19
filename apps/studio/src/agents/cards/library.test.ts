@@ -120,3 +120,21 @@ describe("connector cards (ADR-120)", () => {
     expect(read).toMatchObject({ approval: "never", connectionId: "" });
   });
 });
+
+describe("approval on library cards (ADR-128)", () => {
+  const base = AgentSpec.parse({
+    specVersion: 1,
+    name: "Shop",
+    instructions: "Answer questions about the shop and its orders.",
+    model: { id: "gpt-6.1-terra" },
+  });
+
+  test("a card that posts to another system starts needing approval", () => {
+    expect(libraryTool("chatwoot_note", base as never)).toMatchObject({ method: "POST", approval: "always" });
+  });
+
+  test("a card that only computes starts without approval", () => {
+    expect(libraryTool("validate_input", base as never)?.approval).toBe("never");
+    expect(libraryTool("map_fields", base as never)?.approval).toBe("never");
+  });
+});

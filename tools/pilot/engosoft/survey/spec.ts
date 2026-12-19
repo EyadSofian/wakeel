@@ -100,6 +100,8 @@ function hubTool(
 ): ToolInput {
   return {
     kind: "http",
+    // Live in production without a person to approve; ADR-128 keeps it as it was.
+    approval: "never",
     name,
     description,
     method: "POST",

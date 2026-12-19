@@ -284,6 +284,8 @@ describe("ADR-110 §3 bound tool fields", () => {
     kind: "http",
     name: "save_answer",
     description: "Saves the trainee's answer to one survey question.",
+    // This suite is about bound fields, not approval (ADR-128 would ask for one on a POST).
+    approval: "never",
     method: "POST",
     url: "https://hub.example.com/agent/v1/conversations/{conversationId}/answers",
     input: { type: "object", properties: { answer: { type: "string" } }, required: ["answer"] },

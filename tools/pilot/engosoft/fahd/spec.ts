@@ -53,6 +53,8 @@ export const ACTIONS_OK = {
 export function handOverTool(actionsUrl = CHATWOOT_ACTIONS_URL): ToolInput {
   return {
     kind: "http",
+    // Live in production without a person to approve; ADR-128 keeps it as it was.
+    approval: "never",
     name: "hand_over",
     description:
       "Passes the conversation to Engosoft's team for the chosen department, with the Arabic summary. Call it once, when the department and its required details are known. It returns ok when the team has the request.",
@@ -96,6 +98,8 @@ export function evalHandOverTool(): ToolInput {
   if (real.kind !== "http") throw new Error("hand_over is an http tool");
   return {
     kind: "code",
+    // Live in production without a person to approve; ADR-128 keeps it as it was.
+    approval: "never",
     name: real.name,
     description: real.description,
     ...(real.input ? { input: real.input } : {}),

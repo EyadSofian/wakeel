@@ -1,6 +1,13 @@
 import { describe, expect, test } from "vitest";
 import { AgentRunEvent } from "../src/agent-run";
-import { AgentSpec, approvalTools, ConnectorToolSpec, searchToolName } from "../src/agent-spec";
+import {
+  AgentSpec,
+  approvalTools,
+  ConnectorToolSpec,
+  defaultApproval,
+  searchToolName,
+  ToolSpec,
+} from "../src/agent-spec";
 import { newId } from "../src/ids";
 
 const kbId = newId("kb");
@@ -262,5 +269,72 @@ describe("the CRM tool (ADR-115 §5)", () => {
   test("its approval setting reaches approvalTools like any tool's", () => {
     const parsed = withCrm({ approval: "always" });
     expect(parsed.success && approvalTools(parsed.data)).toEqual(["crm"]);
+  });
+});
+
+/**
+ * ADR-128 §D: a tool that can act outside Wakeel starts out needing a person's approval; a tool
+ * that only reads, or writes the customer's own record, does not. An explicit value always wins,
+ * so agents saved before the change keep what they had.
+ */
+describe("approval defaults (ADR-128)", () => {
+  const base = { name: "probe", description: "A tool used in these tests." };
+  const http = (method: string, extra: Record<string, unknown> = {}) =>
+    ToolSpec.parse({ ...base, kind: "http", method, url: "https://api.example.com/x", ...extra });
+
+  test.each([
+    ["GET", "never"],
+    ["POST", "always"],
+    ["PUT", "always"],
+    ["PATCH", "always"],
+    ["DELETE", "always"],
+  ])("an HTTP %s tool defaults to %s", (method, expected) => {
+    expect(http(method).approval).toBe(expected);
+  });
+
+  test("an MCP server defaults to always: its tools may change anything", () => {
+    const tool = ToolSpec.parse({ ...base, kind: "mcp", url: "https://mcp.example.com/sse", allow: ["lookup"] });
+    expect(tool.approval).toBe("always");
+  });
+
+  test("a code tool needs approval only when it reaches the network", () => {
+    const pure = ToolSpec.parse({ ...base, kind: "code", source: "return { ok: input.value > 0 };" });
+    const network = ToolSpec.parse({
+      ...base,
+      kind: "code",
+      source: 'const r = await fetch("https://api.example.com/x", { method: "POST" });\nreturn r.json();',
+    });
+    expect(pure.approval).toBe("never");
+    expect(network.approval).toBe("always");
+  });
+
+  test("CRM and table writes bound to the customer's own record stay never (ADR-115)", () => {
+    const crm = ToolSpec.parse({ ...base, kind: "crm" });
+    const table = ToolSpec.parse({ ...base, kind: "table", tableId, access: "read_write" });
+    expect(crm.approval).toBe("never");
+    expect(table.approval).toBe("never");
+  });
+
+  test("an explicit value is kept either way, so saved agents do not change", () => {
+    expect(http("POST", { approval: "never" }).approval).toBe("never");
+    expect(http("GET", { approval: "always" }).approval).toBe("always");
+    const mcp = ToolSpec.parse({
+      ...base,
+      kind: "mcp",
+      url: "https://mcp.example.com/sse",
+      allow: ["lookup"],
+      approval: "never",
+    });
+    expect(mcp.approval).toBe("never");
+  });
+
+  test("defaultApproval says the same thing the schema fills in", () => {
+    expect(defaultApproval({ kind: "http", method: "POST" })).toBe("always");
+    expect(defaultApproval({ kind: "http", method: "GET" })).toBe("never");
+    expect(defaultApproval({ kind: "mcp" })).toBe("always");
+    expect(defaultApproval({ kind: "code", source: "return fetch(u)" })).toBe("always");
+    expect(defaultApproval({ kind: "code", source: "return 1" })).toBe("never");
+    expect(defaultApproval({ kind: "crm" })).toBe("never");
+    expect(defaultApproval({ kind: "handoff" })).toBe("never");
   });
 });
