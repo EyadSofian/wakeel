@@ -68,6 +68,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { pathParams } from "../params";
 import { auditActor, type MemberContext, requireMember, type StudioDeps } from "../studio";
+import { webChatRoutes } from "./web-chat";
 
 /** What the inbox routes need beyond the Studio's: the queue, realtime, egress and the public base. */
 export interface InboxRoutesDeps {
@@ -173,6 +174,9 @@ export async function inboxRoutes(app: FastifyInstance, deps: InboxRoutesDeps): 
   });
 
   // Channels ------------------------------------------------------------------------------------
+
+  // ADR-124: a web chat channel's widget settings, its identity secret and its popups.
+  await webChatRoutes(app, deps);
 
   app.get(`${root}/channels`, async (request, reply) => {
     const m = await member(request, reply, "inbox.read");

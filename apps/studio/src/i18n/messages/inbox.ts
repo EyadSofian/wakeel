@@ -209,6 +209,7 @@ export const inboxEn = {
   "inbox.health.error": "Not working",
   "inbox.channels.actions": "Actions",
   "inbox.channels.action.setup": "Setup details",
+  "inbox.channels.action.customize": "Customize",
   "inbox.channels.action.check": "Check connection",
   "inbox.channels.action.pause": "Pause",
   "inbox.channels.action.resume": "Turn on",

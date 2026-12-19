@@ -53,6 +53,9 @@ export const AUDIT_ACTIONS = [
   "channel.updated",
   "channel.deleted",
   "channel.setup_revealed",
+  // ADR-124: the web chat widget saved (meta: how many popups), and its identity secret replaced.
+  "channel.widget_updated",
+  "channel.identity_secret_rotated",
   "contact.created",
   "contact.updated",
   "thread.assigned",

@@ -53,6 +53,8 @@ async function record(page: Page): Promise<void> {
 }
 
 const STEPS: { link: RegExp; url: RegExp }[] = [
+  // ADR-125: with an agent open the column shows only its pages; the way back comes first.
+  { link: /^All agents$/, url: new RegExp(`/w/${WS}$`) },
   { link: /^Team$/, url: /settings\/members/ },
   { link: /^Settings$/, url: /settings\/general/ },
   { link: /^Workspaces$/, url: /agency/ },
