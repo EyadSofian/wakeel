@@ -105,6 +105,7 @@ No group holds more than four rows. Every row has an icon and a label. The icons
 
 - **The default colour changes.** Any `web_chat` channel without a stored `color` draws in turquoise and orange instead of `#0e7c7b`. Before release, check that production channels that should keep their colour (Majed) have it stored.
 - **Inbox from inside an agent.** It is reached through "All agents" (one click more than before).
+- **Bundle budget.** The grouped sidebar is in every first load. Studio first-load JS measures 196.2 KB, and Eyad raised the ADR-102 budget from 196 to 197 KB (2026-12-19, recorded in ADR-102).
 - **Baselines.** Every screen with a sidebar changes. All Studio screenshot baselines are refreshed in the same PR.
 - **The ADR-124 table.** It gains `accentColor` and `theme`. The view gains `pageUrl`. There is a new route for the picture upload.
 - **Botpress as a reference.** Eyad asked for "like Botpress". We take the concepts: one-line header, a large first view, pages under Web chat, a share link and a floating or embedded choice. We do not copy its code, icons, text or exact layout (CLAUDE.md §9). Its voice input, sound toggle and branded footer are left out.
