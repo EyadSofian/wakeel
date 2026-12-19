@@ -22,7 +22,7 @@ import type { Redis } from "ioredis";
 import { csrfTokenFor } from "./csrf";
 import { emailLocale, passwordResetEmail, verificationEmail } from "./email/templates";
 import type { EmailMessage, EmailReadiness, EmailService } from "./email/transport";
-import { createActionLimiter, createSignInLimiter } from "./rate-limit";
+import { createActionLimiter, createAttemptLimiter } from "./rate-limit";
 
 /**
  * Studio sign-in (task 1.2, ADR-001, ADR-015). better-auth owns password hashing and sessions;
@@ -255,6 +255,13 @@ const ID_PREFIX = { user: "usr", session: "ses", account: "acc", verification: "
 /** How recent a Google sign-in must be to stand in for a password when changing two-factor. */
 export const RECENT_SIGN_IN_MS = 10 * 60_000;
 
+/**
+ * Failed sign-ins one network address may make in ten minutes, across every account (F-03). It
+ * stops one password being tried on many accounts from one place; people who sign in successfully
+ * from a shared office address do not count against it.
+ */
+export const SIGN_IN_FAILURES_PER_ADDRESS = 30;
+
 /** Wrong sign-in codes (TOTP or recovery) an account may get in an hour before it is locked (F-01). */
 export const SIGN_IN_CODE_FAILURES_PER_HOUR = 10;
 /** better-auth's two-factor challenge cookie ends with this name, after our cookie prefix. */
@@ -278,7 +285,17 @@ function mapTwoFactorError(e: unknown): AppError {
 export const STEP_UP_SECONDS = 5 * 60;
 
 export function createAuthService(options: AuthOptions): AuthService {
-  const limiter = createSignInLimiter(options.redis, { maxFailures: options.signInFailuresPerMinute });
+  /* Per account (the email as typed, normalised) and per address; both count before the check (F-03). */
+  const limiter = createAttemptLimiter(options.redis, {
+    prefix: "sign-in-failures",
+    max: options.signInFailuresPerMinute,
+    windowSeconds: 60,
+  });
+  const addressLimiter = createAttemptLimiter(options.redis, {
+    prefix: "sign-in-address-failures",
+    max: SIGN_IN_FAILURES_PER_ADDRESS,
+    windowSeconds: 600,
+  });
   /*
    * Three verification links an hour per account. Enough for a link that landed in spam or was
    * opened on the wrong device, and not enough to use the resend button as a way of sending mail
@@ -622,7 +639,14 @@ export function createAuthService(options: AuthOptions): AuthService {
     },
 
     async signIn(input, ctx) {
-      await limiter.check(input.email);
+      const address = ctx.ip?.trim() || undefined;
+      if (address !== undefined) await addressLimiter.reserve(address);
+      try {
+        await limiter.reserve(input.email);
+      } catch (e) {
+        if (address !== undefined) await addressLimiter.release(address);
+        throw e;
+      }
       try {
         const { headers, response } = await auth.api.signInEmail({
           // `rememberMe: false` makes better-auth issue a browser-session cookie with no Expires,
@@ -631,7 +655,8 @@ export function createAuthService(options: AuthOptions): AuthService {
           headers: forward(ctx),
           returnHeaders: true,
         });
-        await limiter.reset(input.email);
+        await limiter.succeeded(input.email, true);
+        if (address !== undefined) await addressLimiter.succeeded(address, false);
         const setCookie = headers.getSetCookie();
         // The password was right either way, so the failure limiter is already reset above.
         if ((response as { twoFactorRedirect?: boolean } | null)?.twoFactorRedirect === true) {
@@ -643,8 +668,11 @@ export function createAuthService(options: AuthOptions): AuthService {
         return { value: { kind: "session", session: await sessionFromCookies(setCookie, ctx) }, setCookie };
       } catch (e) {
         const mapped = mapError(e);
-        if (mapped instanceof AppError && mapped.code === "invalid_credentials")
-          await limiter.recordFailure(input.email);
+        // Only a wrong password stays counted; any other refusal gives its attempts back.
+        if (!(mapped instanceof AppError && mapped.code === "invalid_credentials")) {
+          await limiter.release(input.email);
+          if (address !== undefined) await addressLimiter.release(address);
+        }
         throw mapped;
       }
     },
