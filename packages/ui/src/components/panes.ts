@@ -21,6 +21,12 @@ export const PANES = {
   run: { initial: 520, min: 320, max: 720 },
   /** Test: the graph above the run's timeline, by its height (`--size-picker-height`). */
   runGraph: { initial: 420, min: 200, max: 640 },
+  /** Inbox and the other workspace apps (ADR-119): the views pane (`--size-pane-views`). */
+  appViews: { initial: 220, min: 180, max: 320, collapsible: true },
+  /** The record list beside the open record (`--size-pane-list`). */
+  appList: { initial: 320, min: 280, max: 520 },
+  /** The contact or record details on the end side (`--size-pane-context`). */
+  appContext: { initial: 320, min: 280, max: 480, collapsible: true },
 } as const satisfies Record<string, PaneSpec>;
 
 export type PaneName = keyof typeof PANES;

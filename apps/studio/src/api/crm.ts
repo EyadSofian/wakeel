@@ -46,7 +46,10 @@ export const usePipelines = (ws: string) =>
     queryFn: () => api<{ data: Pipeline[] }>("GET", `${base(ws)}/pipelines`).then((p) => p.data),
   });
 
-export function useDeals(ws: string, filter: { pipelineId?: string; status?: string; needsAttention?: boolean }) {
+export function useDeals(
+  ws: string,
+  filter: { pipelineId?: string; status?: string; needsAttention?: boolean; search?: string },
+) {
   const key = JSON.stringify(filter);
   return useInfiniteQuery({
     queryKey: crmKeys.deals(ws, key),
@@ -57,6 +60,7 @@ export function useDeals(ws: string, filter: { pipelineId?: string; status?: str
       if (filter.pipelineId) q.set("pipelineId", filter.pipelineId);
       if (filter.status) q.set("status", filter.status);
       if (filter.needsAttention) q.set("needsAttention", "true");
+      if (filter.search) q.set("search", filter.search);
       if (pageParam) q.set("cursor", pageParam);
       return api<DealPage>("GET", `${base(ws)}/deals?${q}`);
     },
@@ -101,6 +105,21 @@ export const useDealAction = (ws: string, deal: Pick<Deal, "id" | "revision"> | 
       if (!deal) throw new Error("no deal is open");
       return api<Deal>(method ?? "POST", `${base(ws)}/deals/${deal.id}/${path}`, body ?? {}, ifMatch(deal.revision));
     },
+  );
+
+/**
+ * Moves a deal to another stage from the board (drag and drop or the keyboard). The revision is the
+ * one on the card, so a deal someone else changed in the meantime is refused, not overwritten.
+ * Stage requirements apply as in the deal sheet; a refusal names what is missing.
+ */
+export const useMoveDeal = (ws: string) =>
+  useCrmWrite<{ deal: Pick<Deal, "id" | "revision">; toStageId: string }, Deal>(ws, ({ deal, toStageId }) =>
+    api<Deal>(
+      "POST",
+      `${base(ws)}/deals/${deal.id}/stage`,
+      { toStageId, overrideRequirements: false },
+      ifMatch(deal.revision),
+    ),
   );
 
 export const useAddNote = (ws: string, dealId: string) =>

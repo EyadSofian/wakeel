@@ -42,7 +42,10 @@ const SHOTS: {
     route: `/w/${WS}/channels`,
     states: ["default", "rtl"],
     prepare: async (page) => {
-      await page.getByRole("button", { name: /Connect a channel|ربط قناة/ }).click();
+      await page
+        .getByRole("region", { name: /Connect a channel|اربط قناة/ })
+        .getByRole("button", { name: /Website chat|محادثة الموقع/ })
+        .click();
       await expect(page.getByRole("dialog")).toBeVisible();
     },
   },
