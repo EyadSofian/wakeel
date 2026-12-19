@@ -103,6 +103,21 @@ export const useDealAction = (ws: string, deal: Pick<Deal, "id" | "revision"> | 
     },
   );
 
+/**
+ * Moves a deal to another stage from the board (drag and drop or the keyboard). The revision is the
+ * one on the card, so a deal someone else changed in the meantime is refused, not overwritten.
+ * Stage requirements apply as in the deal sheet; a refusal names what is missing.
+ */
+export const useMoveDeal = (ws: string) =>
+  useCrmWrite<{ deal: Pick<Deal, "id" | "revision">; toStageId: string }, Deal>(ws, ({ deal, toStageId }) =>
+    api<Deal>(
+      "POST",
+      `${base(ws)}/deals/${deal.id}/stage`,
+      { toStageId, overrideRequirements: false },
+      ifMatch(deal.revision),
+    ),
+  );
+
 export const useAddNote = (ws: string, dealId: string) =>
   useCrmWrite<string, unknown>(ws, (body) => api("POST", `${base(ws)}/deals/${dealId}/notes`, { body }));
 

@@ -1,6 +1,6 @@
 # ADR-119: A full-height app frame, Inbox v2, and the CRM items brought forward
 
-**Status:** proposed (2026-12-17). Needs Eyad's written acceptance before code (CLAUDE.md §3). The Inbox and CRM endpoints it adds are 🔒 where they touch channel dispatch.
+**Status:** accepted (Eyad, 2026-12-17: "موافق على الاتنين"). The questions at the end were not answered separately, so the recommended defaults apply. The Inbox and CRM endpoints it adds are 🔒 where they touch channel dispatch.
 
 **Owner input:** Eyad, 2026-12-17. Paraphrased from Arabic:
 - The omnichannel inbox and the other new pages are "very weak". Study the respond.io inbox, CRM pipelines and how a database screen is built. Use the whole page.

@@ -1,6 +1,6 @@
 # ADR-118: Three brand colours with fixed jobs, and tinted surfaces
 
-**Status:** proposed (2026-12-17). Needs Eyad's written acceptance before any token or screen change (CLAUDE.md §3).
+**Status:** accepted (Eyad, 2026-12-17: "موافق على الاتنين"). The questions at the end were not answered separately, so the recommended defaults apply.
 
 **Owner input:** Eyad, 2026-12-17:
 - "I'm not using my design system, the cards, the animation or my colours."

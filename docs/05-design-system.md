@@ -31,7 +31,11 @@ Wakeelk uses neutral surfaces and turquoise primary actions in both themes. Oran
 | `--bg-*` | Off-white and white surfaces | Layered deep neutrals | Canvas, panels, inputs, rows |
 | `--text-*` | Dark neutrals | Light neutrals | Primary, secondary and tertiary content |
 | `--border-*` | Approved gray anchors | Neutral dark shades | Hairlines and strong boundaries |
-| `--accent*` | Turquoise and derived shades | Turquoise and derived shades | Primary action, selected state, focus, links |
+| `--accent*` | Turquoise and derived shades | Turquoise and derived shades | Primary action, selected state, focus, links; agents and AI (ADR-118) |
+| `--highlight*` | Orange | Orange | New and yours: the New plus, unread and unreplied counts, the figure a page sets apart (ADR-096, ADR-118) |
+| `--info*` | Blue 250 | Lighter blue 250 | People and records: human handlers, contacts, deals, information banners (ADR-118) |
+| `--<c>-surface*` | 6% tint | 10% tint | A tinted card, one family per card (ADR-118 §2) |
+| `--ramp-1…6*` | Ordered stage ramp | Ordered stage ramp | Pipeline stages, lifecycle stages, labels (ADR-118 §2) |
 | `--error*`, `--warning*`, `--success*` | Accessible status colors | Accessible status colors | Status only |
 
 Actual values and derivations are maintained in `packages/ui/src/tokens.css`; this table describes their role and deliberately does not duplicate the source of truth.
@@ -49,7 +53,8 @@ Actual values and derivations are maintained in `packages/ui/src/tokens.css`; th
 
 Rules:
 - One accent. It appears on: the selected node or edge, the focus ring, the single primary button of a view, the active tab indicator, links. Nowhere else.
-- Node types are colour-coded by **category** (table above): the header icon tile, the node border, the ports and the minimap block. Category colours appear nowhere else, and never mean selection: selection is always the accent.
+- Node types are colour-coded by **category** (table above): the header icon tile, the node border, the ports and the minimap block. Category colours never mean selection: selection is always the accent.
+- Three brand colours, one job each (ADR-118): turquoise acts and marks AI, orange marks what is new and yours, blue marks people and records. A colour is used only for the job this list gives it; none of them stands in for a status.
 - Status colours appear as a 6 px dot, an icon, or text; never as a filled panel. `*-subtle` backgrounds are only for inline banners and badges.
 - Contrast: `--text-primary` and `--text-secondary` on any `--bg-*` ≥ 4.5:1; `--text-tertiary` ≥ 3:1 and never used for information a user must read to proceed; `--text-on-accent` on the accent and `--accent-text` on surfaces ≥ 4.5:1; each `--cat-<c>` on its tile and on `--bg-surface` ≥ 3:1. `pnpm ui:contrast` checks every pair and fails CI below these.
 - Theme follows the system by default; the user can pin light or dark. Both are first-class and both are in every screenshot review.

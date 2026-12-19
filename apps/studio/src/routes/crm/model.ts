@@ -91,3 +91,37 @@ export function isoToLocal(iso: string | null | undefined): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
+
+/**
+ * The stage a deal moves to with the keyboard (Shift and an arrow on a focused card). `next` is the
+ * stage after this one in the pipeline's order; the screen maps the arrow to it by reading direction.
+ * Null at either end.
+ */
+export function neighbourStage<S extends { id: string }>(
+  stages: readonly S[],
+  stageId: string,
+  dir: "next" | "previous",
+): S | null {
+  const at = stages.findIndex((s) => s.id === stageId);
+  if (at < 0) return null;
+  return stages[at + (dir === "next" ? 1 : -1)] ?? null;
+}
+
+/** Whole days a deal has been in its current stage: since its last stage change, else since it was made. */
+export function daysInStage(deal: { createdAt: string; history: readonly { at: string }[] }, now: Date): number {
+  const since = deal.history.at(-1)?.at ?? deal.createdAt;
+  return Math.max(0, Math.floor((now.getTime() - new Date(since).getTime()) / 86_400_000));
+}
+
+/**
+ * The board as it should look while moves are on their way to the server: each pending move shows
+ * the deal in its new stage at once, and a refused move goes back by dropping it from `pending`.
+ */
+export function withPendingMoves<D extends { id: string; stageId: string }>(
+  deals: readonly D[],
+  pending: Readonly<Record<string, string>>,
+): D[] {
+  return deals.map((d) =>
+    pending[d.id] && pending[d.id] !== d.stageId ? { ...d, stageId: pending[d.id] as string } : d,
+  );
+}

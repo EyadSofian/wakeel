@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import type { ThreadDetail } from "@wakeel/contracts/browser";
-import { Badge, Button, Monogram } from "@wakeel/ui";
+import { Button, Monogram } from "@wakeel/ui";
 import { Handshake, ListChecks, Mail, Phone } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useMe, useThread } from "../../api/inbox";
@@ -40,94 +40,145 @@ function Loaded({ workspaceId, data }: { workspaceId: string; data: ThreadDetail
           ? t("inbox.context.windowTag")
           : t("inbox.context.windowClosed");
   return (
-    <aside className="wk-inbox__context" aria-label={t("inbox.context.title")}>
-      <section className="flex flex-col items-center gap-4 text-center">
-        <Monogram name={thread.displayName} shape="round" />
-        <h3 className="text-title text-primary">
-          <bdi dir="auto">{contact?.displayName ?? thread.displayName}</bdi>
-        </h3>
+    <aside className="wk-inbox__context wk-contact" aria-label={t("inbox.context.title")}>
+      <header className="wk-contact__head">
+        <Monogram name={contact?.displayName ?? thread.displayName} shape="round" />
+        <div className="wk-contact__who">
+          <h3 className="wk-contact__name">
+            <bdi dir="auto">{contact?.displayName ?? thread.displayName}</bdi>
+          </h3>
+          <p className="wk-contact__sub">
+            <ChannelMark kind={thread.channelKind} size="sm" />
+            {t(KIND_LABEL[thread.channelKind])}
+          </p>
+        </div>
+      </header>
+
+      <section className="wk-contact__section" aria-labelledby="ctx-contact">
+        <h4 id="ctx-contact" className="wk-contact__heading">
+          {t("inbox.context.contact")}
+        </h4>
         {contact ? (
-          <ul className="m-0 flex list-none flex-col gap-2 p-0 text-small text-secondary">
-            {contact.phoneE164 ? (
-              <li className="flex items-center justify-center gap-4">
-                <Phone className="size-icon" aria-hidden="true" />
-                <bdi dir="ltr">{contact.phoneE164}</bdi>
-              </li>
-            ) : null}
-            {contact.email ? (
-              <li className="flex items-center justify-center gap-4">
-                <Mail className="size-icon" aria-hidden="true" />
-                <bdi dir="ltr">{contact.email}</bdi>
-              </li>
-            ) : null}
-          </ul>
+          <dl className="wk-props">
+            <dt>{t("inbox.context.phone")}</dt>
+            <dd>
+              {contact.phoneE164 ? (
+                <span className="wk-props__value">
+                  <Phone aria-hidden="true" />
+                  <bdi dir="ltr">{contact.phoneE164}</bdi>
+                </span>
+              ) : (
+                <span className="wk-props__empty">—</span>
+              )}
+            </dd>
+            <dt>{t("inbox.context.email")}</dt>
+            <dd>
+              {contact.email ? (
+                <span className="wk-props__value">
+                  <Mail aria-hidden="true" />
+                  <bdi dir="ltr" className="truncate">
+                    {contact.email}
+                  </bdi>
+                </span>
+              ) : (
+                <span className="wk-props__empty">—</span>
+              )}
+            </dd>
+          </dl>
         ) : (
-          <p className="text-small text-secondary">{t("inbox.context.noContact")}</p>
+          <p className="wk-props__empty">{t("inbox.context.noContact")}</p>
         )}
       </section>
 
-      <section className="flex flex-wrap justify-center gap-4" aria-label={t("inbox.context.crm")}>
-        {contact ? (
-          <Button icon={<Handshake className="size-icon" aria-hidden="true" />} onClick={() => setDealing(true)}>
-            {t("inbox.context.newDeal")}
-          </Button>
-        ) : null}
-        <Button icon={<ListChecks className="size-icon" aria-hidden="true" />} onClick={() => setTasking(true)}>
-          {t("inbox.context.newTask")}
-        </Button>
-      </section>
-
-      <dl className="m-0 flex flex-col gap-5 text-small">
-        <div className="flex flex-col gap-2">
-          <dt className="text-secondary">{t("inbox.context.channel")}</dt>
-          <dd className="m-0 flex items-center gap-4 text-primary">
-            <ChannelMark kind={thread.channelKind} size="sm" />
-            <span>
-              {t(KIND_LABEL[thread.channelKind])} · <bdi dir="auto">{thread.channelName}</bdi>
+      <section className="wk-contact__section" aria-labelledby="ctx-conversation">
+        <h4 id="ctx-conversation" className="wk-contact__heading">
+          {t("inbox.context.conversation")}
+        </h4>
+        <dl className="wk-props">
+          <dt>{t("inbox.context.channel")}</dt>
+          <dd>
+            <bdi dir="auto" className="truncate">
+              {thread.channelName}
+            </bdi>
+          </dd>
+          <dt>{t("inbox.context.owner")}</dt>
+          <dd>
+            <span className="wk-props__value">
+              <span
+                className="wk-handler"
+                data-handler={thread.handler === "ai" ? "ai" : thread.handler === "member" ? "person" : "waiting"}
+              >
+                {t(HANDLER_LABEL[thread.handler])}
+              </span>
+              {owner ? (
+                <bdi dir="auto" className="truncate">
+                  {owner.name ?? owner.id}
+                </bdi>
+              ) : null}
             </span>
           </dd>
+          <dt>{t("inbox.context.window")}</dt>
+          <dd>{windowText}</dd>
+        </dl>
+      </section>
+
+      <section className="wk-contact__section" aria-labelledby="ctx-crm">
+        <h4 id="ctx-crm" className="wk-contact__heading">
+          {t("inbox.context.crm")}
+        </h4>
+        <div className="wk-contact__actions">
+          {contact ? (
+            <Button
+              size="compact"
+              icon={<Handshake className="size-icon" aria-hidden="true" />}
+              onClick={() => setDealing(true)}
+            >
+              {t("inbox.context.newDeal")}
+            </Button>
+          ) : null}
+          <Button
+            size="compact"
+            icon={<ListChecks className="size-icon" aria-hidden="true" />}
+            onClick={() => setTasking(true)}
+          >
+            {t("inbox.context.newTask")}
+          </Button>
         </div>
-        <div className="flex flex-col gap-2">
-          <dt className="text-secondary">{t("inbox.context.owner")}</dt>
-          <dd className="m-0 text-primary">
-            <Badge tone={thread.handler === "ai" ? "info" : thread.handler === "member" ? "success" : "warning"}>
-              {t(HANDLER_LABEL[thread.handler])}
-            </Badge>
-            {owner ? (
-              <span className="ms-4">
-                <bdi dir="auto">{owner.name ?? owner.id}</bdi>
-              </span>
-            ) : null}
-          </dd>
-        </div>
-        <div className="flex flex-col gap-2">
-          <dt className="text-secondary">{t("inbox.context.window")}</dt>
-          <dd className="m-0 text-primary">{windowText}</dd>
-        </div>
-      </dl>
+        {createdDeal ? (
+          <Link
+            to="/w/$workspaceId/deals"
+            params={{ workspaceId }}
+            search={{ deal: createdDeal }}
+            className="text-small text-accent-text"
+          >
+            {t("inbox.context.openDeal")}
+          </Link>
+        ) : null}
+      </section>
 
       {data.cycles.length > 1 ? (
-        <section className="flex flex-col gap-4">
-          <h4 className="text-small text-secondary">{t("inbox.context.history")}</h4>
-          <ul className="m-0 flex list-none flex-col gap-4 p-0 text-small">
+        <section className="wk-contact__section" aria-labelledby="ctx-history">
+          <h4 id="ctx-history" className="wk-contact__heading">
+            {t("inbox.context.history")}
+          </h4>
+          <ul className="wk-contact__history">
             {data.cycles.slice(1).map((c) => (
-              <li key={c.id} className="flex flex-col rounded-md border border-hairline p-4">
-                <span className="text-primary">
+              <li key={c.id}>
+                <span className="wk-contact__history-title">
                   {c.closingCategory ? t(`inbox.category.${c.closingCategory}`) : t("inbox.status.resolved")}
                 </span>
-                <span className="text-secondary">
-                  {t("inbox.context.openedOn", { date: when.format(new Date(c.openedAt)) })}
-                </span>
+                <span className="wk-contact__history-date">{when.format(new Date(c.openedAt))}</span>
                 {c.closingSummary ? (
-                  <span className="text-secondary">
-                    <bdi dir="auto">{c.closingSummary}</bdi>
-                  </span>
+                  <bdi dir="auto" className="wk-contact__history-text">
+                    {c.closingSummary}
+                  </bdi>
                 ) : null}
               </li>
             ))}
           </ul>
         </section>
       ) : null}
+
       {contact ? (
         <CreateDealDialog
           workspaceId={workspaceId}
@@ -146,16 +197,6 @@ function Loaded({ workspaceId, data }: { workspaceId: string; data: ThreadDetail
         threadId={thread.id}
         onClose={() => setTasking(false)}
       />
-      {createdDeal ? (
-        <Link
-          to="/w/$workspaceId/deals"
-          params={{ workspaceId }}
-          search={{ deal: createdDeal }}
-          className="text-small text-accent-text"
-        >
-          {t("inbox.context.openDeal")}
-        </Link>
-      ) : null}
     </aside>
   );
 }
