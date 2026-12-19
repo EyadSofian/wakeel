@@ -356,9 +356,13 @@ export async function mockApi(
   state: MockState,
   canvas: CanvasFixture | "variables" | "workflows" | "code" | "code-empty" | "ai" = "typical",
   emulator: EmulatorScenario = "conversation",
+  options: { integrations?: boolean } = {},
 ): Promise<void> {
   let turns = 0;
   const d = data(state);
+  if (options.integrations) {
+    d.workspace.permissions = [...d.workspace.permissions, "integration.read", "integration.manage"];
+  }
   const draft =
     canvas === "variables"
       ? variablesDraft(state === "rtl" ? "rtl" : state === "empty" ? "empty" : "default")

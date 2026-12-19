@@ -44,6 +44,10 @@ export const PERMISSIONS = {
   "connection.read": ["owner", "admin", "builder"],
   "connection.manage": ["owner", "admin", "builder"],
 
+  // ADR-120: accounts of other systems (Odoo, Google Sheets, Zoho CRM) for connector cards.
+  "integration.read": ["owner", "admin", "builder"],
+  "integration.manage": ["owner", "admin", "builder"],
+
   "conversation.read": ["owner", "admin", "builder", "agent", "viewer"],
   "eval.run": ["owner", "admin", "builder"],
 

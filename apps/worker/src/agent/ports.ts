@@ -18,8 +18,10 @@ import {
   deleteCheckpointThread,
   getCheckpoint,
   getTable,
+  type Keyring,
   listCheckpoints,
   listCheckpointWrites,
+  type ObjectStore,
   putCheckpoint,
   putCheckpointWrites,
   runTableOperation,
@@ -28,7 +30,9 @@ import type { LlmClient } from "@wakeel/llm";
 import { lexicalTokens } from "@wakeel/retrieval";
 import type { CodePort } from "@wakeel/sandbox-client";
 import { z } from "zod";
+import { connectorPort } from "./connector-port";
 import { crmPort } from "./crm-port";
+import { imagePort } from "./image-port";
 
 /**
  * The agent runtime's ports in the worker (ADR-079 §1): models through the model layer (workspace
@@ -54,7 +58,11 @@ export interface KnowledgeSearch {
 
 export interface AgentPortDeps {
   db: Database;
-  llm: Pick<LlmClient, "chatModel">;
+  keyring?: Keyring;
+  onConnectorConnection?(tool: string, name: string): void;
+  llm: Pick<LlmClient, "chatModel"> & Partial<Pick<LlmClient, "generateImage">>;
+  /** ADR-120 §2: where generated images are kept. Absent: image cards fail with a code. */
+  images?: Pick<ObjectStore, "put" | "presignGet">;
   knowledge: KnowledgeSearch;
   code: CodePort;
   /** Plaintext of a workspace secret (Variables → Secrets), or `undefined` when there is none. */
@@ -267,6 +275,15 @@ export function agentPorts(deps: AgentPortDeps, turn: AgentTurnContext): AgentPo
         }
       },
     },
+    ...(deps.keyring ? { connector: connectorPort({ ...deps, keyring: deps.keyring }, turn) } : {}),
+    ...(deps.images && deps.llm.generateImage
+      ? {
+          image: imagePort(
+            { db: deps.db, llm: { generateImage: deps.llm.generateImage }, store: deps.images, now: deps.now },
+            turn,
+          ),
+        }
+      : {}),
     http: {
       async send(request) {
         const headers = await resolveHeaders(request.headers, deps);

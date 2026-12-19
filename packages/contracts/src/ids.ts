@@ -88,6 +88,8 @@ export const ENTITY_PREFIXES = [
   "dnt",
   "task",
   "acd",
+  // ADR-120: an integration connection (Odoo, Google Sheets, Zoho CRM).
+  "int",
 ] as const;
 export type EntityPrefix = (typeof ENTITY_PREFIXES)[number];
 
