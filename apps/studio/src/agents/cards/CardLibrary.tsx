@@ -5,9 +5,12 @@ import { Plus, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useCards } from "../../api/cards";
 import { useChannels } from "../../api/inbox";
+import { useIntegrations } from "../../api/integrations";
 import { useLocale, useT } from "../../i18n";
 import { useAgent } from "../store";
+import { AppMark } from "./AppMark";
 import { CardEditor } from "./CardEditor";
+import { useCardItemMessages } from "./card-item-copy";
 import {
   CATEGORY_KEY,
   CATEGORY_ORDER,
@@ -63,10 +66,13 @@ export function CardLibrary({
   onClose: () => void;
 }) {
   const t = useT();
+  const ti = useCardItemMessages();
   const { locale } = useLocale();
   const edit = useAgent((s) => s.edit);
   const select = useAgent((s) => s.select);
   const cards = useCards(workspaceId);
+  const integrations = useIntegrations(workspaceId);
+  const connections = integrations.data?.pages.flatMap((p) => p.data) ?? [];
   const channels = useChannels(workspaceId);
   const [tab, setTab] = useState<Tab>("library");
   const [category, setCategory] = useState<CardCategory | "all">("all");
@@ -95,9 +101,9 @@ export function CardLibrary({
       LIBRARY.filter(
         (c) =>
           (category === "all" || c.category === category) &&
-          (q === "" || t(titleKey(c.id)).toLowerCase().includes(q) || t(detailKey(c.id)).toLowerCase().includes(q)),
+          (q === "" || ti(titleKey(c.id)).toLowerCase().includes(q) || ti(detailKey(c.id)).toLowerCase().includes(q)),
       ),
-    [category, q, t],
+    [category, q, ti],
   );
   const counts = (c: CardCategory) => LIBRARY.filter((x) => x.category === c).length;
   const mine = cards.data ?? [];
@@ -235,15 +241,25 @@ export function CardLibrary({
                       const Icon = c.icon;
                       return (
                         <li key={c.id} className="wk-lib-card" data-soon={c.ready ? undefined : ""}>
-                          <TypeTile icon={<Icon />} tone={c.ready ? CATEGORY_TONE[c.category] : "neutral"} size="md" />
+                          {c.provider ? (
+                            <AppMark provider={c.provider} />
+                          ) : (
+                            <TypeTile
+                              icon={<Icon />}
+                              tone={c.ready ? CATEGORY_TONE[c.category] : "neutral"}
+                              size="md"
+                            />
+                          )}
                           <div className="wk-lib-card__text">
-                            <h4 className="wk-lib-card__title">{t(titleKey(c.id))}</h4>
-                            <p className="wk-lib-card__detail">{t(detailKey(c.id))}</p>
+                            <h4 className="wk-lib-card__title">{ti(titleKey(c.id))}</h4>
+                            <p className="wk-lib-card__detail">{ti(detailKey(c.id))}</p>
                           </div>
                           <div className="wk-lib-card__foot">
                             {c.pack ? <Badge>{t("cards.pack", { name: c.pack })}</Badge> : <span />}
                             {c.ready ? (
-                              <Button onClick={() => add(libraryTool(c.id, spec) as never)}>{t("cards.add")}</Button>
+                              <Button onClick={() => add(libraryTool(c.id, spec, connections) as never)}>
+                                {t("cards.add")}
+                              </Button>
                             ) : (
                               <Badge>{t("cards.soon")}</Badge>
                             )}

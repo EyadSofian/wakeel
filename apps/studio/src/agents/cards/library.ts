@@ -1,4 +1,11 @@
-import type { AgentSpecInput, CardCategory, CardManifest, ToolSpec } from "@wakeel/contracts/browser";
+import type {
+  AgentSpecInput,
+  CardCategory,
+  CardManifest,
+  IntegrationConnection,
+  IntegrationProvider,
+  ToolSpec,
+} from "@wakeel/contracts/browser";
 import {
   ArrowLeftRight,
   AudioLines,
@@ -12,6 +19,7 @@ import {
   FileSpreadsheet,
   FileText,
   GitCompare,
+  Globe,
   Handshake,
   Headset,
   ImagePlus,
@@ -34,7 +42,9 @@ import {
   Workflow,
 } from "lucide-react";
 import type { MessageKey } from "../../i18n";
-import { freeName, newTool } from "../model";
+import type { CardItemKey } from "../../i18n/messages/card-items";
+import { freeName, newAiTaskTool, newImageTool, newTool } from "../model";
+import { connectorCard, connectorTool } from "./connector-cards";
 
 /**
  * The card library (ADR-116): every card the Studio offers, by category. A ready card builds a tool
@@ -50,6 +60,8 @@ export interface LibraryCard {
   icon: LucideIcon;
   ready: boolean;
   pack: string | null;
+  /** A connector card (ADR-120): drawn with the provider's mark and added with a connection. */
+  provider?: IntegrationProvider;
 }
 
 export const LIBRARY: readonly LibraryCard[] = [
@@ -57,14 +69,35 @@ export const LIBRARY: readonly LibraryCard[] = [
   { id: "hand_over", category: "inbox_crm", icon: Headset, ready: true, pack: null },
   { id: "chatwoot_note", category: "inbox_crm", icon: MessageSquareText, ready: true, pack: "Chatwoot" },
   { id: "chatwoot_assign", category: "inbox_crm", icon: UserCheck, ready: true, pack: "Chatwoot" },
-  { id: "odoo_lookup", category: "apps_data", icon: Database, ready: true, pack: "Odoo" },
-  { id: "sheets_lookup", category: "apps_data", icon: Table, ready: true, pack: "Google Sheets" },
+  { id: "odoo_find", category: "apps_data", icon: Database, ready: true, pack: "Odoo", provider: "odoo" },
+  { id: "odoo_create", category: "apps_data", icon: Database, ready: true, pack: "Odoo", provider: "odoo" },
+  {
+    id: "sheets_find",
+    category: "apps_data",
+    icon: Table,
+    ready: true,
+    pack: "Google Sheets",
+    provider: "google_sheets",
+  },
+  {
+    id: "sheets_append",
+    category: "apps_data",
+    icon: Table,
+    ready: true,
+    pack: "Google Sheets",
+    provider: "google_sheets",
+  },
+  { id: "zoho_find", category: "apps_data", icon: Handshake, ready: true, pack: "Zoho CRM", provider: "zoho_crm" },
+  { id: "zoho_create", category: "apps_data", icon: Handshake, ready: true, pack: "Zoho CRM", provider: "zoho_crm" },
+  { id: "zoho_note", category: "apps_data", icon: Handshake, ready: true, pack: "Zoho CRM", provider: "zoho_crm" },
+  { id: "http_request", category: "apps_data", icon: Globe, ready: true, pack: null },
   { id: "payment_link", category: "apps_data", icon: CreditCard, ready: true, pack: null },
   { id: "n8n_workflow", category: "apps_data", icon: Workflow, ready: true, pack: "Automation" },
   { id: "calendar", category: "apps_data", icon: CalendarClock, ready: false, pack: "Calendar" },
-  { id: "extract_json", category: "ai_knowledge", icon: Braces, ready: false, pack: null },
-  { id: "classify_intent", category: "ai_knowledge", icon: Tags, ready: false, pack: null },
-  { id: "translate", category: "ai_knowledge", icon: Languages, ready: false, pack: null },
+  { id: "extract_json", category: "ai_knowledge", icon: Braces, ready: true, pack: null },
+  { id: "classify_intent", category: "ai_knowledge", icon: Tags, ready: true, pack: null },
+  { id: "translate", category: "ai_knowledge", icon: Languages, ready: true, pack: null },
+  { id: "summarize_text", category: "ai_knowledge", icon: FileText, ready: true, pack: null },
   { id: "compare_sources", category: "ai_knowledge", icon: GitCompare, ready: false, pack: null },
   { id: "validate_input", category: "utilities", icon: ShieldCheck, ready: true, pack: null },
   { id: "map_fields", category: "utilities", icon: ArrowLeftRight, ready: true, pack: null },
@@ -75,7 +108,7 @@ export const LIBRARY: readonly LibraryCard[] = [
   { id: "send_audio", category: "voice", icon: Send, ready: false, pack: "Voice" },
   { id: "detect_language", category: "voice", icon: Languages, ready: false, pack: "Voice" },
   { id: "translate_dub", category: "voice", icon: Podcast, ready: false, pack: "Voice" },
-  { id: "generate_image", category: "media", icon: ImagePlus, ready: false, pack: "Media" },
+  { id: "generate_image", category: "media", icon: ImagePlus, ready: true, pack: "Media" },
   { id: "analyze_image", category: "media", icon: ScanEye, ready: false, pack: "Media" },
   { id: "ocr", category: "media", icon: ScanText, ready: false, pack: "Media" },
   { id: "resize_image", category: "media", icon: Minimize2, ready: false, pack: "Media" },
@@ -118,8 +151,8 @@ export const CATEGORY_TONE: Record<CardCategory, "accent" | "ink" | "highlight" 
   documents: "ink",
 };
 
-export const titleKey = (id: string) => `cards.item.${id}.title` as MessageKey;
-export const detailKey = (id: string) => `cards.item.${id}.detail` as MessageKey;
+export const titleKey = (id: string) => `cards.item.${id}.title` as CardItemKey;
+export const detailKey = (id: string) => `cards.item.${id}.detail` as CardItemKey;
 
 const text = (description: string) => ({ type: "string", description });
 const object = (properties: Record<string, unknown>, required: string[] = []) => ({
@@ -132,7 +165,13 @@ const object = (properties: Record<string, unknown>, required: string[] = []) =>
  * The tool a ready library card adds. HTTP templates use an address on a placeholder host the
  * builder replaces; the inspector then shows the same fields as any HTTP tool.
  */
-export function libraryTool(id: string, spec: AgentSpecInput): ToolSpec | undefined {
+export function libraryTool(
+  id: string,
+  spec: AgentSpecInput,
+  connections: readonly IntegrationConnection[] = [],
+): ToolSpec | undefined {
+  const connector = connectorCard(id);
+  if (connector) return connectorTool(connector, spec, connections);
   const http = (
     name: string,
     description: string,
@@ -190,24 +229,18 @@ export function libraryTool(id: string, spec: AgentSpecInput): ToolSpec | undefi
           ["account_id", "conversation_id"],
         ),
       );
-    case "odoo_lookup":
-      return http(
-        "odoo_lookup",
-        "Looks a course, product or customer up in Odoo by name and returns the real record: price, stock or next cohort. Use it instead of guessing.",
-        "GET",
-        "https://odoo.example.com/api/search",
-        "ODOO_TOKEN",
-        object({ query: text("What to look for, such as a course name.") }, ["query"]),
-      );
-    case "sheets_lookup":
-      return http(
-        "sheets_lookup",
-        "Reads a row from a Google Sheet through its published web app address. Use it for lists the team keeps in a sheet.",
-        "GET",
-        "https://script.google.com/macros/s/your-script-id/exec",
-        undefined,
-        object({ query: text("The value to look for in the sheet.") }, ["query"]),
-      );
+    case "http_request":
+      return newTool(spec, "http");
+    case "extract_json":
+      return newAiTaskTool(spec, "extract");
+    case "classify_intent":
+      return newAiTaskTool(spec, "classify");
+    case "translate":
+      return newAiTaskTool(spec, "translate");
+    case "summarize_text":
+      return newAiTaskTool(spec, "summarize");
+    case "generate_image":
+      return newImageTool(spec);
     case "payment_link":
       return http(
         "payment_link",

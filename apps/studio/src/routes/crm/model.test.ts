@@ -1,5 +1,14 @@
-import { describe, expect, test } from "vitest";
-import { amountText, formatMoney, isoToLocal, localToIso, parseAmount } from "./model";
+import { describe, expect, it, test } from "vitest";
+import {
+  amountText,
+  daysInStage,
+  formatMoney,
+  isoToLocal,
+  localToIso,
+  neighbourStage,
+  parseAmount,
+  withPendingMoves,
+} from "./model";
 
 describe("amounts", () => {
   test.each([
@@ -35,5 +44,33 @@ describe("local times", () => {
     expect(iso && isoToLocal(iso)).toBe("2026-12-17T10:30");
     expect(localToIso("")).toBeUndefined();
     expect(isoToLocal(null)).toBe("");
+  });
+});
+
+describe("board moves", () => {
+  const stages = [{ id: "a" }, { id: "b" }, { id: "c" }];
+  it("finds the neighbouring stage and stops at the ends", () => {
+    expect(neighbourStage(stages, "b", "next")?.id).toBe("c");
+    expect(neighbourStage(stages, "b", "previous")?.id).toBe("a");
+    expect(neighbourStage(stages, "c", "next")).toBeNull();
+    expect(neighbourStage(stages, "a", "previous")).toBeNull();
+    expect(neighbourStage(stages, "x", "next")).toBeNull();
+  });
+  it("counts whole days since the last stage change, else since creation", () => {
+    const now = new Date("2026-12-17T12:00:00Z");
+    expect(daysInStage({ createdAt: "2026-12-10T12:00:00Z", history: [] }, now)).toBe(7);
+    expect(daysInStage({ createdAt: "2026-12-01T00:00:00Z", history: [{ at: "2026-12-16T13:00:00Z" }] }, now)).toBe(0);
+    expect(daysInStage({ createdAt: "2026-12-18T00:00:00Z", history: [] }, now)).toBe(0);
+  });
+  it("shows pending moves and leaves the rest alone", () => {
+    const deals = [
+      { id: "d1", stageId: "a" },
+      { id: "d2", stageId: "b" },
+    ];
+    expect(withPendingMoves(deals, { d1: "c" })).toEqual([
+      { id: "d1", stageId: "c" },
+      { id: "d2", stageId: "b" },
+    ]);
+    expect(withPendingMoves(deals, {})).toEqual(deals);
   });
 });

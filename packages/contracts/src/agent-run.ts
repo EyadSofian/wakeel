@@ -78,6 +78,7 @@ export const AgentRunEvent = z.discriminatedUnion("type", [
     ms: z.number().int().nonnegative(),
     ok: z.boolean(),
     output: Preview,
+    connectionName: z.string().max(80).optional(),
     error: RunError.optional(),
   }),
   /** Knowledge searched before the model, without a tool call (`autoRetrieve`). */

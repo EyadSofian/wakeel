@@ -40,6 +40,8 @@ bot.delete          Y Y Y . .
 bot.publish         Y Y Y . .
 connection.read     Y Y Y . .
 connection.manage   Y Y Y . .
+integration.read    Y Y Y . .
+integration.manage  Y Y Y . .
 conversation.read   Y Y Y Y Y
 eval.run            Y Y Y . .
 inbox.read          Y Y Y Y Y

@@ -45,6 +45,16 @@ const SHOTS: {
       await expect(page.getByRole("dialog")).toContainText(/Send the signed contract/);
     },
   },
+  {
+    // The same deals as a table, sorted by value (ADR-119 §4).
+    screen: "deals-table",
+    route: `/w/${WS}/deals`,
+    states: ["default", "rtl"],
+    prepare: async (page) => {
+      await page.getByRole("radio", { name: /^Table$|^جدول$/ }).click();
+      await expect(page.getByRole("table")).toBeVisible();
+    },
+  },
   { screen: "tasks", route: `/w/${WS}/tasks`, states: ["default", "empty", "loading", "error", "rtl"] },
   { screen: "pipelines", route: `/w/${WS}/pipelines`, states: ["default", "error", "rtl"] },
 ];

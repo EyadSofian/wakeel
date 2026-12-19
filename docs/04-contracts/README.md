@@ -19,6 +19,7 @@ Verified on 2026-11-13: `tsc --strict` passes against `zod@4.6.7`; a smoke test 
 | `trace.ts` | Span kinds and attributes, payload reference, trace |
 | `errors.ts` | Error catalogue with user-facing title and fix, problem document |
 | `eval.ts` | Eval case, turn, assertions, result |
+| `integrations-api.openapi.yaml` | Workspace integration connections (ADR-120) |
 | `bridge-api.openapi.yaml` | The Bridge API (OpenAPI 3.1, including the webhook) |
 | `chatwoot-adapter-spec.md` | Reference adapter behaviour |
 

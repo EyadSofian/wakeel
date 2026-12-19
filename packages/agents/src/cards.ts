@@ -30,6 +30,8 @@ export interface CardLedger {
   resolve(code: string): CardBody | undefined;
   /** Codes the model wrote that resolved to nothing, for the trace. */
   dropped(): string[];
+  /** ADR-120 §2: records an image a tool made this turn and returns the code the model writes. */
+  offerImage(card: CardBody): string;
 }
 
 export function createCardLedger(): CardLedger {
@@ -38,7 +40,13 @@ export function createCardLedger(): CardLedger {
   const byImage = new Map<string, Set<string>>();
   const dropped: string[] = [];
   const generic = (image: string) => (byImage.get(image)?.size ?? 0) > 1;
+  const images = new Map<string, CardBody>();
   return {
+    offerImage(card) {
+      const code = `img${images.size + 1}`;
+      images.set(code, card);
+      return code;
+    },
     offer(hits, enabled, price = true) {
       return hits.map((hit) => {
         if (!enabled || !hit.documentId || !isShowablePage(hit.page)) return undefined;
@@ -58,6 +66,8 @@ export function createCardLedger(): CardLedger {
       });
     },
     resolve(code) {
+      const image = images.get(code.toLowerCase());
+      if (image) return image;
       const found = pages.get(code.toLowerCase());
       if (!found || generic(found.page.image)) {
         dropped.push(code);
@@ -131,7 +141,7 @@ export function cardsFor(codes: readonly string[], ledger: CardLedger): CardBody
     if (cards.length >= MAX_PAGE_CARDS) break;
     const card = ledger.resolve(code);
     if (!card) continue;
-    const doc = card.source?.documentId ?? "";
+    const doc = card.source?.documentId ?? card.imageUrl ?? "";
     const url = card.actions[0]?.value ?? "";
     if (seen.has(doc) || seen.has(url)) continue;
     seen.add(doc);
