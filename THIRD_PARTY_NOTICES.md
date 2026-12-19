@@ -529,7 +529,7 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 
 - @mixmark-io/domino 2.2.0
 - css-select 7.0.0
-- css-what 8.0.0
+- css-what 8.1.0
 - domelementtype 2.3.0
 - domelementtype 3.0.0
 - domhandler 5.0.3
@@ -574,7 +574,7 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 
 ### (MPL-2.0 OR Apache-2.0) (1)
 
-- dompurify 3.4.15 — https://github.com/cure53/DOMPurify
+- dompurify 3.5.0 — https://github.com/cure53/DOMPurify
 
 ### 0BSD (1)
 
