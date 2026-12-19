@@ -21,22 +21,45 @@ Design system §1 bans gradients and glow in the Studio. The widget does not run
 ### 1. The widget has two brand colours
 
 - `WebChatWidget` gains an optional `accentColor` (`#rrggbb`). `widgetSettings()` returns it as `accent`.
-- The main colour is used for the visitor's messages, the launcher, the avatar and the typing dots. It also flows into the header.
+- The main colour is used for the visitor's messages, the launcher, the avatar and the typing dots.
 - The second colour is used for the send button and a popup's main button.
 - The defaults become Wakeelk's own palette: turquoise `#2bcfce` and orange `#ec4d25`. The greys of design system §2 are used for surfaces and text.
 - The text on each colour is whichever of ink or white has the higher contrast, computed in the widget. A light brand colour therefore gets dark text. Words and lines drawn in the main colour on white use the colour deepened toward ink, so they stay readable.
 
-### 2. The widget's look: calm and fluid, not glossy
+### 2. The widget's look: flat and calm
 
-- **Surfaces.** A white panel with a 24 px radius, a hairline edge and a soft layered shadow. Only the panel, the popup and the launcher float, so only they carry shadows.
-- **Header.** An off-white header. The two brand colours flow in from its two corners as wide, soft radial washes at low strength; the main colour sits on the reading side's start. There is no white sheen and no blur.
-- **Launcher.** It gets one soft light pooled in its upper corner, like a drop, and a shadow tinted with its own colour.
-- **Messages.** The bot's bubbles are light grey and the visitor's are in the main colour. Each has a small tail corner.
-- **Composer.** The suggestions are outlined pills. The composer is a single grey pill holding a round send button with an arrow, which flips for Arabic.
-- **Typing and opening.** Typing shows three dots. The panel opens with a short eased scale and fade, which is turned off under `prefers-reduced-motion`.
-- **Avatar.** Without a picture, the avatar shows the first letter of the chat's name on the main colour.
+Eyad reviewed two tries on 2026-12-19:
 
-This exception covers the widget's own stylesheet (`apps/channels/src/widget.ts`) only. The Studio keeps design system §1 unchanged.
+- The first had a white sheen over the brand colour. He called it "glass".
+- The second had the two brand colours washing into the header. He called it "very AI, gradients".
+
+He asked for the plain look of a mature webchat. So the widget has **no gradient, no glow and no blur anywhere**.
+
+- **Panel.** A panel in the theme's surface colour, with a hairline edge, a 24 px radius and one soft shadow, since it floats.
+- **Header.** One line: the small round picture with an online dot, the name, and two quiet icon buttons on the end, New conversation and Close.
+- **First view.** At the top of the conversation: the picture large, the name and the subtitle, then the greeting and the suggested questions.
+- **Messages.** The bot's bubbles are the theme's soft grey and the visitor's are in the main colour. Each has a small tail corner.
+- **Composer.** The suggestions are outlined pills. The composer is a single grey pill with a round send button in the second colour; its arrow flips for Arabic.
+- **Launcher.** A flat circle in the main colour, or the uploaded picture. It turns into a chevron while the chat is open.
+- **Typing and motion.** Typing shows three grey dots. The opening scale-and-fade and the dots stop under `prefers-reduced-motion`.
+- **Theme.** `theme: light | dark` swaps the panel's neutrals. These are Wakeelk's greys, not new colours.
+- **New conversation.** It forgets the visitor's session on this browser and shows the first view again.
+
+### 2a. The picture is uploaded, not linked
+
+Builders upload a picture instead of typing an address.
+
+- **In the Studio.** The Studio cuts the picture to a centred 256 px square, as WebP where the browser can write it and PNG otherwise. It sends it to `POST …/channels/{id}/widget/avatar` as base64.
+- **On the api.** The api checks that the bytes are the type they claim (PNG, JPEG or WebP by their magic numbers) and that they are 256 KB or less. It keeps them in the channel's settings under `avatarImage`. That is not a widget key, so a widget save never touches it and the ETag is unchanged. The api answers with the address to put in `avatarUrl`: `<public base>/chat/v1/{id}/avatar/{hash}.{ext}`.
+- **On channels.** The channels service serves the picture from the channel row by that hash. It sends `immutable` caching, `nosniff` and `default-src 'none'`, so a new picture is a new address. The service needs no object-store credentials.
+
+### 2b. Ways to put the chat on a site
+
+The Deploy page offers three ways:
+
+- **Share a link.** `GET /chat/v1/{id}/page` is a page of its own that the chat fills. Its CSP is `script-src 'self'`, and the title is escaped. Its calls are same-origin, which the browser states in `sec-fetch-site` and a page's script cannot set. Those calls are accepted even when the channel lists allowed sites. Every other origin is still checked.
+- **Floating button.** The script tag as before.
+- **Inside the page.** The script tag with `data-target="<element id>"`. The chat fills that element and stays open, with no launcher, no popups and no close button. It does not take focus.
 
 ### 3. The Studio sidebar shows one level at a time
 
@@ -65,9 +88,12 @@ No group holds more than four rows. Every row has an icon and a label. The icons
 
 ### 4. The web chat screen
 
-- Each part of the form is a card with a hairline edge. The long form reads as a few steps.
-- The preview stands in a drawn browser: an address bar showing the page being tried, over the page's canvas. Only this drawn browser carries the lifted shadow.
-- The page controls (address, title, visitor) fold under "Try another page", so the widget is the first thing seen.
+- **Pages.** Web chat has four pages, shown as rows under it in the sidebar while it is open: Identity, Appearance, Popups and Deploy (`?tab=`). The page's tab bar is gone.
+  - Identity has the name, subtitle, picture upload, greeting and suggestions.
+  - Appearance has the two colours, light or dark (drawn as two small cards), the language and the corner.
+- **Cards.** Each part of the form is a card with a hairline edge.
+- **Preview.** The preview stands in a drawn browser: an address bar over the page's canvas. Only this drawn browser carries the lifted shadow.
+- **Page controls.** The address, title and visitor fold under "Try another page".
 
 ## Options considered
 
@@ -80,4 +106,6 @@ No group holds more than four rows. Every row has an icon and a label. The icons
 - **The default colour changes.** Any `web_chat` channel without a stored `color` draws in turquoise and orange instead of `#0e7c7b`. Before release, check that production channels that should keep their colour (Majed) have it stored.
 - **Inbox from inside an agent.** It is reached through "All agents" (one click more than before).
 - **Baselines.** Every screen with a sidebar changes. All Studio screenshot baselines are refreshed in the same PR.
-- **The ADR-124 table.** It gains the `accentColor` key.
+- **The ADR-124 table.** It gains `accentColor` and `theme`. The view gains `pageUrl`. There is a new route for the picture upload.
+- **Botpress as a reference.** Eyad asked for "like Botpress". We take the concepts: one-line header, a large first view, pages under Web chat, a share link and a floating or embedded choice. We do not copy its code, icons, text or exact layout (CLAUDE.md §9). Its voice input, sound toggle and branded footer are left out.
+- **Not yet.** A font choice, the corner radius, and an integration hub. The hub is a product question for Eyad; see the PR.
