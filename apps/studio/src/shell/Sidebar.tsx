@@ -3,11 +3,15 @@ import { BRAND } from "@wakeel/config/brand";
 import { FRAME_CARD, FRAME_ITEM, FrameBrand, FrameGroup, FrameItemBody, FrameNav, Monogram } from "@wakeel/ui";
 import { ApiError } from "@wakeel/web/api";
 import { Check, ChevronsUpDown, type LucideIcon, PanelLeft, Plus } from "lucide-react";
+import { Fragment } from "react";
 import { useAgencies, useBots, useQuota, useWorkspace, useWorkspaces } from "../api/queries";
 import { type LocaleContextValue, useT } from "../i18n";
 import { Menu, MenuItem } from "./Menu";
 import { type NavTo, navGroups } from "./nav-groups";
 import { isWorkbench, useRail } from "./rail-state";
+
+/** Where an agent's web chat pages live, to open its sub-rows there (ADR-125). */
+const webChatPath = (workspaceId: string, botId: string | undefined) => `/w/${workspaceId}/b/${botId ?? ""}/web-chat`;
 
 /**
  * ADR-092: the dark labelled column of the shared dashboard frame, with the active row cut into the
@@ -152,6 +156,8 @@ export function Sidebar({ workspaceId, botId }: { workspaceId?: string; botId?: 
   const t = useT();
   const agentName = bots.data?.find((b) => b.id === botId)?.name ?? t("workspace.nav.agentFallback");
   const groups = navGroups({ inAgent: botId !== undefined, agencyMissing });
+  const search = useLocation({ select: (l) => l.search as Record<string, unknown> });
+  const webChatTab = typeof search["tab"] === "string" ? search["tab"] : "identity";
   return (
     <FrameNav
       label={t("workspace.nav.label")}
@@ -173,25 +179,42 @@ export function Sidebar({ workspaceId, botId }: { workspaceId?: string; botId?: 
         ? groups.map((group, index) => (
             <FrameGroup key={group.labelKey ?? `group-${index}`} label={group.labelKey ? t(group.labelKey) : undefined}>
               {group.rows.map((r) => (
-                <NavItem
-                  key={r.to}
-                  item={{ label: r.agent ? agentName : t(r.labelKey), icon: r.icon, to: r.to }}
-                  workspaceId={workspaceId}
-                  botId={botId}
-                  collapsed={collapsed}
-                  back={r.back}
-                  agent={r.agent}
-                  exact={r.to === "/w/$workspaceId" || r.agent}
-                  section={
-                    r.back
-                      ? false
-                      : r.agent
-                        ? onWorkbench
-                        : r.to === "/w/$workspaceId"
-                          ? onNewAgent
-                          : r.to === "/w/$workspaceId/settings/general" && inSettings
-                  }
-                />
+                <Fragment key={r.to}>
+                  <NavItem
+                    item={{ label: r.agent ? agentName : t(r.labelKey), icon: r.icon, to: r.to }}
+                    workspaceId={workspaceId}
+                    botId={botId}
+                    collapsed={collapsed}
+                    back={r.back}
+                    agent={r.agent}
+                    exact={r.to === "/w/$workspaceId" || r.agent}
+                    section={
+                      r.back
+                        ? false
+                        : r.agent
+                          ? onWorkbench
+                          : r.to === "/w/$workspaceId"
+                            ? onNewAgent
+                            : r.to === "/w/$workspaceId/settings/general" && inSettings
+                    }
+                  />
+                  {r.children && !collapsed && path.startsWith(webChatPath(workspaceId, botId)) ? (
+                    <div className="wk-nav-children">
+                      {r.children.map((c) => (
+                        <Link
+                          key={c.tab}
+                          to={r.to}
+                          params={{ workspaceId, botId: botId ?? "" }}
+                          search={(prev: Record<string, unknown>) => ({ ...prev, tab: c.tab })}
+                          className="wk-nav-child"
+                          {...(c.tab === webChatTab ? { "aria-current": "page" as const } : {})}
+                        >
+                          {t(c.labelKey)}
+                        </Link>
+                      ))}
+                    </div>
+                  ) : null}
+                </Fragment>
               ))}
             </FrameGroup>
           ))

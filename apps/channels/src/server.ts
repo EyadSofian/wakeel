@@ -15,12 +15,23 @@ import {
   webChatDriver,
 } from "@wakeel/channels";
 import { BRAND } from "@wakeel/config/brand";
-import { AppError, type ChannelKind, ERRORS, type InboxEvent, type Problem } from "@wakeel/contracts";
+import {
+  AppError,
+  AVATAR_EXT,
+  AvatarImage,
+  type ChannelKind,
+  ERRORS,
+  type InboxEvent,
+  type Problem,
+} from "@wakeel/contracts";
 import type { Database, Keyring } from "@wakeel/db";
 import { applyBatch } from "@wakeel/inbox/pipeline";
 import { getChannelRow, openChannelSecrets, readWebChat, storeReceipt } from "@wakeel/inbox/store";
 import Fastify from "fastify";
 import { widgetPreviewPage, widgetScript, widgetSettings } from "./widget";
+
+const escapeHtml = (text: string) =>
+  text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
 
 /**
  * The public channel intake (ADR-114 §2). Two surfaces: provider webhooks, which are verified on
@@ -179,6 +190,38 @@ export function buildChannelsApp(deps: ChannelsDeps) {
       .send(widgetScript(channel.row.id, widgetSettings(channel.settings as Record<string, unknown>)));
   });
 
+  // ADR-125: a page of its own for the chat, to share as a link; the chat fills it.
+  app.get("/chat/v1/:channelId/page", async (request, reply) => {
+    const { channelId } = request.params as { channelId: string };
+    const channel = await openChannel(channelId, "web_chat");
+    const s = widgetSettings(channel.settings as Record<string, unknown>);
+    const dark = s.theme === "dark";
+    const html = `<!doctype html><html lang="${s.lang}" dir="${s.lang === "ar" ? "rtl" : "ltr"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(s.title)}</title><style>html,body{margin:0;height:100%;background:${dark ? "#101214" : "#f4f5f6"}}#wakeelk-chat{height:100%;max-width:760px;margin:0 auto;padding:16px;box-sizing:border-box}@media (max-width:600px){#wakeelk-chat{padding:0}}</style></head><body><div id="wakeelk-chat"></div><script src="/chat/v1/${channel.row.id}.js" data-target="wakeelk-chat"></script></body></html>`;
+    return reply
+      .type("text/html; charset=utf-8")
+      .header("cache-control", "public, max-age=300")
+      .header(
+        "content-security-policy",
+        "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; img-src https: data:",
+      )
+      .header("x-content-type-options", "nosniff")
+      .send(html);
+  });
+
+  // ADR-125: the picture uploaded in the Studio, by its hash, so a new one is a new address.
+  app.get("/chat/v1/:channelId/avatar/:file", async (request, reply) => {
+    const { channelId, file } = request.params as { channelId: string; file: string };
+    const channel = await openChannel(channelId, "web_chat");
+    const image = AvatarImage.safeParse(channel.settings["avatarImage"]);
+    if (!image.success || file !== `${image.data.hash}.${AVATAR_EXT[image.data.mime]}`) throw new AppError("not_found");
+    return reply
+      .type(image.data.mime)
+      .header("cache-control", "public, max-age=31536000, immutable")
+      .header("content-security-policy", "default-src 'none'")
+      .header("x-content-type-options", "nosniff")
+      .send(Buffer.from(image.data.data, "base64"));
+  });
+
   app.options("/chat/v1/:channelId/*", async (request, reply) => {
     const { channelId } = request.params as { channelId: string };
     const channel = await openChannel(channelId, "web_chat").catch(() => undefined);
@@ -194,7 +237,10 @@ export function buildChannelsApp(deps: ChannelsDeps) {
     const { channelId } = request.params as { channelId: string };
     const channel = await openChannel(channelId, "web_chat");
     const origin = typeof request.headers["origin"] === "string" ? request.headers["origin"] : undefined;
-    if (origin !== undefined && !originAllowed(origin, channel.settings["origins"]))
+    // The shared chat page (ADR-125) is served by this service, so its calls are same-origin: the
+    // browser says so in sec-fetch-site, which a page's script cannot set.
+    const sameOrigin = request.headers["sec-fetch-site"] === "same-origin";
+    if (origin !== undefined && !sameOrigin && !originAllowed(origin, channel.settings["origins"]))
       throw new AppError("channel_signature_invalid");
     cors(origin, channel.settings["origins"], reply);
     return { channel, channelId, origin };

@@ -73,7 +73,9 @@ for (const reduced of [false, true])
             },
             [theme, collapsed, dir === "rtl"] as const,
           );
-          await page.setViewportSize({ width: 1280, height: 720 });
+          // ADR-125: the grouped workspace column is taller than a 720 px window, which scrolls the
+          // column to the active row: a motion of its own. 800 px keeps the notch the only thing moving.
+          await page.setViewportSize({ width: 1280, height: 800 });
           await mockAgents(page, "default");
           await page.clock.setFixedTime(SHOT_TIME);
 

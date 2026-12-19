@@ -98,6 +98,8 @@ export const WebChatWidget = z.strictObject({
     .string()
     .regex(/^#[0-9a-fA-F]{6}$/, "Use a colour like #ec4d25")
     .optional(),
+  /** Light or dark panel (ADR-125). */
+  theme: z.enum(["light", "dark"]).optional(),
   language: z.enum(["ar", "en"]).optional(),
   avatarUrl: z.union([HttpsLink.max(500), z.literal("")]).optional(),
   starters: z.array(Text(80)).max(MAX_WIDGET_STARTERS).optional(),
@@ -110,6 +112,37 @@ export const WebChatWidget = z.strictObject({
 });
 export type WebChatWidget = z.infer<typeof WebChatWidget>;
 
+/**
+ * ADR-125: a picture uploaded in the Studio, kept in the channel's settings (not a widget key, so a
+ * widget save leaves it alone) and served by the channels service at `avatar/<hash>.<ext>`. The
+ * Studio sends it already cut to a small square, so it stays a few kilobytes.
+ */
+export const AVATAR_MIMES = ["image/png", "image/jpeg", "image/webp"] as const;
+export const AVATAR_EXT: Record<(typeof AVATAR_MIMES)[number], string> = {
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/webp": "webp",
+};
+export const MAX_AVATAR_BYTES = 256 * 1024;
+export const AvatarImage = z.object({
+  hash: z.string().regex(/^[0-9a-f]{16}$/),
+  mime: z.enum(AVATAR_MIMES),
+  data: z.string().max(Math.ceil((MAX_AVATAR_BYTES * 4) / 3) + 4),
+});
+export type AvatarImage = z.infer<typeof AvatarImage>;
+
+/** The Studio's upload: the picture's type and its bytes in base64. */
+export const AvatarUpload = z.strictObject({
+  mime: z.enum(AVATAR_MIMES),
+  data: z
+    .string()
+    .min(1)
+    .max(Math.ceil((MAX_AVATAR_BYTES * 4) / 3) + 4 + 1024),
+});
+export type AvatarUpload = z.infer<typeof AvatarUpload>;
+export const AvatarUploaded = z.object({ avatarUrl: z.string() });
+export type AvatarUploaded = z.infer<typeof AvatarUploaded>;
+
 /** The keys a widget save owns. Anything else in the channel's settings is kept as it is. */
 export const WIDGET_KEYS = Object.keys(WebChatWidget.shape) as (keyof WebChatWidget)[];
 
@@ -121,6 +154,8 @@ export const WebChatWidgetView = z.object({
   settings: z.record(z.string(), z.json()),
   /** The script a site embeds. */
   scriptUrl: z.string(),
+  /** A page of its own with the chat filling it, to share as a link (ADR-125). */
+  pageUrl: z.string(),
   /** Origins allowed to open a session; empty allows any (ADR-114 §7). */
   origins: z.array(z.string()),
   /** Whether a site identity secret is set (ADR-123 §3); the secret itself is never read back. */
@@ -191,6 +226,7 @@ export interface WidgetSettings {
   color: string;
   /** The brand's second colour, for what should catch the eye (ADR-125). */
   accent: string;
+  theme: "light" | "dark";
   lang: "ar" | "en";
   /** An https picture for the header and the launcher; a drawn chat icon without one. */
   avatarUrl: string;
@@ -230,6 +266,7 @@ export function widgetSettings(s: Record<string, unknown>): WidgetSettings {
     greeting: text(s["greeting"], 300),
     color: hex(s["color"], DEFAULT_WIDGET_COLOR),
     accent: hex(s["accentColor"], DEFAULT_WIDGET_ACCENT),
+    theme: s["theme"] === "dark" ? "dark" : "light",
     lang: s["language"] === "en" ? "en" : "ar",
     avatarUrl: /^https:\/\/\S+$/.test(avatar) ? avatar : "",
     starters: (Array.isArray(s["starters"]) ? s["starters"] : [])

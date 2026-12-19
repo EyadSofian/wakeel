@@ -1,6 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import type { WebChatWidgetView } from "@wakeel/contracts/browser";
-import { Banner, Button, EmptyState, Field, Select, Skeleton, tabClasses } from "@wakeel/ui";
+import { Banner, Button, EmptyState, Field, Select, Skeleton } from "@wakeel/ui";
 import { ApiError, fieldErrors } from "@wakeel/web/api";
 import { MessageSquareText } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -12,22 +12,25 @@ import { useWorkspace } from "../../api/queries";
 import { AppShell } from "../../shell/AppShell";
 import { Page, PageHeader } from "../../shell/PageHeader";
 import { ProblemBanner } from "../../shell/ProblemBanner";
-import { useDraftPopups, useSaveWidget, useWidget } from "./api";
+import { squarePicture } from "./AvatarField";
+import { useDraftPopups, useSaveWidget, useUploadAvatar, useWidget } from "./api";
 import { type WebChatKey as MessageKey, useWebChatT as useT } from "./copy";
 import { DraftReview } from "./DraftReview";
 import { InstallTab } from "./InstallTab";
-import { LookTab } from "./LookTab";
+import { AppearanceTab, IdentityTab } from "./LookTabs";
 import { cleanWidget, previewSettings, type WidgetDraft } from "./model";
 import { PopupsTab } from "./PopupsTab";
 import { Preview, type PreviewPage } from "./Preview";
 import { createWidgetStore } from "./store";
 
-type Tab = "look" | "popups" | "install";
-const TABS: { id: Tab; label: MessageKey }[] = [
-  { id: "look", label: "webChat.tab.look" },
-  { id: "popups", label: "webChat.tab.popups" },
-  { id: "install", label: "webChat.tab.install" },
-];
+/** ADR-125: the web chat's pages, each a row under Web chat in the sidebar. */
+export type WebChatSection = "identity" | "appearance" | "popups" | "deploy";
+const SECTION_TITLE: Record<WebChatSection, MessageKey> = {
+  identity: "webChat.tab.identity",
+  appearance: "webChat.tab.appearance",
+  popups: "webChat.tab.popups",
+  deploy: "webChat.tab.deploy",
+};
 
 /**
  * Agent → Web chat (ADR-124 §3): how the agent's website chat looks, what its popups say and where
@@ -38,10 +41,12 @@ export function WebChatScreen({
   workspaceId,
   botId,
   channelId,
+  section = "identity",
 }: {
   workspaceId: string;
   botId: string;
   channelId?: string | undefined;
+  section?: WebChatSection | undefined;
 }) {
   const t = useT();
   const navigate = useNavigate();
@@ -56,7 +61,7 @@ export function WebChatScreen({
     void navigate({
       to: "/w/$workspaceId/b/$botId/web-chat",
       params: { workspaceId, botId },
-      search: { channel: id },
+      search: { channel: id, tab: section },
     });
 
   let body: React.ReactNode;
@@ -106,7 +111,7 @@ export function WebChatScreen({
             </Field>
           </div>
         ) : null}
-        <Editor key={current.id} workspaceId={workspaceId} channelId={current.id} />
+        <Editor key={current.id} workspaceId={workspaceId} channelId={current.id} section={section} />
       </>
     );
 
@@ -139,26 +144,45 @@ function Loading() {
   );
 }
 
-function Editor({ workspaceId, channelId }: { workspaceId: string; channelId: string }) {
+function Editor({
+  workspaceId,
+  channelId,
+  section,
+}: {
+  workspaceId: string;
+  channelId: string;
+  section: WebChatSection;
+}) {
   const view = useWidget(workspaceId, channelId);
   if (view.isPending) return <Loading />;
   if (view.error) return <ProblemBanner error={view.error} />;
-  return <LoadedEditor workspaceId={workspaceId} view={view.data} reload={async () => (await view.refetch()).data} />;
+  return (
+    <LoadedEditor
+      workspaceId={workspaceId}
+      view={view.data}
+      section={section}
+      reload={async () => (await view.refetch()).data}
+    />
+  );
 }
 
 function LoadedEditor({
   workspaceId,
   view,
+  section,
   reload,
 }: {
   workspaceId: string;
   view: WebChatWidgetView;
+  section: WebChatSection;
   reload: () => Promise<WebChatWidgetView | undefined>;
 }) {
   const t = useT();
   const [store] = useState(() => createWidgetStore(view.settings as WidgetDraft));
   const [etag, setEtag] = useState(view.etag);
-  const [tab, setTab] = useState<Tab>("look");
+  const tab = section;
+  const upload = useUploadAvatar(workspaceId, view.channelId);
+  const onUpload = async (file: File) => (await upload.mutateAsync(await squarePicture(file))).avatarUrl;
   const [page, setPage] = useState<PreviewPage>({ address: "/", title: "", signedIn: false });
   const [show, setShow] = useState<"popup" | "chat">("popup");
   const save = useSaveWidget(workspaceId, view.channelId);
@@ -214,22 +238,7 @@ function LoadedEditor({
     <div className="wk-webchat">
       <div className="flex min-w-0 flex-col gap-7">
         <div className="wk-webchat__bar">
-          <div role="tablist" aria-label={t("webChat.tabs")} className="flex gap-6">
-            {TABS.map((x) => (
-              <button
-                key={x.id}
-                type="button"
-                role="tab"
-                id={`webchat-tab-${x.id}`}
-                aria-selected={tab === x.id}
-                aria-controls="webchat-panel"
-                className={tabClasses(tab === x.id)}
-                onClick={() => setTab(x.id)}
-              >
-                {t(x.label)}
-              </button>
-            ))}
-          </div>
+          <h2 className="text-title text-primary">{t(SECTION_TITLE[tab])}</h2>
           <div className="flex items-center gap-5">
             <span className="text-small text-secondary" aria-live="polite">
               {save.isPending ? t("webChat.saving") : dirty ? t("webChat.unsaved") : t("webChat.saved")}
@@ -255,8 +264,9 @@ function LoadedEditor({
           <ProblemBanner error={save.error} />
         )}
 
-        <div id="webchat-panel" role="tabpanel" aria-labelledby={`webchat-tab-${tab}`}>
-          {tab === "look" ? <LookTab store={store} errors={errors} /> : null}
+        <div id="webchat-panel">
+          {tab === "identity" ? <IdentityTab store={store} errors={errors} onUpload={onUpload} /> : null}
+          {tab === "appearance" ? <AppearanceTab store={store} errors={errors} /> : null}
           {tab === "popups" ? (
             <>
               <ProblemBanner error={draftAi.error} />
@@ -268,7 +278,7 @@ function LoadedEditor({
               />
             </>
           ) : null}
-          {tab === "install" ? <InstallTab workspaceId={workspaceId} view={view} /> : null}
+          {tab === "deploy" ? <InstallTab workspaceId={workspaceId} view={view} /> : null}
         </div>
       </div>
 

@@ -66,11 +66,18 @@ export const SETTINGS = {
   popupRotateMs: 9000,
 };
 
+/** A 1×1 PNG, standing for an uploaded picture. */
+const AVATAR_PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64",
+);
+
 const view = (settings: Record<string, unknown>, etag: string, hasIdentitySecret = false) => ({
   channelId: CHANNEL,
   botId: BOT,
   settings,
   scriptUrl: `https://api.wakeel.test/chat/v1/${CHANNEL}.js`,
+  pageUrl: `https://api.wakeel.test/chat/v1/${CHANNEL}/page`,
   origins: ["https://academy.example.test"],
   hasIdentitySecret,
   etag,
@@ -101,10 +108,11 @@ export const DRAFTED = {
 export interface WebChatCalls {
   saves: { body: Record<string, unknown>; ifMatch: string | undefined }[];
   drafts: number;
+  uploads: { mime: string }[];
 }
 
 export async function mockWebChat(page: Page, state: WebChatState): Promise<WebChatCalls> {
-  const calls: WebChatCalls = { saves: [], drafts: 0 };
+  const calls: WebChatCalls = { saves: [], drafts: 0, uploads: [] };
   let current = view(SETTINGS, '"w-0000000000000001"');
   const preview = widgetPreviewPage();
   await page.route("**/chat/v1/preview.html", (route) =>
@@ -137,6 +145,15 @@ export async function mockWebChat(page: Page, state: WebChatState): Promise<WebC
     current = view(body, `"w-000000000000000${calls.saves.length + 1}"`, current.hasIdentitySecret);
     return json(route, 200, current);
   });
+  await page.route(`**/v1/workspaces/${WS}/channels/${CHANNEL}/widget/avatar`, (route) => {
+    const body = route.request().postDataJSON() as { mime: string };
+    calls.uploads.push({ mime: body.mime });
+    const ext = body.mime === "image/webp" ? "webp" : "png";
+    return json(route, 201, { avatarUrl: `https://api.wakeel.test/chat/v1/${CHANNEL}/avatar/0123456789abcdef.${ext}` });
+  });
+  await page.route("https://api.wakeel.test/chat/v1/*/avatar/*", (route) =>
+    route.fulfill({ status: 200, contentType: "image/png", body: AVATAR_PNG }),
+  );
   await page.route(`**/v1/workspaces/${WS}/channels/${CHANNEL}/widget/identity-secret`, (route) => {
     current = { ...current, hasIdentitySecret: true };
     return json(route, 201, { identitySecret: "wk_test_identity_secret_shown_once" });

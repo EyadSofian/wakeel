@@ -1,30 +1,90 @@
 import type { WebChatWidgetView } from "@wakeel/contracts/browser";
-import { Badge, Button } from "@wakeel/ui";
-import { KeyRound } from "lucide-react";
+import { Badge, Button, buttonClasses } from "@wakeel/ui";
+import { Copy, ExternalLink, KeyRound } from "lucide-react";
 import { useState } from "react";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 import { CodeBlock, ShownOnceDialog } from "../connections/parts";
 import { useIdentitySecret } from "./api";
 import { useWebChatT as useT } from "./copy";
-import { IDENTITY_EXAMPLES, snippetFor } from "./model";
+import { embeddedSnippetFor, IDENTITY_EXAMPLES, snippetFor } from "./model";
 
 /**
- * The Install tab (ADR-124 §3): the tag to paste, which sites may open the chat, and how a site with
+ * The Deploy page (ADR-124 §3, ADR-125): a link to the chat's own page, the tag to paste (a floating
+ * button or the chat inside the page), which sites may open the chat, and how a site with
  * its own sign-in tells the chat who the visitor is (ADR-123 §3), with the secret shown once.
  */
 export function InstallTab({ workspaceId, view }: { workspaceId: string; view: WebChatWidgetView }) {
   const t = useT();
   const rotate = useIdentitySecret(workspaceId, view.channelId);
   const [secret, setSecret] = useState<string | undefined>();
+  const [layout, setLayout] = useState<"floating" | "embedded">("floating");
+  const [copied, setCopied] = useState(false);
+  const copy = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
 
   return (
     <div className="flex flex-col gap-7">
+      <section className="wk-webchat__group" aria-labelledby="webchat-share">
+        <h2 id="webchat-share" className="text-title text-primary">
+          {t("webChat.install.share")}
+        </h2>
+        <p className="text-body text-secondary">{t("webChat.install.shareHelp")}</p>
+        <span className="flex flex-wrap items-center gap-4">
+          <code className="wk-webchat__link" dir="ltr">
+            {view.pageUrl}
+          </code>
+          <Button size="compact" onClick={() => void copy(view.pageUrl)}>
+            <Copy className="size-icon" aria-hidden="true" />
+            {copied ? t("webChat.install.copied") : t("webChat.install.copyLink")}
+          </Button>
+          <a
+            className={buttonClasses("ghost", "compact")}
+            href={view.pageUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <ExternalLink className="size-icon" aria-hidden="true" />
+            {t("webChat.install.openPage")}
+          </a>
+        </span>
+      </section>
+
       <section className="wk-webchat__group" aria-labelledby="webchat-embed">
         <h2 id="webchat-embed" className="text-title text-primary">
           {t("webChat.install.embed")}
         </h2>
         <p className="text-body text-secondary">{t("webChat.install.embedHelp")}</p>
-        <CodeBlock label={t("webChat.install.snippet")} code={snippetFor(view.scriptUrl)} />
+        <div className="wk-webchat__choices">
+          {(["floating", "embedded"] as const).map((k) => (
+            <button
+              key={k}
+              type="button"
+              className="wk-webchat__choice"
+              aria-pressed={layout === k}
+              onClick={() => setLayout(k)}
+            >
+              <span className={`wk-webchat__layout wk-webchat__layout--${k}`} aria-hidden="true">
+                <i />
+              </span>
+              <span className="flex flex-col items-start gap-1">
+                <span>{t(k === "floating" ? "webChat.install.floating" : "webChat.install.embedded")}</span>
+                <span className="text-small text-secondary">
+                  {t(k === "floating" ? "webChat.install.floatingHelp" : "webChat.install.embeddedHelp")}
+                </span>
+              </span>
+            </button>
+          ))}
+        </div>
+        <CodeBlock
+          label={t("webChat.install.snippet")}
+          code={layout === "floating" ? snippetFor(view.scriptUrl) : embeddedSnippetFor(view.scriptUrl)}
+        />
       </section>
 
       <section className="wk-webchat__group" aria-labelledby="webchat-origins">

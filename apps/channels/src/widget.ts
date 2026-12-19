@@ -36,10 +36,15 @@ export const WIDGET_RUNTIME = String.raw`(cfg) => {
   const script = document.currentScript;
   const base = new URL(script ? script.src : location.href).origin;
   const api = base + "/chat/v1/" + cfg.id;
+  // ADR-125: embedded, the chat fills an element of the page (data-target on the script, or the
+  // shared chat page) and stays open: no launcher, no popups, nothing to close.
+  const targetId = (script && script.dataset && script.dataset.target) || cfg.embedTarget || "";
+  const mount = targetId ? document.getElementById(targetId) : null;
+  const embedded = Boolean(mount);
   const rtl = cfg.lang === "ar";
   const T = rtl
-    ? { send: "إرسال", placeholder: "اكتب رسالتك", open: "افتح المحادثة", close: "إغلاق المحادثة", error: "تعذر الإرسال. حاول مرة أخرى.", typing: "يكتب…", staff: "فريق الدعم", preview: "هذه معاينة، ولا تُرسل الرسائل منها." }
-    : { send: "Send", placeholder: "Type your message", open: "Open chat", close: "Close chat", error: "Could not send. Try again.", typing: "Typing…", staff: "Support team", preview: "This is a preview. Messages are not sent." };
+    ? { send: "إرسال", placeholder: "اكتب رسالتك", open: "افتح المحادثة", close: "إغلاق المحادثة", error: "تعذر الإرسال. حاول مرة أخرى.", typing: "يكتب…", staff: "فريق الدعم", preview: "هذه معاينة، ولا تُرسل الرسائل منها.", restart: "محادثة جديدة" }
+    : { send: "Send", placeholder: "Type your message", open: "Open chat", close: "Close chat", error: "Could not send. Try again.", typing: "Typing…", staff: "Support team", preview: "This is a preview. Messages are not sent.", restart: "New conversation" };
   const store = "wakeel-chat-" + cfg.id;
   let session = null;
   try { session = JSON.parse(localStorage.getItem(store) || "null"); } catch (e) { session = null; }
@@ -58,62 +63,69 @@ export const WIDGET_RUNTIME = String.raw`(cfg) => {
   const INK = "#101517";
   const on = (hex) => ((lum(hex) + 0.05) / (lum(INK) + 0.05) > 1.05 / (lum(hex) + 0.05) ? INK : "#fff");
   const ON_C = on(C), ON_A = on(A);
-  const C_TEXT = "color-mix(in srgb," + C + " 62%," + INK + ")";
+  const C_TEXT = "color-mix(in srgb," + C + " 62%,var(--wk-ink))";
   const css = [
-    ".wk-host{position:fixed;bottom:20px;" + cfg.position + ":20px;z-index:2147483000;font:15px/1.55 system-ui,-apple-system,'Segoe UI',Tahoma,sans-serif;color:" + INK + ";-webkit-font-smoothing:antialiased}",
+    ".wk-host{position:fixed;bottom:20px;" + cfg.position + ":20px;z-index:2147483000;font:15px/1.55 system-ui,-apple-system,'Segoe UI',Tahoma,sans-serif;color:var(--wk-ink);-webkit-font-smoothing:antialiased}",
     ".wk-host *{box-sizing:border-box}",
-    ".wk-panel{display:none;width:384px;max-width:calc(100vw - 32px);height:610px;max-height:calc(100vh - 112px);background:#fff;border:1px solid rgba(16,21,23,.07);border-radius:24px;flex-direction:column;overflow:hidden;margin-bottom:16px;box-shadow:0 2px 6px rgba(16,21,23,.05),0 24px 60px -16px rgba(16,21,23,.25);transform-origin:bottom " + cfg.position + "}",
-    // The header: a quiet off-white with the two brand colours flowing in from its corners.
-    ".wk-head{position:relative;display:flex;align-items:center;gap:12px;padding:18px 16px 16px;color:" + INK + ";background:radial-gradient(130% 160% at 0% 0%,color-mix(in srgb," + C + " 30%,transparent),transparent 58%),radial-gradient(110% 150% at 100% 0%,color-mix(in srgb," + A + " 18%,transparent),transparent 55%),#fafafa;border-bottom:1px solid #eeeff0}",
-    "[dir=rtl] .wk-head{background:radial-gradient(130% 160% at 100% 0%,color-mix(in srgb," + C + " 30%,transparent),transparent 58%),radial-gradient(110% 150% at 0% 0%,color-mix(in srgb," + A + " 18%,transparent),transparent 55%),#fafafa}",
-    ".wk-head img,.wk-av{width:42px;height:42px;border-radius:50%;object-fit:cover;flex:none;background:" + C + ";color:" + ON_C + ";display:flex;align-items:center;justify-content:center;font-weight:700;font-size:17px;box-shadow:0 0 0 2px #fff,0 2px 8px rgba(16,21,23,.12)}",
+    ".wk-host.embed{position:relative;bottom:auto;" + cfg.position + ":auto;height:100%;width:100%}",
+    ".wk-host.embed .wk-panel{width:100%;max-width:none;height:100%;max-height:none;margin:0}",
+    ".wk-host.embed .wk-x:last-child,.wk-host.embed .wk-launch,.wk-host.embed .wk-pop{display:none!important}",
+    // ADR-125: the panel's own light or dark palette, from Wakeelk's neutrals.
+    ".wk-host{--wk-bg:#fff;--wk-ink:" + INK + ";--wk-soft:#f2f3f4;--wk-muted:#5b6166;--wk-faint:#7d8389;--wk-line:#e6e7e9;--wk-head:#fafafa;--wk-hover:rgba(16,21,23,.05);--wk-hover-strong:rgba(16,21,23,.1);--wk-edge:rgba(16,21,23,.07)}",
+    ".wk-host.dark{--wk-bg:#17191c;--wk-ink:#eef0f2;--wk-soft:#24272b;--wk-muted:#a3a8ae;--wk-faint:#8a9096;--wk-line:#2e3236;--wk-head:#1c1f22;--wk-hover:rgba(255,255,255,.07);--wk-hover-strong:rgba(255,255,255,.13);--wk-edge:rgba(255,255,255,.08)}",
+    ".wk-panel{display:none;width:384px;max-width:calc(100vw - 32px);height:610px;max-height:calc(100vh - 112px);background:var(--wk-bg);border:1px solid var(--wk-edge);border-radius:24px;flex-direction:column;overflow:hidden;margin-bottom:16px;box-shadow:0 2px 6px rgba(16,21,23,.05),0 24px 60px -16px rgba(16,21,23,.25);transform-origin:bottom " + cfg.position + "}",
+    // ADR-125, revised 2026-12-19: flat and calm. One line of header on the panel colour, no washes.
+    ".wk-head{position:relative;display:flex;align-items:center;gap:10px;padding:12px 12px 12px 16px;padding-inline:16px 10px;color:var(--wk-ink);background:var(--wk-bg);border-bottom:1px solid var(--wk-line)}",
+    ".wk-hello{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:18px 12px 12px}.wk-hello .wk-av,.wk-hello img{width:64px;height:64px;font-size:28px;box-shadow:none}.wk-hello b{font-size:17px;font-weight:650;margin-top:6px}.wk-hello span{font-size:13px;color:var(--wk-muted)}",
+    ".wk-head img,.wk-av{width:32px;height:32px;border-radius:50%;object-fit:cover;flex:none;background:" + C + ";color:" + ON_C + ";display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px}",
     ".wk-who-box{position:relative;flex:none;display:flex}",
-    ".wk-dot{position:absolute;bottom:1px;inset-inline-end:1px;width:11px;height:11px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 2px #fff}",
-    ".wk-head b{display:block;font-size:16px;font-weight:650;letter-spacing:-.01em;line-height:1.3}.wk-head span.wk-sub{display:block;font-size:12.5px;color:#5b6166;line-height:1.45}",
-    ".wk-x{margin-inline-start:auto;background:rgba(16,21,23,.05);border:0;color:" + INK + ";cursor:pointer;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none;transition:background .15s}",
-    ".wk-x:hover{background:rgba(16,21,23,.1)}",
+    ".wk-dot{position:absolute;bottom:-1px;inset-inline-end:-1px;width:10px;height:10px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 2px var(--wk-bg)}",
+    ".wk-head b{display:block;font-size:15px;font-weight:650;line-height:1.3}.wk-head span.wk-sub{display:none}",
+    ".wk-tools{margin-inline-start:auto;display:flex;gap:2px}",
+    ".wk-x{background:transparent;border:0;color:var(--wk-ink);cursor:pointer;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none;transition:background .15s}",
+    ".wk-x:hover{background:var(--wk-hover-strong)}",
     ".wk-x:focus-visible,.wk-send:focus-visible,.wk-launch:focus-visible,.wk-pill:focus-visible{outline:2px solid " + C_TEXT + ";outline-offset:2px}",
-    ".wk-list{flex:1;overflow:auto;padding:18px 16px 12px;display:flex;flex-direction:column;gap:8px;background:#fff}",
+    ".wk-list{flex:1;overflow:auto;padding:18px 16px 12px;display:flex;flex-direction:column;gap:8px;background:var(--wk-bg)}",
     ".wk-list>*{flex:none}",
-    ".wk-b{max-width:82%;padding:10px 14px;border-radius:20px;border-end-start-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere;background:#f2f3f4;color:" + INK + ";align-self:flex-start}",
+    ".wk-b{max-width:82%;padding:10px 14px;border-radius:20px;border-end-start-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--wk-soft);color:var(--wk-ink);align-self:flex-start}",
     ".wk-b.me{align-self:flex-end;border-radius:20px;border-end-end-radius:6px;background:" + C + ";color:" + ON_C + "}",
     ".wk-b a{color:inherit;text-decoration:underline;text-underline-offset:2px}",
-    ".wk-who{font-size:12px;color:#5b6166;align-self:flex-start;margin:6px 6px -4px}",
+    ".wk-who{font-size:12px;color:var(--wk-muted);align-self:flex-start;margin:6px 6px -4px}",
     ".wk-cards{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;align-self:stretch;padding:2px 2px 6px;scrollbar-width:thin}",
-    ".wk-card{flex:0 0 240px;scroll-snap-align:start;background:#fff;border:1px solid #e8e9eb;border-radius:18px;overflow:hidden;display:flex;flex-direction:column}",
+    ".wk-card{flex:0 0 240px;scroll-snap-align:start;background:var(--wk-bg);border:1px solid var(--wk-line);border-radius:18px;overflow:hidden;display:flex;flex-direction:column}",
     ".wk-cards.one .wk-card{flex-basis:84%}",
-    ".wk-card img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:#f2f3f4}",
-    ".wk-card .wk-ct{padding:12px 14px 8px}.wk-card .wk-ct b{display:block;font-size:14px;font-weight:650}.wk-card .wk-ct span{display:block;font-size:13px;color:#5b6166;margin-top:2px}",
-    ".wk-card a,.wk-card button{display:block;padding:11px 14px;font:inherit;font-size:14px;font-weight:600;color:" + C_TEXT + ";text-decoration:none;border:0;border-top:1px solid #f0f1f2;background:transparent;text-align:start;cursor:pointer;width:100%}",
-    ".wk-card a:hover,.wk-card button:hover{background:color-mix(in srgb," + C + " 8%,#fff)}",
+    ".wk-card img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:var(--wk-soft)}",
+    ".wk-card .wk-ct{padding:12px 14px 8px}.wk-card .wk-ct b{display:block;font-size:14px;font-weight:650}.wk-card .wk-ct span{display:block;font-size:13px;color:var(--wk-muted);margin-top:2px}",
+    ".wk-card a,.wk-card button{display:block;padding:11px 14px;font:inherit;font-size:14px;font-weight:600;color:" + C_TEXT + ";text-decoration:none;border:0;border-top:1px solid var(--wk-line);background:transparent;text-align:start;cursor:pointer;width:100%}",
+    ".wk-card a:hover,.wk-card button:hover{background:color-mix(in srgb," + C + " 8%,var(--wk-bg))}",
     ".wk-pills{display:flex;flex-wrap:wrap;gap:6px;align-self:flex-start;max-width:94%}",
-    ".wk-pill{padding:8px 14px;border-radius:999px;border:1px solid #e3e4e6;color:" + INK + ";background:#fff;font:inherit;font-size:14px;font-weight:500;cursor:pointer;transition:background .15s,border-color .15s,color .15s}",
-    ".wk-pill:hover{border-color:" + C + ";background:color-mix(in srgb," + C + " 12%,#fff);color:" + C_TEXT + "}",
+    ".wk-pill{padding:8px 14px;border-radius:999px;border:1px solid var(--wk-line);color:var(--wk-ink);background:var(--wk-bg);font:inherit;font-size:14px;font-weight:500;cursor:pointer;transition:background .15s,border-color .15s,color .15s}",
+    ".wk-pill:hover{border-color:" + C + ";background:color-mix(in srgb," + C + " 12%,var(--wk-bg));color:" + C_TEXT + "}",
     ".wk-img{max-width:82%;border-radius:18px;align-self:flex-start}",
-    ".wk-typing{align-self:flex-start;display:flex;gap:4px;padding:14px 16px;border-radius:20px;border-end-start-radius:6px;background:#f2f3f4}",
-    ".wk-typing i{width:7px;height:7px;border-radius:50%;background:" + C + ";display:block}",
-    ".wk-form{display:flex;align-items:center;margin:0;padding:12px 14px 14px;background:#fff}",
-    ".wk-field{flex:1;display:flex;align-items:center;gap:6px;min-width:0;padding:5px;padding-inline-start:18px;border:1px solid transparent;border-radius:999px;background:#f2f3f4;transition:border-color .15s,background .15s,box-shadow .15s}",
-    ".wk-field:focus-within{background:#fff;border-color:" + C + ";box-shadow:0 0 0 4px color-mix(in srgb," + C + " 18%,transparent)}",
-    ".wk-in{flex:1;padding:8px 0;border:0;outline:0;font:inherit;min-width:0;background:transparent;color:" + INK + "}",
-    ".wk-in::placeholder{color:#7d8389}",
+    ".wk-typing{align-self:flex-start;display:flex;gap:4px;padding:14px 16px;border-radius:20px;border-end-start-radius:6px;background:var(--wk-soft)}",
+    ".wk-typing i{width:7px;height:7px;border-radius:50%;background:var(--wk-faint);display:block}",
+    ".wk-form{display:flex;align-items:center;margin:0;padding:12px 14px 14px;background:var(--wk-bg)}",
+    ".wk-field{flex:1;display:flex;align-items:center;gap:6px;min-width:0;padding:5px;padding-inline-start:18px;border:1px solid transparent;border-radius:999px;background:var(--wk-soft);transition:border-color .15s,background .15s,box-shadow .15s}",
+    ".wk-field:focus-within{background:var(--wk-bg);border-color:" + C + ";box-shadow:0 0 0 4px color-mix(in srgb," + C + " 18%,transparent)}",
+    ".wk-in{flex:1;padding:8px 0;border:0;outline:0;font:inherit;min-width:0;background:transparent;color:var(--wk-ink)}",
+    ".wk-in::placeholder{color:var(--wk-faint)}",
     ".wk-send{width:38px;height:38px;flex:none;border:0;border-radius:50%;background:" + A + ";color:" + ON_A + ";cursor:pointer;display:flex;align-items:center;justify-content:center;transition:transform .2s cubic-bezier(.3,1.4,.5,1),opacity .15s}",
     ".wk-send:hover{transform:scale(1.07)}.wk-send:disabled{opacity:.35;cursor:default;transform:none}",
     "[dir=rtl] .wk-send svg{transform:scaleX(-1)}",
     // The launcher: the main colour with one soft light pooled in its upper corner, like a drop.
-    ".wk-launch{position:relative;width:60px;height:60px;border:0;border-radius:50%;background:radial-gradient(80% 80% at 30% 22%,rgba(255,255,255,.38),rgba(255,255,255,0) 62%)," + C + ";color:" + ON_C + ";cursor:pointer;padding:0;overflow:hidden;box-shadow:0 6px 16px -4px color-mix(in srgb," + C + " 55%,transparent),0 2px 4px rgba(16,21,23,.12);display:flex;align-items:center;justify-content:center;margin-" + cfg.position + ":0;margin-" + (cfg.position === "left" ? "right" : "left") + ":auto;transition:transform .25s cubic-bezier(.3,1.4,.5,1)}",
-    ".wk-launch:hover{transform:scale(1.07)}",
+    ".wk-launch{position:relative;width:60px;height:60px;border:0;border-radius:50%;background:" + C + ";color:" + ON_C + ";cursor:pointer;padding:0;overflow:hidden;box-shadow:0 4px 14px rgba(16,21,23,.18);display:flex;align-items:center;justify-content:center;margin-" + cfg.position + ":0;margin-" + (cfg.position === "left" ? "right" : "left") + ":auto;transition:transform .2s ease}",
+    ".wk-launch:hover{transform:scale(1.05)}",
     ".wk-launch img{width:100%;height:100%;object-fit:cover}",
-    ".wk-pop{display:none;position:relative;width:310px;max-width:calc(100vw - 32px);background:#fff;border:1px solid rgba(16,21,23,.07);border-radius:20px;padding:14px 16px;margin-bottom:14px;box-shadow:0 2px 6px rgba(16,21,23,.05),0 16px 40px -12px rgba(16,21,23,.22);cursor:pointer}",
+    ".wk-pop{display:none;position:relative;width:310px;max-width:calc(100vw - 32px);background:var(--wk-bg);border:1px solid var(--wk-edge);border-radius:20px;padding:14px 16px;margin-bottom:14px;box-shadow:0 2px 6px rgba(16,21,23,.05),0 16px 40px -12px rgba(16,21,23,.22);cursor:pointer}",
     ".wk-pop.on{display:flex;gap:12px;align-items:flex-start}",
     ".wk-pop img,.wk-pop .wk-av{width:36px;height:36px;font-size:15px;box-shadow:none}",
     ".wk-pop .wk-pt{white-space:pre-wrap;font-size:14px;line-height:1.6;padding-inline-end:18px}",
     ".wk-pop .wk-pa{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}",
-    ".wk-pop .wk-pa button,.wk-pop .wk-pa a{padding:7px 13px;border-radius:999px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;text-decoration:none;border:1px solid #e3e4e6;background:#fff;color:" + INK + "}",
+    ".wk-pop .wk-pa button,.wk-pop .wk-pa a{padding:7px 13px;border-radius:999px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;text-decoration:none;border:1px solid var(--wk-line);background:var(--wk-bg);color:var(--wk-ink)}",
     ".wk-pop .wk-pa button:hover,.wk-pop .wk-pa a:hover{border-color:" + C + "}",
     ".wk-pop .wk-pa .go{background:" + A + ";border-color:" + A + ";color:" + ON_A + "}",
-    ".wk-pop .wk-px{position:absolute;top:8px;inset-inline-end:8px;width:24px;height:24px;border:0;border-radius:50%;background:transparent;color:#5b6166;cursor:pointer;font-size:16px;line-height:1}",
-    ".wk-pop .wk-px:hover{background:#f2f3f4}",
+    ".wk-pop .wk-px{position:absolute;top:8px;inset-inline-end:8px;width:24px;height:24px;border:0;border-radius:50%;background:transparent;color:var(--wk-muted);cursor:pointer;font-size:16px;line-height:1}",
+    ".wk-pop .wk-px:hover{background:var(--wk-soft)}",
     "@media (prefers-reduced-motion:no-preference){.wk-panel.on{animation:wkOpen .32s cubic-bezier(.2,1.1,.3,1) both}.wk-pop.on{animation:wkIn .3s cubic-bezier(.2,1.1,.3,1) both}.wk-typing i{animation:wkDot 1.2s infinite ease-in-out}.wk-typing i:nth-child(2){animation-delay:.15s}.wk-typing i:nth-child(3){animation-delay:.3s}}",
     "@keyframes wkIn{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}",
     "@keyframes wkOpen{from{opacity:0;transform:translateY(12px) scale(.94);border-radius:32px}to{opacity:1;transform:none;border-radius:24px}}",
@@ -121,7 +133,7 @@ export const WIDGET_RUNTIME = String.raw`(cfg) => {
   ].join("");
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
   const style = el("style"); style.textContent = css; document.head.append(style);
-  const host = el("div", "wk-host"); host.dir = rtl ? "rtl" : "ltr";
+  const host = el("div", "wk-host" + (cfg.theme === "dark" ? " dark" : "") + (embedded ? " embed" : "")); host.dir = rtl ? "rtl" : "ltr";
   const panel = el("div", "wk-panel"); panel.setAttribute("role", "dialog"); panel.setAttribute("aria-label", cfg.title);
   // A picture that fails to load is removed, so a broken image icon never shows.
   const picture = (url, cls, onFail) => {
@@ -140,11 +152,21 @@ export const WIDGET_RUNTIME = String.raw`(cfg) => {
   };
   const ICON_SEND = "M5 12h13M13 6l6 6-6 6";
   const ICON_DOWN = "M6 9l6 6 6-6";
+  const ICON_NEW = "M3 12a9 9 0 1 0 3-6.7M3 4v5h5";
   const head = el("div", "wk-head");
   const face = el("div", "wk-who-box"); face.append(avatar(), el("span", "wk-dot"));
   const names = el("div"); names.append(el("b", "", cfg.title)); if (cfg.subtitle) names.append(el("span", "wk-sub", cfg.subtitle));
+  const tools = el("div", "wk-tools");
+  const newBtn = el("button", "wk-x"); newBtn.type = "button"; newBtn.setAttribute("aria-label", T.restart); newBtn.title = T.restart; newBtn.append(icon(ICON_NEW, 17));
   const closeBtn = el("button", "wk-x"); closeBtn.type = "button"; closeBtn.setAttribute("aria-label", T.close); closeBtn.append(icon(ICON_DOWN, 18));
-  head.append(face, names, closeBtn);
+  tools.append(newBtn, closeBtn);
+  head.append(face, names, tools);
+  // The first view: the picture large, the name and the subtitle, above the greeting.
+  const hello = () => {
+    const h = el("div", "wk-hello"); h.append(avatar(), el("b", "", cfg.title));
+    if (cfg.subtitle) h.append(el("span", "", cfg.subtitle));
+    return h;
+  };
   const list = el("div", "wk-list"); list.setAttribute("aria-live", "polite");
   const form = el("form", "wk-form");
   const input = el("input", "wk-in"); input.type = "text"; input.maxLength = 4000; input.placeholder = T.placeholder; input.dir = "auto";
@@ -164,7 +186,7 @@ export const WIDGET_RUNTIME = String.raw`(cfg) => {
   };
   launcher.append(cfg.avatarUrl ? picture(cfg.avatarUrl, "", (i) => i.replaceWith(chatIcon())) : chatIcon());
   const pop = el("div", "wk-pop"); pop.setAttribute("role", "status");
-  host.append(pop, panel, launcher); document.body.append(host);
+  host.append(pop, panel, launcher); (mount || document.body).append(host);
   const scroll = () => { list.scrollTop = list.scrollHeight; };
   // Text with its https links as anchors, built node by node: no HTML is ever parsed.
   const linkify = (node, text) => {
@@ -277,7 +299,7 @@ export const WIDGET_RUNTIME = String.raw`(cfg) => {
     launcher.setAttribute("aria-label", openNow ? T.close : T.open);
     // Without a picture, the open launcher shows a chevron: the same button closes the chat.
     if (!cfg.avatarUrl) launcher.replaceChildren(openNow ? icon(ICON_DOWN, 26) : chatIcon());
-    if (openNow) { hidePop(); if (!preview) input.focus(); scroll(); poll(); }
+    if (openNow) { hidePop(); if (!preview && !embedded) input.focus(); if (session) scroll(); else list.scrollTop = 0; poll(); }
   };
   launcher.addEventListener("click", () => toggle());
   closeBtn.addEventListener("click", () => toggle(false));
@@ -386,10 +408,20 @@ export const WIDGET_RUNTIME = String.raw`(cfg) => {
   };
   pop.addEventListener("click", () => { hidePop(); toggle(true); });
   closeBtn.addEventListener("click", () => setTimeout(showPop, 0));
-  showPop();
+  if (embedded) toggle(true); else showPop();
 
-  if (cfg.greeting) bubble(cfg.greeting, false);
-  if (cfg.starters.length && !session) starterWrap = pills(cfg.starters.map((s) => ({ label: s, value: s })), (it) => submit(it.value));
+  const opening = () => {
+    list.append(hello());
+    if (cfg.greeting) bubble(cfg.greeting, false);
+    if (cfg.starters.length && !session) starterWrap = pills(cfg.starters.map((s) => ({ label: s, value: s })), (it) => submit(it.value));
+  };
+  opening();
+  // A new conversation: this visitor's session is forgotten here, and the first view comes back.
+  newBtn.addEventListener("click", () => {
+    session = null; last = 0; identityTried = false; echoes.length = 0;
+    try { localStorage.removeItem(store); } catch (e) { /* private mode */ }
+    list.replaceChildren(); opening();
+  });
   poll();
   if (preview) {
     const shownHere = visible();

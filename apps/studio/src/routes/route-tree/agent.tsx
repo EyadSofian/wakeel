@@ -83,11 +83,14 @@ export const agentSettingsRoute = createRoute({
 export const webChatRoute = createRoute({
   getParentRoute: () => botRoute,
   path: "/web-chat",
-  validateSearch: z.object({ channel: z.string().optional() }),
+  validateSearch: z.object({
+    channel: z.string().optional(),
+    tab: z.enum(["identity", "appearance", "popups", "deploy"]).optional(),
+  }),
   component: function WebChatRoute() {
     const { workspaceId, botId } = botRoute.useParams();
-    const { channel } = webChatRoute.useSearch();
-    return <WebChatScreen workspaceId={workspaceId} botId={botId} channelId={channel} />;
+    const { channel, tab } = webChatRoute.useSearch();
+    return <WebChatScreen workspaceId={workspaceId} botId={botId} channelId={channel} section={tab} />;
   },
 });
 

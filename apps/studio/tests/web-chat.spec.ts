@@ -8,6 +8,10 @@ import { mockWebChat } from "./web-chat-fixtures";
  * take the AI's proposals, save with the ETag that was read, and meet a conflict.
  */
 const ROUTE = `/w/${WS}/b/${BOT}/web-chat`;
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64",
+);
 
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(SHOT_TIME);
@@ -30,7 +34,7 @@ test("edit, reorder, preview, draft with AI and save", async ({ page }) => {
   await expect(page.getByText("Unsaved changes")).toBeVisible();
 
   // Popups: add one, write it, move it to the top, duplicate, delete and undo.
-  await page.getByRole("tab", { name: "Popups" }).click();
+  await page.getByRole("link", { name: "Popups", exact: true }).click();
   await page.getByRole("button", { name: "Add popup" }).first().click();
   await page.getByLabel("Text", { exact: true }).first().fill("Need help choosing? **Ask me**");
   await page.getByLabel("Show on addresses containing").fill("/courses/");
@@ -77,8 +81,14 @@ test("edit, reorder, preview, draft with AI and save", async ({ page }) => {
   ]);
   expect(saved.popups[0]?.showOn).toEqual(["/courses/"]);
 
-  // A second save sends the new ETag.
-  await page.getByRole("tab", { name: "Look" }).click();
+  // A second save sends the new ETag; an uploaded picture fills the picture address.
+  await page.getByRole("link", { name: "Identity", exact: true }).click();
+  await page.locator('input[type="file"]').setInputFiles({ name: "majed.png", mimeType: "image/png", buffer: PNG });
+  await expect(page.locator(".wk-webchat__avatar-face img")).toHaveAttribute(
+    "src",
+    /\/avatar\/[0-9a-f]{16}\.webp$|\/avatar\/[0-9a-f]{16}\.png$/,
+  );
+  expect(calls.uploads[0]?.mime).toMatch(/^image\/(webp|png)$/);
   await page.getByLabel("Subtitle").fill("Engineering courses");
   await save.click();
   await expect(page.getByText("All changes saved")).toBeVisible();
@@ -103,8 +113,12 @@ test("an agent without a web chat gets one with a click; the identity secret is 
   await page.unroute(`**/v1/workspaces/${WS}/channels`);
   await mockWebChat(page, "default");
   await page.getByRole("button", { name: "Add web chat" }).click();
-  await expect(page.getByRole("tab", { name: "Look" })).toBeVisible();
-  await page.getByRole("tab", { name: "Install" }).click();
+  await expect(page.getByRole("heading", { name: "Identity" })).toBeVisible();
+  await page.getByRole("link", { name: "Deploy", exact: true }).click();
+  await expect(page.getByText(`https://api.wakeel.test/chat/v1/${"chn_"}`, { exact: false }).first()).toBeVisible();
+  await page.getByRole("button", { name: "Inside the page" }).click();
+  await expect(page.getByText(/data-target="wakeelk-chat"/)).toBeVisible();
+  await page.getByRole("button", { name: "Floating button" }).click();
   await expect(
     page.getByText(/<script src="https:\/\/api\.wakeel\.test\/chat\/v1\/chn_.*\.js" async><\/script>/),
   ).toBeVisible();

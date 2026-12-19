@@ -149,6 +149,45 @@ describe("web chat widget", () => {
     expect((await viewer.get(`${t.base}/channels/${t.channelId}/widget`)).statusCode).toBe(403);
   });
 
+  test("an uploaded picture becomes the widget's picture address; a non-image or a big one is refused", async () => {
+    const t = await workspace();
+    const url = `${t.base}/channels/${t.channelId}/widget`;
+    const png = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+      "base64",
+    );
+    const before = (await t.me.get(url)).headers["etag"];
+    const up = await t.me.send("POST", `${url}/avatar`, { mime: "image/png", data: png.toString("base64") });
+    expect(up.statusCode, up.body).toBe(201);
+    const avatarUrl = up.json().avatarUrl as string;
+    expect(avatarUrl).toMatch(new RegExp(`/chat/v1/${t.channelId}/avatar/[0-9a-f]{16}\\.png$`));
+    // The picture is kept beside the widget keys: the document a builder is editing is unchanged.
+    const after = await t.me.get(url);
+    expect(after.headers["etag"]).toBe(before);
+    expect(after.json().settings).not.toHaveProperty("avatarImage");
+    const [row] = await su("select settings from inbox_channels where id = $1", [t.channelId]);
+    expect((row as { settings: { avatarImage: { mime: string } } }).settings.avatarImage.mime).toBe("image/png");
+
+    const lie = await t.me.send("POST", `${url}/avatar`, {
+      mime: "image/png",
+      data: Buffer.from("<svg/>").toString("base64"),
+    });
+    expect(lie.statusCode).toBe(400);
+    const big = await t.me.send("POST", `${url}/avatar`, {
+      mime: "image/png",
+      data: Buffer.concat([png, Buffer.alloc(300 * 1024)]).toString("base64"),
+    });
+    expect(big.statusCode).toBe(400);
+    const svg = await t.me.send("POST", `${url}/avatar`, { mime: "image/svg+xml", data: "PHN2Zy8+" });
+    expect(svg.statusCode).toBe(400);
+  });
+
+  test("the view names the shared chat page", async () => {
+    const t = await workspace();
+    const view = (await t.me.get(`${t.base}/channels/${t.channelId}/widget`)).json();
+    expect(view.pageUrl).toMatch(new RegExp(`/chat/v1/${t.channelId}/page$`));
+  });
+
   test("the identity secret is shown once, kept as a channel secret and never read back", async () => {
     const t = await workspace();
     const url = `${t.base}/channels/${t.channelId}/widget`;

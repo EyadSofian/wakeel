@@ -11,6 +11,7 @@ describe("the widget script", () => {
       greeting: "",
       color: "#2bcfce",
       accent: "#ec4d25",
+      theme: "light",
       lang: "ar",
       avatarUrl: "",
       starters: [],
@@ -30,6 +31,8 @@ describe("the widget script", () => {
       language: "en",
     });
     expect(s).toMatchObject({ title: "ماجد", color: "#2bcfce", accent: "#ec4d25", avatarUrl: "", lang: "en" });
+    expect(widgetSettings({ theme: "dark" }).theme).toBe("dark");
+    expect(widgetSettings({ theme: "neon" }).theme).toBe("light");
     expect(widgetSettings({ color: "#0e7c7b", accentColor: "#F5A623" })).toMatchObject({
       color: "#0e7c7b",
       accent: "#F5A623",
@@ -98,7 +101,7 @@ describe("the preview runtime (ADR-124 §3)", () => {
   test("in preview the runtime makes no request, focuses nothing and reports the popups that show", () => {
     expect(WIDGET_RUNTIME).toContain('if (preview) throw new Error("preview")');
     expect(WIDGET_RUNTIME).toContain("if (preview) return;");
-    expect(WIDGET_RUNTIME).toContain("if (!preview) input.focus()");
+    expect(WIDGET_RUNTIME).toContain("if (!preview && !embedded) input.focus()");
     expect(WIDGET_RUNTIME).toContain("wakeelk-preview-visible");
     // Every request goes through `call`, which refuses in preview.
     expect(WIDGET_RUNTIME.match(/fetch\(/g)).toHaveLength(1);

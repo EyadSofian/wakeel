@@ -53,6 +53,13 @@ export interface NavRow {
   back?: boolean;
   /** The open agent itself: drawn with the agent's own name. */
   agent?: boolean;
+  /** Pages of this row, shown under it while it is open (ADR-125: Web chat). */
+  children?: NavChild[];
+}
+
+export interface NavChild {
+  labelKey: MessageKey;
+  tab: "identity" | "appearance" | "popups" | "deploy";
 }
 
 export interface NavGroup {
@@ -86,7 +93,17 @@ export function navGroups({ inAgent, agencyMissing }: { inAgent: boolean; agency
       {
         labelKey: "workspace.nav.goLive",
         rows: [
-          { labelKey: "webChat.nav", icon: MessageSquareText, to: "/w/$workspaceId/b/$botId/web-chat" },
+          {
+            labelKey: "webChat.nav",
+            icon: MessageSquareText,
+            to: "/w/$workspaceId/b/$botId/web-chat",
+            children: [
+              { labelKey: "webChat.nav.identity", tab: "identity" },
+              { labelKey: "webChat.nav.appearance", tab: "appearance" },
+              { labelKey: "webChat.nav.popups", tab: "popups" },
+              { labelKey: "webChat.nav.deploy", tab: "deploy" },
+            ],
+          },
           { labelKey: "versions.title", icon: History, to: "/w/$workspaceId/b/$botId/versions" },
         ],
       },

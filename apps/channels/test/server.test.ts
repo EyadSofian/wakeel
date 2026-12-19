@@ -269,6 +269,57 @@ describe("website chat", () => {
     ).toBe(404);
   });
 
+  test("the shared chat page fills the window with this channel's chat and nothing else", async () => {
+    const t = await tenant("web_chat", { ...settings, title: "</title><script>x</script>" }, { signingKey: "key-p" });
+    const res = await app.inject({ method: "GET", url: `/chat/v1/${t.channel.id}/page` });
+    expect(res.statusCode).toBe(200);
+    expect(res.headers["content-type"]).toContain("text/html");
+    expect(res.headers["content-security-policy"]).toContain("script-src 'self'");
+    expect(res.body).toContain(`src="/chat/v1/${t.channel.id}.js"`);
+    expect(res.body).toContain('data-target="wakeelk-chat"');
+    expect(res.body).not.toContain("<script>x</script>");
+    expect(res.body).toContain("&lt;/title&gt;");
+    expect((await app.inject({ method: "GET", url: `/chat/v1/${newId("chn")}/page` })).statusCode).toBe(404);
+  });
+
+  test("the shared page opens a session from the channel's own origin, even with a list of sites", async () => {
+    const t = await tenant("web_chat", settings, { signingKey: "key-s" });
+    const res = await app.inject({
+      method: "POST",
+      url: `/chat/v1/${t.channel.id}/session`,
+      headers: { "content-type": "application/json", origin: "https://chat.example", "sec-fetch-site": "same-origin" },
+      payload: "{}",
+    });
+    expect(res.statusCode).toBe(200);
+    const cross = await app.inject({
+      method: "POST",
+      url: `/chat/v1/${t.channel.id}/session`,
+      headers: { "content-type": "application/json", origin: "https://evil.example", "sec-fetch-site": "cross-site" },
+      payload: "{}",
+    });
+    expect(cross.statusCode).toBe(401);
+  });
+
+  test("an uploaded picture is served from the channel by its hash, and only by it", async () => {
+    const png = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+      "base64",
+    );
+    const t = await tenant(
+      "web_chat",
+      { ...settings, avatarImage: { hash: "abc123def4567890", mime: "image/png", data: png.toString("base64") } },
+      { signingKey: "key-a" },
+    );
+    const res = await app.inject({ method: "GET", url: `/chat/v1/${t.channel.id}/avatar/abc123def4567890.png` });
+    expect(res.statusCode).toBe(200);
+    expect(res.headers["content-type"]).toBe("image/png");
+    expect(res.headers["cache-control"]).toContain("immutable");
+    expect(res.headers["x-content-type-options"]).toBe("nosniff");
+    expect(res.rawPayload.equals(png)).toBe(true);
+    const stale = await app.inject({ method: "GET", url: `/chat/v1/${t.channel.id}/avatar/0000000000000000.png` });
+    expect(stale.statusCode).toBe(404);
+  });
+
   test("another channel's token does not open this one", async () => {
     const a = await tenant("web_chat", settings, { signingKey: "same-key" });
     const b = await tenant("web_chat", settings, { signingKey: "same-key" });

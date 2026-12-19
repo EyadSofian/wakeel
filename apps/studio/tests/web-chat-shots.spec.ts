@@ -5,8 +5,8 @@ import { THEMES } from "./screens";
 import { mockWebChat, type WebChatState } from "./web-chat-fixtures";
 
 /**
- * Agent → Web chat (ADR-124 §3) for the screenshot review (design system §8): the Look tab with the
- * live preview, the Popups tab with one popup open, Install, and the AI's proposals, light and dark at
+ * Agent → Web chat (ADR-124 §3, ADR-125) for the screenshot review (design system §8): Identity with
+ * the live preview, Appearance in dark, Popups with one popup open, Deploy, and the AI's proposals, light and dark at
  * both desktop sizes, with empty, loading, error and `rtl` (the Arabic interface over Arabic data).
  */
 type ShotState = WebChatState | "rtl";
@@ -29,7 +29,7 @@ const SHOTS: { screen: string; states: ShotState[]; prepare?: (page: Page, state
     screen: "web-chat-popups",
     states: ["default", "rtl"],
     prepare: async (page) => {
-      await page.getByRole("tab", { name: /Popups|النوافذ المنبثقة/ }).click();
+      await page.getByRole("link", { name: /^(Popups|النوافذ المنبثقة)$/ }).click();
       await page.getByRole("button", { name: /محتار في/ }).click();
       await previewSettled(page);
     },
@@ -39,7 +39,7 @@ const SHOTS: { screen: string; states: ShotState[]; prepare?: (page: Page, state
     screen: "web-chat-focus",
     states: ["default"],
     prepare: async (page) => {
-      await page.getByRole("tab", { name: /Popups/ }).click();
+      await page.getByRole("link", { name: /^Popups$/ }).click();
       await page.getByRole("button", { name: "Add popup" }).focus();
       await page.keyboard.press("Tab");
       await previewSettled(page);
@@ -54,10 +54,20 @@ const SHOTS: { screen: string; states: ShotState[]; prepare?: (page: Page, state
     },
   },
   {
+    screen: "web-chat-appearance",
+    states: ["default", "rtl"],
+    prepare: async (page) => {
+      await page.getByRole("link", { name: /^(Appearance|المظهر)$/ }).click();
+      await page.getByRole("button", { name: /^(Dark|داكن)$/ }).click();
+      await page.getByRole("button", { name: /^(Chat|الدردشة)$/ }).click();
+      await previewSettled(page);
+    },
+  },
+  {
     screen: "web-chat-install",
     states: ["default", "rtl"],
     prepare: async (page) => {
-      await page.getByRole("tab", { name: /Install|التركيب/ }).click();
+      await page.getByRole("link", { name: /^(Deploy|النشر على موقعك)$/ }).click();
       await expect(page.getByRole("heading", { name: /Signed-in visitors|الزوار المسجلون/ })).toBeVisible();
     },
   },
@@ -65,7 +75,7 @@ const SHOTS: { screen: string; states: ShotState[]; prepare?: (page: Page, state
     screen: "web-chat-draft",
     states: ["default", "rtl"],
     prepare: async (page) => {
-      await page.getByRole("tab", { name: /Popups|النوافذ المنبثقة/ }).click();
+      await page.getByRole("link", { name: /^(Popups|النوافذ المنبثقة)$/ }).click();
       await page.getByRole("button", { name: /Draft with AI|صِغها بالذكاء الاصطناعي/ }).click();
       await expect(page.getByRole("dialog")).toBeVisible();
     },

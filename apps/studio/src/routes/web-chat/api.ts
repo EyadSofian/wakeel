@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
+  AvatarUpload,
+  AvatarUploaded,
   IdentitySecretCreated,
   PopupDraftRequest,
   PopupDraftResponse,
@@ -50,5 +52,12 @@ export function useDraftPopups(ws: string, channelId: string) {
   return useMutation({
     mutationFn: (body: PopupDraftRequest) =>
       api<PopupDraftResponse>("POST", `${widgetUrl(ws, channelId)}/popups/draft`, body),
+  });
+}
+
+/** ADR-125: sends the picture, already cut to a small square; the answer is its address. */
+export function useUploadAvatar(ws: string, channelId: string) {
+  return useMutation({
+    mutationFn: (upload: AvatarUpload) => api<AvatarUploaded>("POST", `${widgetUrl(ws, channelId)}/avatar`, upload),
   });
 }

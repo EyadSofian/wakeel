@@ -65,6 +65,15 @@ describe("the agent column", () => {
   });
 });
 
+describe("web chat's pages", () => {
+  test("Web chat opens onto identity, appearance, popups and deploy", () => {
+    const row = navGroups({ inAgent: true, agencyMissing: false })
+      .flatMap((g) => g.rows)
+      .find((r) => r.to === "/w/$workspaceId/b/$botId/web-chat");
+    expect(row?.children?.map((c) => c.tab)).toEqual(["identity", "appearance", "popups", "deploy"]);
+  });
+});
+
 describe("either column", () => {
   test.each([true, false])("agent open %s: no group holds more than four rows, every row has an icon", (inAgent) => {
     const groups = navGroups({ inAgent, agencyMissing: false });

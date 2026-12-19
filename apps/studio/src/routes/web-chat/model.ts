@@ -94,6 +94,11 @@ export function popupTargets(p: PopupDraft): {
 /** The tag a site pastes before `</body>`. */
 export const snippetFor = (scriptUrl: string) => `<script src="${scriptUrl}" async></script>`;
 
+/** ADR-125: the chat inside an element of the page instead of a floating button. */
+export const EMBED_TARGET = "wakeelk-chat";
+export const embeddedSnippetFor = (scriptUrl: string) =>
+  `<div id="${EMBED_TARGET}" style="height: 600px"></div>\n<script src="${scriptUrl}" data-target="${EMBED_TARGET}" async></script>`;
+
 /** A site's server signs the visitor (ADR-123 §3). Reference code shown on the Install tab, not run here. */
 export const IDENTITY_EXAMPLES = {
   node: `import { createHmac } from "node:crypto";
