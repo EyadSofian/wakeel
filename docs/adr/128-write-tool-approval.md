@@ -1,6 +1,6 @@
 # ADR-128: Who approves an agent's writes, and what the default is
 
-**Status:** proposed
+**Status:** accepted (Eyad, 2026-12-20: "موافق، ابدأ", accepting all three recommendations below)
 **Date:** 2026-12-20
 **Builds on:** ADR-079 (agent runtime, human approval for write tools), ADR-109 (MCP tools), ADR-110 (bound fields), ADR-115 amendment (CRM approval default `never`), ADR-120 (connector writes default `always`)
 **Origin:** security finding AI-02, audit of 2026-12-19
@@ -71,8 +71,12 @@ Publish lists every write tool set to `never` and asks the builder to tick "this
 - Contract change in `packages/contracts/src/agent-spec.ts` (`ToolApproval` gains `confirm`; per-kind defaults). The Studio tool inspector and the Publish dialog change, so they need the screenshot review.
 - Tests: a prompt-injection fixture (a knowledge passage that asks for a write) must end in `approval_required` or `confirm` and never in a tool call. Plus a live-channel test showing that `always` without an approver hands off instead of stalling. Plus the Arabic fixtures for the card.
 
-## Questions for Eyad
+## Questions for Eyad (answered 2026-12-20: yes to all three)
 
-1. Is the customer an acceptable approver (`confirm`) for writes that act on their own behalf? **Recommended: yes.** A store worker cannot sit behind every chat.
-2. Should CRM writes bound to the customer's own contact stay `never` (ADR-115)? **Recommended: yes.**
-3. Until `confirm` ships, should an `always` tool in a live channel hand off instead of waiting? **Recommended: yes.** A turn waiting on a decision nobody can give is the worse failure.
+1. Is the customer an acceptable approver (`confirm`) for writes that act on their own behalf? **Yes.** A store worker cannot sit behind every chat.
+2. Should CRM writes bound to the customer's own contact stay `never` (ADR-115)? **Yes.**
+3. Until `confirm` ships, should an `always` tool in a live channel hand off instead of waiting? **Yes.** A turn waiting on a decision nobody can give is the worse failure.
+
+## Delivery
+
+Step 1 is split in two PRs: (a) the per-kind defaults and the Architect rule, and (b) the Publish acknowledgement, a Studio change with its own screenshot review. Steps 2 and 3 follow, one PR each.
