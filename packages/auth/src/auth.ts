@@ -255,6 +255,13 @@ const ID_PREFIX = { user: "usr", session: "ses", account: "acc", verification: "
 /** How recent a Google sign-in must be to stand in for a password when changing two-factor. */
 export const RECENT_SIGN_IN_MS = 10 * 60_000;
 
+/** Wrong sign-in codes (TOTP or recovery) an account may get in an hour before it is locked (F-01). */
+export const SIGN_IN_CODE_FAILURES_PER_HOUR = 10;
+/** better-auth's two-factor challenge cookie ends with this name, after our cookie prefix. */
+const TWO_FACTOR_COOKIE = "two_factor";
+/** better-auth's default life for a challenge (`twoFactorCookieMaxAge`, 600 s in 1.7.23). */
+const CHALLENGE_SECONDS = 600;
+
 /** The code the session hook throws for a suspended person, mapped to `account_suspended`. */
 const SUSPENDED = "ACCOUNT_SUSPENDED";
 const suspended = () => new AppError("account_suspended", { contactEmail: BRAND.contactEmail });
@@ -290,6 +297,52 @@ export function createAuthService(options: AuthOptions): AuthService {
   });
   /** Keyed by a hash of the session id, so Redis never holds a value that names a session. */
   const stepUpKey = (sessionId: string) => `auth:step-up:${createHash("sha256").update(sessionId).digest("hex")}`;
+  /*
+   * Wrong codes at sign-in, per account (security finding F-01). better-auth stops a challenge
+   * after five tries, but a correct password opens a new challenge each time, so a stolen password
+   * alone would let someone walk the codes. Ten an hour, whichever challenge they come through,
+   * keeps a six-digit code out of reach. TOTP and recovery codes share the count.
+   */
+  const signInCodeFailures = createActionLimiter(options.redis, {
+    prefix: "sign-in-2fa-failures",
+    max: SIGN_IN_CODE_FAILURES_PER_HOUR,
+    windowSeconds: 3600,
+  });
+  const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
+  /** The account a sign-in is for: the email as typed, normalised, as the password limiter keys it. */
+  const accountKey = (email: string) => sha256(email.trim().toLowerCase());
+  /** Which account a half-finished sign-in belongs to; both sides hashed, so Redis names neither. */
+  const challengeKey = (challenge: string) => `auth:2fa-challenge:${sha256(challenge)}`;
+  /** The value of better-auth's two-factor challenge cookie in this request, if it carries one. */
+  const challengeCookie = (header: string | null): string | undefined => {
+    for (const part of (header ?? "").split(";")) {
+      const eq = part.indexOf("=");
+      if (eq > 0 && part.slice(0, eq).trim().endsWith(TWO_FACTOR_COOKIE)) return part.slice(eq + 1).trim() || undefined;
+    }
+    return undefined;
+  };
+  /** Remembers which account the challenge in these `Set-Cookie` values belongs to. */
+  const rememberChallenge = async (setCookie: string[], email: string) => {
+    const challenge = challengeCookie(setCookie.map((c) => c.split(";")[0] ?? "").join(";"));
+    if (challenge !== undefined)
+      await options.redis.set(challengeKey(challenge), accountKey(email), "EX", CHALLENGE_SECONDS);
+  };
+  /**
+   * Answers a sign-in challenge with the per-account cap around it. A request with no challenge
+   * cookie (an existing session using a recovery code) is not a sign-in, so it goes straight through.
+   */
+  const capped = async <T>(ctx: RequestContext, attempt: () => Promise<T>): Promise<T> => {
+    const challenge = challengeCookie(ctx.headers.get("cookie"));
+    const account = challenge === undefined ? null : await options.redis.get(challengeKey(challenge));
+    if (account === null) return attempt();
+    await signInCodeFailures.check(account);
+    try {
+      return await attempt();
+    } catch (e) {
+      if (e instanceof AppError && e.code === "two_factor_failed") await signInCodeFailures.record(account);
+      throw e;
+    }
+  };
 
   /**
    * Sends, and reports a failure before rethrowing.
@@ -582,6 +635,9 @@ export function createAuthService(options: AuthOptions): AuthService {
         const setCookie = headers.getSetCookie();
         // The password was right either way, so the failure limiter is already reset above.
         if ((response as { twoFactorRedirect?: boolean } | null)?.twoFactorRedirect === true) {
+          // A locked account gets no new challenge, so it cannot be used for more guesses.
+          await signInCodeFailures.check(accountKey(input.email));
+          await rememberChallenge(setCookie, input.email);
           return { value: { kind: "two_factor" }, setCookie };
         }
         return { value: { kind: "session", session: await sessionFromCookies(setCookie, ctx) }, setCookie };
@@ -734,29 +790,33 @@ export function createAuthService(options: AuthOptions): AuthService {
     },
 
     async verifyTwoFactorCode(code, ctx) {
-      try {
-        const { headers } = await auth.api.verifyTOTP({
-          body: { code },
-          headers: forward(ctx),
-          returnHeaders: true,
-        });
-        return { value: undefined, setCookie: headers.getSetCookie() };
-      } catch (e) {
-        throw mapTwoFactorError(e);
-      }
+      return capped(ctx, async () => {
+        try {
+          const { headers } = await auth.api.verifyTOTP({
+            body: { code },
+            headers: forward(ctx),
+            returnHeaders: true,
+          });
+          return { value: undefined, setCookie: headers.getSetCookie() };
+        } catch (e) {
+          throw mapTwoFactorError(e);
+        }
+      });
     },
 
     async verifyTwoFactorBackupCode(code, ctx) {
-      try {
-        const { headers } = await auth.api.verifyBackupCode({
-          body: { code },
-          headers: forward(ctx),
-          returnHeaders: true,
-        });
-        return { value: undefined, setCookie: headers.getSetCookie() };
-      } catch (e) {
-        throw mapTwoFactorError(e);
-      }
+      return capped(ctx, async () => {
+        try {
+          const { headers } = await auth.api.verifyBackupCode({
+            body: { code },
+            headers: forward(ctx),
+            returnHeaders: true,
+          });
+          return { value: undefined, setCookie: headers.getSetCookie() };
+        } catch (e) {
+          throw mapTwoFactorError(e);
+        }
+      });
     },
 
     configuredProviders: () => SOCIAL_PROVIDERS.filter((name) => options.social?.[name] !== undefined),
