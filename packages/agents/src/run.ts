@@ -10,7 +10,14 @@ import {
 } from "@wakeel/contracts";
 import { cardsFor, createCardLedger, createTagFilter, stripCardTags, type TagFilter } from "./cards";
 import { compileAgent } from "./compile";
-import { changedContext, latestContext, type UserContextInput, userContextBlock, withContext } from "./context";
+import {
+  changedContext,
+  latestContext,
+  plainUserText,
+  type UserContextInput,
+  userContextBlock,
+  withContext,
+} from "./context";
 import type { Emit, TurnMeter } from "./middleware";
 import type { AgentPorts } from "./ports";
 import { isSmallTalk } from "./small-talk";
@@ -155,7 +162,8 @@ export async function runTurn(opts: RunTurnOptions): Promise<TurnResult> {
         const seen = latestContext((state.values as { messages?: BaseMessage[] }).messages ?? []);
         block = userContextBlock(changedContext(opts.input.context, seen));
       }
-      input = { messages: [new HumanMessage(withContext(opts.input.text, block))] };
+      // The user's text is made inert before it goes in, so a typed block cannot pass as context (AI-01).
+      input = { messages: [new HumanMessage(withContext(plainUserText(opts.input.text), block))] };
     } else {
       const state = await agent.graph.getState(config);
       const waiting = state.tasks.some((t) => (t.interrupts ?? []).length > 0);
