@@ -15,33 +15,48 @@ import {
 /**
  * Task 1.3: every permission × role. The expected grid is written out here on purpose, separately
  * from the matrix, so changing who may do what takes an edit in two places and shows in review.
- * Columns: owner, admin, builder, viewer.
+ * Columns: owner, admin, builder, agent, viewer.
  */
 const EXPECTED = `
-workspace.read      Y Y Y Y
-workspace.update    Y Y . .
-workspace.delete    Y . . .
-member.read         Y Y Y Y
-member.invite       Y Y . .
-member.update_role  Y Y . .
-member.remove       Y Y . .
-api_key.read        Y Y . .
-api_key.create      Y Y . .
-api_key.revoke      Y Y . .
-secret.read         Y Y . .
-secret.write        Y Y . .
-audit.read          Y Y . .
-usage.read          Y Y . .
-billing.manage      Y . . .
-bot.read            Y Y Y Y
-bot.create          Y Y Y .
-bot.update          Y Y Y .
-bot.delete          Y Y Y .
-bot.publish         Y Y Y .
-connection.read     Y Y Y .
-connection.manage   Y Y Y .
-conversation.read   Y Y Y Y
-eval.run            Y Y Y .
+workspace.read      Y Y Y Y Y
+workspace.update    Y Y . . .
+workspace.delete    Y . . . .
+member.read         Y Y Y Y Y
+member.invite       Y Y . . .
+member.update_role  Y Y . . .
+member.remove       Y Y . . .
+api_key.read        Y Y . . .
+api_key.create      Y Y . . .
+api_key.revoke      Y Y . . .
+secret.read         Y Y . . .
+secret.write        Y Y . . .
+audit.read          Y Y . . .
+usage.read          Y Y . . .
+billing.manage      Y . . . .
+bot.read            Y Y Y Y Y
+bot.create          Y Y Y . .
+bot.update          Y Y Y . .
+bot.delete          Y Y Y . .
+bot.publish         Y Y Y . .
+connection.read     Y Y Y . .
+connection.manage   Y Y Y . .
+integration.read    Y Y Y . .
+integration.manage  Y Y Y . .
+conversation.read   Y Y Y Y Y
+eval.run            Y Y Y . .
+inbox.read          Y Y Y Y Y
+inbox.reply         Y Y Y Y .
+inbox.assign        Y Y . . .
+inbox.manage_channels Y Y . . .
+contact.read        Y Y Y Y Y
+contact.write       Y Y Y Y .
+crm.read            Y Y Y Y Y
+crm.write           Y Y Y Y .
+crm.override        Y Y . . .
+crm.configure       Y Y . . .
+task.read           Y Y Y Y Y
+task.write          Y Y Y Y .
+task.manage         Y Y . . .
 `
   .trim()
   .split("\n")

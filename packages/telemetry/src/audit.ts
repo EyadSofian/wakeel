@@ -48,6 +48,46 @@ export const AUDIT_ACTIONS = [
   "bot.archived",
   "bot.unarchived",
   "bot.purged",
+  // ADR-112 to 114: the native inbox. Meta never holds message text.
+  "channel.created",
+  "channel.updated",
+  "channel.deleted",
+  "channel.setup_revealed",
+  // ADR-124: the web chat widget saved (meta: how many popups), and its identity secret replaced.
+  "channel.widget_updated",
+  "channel.identity_secret_rotated",
+  "contact.created",
+  "contact.updated",
+  "thread.assigned",
+  "thread.resolved",
+  "thread.ai_resumed",
+  "message.retried",
+  // ADR-115: CRM. Meta holds ids and stage names, never notes, values of custom fields or contact text.
+  "pipeline.created",
+  "pipeline.updated",
+  "pipeline.archived",
+  "deal.created",
+  "deal.updated",
+  "deal.stage_changed",
+  "deal.won",
+  "deal.lost",
+  "deal.reopened",
+  "deal.assigned",
+  "task.created",
+  "task.updated",
+  "task.completed",
+  "task.cancelled",
+  "task.reassigned",
+  "crm_setting.changed",
+  // ADR-116: cards a workspace made. Meta holds the card id, name and version, never its definition.
+  "card.created",
+  "card.updated",
+  "card.deleted",
+  // ADR-120: integration connections. Meta holds the provider and name, never a credential.
+  "integration.connected",
+  "integration.renamed",
+  "integration.credentials_replaced",
+  "integration.disconnected",
 ] as const;
 export type AuditActionName = (typeof AUDIT_ACTIONS)[number];
 

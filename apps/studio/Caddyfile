@@ -8,6 +8,12 @@
 {
 	admin off
 	auto_https off
+	# Security finding F-02: requests arrive from the edge Caddy on the private network. Trust it,
+	# so the visitor's address in X-Forwarded-For is kept and passed on to the api, not replaced
+	# by the edge's own container address.
+	servers {
+		trusted_proxies static private_ranges
+	}
 }
 
 :{$PORT:8080} {

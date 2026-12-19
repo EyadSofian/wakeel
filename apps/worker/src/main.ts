@@ -37,6 +37,7 @@ import { Queue } from "bullmq";
 import { Redis } from "ioredis";
 import { agentEgress } from "./agent/egress";
 import { evalProcessor } from "./eval/run";
+import { inboxEnqueuer, inboxEventsChannel, inboxProcessor, inboxTurnFollowUp } from "./inbox/index";
 import {
   egressGet,
   egressRequest,
@@ -111,6 +112,7 @@ if (config) {
   const ingestQueue = new Queue("kb-ingest", { connection });
   const syncQueue = new Queue("kb-sync", { connection });
   const evalQueue = new Queue("eval", { connection });
+  const inboxQueue = new Queue("inbox", { connection });
   const enqueueIngest = ingestEnqueuer(ingestQueue);
   const enqueueSync = syncEnqueuer(syncQueue);
   const egressFor = (workspaceId: string) =>
@@ -223,6 +225,7 @@ if (config) {
             mintCapabilityToken(capabilityKey, { ws: turn.workspaceId, exec, exp: Math.floor(Date.now() / 1000) + 90 }),
         }),
       egress: agentEgress({ egressUrl: config.egressUrl, egressToken: config.egressToken.reveal() }),
+      images: objectStore,
     },
     // AI cards and the handoff summary use the same client: workspace keys, one usage event per call.
     ai: (turn) => aiPort({ llm }, turn),
@@ -230,11 +233,29 @@ if (config) {
     keyring,
   };
 
+  const addInbox = inboxEnqueuer(inboxQueue);
+  const inboxDeps = {
+    db,
+    logger,
+    keyring,
+    egressUrl: config.egressUrl,
+    egressToken: config.egressToken.reveal(),
+    owner: `${hostname()}:${process.pid}`,
+    publish: async (workspaceId: string, event: unknown) => {
+      await publisher.publish(inboxEventsChannel(workspaceId), JSON.stringify(event));
+    },
+    enqueueTurn: turnEnqueuer(turnQueue),
+    add: addInbox,
+  };
+  const turnDone = turnFollowUp({ db, logger, enqueueTurn: turnEnqueuer(turnQueue) });
+  const inboxWake = inboxTurnFollowUp({ db, add: addInbox, logger });
+
   const running = startWorkers({
     redisUrl,
     queues: config.queues,
     processors: {
       eval: evalProcessor(turnDeps, llm, sandbox),
+      inbox: inboxProcessor(inboxDeps),
       turn: turnProcessor(turnDeps),
       maintenance: maintenanceProcessor(
         {
@@ -331,7 +352,11 @@ if (config) {
       }),
     },
     onCompleted: {
-      turn: turnFollowUp({ db, logger, enqueueTurn: turnEnqueuer(turnQueue) }),
+      // A finished turn also wakes the inbox thread it answers, so a reply does not wait for the sweep.
+      turn: async (job, result) => {
+        await turnDone(job, result);
+        await inboxWake(job);
+      },
       webhook: webhookFollowUp({ db, logger, enqueueWebhook: webhooks.now }),
     },
     logger,
@@ -341,6 +366,13 @@ if (config) {
   try {
     await running.ready();
     // One schedule for the whole deployment: upserting by id is idempotent across replicas.
+    // The inbox sweep finds receipts, sends, agent replies and snoozes that are due (ADR-114).
+    if (config.queues.includes("inbox"))
+      await inboxQueue.upsertJobScheduler(
+        "inbox-sweep",
+        { every: 1_000 },
+        { name: "sweep", opts: { removeOnComplete: true, removeOnFail: 20 } },
+      );
     if (config.queues.includes("maintenance"))
       await maintenanceQueue.upsertJobScheduler(
         "eval-recovery",
@@ -395,7 +427,7 @@ if (config) {
   if (keepAlive) logger.warn({ idle: running.idle }, "no selected queue has a processor; staying up and idle");
 
   const stopMetrics = await startMetricsServer(config.metricsPort, async () => {
-    for (const queue of [turnQueue, maintenanceQueue, webhookQueue, ingestQueue, syncQueue, evalQueue]) {
+    for (const queue of [turnQueue, maintenanceQueue, webhookQueue, ingestQueue, syncQueue, evalQueue, inboxQueue]) {
       const counts = await queue.getJobCounts("waiting", "active", "delayed", "failed");
       for (const [status, value] of Object.entries(counts))
         gaugeMetric("wakeel_queue_depth", { queue: queue.name, status }, value);
@@ -413,6 +445,7 @@ if (config) {
       ingestQueue.close(),
       syncQueue.close(),
       evalQueue.close(),
+      inboxQueue.close(),
       publisher.quit(),
       db.close(),
     ]);

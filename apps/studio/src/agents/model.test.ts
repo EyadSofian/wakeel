@@ -4,6 +4,7 @@ import {
   addKnowledge,
   addSubagent,
   freeName,
+  newMcpTool,
   newTableTool,
   newTool,
   removeSelection,
@@ -115,5 +116,21 @@ describe("edits", () => {
     expect(removeSelection(base, { kind: "agent" })).toBe(base);
     expect(AgentSpec.parse(removeSelection(base, { kind: "subagent", name: "advisor" })).subagents).toEqual([]);
     expect(AgentSpec.parse(removeSelection(base, { kind: "tool", name: "talk_to_human" })).tools).toEqual([]);
+  });
+});
+
+describe("approval on a new tool (ADR-128)", () => {
+  test("a new service call reads (GET), so it starts without approval", () => {
+    expect(newTool(base, "http")).toMatchObject({ method: "GET", approval: "never" });
+  });
+
+  test("a new MCP server starts needing approval: its tools may change anything", () => {
+    expect(newMcpTool(base).approval).toBe("always");
+  });
+
+  test("a new function and a hand-over start without approval", () => {
+    expect(newTool(base, "code").approval).toBe("never");
+    expect(newTool(base, "handoff").approval).toBe("never");
+    expect(newTool(base, "crm").approval).toBe("never");
   });
 });

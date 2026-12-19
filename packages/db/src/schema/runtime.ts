@@ -23,6 +23,8 @@ export const bridgeConnections = pgTable("bridge_connections", {
   /** Set on the emulator's draft connection for one builder session (0007, ADR-025). */
   emulatorSessionId: text("emulator_session_id"),
   evalInternal: boolean("eval_internal").notNull().default(false),
+  /** ADR-113 §1: `inbox` for the internal connection of a native inbox channel (no webhook). */
+  kind: text("kind").notNull().default("external"),
   createdAt: at("created_at").notNull().defaultNow(),
   updatedAt: at("updated_at").notNull().defaultNow(),
 });

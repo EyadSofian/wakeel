@@ -26,6 +26,17 @@ www.wakeelk.org {
 
 api.wakeelk.org {
 	import common
+	# Security finding F-07: metrics are for Prometheus, which reads api:3000 on the private
+	# network. From the internet they are not found.
+	@metrics path /metrics /metrics/*
+	handle @metrics {
+		respond 404
+	}
+	# ADR-114: provider webhooks and the website chat widget go to the channel intake.
+	@channels path /hooks/* /chat/*
+	handle @channels {
+		reverse_proxy channels:4800
+	}
 	reverse_proxy api:3000 {
 		flush_interval -1
 	}

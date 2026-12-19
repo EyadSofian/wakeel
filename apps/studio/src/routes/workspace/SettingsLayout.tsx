@@ -6,13 +6,14 @@ import { type MessageKey, useT } from "../../i18n";
 import { AppShell } from "../../shell/AppShell";
 import { Page, PageHeader } from "../../shell/PageHeader";
 
-export type SettingsTab = "general" | "members" | "api-keys" | "models" | "billing" | "audit";
+export type SettingsTab = "general" | "members" | "api-keys" | "models" | "integrations" | "billing" | "audit";
 
 const TABS: { id: SettingsTab; label: MessageKey }[] = [
   { id: "general", label: "workspace.settings.tab.general" },
   { id: "members", label: "workspace.settings.tab.members" },
   { id: "api-keys", label: "workspace.settings.tab.apiKeys" },
   { id: "models", label: "workspace.settings.tab.models" },
+  { id: "integrations", label: "integrations.tab" },
   { id: "billing", label: "billing.tab" },
   { id: "audit", label: "audit.tab" },
 ];
@@ -33,7 +34,9 @@ export function SettingsLayout({
   children: ReactNode;
 }) {
   const t = useT();
-  const canAudit = useWorkspace(workspaceId).data?.permissions.includes("audit.read") ?? false;
+  const permissions = useWorkspace(workspaceId).data?.permissions ?? [];
+  const canAudit = permissions.includes("audit.read");
+  const canReadIntegrations = permissions.includes("integration.read");
   return (
     <AppShell bar={false} active="Settings" workspaceId={workspaceId}>
       <Page>
@@ -44,7 +47,11 @@ export function SettingsLayout({
             actions={actions}
           />
           <nav aria-label={t("workspace.settings.title")} className="flex gap-7 border-b border-hairline">
-            {TABS.filter((item) => item.id !== "audit" || canAudit || tab === "audit").map((item) => (
+            {TABS.filter(
+              (item) =>
+                item.id === tab ||
+                ((item.id !== "audit" || canAudit) && (item.id !== "integrations" || canReadIntegrations)),
+            ).map((item) => (
               <Link
                 key={item.id}
                 to={`/w/$workspaceId/settings/${item.id}`}
@@ -67,5 +74,6 @@ export const ROLE_LABELS = {
   owner: "workspace.role.owner",
   admin: "workspace.role.admin",
   builder: "workspace.role.builder",
+  agent: "workspace.role.agent",
   viewer: "workspace.role.viewer",
 } as const satisfies Record<string, MessageKey>;

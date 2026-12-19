@@ -1,0 +1,28 @@
+{
+  "name": "@wakeel/inbox",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./store": "./src/store/index.ts",
+    "./pipeline": "./src/pipeline/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --coverage"
+  },
+  "dependencies": {
+    "@wakeel/contracts": "workspace:*",
+    "@wakeel/retrieval": "workspace:*",
+    "@wakeel/db": "workspace:*",
+    "drizzle-orm": "0.45.4",
+    "zod": "4.6.7",
+    "@wakeel/channels": "workspace:*"
+  },
+  "devDependencies": {
+    "@wakeel/testing": "workspace:*",
+    "pg": "8.23.1",
+    "@types/pg": "8.23.1"
+  }
+}

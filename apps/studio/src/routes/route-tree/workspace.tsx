@@ -1,5 +1,6 @@
 // The workspace frame and its pages outside an agent: home, a new agent, the agency, usage and settings.
-import { createRoute, redirect } from "@tanstack/react-router";
+import { createRoute, redirect, useNavigate } from "@tanstack/react-router";
+import type { ChannelKind } from "@wakeel/contracts/browser";
 import { RequireSession } from "../../shell/RequireSession";
 import { WorkspaceFrame } from "../../shell/WorkspaceFrame";
 import { rootRoute } from "./root";
@@ -9,11 +10,18 @@ import {
   ApiKeys,
   AuditLog,
   Billing,
+  ChannelsScreen,
+  ContactsScreen,
   CreateAgent,
+  DealsScreen,
   General,
+  InboxScreen,
+  Integrations,
   Members,
   ModelsSettings,
+  PipelinesScreen,
   preloadScreens,
+  TasksScreen,
   UsageScreen,
 } from "./screens";
 
@@ -121,6 +129,16 @@ export const modelsRoute = createRoute({
   },
 });
 
+/** Settings → Integrations (ADR-120): accounts of other apps that connector cards use. */
+export const integrationsRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: "/settings/integrations",
+  component: function IntegrationsRoute() {
+    const { workspaceId } = workspaceRoute.useParams();
+    return <RequireSession>{() => <Integrations workspaceId={workspaceId} />}</RequireSession>;
+  },
+});
+
 /**
  * Settings → Billing (ADR-106). Polar sends a buyer back here with `?checkout=<id>`, and
  * `/billing/welcome` with `?claimed=true` after a pay-first purchase is claimed; the screen waits for
@@ -136,5 +154,111 @@ export const billingRoute = createRoute({
   component: function BillingRoute() {
     const { workspaceId } = workspaceRoute.useParams();
     return <RequireSession>{() => <Billing workspaceId={workspaceId} />}</RequireSession>;
+  },
+});
+
+/** The Inbox (ADR-113): `?thread=` keeps the open conversation in the address, so it survives a reload and can be shared. */
+export const inboxRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: "/inbox",
+  validateSearch: (search: Record<string, unknown>): { thread?: string } => ({
+    ...(typeof search["thread"] === "string" && /^thr_[0-9a-hjkmnp-tv-z]{26}$/.test(search["thread"])
+      ? { thread: search["thread"] }
+      : {}),
+  }),
+  component: function InboxRoute() {
+    const { workspaceId } = workspaceRoute.useParams();
+    const { thread } = inboxRoute.useSearch();
+    const navigate = useNavigate();
+    return (
+      <RequireSession>
+        {() => (
+          <InboxScreen
+            workspaceId={workspaceId}
+            threadId={thread}
+            onOpen={(id) =>
+              void navigate({ to: "/w/$workspaceId/inbox", params: { workspaceId }, search: id ? { thread: id } : {} })
+            }
+          />
+        )}
+      </RequireSession>
+    );
+  },
+});
+
+export const contactsRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: "/contacts",
+  component: function ContactsRoute() {
+    const { workspaceId } = workspaceRoute.useParams();
+    return <RequireSession>{() => <ContactsScreen workspaceId={workspaceId} />}</RequireSession>;
+  },
+});
+
+/** `?connect=whatsapp&agent=bot_…` opens the connect dialog at once (a link from an agent's Integrations page). */
+export const channelsRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: "/channels",
+  validateSearch: (search: Record<string, unknown>): { connect?: string; agent?: string } => ({
+    ...(typeof search["connect"] === "string" ? { connect: search["connect"] } : {}),
+    ...(typeof search["agent"] === "string" && /^bot_[0-9a-hjkmnp-tv-z]{26}$/.test(search["agent"])
+      ? { agent: search["agent"] }
+      : {}),
+  }),
+  component: function ChannelsRoute() {
+    const { workspaceId } = workspaceRoute.useParams();
+    const { connect, agent } = channelsRoute.useSearch();
+    return (
+      <RequireSession>
+        {() => <ChannelsScreen workspaceId={workspaceId} connect={connect as ChannelKind | undefined} agent={agent} />}
+      </RequireSession>
+    );
+  },
+});
+
+/** Deals (ADR-115): `?deal=` keeps the open deal in the address, so it survives a reload and can be shared. */
+export const dealsRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: "/deals",
+  validateSearch: (search: Record<string, unknown>): { deal?: string } => ({
+    ...(typeof search["deal"] === "string" && /^deal_[0-9a-hjkmnp-tv-z]{26}$/.test(search["deal"])
+      ? { deal: search["deal"] }
+      : {}),
+  }),
+  component: function DealsRoute() {
+    const { workspaceId } = workspaceRoute.useParams();
+    const { deal } = dealsRoute.useSearch();
+    const navigate = useNavigate();
+    return (
+      <RequireSession>
+        {() => (
+          <DealsScreen
+            workspaceId={workspaceId}
+            dealId={deal}
+            onOpen={(id) =>
+              void navigate({ to: "/w/$workspaceId/deals", params: { workspaceId }, search: id ? { deal: id } : {} })
+            }
+          />
+        )}
+      </RequireSession>
+    );
+  },
+});
+
+export const tasksRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: "/tasks",
+  component: function TasksRoute() {
+    const { workspaceId } = workspaceRoute.useParams();
+    return <RequireSession>{() => <TasksScreen workspaceId={workspaceId} />}</RequireSession>;
+  },
+});
+
+export const pipelinesRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: "/pipelines",
+  component: function PipelinesRoute() {
+    const { workspaceId } = workspaceRoute.useParams();
+    return <RequireSession>{() => <PipelinesScreen workspaceId={workspaceId} />}</RequireSession>;
   },
 });

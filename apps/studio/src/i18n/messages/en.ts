@@ -3,8 +3,11 @@ import { agentSettingsEn } from "./agent-settings";
 import { agentsHomeEn } from "./agents-home";
 import { billingEn } from "./billing";
 import { buildEn } from "./build";
+import { cardsEn } from "./cards";
 import { connectionsEn } from "./connections";
 import { conversationsEn } from "./conversations";
+import { crmEn } from "./crm";
+import { inboxEn } from "./inbox";
 import { inspectorEn } from "./inspector";
 import { knowledgeEn } from "./knowledge";
 import { tablesEn } from "./tables";
@@ -241,11 +244,20 @@ export const en = {
   ...versionsEn,
   ...conversationsEn,
   ...agentSettingsEn,
+  "webChat.nav": "Web chat",
+  "webChat.nav.identity": "Identity",
+  "webChat.nav.appearance": "Appearance",
+  "webChat.nav.popups": "Popups",
+  "webChat.nav.deploy": "Deploy",
   ...workspaceExtrasEn,
   ...billingEn,
   ...workspaceEn,
   ...agencyEn,
   ...connectionsEn,
+  ...inboxEn,
+  "integrations.tab": "Integrations",
+  ...crmEn,
+  ...cardsEn,
   ...tablesEn,
   ...knowledgeEn,
   ...buildEn,

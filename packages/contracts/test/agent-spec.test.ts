@@ -1,6 +1,14 @@
 import { describe, expect, test } from "vitest";
 import { AgentRunEvent } from "../src/agent-run";
-import { AgentSpec, approvalTools, searchToolName } from "../src/agent-spec";
+import {
+  AgentSpec,
+  approvalTools,
+  ConnectorToolSpec,
+  defaultApproval,
+  searchToolName,
+  ToolSpec,
+  unconfirmedWriteTools,
+} from "../src/agent-spec";
 import { newId } from "../src/ids";
 
 const kbId = newId("kb");
@@ -48,11 +56,41 @@ describe("AgentSpec", () => {
     expect(spec.language).toBe("auto");
     expect(spec.model).toEqual({ id: "gpt-6.1-terra", fallbacks: [], reasoning: "auto" });
     expect(spec.limits).toEqual({ modelCalls: 12, toolCalls: 24, turnSeconds: 120 });
-    expect(spec.knowledge[0]).toMatchObject({ topK: 6, autoRetrieve: false });
+    expect(spec.knowledge[0]).toMatchObject({ topK: 6, autoRetrieve: false, cards: true, cardPrices: true });
     expect(spec.tools[0]).toMatchObject({ approval: "never", access: "read" });
     expect(approvalTools(spec)).toEqual(["create_lead"]);
     expect(searchToolName(spec.knowledge[0]!)).toBe("search_courses");
     expect(searchToolName({ name: "search_faq" })).toBe("search_faq");
+  });
+
+  test("accepts pinned connector tools and rejects mismatched actions or top-level credentials", () => {
+    const tool = {
+      kind: "connector",
+      name: "read_sales",
+      description: "Read the current sales sheet.",
+      connector: "google_sheets",
+      action: "read_range",
+      connectionId: newId("int"),
+      fixed: { spreadsheetId: "fixture_sheet_0001", range: "Sales!A:A" },
+      input: { type: "object" },
+    };
+    expect(ConnectorToolSpec.parse(tool)).toMatchObject({ approval: "always" });
+    expect(ConnectorToolSpec.safeParse({ ...tool, action: "get_record" }).success).toBe(false);
+    expect(ConnectorToolSpec.safeParse({ ...tool, accessToken: "fixture-token" }).success).toBe(false);
+    expect(ConnectorToolSpec.safeParse({ ...tool, fixed: { ...tool.fixed, url: "https://x.test" } }).success).toBe(
+      false,
+    );
+    const odoo = {
+      ...tool,
+      connector: "odoo",
+      action: "search_records",
+      fixed: { model: "res.partner", fields: ["name", "phone"], searchFields: ["name"] },
+    };
+    expect(ConnectorToolSpec.parse(odoo).fixed).toMatchObject({ model: "res.partner" });
+    expect(ConnectorToolSpec.safeParse({ ...odoo, fixed: { ...odoo.fixed, model: "res.partner; drop" } }).success).toBe(
+      false,
+    );
+    expect(ConnectorToolSpec.safeParse({ ...odoo, action: "append_row" }).success).toBe(false);
   });
 
   test("an appearance is optional, defaults its parts and accepts only the fixed icons and colours", () => {
@@ -64,6 +102,14 @@ describe("AgentSpec", () => {
     });
     expect(AgentSpec.safeParse({ ...full, appearance: { icon: "https://x.example/a.png" } }).success).toBe(false);
     expect(AgentSpec.safeParse({ ...full, appearance: { color: "#ff00ff" } }).success).toBe(false);
+  });
+
+  test("a knowledge entry can show page cards without prices (ADR-122)", () => {
+    const spec = AgentSpec.parse({ ...full, knowledge: [{ ...full.knowledge[0], cardPrices: false }] });
+    expect(spec.knowledge[0]).toMatchObject({ cards: true, cardPrices: false });
+    expect(AgentSpec.safeParse({ ...full, knowledge: [{ ...full.knowledge[0], cardPrices: "no" }] }).success).toBe(
+      false,
+    );
   });
 
   test("keeps Arabic and mixed-direction text as written", () => {
@@ -181,5 +227,154 @@ describe("AgentRunEvent", () => {
       AgentRunEvent.safeParse({ type: "run_finished", at: "2026-12-10T10:00:00.000Z", ms: 1, status: "ok", tokens: {} })
         .success,
     ).toBe(false);
+  });
+});
+
+describe("the CRM tool (ADR-115 §5)", () => {
+  const withCrm = (tool: Record<string, unknown>, more: Record<string, unknown>[] = []) =>
+    AgentSpec.safeParse({
+      ...full,
+      subagents: [],
+      tests: [],
+      tools: [{ kind: "crm", name: "crm", description: "Keeps the sales record of this customer.", ...tool }, ...more],
+    });
+
+  test("has every action unless the builder narrows it", () => {
+    const all = withCrm({});
+    expect(all.success && all.data.tools[0]).toMatchObject({
+      kind: "crm",
+      approval: "never",
+      actions: ["find_deals", "create_deal", "move_stage", "set_next_step", "add_note", "create_task"],
+    });
+    const narrow = withCrm({ actions: ["find_deals", "add_note"] });
+    expect(narrow.success && narrow.data.tools[0]).toMatchObject({ actions: ["find_deals", "add_note"] });
+  });
+
+  test("refuses no actions, an unknown action, and win or lose", () => {
+    expect(withCrm({ actions: [] }).success).toBe(false);
+    expect(withCrm({ actions: ["win_deal"] }).success).toBe(false);
+    expect(withCrm({ actions: ["lose_deal"] }).success).toBe(false);
+    // A contact is never part of the spec: it is the conversation's, and an extra key is dropped.
+    const extra = withCrm({ contactId: "ct_x" });
+    expect(extra.success && "contactId" in (extra.data.tools[0] as object)).toBe(false);
+  });
+
+  test("claims the expanded names, so no other tool can take one", () => {
+    const clash = withCrm({}, [
+      { kind: "handoff", name: "crm_add_note", description: "Passes the chat to a person when asked." },
+    ]);
+    expect(clash.success).toBe(false);
+    expect(!clash.success && clash.error.issues[0]?.message).toContain("crm_add_note");
+  });
+
+  test("its approval setting reaches approvalTools like any tool's", () => {
+    const parsed = withCrm({ approval: "always" });
+    expect(parsed.success && approvalTools(parsed.data)).toEqual(["crm"]);
+  });
+});
+
+/**
+ * ADR-128 §D: a tool that can act outside Wakeel starts out needing a person's approval; a tool
+ * that only reads, or writes the customer's own record, does not. An explicit value always wins,
+ * so agents saved before the change keep what they had.
+ */
+describe("approval defaults (ADR-128)", () => {
+  const base = { name: "probe", description: "A tool used in these tests." };
+  const http = (method: string, extra: Record<string, unknown> = {}) =>
+    ToolSpec.parse({ ...base, kind: "http", method, url: "https://api.example.com/x", ...extra });
+
+  test.each([
+    ["GET", "never"],
+    ["POST", "always"],
+    ["PUT", "always"],
+    ["PATCH", "always"],
+    ["DELETE", "always"],
+  ])("an HTTP %s tool defaults to %s", (method, expected) => {
+    expect(http(method).approval).toBe(expected);
+  });
+
+  test("an MCP server defaults to always: its tools may change anything", () => {
+    const tool = ToolSpec.parse({ ...base, kind: "mcp", url: "https://mcp.example.com/sse", allow: ["lookup"] });
+    expect(tool.approval).toBe("always");
+  });
+
+  test("a code tool needs approval only when it reaches the network", () => {
+    const pure = ToolSpec.parse({ ...base, kind: "code", source: "return { ok: input.value > 0 };" });
+    const network = ToolSpec.parse({
+      ...base,
+      kind: "code",
+      source: 'const r = await fetch("https://api.example.com/x", { method: "POST" });\nreturn r.json();',
+    });
+    expect(pure.approval).toBe("never");
+    expect(network.approval).toBe("always");
+  });
+
+  test("CRM and table writes bound to the customer's own record stay never (ADR-115)", () => {
+    const crm = ToolSpec.parse({ ...base, kind: "crm" });
+    const table = ToolSpec.parse({ ...base, kind: "table", tableId, access: "read_write" });
+    expect(crm.approval).toBe("never");
+    expect(table.approval).toBe("never");
+  });
+
+  test("an explicit value is kept either way, so saved agents do not change", () => {
+    expect(http("POST", { approval: "never" }).approval).toBe("never");
+    expect(http("GET", { approval: "always" }).approval).toBe("always");
+    const mcp = ToolSpec.parse({
+      ...base,
+      kind: "mcp",
+      url: "https://mcp.example.com/sse",
+      allow: ["lookup"],
+      approval: "never",
+    });
+    expect(mcp.approval).toBe("never");
+  });
+
+  test("defaultApproval says the same thing the schema fills in", () => {
+    expect(defaultApproval({ kind: "http", method: "POST" })).toBe("always");
+    expect(defaultApproval({ kind: "http", method: "GET" })).toBe("never");
+    expect(defaultApproval({ kind: "mcp" })).toBe("always");
+    expect(defaultApproval({ kind: "code", source: "return fetch(u)" })).toBe("always");
+    expect(defaultApproval({ kind: "code", source: "return 1" })).toBe("never");
+    expect(defaultApproval({ kind: "crm" })).toBe("never");
+    expect(defaultApproval({ kind: "handoff" })).toBe("never");
+  });
+});
+
+/** ADR-128 §E: Publish lists every tool that can change something and runs with nobody confirming. */
+describe("tools that act without anyone confirming (ADR-128 §E)", () => {
+  let n = 0;
+  const tool = (t: Record<string, unknown>) =>
+    ToolSpec.parse({ name: `tool_${++n}`, description: "A tool used in these tests.", ...t });
+  const names = (tools: ToolSpec[]) => unconfirmedWriteTools({ tools }).map((x) => x.kind);
+
+  test("lists writes set to never, of every kind that can write", () => {
+    const listed = names([
+      tool({ kind: "http", method: "POST", url: "https://api.example.com/x", approval: "never" }),
+      tool({ kind: "mcp", url: "https://mcp.example.com/sse", allow: ["lookup"], approval: "never" }),
+      tool({ kind: "code", source: "return await fetch(u)", approval: "never" }),
+      tool({ kind: "table", tableId, access: "read_write" }),
+      tool({ kind: "crm" }),
+    ]);
+    expect(listed).toEqual(["http", "mcp", "code", "table", "crm"]);
+  });
+
+  test("leaves out reads, approved writes, hand-over and computing code", () => {
+    const listed = names([
+      tool({ kind: "http", method: "GET", url: "https://api.example.com/x" }),
+      tool({ kind: "http", method: "POST", url: "https://api.example.com/y" }),
+      tool({ kind: "table", tableId, access: "read" }),
+      tool({ kind: "crm", actions: ["find_deals"] }),
+      tool({ kind: "code", source: "return 1" }),
+      tool({ kind: "handoff" }),
+    ]);
+    expect(listed).toEqual([]);
+  });
+
+  test("a connector counts only for an action that changes the customer's system", () => {
+    // Only kind, action and approval matter here; a full connector card needs fields per action.
+    const card = (action: string, approval: string) =>
+      ({ kind: "connector", name: `odoo_${action}`, connector: "odoo", action, approval }) as unknown as ToolSpec;
+    expect(names([card("create_record", "never"), card("search_records", "never")])).toEqual(["connector"]);
+    expect(names([card("create_record", "always")])).toEqual([]);
   });
 });

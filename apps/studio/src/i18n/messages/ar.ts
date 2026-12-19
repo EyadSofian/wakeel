@@ -12,8 +12,11 @@ import { agentSettingsAr } from "./ar/agent-settings";
 import { agentsHomeAr } from "./ar/agents-home";
 import { billingAr } from "./ar/billing";
 import { buildAr } from "./ar/build";
+import { cardsAr } from "./ar/cards";
 import { connectionsAr } from "./ar/connections";
 import { conversationsAr } from "./ar/conversations";
+import { crmAr } from "./ar/crm";
+import { inboxAr } from "./ar/inbox";
 import { inspectorAr } from "./ar/inspector";
 import { knowledgeAr } from "./ar/knowledge";
 import { tablesAr } from "./ar/tables";
@@ -228,11 +231,20 @@ export const ar: Record<MessageKey, string> = {
   ...versionsAr,
   ...conversationsAr,
   ...agentSettingsAr,
+  "webChat.nav": "دردشة الموقع",
+  "webChat.nav.identity": "الهوية",
+  "webChat.nav.appearance": "المظهر",
+  "webChat.nav.popups": "النوافذ المنبثقة",
+  "webChat.nav.deploy": "النشر على موقعك",
   ...workspaceExtrasAr,
   ...billingAr,
   ...workspaceAr,
   ...agencyAr,
   ...connectionsAr,
+  ...inboxAr,
+  "integrations.tab": "التكاملات",
+  ...crmAr,
+  ...cardsAr,
   ...tablesAr,
   ...knowledgeAr,
   ...buildAr,

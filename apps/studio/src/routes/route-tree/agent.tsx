@@ -14,6 +14,7 @@ import {
   TablesScreen,
   TestScreen,
   VersionsScreen,
+  WebChatScreen,
 } from "./screens";
 import { workspaceRoute } from "./workspace";
 
@@ -75,6 +76,21 @@ export const agentSettingsRoute = createRoute({
   component: function AgentSettingsRoute() {
     const { workspaceId, botId } = botRoute.useParams();
     return <AgentSettings workspaceId={workspaceId} botId={botId} />;
+  },
+});
+
+/** The agent's website chat: its look, popups and install (ADR-124 §3). */
+export const webChatRoute = createRoute({
+  getParentRoute: () => botRoute,
+  path: "/web-chat",
+  validateSearch: z.object({
+    channel: z.string().optional(),
+    tab: z.enum(["identity", "appearance", "popups", "deploy"]).optional(),
+  }),
+  component: function WebChatRoute() {
+    const { workspaceId, botId } = botRoute.useParams();
+    const { channel, tab } = webChatRoute.useSearch();
+    return <WebChatScreen workspaceId={workspaceId} botId={botId} channelId={channel} section={tab} />;
   },
 });
 

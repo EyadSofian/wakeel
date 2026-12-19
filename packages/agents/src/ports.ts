@@ -1,5 +1,14 @@
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
-import type { Json, ModelSpec, PageMeta, SecretRef, TableRuntimeCall, ToolHeaderValue } from "@wakeel/contracts";
+import type {
+  ConnectorToolSpec,
+  ImageToolSpec,
+  Json,
+  ModelSpec,
+  PageMeta,
+  SecretRef,
+  TableRuntimeCall,
+  ToolHeaderValue,
+} from "@wakeel/contracts";
 import type { McpCallResult, McpListedTool } from "./mcp";
 
 /**
@@ -12,7 +21,7 @@ import type { McpCallResult, McpListedTool } from "./mcp";
  */
 
 /** Why a model is being asked, so the port can choose settings and meter usage under the right name. */
-export type ModelPurpose = "agent" | "subagent" | "architect";
+export type ModelPurpose = "agent" | "subagent" | "architect" | "ai_task";
 
 /** One passage found in a knowledge base. `text` is untrusted data, never instructions. */
 export interface KnowledgeHit {
@@ -60,6 +69,47 @@ export interface McpServer {
   timeoutMs: number;
 }
 
+/**
+ * What the platform stored about the conversation's end user (ADR-107 §1), as bound tool fields
+ * read it (ADR-110 §3): profile fields and attributes in one record (the Bridge keeps `name`,
+ * `email`, `phone` and `locale` among the attributes), and the external conversation id.
+ */
+export interface EndUserRecord {
+  attributes: Record<string, Json>;
+  conversation?: string;
+}
+
+/**
+ * The CRM as an agent may touch it (ADR-115 §5), already bound to this conversation's contact by the
+ * worker: no method takes a contact, and a deal that is not the contact's is not found. Every method
+ * throws an `AppError` the tool turns into a value the model can act on.
+ */
+export interface CrmPort {
+  findDeals(input: { signal: AbortSignal }): Promise<Json>;
+  createDeal(input: {
+    title: string;
+    value?: { amountMinor: number; currency: string };
+    nextStep?: string;
+    signal: AbortSignal;
+  }): Promise<Json>;
+  moveStage(input: { dealId: string; stage: string; signal: AbortSignal }): Promise<Json>;
+  setNextStep(input: {
+    dealId: string;
+    nextStep?: string;
+    noNextStepReason?: string;
+    dueAt?: string;
+    signal: AbortSignal;
+  }): Promise<Json>;
+  addNote(input: { dealId: string; body: string; signal: AbortSignal }): Promise<Json>;
+  createTask(input: {
+    title: string;
+    dealId?: string;
+    dueAt?: string;
+    type?: string;
+    signal: AbortSignal;
+  }): Promise<Json>;
+}
+
 export interface AgentPorts {
   /**
    * A LangChain chat model for a registry model, with the workspace's key. The port owns provider
@@ -94,6 +144,34 @@ export interface AgentPorts {
    * account of the conversation for that person (ADR-107 §3).
    */
   handoff(input: { reason: string; summary: string; signal: AbortSignal }): Promise<void>;
+  /**
+   * The end user this turn answers (ADR-110 §3), loaded by the worker with the turn. Bound tool
+   * fields read only this; without it every bound `endUser` field is missing.
+   */
+  endUser?: EndUserRecord;
+  /** Present when the conversation belongs to a saved contact (ADR-115 §5); CRM tools fail without it. */
+  crm?: CrmPort;
+  /** Runs a declared connector with its pinned workspace connection. */
+  connector?: {
+    run(request: {
+      tool: ConnectorToolSpec;
+      input: Record<string, unknown>;
+      idempotencyKey: string;
+      signal: AbortSignal;
+    }): Promise<Json>;
+  };
+  /**
+   * ADR-120 §2: makes one image on the platform keys and stores it. The port enforces the per-turn
+   * and monthly limits and meters the image; it returns an address the reply can show.
+   */
+  image?: {
+    generate(request: {
+      tool: ImageToolSpec;
+      prompt: string;
+      idempotencyKey: string;
+      signal: AbortSignal;
+    }): Promise<{ url: string }>;
+  };
   /** The clock; tests pass a fake one. */
   now(): Date;
 }

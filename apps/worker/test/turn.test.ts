@@ -1515,6 +1515,9 @@ describe("knowledge search in committed turns", () => {
           })),
         };
       },
+      generateImage: async () => {
+        throw new Error("not an image test");
+      },
       readImage: async () => {
         throw new Error("not an OCR test");
       },
@@ -1582,6 +1585,9 @@ describe("knowledge search in committed turns", () => {
             usage: { ...out.usage, cacheWriteTokens: 0 },
           })),
         };
+      },
+      generateImage: async () => {
+        throw new Error("not an image test");
       },
       readImage: async () => {
         throw new Error("not an OCR test");

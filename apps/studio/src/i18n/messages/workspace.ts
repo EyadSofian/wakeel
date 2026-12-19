@@ -27,6 +27,7 @@ export const workspaceEn = {
   "workspace.role.owner": "Owner",
   "workspace.role.admin": "Admin",
   "workspace.role.builder": "Builder",
+  "workspace.role.agent": "Agent",
   "workspace.role.viewer": "Viewer",
 
   // General.
@@ -124,7 +125,12 @@ export const workspaceEn = {
   "workspace.nav.switch": "Switch workspace",
   "workspace.nav.plan": "{plan} plan",
   "workspace.nav.agents": "Agents",
-  "workspace.nav.thisAgent": "This agent",
+  "workspace.nav.allAgents": "All agents",
+  "workspace.nav.build": "Build",
+  "workspace.nav.goLive": "Go live",
+  "workspace.nav.watch": "Watch",
+  "workspace.nav.customers": "Customers",
+  "workspace.nav.sales": "Sales",
   "workspace.nav.agentFallback": "Agent",
   "workspace.nav.workspace": "Workspace",
   "workspace.nav.knowledge": "Knowledge",

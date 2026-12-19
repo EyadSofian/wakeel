@@ -17,6 +17,7 @@ build api              "$REV_API"      apps/api/Dockerfile
 build studio           "$REV_STUDIO"   apps/studio/Dockerfile
 build worker           "$REV_WORKER"   apps/worker/Dockerfile
 build demo             "$REV_DEMO"     apps/demo/Dockerfile
+build channels         "$REV_CHANNELS" apps/channels/Dockerfile
 build adapter-chatwoot "$REV_ADAPTER"  apps/adapter-chatwoot/Dockerfile
 build migrate          "$REV_MIGRATE"  packages/db/Dockerfile
 build site             "$REV_SITE"     apps/marketing/Dockerfile

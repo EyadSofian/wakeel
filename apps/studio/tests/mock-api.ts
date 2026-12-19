@@ -60,6 +60,13 @@ const permissions = [
   "connection.manage",
   "secret.read",
   "secret.write",
+  // ADR-113: the native inbox and contacts.
+  "inbox.read",
+  "inbox.reply",
+  "inbox.assign",
+  "inbox.manage_channels",
+  "contact.read",
+  "contact.write",
 ];
 
 /** Connection ids the Connections screens open (task 5.5). */
@@ -349,9 +356,13 @@ export async function mockApi(
   state: MockState,
   canvas: CanvasFixture | "variables" | "workflows" | "code" | "code-empty" | "ai" = "typical",
   emulator: EmulatorScenario = "conversation",
+  options: { integrations?: boolean } = {},
 ): Promise<void> {
   let turns = 0;
   const d = data(state);
+  if (options.integrations) {
+    d.workspace.permissions = [...d.workspace.permissions, "integration.read", "integration.manage"];
+  }
   const draft =
     canvas === "variables"
       ? variablesDraft(state === "rtl" ? "rtl" : state === "empty" ? "empty" : "default")

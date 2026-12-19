@@ -4,6 +4,10 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+overrides:
+  dompurify@<3.5.0: 3.5.0
+  css-what@<8.1.0: 8.1.0
+
 importers:
 
   .:
@@ -41,6 +45,10 @@ importers:
       zod:
         specifier: 4.6.7
         version: 4.6.7
+    devDependencies:
+      '@testcontainers/redis':
+        specifier: 12.2.1
+        version: 12.2.1(bare-buffer@3.7.2)
 
   apps/api:
     dependencies:
@@ -53,15 +61,27 @@ importers:
       '@wakeel/bridge':
         specifier: workspace:*
         version: link:../../packages/bridge
+      '@wakeel/channels':
+        specifier: workspace:*
+        version: link:../../packages/channels
       '@wakeel/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@wakeel/connectors':
+        specifier: workspace:*
+        version: link:../../packages/connectors
       '@wakeel/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@wakeel/crm':
+        specifier: workspace:*
+        version: link:../../packages/crm
       '@wakeel/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@wakeel/inbox':
+        specifier: workspace:*
+        version: link:../../packages/inbox
       '@wakeel/llm':
         specifier: workspace:*
         version: link:../../packages/llm
@@ -74,6 +94,9 @@ importers:
       bullmq:
         specifier: 6.7.6
         version: 6.7.6(ioredis@6.0.0)(pg@8.23.1)
+      drizzle-orm:
+        specifier: 0.45.4
+        version: 0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1)
       fastify:
         specifier: 5.12.8
         version: 5.12.8
@@ -157,6 +180,49 @@ importers:
       vite:
         specifier: 8.3.8
         version: 8.3.8(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
+
+  apps/channels:
+    dependencies:
+      '@wakeel/channels':
+        specifier: workspace:*
+        version: link:../../packages/channels
+      '@wakeel/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@wakeel/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@wakeel/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@wakeel/inbox':
+        specifier: workspace:*
+        version: link:../../packages/inbox
+      '@wakeel/telemetry':
+        specifier: workspace:*
+        version: link:../../packages/telemetry
+      bullmq:
+        specifier: 6.7.6
+        version: 6.7.6(ioredis@6.0.0)(pg@8.23.1)
+      fastify:
+        specifier: 5.12.8
+        version: 5.12.8
+      ioredis:
+        specifier: 6.0.0
+        version: 6.0.0
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@testcontainers/redis':
+        specifier: 12.2.1
+        version: 12.2.1(bare-buffer@3.7.2)
+      '@wakeel/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
+      testcontainers:
+        specifier: 12.2.1
+        version: 12.2.1(bare-buffer@3.7.2)
 
   apps/demo:
     dependencies:
@@ -378,6 +444,9 @@ importers:
       '@wakeel/db':
         specifier: workspace:*
         version: link:../../packages/db
+      axe-core:
+        specifier: 4.11.1
+        version: 4.11.1
       tailwindcss:
         specifier: 4.3.5
         version: 4.3.5
@@ -396,12 +465,21 @@ importers:
       '@wakeel/bridge':
         specifier: workspace:*
         version: link:../../packages/bridge
+      '@wakeel/channels':
+        specifier: workspace:*
+        version: link:../../packages/channels
       '@wakeel/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@wakeel/connectors':
+        specifier: workspace:*
+        version: link:../../packages/connectors
       '@wakeel/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@wakeel/crm':
+        specifier: workspace:*
+        version: link:../../packages/crm
       '@wakeel/db':
         specifier: workspace:*
         version: link:../../packages/db
@@ -411,6 +489,9 @@ importers:
       '@wakeel/evals':
         specifier: workspace:*
         version: link:../../packages/evals
+      '@wakeel/inbox':
+        specifier: workspace:*
+        version: link:../../packages/inbox
       '@wakeel/llm':
         specifier: workspace:*
         version: link:../../packages/llm
@@ -523,6 +604,15 @@ importers:
         specifier: 12.2.1
         version: 12.2.1(bare-buffer@3.7.2)
 
+  packages/channels:
+    dependencies:
+      '@wakeel/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
   packages/cli:
     dependencies:
       '@wakeel/contracts':
@@ -533,6 +623,15 @@ importers:
         version: 4.23.15
 
   packages/config:
+    dependencies:
+      '@wakeel/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
+  packages/connectors:
     dependencies:
       '@wakeel/contracts':
         specifier: workspace:*
@@ -556,6 +655,28 @@ importers:
       yaml:
         specifier: 2.9.1
         version: 2.9.1
+
+  packages/crm:
+    dependencies:
+      '@wakeel/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@wakeel/db':
+        specifier: workspace:*
+        version: link:../db
+      '@wakeel/inbox':
+        specifier: workspace:*
+        version: link:../inbox
+      drizzle-orm:
+        specifier: 0.45.4
+        version: 0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1)
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@wakeel/testing':
+        specifier: workspace:*
+        version: link:../testing
 
   packages/db:
     dependencies:
@@ -613,6 +734,37 @@ importers:
       '@wakeel/testing':
         specifier: workspace:*
         version: link:../testing
+
+  packages/inbox:
+    dependencies:
+      '@wakeel/channels':
+        specifier: workspace:*
+        version: link:../channels
+      '@wakeel/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@wakeel/db':
+        specifier: workspace:*
+        version: link:../db
+      '@wakeel/retrieval':
+        specifier: workspace:*
+        version: link:../retrieval
+      drizzle-orm:
+        specifier: 0.45.4
+        version: 0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1)
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/pg':
+        specifier: 8.23.1
+        version: 8.23.1
+      '@wakeel/testing':
+        specifier: workspace:*
+        version: link:../testing
+      pg:
+        specifier: 8.23.1
+        version: 8.23.1
 
   packages/llm:
     dependencies:
@@ -2415,6 +2567,10 @@ packages:
   avvio@9.3.1:
     resolution: {integrity: sha512-QyTKW61/qlba+cUQBm/sT9X8lri4UdomqSDwCnrnj1IvLVDRRiXRkz4CgBRWB+/cmfC7SK5WQc8T1vSdGvaUcQ==}
 
+  axe-core@4.11.1:
+    resolution: {integrity: sha512-BASOg+YwO2C+346x3LZOeoovTIoTrRqEsqMa6fmfAV0P+U9mFr9NsyOEpiYvFjbc64NMrSswhV50WdXzdb/Z5A==}
+    engines: {node: '>=4'}
+
   b4a@1.9.0:
     resolution: {integrity: sha512-dpfcF9fDNR6++cthXR67iyhgqWy9CBouAvIWhIntzBG6cvK/cnIPiZQjBwi/ZqjjBEDGfoNDtmB0kTjroOJ3pQ==}
     peerDependencies:
@@ -2653,8 +2809,8 @@ packages:
     resolution: {integrity: sha512-snmjEVXy+1LnwXdxhYvTMj1d9tOh4HxkA1YmoayVBeeyR2C14Pum7fcxJIm4SswYspVy866eYNwlH6xC3/VH5g==}
     engines: {node: '>=20.19.0'}
 
-  css-what@8.0.0:
-    resolution: {integrity: sha512-DH0Bqq3DNp5tdOReuNyAA+Ev4Y2GS5FMbZpeTLP6C4CDi0h5nL0BmUPChXw3o/qbHLDWHl49sbNqQVY7bMSDdw==}
+  css-what@8.1.0:
+    resolution: {integrity: sha512-P7VMq265N8+Qgb8o6dPpyGgq4oPa8kLaLKOadQva5Tk+JwPALXRh9TIqN3U4moxXJIUFrMFbgqg9D54FuWpGgQ==}
     engines: {node: '>=20.19.0'}
 
   csstype@3.2.3:
@@ -2759,8 +2915,8 @@ packages:
     resolution: {integrity: sha512-gYzvtM72ZtxQO0T048kd6HWSbbGCNOUwcnfQ01cqIJ4X2IYKFFHZ5mKvrQETcFXxsRObZulDaKmy//R7TPtsBg==}
     engines: {node: '>=20.19.0'}
 
-  dompurify@3.4.15:
-    resolution: {integrity: sha512-EUBjM+B+lkDE41iE82DDSCfkoPGfXx8IxFxPMjNzm/Uk4xDet77rTN9wqlxlVg71kK7XGuUMv6wUxJUwwv+Xyw==}
+  dompurify@3.5.0:
+    resolution: {integrity: sha512-LYC0ZkE8P1V42JsRYTwMdme/2ET8SpOc5AA2eOFjP/IadvRd2fwiT4TVz5vkfy0XUx12aS2UaRkTnfVPNOv9vw==}
 
   domutils@3.2.2:
     resolution: {integrity: sha512-6kZKyUajlDuqlHKVX1w7gyslj9MPIXzIFiz/rGu35uC1wMi+kMhQwGhl4lt9unC9Vb9INnY9Z3/ZA3+FhASLaw==}
@@ -5501,6 +5657,8 @@ snapshots:
       '@fastify/error': 4.2.1
       fastq: 1.20.3
 
+  axe-core@4.11.1: {}
+
   b4a@1.9.0: {}
 
   balanced-match@1.0.2: {}
@@ -5685,12 +5843,12 @@ snapshots:
   css-select@7.0.0:
     dependencies:
       boolbase: 2.0.0
-      css-what: 8.0.0
+      css-what: 8.1.0
       domhandler: 6.0.1
       domutils: 4.0.2
       nth-check: 3.0.1
 
-  css-what@8.0.0: {}
+  css-what@8.1.0: {}
 
   csstype@3.2.3: {}
 
@@ -5792,7 +5950,7 @@ snapshots:
     dependencies:
       domelementtype: 3.0.0
 
-  dompurify@3.4.15:
+  dompurify@3.5.0:
     optionalDependencies:
       '@types/trusted-types': 2.0.7
 
@@ -6195,7 +6353,7 @@ snapshots:
 
   monaco-editor@0.57.0:
     dependencies:
-      dompurify: 3.4.15
+      dompurify: 3.5.0
       marked: 14.0.0
 
   motion-dom@14.13.0:

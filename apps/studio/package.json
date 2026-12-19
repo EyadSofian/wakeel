@@ -41,6 +41,7 @@
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.0",
     "@wakeel/db": "workspace:*",
+    "axe-core": "4.11.1",
     "tailwindcss": "4.3.5",
     "vite": "8.3.8"
   }

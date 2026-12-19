@@ -1,5 +1,6 @@
 import { AIMessage, HumanMessage, ToolMessage } from "@langchain/core/messages";
-import { describe, expect, test } from "vitest";
+import { AppError, ConnectorToolSpec } from "@wakeel/contracts";
+import { describe, expect, test, vi } from "vitest";
 import { runTurn } from "../src/run";
 import { calls, harness, spec, types } from "./fakes";
 
@@ -95,6 +96,48 @@ describe("runTurn", () => {
     });
     expect(h.http[0]?.idempotencyKey).toBe(`${thread}:call_lead`);
     expect(done.messages).toEqual(["سجلتك، وهيكلمك حد من المبيعات."]);
+  });
+
+  test("keeps connector targets off the model input and reports an uncertain approved write", async () => {
+    const h = harness();
+    const model = h.models.get("test-main");
+    const connector = ConnectorToolSpec.parse({
+      name: "append_lead",
+      description: "Add the lead to the sales sheet.",
+      kind: "connector",
+      connector: "google_sheets",
+      action: "append_row",
+      connectionId: "int_01m9es2j2qzp9vvvrfg07epa01",
+      fixed: { spreadsheetId: "builder_sheet", range: "Leads!A:A" },
+      input: {
+        type: "object",
+        properties: { values: { type: "array", items: { type: "string" } } },
+        required: ["values"],
+      },
+    });
+    const run = vi.fn(async () => {
+      throw new AppError("connector_write_uncertain");
+    });
+    h.ports.connector = { run };
+    const agent = spec();
+    agent.tools = [connector];
+    model?.respond(calls([{ name: connector.name, args: { values: ["اختبار"] }, id: "lead" }]));
+    model?.respond(new AIMessage("نتيجة الكتابة تحتاج مراجعة."));
+    const base = { spec: agent, ports: h.ports, checkpointer: h.checkpointer, threadId: thread, emit: h.emit };
+    const paused = await runTurn({ ...base, input: { kind: "message", text: "سجّل طلب اختبار" } });
+    expect(paused.status).toBe("waiting_approval");
+    expect(run).not.toHaveBeenCalled();
+    expect(JSON.stringify(model?.calls[0])).not.toMatch(/builder_sheet|int_01m9|connectionId/);
+
+    await runTurn({ ...base, input: { kind: "approval", decisions: [{ callId: "lead", decision: "approve" }] } });
+    expect(run).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ tool: connector, input: { values: ["اختبار"] }, idempotencyKey: `${thread}:lead` }),
+    );
+    expect(h.events.find((event) => event.type === "tool_finished")).toMatchObject({
+      tool: connector.name,
+      ok: false,
+      error: { code: "connector_write_uncertain" },
+    });
   });
 
   test("never runs a declined action and tells the model it was declined", async () => {

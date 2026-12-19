@@ -22,7 +22,7 @@ import type { Redis } from "ioredis";
 import { csrfTokenFor } from "./csrf";
 import { emailLocale, passwordResetEmail, verificationEmail } from "./email/templates";
 import type { EmailMessage, EmailReadiness, EmailService } from "./email/transport";
-import { createActionLimiter, createSignInLimiter } from "./rate-limit";
+import { createActionLimiter, createAttemptLimiter } from "./rate-limit";
 
 /**
  * Studio sign-in (task 1.2, ADR-001, ADR-015). better-auth owns password hashing and sessions;
@@ -255,6 +255,20 @@ const ID_PREFIX = { user: "usr", session: "ses", account: "acc", verification: "
 /** How recent a Google sign-in must be to stand in for a password when changing two-factor. */
 export const RECENT_SIGN_IN_MS = 10 * 60_000;
 
+/**
+ * Failed sign-ins one network address may make in ten minutes, across every account (F-03). It
+ * stops one password being tried on many accounts from one place; people who sign in successfully
+ * from a shared office address do not count against it.
+ */
+export const SIGN_IN_FAILURES_PER_ADDRESS = 30;
+
+/** Wrong sign-in codes (TOTP or recovery) an account may get in an hour before it is locked (F-01). */
+export const SIGN_IN_CODE_FAILURES_PER_HOUR = 10;
+/** better-auth's two-factor challenge cookie ends with this name, after our cookie prefix. */
+const TWO_FACTOR_COOKIE = "two_factor";
+/** better-auth's default life for a challenge (`twoFactorCookieMaxAge`, 600 s in 1.7.23). */
+const CHALLENGE_SECONDS = 600;
+
 /** The code the session hook throws for a suspended person, mapped to `account_suspended`. */
 const SUSPENDED = "ACCOUNT_SUSPENDED";
 const suspended = () => new AppError("account_suspended", { contactEmail: BRAND.contactEmail });
@@ -271,7 +285,17 @@ function mapTwoFactorError(e: unknown): AppError {
 export const STEP_UP_SECONDS = 5 * 60;
 
 export function createAuthService(options: AuthOptions): AuthService {
-  const limiter = createSignInLimiter(options.redis, { maxFailures: options.signInFailuresPerMinute });
+  /* Per account (the email as typed, normalised) and per address; both count before the check (F-03). */
+  const limiter = createAttemptLimiter(options.redis, {
+    prefix: "sign-in-failures",
+    max: options.signInFailuresPerMinute,
+    windowSeconds: 60,
+  });
+  const addressLimiter = createAttemptLimiter(options.redis, {
+    prefix: "sign-in-address-failures",
+    max: SIGN_IN_FAILURES_PER_ADDRESS,
+    windowSeconds: 600,
+  });
   /*
    * Three verification links an hour per account. Enough for a link that landed in spam or was
    * opened on the wrong device, and not enough to use the resend button as a way of sending mail
@@ -290,6 +314,52 @@ export function createAuthService(options: AuthOptions): AuthService {
   });
   /** Keyed by a hash of the session id, so Redis never holds a value that names a session. */
   const stepUpKey = (sessionId: string) => `auth:step-up:${createHash("sha256").update(sessionId).digest("hex")}`;
+  /*
+   * Wrong codes at sign-in, per account (security finding F-01). better-auth stops a challenge
+   * after five tries, but a correct password opens a new challenge each time, so a stolen password
+   * alone would let someone walk the codes. Ten an hour, whichever challenge they come through,
+   * keeps a six-digit code out of reach. TOTP and recovery codes share the count.
+   */
+  const signInCodeFailures = createActionLimiter(options.redis, {
+    prefix: "sign-in-2fa-failures",
+    max: SIGN_IN_CODE_FAILURES_PER_HOUR,
+    windowSeconds: 3600,
+  });
+  const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
+  /** The account a sign-in is for: the email as typed, normalised, as the password limiter keys it. */
+  const accountKey = (email: string) => sha256(email.trim().toLowerCase());
+  /** Which account a half-finished sign-in belongs to; both sides hashed, so Redis names neither. */
+  const challengeKey = (challenge: string) => `auth:2fa-challenge:${sha256(challenge)}`;
+  /** The value of better-auth's two-factor challenge cookie in this request, if it carries one. */
+  const challengeCookie = (header: string | null): string | undefined => {
+    for (const part of (header ?? "").split(";")) {
+      const eq = part.indexOf("=");
+      if (eq > 0 && part.slice(0, eq).trim().endsWith(TWO_FACTOR_COOKIE)) return part.slice(eq + 1).trim() || undefined;
+    }
+    return undefined;
+  };
+  /** Remembers which account the challenge in these `Set-Cookie` values belongs to. */
+  const rememberChallenge = async (setCookie: string[], email: string) => {
+    const challenge = challengeCookie(setCookie.map((c) => c.split(";")[0] ?? "").join(";"));
+    if (challenge !== undefined)
+      await options.redis.set(challengeKey(challenge), accountKey(email), "EX", CHALLENGE_SECONDS);
+  };
+  /**
+   * Answers a sign-in challenge with the per-account cap around it. A request with no challenge
+   * cookie (an existing session using a recovery code) is not a sign-in, so it goes straight through.
+   */
+  const capped = async <T>(ctx: RequestContext, attempt: () => Promise<T>): Promise<T> => {
+    const challenge = challengeCookie(ctx.headers.get("cookie"));
+    const account = challenge === undefined ? null : await options.redis.get(challengeKey(challenge));
+    if (account === null) return attempt();
+    await signInCodeFailures.check(account);
+    try {
+      return await attempt();
+    } catch (e) {
+      if (e instanceof AppError && e.code === "two_factor_failed") await signInCodeFailures.record(account);
+      throw e;
+    }
+  };
 
   /**
    * Sends, and reports a failure before rethrowing.
@@ -569,7 +639,14 @@ export function createAuthService(options: AuthOptions): AuthService {
     },
 
     async signIn(input, ctx) {
-      await limiter.check(input.email);
+      const address = ctx.ip?.trim() || undefined;
+      if (address !== undefined) await addressLimiter.reserve(address);
+      try {
+        await limiter.reserve(input.email);
+      } catch (e) {
+        if (address !== undefined) await addressLimiter.release(address);
+        throw e;
+      }
       try {
         const { headers, response } = await auth.api.signInEmail({
           // `rememberMe: false` makes better-auth issue a browser-session cookie with no Expires,
@@ -578,17 +655,24 @@ export function createAuthService(options: AuthOptions): AuthService {
           headers: forward(ctx),
           returnHeaders: true,
         });
-        await limiter.reset(input.email);
+        await limiter.succeeded(input.email, true);
+        if (address !== undefined) await addressLimiter.succeeded(address, false);
         const setCookie = headers.getSetCookie();
         // The password was right either way, so the failure limiter is already reset above.
         if ((response as { twoFactorRedirect?: boolean } | null)?.twoFactorRedirect === true) {
+          // A locked account gets no new challenge, so it cannot be used for more guesses.
+          await signInCodeFailures.check(accountKey(input.email));
+          await rememberChallenge(setCookie, input.email);
           return { value: { kind: "two_factor" }, setCookie };
         }
         return { value: { kind: "session", session: await sessionFromCookies(setCookie, ctx) }, setCookie };
       } catch (e) {
         const mapped = mapError(e);
-        if (mapped instanceof AppError && mapped.code === "invalid_credentials")
-          await limiter.recordFailure(input.email);
+        // Only a wrong password stays counted; any other refusal gives its attempts back.
+        if (!(mapped instanceof AppError && mapped.code === "invalid_credentials")) {
+          await limiter.release(input.email);
+          if (address !== undefined) await addressLimiter.release(address);
+        }
         throw mapped;
       }
     },
@@ -734,29 +818,33 @@ export function createAuthService(options: AuthOptions): AuthService {
     },
 
     async verifyTwoFactorCode(code, ctx) {
-      try {
-        const { headers } = await auth.api.verifyTOTP({
-          body: { code },
-          headers: forward(ctx),
-          returnHeaders: true,
-        });
-        return { value: undefined, setCookie: headers.getSetCookie() };
-      } catch (e) {
-        throw mapTwoFactorError(e);
-      }
+      return capped(ctx, async () => {
+        try {
+          const { headers } = await auth.api.verifyTOTP({
+            body: { code },
+            headers: forward(ctx),
+            returnHeaders: true,
+          });
+          return { value: undefined, setCookie: headers.getSetCookie() };
+        } catch (e) {
+          throw mapTwoFactorError(e);
+        }
+      });
     },
 
     async verifyTwoFactorBackupCode(code, ctx) {
-      try {
-        const { headers } = await auth.api.verifyBackupCode({
-          body: { code },
-          headers: forward(ctx),
-          returnHeaders: true,
-        });
-        return { value: undefined, setCookie: headers.getSetCookie() };
-      } catch (e) {
-        throw mapTwoFactorError(e);
-      }
+      return capped(ctx, async () => {
+        try {
+          const { headers } = await auth.api.verifyBackupCode({
+            body: { code },
+            headers: forward(ctx),
+            returnHeaders: true,
+          });
+          return { value: undefined, setCookie: headers.getSetCookie() };
+        } catch (e) {
+          throw mapTwoFactorError(e);
+        }
+      });
     },
 
     configuredProviders: () => SOCIAL_PROVIDERS.filter((name) => options.social?.[name] !== undefined),

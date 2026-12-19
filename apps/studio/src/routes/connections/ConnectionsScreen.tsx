@@ -1,30 +1,17 @@
 import { Link } from "@tanstack/react-router";
-import { BRIDGE_EVENT_TYPES, type StudioConnection } from "@wakeel/contracts/browser";
-import {
-  Badge,
-  Button,
-  Card,
-  Dialog,
-  EmptyState,
-  Field,
-  Input,
-  Select,
-  Skeleton,
-  Table,
-  Td,
-  THead,
-  Th,
-  Tr,
-} from "@wakeel/ui";
+import { BRIDGE_EVENT_TYPES, type ChannelKind, type StudioConnection } from "@wakeel/contracts/browser";
+import { Badge, Button, buttonClasses, Card, Dialog, EmptyState, Field, Input, Select, Skeleton } from "@wakeel/ui";
 import { fieldErrors } from "@wakeel/web/api";
 import { Plus } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { useAgentCrumbs } from "../../agents/Breadcrumb";
 import { useConnections, useCreateConnection } from "../../api/connections";
-import { useLocale, useT } from "../../i18n";
+import { type MessageKey, useLocale, useT } from "../../i18n";
 import { AppShell } from "../../shell/AppShell";
 import { Page, PageHeader } from "../../shell/PageHeader";
 import { ProblemBanner } from "../../shell/ProblemBanner";
+import { ChannelMark } from "../inbox/ChannelMark";
+import { KIND_LABEL } from "../inbox/model";
 import { connectionStatus, deliveryStatus, TARGET_LABELS, webhookHost } from "./model";
 import { EventChecklist, ShownOnceDialog } from "./parts";
 
@@ -32,9 +19,27 @@ const DATE_TIME: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: 
 /** A URL scheme, not copy: the same in every locale. */
 const URL_PLACEHOLDER = "https://";
 
+const OFFERED: { kind: ChannelKind; about: MessageKey }[] = [
+  { kind: "whatsapp", about: "inbox.channels.about.whatsapp" },
+  { kind: "messenger", about: "inbox.channels.about.messenger" },
+  { kind: "instagram", about: "inbox.channels.about.instagram" },
+  { kind: "web_chat", about: "inbox.channels.about.webChat" },
+];
+
+/** The mark a developer connection wears, guessed from what the builder called it; plain webhook otherwise. */
+function markFor(name: string): ChannelKind | "chatwoot" {
+  if (/chatwoot/i.test(name)) return "chatwoot";
+  if (/whatsapp/i.test(name)) return "whatsapp";
+  if (/messenger|facebook/i.test(name)) return "messenger";
+  if (/instagram/i.test(name)) return "instagram";
+  if (/telegram/i.test(name)) return "telegram";
+  return "custom";
+}
+
 /**
- * Connections (design system §5.11, task 5.5): the bridges that talk to this bot, each with its
- * status and the result of its last webhook delivery.
+ * Integrations of one agent (design system §5.11, task 5.5): where it answers customers (the
+ * channels of ADR-114, offered as tiles with their marks) and the developer connections that talk
+ * to it over the Bridge API, each as a card with its state and its last webhook delivery.
  */
 export function ConnectionsScreen({ workspaceId, botId }: { workspaceId: string; botId: string }) {
   const t = useT();
@@ -46,51 +51,61 @@ export function ConnectionsScreen({ workspaceId, botId }: { workspaceId: string;
   return (
     <AppShell bar={false} active="Connections" workspaceId={workspaceId} botId={botId}>
       <Page crumbs={crumbs}>
-        <PageHeader
-          title={t("connections.title")}
-          description={t("connections.description")}
-          actions={
-            <Button variant="primary" icon={icon} onClick={() => setCreating(true)}>
+        <PageHeader title={t("connections.title")} description={t("connections.description")} />
+
+        <section className="wk-section" aria-labelledby="int-channels">
+          <h2 id="int-channels" className="wk-section__title">
+            {t("connections.channels.title")}
+          </h2>
+          <div className="wk-tiles">
+            {OFFERED.map((o) => (
+              <Link
+                key={o.kind}
+                to="/w/$workspaceId/channels"
+                params={{ workspaceId }}
+                search={{ connect: o.kind, agent: botId }}
+                className="wk-tile wk-tile--button"
+              >
+                <ChannelMark kind={o.kind} size="md" />
+                <span className="wk-tile__name">{t(KIND_LABEL[o.kind])}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
+
+        <section className="wk-section" aria-labelledby="int-developers">
+          <div className="flex items-center justify-between gap-6">
+            <h2 id="int-developers" className="wk-section__title">
+              {t("connections.developers.title")}
+            </h2>
+            <Button icon={icon} onClick={() => setCreating(true)}>
               {t("connections.new")}
             </Button>
-          }
-        />
-        {connections.isError ? (
-          <div>
-            <ProblemBanner error={connections.error} />
           </div>
-        ) : connections.data && connections.data.length === 0 ? (
-          <Card>
-            <EmptyState title={t("connections.empty.title")} detail={t("connections.empty.detail")} />
-          </Card>
-        ) : (
-          <Table label={t("connections.table")}>
-            <THead>
-              <tr>
-                <Th>{t("connections.col.name")}</Th>
-                <Th>{t("connections.col.runs")}</Th>
-                <Th>{t("connections.col.webhook")}</Th>
-                <Th>{t("connections.col.status")}</Th>
-                <Th>{t("connections.col.lastDelivery")}</Th>
-              </tr>
-            </THead>
-            <tbody>
-              {connections.isPending
-                ? [0, 1, 2].map((i) => (
-                    <Tr key={i} aria-hidden="true">
-                      {[0, 1, 2, 3, 4].map((c) => (
-                        <Td key={c}>
-                          <Skeleton className="h-3 w-12" />
-                        </Td>
-                      ))}
-                    </Tr>
-                  ))
-                : (connections.data ?? []).map((c) => (
-                    <ConnectionRow key={c.id} workspaceId={workspaceId} botId={botId} connection={c} />
-                  ))}
-            </tbody>
-          </Table>
-        )}
+          {connections.isError ? (
+            <ProblemBanner error={connections.error} />
+          ) : connections.isPending ? (
+            <div className="wk-connected" aria-hidden="true">
+              {[0, 1].map((i) => (
+                <div key={i} className="wk-tile">
+                  <Skeleton className="h-9 w-9" />
+                  <Skeleton className="h-3 w-1/2" />
+                  <Skeleton className="h-3 w-2/3" />
+                </div>
+              ))}
+            </div>
+          ) : connections.data.length === 0 ? (
+            <Card>
+              <EmptyState title={t("connections.empty.title")} detail={t("connections.empty.detail")} />
+            </Card>
+          ) : (
+            <div className="wk-connected">
+              {connections.data.map((c) => (
+                <ConnectionCard key={c.id} workspaceId={workspaceId} botId={botId} connection={c} />
+              ))}
+            </div>
+          )}
+        </section>
       </Page>
       <CreateConnectionDialog
         workspaceId={workspaceId}
@@ -102,7 +117,7 @@ export function ConnectionsScreen({ workspaceId, botId }: { workspaceId: string;
   );
 }
 
-function ConnectionRow({
+function ConnectionCard({
   workspaceId,
   botId,
   connection: c,
@@ -114,42 +129,48 @@ function ConnectionRow({
   const { t, formatDate } = useLocale();
   const status = connectionStatus(c);
   const last = c.lastDelivery ? deliveryStatus(c.lastDelivery) : undefined;
+  const tone =
+    status.tone === "success"
+      ? last?.tone === "error" || last?.tone === "warning"
+        ? "warning"
+        : "success"
+      : status.tone;
   return (
-    <Tr>
-      <Td className="max-w-node">
-        <Link
-          to="/w/$workspaceId/b/$botId/connections/$connectionId"
-          params={{ workspaceId, botId, connectionId: c.id }}
-          className="block truncate font-medium text-primary hover:underline"
-        >
-          {/* bdi, not dir="auto": an Arabic name keeps its direction but stays at the column's start. */}
-          <bdi dir="auto">{c.name}</bdi>
-        </Link>
-      </Td>
-      <Td className="text-secondary">{t(TARGET_LABELS[c.target])}</Td>
-      <Td className="max-w-node">
-        {c.webhookUrl ? (
-          <span dir="ltr" className="block truncate font-mono text-code-small text-secondary">
-            {webhookHost(c.webhookUrl)}
-          </span>
-        ) : (
-          <span className="text-tertiary">{t("connections.none")}</span>
-        )}
-      </Td>
-      <Td>
+    <Link
+      to="/w/$workspaceId/b/$botId/connections/$connectionId"
+      params={{ workspaceId, botId, connectionId: c.id }}
+      className="wk-tile wk-tile--button"
+    >
+      <div className="flex items-start gap-3">
+        <ChannelMark kind={markFor(c.name)} size="md" />
+        <div className="flex min-w-0 flex-1 flex-col">
+          {/* bdi, not dir="auto": an Arabic name keeps its direction but stays at the card's start. */}
+          <h3 className="truncate text-title text-primary">
+            <bdi dir="auto">{c.name}</bdi>
+          </h3>
+          <p className="text-small text-secondary">{t(TARGET_LABELS[c.target])}</p>
+        </div>
         <Badge tone={status.tone}>{t(status.label)}</Badge>
-      </Td>
-      <Td className="text-secondary">
+      </div>
+      {c.webhookUrl ? (
+        <span dir="ltr" className="truncate font-mono text-code-small text-secondary">
+          {webhookHost(c.webhookUrl)}
+        </span>
+      ) : (
+        <span className="text-small text-tertiary">{t("connections.none")}</span>
+      )}
+      <p className="flex items-center gap-2 text-small text-secondary">
+        <span className="wk-dot" data-tone={tone} aria-hidden="true" />
         {c.lastDelivery && last ? (
-          <span className="flex items-center gap-3">
-            <Badge tone={last.tone}>{t(last.label)}</Badge>
+          <>
+            <span className="text-primary">{t(last.label)}</span>
             <span>{formatDate(new Date(c.lastDelivery.at), DATE_TIME)}</span>
-          </span>
+          </>
         ) : (
           t("connections.noneYet")
         )}
-      </Td>
-    </Tr>
+      </p>
+    </Link>
   );
 }
 

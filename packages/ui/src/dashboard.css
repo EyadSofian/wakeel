@@ -401,6 +401,24 @@
   padding-inline: var(--space-5);
   padding-block-end: var(--space-6);
 }
+/* The dashboard's scrolling surfaces keep the entire width available to the notch and page.
+ * A classic scrollbar reserves space and breaks the join, even with a transparent track. */
+.wk-frame-nav__rows,
+.wk-frame__content main.wk-scroll {
+  scrollbar-width: none;
+  scroll-behavior: smooth;
+}
+.wk-frame-nav__rows::-webkit-scrollbar,
+.wk-frame__content main.wk-scroll::-webkit-scrollbar {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wk-frame-nav__rows,
+  .wk-frame__content main.wk-scroll {
+    scroll-behavior: auto;
+  }
+}
+
 /* The rows run to the column's end edge, so the active one can join the content. */
 .wk-frame-nav__rows {
   display: flex;
@@ -947,6 +965,10 @@
   background: var(--highlight-subtle);
   color: var(--highlight-text);
 }
+.wk-type-tile--info {
+  background: var(--info-subtle);
+  color: var(--info-text);
+}
 
 .wk-stat {
   position: relative;
@@ -980,6 +1002,38 @@
 }
 .wk-stat--highlight .wk-stat__shape {
   fill: var(--highlight-subtle);
+}
+/* ADR-118 §2: a coloured stat card is tinted, and its tile is the solid brand colour. The ink and
+   neutral cards stay on the plain surface, so a row of four reads ink, blue, orange, turquoise. */
+.wk-stat--accent {
+  border-color: var(--accent-surface-border);
+  background: var(--accent-surface);
+}
+.wk-stat--accent .wk-type-tile {
+  background: var(--accent);
+  color: var(--text-on-accent);
+}
+.wk-stat--accent .wk-stat__shape {
+  fill: var(--accent-subtle);
+}
+.wk-stat--highlight {
+  border-color: var(--highlight-surface-border);
+  background: var(--highlight-surface);
+}
+.wk-stat--highlight .wk-type-tile {
+  background: var(--highlight);
+  color: var(--text-on-highlight);
+}
+.wk-stat--info {
+  border-color: var(--info-surface-border);
+  background: var(--info-surface);
+}
+.wk-stat--info .wk-type-tile {
+  background: var(--info);
+  color: var(--text-on-info);
+}
+.wk-stat--info .wk-stat__shape {
+  fill: var(--info-subtle);
 }
 .wk-stat__text {
   display: flex;
@@ -1738,4 +1792,101 @@
 }
 [dir="rtl"] .wk-switch[aria-checked="true"] .wk-switch-thumb {
   translate: calc((var(--size-control-sm) + var(--space-4) - var(--space-7)) * -1) 0;
+}
+
+/* ADR-119 §1: the workspace app frame. It fills the content area edge to edge; the page itself does
+   not scroll, each pane does. Panes are separated by hairlines, not gaps, so the screen reads as one
+   tool rather than a page of cards. */
+.wk-app-panes {
+  display: flex;
+  block-size: 100%;
+  min-block-size: 0;
+  inline-size: 100%;
+  min-inline-size: 0;
+  overflow: hidden;
+  background: var(--bg-surface);
+}
+.wk-app-pane {
+  position: relative;
+  display: flex;
+  min-block-size: 0;
+  flex: 0 1 var(--wk-pane-size);
+  min-inline-size: var(--wk-pane-min);
+  flex-direction: column;
+  background: var(--bg-surface);
+}
+/* A navigation pane sits on the page colour, the same as the rail's notch, so the active row
+   flows into it without a seam. */
+.wk-app-pane[data-tone="subtle"] {
+  background: var(--bg-canvas);
+}
+.wk-app-pane[data-edge="inline-end"] {
+  border-inline-end: var(--size-hairline) solid var(--border-hairline);
+}
+.wk-app-pane[data-edge="inline-start"] {
+  border-inline-start: var(--size-hairline) solid var(--border-hairline);
+}
+.wk-app-pane--flex {
+  flex: 1 1 0;
+  min-inline-size: 0;
+}
+.wk-app-pane--strip {
+  flex: 0 0 var(--size-pane-strip);
+  align-items: center;
+  padding-block: var(--space-6);
+  border-inline-end: var(--size-hairline) solid var(--border-hairline);
+}
+.wk-app-pane__header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-5);
+  min-block-size: var(--size-topbar);
+  padding: var(--space-5) var(--space-7);
+  border-block-end: var(--size-hairline) solid var(--border-hairline);
+}
+.wk-app-pane__title {
+  margin: 0;
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: var(--font-size-title);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wk-app-pane__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-4);
+}
+.wk-app-pane__scroll {
+  min-block-size: 0;
+  flex: 1;
+  overflow-y: auto;
+}
+.wk-app-pane__scroll:focus-visible {
+  outline: var(--size-focus-ring) solid var(--semantic-ring);
+  outline-offset: calc(var(--size-focus-ring) * -1);
+}
+/* The frame's content area scrolls a dashboard page; an app frame fills it instead. */
+.wk-frame__content main.wk-scroll:has(> .wk-app-panes) {
+  overflow: hidden;
+}
+@media (max-width: 1535px) {
+  .wk-app-pane[data-hide-below="roomy"] {
+    display: none;
+  }
+}
+@media (max-width: 1279px) {
+  .wk-app-pane[data-hide-below="wide"] {
+    display: none;
+  }
+}
+@media (max-width: 959px) {
+  .wk-app-pane[data-hide-below="medium"] {
+    display: none;
+  }
 }

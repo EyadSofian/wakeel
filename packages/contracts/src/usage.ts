@@ -10,13 +10,15 @@ export const UsageKind = z.enum([
   "kb_storage_bytes",
   "table_rows",
   "webhook_deliveries",
+  // ADR-120 §2: one per generated image.
+  "images",
 ]);
 export const UsageMode = z.enum(["live", "emulator", "eval"]);
 export const NewUsage = z
   .object({
     kind: UsageKind,
     quantity: z.number().finite().nonnegative(),
-    unit: z.enum(["conversations", "tokens", "units", "ms", "bytes", "rows", "deliveries"]),
+    unit: z.enum(["conversations", "tokens", "units", "ms", "bytes", "rows", "deliveries", "images"]),
     model: z.string().optional(),
     costMicroUsd: z.number().int().nonnegative().default(0),
     mode: UsageMode,
@@ -38,6 +40,7 @@ export const NewUsage = z
         kb_storage_bytes: "bytes",
         table_rows: "rows",
         webhook_deliveries: "deliveries",
+        images: "images",
       }[event.kind],
     { message: "Use the unit defined for this usage kind", path: ["unit"] },
   );

@@ -47,6 +47,10 @@ export const buildEn = {
   "build.publish.labelPlaceholder": "New version",
   "build.publish.notes": "Notes",
   "build.publish.notesHelp": "What changed, for whoever reads the version list later.",
+  "build.publish.unconfirmed.title": "Some tools act without anyone confirming",
+  "build.publish.unconfirmed.body":
+    "A message, a document or a web page could lead the agent to use them. To have a person approve first, turn on “Ask a person before it runs” in the tool’s settings.",
+  "build.publish.unconfirmed.accept": "I understand these tools can act without anyone confirming",
 
   "build.conflict.title": "This agent was changed somewhere else",
   "build.conflict.body":
@@ -102,6 +106,10 @@ export const buildEn = {
   "build.kind.table": "Table",
   "build.kind.code": "Code tool",
   "build.kind.mcp": "MCP server",
+  "build.kind.crm": "Sales record",
+  "build.kind.connector": "App action",
+  "build.kind.aiTask": "AI task",
+  "build.kind.image": "Image",
   "build.kind.handoff": "Hand over",
 
   "build.issues.title":

@@ -12,12 +12,16 @@ import { authRoutes } from "./routes/auth";
 import { type BillingDeps, billingRoutes } from "./routes/billing";
 import { botRoutes } from "./routes/bots";
 import { type BridgeDeps, bridgeRoutes } from "./routes/bridge/index";
+import { cardRoutes } from "./routes/cards";
 import { configVarRoutes } from "./routes/config-vars";
 import { connectionRoutes } from "./routes/connections";
 import { conversationHistoryRoutes } from "./routes/conversation-history";
+import { crmRoutes } from "./routes/crm";
 import { emulatorRoutes } from "./routes/emulator";
 import { type EvalRoutesDeps, evalRoutes } from "./routes/evals";
 import { fileRoutes } from "./routes/files";
+import { type InboxRoutesDeps, inboxRoutes } from "./routes/inbox";
+import { type IntegrationRoutesDeps, integrationRoutes } from "./routes/integrations";
 import { invitationRoutes } from "./routes/invitations";
 import { type KnowledgeDeps, knowledgeRoutes } from "./routes/knowledge";
 import { memberRoutes } from "./routes/members";
@@ -72,17 +76,30 @@ export interface AppOptions {
   evals?: EvalRoutesDeps;
   /** The Studio API (sign-in, workspaces, members); mounted for roles studio and all. */
   studio?: Omit<StudioDeps, "now"> & { now?: () => Date };
+  /** The native inbox (ADR-112 to 114); mounted with the Studio API. Absent: the inbox routes are off. */
+  inbox?: Omit<InboxRoutesDeps, "studio">;
+  /** Integration connections (ADR-120). Absent: the routes are off. */
+  integrations?: Omit<IntegrationRoutesDeps, "studio">;
   /** Paying through Polar (ADR-106). Absent: payments are off and checkout says so. */
   billing?: BillingDeps;
   /** The Bridge API (task 4.5); mounted for roles bridge and all. */
   bridge?: Omit<BridgeDeps, "now"> & { now?: () => Date };
   /** The public site's contact form (POST /v1/public/contact); mounted for roles studio and all. */
   publicContact?: PublicContactDeps;
-  /** Fastify `trustProxy`: which proxies may set X-Forwarded-For. Off by default. */
+  /** Fastify `trustProxy`: which proxies may set X-Forwarded-For. Default: `TRUSTED_PROXIES`. */
   trustProxy?: boolean | string | string[];
 }
 
 const REQUEST_ID_HEADER = "x-request-id";
+
+/**
+ * Security finding F-02: the proxies whose X-Forwarded-For is believed. The api is only reachable
+ * through our own Caddy (the edge, and for wakeelk.org/v1 the Studio's too), which sit on the private
+ * container network; no api port is public. So a hop from a private or loopback address is ours, and
+ * the client address is the nearest one that is not. A sender on the public internet is never
+ * trusted, so it cannot choose its address with the header.
+ */
+export const TRUSTED_PROXIES = ["loopback", "uniquelocal"];
 
 /**
  * The api service (architecture §1.1): one Fastify instance; `role` selects which route groups mount
@@ -101,7 +118,7 @@ export function buildApp(options: AppOptions) {
       return typeof incoming === "string" && REQUEST_ID_PATTERN.test(incoming) ? incoming : newRequestId();
     },
     return503OnClosing: true,
-    trustProxy: options.trustProxy ?? false,
+    trustProxy: options.trustProxy ?? TRUSTED_PROXIES,
   });
 
   app.addHook("onRequest", async (request, reply) => {
@@ -183,6 +200,8 @@ export function buildApp(options: AppOptions) {
     void app.register(botRoutes, deps);
     void app.register(versionRoutes, deps);
     if (options.evals) void app.register(evalRoutes, { studio: deps, queue: options.evals });
+    void app.register(cardRoutes, deps);
+    if (options.integrations) void app.register(integrationRoutes, { studio: deps, ...options.integrations });
     void app.register(configVarRoutes, deps);
     void app.register(fileRoutes, deps);
     void app.register(knowledgeRoutes, {
@@ -192,6 +211,8 @@ export function buildApp(options: AppOptions) {
     void app.register(portableRoutes, deps);
     void app.register(traceRoutes, deps);
     void app.register(conversationHistoryRoutes, deps);
+    if (options.inbox) void app.register(inboxRoutes, { studio: deps, ...options.inbox });
+    if (options.inbox) void app.register(crmRoutes, { studio: deps, db: options.inbox.db });
     void app.register(tableRoutes, deps);
     void app.register(tableRowRoutes, deps);
     void app.register(modelRoutes, {

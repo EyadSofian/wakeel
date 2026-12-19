@@ -27,7 +27,7 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 
 <!-- BEGIN GENERATED: pnpm licences --write -->
 
-515 packages installed by `pnpm install` (runtime and development), not counting platform builds.
+516 packages installed by `pnpm install` (runtime and development), not counting platform builds.
 
 ### MIT (362)
 
@@ -529,7 +529,7 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 
 - @mixmark-io/domino 2.2.0
 - css-select 7.0.0
-- css-what 8.0.0
+- css-what 8.1.0
 - domelementtype 2.3.0
 - domelementtype 3.0.0
 - domhandler 5.0.3
@@ -563,13 +563,18 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - isbot 5.2.3 — https://isbot.js.org
 - tweetnacl 0.14.5 — https://tweetnacl.js.org
 
+### MPL-2.0 (2)
+
+- axe-core 4.11.1 — https://www.deque.com/axe/
+- lightningcss 1.33.0
+
 ### (AFL-2.1 OR BSD-3-Clause) (1)
 
 - json-schema 0.4.0
 
 ### (MPL-2.0 OR Apache-2.0) (1)
 
-- dompurify 3.4.15 — https://github.com/cure53/DOMPurify
+- dompurify 3.5.0 — https://github.com/cure53/DOMPurify
 
 ### 0BSD (1)
 
@@ -578,10 +583,6 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 ### MIT OR Apache-2.0 (1)
 
 - @biomejs/biome 2.6.7 — https://biomejs.dev
-
-### MPL-2.0 (1)
-
-- lightningcss 1.33.0
 
 <!-- END GENERATED -->
 

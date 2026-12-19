@@ -10,9 +10,17 @@ import {
 } from "@wakeel/contracts";
 import { cardsFor, createCardLedger, createTagFilter, stripCardTags, type TagFilter } from "./cards";
 import { compileAgent } from "./compile";
-import { changedContext, latestContext, type UserContextInput, userContextBlock, withContext } from "./context";
+import {
+  changedContext,
+  latestContext,
+  plainUserText,
+  type UserContextInput,
+  userContextBlock,
+  withContext,
+} from "./context";
 import type { Emit, TurnMeter } from "./middleware";
 import type { AgentPorts } from "./ports";
+import { isSmallTalk } from "./small-talk";
 import { errorDetail, preview } from "./text";
 
 /**
@@ -142,6 +150,7 @@ export async function runTurn(opts: RunTurnOptions): Promise<TurnResult> {
       signal,
       meter,
       ledger,
+      smallTalk: opts.input.kind === "message" && isSmallTalk(opts.input.text),
     });
     const config = { configurable: { thread_id: opts.threadId }, signal, recursionLimit };
 
@@ -153,7 +162,8 @@ export async function runTurn(opts: RunTurnOptions): Promise<TurnResult> {
         const seen = latestContext((state.values as { messages?: BaseMessage[] }).messages ?? []);
         block = userContextBlock(changedContext(opts.input.context, seen));
       }
-      input = { messages: [new HumanMessage(withContext(opts.input.text, block))] };
+      // The user's text is made inert before it goes in, so a typed block cannot pass as context (AI-01).
+      input = { messages: [new HumanMessage(withContext(plainUserText(opts.input.text), block))] };
     } else {
       const state = await agent.graph.getState(config);
       const waiting = state.tasks.some((t) => (t.interrupts ?? []).length > 0);
@@ -225,7 +235,12 @@ export async function runTurn(opts: RunTurnOptions): Promise<TurnResult> {
           const cards = cardsFor(stripped.codes, ledger);
           if (!text && cards.length === 0) continue;
           if (text) messages.push(text);
-          const dropped = stripped.codes.filter((c) => !cards.some((card) => card.source?.documentId.endsWith(c)));
+          const shownImages = new Set(cards.map((card) => card.imageUrl));
+          const dropped = stripped.codes.filter(
+            (c) =>
+              !cards.some((card) => card.source?.documentId.endsWith(c)) &&
+              !(c.toLowerCase().startsWith("img") && shownImages.has(ledger.resolve(c)?.imageUrl)),
+          );
           opts.emit({
             type: "message",
             at: ports.now().toISOString(),

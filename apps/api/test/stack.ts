@@ -11,7 +11,7 @@ import type { SendResult, WebhookRequest } from "@wakeel/bridge";
 import { API_LIMITS } from "@wakeel/config";
 import type { ModelProvider } from "@wakeel/contracts";
 import { createDatabase, type Database, type Keyring, memoryObjectStore } from "@wakeel/db";
-import { type StartedTestDatabase, startTestDatabase } from "@wakeel/db/testing";
+import { databaseNow, type StartedTestDatabase, startTestDatabase } from "@wakeel/db/testing";
 import { createLogger } from "@wakeel/telemetry";
 import { Redis } from "ioredis";
 import { expect } from "vitest";
@@ -19,6 +19,7 @@ import { type App, buildApp } from "../src/app";
 import type { AgentRoutesDeps } from "../src/routes/agents";
 import type { BillingDeps } from "../src/routes/billing";
 import { Signals } from "../src/routes/bridge/signals";
+import type { IntegrationRoutesDeps } from "../src/routes/integrations";
 import type { KnowledgeDeps } from "../src/routes/knowledge";
 import type { StudioDeps } from "../src/studio";
 import { standInWorker } from "./stand-in-worker";
@@ -42,6 +43,8 @@ export interface Stack {
   autoWork: { on: boolean };
   /** With `bridge: true`: what the webhook sender was asked to send, and what it answers. */
   webhook: { sent: WebhookRequest[]; answer: SendResult; jobs: string[] };
+  /** With `inbox: true`: what the inbox routes enqueued or published, in order. */
+  inbox: { outbound: string[]; turns: string[]; events: unknown[] };
   /** With `bridge: true`: Redis PUBLISH, as the worker does. */
   publish(channel: string, message: string): Promise<void>;
   /** The keyring the API seals signing secrets with. */
@@ -92,6 +95,10 @@ export async function startStack(
     platformProviders?: ModelProvider[];
     /** Payments through a fake Polar (ADR-106). Off by default, as in a deployment without the secrets. */
     billing?: BillingDeps;
+    /** Mounts the native inbox routes (ADR-114) with recording stand-ins for the queue and realtime. */
+    inbox?: boolean;
+    /** Mounts the integration routes (ADR-120) with this network in place of egress. */
+    integrationsHttp?: IntegrationRoutesDeps["http"];
   } = {},
 ): Promise<Stack> {
   const [pg, redisContainer]: [StartedTestDatabase, StartedRedisContainer] = await Promise.all([
@@ -99,6 +106,14 @@ export async function startStack(
     new RedisContainer(REDIS_IMAGE).start(),
   ]);
   const db = createDatabase({ url: pg.urls.rw });
+  // Rows stamp the database's clock (a grant's `granted_at`), and the API asks "is it live yet?" with
+  // its own. So the API's clock is the database's, read once at start and then advanced by the
+  // monotonic clock: a host wall clock that has drifted from the VM's cannot move it. The monotonic
+  // reading is taken before the query, so the clock errs forward by at most the round trip, which is
+  // the safe side for "granted at or before now".
+  const monotonicAtStart = performance.now();
+  const databaseAtStart = (await databaseNow(pg.urls)).getTime();
+  const stackNow = () => new Date(databaseAtStart + (performance.now() - monotonicAtStart));
   const redis = new Redis(redisContainer.getConnectionUrl(), { maxRetriesPerRequest: 1 });
   const email = options.email ?? memoryEmail();
   const emailFailures: Stack["emailFailures"] = [];
@@ -149,7 +164,7 @@ export async function startStack(
     apiPublicUrl: "https://api.wakeel.test",
     studioOrigin: STUDIO,
     db,
-    now: options.now ?? (() => new Date()),
+    now: options.now ?? stackNow,
     keyring,
     objectStore,
     auditIpKey,
@@ -161,14 +176,31 @@ export async function startStack(
   const publisher = options.bridge ? new Redis(redisContainer.getConnectionUrl()) : undefined;
   const subscriber = options.bridge ? new Redis(redisContainer.getConnectionUrl()) : undefined;
   const work = publisher ? standInWorker(db, publisher) : undefined;
+  const inbox: Stack["inbox"] = { outbound: [], turns: [], events: [] };
   const app = buildApp({
     role: "all",
+    ...(options.inbox
+      ? {
+          inbox: {
+            db,
+            keyring,
+            objectStore,
+            publicBase: "https://api.wakeel.test",
+            enqueueOutbound: async (_workspaceId: string, outboundId: string) => void inbox.outbound.push(outboundId),
+            enqueueTurn: async (conversationId: string) => void inbox.turns.push(conversationId),
+            publish: async (_workspaceId: string, event: unknown) => void inbox.events.push(event),
+            subscribe: async () => async () => undefined,
+            http: () => async () => ({ status: 200, headers: {}, text: JSON.stringify({ name: "Page" }) }),
+          },
+        }
+      : {}),
     logger: createLogger({ service: "api", level: (process.env["TEST_LOG"] as "error" | undefined) ?? "silent" }),
     studio: deps,
     ...(options.knowledge ? { knowledge: options.knowledge } : {}),
     ...(options.agents ? { agents: options.agents } : {}),
     models: { offeredProviders: () => options.platformProviders ?? [] },
     ...(options.billing ? { billing: options.billing } : {}),
+    ...(options.integrationsHttp ? { integrations: { http: options.integrationsHttp } } : {}),
     ...(subscriber && work
       ? {
           bridge: {
@@ -203,6 +235,7 @@ export async function startStack(
     jobs,
     autoWork,
     webhook,
+    inbox,
     keyring,
     objectStore,
     auditIpKey,
@@ -238,7 +271,12 @@ export interface Browser {
   cookie: string;
   csrf: string;
   get(url: string): Promise<InjectResponse>;
-  send(method: "POST" | "PATCH" | "PUT" | "DELETE", url: string, body?: unknown): Promise<InjectResponse>;
+  send(
+    method: "POST" | "PATCH" | "PUT" | "DELETE",
+    url: string,
+    body?: unknown,
+    headers?: Record<string, string>,
+  ): Promise<InjectResponse>;
 }
 
 export const cookieHeader = (raw: unknown) =>
@@ -266,11 +304,11 @@ export function asBrowser(app: App, who: Pick<Browser, "userId" | "email" | "coo
   return {
     ...who,
     get: (url) => app.inject({ method: "GET", url, headers: { cookie } }),
-    send: (method, url, body) =>
+    send: (method, url, body, headers = {}) =>
       app.inject({
         method,
         url,
-        headers: { cookie, origin: STUDIO, "x-csrf-token": csrf },
+        headers: { cookie, origin: STUDIO, "x-csrf-token": csrf, ...headers },
         ...(body === undefined ? {} : { payload: body as object }),
       }),
   };

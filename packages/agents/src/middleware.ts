@@ -1,3 +1,4 @@
+import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import { AIMessage, type BaseMessage, HumanMessage, ToolMessage } from "@langchain/core/messages";
 import type { AgentLimits, AgentRunEvent, KnowledgeSpec, RunTokens } from "@wakeel/contracts";
 import { createMiddleware } from "langchain";
@@ -120,6 +121,13 @@ export function instrumentMiddleware(opts: {
   emit: Emit;
   now: () => Date;
   meter: TurnMeter;
+  /**
+   * The bound fields a tool fills from the end user (ADR-110 §3). They are not secrets, so the
+   * input preview shows them with the model's input, as the service will receive it.
+   */
+  boundFor?: (tool: string) => Record<string, unknown> | undefined;
+  /** The registry id of the model a call actually uses, when a middleware swapped it (ADR-110 §4). */
+  modelName?: (model: unknown) => string | undefined;
 }) {
   let steps = 0;
   const { agent, emit, now, meter } = opts;
@@ -129,7 +137,13 @@ export function instrumentMiddleware(opts: {
       steps += 1;
       const stepId = `${agent}:${steps}`;
       const started = now();
-      emit({ type: "step_started", at: started.toISOString(), stepId, agent, model: opts.model });
+      emit({
+        type: "step_started",
+        at: started.toISOString(),
+        stepId,
+        agent,
+        model: opts.modelName?.(request.model) ?? opts.model,
+      });
       try {
         const response = await handler(request);
         const message = response as AIMessage;
@@ -184,7 +198,7 @@ export function instrumentMiddleware(opts: {
         callId,
         agent,
         tool,
-        input: preview(request.toolCall.args),
+        input: preview({ ...request.toolCall.args, ...opts.boundFor?.(tool) }),
       });
       let result: Awaited<ReturnType<typeof handler>>;
       try {
@@ -230,9 +244,9 @@ export function instrumentMiddleware(opts: {
 
 function toolError(text: string) {
   try {
-    const parsed = JSON.parse(text) as { error?: string; fix?: string };
+    const parsed = JSON.parse(text) as { code?: string; error?: string; fix?: string };
     return {
-      code: "tool_failed",
+      code: typeof parsed.code === "string" ? parsed.code.slice(0, 100) : "tool_failed",
       title: String(parsed.error ?? "The tool failed").slice(0, 300),
       fix: String(parsed.fix ?? "").slice(0, 500),
     };
@@ -289,12 +303,12 @@ export function autoRetrieveMiddleware(opts: {
               hits: hits.length,
               ms: Math.max(0, opts.ports.now().getTime() - started.getTime()),
             });
-            return hits.map((hit) => ({ hit, cards: k.cards }));
+            return hits.map((hit) => ({ hit, cards: k.cards, price: k.cardPrices }));
           }),
         );
         const found = results.flat().sort((a, b) => b.hit.score - a.hit.score);
         const hits = found.map((f) => f.hit);
-        const codes = found.map((f) => opts.ledger?.offer([f.hit], f.cards)[0]);
+        const codes = found.map((f) => opts.ledger?.offer([f.hit], f.cards, f.price)[0]);
         cached = { question, block: hits.length > 0 ? passagesForModel(hits, codes) : "" };
       }
       if (!cached.block) return handler(request);
@@ -354,4 +368,22 @@ export function budgetMiddleware(opts: { limits: AgentLimits; language: "auto" |
 function withDetail(err: unknown): { detail?: string } {
   const detail = errorDetail(err);
   return detail ? { detail } : {};
+}
+
+/**
+ * ADR-110 §4: the turn's first model call goes to the fast model with no tools bound when the
+ * turn's message is only small talk (`isSmallTalk`, decided by the caller). Every later call, and
+ * every other turn, uses the agent's model. Without tools the fast model can greet, never look
+ * anything up or act, so it cannot state a fact it did not read (ADR-073's lesson).
+ */
+export function fastModelMiddleware(opts: { model: BaseChatModel }) {
+  let used = false;
+  return createMiddleware({
+    name: "WakeelFastModel",
+    wrapModelCall: async (request, handler) => {
+      if (used) return handler(request);
+      used = true;
+      return handler({ ...request, model: opts.model, tools: [] });
+    },
+  });
 }

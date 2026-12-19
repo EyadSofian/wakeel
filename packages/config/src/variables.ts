@@ -296,7 +296,7 @@ export const platformModelEnv = defineEnv({
 });
 
 /** Queues from architecture §11. */
-export const QUEUE_NAMES = ["turn", "webhook", "kb-ingest", "kb-sync", "eval", "maintenance"] as const;
+export const QUEUE_NAMES = ["turn", "webhook", "kb-ingest", "kb-sync", "eval", "maintenance", "inbox"] as const;
 export type QueueName = (typeof QUEUE_NAMES)[number];
 
 const queueList = z

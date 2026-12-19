@@ -3,44 +3,58 @@ import { AppError } from "@wakeel/contracts";
 import type { Redis } from "ioredis";
 
 /**
- * Counts failed sign-ins per email in a fixed one-minute window (build plan 1.2, threat T7). After
- * `max` failures the next attempt is `rate_limited` until the window ends, whatever the password.
- * Counters live in Redis so every api replica shares them; the email is hashed so Redis never holds
- * addresses.
+ * Counts sign-in attempts that have not succeeded, per key, in a fixed window (build plan 1.2,
+ * threat T7, security finding F-03).
+ *
+ * An attempt is counted before the password is checked, in one Redis step, so requests sent at the
+ * same instant cannot all slip past a read that has not yet seen the others' failures. A success
+ * takes its attempt back (`succeeded`), and so does a refusal that was not a wrong password
+ * (`release`), so only failures stay counted. Keys are hashed, so Redis never holds an address.
  */
-export interface SignInLimiter {
-  /** Throws `rate_limited` with the seconds left when the email has used up its failures. */
-  check(email: string): Promise<void>;
-  recordFailure(email: string): Promise<void>;
-  /** A successful sign-in clears the count. */
-  reset(email: string): Promise<void>;
+export interface AttemptLimiter {
+  /** Counts one attempt; throws `rate_limited` with the seconds left once the window is used up. */
+  reserve(key: string): Promise<void>;
+  /** Takes back an attempt that did not fail (for example, a suspended account). */
+  release(key: string): Promise<void>;
+  /** A success: clears the count when `clear`, else takes back this attempt only. */
+  succeeded(key: string, clear: boolean): Promise<void>;
 }
 
-export interface SignInLimiterOptions {
-  maxFailures: number;
-  windowSeconds?: number;
+export interface AttemptLimiterOptions {
+  prefix: string;
+  max: number;
+  windowSeconds: number;
 }
 
-export function createSignInLimiter(redis: Redis, options: SignInLimiterOptions): SignInLimiter {
-  const windowSeconds = options.windowSeconds ?? 60;
-  const keyFor = (email: string) =>
-    `auth:sign-in-failures:${createHash("sha256").update(email.trim().toLowerCase()).digest("hex")}`;
+export function createAttemptLimiter(redis: Redis, options: AttemptLimiterOptions): AttemptLimiter {
+  const keyFor = (key: string) =>
+    `auth:${options.prefix}:${createHash("sha256").update(key.trim().toLowerCase()).digest("hex")}`;
+  const takeBack = async (key: string) => {
+    const k = keyFor(key);
+    // Never below zero, so a take-back after the window rolled over cannot bank spare attempts.
+    if (Number(await redis.decr(k)) < 0) await redis.del(k);
+  };
 
   return {
-    async check(email) {
-      const key = keyFor(email);
-      const [count, ttl] = await Promise.all([redis.get(key), redis.ttl(key)]);
-      if (Number(count ?? 0) >= options.maxFailures) {
-        throw new AppError("rate_limited", { retryAfter: ttl > 0 ? ttl : windowSeconds });
+    async reserve(key) {
+      const k = keyFor(key);
+      // The window starts at the first attempt; later attempts do not extend it.
+      const [[, count], , [, ttl]] = (await redis
+        .multi()
+        .incr(k)
+        .expire(k, options.windowSeconds, "NX")
+        .ttl(k)
+        .exec()) as [[unknown, number], unknown, [unknown, number]];
+      if (count > options.max) {
+        // This attempt was refused, not tried: it does not count against the next window.
+        await takeBack(key);
+        throw new AppError("rate_limited", { retryAfter: ttl > 0 ? ttl : options.windowSeconds });
       }
     },
-    async recordFailure(email) {
-      const key = keyFor(email);
-      // The window starts at the first failure; later failures do not extend it.
-      await redis.multi().incr(key).expire(key, windowSeconds, "NX").exec();
-    },
-    async reset(email) {
-      await redis.del(keyFor(email));
+    release: takeBack,
+    async succeeded(key, clear) {
+      if (clear) await redis.del(keyFor(key));
+      else await takeBack(key);
     },
   };
 }

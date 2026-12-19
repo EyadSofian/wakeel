@@ -64,7 +64,8 @@ export async function runCase(c: EvalCase, deps: HarnessDeps): Promise<CaseResul
     mcp: {
       list: async () => [],
       call: async () => {
-        throw new AppError("agent_mcp_unavailable");
+        // ADR-109 removed agent_mcp_unavailable; Fahd has no MCP tool, so any call is a failure.
+        throw new AppError("agent_mcp_failed", { host: "none", message: "Fahd declares no MCP tool" });
       },
     },
     code: {

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import {
   type AgentPorts,
   type CheckpointStore,
+  type EndUserRecord,
   type HttpRequest,
   type McpServer,
   type McpServerTarget,
@@ -17,8 +18,10 @@ import {
   deleteCheckpointThread,
   getCheckpoint,
   getTable,
+  type Keyring,
   listCheckpoints,
   listCheckpointWrites,
+  type ObjectStore,
   putCheckpoint,
   putCheckpointWrites,
   runTableOperation,
@@ -27,6 +30,9 @@ import type { LlmClient } from "@wakeel/llm";
 import { lexicalTokens } from "@wakeel/retrieval";
 import type { CodePort } from "@wakeel/sandbox-client";
 import { z } from "zod";
+import { connectorPort } from "./connector-port";
+import { crmPort } from "./crm-port";
+import { imagePort } from "./image-port";
 
 /**
  * The agent runtime's ports in the worker (ADR-079 §1): models through the model layer (workspace
@@ -52,7 +58,11 @@ export interface KnowledgeSearch {
 
 export interface AgentPortDeps {
   db: Database;
-  llm: Pick<LlmClient, "chatModel">;
+  keyring?: Keyring;
+  onConnectorConnection?(tool: string, name: string): void;
+  llm: Pick<LlmClient, "chatModel"> & Partial<Pick<LlmClient, "generateImage">>;
+  /** ADR-120 §2: where generated images are kept. Absent: image cards fail with a code. */
+  images?: Pick<ObjectStore, "put" | "presignGet">;
   knowledge: KnowledgeSearch;
   code: CodePort;
   /** Plaintext of a workspace secret (Variables → Secrets), or `undefined` when there is none. */
@@ -62,14 +72,20 @@ export interface AgentPortDeps {
    * expired. Only HTTP headers that ask for it receive it.
    */
   credential?: string;
-  /** Plaintext the model must never read back: secret values and the credential (ADR-107 §2). */
+  /**
+   * ADR-110 §3: the end user this turn answers, loaded with the turn in the conversation's own
+   * workspace. Bound HTTP tool fields read only this.
+   */
+  endUser?: EndUserRecord;
+  /**
+   * Plaintext the model must never read back: the bot's secret values and the credential
+   * (ADR-107 §2). Masked in HTTP bodies and MCP results (ADR-109 §3).
+   */
   redact?: readonly string[];
   /** POST /v1/fetch on the egress service. */
   egress(request: EgressRequest): Promise<{ status: number; body: Uint8Array; headers: Record<string, string> }>;
   handoff(reason: string, summary: string): Promise<void>;
   now(): Date;
-  /** The bot's secret values (the turn's redaction set); masked in MCP results (ADR-109 §3). */
-  redact?: readonly string[];
   /** MCP sessions; the process-wide cache when absent. */
   mcpSessions?: McpSessionCache;
 }
@@ -259,6 +275,15 @@ export function agentPorts(deps: AgentPortDeps, turn: AgentTurnContext): AgentPo
         }
       },
     },
+    ...(deps.keyring ? { connector: connectorPort({ ...deps, keyring: deps.keyring }, turn) } : {}),
+    ...(deps.images && deps.llm.generateImage
+      ? {
+          image: imagePort(
+            { db: deps.db, llm: { generateImage: deps.llm.generateImage }, store: deps.images, now: deps.now },
+            turn,
+          ),
+        }
+      : {}),
     http: {
       async send(request) {
         const headers = await resolveHeaders(request.headers, deps);
@@ -318,6 +343,14 @@ export function agentPorts(deps: AgentPortDeps, turn: AgentTurnContext): AgentPo
       },
     },
     handoff: async ({ reason, summary }) => deps.handoff(reason, summary),
+    crm: crmPort({
+      db: deps.db,
+      workspaceId: turn.workspaceId,
+      botId: turn.botId,
+      conversationId: turn.conversationId,
+      now: deps.now,
+    }),
+    ...(deps.endUser ? { endUser: deps.endUser } : {}),
     now: deps.now,
   };
 }

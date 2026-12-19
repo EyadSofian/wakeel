@@ -48,6 +48,10 @@ export const buildAr: Record<keyof typeof buildEn, string> = {
   "build.publish.labelPlaceholder": "إصدار جديد",
   "build.publish.notes": "ملاحظات",
   "build.publish.notesHelp": "ما الذي تغيّر، لمن يقرأ قائمة الإصدارات لاحقًا.",
+  "build.publish.unconfirmed.title": "بعض الأدوات تعمل دون أن يؤكدها أحد",
+  "build.publish.unconfirmed.body":
+    "قد تدفع رسالةٌ أو مستندٌ أو صفحةُ ويب الوكيلَ إلى استخدامها. لتطلب موافقة شخص أولًا، فعّل «اطلب موافقة شخص قبل التشغيل» في إعدادات الأداة.",
+  "build.publish.unconfirmed.accept": "أفهم أن هذه الأدوات تعمل دون أن يؤكدها أحد",
 
   "build.conflict.title": "عُدِّل هذا الوكيل في مكان آخر",
   "build.conflict.body": "حُمّلت أحدث مسودة ولم يُحفظ تعديلك الأخير. أعد إجراءه إن كنت لا تزال تحتاج إليه.",
@@ -102,6 +106,10 @@ export const buildAr: Record<keyof typeof buildEn, string> = {
   "build.kind.table": "جدول",
   "build.kind.code": "أداة برمجية",
   "build.kind.mcp": "خادم MCP",
+  "build.kind.crm": "سجل المبيعات",
+  "build.kind.connector": "إجراء تطبيق",
+  "build.kind.aiTask": "مهمة ذكاء اصطناعي",
+  "build.kind.image": "صورة",
   "build.kind.handoff": "تحويل إلى موظف",
 
   "build.issues.title":

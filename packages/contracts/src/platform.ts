@@ -9,7 +9,7 @@ import { VariableScope, VariableType } from "./variable";
  */
 
 /** Ordered from most to least powerful. */
-export const WORKSPACE_ROLES = ["owner", "admin", "builder", "viewer"] as const;
+export const WORKSPACE_ROLES = ["owner", "admin", "builder", "agent", "viewer"] as const;
 export const WorkspaceRole = z.enum(WORKSPACE_ROLES);
 export type WorkspaceRole = z.infer<typeof WorkspaceRole>;
 

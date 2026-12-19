@@ -415,6 +415,12 @@ export const ERRORS = {
     title: "This person is not signed in to the app this tool calls",
     fix: "Ask the person to sign in again in the app, then retry.",
   },
+  // ADR-110 §3: a tool's bound field reads a value the conversation's channel did not send.
+  agent_bound_field_missing: {
+    status: 409,
+    title: "This conversation has no {field} from its channel",
+    fix: "Check that the channel sends it, for example the adapter's user attributes.",
+  },
   agent_code_failed: {
     status: 422,
     title: "The code tool failed: {message}",
@@ -662,6 +668,348 @@ export const ERRORS = {
     title: "Something went wrong on our side",
     fix: "Try again. If it continues, contact support with request id {requestId}.",
   },
+  // ADR-112 to 114: the native inbox, contacts and channels.
+  contact_phone_taken: {
+    status: 409,
+    title: "A contact with this phone number already exists",
+    fix: "Open the existing contact, or use a different number.",
+  },
+  invalid_phone: {
+    status: 400,
+    title: "That phone number is not valid",
+    fix: "Enter it with the country code, like +20 101 234 5678.",
+  },
+  cycle_resolved: {
+    status: 409,
+    title: "This conversation is resolved",
+    fix: "A new message from the customer opens it again.",
+  },
+  thread_already_owned: {
+    status: 409,
+    title: "Someone else is handling this conversation",
+    fix: "Ask a manager to assign it to you.",
+  },
+  no_agent_on_channel: {
+    status: 409,
+    title: "This channel has no agent to resume",
+    fix: "Choose an agent in the channel settings first.",
+  },
+  ai_not_paused: {
+    status: 409,
+    title: "The agent is already handling this conversation",
+    fix: "Nothing to resume.",
+  },
+  closing_summary_required: {
+    status: 400,
+    title: "Add a short summary before resolving",
+    fix: "Write one line about how this conversation ended.",
+  },
+  snooze_needs_time: {
+    status: 400,
+    title: "Choose when to bring this conversation back",
+    fix: "Pick a time, or snooze until the customer replies.",
+  },
+  snooze_in_past: {
+    status: 400,
+    title: "That time has already passed",
+    fix: "Choose a time in the future.",
+  },
+  not_snoozed: { status: 409, title: "This conversation is not snoozed", fix: "Nothing to wake." },
+  window_closed: {
+    status: 409,
+    title: "The reply window for this customer is closed",
+    fix: "Send an approved template, or wait for the customer to write again.",
+  },
+  channel_not_active: {
+    status: 409,
+    title: "This channel is paused or disconnected",
+    fix: "Turn the channel on in Channels, then send again.",
+  },
+  send_not_retryable: {
+    status: 409,
+    title: "This message cannot be sent again",
+    fix: "Only a failed message, or one marked as possibly delivered, can be retried.",
+  },
+  send_unknown_needs_confirmation: {
+    status: 409,
+    title: "This message may already have been delivered",
+    fix: "Check the customer's phone or the provider, then confirm to send it again.",
+  },
+  new_activity_since_open: {
+    status: 409,
+    title: "The customer or a teammate wrote after you opened this",
+    fix: "Read the new messages, then send again to confirm.",
+  },
+  channel_signature_invalid: {
+    status: 401,
+    title: "The signature on this webhook is not valid",
+    fix: "Check the app secret saved in the channel settings matches the provider's.",
+  },
+  channel_unavailable: {
+    status: 404,
+    title: "This channel does not accept messages",
+    fix: "Check the address, and that the channel is active.",
+  },
+  channel_desk_failed: {
+    status: 502,
+    title: "The chat desk did not answer",
+    fix: "Try again in a minute. If it keeps failing, check the channel's Chatwoot address, inbox and token.",
+  },
+  // ADR-124 §4: drafting the web chat's popups with AI.
+  popup_draft_no_pages: {
+    status: 422,
+    title: "The agent knows no pages of your website yet",
+    fix: "Add your website to the agent's knowledge, wait for it to finish reading, then draft again.",
+  },
+  popup_draft_failed: {
+    status: 502,
+    title: "The popups could not be drafted",
+    fix: "Try again. Check the model key in Settings → Models if it keeps failing.",
+  },
+
+  // ADR-115: pipelines, deals, tasks, labels and custom fields.
+  pipeline_name_invalid: {
+    status: 400,
+    title: "The pipeline needs a name",
+    fix: "Enter a name of up to 100 characters.",
+  },
+  pipeline_stages_invalid: {
+    status: 400,
+    title: "A pipeline needs 1 to 20 stages",
+    fix: "Add at least one stage and no more than 20.",
+  },
+  pipeline_stage_name_invalid: {
+    status: 400,
+    title: "Every stage needs a name",
+    fix: "Name each stage, up to 60 characters.",
+  },
+  pipeline_probability_invalid: {
+    status: 400,
+    title: "A stage's chance of winning must be from 0 to 100",
+    fix: "Enter a whole number from 0 to 100.",
+  },
+  pipeline_requirement_unknown: {
+    status: 400,
+    title: "That stage requirement is not supported",
+    fix: "Choose value, expected close, next step, or a custom field of the deal.",
+  },
+  pipeline_stage_duplicate: {
+    status: 400,
+    title: "Stage names must be different",
+    fix: "Rename the repeated stage. Won and Lost are reserved.",
+  },
+  pipeline_stage_repeated: {
+    status: 400,
+    title: "A stage appears twice",
+    fix: "Remove the repeated stage and save again.",
+  },
+  pipeline_stage_unknown: {
+    status: 409,
+    title: "A stage is no longer in this pipeline",
+    fix: "Reload the pipeline and try again.",
+  },
+  pipeline_retire_repeated: {
+    status: 400,
+    title: "Choose one destination for each removed stage",
+    fix: "Pick a single stage to receive each removed stage's deals.",
+  },
+  pipeline_retire_not_removed: {
+    status: 400,
+    title: "Only a removed stage can move its deals",
+    fix: "Remove the stage first, or leave its deals where they are.",
+  },
+  pipeline_retire_target_invalid: {
+    status: 400,
+    title: "Deals can only move to a stage that stays",
+    fix: "Choose a stage that is still in the pipeline.",
+  },
+  pipeline_stage_has_deals: {
+    status: 409,
+    title: "A removed stage still has open deals",
+    fix: "Choose where its open deals should go.",
+  },
+  pipeline_archived: { status: 409, title: "This pipeline is archived", fix: "Restore it, or use another pipeline." },
+  pipeline_default_cannot_archive: {
+    status: 409,
+    title: "The default pipeline cannot be archived",
+    fix: "Make another pipeline the default first.",
+  },
+  pipeline_has_open_deals: {
+    status: 409,
+    title: "This pipeline still has open deals",
+    fix: "Close or move them first.",
+  },
+  deal_not_open: { status: 409, title: "This deal is already closed", fix: "Reopen it to change it." },
+  deal_stage_other_pipeline: {
+    status: 400,
+    title: "That stage belongs to another pipeline",
+    fix: "Choose a stage of this deal's pipeline.",
+  },
+  deal_use_won_lost: {
+    status: 400,
+    title: "Close a deal with Won or Lost",
+    fix: "Use the Won or Lost action instead of moving it.",
+  },
+  deal_stage_archived: {
+    status: 400,
+    title: "That stage was removed from the pipeline",
+    fix: "Choose a stage that is still there.",
+  },
+  deal_same_stage: { status: 400, title: "The deal is already in this stage", fix: "Choose a different stage." },
+  deal_stage_requirements: {
+    status: 409,
+    title: "The deal is missing something this stage needs",
+    fix: "Fill in {missing}, or ask a manager to move it anyway.",
+  },
+  deal_won_requirements: {
+    status: 409,
+    title: "The deal is missing something it needs to be won",
+    fix: "Fill in {missing}, or ask a manager to close it anyway.",
+  },
+  deal_override_forbidden: {
+    status: 403,
+    title: "Only a manager can move past a missing requirement",
+    fix: "Ask a manager, or fill in what is missing.",
+  },
+  deal_override_reason_required: {
+    status: 400,
+    title: "Say why you are moving it anyway",
+    fix: "Write a short reason.",
+  },
+  deal_lost_reason_invalid: {
+    status: 400,
+    title: "Choose one of the lost reasons",
+    fix: "Pick a reason from the list.",
+  },
+  deal_lost_note_too_long: { status: 400, title: "The note is too long", fix: "Keep it to 1,000 characters." },
+  deal_already_open: { status: 409, title: "This deal is already open", fix: "Nothing to reopen." },
+  deal_reopen_reason_required: { status: 400, title: "Say why you are reopening it", fix: "Write a short reason." },
+  deal_next_step_required: {
+    status: 400,
+    title: "Set a next step, or say why there is none",
+    fix: "Write the next step, or the reason nothing is planned.",
+  },
+  deal_next_step_too_long: { status: 400, title: "The next step is too long", fix: "Keep it to 300 characters." },
+  deal_title_invalid: { status: 400, title: "The deal needs a title", fix: "Enter a title of up to 200 characters." },
+  deal_value_negative: { status: 400, title: "The value cannot be negative", fix: "Enter zero or more." },
+  deal_value_too_large: { status: 400, title: "The value is too large", fix: "Enter a smaller amount." },
+  deal_currency_invalid: {
+    status: 400,
+    title: "That currency is not supported",
+    fix: "Choose AED, SAR, QAR, KWD, BHD, OMR, EGP, USD, EUR or GBP.",
+  },
+  deal_value_from_lines: {
+    status: 409,
+    title: "The value comes from the deal's lines",
+    fix: "Change the lines instead of the value.",
+  },
+  deal_closed: {
+    status: 409,
+    title: "A closed deal keeps its value and lines",
+    fix: "Reopen the deal before changing them.",
+  },
+  deal_lines_too_many: { status: 400, title: "A deal can have up to 50 lines", fix: "Remove some lines." },
+  deal_line_invalid: {
+    status: 400,
+    title: "A line is not valid",
+    fix: "Give every line a description, a quantity above 0 (up to two decimals), a price and a discount from 0 to 100.",
+  },
+  custom_field_invalid: {
+    status: 400,
+    title: "A custom field value is not valid",
+    fix: "Check the value against the field's type and options.",
+  },
+  custom_field_key_taken: {
+    status: 409,
+    title: "A field with this key already exists",
+    fix: "Choose a different key.",
+  },
+  label_name_taken: { status: 409, title: "A label with this name already exists", fix: "Choose a different name." },
+  lost_reason_code_taken: {
+    status: 409,
+    title: "A lost reason with this code already exists",
+    fix: "Choose a different code.",
+  },
+  task_title_invalid: { status: 400, title: "The task needs a title", fix: "Enter a title of up to 200 characters." },
+  task_description_too_long: { status: 400, title: "The description is too long", fix: "Keep it to 2,000 characters." },
+  task_reminder_after_due: {
+    status: 400,
+    title: "The reminder must be before the due time",
+    fix: "Move the reminder earlier.",
+  },
+  task_reminder_needs_due: { status: 400, title: "Set a due time to add a reminder", fix: "Add a due time first." },
+  task_not_open: { status: 409, title: "Only an open task can be changed", fix: "Reopen it first." },
+  task_already_done: { status: 409, title: "This task is already done", fix: "Reopen it to change it." },
+  task_cancelled: { status: 409, title: "This task was cancelled", fix: "Reopen it first." },
+  task_already_open: { status: 409, title: "This task is already open", fix: "Nothing to reopen." },
+  task_outcome_too_long: { status: 400, title: "The outcome is too long", fix: "Keep it to 1,000 characters." },
+  task_reminder_not_due: { status: 400, title: "The reminder is not due yet", fix: "Nothing to send." },
+  task_reminder_already_fired: { status: 409, title: "The reminder was already sent", fix: "Nothing to send." },
+
+  // ADR-116: cards.
+  card_name_taken: { status: 409, title: "A card with this name already exists", fix: "Choose a different name." },
+
+  // ADR-120: integration connections.
+  connector_request_failed: {
+    status: 502,
+    title: "The connector request failed",
+    fix: "Check the connection and the configured tool.",
+  },
+  connector_test_write_requires_confirmation: {
+    status: 409,
+    title: "This test cannot write to the provider",
+    fix: "Use a confirmed live card test with a test account.",
+  },
+  connector_write_conflict: {
+    status: 409,
+    title: "This tool call already has a different write",
+    fix: "Review this call in the run timeline.",
+  },
+  connector_write_uncertain: {
+    status: 409,
+    title: "The provider write could not be confirmed",
+    fix: "Verify the result at the provider before retrying.",
+  },
+  image_generation_failed: {
+    status: 502,
+    title: "The image could not be made",
+    fix: "Try again with a simpler description, or choose the other image provider on the card.",
+  },
+  image_turn_limit: {
+    status: 429,
+    title: "This reply already has its images",
+    fix: "Each reply can make up to 2 images. Send the ones made so far.",
+  },
+  image_budget_exceeded: {
+    status: 429,
+    title: "This month's images are used up",
+    fix: "The workspace reached its monthly image limit. It resets on the first of the month.",
+  },
+  ai_task_failed: {
+    status: 502,
+    title: "The AI task did not return an answer",
+    fix: "Try again, or shorten the text the agent sends.",
+  },
+  integration_credentials_rejected: {
+    status: 422,
+    title: "{provider} did not accept these details",
+    fix: "Check the account details in the form and try again.",
+  },
+  integration_google_key_invalid: {
+    status: 422,
+    title: "The Google service account key is invalid",
+    fix: "Download a JSON key for the service account and use the entire file.",
+  },
+  integration_unreachable: {
+    status: 502,
+    title: "{provider} could not be reached",
+    fix: "Check the address and that the service is online, then try again.",
+  },
+  integration_name_taken: {
+    status: 409,
+    title: "A connection with this name already exists",
+    fix: "Choose a different name.",
+  },
 } as const satisfies Record<string, { status: number; title: string; fix: string }>;
 
 export type ErrorCode = keyof typeof ERRORS;
@@ -676,6 +1024,8 @@ export const Problem = z.object({
   detail: z.string().optional(),
   fix: z.string(),
   requestId: z.string(),
+  /** What a refusal names, such as the stage requirements a deal is missing; for screens that list them. */
+  params: z.record(z.string(), z.string()).optional(),
   errors: z.array(z.object({ path: z.string(), code: z.string(), message: z.string() })).optional(),
   /** `revision_conflict` only: the server's copy, so the client can merge or reload (architecture §3). */
   current: z.object({ rev: z.number().int(), doc: z.unknown() }).optional(),

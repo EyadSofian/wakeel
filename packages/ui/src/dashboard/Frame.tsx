@@ -41,7 +41,7 @@ export function FrameNav({
     <aside className="wk-frame-nav" data-collapsed={collapsed ? "true" : undefined}>
       <div className="wk-frame-nav__brand">{brand}</div>
       {top ? <div className="wk-frame-nav__top">{top}</div> : null}
-      <nav ref={rows} className="wk-frame-nav__rows wk-scroll" aria-label={label}>
+      <nav ref={rows} className="wk-frame-nav__rows" aria-label={label}>
         <span ref={notch} className="wk-frame-notch" data-hidden="true" aria-hidden="true" />
         {children}
       </nav>

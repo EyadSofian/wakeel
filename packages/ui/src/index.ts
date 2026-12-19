@@ -1,3 +1,4 @@
+export * from "./components/AppPanes";
 export * from "./components/Brand";
 export * from "./components/Button";
 export * from "./components/Dialog";

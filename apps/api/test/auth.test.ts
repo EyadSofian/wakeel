@@ -1,5 +1,5 @@
 import { RedisContainer, type StartedRedisContainer } from "@testcontainers/redis";
-import { createAuthService, memoryEmail } from "@wakeel/auth";
+import { createAuthService, memoryEmail, SIGN_IN_FAILURES_PER_ADDRESS } from "@wakeel/auth";
 import { API_LIMITS as limits } from "@wakeel/config";
 import { createDatabase, type Database, memoryObjectStore } from "@wakeel/db";
 import { type StartedTestDatabase, startTestDatabase, superuserQuery } from "@wakeel/db/testing";
@@ -89,6 +89,59 @@ const signUp = async (email = uniqueEmail(), name = "إياد Test") => {
   expect(res.statusCode, res.body).toBe(201);
   return { res, email, cookie: cookieHeader(res), csrf: res.json().csrfToken as string };
 };
+
+/**
+ * Security finding F-03: the failure limit read the count, called the password check, and only
+ * then wrote the failure, so requests sent at the same instant all passed the read. And it counted
+ * per address only, so one password tried against many accounts from one place was never slowed.
+ */
+describe("sign-in limits under pressure", () => {
+  const fromAddress = (remoteAddress: string, body: unknown) =>
+    app.inject({
+      method: "POST",
+      url: "/v1/auth/sign-in",
+      payload: body as object,
+      remoteAddress,
+      headers: { origin: STUDIO },
+    });
+
+  test("wrong passwords sent at the same instant reach the check no more than the limit allows", async () => {
+    const { email } = await signUp();
+    const results = await Promise.all(
+      Array.from({ length: 20 }, (_, i) => post("/v1/auth/sign-in", { email, password: `wrong ${i}` })),
+    );
+    const checked = results.filter((r) => r.json().code === "invalid_credentials").length;
+    expect(checked).toBeLessThanOrEqual(limits.signInFailuresPerMinute);
+    expect(results.filter((r) => r.statusCode === 429).length).toBeGreaterThan(0);
+  });
+
+  test("one address trying a password on many accounts is stopped, and another address is not", async () => {
+    const sprayer = "198.51.100.23";
+    let stopped = false;
+    for (let i = 0; i < SIGN_IN_FAILURES_PER_ADDRESS + 1; i++) {
+      const res = await fromAddress(sprayer, {
+        email: `nobody-${i}-${Date.now()}@example.com`,
+        password: "Summer2026!",
+      });
+      if (res.statusCode === 429) {
+        stopped = true;
+        expect(i).toBe(SIGN_IN_FAILURES_PER_ADDRESS);
+        expect(res.json().code).toBe("rate_limited");
+      }
+    }
+    expect(stopped).toBe(true);
+    const { email } = await signUp();
+    expect((await fromAddress("198.51.100.24", { email, password: PASSWORD })).statusCode).toBe(200);
+  });
+
+  test("people signing in successfully from one office address are not counted against it", async () => {
+    const office = "198.51.100.31";
+    for (let i = 0; i < SIGN_IN_FAILURES_PER_ADDRESS + 2; i++) {
+      const { email } = await signUp();
+      expect((await fromAddress(office, { email, password: PASSWORD })).statusCode).toBe(200);
+    }
+  });
+});
 
 describe("sign up", () => {
   test("creates the user, signs them in and sets a hardened session cookie", async () => {

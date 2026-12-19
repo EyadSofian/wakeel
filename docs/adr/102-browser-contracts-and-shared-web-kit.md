@@ -74,11 +74,15 @@ Three causes:
 
 | Budget (gzip) | Studio | Back Office | Measured when set |
 |---|---|---|---|
-| First-load JS: the entry chunk plus every chunk it imports statically | ≤ 190 KB | ≤ 135 KB | 181.7 KB, 124.5 KB |
+| First-load JS: the entry chunk plus every chunk it imports statically | ≤ 197 KB | ≤ 135 KB | 181.7 KB, 124.5 KB |
 | Largest lazy chunk | ≤ 80 KB | ≤ 80 KB | 67.0 KB (`test-chat`: the canvas), 33.3 KB |
 | CSS | ≤ 50 KB | ≤ 40 KB | 42.5 KB, 31.7 KB |
 
 The budgets sit a few percent above the measurement so growth is noticed while it is small. Raising one is a design change and amends this ADR.
+
+**Amendment, 2026-12-17 (Studio first load 190 → 196 KB).** The inbox, contacts, channels, deals, tasks and pipeline screens (ADR-112 to 115) add their English strings (about 2 KB gzip for the CRM, similar for the inbox) and about 2 KB of error texts to the entry, because English ships with the app. Measured 192.2 KB with both. The screens themselves are lazy routes and cost nothing here. The follow-up that brings the number down is to load a screen's English catalogue with its route, as Arabic already loads; the budget then returns to the new measurement.
+
+**Amendment, 2026-12-19 (Studio first load 196 → 197 KB, Eyad's decision).** The grouped sidebar of ADR-125 puts two navigation levels, their group labels and Web chat's page rows in the entry, because every screen shows the sidebar. The web chat screen's own copy already loads with its route. The sidebar reuses icons already in the entry and drops the unused "This agent" label. Measured 196.2 KB. A lazy chunk for the sub-rows measured worse (196.6 KB), because of the dynamic-import preload code. Eyad chose to raise the budget by 1 KB rather than cut further.
 
 **The Studio is above the 150 KB goal, and why.** Its first screen (the agents home, or sign-in) needs React DOM (62 KB), zod (25 KB: the router's search validation and the session queries parse with the contracts), TanStack Router (24 KB) and Query (10 KB): 124 KB before any Wakeelk code. On top: phosphor icons 16 KB (each icon ships all six weights), the two message catalogues 12 KB, the contracts error catalogue 5 KB, the shell and sidebar about 15 KB. What brings it down, in order:
 1. one icon library: lucide icons cost about 0.5 KB each; the parallel Studio-polish task is unifying the icons (about −14 KB);

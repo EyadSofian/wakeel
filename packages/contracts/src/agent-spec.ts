@@ -1,5 +1,7 @@
 import { z } from "zod";
-import { KnowledgeBaseId, TableId } from "./common";
+import { IntegrationConnectionId, Json, KnowledgeBaseId, TableId } from "./common";
+import { ConnectorAction, connectorActionWrites, isConnectorAction, parseConnectorFixed } from "./connector-actions";
+import { IntegrationProvider } from "./integrations";
 import { checkJsonSchema } from "./json-schema";
 import { LIMITS } from "./runtime";
 
@@ -24,6 +26,29 @@ export type ToolName = z.infer<typeof ToolName>;
 /** When a tool needs a person's go-ahead before it runs. */
 export const ToolApproval = z.enum(["never", "always"]);
 export type ToolApproval = z.infer<typeof ToolApproval>;
+
+/** Calls `fetch`, which in the sandbox reaches other systems through egress. */
+const USES_NETWORK = /\bfetch\s*\(/;
+
+/**
+ * ADR-128 §D: the approval a tool starts with when nobody chose one. A tool that can act outside
+ * Wakeel (an HTTP call that is not a GET, any MCP server, code that calls `fetch`) needs a person's
+ * approval, so a prompt injection cannot drive it unseen. A tool that reads, hands over, or writes
+ * only the customer's own record (CRM, tables, ADR-115) does not. Connector and image tools keep the
+ * `always` of ADR-120 in their own schemas. An explicit value always wins, so saved agents keep theirs.
+ */
+export function defaultApproval(tool: { kind: string; method?: string; source?: string }): ToolApproval {
+  switch (tool.kind) {
+    case "http":
+      return tool.method !== undefined && tool.method !== "GET" ? "always" : "never";
+    case "mcp":
+      return "always";
+    case "code":
+      return USES_NETWORK.test(tool.source ?? "") ? "always" : "never";
+    default:
+      return "never";
+  }
+}
 
 /** A sentence the model reads to decide when to use something. */
 const Description = z.string().trim().min(10).max(1000);
@@ -85,20 +110,80 @@ export const TableToolSpec = z.object({
   access: z.enum(["read", "read_write"]).default("read"),
 });
 
+/** The end user's stored profile fields a bound field can read (ADR-107 §1, ADR-110 §3). */
+export const END_USER_PROFILE_FIELDS = ["name", "email", "phone", "locale"] as const;
+
+/** The longest fixed value a bound field may hold, as JSON. */
+export const BOUND_VALUE_MAX_CHARS = 1_000;
+
+/**
+ * Where one bound field's value comes from (ADR-110 §3). It follows ADR-107's header value
+ * (`{ "endUser": "credential" }`), so a builder learns one way to say "from this user":
+ * - `{ endUser: "name" | "email" | "phone" | "locale" }`: a stored profile field;
+ * - `{ endUser: "attribute", key }`: one top-level key of the user's attributes;
+ * - `{ endUser: "conversation" }`: the external conversation id;
+ * - `{ value }`: a fixed JSON value.
+ * Strict objects, so a source can never be half one kind and half another.
+ */
+export const BoundFieldSource = z.union([
+  z.strictObject({ endUser: z.enum([...END_USER_PROFILE_FIELDS, "conversation"]) }),
+  z.strictObject({ endUser: z.literal("attribute"), key: z.string().min(1).max(64) }),
+  z.strictObject({
+    value: Json.refine((v) => JSON.stringify(v).length <= BOUND_VALUE_MAX_CHARS, {
+      message: `Use a value of at most ${BOUND_VALUE_MAX_CHARS} characters as JSON`,
+    }),
+  }),
+]);
+export type BoundFieldSource = z.infer<typeof BoundFieldSource>;
+
+/** A bound field's name: what a body key or a `{field}` path placeholder can be. */
+const BoundFieldName = z
+  .string()
+  .regex(/^[A-Za-z_][A-Za-z0-9_]{0,63}$/, "Use letters, digits and underscores, starting with a letter");
+
 /** Calls an HTTP endpoint through the egress service. `{field}` in the path takes the input field. */
-export const HttpToolSpec = z.object({
-  ...toolBase,
-  kind: z.literal("http"),
-  method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]),
-  url: z
-    .string()
-    .max(2000)
-    .regex(HTTPS_ADDRESS, "Use a full https:// address, for example https://api.example.com/orders"),
-  headers: ToolHeaders.default({}),
-  input: ToolInputSchema.default(EMPTY_INPUT),
-  /** 10 s unless the builder lets a slow endpoint wait longer, up to 180 s (ADR-109 §1). */
-  timeoutMs: z.number().int().min(500).max(LIMITS.toolTimeoutMs).default(LIMITS.fetchTimeoutMs),
-});
+export const HttpToolSpec = z
+  .object({
+    ...toolBase,
+    /** ADR-128: unset, it follows the method (see `defaultApproval`). */
+    approval: ToolApproval.optional(),
+    kind: z.literal("http"),
+    method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]),
+    url: z
+      .string()
+      .max(2000)
+      .regex(HTTPS_ADDRESS, "Use a full https:// address, for example https://api.example.com/orders"),
+    headers: ToolHeaders.default({}),
+    input: ToolInputSchema.default(EMPTY_INPUT),
+    /**
+     * ADR-110 §3: fields filled from the conversation's end user, never from the model. They are not
+     * in `input`, so the model does not see them, and they win over anything the model writes.
+     */
+    bind: z.record(BoundFieldName, BoundFieldSource).optional(),
+    /** 10 s unless the builder lets a slow endpoint wait longer, up to 180 s (ADR-109 §1). */
+    timeoutMs: z.number().int().min(500).max(LIMITS.toolTimeoutMs).default(LIMITS.fetchTimeoutMs),
+  })
+  .superRefine((tool, ctx) => {
+    if (!tool.bind) return;
+    const properties = tool.input["properties"];
+    const shown = new Set(properties !== null && typeof properties === "object" ? Object.keys(properties) : []);
+    const required = Array.isArray(tool.input["required"]) ? (tool.input["required"] as unknown[]) : [];
+    for (const name of Object.keys(tool.bind)) {
+      if (shown.has(name) || required.includes(name))
+        ctx.addIssue({
+          code: "custom",
+          path: ["bind", name],
+          message: `"${name}" is bound, so the model must not fill it; remove it from the tool's input`,
+        });
+    }
+  })
+  .transform((tool) => ({ ...tool, approval: tool.approval ?? defaultApproval(tool) }));
+export type HttpToolSpec = z.infer<typeof HttpToolSpec>;
+
+/** The names of a tool's bound fields, sorted; none for a tool without `bind`. */
+export function boundFieldNames(tool: Pick<HttpToolSpec, "bind">): string[] {
+  return Object.keys(tool.bind ?? {}).sort();
+}
 
 /** A name a remote MCP server gives one of its tools. */
 const McpServerToolName = z.string().min(1).max(128);
@@ -148,6 +233,8 @@ export type McpServerFields = z.infer<typeof McpServerFields>;
 export const McpToolSpec = z
   .object({
     ...toolBase,
+    /** ADR-128: a remote server may change anything, so a person approves unless the builder says not. */
+    approval: ToolApproval.default("always"),
     kind: z.literal("mcp"),
     ...McpServerFields.shape,
     /** The server's tools the agent may call; at least one, so nothing arrives implicitly. */
@@ -193,12 +280,16 @@ export function mcpToolName(declared: string, serverTool: string): string {
  * JavaScript run in the sandbox as the body of an async function: `input` holds the tool's input and
  * the result is what it returns (`return { … }`). It is not a module, so `export default` does not parse.
  */
-export const CodeToolSpec = z.object({
-  ...toolBase,
-  kind: z.literal("code"),
-  source: z.string().min(1).max(50_000),
-  input: ToolInputSchema.default(EMPTY_INPUT),
-});
+export const CodeToolSpec = z
+  .object({
+    ...toolBase,
+    /** ADR-128: unset, it is `always` when the source calls `fetch` (see `defaultApproval`). */
+    approval: ToolApproval.optional(),
+    kind: z.literal("code"),
+    source: z.string().min(1).max(50_000),
+    input: ToolInputSchema.default(EMPTY_INPUT),
+  })
+  .transform((tool) => ({ ...tool, approval: tool.approval ?? defaultApproval(tool) }));
 
 /** Hands the conversation to a person through the Bridge. */
 export const HandoffToolSpec = z.object({
@@ -206,12 +297,129 @@ export const HandoffToolSpec = z.object({
   kind: z.literal("handoff"),
 });
 
+/** What an agent may do to the CRM, one tool each (ADR-115 §5). The agent never wins or loses a deal and never overrides a stage's requirements. */
+export const CRM_TOOL_ACTIONS = [
+  "find_deals",
+  "create_deal",
+  "move_stage",
+  "set_next_step",
+  "add_note",
+  "create_task",
+] as const;
+export const CrmToolAction = z.enum(CRM_TOOL_ACTIONS);
+export type CrmToolAction = z.infer<typeof CrmToolAction>;
+
+/**
+ * Lets the agent work the CRM for the customer it is talking to. It expands to one tool per action,
+ * named `<name>_<action>`. Every action is bound to this conversation's contact: the model cannot
+ * name another contact, and a deal that is not theirs is not found.
+ */
+export const CrmToolSpec = z.object({
+  ...toolBase,
+  kind: z.literal("crm"),
+  actions: z
+    .array(CrmToolAction)
+    .min(1)
+    .max(CRM_TOOL_ACTIONS.length)
+    .default([...CRM_TOOL_ACTIONS]),
+});
+
+/** The name a CRM action's tool has, such as `crm_create_deal`. */
+export const crmToolName = (declared: string, action: CrmToolAction): string => `${declared}_${action}`.slice(0, 64);
+
+/** ADR-120 §2: the worker uses the pinned connection and action, outside of the model's input. */
+export const ConnectorToolSpec = z
+  .strictObject({
+    ...toolBase,
+    approval: ToolApproval.default("always"),
+    kind: z.literal("connector"),
+    connector: IntegrationProvider,
+    action: ConnectorAction,
+    connectionId: IntegrationConnectionId,
+    fixed: z.record(z.string(), Json),
+    input: ToolInputSchema,
+  })
+  .superRefine((tool, ctx) => {
+    if (!isConnectorAction(tool.connector, tool.action)) {
+      ctx.addIssue({ code: "custom", path: ["action"], message: "Choose an action for the selected provider." });
+      return;
+    }
+    const fixed = parseConnectorFixed(tool.connector, tool.action, tool.fixed);
+    if (!fixed.success) {
+      for (const issue of fixed.error.issues) {
+        ctx.addIssue({ code: "custom", path: ["fixed", ...issue.path.map(String)], message: issue.message });
+      }
+    }
+  });
+export type ConnectorToolSpec = z.infer<typeof ConnectorToolSpec>;
+
+/** ADR-120 §2: one model call on the platform keys with a structured answer. */
+export const AI_TASKS = ["extract", "classify", "translate", "summarize"] as const;
+export const AiTask = z.enum(AI_TASKS);
+export type AiTask = z.infer<typeof AiTask>;
+
+const extractField = z.strictObject({
+  name: z.string().regex(/^[a-z][a-z0-9_]{0,39}$/, "Use lower case, digits and underscores."),
+  type: z.enum(["string", "number", "boolean"]).default("string"),
+  description: z.string().trim().max(200).default(""),
+});
+
+/**
+ * The text comes from the model's call; the task and its settings are the builder's. The text is
+ * passed to the task model as a user message, never in its instructions (CLAUDE.md §9).
+ */
+export const AiTaskToolSpec = z
+  .strictObject({
+    ...toolBase,
+    kind: z.literal("ai_task"),
+    task: AiTask,
+    /** classify: the labels to choose from. */
+    labels: z.array(z.string().trim().min(1).max(60)).min(2).max(30).optional(),
+    /** extract: the fields to fill. */
+    fields: z.array(extractField).min(1).max(30).optional(),
+    /** translate: the language to translate into, such as Arabic or English. */
+    targetLanguage: z.string().trim().min(2).max(40).optional(),
+    /** summarize: how long the summary is. */
+    length: z.enum(["short", "medium", "long"]).default("short"),
+    /** Extra guidance from the builder, such as a label's meaning. Never end-user text. */
+    instructions: z.string().trim().max(1000).optional(),
+  })
+  .superRefine((tool, ctx) => {
+    const need = { classify: "labels", extract: "fields", translate: "targetLanguage" } as const;
+    const key = need[tool.task as keyof typeof need];
+    if (key && tool[key] === undefined)
+      ctx.addIssue({ code: "custom", path: [key], message: "Fill this in for the chosen task." });
+  });
+export type AiTaskToolSpec = z.infer<typeof AiTaskToolSpec>;
+
+export const IMAGE_PROVIDERS = ["openai", "google"] as const;
+export const IMAGE_SIZES = ["1024x1024", "1024x1536", "1536x1024"] as const;
+
+/**
+ * ADR-120 §2: generates an image on the platform keys, stores it and offers it to the reply as a
+ * card. It costs money, so a person approves each image unless the builder lowers it.
+ */
+export const ImageToolSpec = z.strictObject({
+  ...toolBase,
+  approval: ToolApproval.default("always"),
+  kind: z.literal("image"),
+  provider: z.enum(IMAGE_PROVIDERS).default("openai"),
+  size: z.enum(IMAGE_SIZES).default("1024x1024"),
+  /** The look every image keeps, such as the brand's colours. Builder text, added to the prompt. */
+  style: z.string().trim().max(500).optional(),
+});
+export type ImageToolSpec = z.infer<typeof ImageToolSpec>;
+
 export const ToolSpec = z.discriminatedUnion("kind", [
   TableToolSpec,
   HttpToolSpec,
   McpToolSpec,
   CodeToolSpec,
   HandoffToolSpec,
+  CrmToolSpec,
+  ConnectorToolSpec,
+  AiTaskToolSpec,
+  ImageToolSpec,
 ]);
 export type ToolSpec = z.infer<typeof ToolSpec>;
 export type ToolKind = ToolSpec["kind"];
@@ -229,6 +437,8 @@ export const KnowledgeSpec = z.object({
   autoRetrieve: z.boolean().default(false),
   /** ADR-093 §2: passages from pages with a picture may be shown as cards under the reply. */
   cards: z.boolean().default(true),
+  /** ADR-122: false shows those cards without the page's price (the date or description instead). */
+  cardPrices: z.boolean().default(true),
 });
 export type KnowledgeSpec = z.infer<typeof KnowledgeSpec>;
 
@@ -244,6 +454,17 @@ export const ModelSpec = z.object({
   reasoning: ReasoningSetting.default("auto"),
   /** Only for models that accept it; ignored by reasoning models. */
   temperature: z.number().min(0).max(1).optional(),
+  /**
+   * ADR-110 §4: a registry model for a turn whose message is only small talk. It answers the
+   * turn's first call with no tools, so it can greet but never state a fact or act. Never Sol: the
+   * point is a faster, cheaper reply.
+   */
+  fast: z
+    .string()
+    .min(1)
+    .max(100)
+    .refine((id) => !/(^|[-.])sol($|[-.])/i.test(id), "Use a small, fast model for small talk, not a Sol model")
+    .optional(),
 });
 export type ModelSpec = z.infer<typeof ModelSpec>;
 
@@ -348,6 +569,8 @@ export const AgentSpec = z
       // The model calls a server's tools by their expanded names (ADR-109 §1), so those are claimed too.
       if (t.kind === "mcp")
         for (const s of t.allow) claim(mcpToolName(t.name, s), `tool "${t.name}"`, ["tools", i, "name"]);
+      if (t.kind === "crm")
+        for (const a of t.actions) claim(crmToolName(t.name, a), `tool "${t.name}"`, ["tools", i, "name"]);
     }
     for (const [i, s] of spec.subagents.entries()) claim(s.name, `sub-agent "${s.name}"`, ["subagents", i, "name"]);
 
@@ -420,6 +643,34 @@ export function searchToolName(k: Pick<KnowledgeSpec, "name">): string {
 }
 
 /** Names of tools that need a person's go-ahead before they run. */
+/** Whether a tool can change something outside the conversation (ADR-128 §E). */
+function toolWrites(tool: ToolSpec): boolean {
+  switch (tool.kind) {
+    case "http":
+      return tool.method !== "GET";
+    case "mcp":
+      return true;
+    case "code":
+      return USES_NETWORK.test(tool.source);
+    case "table":
+      return tool.access === "read_write";
+    case "crm":
+      return tool.actions.some((a) => a !== "find_deals");
+    case "connector":
+      return connectorActionWrites(tool.action);
+    default:
+      return false;
+  }
+}
+
+/**
+ * ADR-128 §E: the tools that can change something and run with nobody confirming. Publish lists them
+ * and asks the builder to accept that, so the trade is a choice rather than a default nobody saw.
+ */
+export function unconfirmedWriteTools(spec: Pick<AgentSpec, "tools">): ToolSpec[] {
+  return spec.tools.filter((t) => t.approval === "never" && toolWrites(t));
+}
+
 export function approvalTools(spec: AgentSpec): string[] {
   return spec.tools.filter((t) => t.approval === "always").map((t) => t.name);
 }

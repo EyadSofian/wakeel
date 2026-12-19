@@ -296,6 +296,110 @@ describe("signing in with two-factor on", () => {
   });
 });
 
+/**
+ * Guessing the sign-in code (security finding F-01). better-auth allows five tries per challenge,
+ * but a correct password hands out a new challenge every time, so without a cap per account a
+ * stolen password plus enough sign-ins would walk the million six-digit codes. The cap counts every
+ * wrong code for the account, whichever challenge it came through.
+ */
+describe("guessing the sign-in code", () => {
+  /** The half-finished sign-in cookie better-auth sets with a challenge. */
+  const challengeOf = (raw: unknown): string => {
+    const all = Array.isArray(raw) ? (raw as string[]) : typeof raw === "string" ? [raw] : [];
+    const found = all.find((v) => v.includes("two_factor="))?.split(";")[0];
+    if (!found) throw new Error("sign-in set no two-factor challenge cookie");
+    return found;
+  };
+
+  /** An account with two-factor on, and a way to start a fresh sign-in challenge for it. */
+  async function enrolledAccount() {
+    const email = uniqueEmail();
+    const user = await signUp(stack.app, email);
+    const who: Who = { cookie: user.cookie, csrf: user.csrf };
+    const started = await post("/v1/auth/mfa/enrol", { password: PASSWORD }, who);
+    const secret = secretFrom((started.json() as { totpUri: string }).totpUri);
+    expect((await post("/v1/auth/mfa/confirm", { code: totp(secret) }, who)).statusCode).toBe(204);
+    const signIn = () => post("/v1/auth/sign-in", { email, password: PASSWORD });
+    const challenge = async () => {
+      const res = await signIn();
+      expect(res.statusCode, res.body).toBe(200);
+      return challengeOf(res.headers["set-cookie"]);
+    };
+    return { secret, signIn, challenge };
+  }
+
+  const answer = (path: "verify" | "recover", challenge: string, code: string) =>
+    stack.app.inject({
+      method: "POST",
+      url: `/v1/auth/mfa/${path}`,
+      payload: { code },
+      headers: { origin: STUDIO, cookie: challenge },
+    });
+
+  /** A six-digit code that is not the current one, nor one either side of it. */
+  const wrongCode = (secret: string): string => {
+    const near = new Set([totp(secret, -1), totp(secret), totp(secret, 1)]);
+    for (let n = 0; ; n++) {
+      const code = String(n).padStart(6, "0");
+      if (!near.has(code)) return code;
+    }
+  };
+
+  test("ten wrong codes across fresh challenges lock the account, even for the right code", async () => {
+    const { secret, signIn, challenge } = await enrolledAccount();
+    const bad = wrongCode(secret);
+    for (let round = 0; round < 2; round++) {
+      const c = await challenge();
+      for (let i = 0; i < 5; i++) expect((await answer("verify", c, bad)).statusCode).toBe(401);
+    }
+
+    // A new challenge is refused outright, so no further guesses can be made.
+    const more = await signIn();
+    expect(more.statusCode, more.body).toBe(429);
+    expect(more.json().code).toBe("rate_limited");
+  });
+
+  test("a challenge already open stops accepting codes once the account is locked", async () => {
+    const { secret, challenge } = await enrolledAccount();
+    const bad = wrongCode(secret);
+    const open = await challenge();
+    for (let round = 0; round < 2; round++) {
+      const c = await challenge();
+      for (let i = 0; i < 5; i++) await answer("verify", c, bad);
+    }
+    const late = await answer("verify", open, totp(secret));
+    expect(late.statusCode, "the right code must not get past a locked account").toBe(429);
+  });
+
+  test("wrong recovery codes count towards the same cap", async () => {
+    const { signIn, challenge } = await enrolledAccount();
+    for (let round = 0; round < 2; round++) {
+      const c = await challenge();
+      for (let i = 0; i < 5; i++) expect((await answer("recover", c, "ZZZZZZZZZZ")).statusCode).toBe(401);
+    }
+    expect((await signIn()).statusCode).toBe(429);
+  });
+
+  test("a few wrong codes, then the right one, still signs in", async () => {
+    const { secret, challenge } = await enrolledAccount();
+    const c = await challenge();
+    for (let i = 0; i < 3; i++) expect((await answer("verify", c, wrongCode(secret))).statusCode).toBe(401);
+    const ok = await answer("verify", c, totp(secret));
+    expect(ok.statusCode, ok.body).toBe(204);
+  });
+
+  test("another account is not locked by someone guessing at the first", async () => {
+    const first = await enrolledAccount();
+    const second = await enrolledAccount();
+    for (let round = 0; round < 2; round++) {
+      const c = await first.challenge();
+      for (let i = 0; i < 5; i++) await answer("verify", c, wrongCode(first.secret));
+    }
+    const c = await second.challenge();
+    expect((await answer("verify", c, totp(second.secret))).statusCode).toBe(204);
+  });
+});
+
 describe("secrets never leave the server", () => {
   test("the status endpoint returns only whether it is on", async () => {
     const { who } = await enrol();

@@ -24,6 +24,7 @@ import {
   terminateTrial,
   trialSubjectHash,
 } from "../src/index";
+import { databaseNow } from "../src/testing/index";
 
 const urls = inject("db");
 let db: Database;
@@ -118,8 +119,10 @@ describe("tenant isolation: entitlement grants", () => {
       }),
     );
 
-    const forA = await db.withWorkspace(a.ws, (tx) => loadEntitlement(tx, new Date()));
-    const forB = await db.withWorkspace(b.ws, (tx) => loadEntitlement(tx, new Date()));
+    // The grant was stamped by the database's clock, so that clock says whether it is live.
+    const now = await databaseNow(urls);
+    const forA = await db.withWorkspace(a.ws, (tx) => loadEntitlement(tx, now));
+    const forB = await db.withWorkspace(b.ws, (tx) => loadEntitlement(tx, now));
     expect(forA.planKey).toBe("enterprise");
     expect(forA.source).toBe("grant");
     expect(forB.planKey).toBe("free");
@@ -347,10 +350,12 @@ describe("the trial engine", () => {
         grantedBy: a.owner.id,
       }),
     );
-    expect((await db.withWorkspace(a.ws, (tx) => loadEntitlement(tx, new Date()))).planKey).toBe("enterprise");
+    const granted = await databaseNow(urls);
+    expect((await db.withWorkspace(a.ws, (tx) => loadEntitlement(tx, granted))).planKey).toBe("enterprise");
 
     expect(await db.withWorkspace(a.ws, (tx) => revokeEntitlement(tx, grantId, a.owner.id))).toBe(true);
-    expect((await db.withWorkspace(a.ws, (tx) => loadEntitlement(tx, new Date()))).planKey).toBe("free");
+    const revoked = await databaseNow(urls);
+    expect((await db.withWorkspace(a.ws, (tx) => loadEntitlement(tx, revoked))).planKey).toBe("free");
   });
 
   test("a grant with no reason is refused by the database", async () => {

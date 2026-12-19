@@ -1,6 +1,6 @@
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import { HumanMessage, SystemMessage } from "@langchain/core/messages";
-import { AGENT_SPEC_VERSION, AgentSpec, type AgentSpecInput, type ToolSpec } from "@wakeel/contracts";
+import { AGENT_SPEC_VERSION, AgentSpec, type AgentSpecInput, defaultApproval, type ToolSpec } from "@wakeel/contracts";
 import { z } from "zod";
 
 /**
@@ -152,7 +152,7 @@ export function assemble(draft: ArchitectDraft, input: ArchitectInput): AgentSpe
           name: unique("talk_to_human"),
           description:
             "Passes the conversation to a person on the team when the user asks for one or the agent cannot help.",
-          approval: "never",
+          approval: defaultApproval({ kind: "handoff" }),
         },
       ]
     : [];
