@@ -117,6 +117,16 @@ describe("problemFrom", () => {
     expect(p.current).toEqual({ rev: 4, doc: { a: 1 } });
   });
 
+  test("keeps the text params a refusal names and drops the rest", () => {
+    const p = problemFrom(422, {
+      ...problem,
+      code: "deal_stage_requirements",
+      params: { missing: "value, expected_close", stage: "Proposal", count: 2 },
+    });
+    expect(p.params).toEqual({ missing: "value, expected_close", stage: "Proposal" });
+    expect(problemFrom(422, problem).params).toBeUndefined();
+  });
+
   test("the HTTP status wins over the body's", () => {
     expect(problemFrom(404, { ...problem, status: 200 }).status).toBe(404);
   });

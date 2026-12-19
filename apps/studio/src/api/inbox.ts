@@ -41,12 +41,20 @@ export function useInboxCounts(ws: string) {
   });
 }
 
-export function useThreads(ws: string, view: InboxView, search: string, channelId?: string) {
+export type ThreadSort = "newest" | "waiting_longest";
+
+export function useThreads(
+  ws: string,
+  view: InboxView,
+  search: string,
+  channelId?: string,
+  sort: ThreadSort = "newest",
+) {
   return useInfiniteQuery({
-    queryKey: inboxKeys.threads(ws, view, search, channelId),
+    queryKey: [...inboxKeys.threads(ws, view, search, channelId), sort],
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam }) => {
-      const q = new URLSearchParams({ view, limit: "30" });
+      const q = new URLSearchParams({ view, limit: "30", sort });
       if (search) q.set("search", search);
       if (channelId) q.set("channelId", channelId);
       if (pageParam) q.set("cursor", pageParam);

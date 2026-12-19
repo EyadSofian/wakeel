@@ -52,6 +52,24 @@ export const PAIRS: { text: string; background: string; min: number }[] = [
   { text: "--highlight-text", background: "--bg-canvas", min: 4.5 },
   { text: "--highlight-text", background: "--highlight-subtle", min: 4.5 },
   { text: "--chart-series-2", background: "--bg-surface", min: 3 },
+  { text: "--text-on-brand-mark", background: "--brand-mark-odoo", min: 3 },
+  { text: "--text-on-brand-mark", background: "--brand-mark-google-sheets", min: 3 },
+  { text: "--text-on-brand-mark", background: "--brand-mark-zoho-crm", min: 3 },
+  // ADR-118: blue for people and records, the tinted card surfaces, and the stage ramp (text on its
+  // tint and on surfaces at 4.5:1; the strip against the surface at 3:1).
+  { text: "--text-on-info", background: "--info", min: 4.5 },
+  { text: "--info-text", background: "--bg-surface", min: 4.5 },
+  { text: "--info-text", background: "--bg-canvas", min: 4.5 },
+  { text: "--info-text", background: "--info-subtle", min: 4.5 },
+  ...["accent", "highlight", "info"].flatMap((c) => [
+    { text: "--text-primary", background: `--${c}-surface`, min: 4.5 },
+    { text: "--text-secondary", background: `--${c}-surface`, min: 4.5 },
+  ]),
+  ...[1, 2, 3, 4, 5, 6].flatMap((n) => [
+    { text: `--ramp-${n}-text`, background: `--ramp-${n}-subtle`, min: 4.5 },
+    { text: `--ramp-${n}-text`, background: "--bg-surface", min: 4.5 },
+    { text: `--ramp-${n}`, background: "--bg-surface", min: 3 },
+  ]),
   ...CATEGORIES.flatMap((c) => [
     { text: `--cat-${c}`, background: `--cat-${c}-subtle`, min: 3 },
     { text: `--cat-${c}`, background: "--bg-surface", min: 3 },

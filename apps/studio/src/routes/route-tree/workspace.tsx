@@ -16,6 +16,7 @@ import {
   DealsScreen,
   General,
   InboxScreen,
+  Integrations,
   Members,
   ModelsSettings,
   PipelinesScreen,
@@ -125,6 +126,16 @@ export const modelsRoute = createRoute({
   component: function ModelsRoute() {
     const { workspaceId } = workspaceRoute.useParams();
     return <RequireSession>{() => <ModelsSettings workspaceId={workspaceId} />}</RequireSession>;
+  },
+});
+
+/** Settings → Integrations (ADR-120): accounts of other apps that connector cards use. */
+export const integrationsRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: "/settings/integrations",
+  component: function IntegrationsRoute() {
+    const { workspaceId } = workspaceRoute.useParams();
+    return <RequireSession>{() => <Integrations workspaceId={workspaceId} />}</RequireSession>;
   },
 });
 

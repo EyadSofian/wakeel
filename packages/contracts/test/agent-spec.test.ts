@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { AgentRunEvent } from "../src/agent-run";
-import { AgentSpec, approvalTools, searchToolName } from "../src/agent-spec";
+import { AgentSpec, approvalTools, ConnectorToolSpec, searchToolName } from "../src/agent-spec";
 import { newId } from "../src/ids";
 
 const kbId = newId("kb");
@@ -48,11 +48,41 @@ describe("AgentSpec", () => {
     expect(spec.language).toBe("auto");
     expect(spec.model).toEqual({ id: "gpt-6.1-terra", fallbacks: [], reasoning: "auto" });
     expect(spec.limits).toEqual({ modelCalls: 12, toolCalls: 24, turnSeconds: 120 });
-    expect(spec.knowledge[0]).toMatchObject({ topK: 6, autoRetrieve: false });
+    expect(spec.knowledge[0]).toMatchObject({ topK: 6, autoRetrieve: false, cards: true, cardPrices: true });
     expect(spec.tools[0]).toMatchObject({ approval: "never", access: "read" });
     expect(approvalTools(spec)).toEqual(["create_lead"]);
     expect(searchToolName(spec.knowledge[0]!)).toBe("search_courses");
     expect(searchToolName({ name: "search_faq" })).toBe("search_faq");
+  });
+
+  test("accepts pinned connector tools and rejects mismatched actions or top-level credentials", () => {
+    const tool = {
+      kind: "connector",
+      name: "read_sales",
+      description: "Read the current sales sheet.",
+      connector: "google_sheets",
+      action: "read_range",
+      connectionId: newId("int"),
+      fixed: { spreadsheetId: "fixture_sheet_0001", range: "Sales!A:A" },
+      input: { type: "object" },
+    };
+    expect(ConnectorToolSpec.parse(tool)).toMatchObject({ approval: "always" });
+    expect(ConnectorToolSpec.safeParse({ ...tool, action: "get_record" }).success).toBe(false);
+    expect(ConnectorToolSpec.safeParse({ ...tool, accessToken: "fixture-token" }).success).toBe(false);
+    expect(ConnectorToolSpec.safeParse({ ...tool, fixed: { ...tool.fixed, url: "https://x.test" } }).success).toBe(
+      false,
+    );
+    const odoo = {
+      ...tool,
+      connector: "odoo",
+      action: "search_records",
+      fixed: { model: "res.partner", fields: ["name", "phone"], searchFields: ["name"] },
+    };
+    expect(ConnectorToolSpec.parse(odoo).fixed).toMatchObject({ model: "res.partner" });
+    expect(ConnectorToolSpec.safeParse({ ...odoo, fixed: { ...odoo.fixed, model: "res.partner; drop" } }).success).toBe(
+      false,
+    );
+    expect(ConnectorToolSpec.safeParse({ ...odoo, action: "append_row" }).success).toBe(false);
   });
 
   test("an appearance is optional, defaults its parts and accepts only the fixed icons and colours", () => {
@@ -64,6 +94,14 @@ describe("AgentSpec", () => {
     });
     expect(AgentSpec.safeParse({ ...full, appearance: { icon: "https://x.example/a.png" } }).success).toBe(false);
     expect(AgentSpec.safeParse({ ...full, appearance: { color: "#ff00ff" } }).success).toBe(false);
+  });
+
+  test("a knowledge entry can show page cards without prices (ADR-122)", () => {
+    const spec = AgentSpec.parse({ ...full, knowledge: [{ ...full.knowledge[0], cardPrices: false }] });
+    expect(spec.knowledge[0]).toMatchObject({ cards: true, cardPrices: false });
+    expect(AgentSpec.safeParse({ ...full, knowledge: [{ ...full.knowledge[0], cardPrices: "no" }] }).success).toBe(
+      false,
+    );
   });
 
   test("keeps Arabic and mixed-direction text as written", () => {

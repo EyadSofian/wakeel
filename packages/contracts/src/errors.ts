@@ -948,6 +948,68 @@ export const ERRORS = {
 
   // ADR-116: cards.
   card_name_taken: { status: 409, title: "A card with this name already exists", fix: "Choose a different name." },
+
+  // ADR-120: integration connections.
+  connector_request_failed: {
+    status: 502,
+    title: "The connector request failed",
+    fix: "Check the connection and the configured tool.",
+  },
+  connector_test_write_requires_confirmation: {
+    status: 409,
+    title: "This test cannot write to the provider",
+    fix: "Use a confirmed live card test with a test account.",
+  },
+  connector_write_conflict: {
+    status: 409,
+    title: "This tool call already has a different write",
+    fix: "Review this call in the run timeline.",
+  },
+  connector_write_uncertain: {
+    status: 409,
+    title: "The provider write could not be confirmed",
+    fix: "Verify the result at the provider before retrying.",
+  },
+  image_generation_failed: {
+    status: 502,
+    title: "The image could not be made",
+    fix: "Try again with a simpler description, or choose the other image provider on the card.",
+  },
+  image_turn_limit: {
+    status: 429,
+    title: "This reply already has its images",
+    fix: "Each reply can make up to 2 images. Send the ones made so far.",
+  },
+  image_budget_exceeded: {
+    status: 429,
+    title: "This month's images are used up",
+    fix: "The workspace reached its monthly image limit. It resets on the first of the month.",
+  },
+  ai_task_failed: {
+    status: 502,
+    title: "The AI task did not return an answer",
+    fix: "Try again, or shorten the text the agent sends.",
+  },
+  integration_credentials_rejected: {
+    status: 422,
+    title: "{provider} did not accept these details",
+    fix: "Check the account details in the form and try again.",
+  },
+  integration_google_key_invalid: {
+    status: 422,
+    title: "The Google service account key is invalid",
+    fix: "Download a JSON key for the service account and use the entire file.",
+  },
+  integration_unreachable: {
+    status: 502,
+    title: "{provider} could not be reached",
+    fix: "Check the address and that the service is online, then try again.",
+  },
+  integration_name_taken: {
+    status: 409,
+    title: "A connection with this name already exists",
+    fix: "Choose a different name.",
+  },
 } as const satisfies Record<string, { status: number; title: string; fix: string }>;
 
 export type ErrorCode = keyof typeof ERRORS;

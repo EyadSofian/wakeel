@@ -139,7 +139,7 @@ function Dashboard({ agency }: { agency: AgencySummary }) {
         {team ? (
           <StatCard
             icon={<Users />}
-            tone="neutral"
+            tone="info"
             value={members.data?.length ?? 0}
             caption={t("agency.stat.team")}
             loading={members.isPending}

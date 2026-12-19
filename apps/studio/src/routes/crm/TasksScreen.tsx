@@ -60,7 +60,7 @@ export function TasksScreen({ workspaceId }: { workspaceId: string }) {
           />
           <StatCard
             icon={<CalendarClock />}
-            tone="neutral"
+            tone="info"
             loading={!s}
             locale={locale}
             value={s?.dueToday ?? 0}

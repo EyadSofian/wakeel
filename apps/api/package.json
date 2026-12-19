@@ -15,6 +15,7 @@
     "@wakeel/bridge": "workspace:*",
     "@wakeel/channels": "workspace:*",
     "@wakeel/config": "workspace:*",
+    "@wakeel/connectors": "workspace:*",
     "@wakeel/contracts": "workspace:*",
     "@wakeel/db": "workspace:*",
     "@wakeel/crm": "workspace:*",

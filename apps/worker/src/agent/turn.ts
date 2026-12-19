@@ -221,7 +221,12 @@ export async function runAgentTurn(run: AgentTurnRun): Promise<AgentTurnOutcome>
     });
   };
 
+  const connections = new Map<string, string>();
   const emit = (event: AgentRunEvent) => {
+    if (event.type === "tool_finished") {
+      const connectionName = connections.get(event.tool);
+      if (connectionName) event = { ...event, connectionName };
+    }
     live.event(event);
     if (event.type === "token") return;
     if (event.type === "tool_started" && event.agent === "main") {
@@ -246,6 +251,7 @@ export async function runAgentTurn(run: AgentTurnRun): Promise<AgentTurnOutcome>
   const ports = agentPorts(
     {
       ...config,
+      onConnectorConnection: (tool, name) => connections.set(tool, name),
       db,
       now: run.now,
       // ADR-107 §3: the model's own summary is what the person taking over reads first.

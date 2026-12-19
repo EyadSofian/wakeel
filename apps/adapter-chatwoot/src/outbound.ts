@@ -69,8 +69,20 @@ async function sendBotMessage(
   const cw = deps.chatwoot;
   const selectable = channel === undefined || deps.pair.selectChannels.includes(channel);
   switch (payload.type) {
-    case "text":
+    case "text": {
+      // ADR-123 §1: agents cannot send a choice yet (ADR-108), so a last line `[[buttons: a | b]]`
+      // is turned into one here, with each label as its own value.
+      const buttons = buttonsLine(payload.text);
+      if (buttons) {
+        return sendBotMessage(
+          deps,
+          id,
+          { type: "choice", text: buttons.text, options: buttons.labels.map((l) => ({ label: l, value: l })) },
+          channel,
+        );
+      }
       return cw.sendMessage(id, { content: payload.text });
+    }
     case "choice":
     case "dropdown": {
       if (selectable) {
@@ -130,6 +142,24 @@ async function sendBotMessage(
       }
       return;
   }
+}
+
+const BUTTONS_LINE = /\n?\[\[buttons:([^\]\n]*)\]\]\s*$/;
+
+/**
+ * A text's last line `[[buttons: a | b]]`, as the text before it and up to five labels (each ≤ 80
+ * characters). Undefined when there is no such last line, or it names no label.
+ */
+export function buttonsLine(text: string): { text: string; labels: string[] } | undefined {
+  const match = BUTTONS_LINE.exec(text);
+  if (!match) return undefined;
+  const labels = (match[1] ?? "")
+    .split("|")
+    .map((l) => l.trim().slice(0, 80))
+    .filter(Boolean)
+    .slice(0, 5);
+  if (labels.length === 0) return undefined;
+  return { text: text.slice(0, match.index).trimEnd(), labels };
 }
 
 /** Cards as plain text: the title, then the short line and the link when the card has them. */

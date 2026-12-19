@@ -255,6 +255,7 @@ export const en = {
   ...agencyEn,
   ...connectionsEn,
   ...inboxEn,
+  "integrations.tab": "Integrations",
   ...crmEn,
   ...cardsEn,
   ...tablesEn,

@@ -225,6 +225,7 @@ if (config) {
             mintCapabilityToken(capabilityKey, { ws: turn.workspaceId, exec, exp: Math.floor(Date.now() / 1000) + 90 }),
         }),
       egress: agentEgress({ egressUrl: config.egressUrl, egressToken: config.egressToken.reveal() }),
+      images: objectStore,
     },
     // AI cards and the handoff summary use the same client: workspace keys, one usage event per call.
     ai: (turn) => aiPort({ llm }, turn),

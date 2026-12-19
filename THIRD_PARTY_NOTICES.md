@@ -27,7 +27,7 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 
 <!-- BEGIN GENERATED: pnpm licences --write -->
 
-515 packages installed by `pnpm install` (runtime and development), not counting platform builds.
+516 packages installed by `pnpm install` (runtime and development), not counting platform builds.
 
 ### MIT (362)
 
@@ -563,6 +563,11 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - isbot 5.2.3 — https://isbot.js.org
 - tweetnacl 0.14.5 — https://tweetnacl.js.org
 
+### MPL-2.0 (2)
+
+- axe-core 4.11.1 — https://www.deque.com/axe/
+- lightningcss 1.33.0
+
 ### (AFL-2.1 OR BSD-3-Clause) (1)
 
 - json-schema 0.4.0
@@ -578,10 +583,6 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 ### MIT OR Apache-2.0 (1)
 
 - @biomejs/biome 2.6.7 — https://biomejs.dev
-
-### MPL-2.0 (1)
-
-- lightningcss 1.33.0
 
 <!-- END GENERATED -->
 
