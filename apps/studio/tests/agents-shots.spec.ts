@@ -28,6 +28,7 @@ interface Shot {
   connectorRun?: boolean;
   connector?: "connected" | "none";
   aiCards?: boolean;
+  unconfirmed?: boolean;
 }
 
 /** Reloads the page with the quota answering this subscription phase (ADR-098 §4). */
@@ -106,6 +107,17 @@ async function settled(page: Page, target: ReturnType<Page["locator"]>): Promise
       return JSON.stringify(before) === JSON.stringify(await target.boundingBox());
     })
     .toBe(true);
+}
+
+/** Opens the Publish dialog from the agent's top bar and returns it. */
+async function openPublish(page: Page) {
+  await page
+    .getByRole("button", { name: await say(page, "build.actions.publish"), exact: true })
+    .first()
+    .click();
+  const dialog = page.getByRole("dialog", { name: await say(page, "build.publish.title") });
+  await expect(dialog).toBeVisible();
+  return dialog;
 }
 
 /** Opens Build on the agent with the MCP server, its inspector open, the server answering `answer`. */
@@ -552,6 +564,35 @@ const SHOTS: Shot[] = [
   },
   { screen: "agent-test-empty", route: `/w/${WS}/b/${BOT}/test`, states: ["default"] },
   {
+    // Publish with every write tool approved: the dialog as it was, no warning (ADR-128 §E).
+    screen: "agent-publish",
+    route: `/w/${WS}/b/${BOT}`,
+    states: ["default"],
+    prepare: async (page) => {
+      await openPublish(page);
+      await expect(page.getByRole("checkbox")).toHaveCount(0);
+    },
+  },
+  {
+    // ADR-128 §E: write tools nobody confirms are listed, and Publish waits for the tick.
+    screen: "agent-publish-unconfirmed",
+    route: `/w/${WS}/b/${BOT}`,
+    states: ["default", "rtl", "focus"],
+    unconfirmed: true,
+    prepare: async (page, state) => {
+      const dialog = await openPublish(page);
+      const publish = dialog.getByRole("button", { name: await say(page, "build.actions.publish"), exact: true });
+      await expect(publish).toBeDisabled();
+      if (state === "focus") {
+        const tick = dialog.getByRole("checkbox", { name: await say(page, "build.publish.unconfirmed.accept") });
+        await tick.focus();
+        await page.keyboard.press("Space");
+        await expect(tick).toBeChecked();
+        await expect(publish).toBeEnabled();
+      }
+    },
+  },
+  {
     // ADR-093: an Arabic answer with three page cards under it; the third picture fails and leaves
     // a title card. The rtl state mirrors the interface as choosing Arabic does.
     screen: "agent-test-cards",
@@ -639,6 +680,7 @@ for (const shot of SHOTS) {
             ...(shot.connectorRun ? { connectorRun: state === "default" ? "confirmed" : "uncertain" } : {}),
             ...(shot.connector ? { connector: shot.connector } : {}),
             ...(shot.aiCards ? { aiCards: true } : {}),
+            ...(shot.unconfirmed ? { unconfirmed: true } : {}),
           });
           await page.clock.setFixedTime(SHOT_TIME);
           await page.goto(shot.route);

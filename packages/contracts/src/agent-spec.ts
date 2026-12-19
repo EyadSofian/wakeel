@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { IntegrationConnectionId, Json, KnowledgeBaseId, TableId } from "./common";
-import { ConnectorAction, isConnectorAction, parseConnectorFixed } from "./connector-actions";
+import { ConnectorAction, connectorActionWrites, isConnectorAction, parseConnectorFixed } from "./connector-actions";
 import { IntegrationProvider } from "./integrations";
 import { checkJsonSchema } from "./json-schema";
 import { LIMITS } from "./runtime";
@@ -643,6 +643,34 @@ export function searchToolName(k: Pick<KnowledgeSpec, "name">): string {
 }
 
 /** Names of tools that need a person's go-ahead before they run. */
+/** Whether a tool can change something outside the conversation (ADR-128 §E). */
+function toolWrites(tool: ToolSpec): boolean {
+  switch (tool.kind) {
+    case "http":
+      return tool.method !== "GET";
+    case "mcp":
+      return true;
+    case "code":
+      return USES_NETWORK.test(tool.source);
+    case "table":
+      return tool.access === "read_write";
+    case "crm":
+      return tool.actions.some((a) => a !== "find_deals");
+    case "connector":
+      return connectorActionWrites(tool.action);
+    default:
+      return false;
+  }
+}
+
+/**
+ * ADR-128 §E: the tools that can change something and run with nobody confirming. Publish lists them
+ * and asks the builder to accept that, so the trade is a choice rather than a default nobody saw.
+ */
+export function unconfirmedWriteTools(spec: Pick<AgentSpec, "tools">): ToolSpec[] {
+  return spec.tools.filter((t) => t.approval === "never" && toolWrites(t));
+}
+
 export function approvalTools(spec: AgentSpec): string[] {
   return spec.tools.filter((t) => t.approval === "always").map((t) => t.name);
 }

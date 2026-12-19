@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Outlet, useNavigate } from "@tanstack/react-router";
-import { Banner, Button, Dialog, Field, Input, Skeleton, Textarea, WakeelkIcon } from "@wakeel/ui";
+import { unconfirmedWriteTools } from "@wakeel/contracts/browser";
+import { Badge, Banner, Button, Checkbox, Dialog, Field, Input, Skeleton, Textarea, WakeelkIcon } from "@wakeel/ui";
 import { CloudCheck, EllipsisVertical, Maximize2, MessagesSquare, Play, PlugZap, Send, Trash2 } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 import { useWorkspace } from "../api/queries";
@@ -250,9 +251,14 @@ function PublishDialog({
   const [label, setLabel] = useState("");
   const [notes, setNotes] = useState("");
   const [done, setDone] = useState<number | undefined>(undefined);
+  // ADR-128 §E: write tools nobody confirms are a choice the builder makes here, not a default.
+  const unconfirmed = unconfirmedWriteTools(useAgent((s) => s.spec));
+  const [accepted, setAccepted] = useState(false);
+  const blocked = unconfirmed.length > 0 && !accepted;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (blocked) return;
     await flush();
     const version = await publish.mutateAsync({
       label: label.trim() || t("build.publish.labelPlaceholder"),
@@ -267,6 +273,7 @@ function PublishDialog({
       setDone(undefined);
       setLabel("");
       setNotes("");
+      setAccepted(false);
       publish.reset();
     }
     onOpenChange(next);
@@ -300,7 +307,7 @@ function PublishDialog({
               variant="primary"
               type="submit"
               form="publish-agent"
-              disabled={publish.isPending}
+              disabled={publish.isPending || blocked}
               icon={<WakeelkIcon name="arrow" className="size-icon" />}
             >
               {publish.isPending ? t("build.publish.publishing") : t("build.actions.publish")}
@@ -316,6 +323,25 @@ function PublishDialog({
           className="flex flex-col gap-6"
         >
           {publish.error ? <ProblemBanner error={publish.error} /> : null}
+          {unconfirmed.length > 0 ? (
+            <div className="flex flex-col gap-4">
+              <Banner tone="warning" title={t("build.publish.unconfirmed.title")}>
+                <p>{t("build.publish.unconfirmed.body")}</p>
+                <ul className="mt-2 flex flex-wrap gap-2">
+                  {unconfirmed.map((tool) => (
+                    <li key={tool.name}>
+                      <Badge>
+                        <code dir="ltr" className="font-mono">
+                          {tool.name}
+                        </code>
+                      </Badge>
+                    </li>
+                  ))}
+                </ul>
+              </Banner>
+              <Checkbox label={t("build.publish.unconfirmed.accept")} checked={accepted} onChange={setAccepted} />
+            </div>
+          ) : null}
           <Field label={t("build.publish.label")} help={t("build.publish.labelHelp")}>
             {(c) => (
               <Input
