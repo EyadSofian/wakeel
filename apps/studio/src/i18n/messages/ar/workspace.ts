@@ -116,7 +116,6 @@ export const workspaceAr: Record<keyof typeof workspaceEn, string> = {
   "workspace.nav.switch": "تبديل مساحة العمل",
   "workspace.nav.plan": "باقة {plan}",
   "workspace.nav.agents": "الوكلاء",
-  "workspace.nav.thisAgent": "هذا الوكيل",
   "workspace.nav.allAgents": "كل الوكلاء",
   "workspace.nav.build": "البناء",
   "workspace.nav.goLive": "النشر",

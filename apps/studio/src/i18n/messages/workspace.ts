@@ -125,7 +125,6 @@ export const workspaceEn = {
   "workspace.nav.switch": "Switch workspace",
   "workspace.nav.plan": "{plan} plan",
   "workspace.nav.agents": "Agents",
-  "workspace.nav.thisAgent": "This agent",
   "workspace.nav.allAgents": "All agents",
   "workspace.nav.build": "Build",
   "workspace.nav.goLive": "Go live",

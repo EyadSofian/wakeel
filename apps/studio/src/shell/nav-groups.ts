@@ -2,8 +2,6 @@ import {
   ArrowLeft,
   BookOpenText,
   Bot,
-  Cable,
-  ChartLine,
   Handshake,
   History,
   Inbox,
@@ -13,13 +11,15 @@ import {
   MessageSquareText,
   MessagesSquare,
   PencilRuler,
+  Plug,
   PlugZap,
   Settings,
   SlidersHorizontal,
-  SquareKanban,
   Table,
+  TrendingUp,
+  UserRound,
   Users,
-  UsersRound,
+  Workflow,
 } from "lucide-react";
 import type { MessageKey } from "../i18n";
 
@@ -117,7 +117,7 @@ export function navGroups({ inAgent, agencyMissing }: { inAgent: boolean; agency
     ];
   }
   const workspace: NavRow[] = [
-    { labelKey: "usage.title", icon: ChartLine, to: "/w/$workspaceId/usage" },
+    { labelKey: "usage.title", icon: TrendingUp, to: "/w/$workspaceId/usage" },
     { labelKey: "workspace.nav.team", icon: Users, to: "/w/$workspaceId/settings/members" },
     { labelKey: "workspace.nav.workspaces", icon: LayoutGrid, to: "/w/$workspaceId/agency" },
     { labelKey: "workspace.settings.title", icon: Settings, to: "/w/$workspaceId/settings/general" },
@@ -132,8 +132,8 @@ export function navGroups({ inAgent, agencyMissing }: { inAgent: boolean; agency
     {
       labelKey: "workspace.nav.customers",
       rows: [
-        { labelKey: "inbox.nav.contacts", icon: UsersRound, to: "/w/$workspaceId/contacts" },
-        { labelKey: "inbox.nav.channels", icon: Cable, to: "/w/$workspaceId/channels" },
+        { labelKey: "inbox.nav.contacts", icon: UserRound, to: "/w/$workspaceId/contacts" },
+        { labelKey: "inbox.nav.channels", icon: Plug, to: "/w/$workspaceId/channels" },
       ],
     },
     {
@@ -141,7 +141,7 @@ export function navGroups({ inAgent, agencyMissing }: { inAgent: boolean; agency
       rows: [
         { labelKey: "crm.nav.deals", icon: Handshake, to: "/w/$workspaceId/deals" },
         { labelKey: "crm.nav.tasks", icon: ListChecks, to: "/w/$workspaceId/tasks" },
-        { labelKey: "crm.nav.pipelines", icon: SquareKanban, to: "/w/$workspaceId/pipelines" },
+        { labelKey: "crm.nav.pipelines", icon: Workflow, to: "/w/$workspaceId/pipelines" },
       ],
     },
     {
