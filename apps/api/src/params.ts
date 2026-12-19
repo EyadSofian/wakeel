@@ -20,6 +20,18 @@ export function pathParams<S extends z.ZodType>(
   return parsed.data;
 }
 
+/**
+ * One path parameter of a Bridge or emulator route, parsed with its schema.
+ *
+ * Unlike `pathParams`, a failure is the zod error itself, which the boundary answers as
+ * `validation_failed` with the field. That answer is part of the published Bridge contract, so these
+ * routes keep it (ADR-103 §4).
+ */
+export function bridgePathParam<S extends z.ZodType>(request: FastifyRequest, name: string, schema: S): z.infer<S> {
+  return schema.parse(RawParams.parse(request.params)[name]);
+}
+const RawParams = z.record(z.string(), z.string());
+
 /** `:botId`, which most Studio bot routes take. */
 export const BotParams = z.object({ botId: BotId });
 /** `:botId/versions/:versionId`. */

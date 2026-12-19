@@ -27,7 +27,11 @@ import {
 import { type Registry, registry as shippedRegistry } from "@wakeel/llm";
 import { audit } from "@wakeel/telemetry";
 import type { FastifyInstance } from "fastify";
+import { z } from "zod";
+import { pathParams } from "../params";
 import { auditActor, requireMember, type StudioDeps } from "../studio";
+
+const ProviderParams = z.object({ provider: ModelProvider });
 
 export interface ModelDeps {
   studio: StudioDeps;
@@ -106,7 +110,7 @@ export async function modelRoutes(app: FastifyInstance, deps: ModelDeps): Promis
 
   app.put(`${base}/model-keys/:provider`, async (request, reply) => {
     const ctx = await requireMember(deps.studio, request, reply, "secret.write");
-    const provider = ModelProvider.parse((request.params as { provider: string }).provider);
+    const { provider } = pathParams(ProviderParams, request);
     const body = PutModelKeyRequest.parse(request.body);
     if ((provider === "openai-compatible" || provider === "tei") && !body.baseUrl)
       throw new AppError(
@@ -141,7 +145,7 @@ export async function modelRoutes(app: FastifyInstance, deps: ModelDeps): Promis
 
   app.delete(`${base}/model-keys/:provider`, async (request, reply) => {
     const ctx = await requireMember(deps.studio, request, reply, "secret.write");
-    const provider = ModelProvider.parse((request.params as { provider: string }).provider);
+    const { provider } = pathParams(ProviderParams, request);
     await deps.studio.db.withWorkspace(ctx.workspaceId, async (tx) => {
       await deleteSecret(tx, modelKeySecret(provider));
       if (provider === "openai-compatible" || provider === "tei")

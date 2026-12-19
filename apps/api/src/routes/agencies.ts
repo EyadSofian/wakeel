@@ -1,6 +1,8 @@
 import {
   AddAgencyMemberRequest,
   AgencyClientSummary,
+  AgencyId,
+  AgencyMemberId,
   AgencyMemberSummary,
   AgencySummary,
   AppError,
@@ -8,6 +10,7 @@ import {
   CreateClientRequest,
   GrantClientAccessRequest,
   UpdateClientRequest,
+  WorkspaceId,
 } from "@wakeel/contracts";
 import {
   type AgencyContext,
@@ -29,6 +32,7 @@ import {
 import { audit } from "@wakeel/telemetry";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
+import { pathParams } from "../params";
 import { requireSession } from "../session";
 import { auditActor, requireMember, requireVerifiedEmail, type StudioDeps } from "../studio";
 
@@ -39,9 +43,10 @@ import { auditActor, requireMember, requireVerifiedEmail, type StudioDeps } from
  * (with `withWorkspace` and RLS) serve its data to whoever is a member.
  */
 
-const AgencyParams = z.object({ agencyId: z.string() });
-const ClientParams = AgencyParams.extend({ workspaceId: z.string() });
-const MemberParams = AgencyParams.extend({ memberId: z.string() });
+const AgencyParams = z.object({ agencyId: AgencyId });
+const ClientParams = AgencyParams.extend({ workspaceId: WorkspaceId });
+const MemberParams = AgencyParams.extend({ memberId: AgencyMemberId });
+const ClientMemberParams = ClientParams.extend({ memberId: AgencyMemberId });
 
 const summary = (c: AgencyContext) =>
   AgencySummary.parse({
@@ -94,13 +99,13 @@ export async function agencyRoutes(app: FastifyInstance, deps: StudioDeps) {
 
   app.get("/v1/agencies/:agencyId", async (request, reply) => {
     const session = await user(request, reply);
-    const { agencyId } = AgencyParams.parse(request.params);
+    const { agencyId } = pathParams(AgencyParams, request);
     return summary(await requireAgency(deps.db, session.user.id, agencyId, "agency.read"));
   });
 
   app.get("/v1/agencies/:agencyId/clients", async (request, reply) => {
     const session = await user(request, reply);
-    const { agencyId } = AgencyParams.parse(request.params);
+    const { agencyId } = pathParams(AgencyParams, request);
     const ctx = await requireAgency(deps.db, session.user.id, agencyId, "agency.read");
     const manages = ctx.permissions.includes("clients.manage");
     const mine = new Set((await accessOf(deps.db, [ctx.member.id])).map((a) => a.workspaceId));
@@ -121,7 +126,7 @@ export async function agencyRoutes(app: FastifyInstance, deps: StudioDeps) {
 
   app.post("/v1/agencies/:agencyId/clients", async (request, reply) => {
     const session = await user(request, reply);
-    const { agencyId } = AgencyParams.parse(request.params);
+    const { agencyId } = pathParams(AgencyParams, request);
     const ctx = await requireAgency(deps.db, session.user.id, agencyId, "clients.create");
     const body = CreateClientRequest.parse(request.body);
     // The agency's plan (on its home workspace) caps how many client workspaces it may have.
@@ -139,7 +144,7 @@ export async function agencyRoutes(app: FastifyInstance, deps: StudioDeps) {
 
   app.patch("/v1/agencies/:agencyId/clients/:workspaceId", async (request, reply) => {
     const session = await user(request, reply);
-    const { agencyId, workspaceId } = ClientParams.parse(request.params);
+    const { agencyId, workspaceId } = pathParams(ClientParams, request);
     await requireAgency(deps.db, session.user.id, agencyId, "clients.manage");
     const body = UpdateClientRequest.parse(request.body);
     await setClientStatus(deps.db, { agencyId, workspaceId, status: body.status });
@@ -148,14 +153,14 @@ export async function agencyRoutes(app: FastifyInstance, deps: StudioDeps) {
 
   app.get("/v1/agencies/:agencyId/members", async (request, reply) => {
     const session = await user(request, reply);
-    const { agencyId } = AgencyParams.parse(request.params);
+    const { agencyId } = pathParams(AgencyParams, request);
     await requireAgency(deps.db, session.user.id, agencyId, "members.manage");
     return { data: (await listAgencyMembers(deps.db, agencyId)).map((m) => AgencyMemberSummary.parse(m)) };
   });
 
   app.post("/v1/agencies/:agencyId/members", async (request, reply) => {
     const session = await user(request, reply);
-    const { agencyId } = AgencyParams.parse(request.params);
+    const { agencyId } = pathParams(AgencyParams, request);
     await requireAgency(deps.db, session.user.id, agencyId, "members.manage");
     const body = AddAgencyMemberRequest.parse(request.body);
     const member = await addAgencyMember(deps.db, { agencyId, email: body.email, role: body.role });
@@ -164,7 +169,7 @@ export async function agencyRoutes(app: FastifyInstance, deps: StudioDeps) {
 
   app.delete("/v1/agencies/:agencyId/members/:memberId", async (request, reply) => {
     const session = await user(request, reply);
-    const { agencyId, memberId } = MemberParams.parse(request.params);
+    const { agencyId, memberId } = pathParams(MemberParams, request);
     await requireAgency(deps.db, session.user.id, agencyId, "members.manage");
     await removeAgencyMember(deps.db, { agencyId, memberId });
     return reply.code(204).send();
@@ -172,7 +177,7 @@ export async function agencyRoutes(app: FastifyInstance, deps: StudioDeps) {
 
   app.put("/v1/agencies/:agencyId/clients/:workspaceId/access", async (request, reply) => {
     const session = await user(request, reply);
-    const { agencyId, workspaceId } = ClientParams.parse(request.params);
+    const { agencyId, workspaceId } = pathParams(ClientParams, request);
     await requireAgency(deps.db, session.user.id, agencyId, "clients.manage");
     const body = GrantClientAccessRequest.parse(request.body);
     await grantClientAccess(deps.db, { agencyId, workspaceId, memberId: body.memberId, role: body.role });
@@ -181,7 +186,7 @@ export async function agencyRoutes(app: FastifyInstance, deps: StudioDeps) {
 
   app.delete("/v1/agencies/:agencyId/clients/:workspaceId/access/:memberId", async (request, reply) => {
     const session = await user(request, reply);
-    const { agencyId, workspaceId, memberId } = ClientParams.extend({ memberId: z.string() }).parse(request.params);
+    const { agencyId, workspaceId, memberId } = pathParams(ClientMemberParams, request);
     await requireAgency(deps.db, session.user.id, agencyId, "clients.manage");
     await revokeClientAccess(deps.db, { agencyId, workspaceId, memberId });
     return reply.code(204).send();

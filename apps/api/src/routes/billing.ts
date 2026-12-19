@@ -34,6 +34,7 @@ import { z } from "zod";
 import { requireAdmin } from "../admin";
 import type { PolarClient, PolarCustomerRef, PolarOrder, PolarProduct } from "../billing/polar";
 import { verifyPolarSignature } from "../billing/signature";
+import { pathParams } from "../params";
 import { requireSession } from "../session";
 import { requireMember, type StudioDeps } from "../studio";
 
@@ -148,7 +149,7 @@ export async function billingRoutes(app: FastifyInstance, deps: BillingRouteDeps
     const { workspaceId } = await requireMember(studio, request, reply, "workspace.update");
     if (billing === undefined) throw notConfigured();
     // Another customer's order is "not found", never "forbidden", so ids cannot be probed.
-    const order = await ownedOrder(studio, billing, workspaceId, OrderParams.parse(request.params).orderId);
+    const order = await ownedOrder(studio, billing, workspaceId, pathParams(OrderParams, request).orderId);
     const url = await billing.polar.invoiceUrl(order);
     if (url === undefined) throw new AppError("billing_invoice_pending");
     return reply.header("cache-control", "no-store").send(BillingRedirect.parse({ url }));
@@ -159,7 +160,7 @@ export async function billingRoutes(app: FastifyInstance, deps: BillingRouteDeps
   app.get("/v1/admin/workspaces/:workspaceId/billing/orders", async (request, reply) => {
     await requireAdmin(studio, request, reply, "subscriptions.read");
     if (billing === undefined) throw notConfigured();
-    const { workspaceId } = AdminWorkspaceParams.parse(request.params);
+    const { workspaceId } = pathParams(AdminWorkspaceParams, request);
     const customer = await polarCustomerOf(studio.db.platform, workspaceId);
     const orders = customer === undefined ? [] : await billing.polar.listOrders(toRef(customer, workspaceId));
     return reply.header("cache-control", "no-store").send(BillingOrderList.parse({ orders: orders.map(listed) }));
@@ -172,7 +173,7 @@ export async function billingRoutes(app: FastifyInstance, deps: BillingRouteDeps
   app.post("/v1/admin/workspaces/:workspaceId/billing/orders/:orderId/invoice", async (request, reply) => {
     await requireAdmin(studio, request, reply, "subscriptions.read");
     if (billing === undefined) throw notConfigured();
-    const { workspaceId, orderId } = AdminOrderParams.parse(request.params);
+    const { workspaceId, orderId } = pathParams(AdminOrderParams, request);
     const order = await ownedOrder(studio, billing, workspaceId, orderId);
     const url = await billing.polar.invoiceUrl(order);
     if (url === undefined) throw new AppError("billing_invoice_pending");

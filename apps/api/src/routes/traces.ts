@@ -30,9 +30,7 @@ export async function traceRoutes(app: FastifyInstance, deps: StudioDeps): Promi
   });
   app.get("/v1/workspaces/:workspaceId/turns/:turnId/trace/:spanId/payload/:field", async (request, reply) => {
     const ctx = await requirePermission(deps, request, reply, "conversation.read");
-    const parsed = selector.safeParse(request.params);
-    if (!parsed.success) throw new AppError("not_found");
-    const { turnId, spanId, field } = parsed.data;
+    const { turnId, spanId, field } = pathParams(selector, request);
     const key = await deps.db.withWorkspace(ctx.workspaceId, (tx) => tracePayloadKey(tx, turnId, spanId, field));
     if (!key?.startsWith(`traces/${ctx.workspaceId}/${spanId}/`)) throw new AppError("not_found");
     let bundle: Record<string, Json>;

@@ -533,6 +533,18 @@ describe("payments and invoices", () => {
       `/v1/admin/workspaces/${workspaceId}/billing/orders/${theirs.id}/invoice`,
     );
     expect(adminOther.statusCode).toBe(404);
+    // ADR-103 §4: a malformed id in the path is not found, the same answer as someone else's order.
+    for (const [who, url] of [
+      [owner, `/v1/workspaces/${workspaceId}/billing/orders/not%20an%20order/invoice`],
+      [billingAdmin, `/v1/admin/workspaces/${workspaceId}/billing/orders/not%20an%20order/invoice`],
+      [billingAdmin, `/v1/admin/workspaces/not-a-workspace/billing/orders/${mine.id}/invoice`],
+    ] as const) {
+      const res = await who.send("POST", url);
+      expect(res.statusCode, `${url}: ${res.body}`).toBe(404);
+      expect(res.json().code).toBe("not_found");
+    }
+    const badWorkspace = await billingAdmin.get("/v1/admin/workspaces/not-a-workspace/billing/orders");
+    expect(badWorkspace.statusCode, badWorkspace.body).toBe(404);
     expect(
       (await owner.send("POST", `/v1/admin/workspaces/${workspaceId}/billing/orders/${mine.id}/invoice`)).statusCode,
     ).toBe(403);

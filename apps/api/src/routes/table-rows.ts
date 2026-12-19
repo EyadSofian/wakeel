@@ -24,6 +24,7 @@ import {
 import { lexicalTokens } from "@wakeel/retrieval";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
+import { pathParams } from "../params";
 import { requireMember, type StudioDeps } from "../studio";
 
 const params = z.object({ botId: BotId, tableId: TableId, rowId: RowId.optional() });
@@ -52,9 +53,8 @@ export async function tableRowRoutes(app: FastifyInstance, deps: StudioDeps) {
     action: (tx: Tx, p: z.infer<typeof params>) => Promise<T>,
   ) {
     const { workspaceId } = await requireMember(deps, request, reply, writes ? "bot.update" : "bot.read");
-    const parsed = params.safeParse(request.params);
-    if (!parsed.success) throw new AppError("not_found");
-    return deps.db.withWorkspace(workspaceId, (tx) => action(tx, parsed.data));
+    const p = pathParams(params, request);
+    return deps.db.withWorkspace(workspaceId, (tx) => action(tx, p));
   }
 
   app.post(`${root}/find`, async (r, reply) => {

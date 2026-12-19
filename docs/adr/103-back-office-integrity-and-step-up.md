@@ -54,7 +54,7 @@ Consequences:
 
 ### 4. Parse what comes in and what goes out
 
-- Path parameters are parsed with zod by `pathParams(schema, request)`. A value that does not parse cannot name anything that exists, so the answer is `not_found` (or the resource's own, such as `plan_not_found`), the same answer a well-formed id that does not exist gets. Every `/v1/admin/*` route and every Studio route that passed a raw string into a query now does this. The Bridge and emulator routes that already parsed right after the cast keep their current `validation_failed` answer: changing it would change the public Bridge contract.
+- Path parameters are parsed with zod by `pathParams(schema, request)`. A value that does not parse cannot name anything that exists, so the answer is `not_found` (or the resource's own, such as `plan_not_found`), the same answer a well-formed id that does not exist gets. Every `/v1/admin/*` route and every Studio route that passed a raw string into a query now does this. The Bridge and emulator routes that already parsed right after the cast keep their current `validation_failed` answer: changing it would change the public Bridge contract. They read a parameter with `bridgePathParam`, which keeps that answer. The router accepts a path segment of up to 256 characters (the Bridge publishes 255-character caller ids), and its own refusals are problem documents: a longer segment is `not_found`, broken percent-encoding is `validation_failed` (clarified in p34-1).
 - Every `/v1/admin/*` response is parsed with its contract schema (`packages/contracts/src/admin-api.ts`) before it is sent. A field the schema does not name is dropped. The Back Office infers its types from the same schemas.
 
 ### 5. Step-up: a fresh two-step code before destructive actions

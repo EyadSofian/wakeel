@@ -1,5 +1,6 @@
 import {
   AppError,
+  BotId,
   type BotResponse,
   CreateBotRequest,
   DisplayName,
@@ -7,6 +8,7 @@ import {
   seedSubWorkflow,
   UpdateBotRequest,
   type Workflow,
+  WorkflowId,
 } from "@wakeel/contracts";
 import {
   archiveBot,
@@ -49,7 +51,8 @@ const toDoc = (d: DraftDoc): DraftDocResponse => ({
   doc: d.doc as Record<string, unknown>,
 });
 
-const DocParams = z.object({ botId: z.string(), kind: z.enum(["manifest", "workflow"]), docId: z.string().max(40) });
+const DocParams = z.object({ botId: BotId, kind: z.enum(["manifest", "workflow"]), docId: z.string().max(40) });
+const WorkflowParams = z.object({ botId: BotId, docId: WorkflowId });
 
 /** The user behind a request, or null for an API key (draft documents record who saved them). */
 const userOf = (ctx: ActorContext) => (ctx.type === "user" ? ctx.session.user.id : null);
@@ -201,7 +204,7 @@ export async function botRoutes(app: FastifyInstance, deps: StudioDeps): Promise
 
   app.get(`${base}/:botId/docs/:kind/:docId`, async (request, reply) => {
     const ctx = await requirePermission(deps, request, reply, "bot.read");
-    const p = DocParams.parse(request.params);
+    const p = pathParams(DocParams, request);
     const doc = await deps.db.withWorkspace(ctx.workspaceId, (tx) => getDraftDoc(tx, p.botId, p.kind, p.docId));
     return sendDoc(reply, doc);
   });
@@ -210,7 +213,7 @@ export async function botRoutes(app: FastifyInstance, deps: StudioDeps): Promise
   // keystroke pause would drown the log; publishing (7.1) is the audited event.
   app.put(`${base}/:botId/docs/:kind/:docId`, async (request, reply) => {
     const ctx = await requirePermission(deps, request, reply, "bot.update");
-    const p = DocParams.parse(request.params);
+    const p = pathParams(DocParams, request);
     const expectedRev = ifMatch(request);
     const body = z.strictObject({ doc: z.unknown() }).parse(request.body);
     const saved = await deps.db.withWorkspace(ctx.workspaceId, (tx) =>
@@ -237,7 +240,7 @@ export async function botRoutes(app: FastifyInstance, deps: StudioDeps): Promise
 
   app.delete(`${base}/:botId/workflows/:docId`, async (request, reply) => {
     const ctx = await requirePermission(deps, request, reply, "bot.update");
-    const { botId, docId } = request.params as { botId: string; docId: string };
+    const { botId, docId } = pathParams(WorkflowParams, request);
     await deps.db.withWorkspace(ctx.workspaceId, async (tx) => {
       const doc = await getDraftDoc(tx, botId, "workflow", docId);
       await deleteWorkflowDoc(tx, botId, docId);
