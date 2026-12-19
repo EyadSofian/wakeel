@@ -46,6 +46,29 @@ describe("the card ledger", () => {
     expect(ledger.resolve(codes[0] as string)).toEqual(pageCard(withPicture.documentId as string, coursePage as never));
   });
 
+  test("prices off for a knowledge entry (ADR-122): the card keeps the date or description, never the price", () => {
+    const ledger = createCardLedger();
+    const dated = hit(coursePage);
+    const undated = hit({
+      ...routerPage,
+      url: "https://nilenet.example/shop/r2",
+      price: { amount: "3499", currency: "EGP" },
+    });
+    const [a, b] = ledger.offer([dated, undated], true, false);
+    const cardA = ledger.resolve(a as string);
+    const cardB = ledger.resolve(b as string);
+    expect(cardA?.subtitle).toBe("2027-01-15");
+    expect(cardB?.subtitle).toBe(routerPage.description);
+    expect(JSON.stringify([cardA, cardB])).not.toMatch(/12,500|3,499|EGP/);
+    expect(cardA).toEqual(pageCard(dated.documentId as string, coursePage as never, { price: false }));
+  });
+
+  test("prices stay on by default", () => {
+    const ledger = createCardLedger();
+    const [code] = ledger.offer([hit(coursePage)], true);
+    expect(ledger.resolve(code as string)?.subtitle).toBe("12,500 EGP · 2027-01-15");
+  });
+
   test("cards switched off for a knowledge entry: no code", () => {
     const ledger = createCardLedger();
     expect(ledger.offer([hit(coursePage)], false)).toEqual([undefined]);
@@ -197,6 +220,24 @@ describe("runTurn with page cards", () => {
     expect(tokens).not.toContain("[[card");
     // Streamed before the message that completes the step.
     expect(h.events.findIndex((e) => e.type === "cards")).toBeLessThan(h.events.findIndex((e) => e.type === "message"));
+  });
+
+  test("cardPrices false on the knowledge entry: the streamed and stored card has no price (ADR-122)", async () => {
+    const h = harness({ hits: [course] });
+    h.models.get("test-main")?.respond(new AIMessage(`إدارة المرافق المعتمدة تناسبك.\n[[card:${code}]]`));
+    const base = auto();
+    const noPrices = { ...base, knowledge: base.knowledge.map((k) => ({ ...k, cardPrices: false })) };
+    await runTurn({
+      spec: noPrices,
+      ports: h.ports,
+      checkpointer: h.checkpointer,
+      threadId: "conv_cards_noprice",
+      input: { kind: "message", text: "عايز كورس إدارة مرافق" },
+      emit: h.emit,
+    });
+    const message = h.events.find((e) => e.type === "message");
+    expect(message).toMatchObject({ cards: [{ title: coursePage.title, subtitle: "2027-01-15" }] });
+    expect(JSON.stringify(h.events.filter((e) => e.type === "cards" || e.type === "message"))).not.toContain("12,500");
   });
 
   test("a code from an earlier turn's history shows nothing unless this turn found the page again", async () => {
