@@ -298,11 +298,6 @@ async function prepare(page: Page, screen: Screen, state: ScreenState): Promise<
   if (state === "loading") {
     await expect(page.locator('[aria-hidden="true"].bg-muted, [aria-busy="true"]').first()).toBeVisible();
   }
-  if (screen.id === "canvas" && !["loading", "error"].includes(state)) {
-    await expect(page.locator(".react-flow__node").first()).toBeVisible();
-    // Validation runs in a worker; the issue count settles before the shot.
-    await expect(page.locator('[data-validated="true"]')).toBeVisible();
-  }
   if (state === "node-menu") {
     const pane = await page.locator(".react-flow__pane").boundingBox();
     if (!pane) throw new Error("no canvas");

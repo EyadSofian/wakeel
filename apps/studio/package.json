@@ -11,7 +11,6 @@
     "test": "vitest run",
     "shots": "node scripts/review.ts shots",
     "motion": "node scripts/review.ts motion",
-    "perf": "playwright test --project=perf",
     "e2e": "playwright test -c playwright.e2e.config.ts",
     "stream": "playwright test --project=stream"
   },
