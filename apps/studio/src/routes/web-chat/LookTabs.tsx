@@ -2,7 +2,7 @@ import { MAX_WIDGET_STARTERS } from "@wakeel/contracts/browser";
 import { Field, Input, Select, Textarea } from "@wakeel/ui";
 import { useStore } from "zustand";
 import { useWebChatT as useT } from "./copy";
-import { DEFAULT_WIDGET_COLOR, URL_PLACEHOLDER } from "./model";
+import { DEFAULT_WIDGET_ACCENT, DEFAULT_WIDGET_COLOR, URL_PLACEHOLDER } from "./model";
 import type { WidgetStore } from "./store";
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -15,7 +15,6 @@ export function LookTab({ store, errors }: { store: WidgetStore; errors: Record<
   const err = (path: string) => (errors[path] ? t("webChat.fieldInvalid") : undefined);
   const starters = [...(d.starters ?? [])];
   while (starters.length < MAX_WIDGET_STARTERS) starters.push("");
-  const color = d.color ?? "";
 
   return (
     <div className="flex flex-col gap-7">
@@ -56,27 +55,24 @@ export function LookTab({ store, errors }: { store: WidgetStore; errors: Record<
               />
             )}
           </Field>
-          <Field label={t("webChat.look.colour")} help={t("webChat.look.colourHelp")} error={err("color")}>
-            {(c) => (
-              <span className="flex items-center gap-4">
-                <input
-                  type="color"
-                  className="wk-webchat__swatch"
-                  aria-label={t("webChat.look.colourPick")}
-                  value={HEX.test(color) ? color : DEFAULT_WIDGET_COLOR}
-                  onChange={(e) => s.setField("color", e.target.value)}
-                />
-                <Input
-                  {...c}
-                  dir="ltr"
-                  maxLength={7}
-                  placeholder={DEFAULT_WIDGET_COLOR}
-                  value={color}
-                  onChange={(e) => s.setField("color", e.target.value)}
-                />
-              </span>
-            )}
-          </Field>
+          <ColourField
+            label={t("webChat.look.colour")}
+            help={t("webChat.look.colourHelp")}
+            pick={t("webChat.look.colourPick")}
+            error={err("color")}
+            value={d.color ?? ""}
+            fallback={DEFAULT_WIDGET_COLOR}
+            onChange={(v) => s.setField("color", v)}
+          />
+          <ColourField
+            label={t("webChat.look.accent")}
+            help={t("webChat.look.accentHelp")}
+            pick={t("webChat.look.accentPick")}
+            error={err("accentColor")}
+            value={d.accentColor ?? ""}
+            fallback={DEFAULT_WIDGET_ACCENT}
+            onChange={(v) => s.setField("accentColor", v)}
+          />
         </div>
       </fieldset>
 
@@ -161,5 +157,48 @@ export function LookTab({ store, errors }: { store: WidgetStore; errors: Record<
         </Field>
       </fieldset>
     </div>
+  );
+}
+
+/** A brand colour: the browser's picker beside the hex, so a builder can paste their brand's code. */
+function ColourField({
+  label,
+  help,
+  pick,
+  error,
+  value,
+  fallback,
+  onChange,
+}: {
+  label: string;
+  help: string;
+  pick: string;
+  error: string | undefined;
+  value: string;
+  fallback: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <Field label={label} help={help} error={error}>
+      {(c) => (
+        <span className="flex items-center gap-4">
+          <input
+            type="color"
+            className="wk-webchat__swatch"
+            aria-label={pick}
+            value={HEX.test(value) ? value : fallback}
+            onChange={(e) => onChange(e.target.value)}
+          />
+          <Input
+            {...c}
+            dir="ltr"
+            maxLength={7}
+            placeholder={fallback}
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+          />
+        </span>
+      )}
+    </Field>
   );
 }

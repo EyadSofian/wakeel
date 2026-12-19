@@ -60,6 +60,7 @@ describe("WebChatWidget", () => {
       subtitle: "مساعد إنجوسوفت الذكي",
       greeting: "أهلاً! أقدر أساعدك تختار كورس",
       color: "#0E7C7B",
+      accentColor: "#EC4D25",
       language: "ar",
       avatarUrl: "https://cdn.example.test/majed.png",
       starters: ["عايز كورس Revit", "Prices?", "المواعيد", "الشهادات"],
@@ -78,6 +79,7 @@ describe("WebChatWidget", () => {
   test.each([
     ["an unknown key", { origins: ["https://a.test"] }],
     ["a named colour", { color: "red" }],
+    ["a short accent colour", { accentColor: "#e42" }],
     ["five starters", { starters: ["a", "b", "c", "d", "e"] }],
     ["31 popups", { popups: Array.from({ length: 31 }, () => ({ text: "x" })) }],
     ["a rotation under 3 s", { popupRotateMs: 2_999 }],

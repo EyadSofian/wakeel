@@ -1,0 +1,76 @@
+import { describe, expect, test } from "vitest";
+import { navGroups } from "./nav-groups";
+
+/** ADR-125: the column shows one level at a time, in short labelled groups. */
+
+const rows = (groups: ReturnType<typeof navGroups>) => groups.flatMap((g) => g.rows);
+
+describe("the workspace column", () => {
+  const groups = navGroups({ inAgent: false, agencyMissing: false });
+
+  test("groups the pages by what they are for", () => {
+    expect(groups.map((g) => g.labelKey ?? null)).toEqual([
+      null,
+      "workspace.nav.customers",
+      "workspace.nav.sales",
+      "workspace.nav.workspace",
+    ]);
+  });
+
+  test("shows no agent page", () => {
+    expect(rows(groups).some((r) => r.to.includes("/b/$botId"))).toBe(false);
+  });
+
+  test("keeps Agents and Inbox first", () => {
+    expect(groups[0]?.rows.map((r) => r.to)).toEqual(["/w/$workspaceId", "/w/$workspaceId/inbox"]);
+  });
+
+  test("leaves Workspaces out when the api has no agencies", () => {
+    const without = navGroups({ inAgent: false, agencyMissing: true });
+    expect(rows(without).some((r) => r.to === "/w/$workspaceId/agency")).toBe(false);
+    expect(rows(groups).some((r) => r.to === "/w/$workspaceId/agency")).toBe(true);
+  });
+});
+
+describe("the agent column", () => {
+  const groups = navGroups({ inAgent: true, agencyMissing: false });
+
+  test("starts with the way back to every agent", () => {
+    expect(groups[0]?.rows[0]).toMatchObject({
+      to: "/w/$workspaceId",
+      labelKey: "workspace.nav.allAgents",
+      back: true,
+    });
+  });
+
+  test("shows only the open agent's pages after the way back", () => {
+    const after = rows(groups).slice(1);
+    expect(after.every((r) => r.to.startsWith("/w/$workspaceId/b/$botId"))).toBe(true);
+  });
+
+  test("groups them as build, go live and watch, settings last", () => {
+    expect(groups.map((g) => g.labelKey ?? null)).toEqual([
+      null,
+      "workspace.nav.build",
+      "workspace.nav.goLive",
+      "workspace.nav.watch",
+      null,
+    ]);
+    expect(groups.at(-1)?.rows.map((r) => r.to)).toEqual(["/w/$workspaceId/b/$botId/settings"]);
+  });
+
+  test("puts Web chat under going live", () => {
+    const live = groups.find((g) => g.labelKey === "workspace.nav.goLive");
+    expect(live?.rows.map((r) => r.to)).toContain("/w/$workspaceId/b/$botId/web-chat");
+  });
+});
+
+describe("either column", () => {
+  test.each([true, false])("agent open %s: no group holds more than four rows, every row has an icon", (inAgent) => {
+    const groups = navGroups({ inAgent, agencyMissing: false });
+    for (const g of groups) expect(g.rows.length).toBeLessThanOrEqual(4);
+    for (const r of rows(groups)) expect(r.icon).toBeTruthy();
+    const tos = rows(groups).map((r) => r.to);
+    expect(new Set(tos).size).toBe(tos.length);
+  });
+});

@@ -9,7 +9,8 @@ describe("the widget script", () => {
       title: "Chat",
       subtitle: "",
       greeting: "",
-      color: "#0e7c7b",
+      color: "#2bcfce",
+      accent: "#ec4d25",
       lang: "ar",
       avatarUrl: "",
       starters: [],
@@ -23,11 +24,16 @@ describe("the widget script", () => {
     const s = widgetSettings({
       title: "ماجد",
       color: "red",
+      accentColor: "blue",
       avatarUrl: "http://insecure.example/a.png",
       starters: ["أ", "ب", "ج", "د", "هـ", 5, "  "],
       language: "en",
     });
-    expect(s).toMatchObject({ title: "ماجد", color: "#0e7c7b", avatarUrl: "", lang: "en" });
+    expect(s).toMatchObject({ title: "ماجد", color: "#2bcfce", accent: "#ec4d25", avatarUrl: "", lang: "en" });
+    expect(widgetSettings({ color: "#0e7c7b", accentColor: "#F5A623" })).toMatchObject({
+      color: "#0e7c7b",
+      accent: "#F5A623",
+    });
     expect(s.starters).toEqual(["أ", "ب", "ج", "د"]);
   });
 

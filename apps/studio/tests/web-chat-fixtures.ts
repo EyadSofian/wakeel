@@ -33,7 +33,8 @@ export const SETTINGS = {
   title: "ماجد",
   subtitle: "مساعد أكاديمية التدريب الهندسي",
   greeting: "أهلًا بك، أقدر أساعدك تختار الدورة المناسبة لمسارك.",
-  color: "#0e7c7b",
+  color: "#2bcfce",
+  accentColor: "#ec4d25",
   language: "ar",
   starters: ["عايز أتعلم Revit", "مواعيد الدورات القادمة", "هل الشهادة معتمدة؟"],
   popups: [

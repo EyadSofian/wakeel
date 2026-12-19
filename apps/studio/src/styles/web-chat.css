@@ -184,3 +184,83 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/*
+ * ADR-125: the preview stands in a drawn browser, so the widget is judged where it will live: an
+ * address bar over the page's own quiet canvas.
+ */
+.wk-webchat__stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-xl);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-lift);
+}
+.wk-webchat__chrome {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-4) var(--space-5);
+  border-block-end: var(--size-hairline) solid var(--border-hairline);
+  background: var(--bg-subtle);
+}
+.wk-webchat__dots {
+  display: inline-flex;
+  flex: none;
+  gap: var(--space-2);
+}
+.wk-webchat__dots > i {
+  inline-size: var(--space-4);
+  block-size: var(--space-4);
+  border-radius: var(--radius-full);
+  background: var(--border-strong);
+}
+.wk-webchat__url {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  padding: var(--space-1) var(--space-5);
+  border-radius: var(--radius-full);
+  background: var(--bg-surface);
+  color: var(--text-tertiary);
+  font-size: var(--font-size-micro);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wk-webchat__body {
+  position: relative;
+}
+.wk-webchat__stage > .wk-webchat__body > .wk-webchat__frame {
+  display: block;
+  border: 0;
+  border-radius: 0;
+  background: var(--bg-canvas);
+}
+.wk-webchat__try > summary {
+  cursor: pointer;
+  color: var(--text-secondary);
+  font-size: var(--font-size-small);
+  font-weight: var(--type-weight-medium);
+}
+.wk-webchat__try > summary:hover {
+  color: var(--text-primary);
+}
+.wk-webchat__try[open] > summary {
+  margin-block-end: var(--space-4);
+}
+
+/* Each part of the form is a card of its own, so a long form reads as a few clear steps. */
+.wk-webchat__group {
+  padding: var(--space-7);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+.wk-webchat__group > legend {
+  float: inline-start;
+  inline-size: 100%;
+  margin-block-end: 0;
+}

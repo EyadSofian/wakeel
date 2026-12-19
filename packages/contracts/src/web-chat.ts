@@ -91,7 +91,12 @@ export const WebChatWidget = z.strictObject({
   greeting: z.string().trim().max(300).optional(),
   color: z
     .string()
-    .regex(/^#[0-9a-fA-F]{6}$/, "Use a colour like #0e7c7b")
+    .regex(/^#[0-9a-fA-F]{6}$/, "Use a colour like #2bcfce")
+    .optional(),
+  /** The brand's second colour (ADR-125): the send button and a popup's main button. */
+  accentColor: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/, "Use a colour like #ec4d25")
     .optional(),
   language: z.enum(["ar", "en"]).optional(),
   avatarUrl: z.union([HttpsLink.max(500), z.literal("")]).optional(),
@@ -184,6 +189,8 @@ export interface WidgetSettings {
   subtitle: string;
   greeting: string;
   color: string;
+  /** The brand's second colour, for what should catch the eye (ADR-125). */
+  accent: string;
   lang: "ar" | "en";
   /** An https picture for the header and the launcher; a drawn chat icon without one. */
   avatarUrl: string;
@@ -201,7 +208,9 @@ export interface WidgetSettings {
   position: "left" | "right";
 }
 
-export const DEFAULT_WIDGET_COLOR = "#0e7c7b";
+/** Wakeelk's own turquoise and orange (design system §2), until the business sets its own. */
+export const DEFAULT_WIDGET_COLOR = "#2bcfce";
+export const DEFAULT_WIDGET_ACCENT = "#ec4d25";
 export const DEFAULT_POPUP_DELAY_MS = 3500;
 export const DEFAULT_POPUP_ROTATE_MS = 9000;
 
@@ -213,12 +222,14 @@ export function widgetSettings(s: Record<string, unknown>): WidgetSettings {
   const text = (v: unknown, max: number, fallback = "") => (typeof v === "string" ? v.trim().slice(0, max) : fallback);
   const ms = (v: unknown, fallback: number, min: number, max: number) =>
     typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : fallback;
+  const hex = (v: unknown, fallback: string) => (typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v) ? v : fallback);
   const avatar = text(s["avatarUrl"], 500);
   return {
     title: text(s["title"], 60, "Chat") || "Chat",
     subtitle: text(s["subtitle"], 80),
     greeting: text(s["greeting"], 300),
-    color: typeof s["color"] === "string" && /^#[0-9a-fA-F]{6}$/.test(s["color"]) ? s["color"] : DEFAULT_WIDGET_COLOR,
+    color: hex(s["color"], DEFAULT_WIDGET_COLOR),
+    accent: hex(s["accentColor"], DEFAULT_WIDGET_ACCENT),
     lang: s["language"] === "en" ? "en" : "ar",
     avatarUrl: /^https:\/\/\S+$/.test(avatar) ? avatar : "",
     starters: (Array.isArray(s["starters"]) ? s["starters"] : [])

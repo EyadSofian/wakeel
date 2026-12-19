@@ -49,6 +49,7 @@ test("edit, reorder, preview, draft with AI and save", async ({ page }) => {
 
   // The preview tries the rules on a course page, as a guest.
   await page.getByRole("button", { name: "Popup", exact: true }).click();
+  await page.getByText("Try another page").click();
   await page.getByLabel("Page address").fill("/ar/courses/revit");
   await expect(page.getByText("Shows on this page: 3 of 4 popups.")).toBeVisible();
 

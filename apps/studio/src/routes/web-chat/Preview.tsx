@@ -2,7 +2,7 @@ import type { WidgetSettings } from "@wakeel/contracts/browser";
 import { Field, Input, Select } from "@wakeel/ui";
 import { useEffect, useRef, useState } from "react";
 import { useWebChatT as useT } from "./copy";
-import { ADDRESS_EXAMPLE } from "./model";
+import { ADDRESS_EXAMPLE, SITE_HOST } from "./model";
 
 /** What the builder tries the popup rules on: an address, a title, and who is visiting. */
 export interface PreviewPage {
@@ -23,6 +23,12 @@ export function previewLocation(address: string): { host: string; path: string }
     }
   }
   return { host: "", path: value.startsWith("/") ? value : `/${value}` };
+}
+
+/** What the address bar of the drawn browser shows: the page being tried, on the business's site. */
+export function shownAddress(address: string): string {
+  const { host, path } = previewLocation(address);
+  return `${host || SITE_HOST}${path}`;
 }
 
 /**
@@ -102,36 +108,6 @@ export function Preview({
           ))}
         </div>
       </div>
-      <div className="wk-webchat__trypage">
-        <Field label={t("webChat.preview.address")}>
-          {(c) => (
-            <Input
-              {...c}
-              dir="ltr"
-              value={page.address}
-              placeholder={ADDRESS_EXAMPLE}
-              onChange={(e) => onPage({ ...page, address: e.target.value })}
-            />
-          )}
-        </Field>
-        <Field label={t("webChat.preview.pageTitle")}>
-          {(c) => (
-            <Input {...c} dir="auto" value={page.title} onChange={(e) => onPage({ ...page, title: e.target.value })} />
-          )}
-        </Field>
-        <Field label={t("webChat.preview.visitor")}>
-          {(c) => (
-            <Select
-              {...c}
-              value={page.signedIn ? "in" : "guest"}
-              onChange={(e) => onPage({ ...page, signedIn: e.target.value === "in" })}
-            >
-              <option value="guest">{t("webChat.who.guests")}</option>
-              <option value="in">{t("webChat.who.signedIn")}</option>
-            </Select>
-          )}
-        </Field>
-      </div>
       <p className="text-small text-secondary" aria-live="polite">
         {!ready
           ? t("webChat.preview.loading")
@@ -139,14 +115,67 @@ export function Preview({
             ? t("webChat.preview.noPopups")
             : t("webChat.preview.visible", { count, total: settings.popups.length })}
       </p>
-      <iframe
-        ref={frame}
-        className="wk-webchat__frame"
-        title={t("webChat.preview.frame")}
-        src={previewUrl}
-        sandbox="allow-scripts"
-        referrerPolicy="no-referrer"
-      />
+      {/* A drawn browser around the frame, so the widget is judged where it will live. */}
+      <div className="wk-webchat__stage">
+        <div className="wk-webchat__chrome" aria-hidden="true">
+          <span className="wk-webchat__dots">
+            <i />
+            <i />
+            <i />
+          </span>
+          <span className="wk-webchat__url" dir="ltr">
+            {shownAddress(page.address)}
+          </span>
+        </div>
+        <div className="wk-webchat__body">
+          <iframe
+            ref={frame}
+            className="wk-webchat__frame"
+            title={t("webChat.preview.frame")}
+            src={previewUrl}
+            sandbox="allow-scripts"
+            referrerPolicy="no-referrer"
+          />
+        </div>
+      </div>
+      <details className="wk-webchat__try">
+        <summary>{t("webChat.preview.tryPage")}</summary>
+        <div className="wk-webchat__trypage">
+          <Field label={t("webChat.preview.address")}>
+            {(c) => (
+              <Input
+                {...c}
+                dir="ltr"
+                value={page.address}
+                placeholder={ADDRESS_EXAMPLE}
+                onChange={(e) => onPage({ ...page, address: e.target.value })}
+              />
+            )}
+          </Field>
+          <Field label={t("webChat.preview.pageTitle")}>
+            {(c) => (
+              <Input
+                {...c}
+                dir="auto"
+                value={page.title}
+                onChange={(e) => onPage({ ...page, title: e.target.value })}
+              />
+            )}
+          </Field>
+          <Field label={t("webChat.preview.visitor")}>
+            {(c) => (
+              <Select
+                {...c}
+                value={page.signedIn ? "in" : "guest"}
+                onChange={(e) => onPage({ ...page, signedIn: e.target.value === "in" })}
+              >
+                <option value="guest">{t("webChat.who.guests")}</option>
+                <option value="in">{t("webChat.who.signedIn")}</option>
+              </Select>
+            )}
+          </Field>
+        </div>
+      </details>
     </section>
   );
 }
