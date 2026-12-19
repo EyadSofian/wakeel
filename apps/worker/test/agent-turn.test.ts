@@ -371,6 +371,8 @@ describe("MCP tools (ADR-109)", () => {
         kind: "mcp",
         name: "insights",
         description: "Marketing and sales figures from the Insights Hub.",
+        // This test is about calling through egress, not approval (ADR-128 would ask for one).
+        approval: "never",
         url: "https://insights.example.com/mcp",
         headers: { Authorization: { secret: "INSIGHTS_TOKEN" } },
         allow: ["insights_read"],
