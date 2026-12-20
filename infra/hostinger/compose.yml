@@ -4,6 +4,15 @@
 # Only the edge Caddy publishes ports (80, 443). Everything else is reachable on the compose
 # network by service name, which is what the *.railway.internal names became.
 #
+# Except the three services that handle untrusted input (security audit F-05, architecture §5 and
+# threat T10). Each sits on its own internal network (no route out, no Postgres, Redis, object store
+# or api) and runs locked down (x-locked):
+#   sandbox  runs tenant and model-written code: reaches only egress (net sandbox-egress) and is
+#            reached only by the worker (net sandbox).
+#   parser   opens customer files: reached only by the worker (net parser), reaches nothing.
+#   egress   the only way out for tenant URLs: on the default network to reach the internet, and on
+#            sandbox-egress for the sandbox. It has no database credentials.
+#
 # Images for the application services are built by build.sh from the exact commit each service
 # ran on Railway at the move (tag wakeel/<service>:<short-sha>), so behaviour does not change.
 # Secrets live in env/<service>.env (mode 600, never committed).
@@ -14,6 +23,16 @@ x-app: &app
   logging:
     driver: json-file
     options: { max-size: "20m", max-file: "5" }
+
+# Untrusted-input services: no capabilities, no privilege gain, nothing writable but a small /tmp,
+# and a cap on processes (a fork bomb stops at the container).
+x-locked: &locked
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  read_only: true
+  tmpfs:
+    - /tmp:rw,noexec,nosuid,nodev,size=256m
+  pids_limit: 256
 
 services:
   postgres:
@@ -98,22 +117,33 @@ services:
       postgres: { condition: service_healthy }
 
   egress:
-    <<: *app
+    <<: [*app, *locked]
     image: wakeel/egress:${REV_EGRESS}
     env_file: env/egress.env
+    networks: [default, sandbox-egress]
     mem_limit: 1g
 
   sandbox:
-    <<: *app
+    <<: [*app, *locked]
     image: wakeel/sandbox:${REV_SANDBOX}
     env_file: env/sandbox.env
     depends_on: [egress]
+    networks: [sandbox, sandbox-egress]
     mem_limit: 2g
 
   parser:
-    <<: *app
+    <<: [*app, *locked]
     image: wakeel/parser:${REV_PARSER}
     env_file: env/parser.env
+    environment:
+      # The image's home is read-only; libraries that cache to $HOME write to the tmpfs instead.
+      HOME: /tmp
+      XDG_CACHE_HOME: /tmp/.cache
+      MPLCONFIGDIR: /tmp/.matplotlib
+    tmpfs:
+      # Bigger than the others: Docling and torch spill pages of large PDFs to /tmp.
+      - /tmp:rw,noexec,nosuid,nodev,size=1g
+    networks: [parser]
     mem_limit: 4g
 
   api:
@@ -149,6 +179,8 @@ services:
       objects: { condition: service_healthy }
       sandbox: { condition: service_started }
       parser: { condition: service_started }
+    # The only service besides egress that reaches the sandbox, and the only one that reaches the parser.
+    networks: [default, sandbox, parser]
     mem_limit: 4g
 
   studio:
@@ -204,6 +236,16 @@ services:
       - caddy-config:/config
     depends_on: [studio, api, demo, adapter-chatwoot, channels, objects]
     mem_limit: 512m
+
+networks:
+  default: {}
+  # internal: no gateway, so nothing on these reaches the internet or the default network.
+  sandbox:
+    internal: true
+  sandbox-egress:
+    internal: true
+  parser:
+    internal: true
 
 volumes:
   pg-data:
