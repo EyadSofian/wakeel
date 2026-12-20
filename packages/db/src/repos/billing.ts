@@ -14,7 +14,7 @@ import {
   type SubscriptionStatus,
   type WorkspaceBilling,
 } from "@wakeel/contracts";
-import { and, desc, eq, ne } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, ne } from "drizzle-orm";
 import type { PlatformDb, Tx } from "../client";
 import { billingEvents, checkoutIntents, planPrices, plans, subscriptions } from "../schema/back-office";
 import { workspaces } from "../schema/platform";
@@ -488,4 +488,53 @@ export async function billingEvent(
     .from(billingEvents)
     .where(eq(billingEvents.webhookId, webhookId));
   return row;
+}
+
+/**
+ * Every Polar-paid subscription row, for the daily comparison with Polar (security audit F-06).
+ * Cancelled rows are included so a subscription Polar still lists as running shows up as a state
+ * difference rather than as a payment with no plan.
+ */
+export async function polarSubscriptionRows(db: Db): Promise<
+  {
+    providerSubscriptionId: string;
+    workspaceId: string;
+    status: SubscriptionStatus;
+    currentPeriodEnd: Date;
+    cancelAtPeriodEnd: boolean;
+  }[]
+> {
+  const rows = await db
+    .select({
+      providerSubscriptionId: subscriptions.providerSubscriptionId,
+      workspaceId: subscriptions.ownerId,
+      status: subscriptions.status,
+      currentPeriodEnd: subscriptions.currentPeriodEnd,
+      cancelAtPeriodEnd: subscriptions.cancelAtPeriodEnd,
+    })
+    .from(subscriptions)
+    .where(eq(subscriptions.provider, "polar"));
+  return rows.flatMap((row) =>
+    row.providerSubscriptionId === null
+      ? []
+      : [{ ...row, providerSubscriptionId: row.providerSubscriptionId, status: row.status as SubscriptionStatus }],
+  );
+}
+
+/** Stored Polar deliveries that were never applied, oldest first, without their payload. */
+export async function unappliedBillingEvents(
+  db: Db,
+  limit = 500,
+): Promise<{ webhookId: string; eventType: string; receivedAt: Date; errorCode: string | null }[]> {
+  return db
+    .select({
+      webhookId: billingEvents.webhookId,
+      eventType: billingEvents.eventType,
+      receivedAt: billingEvents.receivedAt,
+      errorCode: billingEvents.errorCode,
+    })
+    .from(billingEvents)
+    .where(isNull(billingEvents.processedAt))
+    .orderBy(asc(billingEvents.receivedAt))
+    .limit(limit);
 }

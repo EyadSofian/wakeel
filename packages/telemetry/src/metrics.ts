@@ -15,6 +15,7 @@ const names = {
   wakeel_webhook_attempts_total: "counter",
   wakeel_rls_denied_total: "counter",
   wakeel_trace_failures_total: "counter",
+  wakeel_billing_drift: "gauge",
   wakeel_csp_violations_total: "counter",
 } as const;
 type Metric = keyof typeof names;

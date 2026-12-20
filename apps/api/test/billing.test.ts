@@ -1,7 +1,15 @@
-import { BillingClaim, BillingOrderList, BillingRedirect, newId, WorkspaceBilling } from "@wakeel/contracts";
+import {
+  BillingClaim,
+  BillingOrderList,
+  BillingRedirect,
+  newId,
+  PolarSubscription,
+  WorkspaceBilling,
+} from "@wakeel/contracts";
 import { activateTrial, priceForSale, sql } from "@wakeel/db";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import type { CreateCheckoutInput, PolarClient, PolarOrder, PolarProduct } from "../src/billing/polar";
+import { reconcileOnce } from "../src/billing/reconciler";
 import { signPolarWebhook } from "../src/billing/signature";
 import { adminWith, customerWorkspace } from "./admin-helpers";
 import { type Browser, STUDIO, type Stack, signUp, startStack } from "./stack";
@@ -40,6 +48,7 @@ function fakePolar() {
     linkCustomer: async (customerId, externalId) => {
       linked.push([customerId, externalId]);
     },
+    listSubscriptions: async () => ({ items: [], unreadable: [] }),
   };
   return { client, products, checkouts, portals, orders, linked, invoices };
 }
@@ -540,5 +549,34 @@ describe("payments and invoices", () => {
       (await billingAdmin.get(`/v1/admin/workspaces/${workspaceId}/billing/orders/${mine.id}/invoice.pdf`)).statusCode,
     ).toBe(404);
     expect((await owner.get(`/v1/admin/workspaces/${workspaceId}/billing/orders`)).statusCode).toBe(403);
+  });
+});
+
+describe("the daily comparison with Polar (security audit F-06)", () => {
+  test("a webhook that never arrived is reported; one that did is not", async () => {
+    const { workspaceId: delivered } = await customerWorkspace(stack);
+    const { workspaceId: lost } = await customerWorkspace(stack);
+    const ok = await subscriptionEvent(delivered, "monthly");
+    expect((await deliver(ok)).statusCode).toBe(200);
+    const missed = (await subscriptionEvent(lost, "monthly")).data;
+
+    const settled = new Date(Date.now() + 60 * 60_000);
+    const logged: object[] = [];
+    const drift = await reconcileOnce({
+      db: stack.db,
+      polar: {
+        listSubscriptions: async () => ({
+          items: [PolarSubscription.parse(ok.data), PolarSubscription.parse(missed)],
+          unreadable: [],
+        }),
+      },
+      logger: { info: () => {}, error: (obj) => logged.push(obj) },
+      now: () => settled,
+    });
+    const mine = drift.filter((d) => d.workspaceId === delivered || d.workspaceId === lost);
+    expect(mine).toEqual([
+      { kind: "paid_without_plan", subscriptionId: `polar_sub_${lost}`, workspaceId: lost, detail: "active" },
+    ]);
+    expect(logged).toContainEqual(mine[0]);
   });
 });

@@ -1,4 +1,4 @@
-import { AppError } from "@wakeel/contracts";
+import { AppError, PolarSubscription } from "@wakeel/contracts";
 import { z } from "zod";
 
 /**
@@ -62,6 +62,11 @@ export interface PolarClient {
   invoiceUrl(order: PolarOrder): Promise<string | undefined>;
   /** Sets the workspace id as Polar's external id on a customer that has none (a pay-first buyer). */
   linkCustomer(customerId: string, externalId: string): Promise<void>;
+  /**
+   * Every subscription of the organization, for the daily comparison (security audit F-06). Items
+   * that do not parse are returned by id so they are reported, not silently skipped.
+   */
+  listSubscriptions(): Promise<{ items: PolarSubscription[]; unreadable: string[] }>;
 }
 
 export const POLAR_API_VERSION = "2026-10";
@@ -104,6 +109,12 @@ const Order = z.object({
     .default({ external_id: null }),
 });
 const OrderList = z.object({ items: z.array(Order) });
+const SubscriptionPage = z.object({
+  items: z.array(z.unknown()),
+  pagination: z.object({ max_page: z.number().int().nonnegative() }),
+});
+/** 100 pages of 100: far above the catalogue's size; past it the comparison would be partial, so it fails. */
+const MAX_SUBSCRIPTION_PAGES = 100;
 const Invoice = z.object({ url: z.url({ protocol: /^https$/ }) });
 
 const toOrder = (o: z.infer<typeof Order>): PolarOrder => ({
@@ -131,7 +142,7 @@ export interface PolarHttpOptions {
   fetch?: typeof fetch;
   timeoutMs?: number;
   /** Told the status and path of a failed call: never the token or the body. */
-  onFailure?: (failure: { path: string; status: number | "network" }) => void;
+  onFailure?: (failure: { path: string; status: number | "network" | "too_many_pages" }) => void;
 }
 
 export function polarHttpClient(options: PolarHttpOptions): PolarClient {
@@ -253,6 +264,30 @@ export function polarHttpClient(options: PolarHttpOptions): PolarClient {
       const res = await call("GET", path);
       if (res.status === 404 || res.status === 409 || res.status === 425) return undefined;
       return (await json(res, "/v1/orders/{id}/invoice", Invoice)).url;
+    },
+
+    async listSubscriptions() {
+      const items: PolarSubscription[] = [];
+      const unreadable: string[] = [];
+      for (let page = 1; ; page++) {
+        if (page > MAX_SUBSCRIPTION_PAGES) {
+          options.onFailure?.({ path: "/v1/subscriptions/", status: "too_many_pages" });
+          throw new AppError("billing_provider_failed");
+        }
+        const query = new URLSearchParams({ limit: "100", page: String(page), sorting: "created_at" });
+        const res = await call("GET", `/v1/subscriptions/?${query.toString()}`);
+        const list = await json(res, "/v1/subscriptions/", SubscriptionPage);
+        for (const raw of list.items) {
+          const parsed = PolarSubscription.safeParse(raw);
+          if (parsed.success) items.push(parsed.data);
+          else {
+            const id = z.object({ id: z.string().min(1).max(200) }).safeParse(raw);
+            unreadable.push(id.success ? id.data.id : "unknown");
+          }
+        }
+        if (page >= list.pagination.max_page) break;
+      }
+      return { items, unreadable };
     },
 
     async linkCustomer(customerId, externalId) {
