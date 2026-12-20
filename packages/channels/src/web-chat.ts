@@ -74,10 +74,13 @@ export function verifyVisitorToken(
   }
 }
 
-/** Whether an `Origin` header is allowed by the channel's list. An empty list allows any origin. */
+/**
+ * Whether an `Origin` header is on the channel's list of websites. ADR-129: closed by default, so an
+ * empty or missing list allows no website (it used to allow every one, ADR-114 §7). The chat's own
+ * shared page is same-origin and is let in by the caller, not here.
+ */
 export function originAllowed(origin: string | undefined, allowed: unknown): boolean {
   const list = Array.isArray(allowed) ? allowed.filter((o): o is string => typeof o === "string") : [];
-  if (list.length === 0) return true;
   return origin !== undefined && list.includes(origin);
 }
 

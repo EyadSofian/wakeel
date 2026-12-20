@@ -39,3 +39,15 @@ Fixes:
 | 7 | | pass | The warning is fully visible in all 8 `web-chat-install-open` shots, including rtl-dark-1280. |
 | 13 | | pass | "Open Channels" sits right under the warning, so the fix is one click away. |
 | 19 | | pass | Nothing left. |
+
+## ADR-129 follow-up (2026-12-21)
+
+The screen is renamed `web-chat-install-closed` (states `noOrigin`, `rtl`). The warning now reads "No website can open this chat yet" / «لا يمكن لأي موقع فتح هذه الدردشة بعد», with one line saying the chat's own page and link already work.
+
+I re-opened all 8 PNGs. Every one of the 19 checks still passes:
+- the same Banner, link and spacing
+- the title has no full stop
+- the Arabic wraps on one body line at 1280
+
+The first re-shoot passed in RTL for the wrong reason: the old Arabic phrase is part of the new one. The lookup now matches the whole new title, in both languages.
+

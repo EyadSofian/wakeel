@@ -156,7 +156,7 @@ export const WebChatWidgetView = z.object({
   scriptUrl: z.string(),
   /** A page of its own with the chat filling it, to share as a link (ADR-125). */
   pageUrl: z.string(),
-  /** Origins allowed to open a session; empty allows any (ADR-114 §7). */
+  /** Websites allowed to open a session; empty allows none (ADR-129, closed by default). */
   origins: z.array(z.string()),
   /** Whether a site identity secret is set (ADR-123 §3); the secret itself is never read back. */
   hasIdentitySecret: z.boolean(),

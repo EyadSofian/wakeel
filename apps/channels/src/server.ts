@@ -240,8 +240,9 @@ export function buildChannelsApp(deps: ChannelsDeps) {
     // The shared chat page (ADR-125) is served by this service, so its calls are same-origin: the
     // browser says so in sec-fetch-site, which a page's script cannot set.
     const sameOrigin = request.headers["sec-fetch-site"] === "same-origin";
+    // ADR-129: only the websites on the channel's list, and none while the list is empty.
     if (origin !== undefined && !sameOrigin && !originAllowed(origin, channel.settings["origins"]))
-      throw new AppError("channel_signature_invalid");
+      throw new AppError("web_chat_origin_not_allowed");
     cors(origin, channel.settings["origins"], reply);
     return { channel, channelId, origin };
   }

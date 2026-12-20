@@ -262,7 +262,7 @@ describe("website chat", () => {
           payload: "{}",
         })
       ).statusCode,
-    ).toBe(401);
+    ).toBe(403);
     expect(
       (await app.inject({ method: "POST", url: `/chat/v1/${newId("chn")}/session`, headers: headers(), payload: "{}" }))
         .statusCode,
@@ -297,7 +297,30 @@ describe("website chat", () => {
       headers: { "content-type": "application/json", origin: "https://evil.example", "sec-fetch-site": "cross-site" },
       payload: "{}",
     });
-    expect(cross.statusCode).toBe(401);
+    expect(cross.statusCode).toBe(403);
+  });
+
+  // ADR-129: a chat with no allowed websites opens on no website; its own shared page still works.
+  test("with no allowed websites, no site can open the chat, but the shared page can", async () => {
+    const t = await tenant("web_chat", { ...settings, origins: [] }, { signingKey: "key-closed" });
+    const session = (origin: string, site: string) =>
+      app.inject({
+        method: "POST",
+        url: `/chat/v1/${t.channel.id}/session`,
+        headers: { "content-type": "application/json", origin, "sec-fetch-site": site },
+        payload: "{}",
+      });
+    const other = await session("https://someone-else.example", "cross-site");
+    expect(other.statusCode).toBe(403);
+    expect(other.json()).toMatchObject({ code: "web_chat_origin_not_allowed" });
+    expect(other.headers["access-control-allow-origin"]).toBeUndefined();
+    expect((await session("https://chat.example", "same-origin")).statusCode).toBe(200);
+    const preflight = await app.inject({
+      method: "OPTIONS",
+      url: `/chat/v1/${t.channel.id}/session`,
+      headers: { origin: "https://someone-else.example" },
+    });
+    expect(preflight.headers["access-control-allow-origin"]).toBeUndefined();
   });
 
   test("an uploaded picture is served from the channel by its hash, and only by it", async () => {

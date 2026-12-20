@@ -72,12 +72,12 @@ const SHOTS: { screen: string; states: ShotState[]; prepare?: (page: Page, state
     },
   },
   {
-    // Security audit F-08: no allowed sites, so the Deploy page warns that any site can use it.
-    screen: "web-chat-install-open",
-    states: ["anyOrigin", "rtl"],
+    // ADR-129: no allowed websites, so the Deploy page says no website can open it yet.
+    screen: "web-chat-install-closed",
+    states: ["noOrigin", "rtl"],
     prepare: async (page) => {
       await page.getByRole("link", { name: /^(Deploy|النشر على موقعك)$/ }).click();
-      const warning = page.getByText(/Any website can open this chat|يمكن لأي موقع فتح هذه الدردشة/);
+      const warning = page.getByText(/^(No website can open this chat yet|لا يمكن لأي موقع فتح هذه الدردشة بعد)$/);
       await warning.scrollIntoViewIfNeeded();
       await expect(warning).toBeVisible();
     },
@@ -108,7 +108,7 @@ for (const shot of SHOTS.filter((s) => !only || s.screen.startsWith(only))) {
           await mockAgents(page, "default");
           await mockWebChat(
             page,
-            state === "rtl" ? (shot.states.includes("anyOrigin") ? "anyOrigin" : "default") : state,
+            state === "rtl" ? (shot.states.includes("noOrigin") ? "noOrigin" : "default") : state,
           );
           await page.clock.setFixedTime(SHOT_TIME);
           await page.goto(ROUTE);

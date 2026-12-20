@@ -965,6 +965,11 @@ export const ERRORS = {
     title: "This tool call already has a different write",
     fix: "Review this call in the run timeline.",
   },
+  web_chat_origin_not_allowed: {
+    status: 403,
+    title: "This website is not allowed to open this chat",
+    fix: "Add the website's address to the chat's allowed websites in Channels.",
+  },
   approval_unavailable: {
     status: 409,
     title: "This action needs a person's approval, and no one can approve it in this conversation",

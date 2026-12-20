@@ -239,7 +239,7 @@ export const inboxEn = {
   "inbox.channels.field.language": "Widget language",
   "inbox.channels.field.origins": "Allowed websites",
   "inbox.channels.field.originsHelp":
-    "One address per line, like https://shop.example. If you leave it empty, any website can open the chat and use your replies.",
+    "One address per line, like https://shop.example. Until you add one, no website can open the chat.",
   "inbox.channels.field.outboundUrl": "Address for replies",
   "inbox.channels.field.outboundUrlHelp": "Wakeelk sends each reply here as a signed request.",
   "inbox.channels.field.secretHelp": "Saved sealed. It is never shown again.",

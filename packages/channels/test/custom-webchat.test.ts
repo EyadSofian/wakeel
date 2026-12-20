@@ -155,9 +155,12 @@ describe("web chat", () => {
     expect(verifyVisitorToken(secret, "chn_a", undefined, NOW)).toEqual({ ok: false });
   });
 
-  test("origins: an empty list allows any, otherwise an exact match", () => {
-    expect(originAllowed("https://x.example", [])).toBe(true);
-    expect(originAllowed(undefined, undefined)).toBe(true);
+  // ADR-129: closed by default. No list means no website, not every website.
+  test("origins: only an exact match on the channel's list; an empty or missing list allows none", () => {
+    expect(originAllowed("https://x.example", [])).toBe(false);
+    expect(originAllowed("https://x.example", undefined)).toBe(false);
+    expect(originAllowed(undefined, undefined)).toBe(false);
+    expect(originAllowed("null", ["https://x.example"])).toBe(false);
     expect(originAllowed("https://x.example", ["https://x.example"])).toBe(true);
     expect(originAllowed("https://evil.example", ["https://x.example"])).toBe(false);
     expect(originAllowed(undefined, ["https://x.example"])).toBe(false);
