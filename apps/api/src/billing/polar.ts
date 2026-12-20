@@ -274,7 +274,7 @@ export function polarHttpClient(options: PolarHttpOptions): PolarClient {
           options.onFailure?.({ path: "/v1/subscriptions/", status: "too_many_pages" });
           throw new AppError("billing_provider_failed");
         }
-        const query = new URLSearchParams({ limit: "100", page: String(page), sorting: "created_at" });
+        const query = new URLSearchParams({ limit: "100", page: String(page), sorting: "started_at" });
         const res = await call("GET", `/v1/subscriptions/?${query.toString()}`);
         const list = await json(res, "/v1/subscriptions/", SubscriptionPage);
         for (const raw of list.items) {
