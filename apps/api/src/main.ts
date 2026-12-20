@@ -28,6 +28,7 @@ import { Redis } from "ioredis";
 import { auditIpKey } from "./admin";
 import { buildApp } from "./app";
 import { polarHttpClient } from "./billing/polar";
+import { startBillingReconciler } from "./billing/reconciler";
 import { mcpThroughEgress } from "./mcp-egress";
 import { Signals } from "./routes/bridge/signals";
 
@@ -311,8 +312,15 @@ if (config) {
     },
   });
 
+  // Security audit F-06: a webhook that never arrived must not leave a payment without a plan, or a
+  // refund with one, unnoticed. Compared once a day while payments are on.
+  const stopReconciler = billing
+    ? startBillingReconciler({ db, polar: billing.polar, logger, now: () => new Date() })
+    : () => {};
+
   const shutdown = async (signal: string) => {
     logger.info({ signal }, "shutting down");
+    stopReconciler();
     await app.close();
     await Promise.allSettled([
       db.close(),
