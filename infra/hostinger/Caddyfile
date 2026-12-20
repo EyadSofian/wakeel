@@ -7,7 +7,9 @@
 
 (common) {
 	header {
-		Strict-Transport-Security "max-age=31536000"
+		# Security audit F-04: every name under wakeelk.org is served here, over TLS (checked in DNS
+		# on 2026-12-20: www, api, files, demo, chatwoot), so subdomains are HTTPS-only too.
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		-Server
 	}
 }

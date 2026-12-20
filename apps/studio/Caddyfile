@@ -16,6 +16,21 @@
 	}
 }
 
+# Security audit F-04: the Content-Security-Policy of the Studio and the Back Office. They show
+# text written by customers, visitors and models, with an administrator's session on this origin,
+# so a script that slipped through must not run. Only our own files run; the two inline scripts are
+# the theme-before-paint snippets of apps/studio/index.html and apps/back-office/index.html, allowed
+# by hash (tools/test/studio-csp.test.ts fails when either changes without its hash here).
+# Styles stay 'unsafe-inline': the editor and canvas libraries inject <style> elements.
+#
+# CSP_EXTRA_ORIGINS: the api's public origin (the web chat preview frame and widget script) and
+# the object store's public origin (presigned uploads). CSP_HEADER starts as Report-Only; violations
+# reach POST /v1/csp-reports. Set CSP_HEADER=Content-Security-Policy to enforce once the reports
+# are clean (runbook deploy-hostinger.md).
+(studio_csp) {
+	header {$CSP_HEADER:Content-Security-Policy-Report-Only} "default-src 'self'; script-src 'self' 'sha256-VliWd1cQ5GpBZpSPmwKbzNivfcZaF55FEaK2Zwf/wJA=' 'sha256-cj3SXcA/znH+bsRIOjJ4YU7fDGxfyHrP/LbtfOBtiss='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' {$CSP_EXTRA_ORIGINS:https://api.wakeelk.org https://files.wakeelk.org}; frame-src 'self' {$CSP_EXTRA_ORIGINS:https://api.wakeelk.org https://files.wakeelk.org}; media-src 'self' blob: {$CSP_EXTRA_ORIGINS:https://api.wakeelk.org https://files.wakeelk.org}; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; report-uri /v1/csp-reports"
+}
+
 :{$PORT:8080} {
 	handle /v1/* {
 		reverse_proxy {$API_UPSTREAM} {
@@ -30,6 +45,7 @@
 	# Studio's. Authority is decided by requireAdmin on the server; serving the bundle grants
 	# nothing, which is why this needs no matcher on a cookie.
 	handle_path /admin/* {
+		import studio_csp
 		encode zstd gzip
 		root * /srv/admin
 		header /assets/* Cache-Control "public, max-age=31536000, immutable"
@@ -46,6 +62,7 @@
 		header_regexp Cookie (^|;\s*)(__Secure-)?wakeel\.session_token=
 	}
 	handle @signedInRoot {
+		import studio_csp
 		root * /srv
 		rewrite * /index.html
 		file_server
@@ -59,6 +76,7 @@
 	}
 
 	handle {
+		import studio_csp
 		# API ETags are document revisions and must survive a round trip in If-Match.
 		encode zstd gzip
 		root * /srv
