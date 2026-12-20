@@ -10,6 +10,7 @@ import {
 } from "@wakeel/contracts";
 import { cardsFor, createCardLedger, createTagFilter, stripCardTags, type TagFilter } from "./cards";
 import { type Approver, compileAgent } from "./compile";
+import { confirmAnswer } from "./confirm";
 import {
   changedContext,
   latestContext,
@@ -56,8 +57,8 @@ export interface TurnResult {
   status: TurnStatus;
   /** What the user sees, in order. */
   messages: string[];
-  /** Tool calls waiting for a decision, when `status` is `waiting_approval`. */
-  pending: { callId: string; tool: string; args: Record<string, unknown> }[];
+  /** Tool calls waiting for a decision, when `status` is `waiting_approval`; `confirm` when the customer decides. */
+  pending: { callId: string; tool: string; args: Record<string, unknown>; confirm?: boolean }[];
   tokens: RunTokens;
   modelCalls: number;
   ms: number;
@@ -88,7 +89,8 @@ export const RUN_ERRORS = {
   },
 } as const satisfies Record<string, RunError>;
 
-type PendingCall = { callId: string; tool: string; args: Record<string, unknown> };
+/** `confirm`: the customer decides it in the conversation (ADR-128 step 2), not a person on the team. */
+type PendingCall = { callId: string; tool: string; args: Record<string, unknown>; confirm?: boolean };
 
 /** Tool calls of the last model message that wait for approval, in the order the middleware asks. */
 function pendingFrom(messages: BaseMessage[], approvals: Set<string>): PendingCall[] {
@@ -144,7 +146,7 @@ export async function runTurn(opts: RunTurnOptions): Promise<TurnResult> {
     const filters = new Map<string, TagFilter>();
     const stepCodes = new Map<string, string[]>();
     const sentCards = new Map<string, number>();
-    const { agent, approvals, recursionLimit } = await compileAgent({
+    const { agent, approvals, confirms, recursionLimit } = await compileAgent({
       spec,
       ports,
       checkpointer: opts.checkpointer,
@@ -158,7 +160,27 @@ export async function runTurn(opts: RunTurnOptions): Promise<TurnResult> {
     const config = { configurable: { thread_id: opts.threadId }, signal, recursionLimit };
 
     let input: { messages: BaseMessage[] } | Command;
-    if (opts.input.kind === "message") {
+    // ADR-128 step 2: a plain yes or no while the customer's confirmation is pending is their answer.
+    const customerAnswer = async (text: string): Promise<ApprovalDecision[] | undefined> => {
+      if (confirms.size === 0) return undefined;
+      const reply = confirmAnswer(text);
+      if (!reply) return undefined;
+      const state = await agent.graph.getState(config);
+      if (!state.tasks.some((t) => (t.interrupts ?? []).length > 0)) return undefined;
+      const pending = pendingFrom((state.values as { messages?: BaseMessage[] }).messages ?? [], approvals);
+      if (pending.length === 0 || !pending.every((p) => confirms.has(p.tool))) return undefined;
+      return pending.map((p) => ({
+        callId: p.callId,
+        decision: reply,
+        ...(reply === "reject"
+          ? { note: "The customer cancelled this. Do not retry it; ask what they would like instead." }
+          : {}),
+      }));
+    };
+    const answered = opts.input.kind === "message" ? await customerAnswer(opts.input.text) : undefined;
+    const decisions = opts.input.kind === "approval" ? opts.input.decisions : answered;
+
+    if (opts.input.kind === "message" && !answered) {
       let block: string | undefined;
       if (opts.input.context) {
         const state = await agent.graph.getState(config);
@@ -172,7 +194,7 @@ export async function runTurn(opts: RunTurnOptions): Promise<TurnResult> {
       const waiting = state.tasks.some((t) => (t.interrupts ?? []).length > 0);
       const pending = pendingFrom((state.values as { messages?: BaseMessage[] }).messages ?? [], approvals);
       if (!waiting || pending.length === 0) return finish("failed", [], RUN_ERRORS.noPending);
-      const byId = new Map(opts.input.decisions.map((d) => [d.callId, d]));
+      const byId = new Map((decisions ?? []).map((d) => [d.callId, d]));
       if (pending.some((p) => !byId.has(p.callId))) return finish("failed", pending, RUN_ERRORS.decisions);
       input = new Command({
         resume: {
@@ -257,7 +279,9 @@ export async function runTurn(opts: RunTurnOptions): Promise<TurnResult> {
 
     if (interrupted) {
       const state = await agent.graph.getState(config);
-      const pending = pendingFrom((state.values as { messages?: BaseMessage[] }).messages ?? [], approvals);
+      const pending = pendingFrom((state.values as { messages?: BaseMessage[] }).messages ?? [], approvals).map((p) =>
+        confirms.has(p.tool) ? { ...p, confirm: true } : p,
+      );
       const event: AgentRunEvent = {
         type: "approval_required",
         at: ports.now().toISOString(),

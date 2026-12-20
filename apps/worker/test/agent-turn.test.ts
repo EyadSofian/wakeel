@@ -310,6 +310,47 @@ describe("agent turns", () => {
     expect(await botTexts(c)).toEqual(["زميل من الفريق هيكمل معاكي التسجيل."]);
   });
 
+  // ADR-128 step 2: the customer confirms on a card the runtime draws, and their "yes" runs it once.
+  test("in a live conversation the customer confirms on a card, and their answer runs the action once", async () => {
+    const confirming = AgentSpec.parse({
+      ...spec,
+      tools: [{ ...spec.tools[0], approval: "confirm", confirmText: "أسجّل بياناتك عند فريق المبيعات؟" }],
+    });
+    const c = await seed(confirming, "live");
+    const model = fakeModel()
+      .respond(
+        new AIMessage({
+          content: "",
+          tool_calls: [{ id: "call_lead", name: "create_lead", args: { name: "Mai" }, type: "tool_call" }],
+        }),
+      )
+      .respond(new AIMessage("تم، هيكلمك حد من المبيعات."));
+    const http: unknown[] = [];
+    const { d } = deps(model, http);
+    await send(c, "سجلني، اسمي مي");
+    await drainConversation(d, c.conversationId);
+
+    expect(http).toHaveLength(0);
+    const card = (await su(
+      "select type, payload from messages where conversation_id = $1 and direction = 'out' order by seq",
+      [c.conversationId],
+    )) as { type: string; payload: { text: string; options: { label: string; value: string }[] } }[];
+    expect(card.map((m) => m.type)).toEqual(["choice"]);
+    expect(card[0]?.payload.text).toContain("أسجّل بياناتك عند فريق المبيعات؟");
+    expect(card[0]?.payload.text).toContain("name: Mai");
+    expect(card[0]?.payload.options.map((o) => o.label)).toEqual(["تأكيد", "إلغاء"]);
+
+    await send(c, "أيوه");
+    await drainConversation(d, c.conversationId);
+    expect(http).toHaveLength(1);
+    expect(http[0]).toMatchObject({ url: "https://crm.example.com/leads", body: '{"name":"Mai"}' });
+    const turns = (await su("select status from turns where conversation_id = $1 order by started_at", [
+      c.conversationId,
+    ])) as { status: string }[];
+    expect(turns.map((t) => t.status)).toEqual(["waiting", "completed"]);
+    expect((await botTexts(c)).at(-1)).toBe("تم، هيكلمك حد من المبيعات.");
+  });
+
   test("fails a turn clearly when the model cannot be reached, and the next message still works", async () => {
     const c = await seed();
     const broken = fakeModel().alwaysThrow(new Error("401 invalid key"));

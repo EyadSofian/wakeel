@@ -1,7 +1,7 @@
 import { HumanMessage } from "@langchain/core/messages";
 import { type StructuredToolInterface, tool } from "@langchain/core/tools";
 import type { BaseCheckpointSaver } from "@langchain/langgraph";
-import { AGENT_MAIN, type AgentSpec, approvalTools, type SubagentSpec, searchToolName } from "@wakeel/contracts";
+import { AGENT_MAIN, type AgentSpec, type SubagentSpec, searchToolName } from "@wakeel/contracts";
 import { createAgent, humanInTheLoopMiddleware, modelFallbackMiddleware } from "langchain";
 import type { CardLedger } from "./cards";
 import {
@@ -51,8 +51,10 @@ export type Approver = "person" | "none";
 
 export interface CompiledAgent {
   agent: ReturnType<typeof createAgent>;
-  /** Tool names that pause for a person's decision. */
+  /** Tool names that pause for a decision: a person's or the customer's. */
   approvals: Set<string>;
+  /** Those of them the customer decides in the conversation (ADR-128 step 2). */
+  confirms: Set<string>;
   /** Super-steps allowed for one turn: every model call and tool round with room to spare. */
   recursionLimit: number;
 }
@@ -191,17 +193,24 @@ function withoutApprover(t: CompiledTool, ports: AgentPorts, handedOff: { done: 
 export async function compileAgent(opts: CompileOptions): Promise<CompiledAgent> {
   const { spec, ports } = opts;
   const tools = await compileTools(spec, ports, opts.signal, opts.ledger);
-  const approvals = new Set(spec.tools.filter((t) => t.approval === "always").flatMap((t) => expandedNames(t, tools)));
-  // approvalTools() covers declared names; expandedNames() adds each allowed MCP tool.
-  for (const n of approvalTools(spec)) if (tools.has(n)) approvals.add(n);
-  if (opts.approver === "none" && approvals.size > 0) {
+  const named = (mode: "always" | "confirm") => {
+    const names = new Set(spec.tools.filter((t) => t.approval === mode).flatMap((t) => expandedNames(t, tools)));
+    // Declared names too; expandedNames() adds each allowed MCP tool and each CRM action.
+    for (const t of spec.tools) if (t.approval === mode && tools.has(t.name)) names.add(t.name);
+    return names;
+  };
+  const byPerson = named("always");
+  // ADR-128 step 2: the customer is in every conversation, so their confirmation pauses everywhere.
+  const confirms = named("confirm");
+  if (opts.approver === "none" && byPerson.size > 0) {
     const handedOff = { done: false };
-    for (const n of approvals) {
+    for (const n of byPerson) {
       const t = tools.get(n);
       if (t) tools.set(n, withoutApprover(t, ports, handedOff));
     }
-    approvals.clear();
+    byPerson.clear();
   }
+  const approvals = new Set([...byPerson, ...confirms]);
   const { model, fallbacks, id } = await modelWithFallbacks(spec, undefined, ports);
   const fastId = opts.smallTalk ? spec.model.fast : undefined;
   const fast = fastId ? await ports.chatModel({ ...spec.model, id: fastId, fallbacks: [] }, "agent") : undefined;
@@ -251,5 +260,5 @@ export async function compileAgent(opts: CompileOptions): Promise<CompiledAgent>
         : []),
     ],
   });
-  return { agent, approvals, recursionLimit: spec.limits.modelCalls * 3 + spec.limits.toolCalls + 10 };
+  return { agent, approvals, confirms, recursionLimit: spec.limits.modelCalls * 3 + spec.limits.toolCalls + 10 };
 }

@@ -146,7 +146,7 @@ export function ConnectorFields({
                 const carried = Object.fromEntries(
                   Object.entries(fixed).filter(([k]) => (keep ? k in keep.shape : false)),
                 );
-                set({ approval: connectorActionWrites(action) ? "always" : "never" } as Partial<ToolSpec>);
+                set({ approval: connectorActionWrites(action) ? "confirm" : "never" } as Partial<ToolSpec>);
                 apply(action, carried);
               }}
             >

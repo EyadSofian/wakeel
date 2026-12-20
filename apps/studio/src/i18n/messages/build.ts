@@ -49,7 +49,7 @@ export const buildEn = {
   "build.publish.notesHelp": "What changed, for whoever reads the version list later.",
   "build.publish.unconfirmed.title": "Some tools act without anyone confirming",
   "build.publish.unconfirmed.body":
-    "A message, a document or a web page could lead the agent to use them. To have a person approve first, turn on “Ask a person before it runs” in the tool’s settings.",
+    "A message, a document or a web page could lead the agent to use them. To ask first, set “Before it runs” to “The customer confirms” in the tool’s settings.",
   "build.publish.unconfirmed.accept": "I understand these tools can act without anyone confirming",
 
   "build.conflict.title": "This agent was changed somewhere else",

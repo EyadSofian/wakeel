@@ -74,7 +74,7 @@ describe("AgentSpec", () => {
       fixed: { spreadsheetId: "fixture_sheet_0001", range: "Sales!A:A" },
       input: { type: "object" },
     };
-    expect(ConnectorToolSpec.parse(tool)).toMatchObject({ approval: "always" });
+    expect(ConnectorToolSpec.parse(tool)).toMatchObject({ approval: "confirm" });
     expect(ConnectorToolSpec.safeParse({ ...tool, action: "get_record" }).success).toBe(false);
     expect(ConnectorToolSpec.safeParse({ ...tool, accessToken: "fixture-token" }).success).toBe(false);
     expect(ConnectorToolSpec.safeParse({ ...tool, fixed: { ...tool.fixed, url: "https://x.test" } }).success).toBe(
@@ -274,8 +274,8 @@ describe("the CRM tool (ADR-115 §5)", () => {
 });
 
 /**
- * ADR-128 §D: a tool that can act outside Wakeel starts out needing a person's approval; a tool
- * that only reads, or writes the customer's own record, does not. An explicit value always wins,
+ * ADR-128 §D and step 2: a tool that can act outside Wakeel starts out asking the customer to
+ * confirm; a tool that only reads, or writes the customer's own record, does not. An explicit value always wins,
  * so agents saved before the change keep what they had.
  */
 describe("approval defaults (ADR-128)", () => {
@@ -285,17 +285,17 @@ describe("approval defaults (ADR-128)", () => {
 
   test.each([
     ["GET", "never"],
-    ["POST", "always"],
-    ["PUT", "always"],
-    ["PATCH", "always"],
-    ["DELETE", "always"],
+    ["POST", "confirm"],
+    ["PUT", "confirm"],
+    ["PATCH", "confirm"],
+    ["DELETE", "confirm"],
   ])("an HTTP %s tool defaults to %s", (method, expected) => {
     expect(http(method).approval).toBe(expected);
   });
 
-  test("an MCP server defaults to always: its tools may change anything", () => {
+  test("an MCP server defaults to confirm: its tools may change anything", () => {
     const tool = ToolSpec.parse({ ...base, kind: "mcp", url: "https://mcp.example.com/sse", allow: ["lookup"] });
-    expect(tool.approval).toBe("always");
+    expect(tool.approval).toBe("confirm");
   });
 
   test("a code tool needs approval only when it reaches the network", () => {
@@ -306,7 +306,7 @@ describe("approval defaults (ADR-128)", () => {
       source: 'const r = await fetch("https://api.example.com/x", { method: "POST" });\nreturn r.json();',
     });
     expect(pure.approval).toBe("never");
-    expect(network.approval).toBe("always");
+    expect(network.approval).toBe("confirm");
   });
 
   test("CRM and table writes bound to the customer's own record stay never (ADR-115)", () => {
@@ -329,11 +329,22 @@ describe("approval defaults (ADR-128)", () => {
     expect(mcp.approval).toBe("never");
   });
 
+  test("a person's approval and the customer's confirmation are both kept when chosen", () => {
+    expect(http("POST", { approval: "always" }).approval).toBe("always");
+    expect(http("GET", { approval: "confirm", confirmText: "أأرسل طلبك الآن؟" })).toMatchObject({
+      approval: "confirm",
+      confirmText: "أأرسل طلبك الآن؟",
+    });
+    expect(
+      ToolSpec.safeParse({ ...base, kind: "http", method: "POST", url: "https://x.test/a", confirmText: "x" }).success,
+    ).toBe(false);
+  });
+
   test("defaultApproval says the same thing the schema fills in", () => {
-    expect(defaultApproval({ kind: "http", method: "POST" })).toBe("always");
+    expect(defaultApproval({ kind: "http", method: "POST" })).toBe("confirm");
     expect(defaultApproval({ kind: "http", method: "GET" })).toBe("never");
-    expect(defaultApproval({ kind: "mcp" })).toBe("always");
-    expect(defaultApproval({ kind: "code", source: "return fetch(u)" })).toBe("always");
+    expect(defaultApproval({ kind: "mcp" })).toBe("confirm");
+    expect(defaultApproval({ kind: "code", source: "return fetch(u)" })).toBe("confirm");
     expect(defaultApproval({ kind: "code", source: "return 1" })).toBe("never");
     expect(defaultApproval({ kind: "crm" })).toBe("never");
     expect(defaultApproval({ kind: "handoff" })).toBe("never");

@@ -114,7 +114,7 @@ describe("connector cards (ADR-120)", () => {
     };
     expect(tool.kind).toBe("connector");
     expect(tool.connectionId).toBe(ODOO_ID);
-    expect(tool.approval).toBe("always");
+    expect(tool.approval).toBe("confirm");
     expect(Object.keys(tool.input.properties)).toContain("phone");
     const read = libraryTool("zoho_find", base as never) as unknown as { approval: string; connectionId: string };
     expect(read).toMatchObject({ approval: "never", connectionId: "" });
@@ -129,8 +129,8 @@ describe("approval on library cards (ADR-128)", () => {
     model: { id: "gpt-6.1-terra" },
   });
 
-  test("a card that posts to another system starts needing approval", () => {
-    expect(libraryTool("chatwoot_note", base as never)).toMatchObject({ method: "POST", approval: "always" });
+  test("a card that posts to another system starts with the customer confirming", () => {
+    expect(libraryTool("chatwoot_note", base as never)).toMatchObject({ method: "POST", approval: "confirm" });
   });
 
   test("a card that only computes starts without approval", () => {

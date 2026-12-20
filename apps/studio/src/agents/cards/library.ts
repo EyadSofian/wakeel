@@ -6,7 +6,7 @@ import type {
   IntegrationProvider,
   ToolSpec,
 } from "@wakeel/contracts/browser";
-import { defaultApproval } from "@wakeel/contracts/browser";
+import { defaultApproval, type ToolApproval } from "@wakeel/contracts/browser";
 import {
   ArrowLeftRight,
   AudioLines,
@@ -180,7 +180,7 @@ export function libraryTool(
     url: string,
     secret: string | undefined,
     input: Record<string, unknown>,
-    approval: "never" | "always" = defaultApproval({ kind: "http", method }),
+    approval: ToolApproval = defaultApproval({ kind: "http", method }),
   ): ToolSpec => ({
     kind: "http",
     name: freeName(spec, name),

@@ -17,6 +17,15 @@ export {
   type StoredWrite,
 } from "./checkpoint";
 export { type Approver, type CompiledAgent, type CompileOptions, compileAgent } from "./compile";
+export {
+  CANCEL_VALUE,
+  CONFIRM_VALUE,
+  type ConfirmCall,
+  type ConfirmLanguage,
+  confirmAnswer,
+  confirmCard,
+  confirmLanguage,
+} from "./confirm";
 export { CONTEXT_MAX_CHARS, type UserContextInput, userContextBlock } from "./context";
 export {
   MCP_PROTOCOL_VERSION,

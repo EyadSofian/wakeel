@@ -124,8 +124,8 @@ describe("approval on a new tool (ADR-128)", () => {
     expect(newTool(base, "http")).toMatchObject({ method: "GET", approval: "never" });
   });
 
-  test("a new MCP server starts needing approval: its tools may change anything", () => {
-    expect(newMcpTool(base).approval).toBe("always");
+  test("a new MCP server starts with the customer confirming: its tools may change anything", () => {
+    expect(newMcpTool(base).approval).toBe("confirm");
   });
 
   test("a new function and a hand-over start without approval", () => {
