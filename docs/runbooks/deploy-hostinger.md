@@ -56,6 +56,27 @@ attempt counts against Let's Encrypt's limit of 5 failures per name per hour.
 
 A variable change: edit `env/<service>.env`, then `docker compose up -d <service>`.
 
+## Isolation of sandbox, parser and egress (security audit F-05)
+
+`sandbox`, `parser` and `egress` handle untrusted input, so `compose.yml` puts them on internal
+networks of their own and runs them read-only, with no capabilities, `no-new-privileges`, a
+`noexec` `/tmp` and a process cap. The sandbox reaches only egress and only the worker reaches it;
+the parser reaches nothing and only the worker reaches it. `tools/test/compose-isolation.test.ts`
+fails if an edit undoes this.
+
+Applying it the first time (copy the new `compose.yml`, then):
+
+```bash
+docker compose up -d egress sandbox parser worker
+docker compose ps egress sandbox parser worker
+docker compose logs --since 2m sandbox parser egress | grep -i -E "error|EROFS|EACCES" || true
+```
+
+Then upload one PDF to a knowledge base and run one agent tool that calls an HTTP tool: those are
+the parser and the sandbox-to-egress paths. To undo, restore `compose.yml.before-f05` and run the
+same `up -d`. Never give one of these three a database or Redis variable, or add it to `default`
+(egress excepted: it needs the internet).
+
 ## Backups
 
 `backup.sh` runs at 02:30 UTC (`/etc/cron.d/wakeel-backup`, log `/var/log/wakeel-backup.log`):

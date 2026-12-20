@@ -15,7 +15,8 @@
     "@wakeel/retrieval": "workspace:*",
     "@wakeel/sandbox-client": "workspace:*",
     "@wakeel/testing": "workspace:*",
-    "ioredis": "6.0.0"
+    "ioredis": "6.0.0",
+    "yaml": "2.9.1"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
