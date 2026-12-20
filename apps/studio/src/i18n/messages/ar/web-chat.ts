@@ -147,8 +147,10 @@ export const webChatAr: Record<keyof typeof webChatEn, string> = {
   "webChat.install.embedHelp": "اختر طريقة ظهور الدردشة، ثم الصق الكود قبل ‎</body>‎ في كل صفحة تريد أن تظهر فيها.",
   "webChat.install.snippet": "وسم HTML",
   "webChat.install.origins": "المواقع التي يمكنها فتح الدردشة",
-  "webChat.install.anyOrigin": "يمكن لأي موقع فتح هذه الدردشة.",
-  "webChat.install.originsHelp": "قصرها على مواقعك من إعدادات القناة في صفحة القنوات.",
+  "webChat.install.anyOrigin": "يمكن لأي موقع فتح هذه الدردشة",
+  "webChat.install.anyOriginRisk": "يستطيع موقع آخر وضعها في صفحاته، وكل رد هناك يُحسب من باقتك. حدّد مواقعك لمنع ذلك.",
+  "webChat.install.originsHelp": "أضف مواقعك أو عدّلها من إعدادات القناة في صفحة القنوات.",
+  "webChat.install.openChannels": "افتح القنوات",
 
   "webChat.identity.title": "الزوار المسجلون",
   "webChat.identity.on": "مُعدّ",

@@ -72,6 +72,17 @@ const SHOTS: { screen: string; states: ShotState[]; prepare?: (page: Page, state
     },
   },
   {
+    // Security audit F-08: no allowed sites, so the Deploy page warns that any site can use it.
+    screen: "web-chat-install-open",
+    states: ["anyOrigin", "rtl"],
+    prepare: async (page) => {
+      await page.getByRole("link", { name: /^(Deploy|النشر على موقعك)$/ }).click();
+      const warning = page.getByText(/Any website can open this chat|يمكن لأي موقع فتح هذه الدردشة/);
+      await warning.scrollIntoViewIfNeeded();
+      await expect(warning).toBeVisible();
+    },
+  },
+  {
     screen: "web-chat-draft",
     states: ["default", "rtl"],
     prepare: async (page) => {
@@ -95,7 +106,10 @@ for (const shot of SHOTS.filter((s) => !only || s.screen.startsWith(only))) {
           if (state === "rtl") await page.addInitScript(() => localStorage.setItem("wakeel-studio-locale", "ar"));
           await page.setViewportSize({ width, height });
           await mockAgents(page, "default");
-          await mockWebChat(page, state === "rtl" ? "default" : state);
+          await mockWebChat(
+            page,
+            state === "rtl" ? (shot.states.includes("anyOrigin") ? "anyOrigin" : "default") : state,
+          );
           await page.clock.setFixedTime(SHOT_TIME);
           await page.goto(ROUTE);
           if (state !== "loading") await page.waitForLoadState("networkidle");

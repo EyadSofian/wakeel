@@ -152,8 +152,11 @@ export const webChatEn = {
     "Choose how the chat appears, then paste the code before </body> on every page where it should show.",
   "webChat.install.snippet": "HTML",
   "webChat.install.origins": "Sites that may open the chat",
-  "webChat.install.anyOrigin": "Any site can open this chat.",
-  "webChat.install.originsHelp": "Limit it to your own sites in the channel's settings under Channels.",
+  "webChat.install.anyOrigin": "Any website can open this chat",
+  "webChat.install.anyOriginRisk":
+    "Another site could put it on its own pages, and every reply there counts against your plan. List your own sites to stop that.",
+  "webChat.install.originsHelp": "Add or change your sites in the channel's settings under Channels.",
+  "webChat.install.openChannels": "Open Channels",
 
   "webChat.identity.title": "Signed-in visitors",
   "webChat.identity.on": "Set up",

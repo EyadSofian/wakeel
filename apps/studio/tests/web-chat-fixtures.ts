@@ -8,7 +8,8 @@ import { BOT, json, problem, SHOT_TIME, WS } from "./agents-fixtures";
  * Arabic and mixed-direction popups, a save that returns a new ETag (or a conflict), the AI's
  * proposals, and the preview page itself. Registered after `mockAgents`.
  */
-export type WebChatState = "default" | "empty" | "loading" | "error" | "conflict";
+/** `anyOrigin`: the default channel with no allowed sites, so the Deploy page warns (audit F-08). */
+export type WebChatState = "default" | "empty" | "loading" | "error" | "conflict" | "anyOrigin";
 
 export const CHANNEL = "chn_01m9es2j2qzp9vvvrfg07epa41";
 const at = (minutes: number) => new Date(SHOT_TIME.getTime() - minutes * 60_000).toISOString();
@@ -114,6 +115,7 @@ export interface WebChatCalls {
 export async function mockWebChat(page: Page, state: WebChatState): Promise<WebChatCalls> {
   const calls: WebChatCalls = { saves: [], drafts: 0, uploads: [] };
   let current = view(SETTINGS, '"w-0000000000000001"');
+  if (state === "anyOrigin") current = { ...current, origins: [] };
   const preview = widgetPreviewPage();
   await page.route("**/chat/v1/preview.html", (route) =>
     route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: preview.html }),
