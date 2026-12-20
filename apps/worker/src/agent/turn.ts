@@ -290,6 +290,9 @@ export async function runAgentTurn(run: AgentTurnRun): Promise<AgentTurnOutcome>
     input,
     emit,
     ...(run.signal ? { signal: run.signal } : {}),
+    // ADR-128 step 3: only the Studio test chat (and evals) can answer an approval. A live channel
+    // (web chat, Inbox, WhatsApp) has no one to ask, so such a tool hands off instead of waiting.
+    approver: ctx.mode === "live" ? "none" : "person",
   };
   let result: TurnResult | undefined;
   try {

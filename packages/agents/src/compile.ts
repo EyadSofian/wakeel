@@ -15,6 +15,7 @@ import {
 } from "./middleware";
 import type { AgentPorts } from "./ports";
 import { mainPrompt, subagentPrompt } from "./prompt";
+import { preview } from "./text";
 import { type CompiledTool, compileTools, expandedNames, failure } from "./tools";
 
 /**
@@ -38,7 +39,15 @@ export interface CompileOptions {
   ledger?: CardLedger;
   /** The turn's message is only small talk (ADR-110 §4); with `model.fast`, its first call is fast. */
   smallTalk?: boolean;
+  /**
+   * Who can answer an approval in this conversation (ADR-128 step 3). `person` (the default): the
+   * turn pauses and the Studio test chat or the Bridge decides. `none` (a live channel): nobody can,
+   * so a tool that needs approval is not run and the conversation is handed to a person instead.
+   */
+  approver?: Approver;
 }
+
+export type Approver = "person" | "none";
 
 export interface CompiledAgent {
   agent: ReturnType<typeof createAgent>;
@@ -146,6 +155,38 @@ function subagentTool(
   ) as StructuredToolInterface;
 }
 
+/**
+ * ADR-128 step 3: a tool that needs approval, in a conversation where no one can give it. It keeps
+ * the tool's name, description and schema, so the model calls it as before, but it never runs the
+ * action: it hands the conversation to a person (once per turn) with what was asked, and tells the
+ * model to say so. A turn left waiting for a decision nobody can make is the worse failure.
+ */
+function withoutApprover(t: CompiledTool, ports: AgentPorts, handedOff: { done: boolean }): CompiledTool {
+  const langchain = tool(
+    async (input: Record<string, unknown>, runtime: { signal?: AbortSignal }) => {
+      if (!handedOff.done) {
+        handedOff.done = true;
+        await ports.handoff({
+          reason: `"${t.name}" needs a person's approval, and no one can approve it in this conversation`.slice(0, 500),
+          summary:
+            `The agent asked to run "${t.name}" with ${preview(input ?? {})}. It was not run: it needs a person's approval. Check the request, and do it by hand if it is right.`.slice(
+              0,
+              2000,
+            ),
+          signal: runtime.signal ?? new AbortController().signal,
+        });
+      }
+      return failure(
+        "This action needs a person's approval, which no one can give in this conversation. It was not run, and a person has been asked to take over.",
+        "Tell the user in one short sentence, in their language, that a person will follow up on this. Do not retry it and do not keep answering.",
+        "approval_unavailable",
+      );
+    },
+    { name: t.langchain.name, description: t.langchain.description, schema: t.langchain.schema as never },
+  );
+  return { ...t, langchain: langchain as StructuredToolInterface };
+}
+
 /** Builds the main agent for one turn. */
 export async function compileAgent(opts: CompileOptions): Promise<CompiledAgent> {
   const { spec, ports } = opts;
@@ -153,6 +194,14 @@ export async function compileAgent(opts: CompileOptions): Promise<CompiledAgent>
   const approvals = new Set(spec.tools.filter((t) => t.approval === "always").flatMap((t) => expandedNames(t, tools)));
   // approvalTools() covers declared names; expandedNames() adds each allowed MCP tool.
   for (const n of approvalTools(spec)) if (tools.has(n)) approvals.add(n);
+  if (opts.approver === "none" && approvals.size > 0) {
+    const handedOff = { done: false };
+    for (const n of approvals) {
+      const t = tools.get(n);
+      if (t) tools.set(n, withoutApprover(t, ports, handedOff));
+    }
+    approvals.clear();
+  }
   const { model, fallbacks, id } = await modelWithFallbacks(spec, undefined, ports);
   const fastId = opts.smallTalk ? spec.model.fast : undefined;
   const fast = fastId ? await ports.chatModel({ ...spec.model, id: fastId, fallbacks: [] }, "agent") : undefined;

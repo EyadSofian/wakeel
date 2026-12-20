@@ -16,7 +16,7 @@ export {
   type StoredCheckpoint,
   type StoredWrite,
 } from "./checkpoint";
-export { type CompiledAgent, type CompileOptions, compileAgent } from "./compile";
+export { type Approver, type CompiledAgent, type CompileOptions, compileAgent } from "./compile";
 export { CONTEXT_MAX_CHARS, type UserContextInput, userContextBlock } from "./context";
 export {
   MCP_PROTOCOL_VERSION,

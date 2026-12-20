@@ -368,3 +368,82 @@ describe("error detail", () => {
     expect(step && "error" in step ? step.error?.detail : undefined).toContain("400");
   });
 });
+
+/*
+ * ADR-128 step 3: nobody can answer an approval in a live channel (web chat, Inbox, WhatsApp), so a
+ * tool that needs one must not leave the turn waiting forever. It is not run, the conversation goes
+ * to a person, and the model tells the customer. And a conversation already left waiting (before this
+ * change) must not stay broken when the customer writes again.
+ */
+describe("approvals with no one to approve (ADR-128 step 3)", () => {
+  test("in a live channel an action that needs approval is not run and hands off instead of waiting", async () => {
+    const h = harness();
+    const model = h.models.get("test-main");
+    model?.respond(calls([{ name: "create_lead", args: { name: "Mai", phone: "0100" }, id: "call_lead" }]));
+    model?.respond(new AIMessage("هحوّلك لزميل من الفريق يكمل معاك طلب التسجيل."));
+    const result = await runTurn({
+      spec: spec(),
+      ports: h.ports,
+      checkpointer: h.checkpointer,
+      threadId: thread,
+      input: { kind: "message", text: "سجلني، اسمي مي 0100" },
+      emit: h.emit,
+      approver: "none",
+    });
+
+    expect(result.status).toBe("completed");
+    expect(h.http).toHaveLength(0);
+    expect(h.handoffs).toHaveLength(1);
+    expect(h.handoffs[0]?.reason).toContain("create_lead");
+    expect(h.handoffs[0]?.summary).toContain("0100");
+    expect(h.events.some((e) => e.type === "approval_required")).toBe(false);
+    expect(h.events.find((e) => e.type === "tool_finished")).toMatchObject({
+      tool: "create_lead",
+      ok: false,
+      error: { code: "approval_unavailable" },
+    });
+    const told = (model?.calls[1]?.messages ?? []).find((m) => ToolMessage.isInstance(m));
+    expect(String(told?.content)).toContain("a person");
+    expect(result.messages).toEqual(["هحوّلك لزميل من الفريق يكمل معاك طلب التسجيل."]);
+  });
+
+  test("the model asking twice hands off once", async () => {
+    const h = harness();
+    const model = h.models.get("test-main");
+    model?.respond(calls([{ name: "create_lead", args: { name: "Mai" }, id: "a" }]));
+    model?.respond(calls([{ name: "create_lead", args: { name: "Mai" }, id: "b" }]));
+    model?.respond(new AIMessage("حد من الفريق هيكلمك."));
+    await runTurn({
+      spec: spec(),
+      ports: h.ports,
+      checkpointer: h.checkpointer,
+      threadId: thread,
+      input: { kind: "message", text: "سجلني" },
+      emit: h.emit,
+      approver: "none",
+    });
+    expect(h.handoffs).toHaveLength(1);
+    expect(h.http).toHaveLength(0);
+  });
+
+  test("a new message after an unanswered approval does not leave the call without a result", async () => {
+    const h = harness();
+    const model = h.models.get("test-main");
+    model?.respond(calls([{ name: "create_lead", args: { name: "Mai" }, id: "call_lead" }]));
+    model?.respond(new AIMessage("أيوه، أنا هنا."));
+    const base = { spec: spec(), ports: h.ports, checkpointer: h.checkpointer, threadId: thread, emit: h.emit };
+    expect((await runTurn({ ...base, input: { kind: "message", text: "سجلني" } })).status).toBe("waiting_approval");
+    const next = await runTurn({ ...base, input: { kind: "message", text: "في حد هنا؟" } });
+
+    expect(next.status).toBe("completed");
+    expect(h.http).toHaveLength(0);
+    // Every tool call the model is shown has its result, as the providers require.
+    const sent = model?.calls[1]?.messages ?? [];
+    const asked = sent.flatMap((m) => (AIMessage.isInstance(m) ? (m.tool_calls ?? []).map((c) => c.id) : []));
+    const answered = sent.flatMap((m) => (ToolMessage.isInstance(m) ? [m.tool_call_id] : []));
+    expect(asked).toEqual(["call_lead"]);
+    expect(answered).toEqual(["call_lead"]);
+    const closed = sent.find((m) => ToolMessage.isInstance(m));
+    expect(String(closed?.content)).toContain("Not run");
+  });
+});

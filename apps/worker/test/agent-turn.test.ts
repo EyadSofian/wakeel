@@ -65,7 +65,7 @@ const spec = AgentSpec.parse({
   ],
 });
 
-async function seed(agentSpec: AgentSpec = spec) {
+async function seed(agentSpec: AgentSpec = spec, mode: "emulator" | "live" = "emulator") {
   const userId = newId("usr");
   await su("insert into users (id, email, name) values ($1, $2, 'Builder')", [userId, `${userId}@example.test`]);
   const { workspace } = await createWorkspace(db, {
@@ -86,7 +86,7 @@ async function seed(agentSpec: AgentSpec = spec) {
       sql`insert into end_users (id, workspace_id, bot_id, connection_id, external_id) values (${ids.endUserId}, ${ws}, ${botId}, ${ids.connectionId}, 'builder')`,
     );
     await tx.execute(sql`insert into conversations (id, workspace_id, bot_id, connection_id, end_user_id, external_id, mode, status, state, state_bytes)
-      values (${ids.conversationId}, ${ws}, ${botId}, ${ids.connectionId}, ${ids.endUserId}, 'test-1', 'emulator', 'idle', ${JSON.stringify(emptyState())}::jsonb, 60)`);
+      values (${ids.conversationId}, ${ws}, ${botId}, ${ids.connectionId}, ${ids.endUserId}, 'test-1', ${mode}, 'idle', ${JSON.stringify(emptyState())}::jsonb, 60)`);
   });
   return ids;
 }
@@ -279,6 +279,35 @@ describe("agent turns", () => {
     expect(http).toHaveLength(1);
     expect(http[0]).toMatchObject({ url: "https://crm.example.com/leads", method: "POST", body: '{"name":"Mai"}' });
     expect(await botTexts(c)).toEqual(["سجلتك يا مي."]);
+  });
+
+  // ADR-128 step 3: a live channel has no one to approve, so the turn hands off instead of waiting.
+  test("in a live conversation an action that needs approval hands off instead of waiting", async () => {
+    const c = await seed(spec, "live");
+    const model = fakeModel()
+      .respond(
+        new AIMessage({
+          content: "",
+          tool_calls: [{ id: "call_lead", name: "create_lead", args: { name: "Mai" }, type: "tool_call" }],
+        }),
+      )
+      .respond(new AIMessage("زميل من الفريق هيكمل معاكي التسجيل."));
+    const http: unknown[] = [];
+    const { d } = deps(model, http);
+    await send(c, "سجلني، اسمي مي");
+    await drainConversation(d, c.conversationId);
+
+    expect(http).toHaveLength(0);
+    const turns = (await su("select status from turns where conversation_id = $1", [c.conversationId])) as {
+      status: string;
+    }[];
+    expect(turns.map((t) => t.status)).toEqual(["handed_off"]);
+    const [conv] = (await su("select status, handoff from conversations where id = $1", [c.conversationId])) as {
+      status: string;
+      handoff: { reason: string; summary: string } | null;
+    }[];
+    expect(conv?.handoff?.reason).toContain("create_lead");
+    expect(await botTexts(c)).toEqual(["زميل من الفريق هيكمل معاكي التسجيل."]);
   });
 
   test("fails a turn clearly when the model cannot be reached, and the next message still works", async () => {

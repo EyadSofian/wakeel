@@ -78,10 +78,37 @@ function keepContext(all: BaseMessage[], window: BaseMessage[]): BaseMessage[] {
   return copy;
 }
 
+/** What the model reads for a call that never got a result (ADR-128 step 3). */
+export const UNANSWERED_CALL =
+  "Not run: no one decided on this action before the conversation moved on. Do not assume it happened; ask the user if it is still needed.";
+
+/**
+ * Gives every tool call that has no result one, for this model call only (nothing stored changes).
+ * A turn paused for an approval and then left (the user wrote again, or no one could approve)
+ * keeps a tool call without its result in the thread, and every provider refuses such a history,
+ * so without this the conversation fails on every later message.
+ */
+export function closeUnansweredCalls(messages: BaseMessage[]): BaseMessage[] {
+  const answered = new Set(messages.flatMap((m) => (isTool(m) ? [(m as ToolMessage).tool_call_id] : [])));
+  if (!messages.some((m) => AIMessage.isInstance(m) && (m.tool_calls ?? []).some((c) => !answered.has(c.id ?? ""))))
+    return messages;
+  const out: BaseMessage[] = [];
+  for (const m of messages) {
+    out.push(m);
+    if (!AIMessage.isInstance(m)) continue;
+    for (const call of m.tool_calls ?? []) {
+      if (call.id && !answered.has(call.id))
+        out.push(new ToolMessage({ tool_call_id: call.id, name: call.name, content: UNANSWERED_CALL }));
+    }
+  }
+  return out;
+}
+
 export function historyMiddleware() {
   return createMiddleware({
     name: "WakeelHistory",
-    wrapModelCall: (request, handler) => handler({ ...request, messages: trimHistory(request.messages) }),
+    wrapModelCall: (request, handler) =>
+      handler({ ...request, messages: trimHistory(closeUnansweredCalls(request.messages)) }),
   });
 }
 

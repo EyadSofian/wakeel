@@ -9,7 +9,7 @@ import {
   type RunTokens,
 } from "@wakeel/contracts";
 import { cardsFor, createCardLedger, createTagFilter, stripCardTags, type TagFilter } from "./cards";
-import { compileAgent } from "./compile";
+import { type Approver, compileAgent } from "./compile";
 import {
   changedContext,
   latestContext,
@@ -46,6 +46,8 @@ export interface RunTurnOptions {
   input: TurnInput;
   emit: Emit;
   signal?: AbortSignal;
+  /** Who can answer an approval here (ADR-128 step 3); a live channel passes `none`. */
+  approver?: Approver;
 }
 
 export type TurnStatus = "completed" | "waiting_approval" | "stopped" | "failed";
@@ -151,6 +153,7 @@ export async function runTurn(opts: RunTurnOptions): Promise<TurnResult> {
       meter,
       ledger,
       smallTalk: opts.input.kind === "message" && isSmallTalk(opts.input.text),
+      ...(opts.approver ? { approver: opts.approver } : {}),
     });
     const config = { configurable: { thread_id: opts.threadId }, signal, recursionLimit };
 
