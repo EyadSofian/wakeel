@@ -80,3 +80,10 @@ Publish lists every write tool set to `never` and asks the builder to tick "this
 ## Delivery
 
 Step 1 is split in two PRs: (a) the per-kind defaults and the Architect rule, and (b) the Publish acknowledgement, a Studio change with its own screenshot review. Steps 2 and 3 follow, one PR each.
+
+## Step 3, as built (2026-12-20)
+
+- **The open question is settled with a test.** A new message on a conversation that is waiting for an approval starts an ordinary turn. The paused tool call stays in the thread with no result, and every provider refuses that history, so the conversation failed on every later message. `closeUnansweredCalls` (`packages/agents/src/middleware.ts`) now gives each such call a "Not run" result, for the model call only. Conversations already stuck this way recover on their next message.
+- **Who can approve.** `runTurn` takes an `approver`. The worker passes `none` for `live` conversations: the web chat, the Inbox channels and the Bridge. No live integrator sends `agent.approval` today. It passes `person` for the Studio test chat and evals.
+- **With no approver**, a tool that needs approval keeps its name, description and schema, but never runs. It hands the conversation to a person once per turn, with a summary of what was asked, and returns `approval_unavailable` to the model. The model then tells the customer in one sentence. The turn ends as `handed_off`, never `waiting`.
+

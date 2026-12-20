@@ -965,6 +965,11 @@ export const ERRORS = {
     title: "This tool call already has a different write",
     fix: "Review this call in the run timeline.",
   },
+  approval_unavailable: {
+    status: 409,
+    title: "This action needs a person's approval, and no one can approve it in this conversation",
+    fix: "A person was asked to take over. If this tool may act without anyone confirming, change its approval in the agent's tools.",
+  },
   connector_write_uncertain: {
     status: 409,
     title: "The provider write could not be confirmed",
