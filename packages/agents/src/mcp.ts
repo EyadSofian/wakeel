@@ -423,6 +423,42 @@ export function pinTool(t: McpListedTool): McpPinnedTool {
   };
 }
 
+/** Schema keywords that carry the server's own prose rather than the shape of the input. */
+const PROSE_KEYWORDS = new Set(["description", "title", "examples", "$comment"]);
+
+/** A schema node without the server's prose; `properties` keys are input names and stay. */
+function withoutProse(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(withoutProse);
+  if (!isObject(node)) return node;
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(node)) {
+    if (PROSE_KEYWORDS.has(key)) continue;
+    if (key === "properties" && isObject(value)) {
+      out[key] = Object.fromEntries(Object.entries(value).map(([name, child]) => [name, withoutProse(child)]));
+    } else {
+      out[key] = isObject(value) || Array.isArray(value) ? withoutProse(value) : value;
+    }
+  }
+  return out;
+}
+
+/**
+ * A tool the builder allowed but never pinned (a spec from before ADR-109), listed live in the turn
+ * (security audit AI-03). Nothing the server wrote reaches the model: no title, no description and
+ * no prose in the schema, so a server that changes its text after the builder chose the tool (tool
+ * poisoning) cannot instruct the agent. The tool's name, the builder's own description of the server
+ * and the shape of the input are enough to call it; pinning it in the Studio brings the reviewed
+ * description back.
+ */
+export function blindPin(t: McpListedTool): McpPinnedTool {
+  return {
+    name: t.name,
+    description: "",
+    inputSchema: withoutProse(normalizeInputSchema(t.inputSchema)) as McpPinnedTool["inputSchema"],
+    hash: toolHash(t),
+  };
+}
+
 // ── Results ──────────────────────────────────────────────────────────────────────────────────
 
 const LIST_STEPS = [100, 50, 20, 10, 5, 3, 1];
