@@ -30,7 +30,9 @@ type Draft = {
   secret: string;
   allow: string;
   source: string;
+  /** Ask before every use; who answers is kept from the tool (ADR-128: the customer unless a person). */
   approval: boolean;
+  approvalBy: "confirm" | "always";
   inputs: CardField[];
   outputs: CardField[];
   permissions: CardPermission[];
@@ -53,6 +55,7 @@ const empty = (): Draft => ({
   allow: "",
   source: "// `input` holds the values the agent passes in.\nreturn { result: input };",
   approval: false,
+  approvalBy: "confirm",
   inputs: [],
   outputs: [],
   permissions: ["network"],
@@ -82,7 +85,8 @@ function draftOf(card: AgentCard): Draft {
         : "",
     allow: tool.kind === "mcp" ? tool.allow.join(", ") : "",
     source: tool.kind === "code" ? tool.source : empty().source,
-    approval: tool.approval === "always",
+    approval: (tool.approval ?? "never") !== "never",
+    approvalBy: tool.approval === "always" ? "always" : "confirm",
     inputs: m.inputs,
     outputs: m.outputs,
     permissions: m.permissions,
@@ -109,7 +113,7 @@ function schemaOf(inputs: CardField[]) {
 
 /** The manifest the form describes, before it is checked. */
 export function manifestOf(d: Draft): unknown {
-  const common = { name: d.name, description: d.description.trim(), approval: d.approval ? "always" : "never" };
+  const common = { name: d.name, description: d.description.trim(), approval: d.approval ? d.approvalBy : "never" };
   const tool =
     d.kind === "http"
       ? {

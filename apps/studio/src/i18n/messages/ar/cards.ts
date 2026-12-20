@@ -65,7 +65,7 @@ export const cardsAr: Record<keyof typeof cardsEn, string> = {
   "cards.make.addOutput": "إضافة مخرج",
   "cards.make.remove": "حذف",
   "cards.make.permissions": "تحتاج إذنًا لـ",
-  "cards.make.approval": "اطلب موافقة شخص عند كل استخدام",
+  "cards.make.approval": "اسأل قبل كل استخدام",
   "cards.make.saveDraft": "حفظ كمسودة",
   "cards.make.publish": "نشر في مساحة العمل",
   "cards.make.published": "منشورة، الإصدار {version}",

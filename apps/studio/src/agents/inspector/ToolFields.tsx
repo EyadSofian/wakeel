@@ -8,7 +8,7 @@ import {
   type McpToolSpec,
   type ToolSpec,
 } from "@wakeel/contracts/browser";
-import { Checkbox, Field, Input, Switch, Textarea } from "@wakeel/ui";
+import { Checkbox, Field, Input, Select, Textarea } from "@wakeel/ui";
 import { Code, Handshake } from "lucide-react";
 import type { z } from "zod";
 import { useT } from "../../i18n";
@@ -94,12 +94,33 @@ export function ToolFields({
             />
           )}
         </Field>
-        <Switch
-          label={t("inspector.tool.approval")}
-          hint={t("inspector.tool.approvalHelp")}
-          checked={(tool.approval ?? "never") === "always"}
-          onChange={(on) => set({ approval: on ? "always" : "never" })}
-        />
+        {/* ADR-128: who agrees before the tool acts; the customer can, in every channel (step 2). */}
+        <Field label={t("inspector.tool.approval")} help={t("inspector.tool.approvalHelp")}>
+          {(c) => (
+            <Select
+              {...c}
+              value={tool.approval ?? "never"}
+              onChange={(e) => set({ approval: e.target.value as "never" | "confirm" | "always" })}
+            >
+              <option value="never">{t("inspector.tool.approval.never")}</option>
+              <option value="confirm">{t("inspector.tool.approval.confirm")}</option>
+              <option value="always">{t("inspector.tool.approval.always")}</option>
+            </Select>
+          )}
+        </Field>
+        {tool.approval === "confirm" ? (
+          <Field label={t("inspector.tool.confirmText")} help={t("inspector.tool.confirmTextHelp")}>
+            {(c) => (
+              <Input
+                {...c}
+                value={tool.confirmText ?? ""}
+                onChange={(e) => set({ confirmText: e.target.value.trim() ? e.target.value : undefined })}
+                maxLength={300}
+                dir="auto"
+              />
+            )}
+          </Field>
+        ) : null}
       </Section>
       {tool.kind === "http" ? <HttpFields index={index} tool={tool as z.input<typeof HttpToolSpec>} set={set} /> : null}
       {tool.kind === "connector" ? (

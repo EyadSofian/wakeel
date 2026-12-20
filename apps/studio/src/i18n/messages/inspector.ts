@@ -100,9 +100,15 @@ export const inspectorEn = {
     "What the agent passes when it calls the tool. The model fills these in from the conversation.",
   "inspector.tool.nameHelp": "Lower case, digits and underscores. The model calls the tool by this name.",
   "inspector.tool.whenHelp": "The model reads this to decide when to call the tool and what to expect back.",
-  "inspector.tool.approval": "Ask a person before it runs",
+  "inspector.tool.approval": "Before it runs",
   "inspector.tool.approvalHelp":
-    "The run pauses and shows the action with Approve and Reject. Use it for anything that changes data or contacts someone.",
+    "The customer confirms on a card in the chat. A person on your team can approve only in tests; in live chats the conversation goes to them.",
+  "inspector.tool.approval.never": "Runs without asking anyone",
+  "inspector.tool.approval.confirm": "The customer confirms",
+  "inspector.tool.approval.always": "A person on your team approves",
+  "inspector.tool.confirmText": "Question the customer sees",
+  "inspector.tool.confirmTextHelp":
+    "Shown above the details and the Confirm and Cancel choices. Leave it empty for a plain question.",
   "inspector.code.title": "Code",
   "inspector.code.help": "Runs in the sandbox. `input` holds what the agent passes; return the result.",
   "inspector.inputs.title": "Inputs the agent sends",

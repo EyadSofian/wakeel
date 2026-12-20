@@ -67,7 +67,7 @@ export const cardsEn = {
   "cards.make.addOutput": "Add output",
   "cards.make.remove": "Remove",
   "cards.make.permissions": "It needs permission to",
-  "cards.make.approval": "Ask a person to approve every use",
+  "cards.make.approval": "Ask before every use",
   "cards.make.saveDraft": "Save draft",
   "cards.make.publish": "Publish to workspace",
   "cards.make.published": "Published, version {version}",

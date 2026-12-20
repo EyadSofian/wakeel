@@ -353,6 +353,20 @@ const SHOTS: Shot[] = [
     },
   },
   {
+    // ADR-128 step 2: the customer confirms; the question they see is the builder's.
+    screen: "agent-build-tool-confirm",
+    route: `/w/${WS}/b/${BOT}`,
+    states: ["default", "rtl"],
+    prepare: async (page) => {
+      await page.getByText("open_ticket", { exact: true }).first().click();
+      await page.getByLabel(/^(Before it runs|قبل التشغيل)$/).selectOption("confirm");
+      const question = page.getByLabel(/^(Question the customer sees|السؤال الذي يراه العميل)$/);
+      await question.fill("أفتح لك تذكرة دعم بهذه التفاصيل؟");
+      await question.blur();
+      await page.getByText(/^(Shown above the details|يظهر فوق التفاصيل)/).scrollIntoViewIfNeeded();
+    },
+  },
+  {
     // ADR-120: an Odoo card in the inspector: its account, action and pinned values.
     screen: "agent-build-connector",
     route: `/w/${WS}/b/${BOT}`,

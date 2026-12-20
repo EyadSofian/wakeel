@@ -87,3 +87,17 @@ Step 1 is split in two PRs: (a) the per-kind defaults and the Architect rule, an
 - **Who can approve.** `runTurn` takes an `approver`. The worker passes `none` for `live` conversations: the web chat, the Inbox channels and the Bridge. No live integrator sends `agent.approval` today. It passes `person` for the Studio test chat and evals.
 - **With no approver**, a tool that needs approval keeps its name, description and schema, but never runs. It hands the conversation to a person once per turn, with a summary of what was asked, and returns `approval_unavailable` to the model. The model then tells the customer in one sentence. The turn ends as `handed_off`, never `waiting`.
 
+## Step 2, as built (2026-12-20)
+
+- **Contract:** `ToolApproval` is `never | confirm | always`. A tool can carry `confirmText`, the builder's question to the customer (3–300 characters).
+- **Defaults:** HTTP non-GET, MCP and `code` with `fetch` default to `confirm`, and so does the connector schema. `defaultApproval` and the Studio's new connector cards follow the same rule. CRM, table, image and stored tools are unchanged.
+- **Runtime (`packages/agents/src/confirm.ts`):** a `confirm` tool pauses in every channel, live included, because the customer is there to answer. On a pause the worker stores a `choice` message drawn by code:
+  - the builder's question, or a plain one
+  - the call's simple input fields as `name: value` lines, each cut to 80 characters
+  - "Confirm" and "Cancel" in the card's language
+
+  WhatsApp shows the choices as buttons; the web chat and the other channels show a numbered list.
+- **Answer:** the customer's next message is read by code. It counts as an answer if it is the choice's label or value, its number (Arabic-Indic digits too), or a plain yes or no in Arabic or English. A yes runs the call once; a no tells the model the customer cancelled. Anything else, such as a question or a change with details, goes to the agent as a new message, and the call is closed as "Not run" (step 3).
+- **Language:** the agent's own language if it is fixed. Otherwise the language of the customer's words, then of the builder's question, then Arabic.
+- **Studio:** the tool inspector's switch is now "Before it runs", with three choices. Choosing "The customer confirms" shows "Question the customer sees". The Card editor keeps "Ask before every use" as a box and doesn't change who answers. The Studio test chat keeps its own approve and reject panel; the card goes to customers.
+

@@ -102,7 +102,7 @@ export function connectorTool(
     kind: "connector",
     name: freeName(spec, card.name),
     description: card.description,
-    approval: connectorActionWrites(card.action) ? "always" : "never",
+    approval: connectorActionWrites(card.action) ? "confirm" : "never",
     connector: card.provider,
     action: card.action,
     connectionId: connection?.id ?? "",

@@ -1,4 +1,12 @@
-import { type RunTurnOptions, runTurn, StoreCheckpointSaver, type TurnInput, type TurnResult } from "@wakeel/agents";
+import {
+  confirmCard,
+  confirmLanguage,
+  type RunTurnOptions,
+  runTurn,
+  StoreCheckpointSaver,
+  type TurnInput,
+  type TurnResult,
+} from "@wakeel/agents";
 import { activityMessage, conversationDeltasChannel } from "@wakeel/bridge";
 import {
   type AgentRunEvent,
@@ -181,6 +189,9 @@ export async function runAgentTurn(run: AgentTurnRun): Promise<AgentTurnOutcome>
     if (text) payloads.push({ type: "text", text, format: "markdown" });
     const card = cardsMessage(cards);
     if (card) payloads.push(card);
+    storePayloads(payloads);
+  };
+  const storePayloads = (payloads: BotMessagePayload[]) => {
     if (payloads.length === 0) return;
     const indexes = payloads.map(() => messageCount++);
     messages = messages.then(async () => {
@@ -290,8 +301,9 @@ export async function runAgentTurn(run: AgentTurnRun): Promise<AgentTurnOutcome>
     input,
     emit,
     ...(run.signal ? { signal: run.signal } : {}),
-    // ADR-128 step 3: only the Studio test chat (and evals) can answer an approval. A live channel
-    // (web chat, Inbox, WhatsApp) has no one to ask, so such a tool hands off instead of waiting.
+    // ADR-128 step 3: only the Studio test chat (and evals) can give a person's approval. A live
+    // channel (web chat, Inbox, WhatsApp) has no one to ask, so such a tool hands off instead of
+    // waiting. A tool the customer confirms (step 2) pauses everywhere: the customer is there.
     approver: ctx.mode === "live" ? "none" : "person",
   };
   let result: TurnResult | undefined;
@@ -312,6 +324,13 @@ export async function runAgentTurn(run: AgentTurnRun): Promise<AgentTurnOutcome>
         fix: "Try again. If it keeps happening, contact support.",
       },
     });
+  }
+  // ADR-128 step 2: the customer is asked on a card the runtime draws (never the model), in every
+  // channel: buttons where the channel has them, a numbered list elsewhere. Their answer comes back
+  // as the next message and the runtime reads it.
+  if (result?.status === "waiting_approval" && result.pending.length > 0 && result.pending.every((p) => p.confirm)) {
+    const hints = [input.kind === "message" ? input.text : undefined, ...run.spec.tools.map((t) => t.confirmText)];
+    storePayloads([confirmCard(run.spec, result.pending, confirmLanguage(run.spec, hints))]);
   }
   live.close();
   flushEvents();

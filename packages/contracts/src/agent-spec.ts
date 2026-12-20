@@ -24,7 +24,12 @@ export const ToolName = z
 export type ToolName = z.infer<typeof ToolName>;
 
 /** When a tool needs a person's go-ahead before it runs. */
-export const ToolApproval = z.enum(["never", "always"]);
+/**
+ * Who agrees before a tool runs (ADR-128): `never` nobody, `confirm` the customer in the
+ * conversation (a fixed card from the runtime, step 2), `always` a person on the team (the Studio
+ * test chat or the Bridge; in a live channel the conversation is handed off instead, step 3).
+ */
+export const ToolApproval = z.enum(["never", "confirm", "always"]);
 export type ToolApproval = z.infer<typeof ToolApproval>;
 
 /** Calls `fetch`, which in the sandbox reaches other systems through egress. */
@@ -38,13 +43,15 @@ const USES_NETWORK = /\bfetch\s*\(/;
  * `always` of ADR-120 in their own schemas. An explicit value always wins, so saved agents keep theirs.
  */
 export function defaultApproval(tool: { kind: string; method?: string; source?: string }): ToolApproval {
+  // ADR-128 step 2: the customer confirms outbound writes. A person approving (`always`) cannot
+  // happen in a live channel, so it stays a choice the builder makes, not the default.
   switch (tool.kind) {
     case "http":
-      return tool.method !== undefined && tool.method !== "GET" ? "always" : "never";
+      return tool.method !== undefined && tool.method !== "GET" ? "confirm" : "never";
     case "mcp":
-      return "always";
+      return "confirm";
     case "code":
-      return USES_NETWORK.test(tool.source ?? "") ? "always" : "never";
+      return USES_NETWORK.test(tool.source ?? "") ? "confirm" : "never";
     default:
       return "never";
   }
@@ -96,10 +103,15 @@ export type ToolHeaderValue = z.infer<typeof ToolHeaderValue>;
 export const ToolHeaders = z.record(z.string().regex(/^[A-Za-z0-9-]{1,64}$/), ToolHeaderValue);
 export type ToolHeaders = z.infer<typeof ToolHeaders>;
 
+/** ADR-128 step 2: what the customer is asked before a `confirm` tool runs. Builder text, never the model's. */
+export const ConfirmText = z.string().trim().min(3).max(300);
+
 const toolBase = {
   name: ToolName,
   description: Description,
   approval: ToolApproval.default("never"),
+  /** Shown to the customer above the fields and the confirm and cancel choices; a plain default otherwise. */
+  confirmText: ConfirmText.optional(),
 };
 
 /** Reads (and optionally writes) rows of one of the bot's tables. */
@@ -233,8 +245,8 @@ export type McpServerFields = z.infer<typeof McpServerFields>;
 export const McpToolSpec = z
   .object({
     ...toolBase,
-    /** ADR-128: a remote server may change anything, so a person approves unless the builder says not. */
-    approval: ToolApproval.default("always"),
+    /** ADR-128: a remote server may change anything, so the customer confirms unless the builder says not. */
+    approval: ToolApproval.default("confirm"),
     kind: z.literal("mcp"),
     ...McpServerFields.shape,
     /** The server's tools the agent may call; at least one, so nothing arrives implicitly. */
@@ -331,7 +343,8 @@ export const crmToolName = (declared: string, action: CrmToolAction): string => 
 export const ConnectorToolSpec = z
   .strictObject({
     ...toolBase,
-    approval: ToolApproval.default("always"),
+    /** ADR-128 step 2: a write at the provider is confirmed by the customer unless the builder says not. */
+    approval: ToolApproval.default("confirm"),
     kind: z.literal("connector"),
     connector: IntegrationProvider,
     action: ConnectorAction,
@@ -671,8 +684,14 @@ export function unconfirmedWriteTools(spec: Pick<AgentSpec, "tools">): ToolSpec[
   return spec.tools.filter((t) => t.approval === "never" && toolWrites(t));
 }
 
+/** Tools that wait for someone's agreement: a person's (`always`) or the customer's (`confirm`). */
 export function approvalTools(spec: AgentSpec): string[] {
-  return spec.tools.filter((t) => t.approval === "always").map((t) => t.name);
+  return spec.tools.filter((t) => t.approval !== "never").map((t) => t.name);
+}
+
+/** Tools the customer confirms in the conversation (ADR-128 step 2). */
+export function confirmTools(spec: AgentSpec): string[] {
+  return spec.tools.filter((t) => t.approval === "confirm").map((t) => t.name);
 }
 
 /** A secret an agent reads, and the tools that read it. */

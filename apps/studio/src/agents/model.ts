@@ -130,7 +130,7 @@ export function specToGraph(spec: AgentSpec): {
       kindLabelKey: TOOL_LABEL_KEY[t.kind],
       title: t.name,
       detail: short(t.description),
-      approval: t.approval === "always",
+      approval: (t.approval ?? "never") !== "never",
       uses: [],
     })),
     spec.knowledge.map((k) => ({

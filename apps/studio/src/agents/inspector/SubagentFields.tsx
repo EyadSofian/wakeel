@@ -94,7 +94,7 @@ export function SubagentFields({
             onChange={(on) => toggle("tools", x.name, on)}
           />
         ))}
-        {(candidate.tools ?? []).some((x) => x.approval === "always") ? (
+        {(candidate.tools ?? []).some((x) => (x.approval ?? "never") !== "never") ? (
           <p className="text-small text-tertiary">{t("inspector.subagent.approvalNote")}</p>
         ) : null}
       </Section>
