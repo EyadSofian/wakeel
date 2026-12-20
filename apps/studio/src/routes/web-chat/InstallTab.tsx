@@ -1,5 +1,6 @@
+import { Link } from "@tanstack/react-router";
 import type { WebChatWidgetView } from "@wakeel/contracts/browser";
-import { Badge, Button, buttonClasses } from "@wakeel/ui";
+import { Badge, Banner, Button, buttonClasses } from "@wakeel/ui";
 import { Copy, ExternalLink, KeyRound } from "lucide-react";
 import { useState } from "react";
 import { ProblemBanner } from "../../shell/ProblemBanner";
@@ -92,7 +93,11 @@ export function InstallTab({ workspaceId, view }: { workspaceId: string; view: W
           {t("webChat.install.origins")}
         </h2>
         {view.origins.length === 0 ? (
-          <p className="text-body text-secondary">{t("webChat.install.anyOrigin")}</p>
+          // Security audit F-08: with no list, any site can carry this chat and spend the
+          // workspace's replies, so say so as a warning, not as a neutral fact.
+          <Banner tone="warning" title={t("webChat.install.anyOrigin")}>
+            {t("webChat.install.anyOriginRisk")}
+          </Banner>
         ) : (
           <ul className="flex flex-wrap gap-3">
             {view.origins.map((o) => (
@@ -102,7 +107,12 @@ export function InstallTab({ workspaceId, view }: { workspaceId: string; view: W
             ))}
           </ul>
         )}
-        <p className="text-small text-secondary">{t("webChat.install.originsHelp")}</p>
+        <p className="text-small text-secondary">
+          {t("webChat.install.originsHelp")}{" "}
+          <Link to="/w/$workspaceId/channels" params={{ workspaceId }} className="text-accent underline">
+            {t("webChat.install.openChannels")}
+          </Link>
+        </p>
       </section>
 
       <section className="wk-webchat__group" aria-labelledby="webchat-identity">

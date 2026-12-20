@@ -235,7 +235,8 @@ export const inboxAr: Record<keyof typeof inboxEn, string> = {
   "inbox.channels.field.colorHelp": "لون من ستة أرقام بصيغة hex. اتركه فارغًا للون الافتراضي.",
   "inbox.channels.field.language": "لغة الأداة",
   "inbox.channels.field.origins": "المواقع المسموح بها",
-  "inbox.channels.field.originsHelp": "عنوان في كل سطر، مثل https://shop.example. اتركه فارغًا للسماح بأي موقع.",
+  "inbox.channels.field.originsHelp":
+    "عنوان في كل سطر، مثل https://shop.example. إذا تركته فارغًا يستطيع أي موقع فتح الدردشة واستهلاك ردودك.",
   "inbox.channels.field.outboundUrl": "عنوان استقبال الردود",
   "inbox.channels.field.outboundUrlHelp": "يرسل وكيلك كل رد إلى هذا العنوان كطلب موقّع.",
   "inbox.channels.field.secretHelp": "يُحفظ مشفّرًا ولا يُعرض مرة أخرى.",
