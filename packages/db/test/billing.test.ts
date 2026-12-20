@@ -12,12 +12,14 @@ import {
   extendSubscription,
   hasPolarCustomer,
   platformOverview,
+  polarSubscriptionRows,
   priceForSale,
   publishPlan,
   receivePolarEvent,
   resumeSubscription,
   sql,
   suspendSubscription,
+  unappliedBillingEvents,
   workspaceBilling,
 } from "../src/index";
 
@@ -298,6 +300,31 @@ describe("receivePolarEvent", () => {
     expect(await workspaceBilling(db.platform, ws)).toBeNull();
     const order = event(ws, planPriceId, {}, "order.paid");
     expect(await receive(order)).toEqual({ outcome: "processed", applied: "not_subscription" });
+  });
+});
+
+describe("reads for the daily comparison with Polar (F-06)", () => {
+  test("lists Polar-paid rows with their state, and deliveries that were not applied, without payloads", async () => {
+    const ws = await workspace();
+    const { planPriceId } = await priceForSale(db.platform, SELL, "monthly");
+    await receive(event(ws, planPriceId, { id: `rec-${ws}` }));
+    const failed = event(newId("ws"), planPriceId, { id: `rec-x-${ws}` });
+    await receive(failed);
+
+    const rows = await polarSubscriptionRows(db.platform);
+    expect(rows.find((r) => r.providerSubscriptionId === `rec-${ws}`)).toMatchObject({
+      workspaceId: ws,
+      status: "active",
+      cancelAtPeriodEnd: false,
+    });
+    const pending = await unappliedBillingEvents(db.platform);
+    const mine = pending.find((e) => e.webhookId === failed.webhookId);
+    expect(mine).toEqual({
+      webhookId: failed.webhookId,
+      eventType: "subscription.active",
+      receivedAt: expect.any(Date),
+      errorCode: "billing_event_unmatched",
+    });
   });
 });
 

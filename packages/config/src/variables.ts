@@ -503,7 +503,7 @@ export const billingEnv = defineEnv({
     env: "POLAR_ACCESS_TOKEN",
     schema: z.string().min(1).optional(),
     description:
-      "A Polar organization access token with checkouts:write, customer_sessions:write and products:read. Create it in Polar under Settings → Access tokens.",
+      "A Polar organization access token with checkouts:write, customer_sessions:write, products:read, orders:read and subscriptions:read (the daily comparison reads every subscription). Create it in Polar under Settings → Access tokens.",
     secret: true,
   },
   polarWebhookSecret: {
