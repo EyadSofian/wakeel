@@ -14,6 +14,10 @@
       the dark theme there should not have to choose again here.
     -->
     <script>
+      // Security audit F-04: the CSP allows no eval. Zod probes for it with new Function on first
+      // use (a CSP report on every load) unless jitless is set, and its config lives on this
+      // global so it is set before any bundle builds a schema (apps/studio/src/zod-jitless.test.ts).
+      globalThis.__zod_globalConfig = { jitless: true };
       try {
         // Light is the standard theme (ADR-084, ADR-092); dark only when chosen.
         const theme = localStorage.getItem("wakeel-studio-theme");

@@ -77,6 +77,29 @@ the parser and the sandbox-to-egress paths. To undo, restore `compose.yml.before
 same `up -d`. Never give one of these three a database or Redis variable, or add it to `default`
 (egress excepted: it needs the internet).
 
+## Content-Security-Policy (security audit F-04)
+
+The Studio and the Back Office send a CSP from `apps/studio/Caddyfile` (`studio_csp`); the public
+site does not. It starts as `Content-Security-Policy-Report-Only`: browsers report what it would
+block to `POST /v1/csp-reports`, which the api logs as "content security policy violation" (warn,
+directive and the blocked origin and path only) and counts in `wakeel_csp_violations_total`.
+
+After a week of real use, read the reports:
+
+```bash
+docker compose logs --since 168h api | grep "content security policy violation" | sort | uniq -c | sort -rn | head
+```
+
+When nothing legitimate is listed, enforce it: add `CSP_HEADER=Content-Security-Policy` to
+`env/studio.env` and `docker compose up -d studio`. To loosen for a new origin (a CDN, a second
+file host), set `CSP_EXTRA_ORIGINS` there (default `https://api.wakeelk.org https://files.wakeelk.org`).
+Changing either inline script in `index.html` changes its hash: `tools/test/studio-csp.test.ts`
+says which hash to put in the Caddyfile.
+
+The edge sends HSTS with `includeSubDomains`: every name under `wakeelk.org` must be served over
+HTTPS (through the edge it is). Browsers keep this for a year, so do not point a new subdomain at
+anything that serves plain HTTP.
+
 ## Backups
 
 `backup.sh` runs at 02:30 UTC (`/etc/cron.d/wakeel-backup`, log `/var/log/wakeel-backup.log`):

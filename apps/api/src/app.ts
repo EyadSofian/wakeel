@@ -17,6 +17,7 @@ import { configVarRoutes } from "./routes/config-vars";
 import { connectionRoutes } from "./routes/connections";
 import { conversationHistoryRoutes } from "./routes/conversation-history";
 import { crmRoutes } from "./routes/crm";
+import { cspReportRoutes } from "./routes/csp-reports";
 import { emulatorRoutes } from "./routes/emulator";
 import { type EvalRoutesDeps, evalRoutes } from "./routes/evals";
 import { fileRoutes } from "./routes/files";
@@ -177,6 +178,8 @@ export function buildApp(options: AppOptions) {
 
   if (options.studio && options.role !== "bridge") {
     const deps: StudioDeps = { ...options.studio, now: options.studio.now ?? (() => new Date()) };
+    // Security audit F-04: where the Studio's and Back Office's browsers report CSP violations.
+    void app.register(cspReportRoutes, { now: deps.now });
     void app.register(authRoutes, deps);
     void app.register(adminRoutes, deps);
     void app.register(adminUserRoutes, deps);
