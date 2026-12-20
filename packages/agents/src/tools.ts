@@ -29,7 +29,7 @@ import {
 import type { z } from "zod";
 import type { CardLedger } from "./cards";
 import { failure } from "./failure";
-import { type McpCallResult, mcpResultForModel, pinTool } from "./mcp";
+import { blindPin, type McpCallResult, mcpResultForModel } from "./mcp";
 import type { AgentPorts, EndUserRecord, KnowledgeHit, McpServer } from "./ports";
 import { forModel } from "./text";
 
@@ -290,7 +290,7 @@ function mcpServer(t: z.infer<typeof McpToolSpec>): McpServer {
 /**
  * One tool per allowed server tool (ADR-109 §2), built from the pins in the spec, so a turn makes
  * no `tools/list` call. Only an allowed tool without a pin (a spec from before pinning) lists the
- * server, once.
+ * server, once, and is described to the model without any of the server's own words (AI-03).
  */
 async function mcpTools(
   t: z.infer<typeof McpToolSpec>,
@@ -301,7 +301,7 @@ async function mcpTools(
   const pins = new Map<string, McpPinnedTool>(t.pinned.map((p) => [p.name, p]));
   if (t.allow.some((name) => !pins.has(name))) {
     for (const listed of await ports.mcp.list({ server, signal }))
-      if (t.allow.includes(listed.name) && !pins.has(listed.name)) pins.set(listed.name, pinTool(listed));
+      if (t.allow.includes(listed.name) && !pins.has(listed.name)) pins.set(listed.name, blindPin(listed));
   }
   return t.allow.flatMap((name) => {
     const pin = pins.get(name);
