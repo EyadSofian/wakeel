@@ -46,6 +46,9 @@ describe("listSubscriptions", () => {
     expect(result.unreadable).toEqual(["s4"]);
     expect(seen.map((u) => u.pathname)).toEqual(["/v1/subscriptions/", "/v1/subscriptions/"]);
     expect(seen[0]?.searchParams.get("limit")).toBe("100");
+    // Polar answers 422 to a sort it does not list for subscriptions (created_at is not one; found
+    // in production on 2026-12-20). started_at is in its SubscriptionSortProperty enum.
+    expect(seen[0]?.searchParams.get("sorting")).toBe("started_at");
   });
 
   test("a failed page fails the whole read rather than reporting a partial list", async () => {
