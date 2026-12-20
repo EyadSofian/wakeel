@@ -115,10 +115,26 @@ RCLONE_CONFIG_OFFSITE_ENDPOINT=https://<account>.r2.cloudflarestorage.com
 RCLONE_CONFIG_OFFSITE_ACCESS_KEY_ID=...
 RCLONE_CONFIG_OFFSITE_SECRET_ACCESS_KEY=...
 OFFSITE_PATH=offsite:<bucket>/wakeel
+OFFSITE_CRYPT_PASSWORD=<output of: docker run --rm rclone/rclone:1.71 obscure "$(openssl rand -base64 32)">
+OFFSITE_CRYPT_SALT=<the same, run again>
 ```
 
-From then on every run also copies the dumps and syncs the object store there. Until that file
-exists the log says "offsite copy skipped".
+From then on every run also copies the dumps and syncs the object store there, **encrypted**
+(security audit F-09): an rclone `crypt` remote over `OFFSITE_PATH` encrypts contents and file
+names, so the bucket holds nothing readable. Without both crypt values the run copies nothing and
+fails. Write the two plain passphrases (before `obscure`) in the password manager as well: if this
+server is lost they are the only way to read the off-site copy. Until the file exists the log says
+"offsite copy skipped".
+
+Restore check, monthly (`/etc/cron.d/wakeel-restore-check`, log `/var/log/wakeel-restore-check.log`):
+
+```
+0 4 1 * * root /opt/wakeel/restore-check.sh >> /var/log/wakeel-restore-check.log 2>&1
+```
+
+It downloads the newest dump from the encrypted copy, loads it into a throwaway Postgres with no
+network and checks that workspaces came back ("restore check ok: … restored N workspaces"). A
+"FAILED" line means the off-site backup cannot be trusted: fix it before anything else.
 
 Restore a dump: stop the app services, then
 `zcat backups/pg-<date>.sql.gz | docker compose exec -T postgres psql -U postgres -d postgres`
