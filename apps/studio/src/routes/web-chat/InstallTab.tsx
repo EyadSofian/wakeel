@@ -93,10 +93,10 @@ export function InstallTab({ workspaceId, view }: { workspaceId: string; view: W
           {t("webChat.install.origins")}
         </h2>
         {view.origins.length === 0 ? (
-          // Security audit F-08: with no list, any site can carry this chat and spend the
-          // workspace's replies, so say so as a warning, not as a neutral fact.
-          <Banner tone="warning" title={t("webChat.install.anyOrigin")}>
-            {t("webChat.install.anyOriginRisk")}
+          // ADR-129: with no list the chat opens on no website, so the owner learns it here, not
+          // from a visitor whose chat will not start.
+          <Banner tone="warning" title={t("webChat.install.noOrigin")}>
+            {t("webChat.install.noOriginHelp")}
           </Banner>
         ) : (
           <ul className="flex flex-wrap gap-3">
