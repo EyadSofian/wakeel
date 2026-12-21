@@ -60,12 +60,18 @@ describe("Fahd spec", () => {
     expect(tool.input["required"]).toEqual(["department", "summary", "fullName", "course", "complaintSummary"]);
   });
 
-  test("the model can never write the conversation id or phone: they come from the channel", () => {
+  test("the model can never write the conversation id: it comes from the channel", () => {
     const tool = spec.tools[0];
     if (tool?.kind !== "http") throw new Error("hand_over is not http");
     const visible = Object.keys((tool.input["properties"] ?? {}) as Record<string, unknown>);
     for (const field of Object.keys(HAND_OVER_CONTEXT_FIELDS)) expect(visible).not.toContain(field);
-    expect(HAND_OVER_CONTEXT_FIELDS.conversationId).toEqual({ endUser: "attribute", key: "chatwootConversationId" });
+    // Without these on the tool itself, chatwoot-actions refuses every hand-over (no conversation id).
+    expect(tool.bind).toEqual({
+      conversationId: { endUser: "attribute", key: "chatwootConversationId" },
+      resolvedReentry: { value: true },
+      isBroadcastReply: { value: false },
+      source: { value: "wakeelk-fahd" },
+    });
   });
 
   test("uploads only the six live knowledge files, never the operations playbook", () => {
@@ -230,8 +236,34 @@ describe("harness", () => {
     });
     expect(result.failures).toEqual([]);
     expect(result.turns[0]?.handOvers).toHaveLength(1);
+    // What chatwoot-actions needs to find and route the conversation, filled by the runtime.
+    expect(result.turns[0]?.handOvers[0]).toMatchObject({
+      conversationId: 1,
+      resolvedReentry: true,
+      isBroadcastReply: false,
+      source: "wakeelk-fahd",
+    });
     expect(result.turns[0]?.metrics.modelCalls).toBe(2);
     expect(result.turns[0]?.metrics.toolCalls).toEqual(["hand_over"]);
+  });
+
+  test("hands over a customer Chatwoot has no phone or name for", async () => {
+    const model = fakeModel();
+    const args = { department: "sales", summary: SUMMARY, fullName: "N/A", course: "ETABS", complaintSummary: "" };
+    model.respond(
+      new AIMessage({ content: "", tool_calls: [{ name: "hand_over", args, id: "c1", type: "tool_call" }] }),
+    );
+    model.respond(new AIMessage(CLOSING.sales));
+    const result = await runCase(
+      { name: "no-phone", tags: [], customer: {}, turns: [{ user: "عايز سعر كورس الإيتابس" }], final: {} },
+      {
+        spec: buildFahdSpec({ instructions: INSTRUCTIONS, kbId: newId("kb") }),
+        chatModel: async () => model as unknown as BaseChatModel,
+        sections: [],
+        clock: () => 0,
+      },
+    );
+    expect(result.turns[0]?.handOvers).toHaveLength(1);
   });
 
   test("puts the customer's details in a data block, not in the instructions", () => {
