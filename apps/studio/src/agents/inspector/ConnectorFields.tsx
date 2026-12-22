@@ -4,7 +4,6 @@ import {
   type ConnectorToolSpec,
   connectorActionWrites,
   connectorInputSchema,
-  type IntegrationProvider,
   type ToolSpec,
   ZohoModule,
 } from "@wakeel/contracts/browser";
@@ -15,15 +14,9 @@ import type { z } from "zod";
 import { useIntegrations } from "../../api/integrations";
 import type { IntegrationMessageKey as MessageKey } from "../../i18n/messages/integrations";
 import { ConnectIntegrationDialog } from "../../routes/workspace/ConnectIntegrationDialog";
-import { useIntegrationMessages } from "../../routes/workspace/integration-provider-copy";
+import { useIntegrationMessages, useIntegrationProviderCopy } from "../../routes/workspace/integration-provider-copy";
 import { AppMark } from "../cards/AppMark";
 import { Section, useIssue } from "./parts";
-
-const PROVIDER_NAME: Record<IntegrationProvider, string> = {
-  odoo: "Odoo",
-  google_sheets: "Google Sheets",
-  zoho_crm: "Zoho CRM",
-};
 
 /** Pinned values typed as a comma list in the form. */
 const LIST_KEYS = new Set(["fields", "searchFields", "writableFields", "columns"]);
@@ -33,6 +26,8 @@ const HELP: Partial<Record<string, MessageKey>> = {
   range: "inspector.connector.help.range",
   columns: "inspector.connector.help.columns",
   recordId: "inspector.connector.help.recordId",
+  recipient: "inspector.connector.help.recipient",
+  timeZone: "inspector.connector.help.timeZone",
 };
 
 /** A pasted Google Sheets address becomes its id; anything else is kept as typed. */
@@ -70,7 +65,7 @@ export function ConnectorFields({
   const actionIssue = useIssue(`tools.${index}.action`);
   const fixedIssue = useIssue(`tools.${index}.fixed`);
   const provider = tool.connector;
-  const name = PROVIDER_NAME[provider];
+  const name = useIntegrationProviderCopy().provider(provider).name;
   const accounts = (integrations.data?.pages.flatMap((p) => p.data) ?? []).filter((c) => c.provider === provider);
   const fixed = (tool.fixed ?? {}) as Record<string, unknown>;
   const schema = (CONNECTOR_FIXED[provider] as Record<string, { shape: Record<string, unknown> }>)[tool.action];
@@ -174,6 +169,29 @@ export function ConnectorFields({
                 )}
               </Field>
             );
+          if (key === "recipient")
+            return (
+              <Field key={key} label={label} {...(help && value === "given" ? { help } : {})}>
+                {(c) => (
+                  <Select {...c} value={String(value ?? "user")} onChange={(e) => setFixed(key, e.target.value)}>
+                    <option value="user">{t("inspector.connector.recipient.user")}</option>
+                    <option value="given">{t("inspector.connector.recipient.given")}</option>
+                  </Select>
+                )}
+              </Field>
+            );
+          if (key === "minutes")
+            return (
+              <Field key={key} label={label}>
+                {(c) => (
+                  <Select {...c} value={String(value ?? 60)} onChange={(e) => setFixed(key, Number(e.target.value))}>
+                    {[15, 30, 45, 60, 90, 120, 180].map((n) => (
+                      <option key={n}>{n}</option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+            );
           if (key === "limit")
             return (
               <Field key={key} label={label}>
@@ -206,7 +224,11 @@ export function ConnectorFields({
         })}
         {fixedIssue ? <p className="text-small text-danger">{fixedIssue}</p> : null}
         {connectorActionWrites(tool.action) ? (
-          <p className="text-small text-secondary">{t("inspector.connector.writes", { provider: name })}</p>
+          <p className="text-small text-secondary">
+            {provider === "email"
+              ? t("inspector.connector.sends")
+              : t("inspector.connector.writes", { provider: name })}
+          </p>
         ) : null}
       </div>
       <ConnectIntegrationDialog

@@ -4,6 +4,7 @@ export * from "./inspect";
 export * from "./like";
 export * from "./migrate";
 export * from "./object-store";
+export * from "./repos/agent-emails";
 export * from "./repos/connector-writes";
 export * from "./repos/conversation-history";
 export * from "./repos/index";

@@ -25,6 +25,8 @@
   --brand-mark-odoo: #714b67;
   --brand-mark-google-sheets: #188038;
   --brand-mark-zoho-crm: #ba1c2d;
+  /* ADR-130: a mailbox belongs to no brand, so its mark is neutral. */
+  --brand-mark-email: #535353;
   --text-on-brand-mark: #ffffff;
   --neutral-white: #ffffff;
   /* ADR-096: true neutrals (equal red, green and blue). The ADR-080 scale was zinc, which reads lilac

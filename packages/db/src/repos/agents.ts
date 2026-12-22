@@ -131,6 +131,17 @@ export async function agentReferenceIssues(tx: Tx, botId: string, spec: AgentSpe
         message: `Tool "${t.name}" points at a table this agent does not have`,
       });
   });
+  if (spec.alerts) {
+    const mailbox = await tx.execute(
+      sql`select 1 from integration_connections where id = ${spec.alerts.connectionId} and provider = 'email'`,
+    );
+    if (mailbox.rows.length === 0)
+      issues.push({
+        path: "alerts.connectionId",
+        code: "unknown_connection",
+        message: "Team alerts use a mailbox this workspace does not have",
+      });
+  }
   return issues;
 }
 

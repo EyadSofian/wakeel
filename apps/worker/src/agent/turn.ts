@@ -64,7 +64,11 @@ const ApprovalPayload = z.object({ decisions: z.array(ApprovalDecision).min(1).m
 function newestMetadata(events: readonly InboundEventRecord[]): Record<string, Json> | undefined {
   for (let i = events.length - 1; i >= 0; i--) {
     const m = (events[i] as InboundEventRecord).payload["metadata"];
-    if (m !== null && typeof m === "object" && !Array.isArray(m)) return m as Record<string, Json>;
+    if (m !== null && typeof m === "object" && !Array.isArray(m)) {
+      // The team's own link (ADR-130 §3) is for the staff alert; the model could repeat it.
+      const { conversationUrl: _team, ...facts } = m as Record<string, Json>;
+      return facts;
+    }
   }
   return undefined;
 }

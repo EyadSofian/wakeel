@@ -28,6 +28,7 @@ interface Shot {
   connectorRun?: boolean;
   connector?: "connected" | "none";
   aiCards?: boolean;
+  email?: boolean;
   unconfirmed?: boolean;
 }
 
@@ -154,6 +155,20 @@ async function openMcp(page: Page, answer: "list" | "pending" | "error"): Promis
   await node.click();
   await page.getByRole("button", { name: await say(page, "inspector.mcp.load") }).click();
   await settled(page, node);
+}
+
+/** Opens the agent's Conversation tab at one of the team's settings (ADR-130). */
+async function openTeam(page: Page, title: "inspector.alerts.title" | "inspector.followUp.title"): Promise<void> {
+  await page.getByText(SPEC.name, { exact: true }).last().click();
+  // In Arabic the test dock has a tab of the same name; the inspector's comes later.
+  await page
+    .getByRole("tab", { name: /^(Conversation|المحادثة)$/ })
+    .last()
+    .click();
+  const section = page.getByRole("heading", { name: await say(page, title) });
+  await expect(section).toBeVisible();
+  // Clear of the sticky tabs above.
+  await section.evaluate((el) => el.closest("section")?.scrollIntoView({ block: "center" }));
 }
 
 const SHOTS: Shot[] = [
@@ -377,6 +392,35 @@ const SHOTS: Shot[] = [
       await expect(page.getByText("Odoo · Academy").first()).toBeAttached();
       await page.getByRole("combobox", { name: /^(Action|الإجراء)$/ }).scrollIntoViewIfNeeded();
     },
+  },
+  {
+    // ADR-130 §2: the e-mail file card, its mailbox and who it may write to.
+    screen: "agent-build-email",
+    route: `/w/${WS}/b/${BOT}`,
+    states: ["default", "rtl"],
+    email: true,
+    prepare: async (page) => {
+      await page.getByText("email_document", { exact: true }).first().click();
+      const section = page.getByRole("heading", { name: /^(App action|إجراء التطبيق)$/ });
+      await expect(section).toBeVisible();
+      await section.evaluate((el) => el.scrollIntoView({ block: "start" }));
+    },
+  },
+  {
+    // ADR-130 §3: the team's alerts, on the agent's Conversation tab.
+    screen: "agent-build-alerts",
+    route: `/w/${WS}/b/${BOT}`,
+    states: ["default", "rtl"],
+    email: true,
+    prepare: (page) => openTeam(page, "inspector.alerts.title"),
+  },
+  {
+    // ADR-130 §4: what happens when the customer goes quiet.
+    screen: "agent-build-follow-up",
+    route: `/w/${WS}/b/${BOT}`,
+    states: ["default", "rtl"],
+    email: true,
+    prepare: (page) => openTeam(page, "inspector.followUp.title"),
   },
   {
     // ADR-120 §2: an AI task card that classifies into the builder's labels.
@@ -694,6 +738,7 @@ for (const shot of SHOTS) {
             ...(shot.connectorRun ? { connectorRun: state === "default" ? "confirmed" : "uncertain" } : {}),
             ...(shot.connector ? { connector: shot.connector } : {}),
             ...(shot.aiCards ? { aiCards: true } : {}),
+            ...(shot.email ? { email: true } : {}),
             ...(shot.unconfirmed ? { unconfirmed: true } : {}),
           });
           await page.clock.setFixedTime(SHOT_TIME);

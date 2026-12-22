@@ -13,6 +13,9 @@
 .wk-app-mark[data-provider="zoho_crm"] {
   background: var(--brand-mark-zoho-crm);
 }
+.wk-app-mark[data-provider="email"] {
+  background: var(--brand-mark-email);
+}
 .wk-app-mark svg {
   inline-size: 56%;
   block-size: 56%;

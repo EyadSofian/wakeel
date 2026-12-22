@@ -87,6 +87,24 @@ export const CONNECTOR_CARDS: readonly ConnectorCard[] = [
     description: "Adds a note to a Zoho CRM record with what the customer asked or decided.",
     fixed: { module: "Contacts" },
   },
+  {
+    id: "email_document",
+    provider: "email",
+    action: "send_document",
+    name: "email_document",
+    description:
+      "E-mails the customer a Word file with the full text, such as a quiz result with every question and its correction, or study notes. Use it once the content is ready and the customer wants it.",
+    fixed: { recipient: "user" },
+  },
+  {
+    id: "email_invite",
+    provider: "email",
+    action: "send_invite",
+    name: "send_calendar_invite",
+    description:
+      "E-mails the customer a calendar invitation for a session. Agree the day and the time with the customer first.",
+    fixed: { recipient: "user", timeZone: "Africa/Cairo", minutes: 60 },
+  },
 ];
 
 export const connectorCard = (id: string) => CONNECTOR_CARDS.find((c) => c.id === id);

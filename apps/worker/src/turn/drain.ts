@@ -13,6 +13,7 @@ import {
 import {
   acquireConversationLease,
   agentSpecFor,
+  appendAgentEvent,
   appendOutbox,
   assembleDraft,
   clearTableReceipts,
@@ -25,6 +26,7 @@ import {
   type InboundEventRecord,
   insertBotMessages,
   insertUsageEvent,
+  isFirstMessageTurn,
   type Keyring,
   LeaseLostError,
   listRuntimeTableNames,
@@ -73,6 +75,7 @@ import {
   TraceBuilder,
   type TraceContext,
 } from "@wakeel/telemetry";
+import type { StaffAlertJob } from "../agent/alerts";
 import type { AgentTurnContext } from "../agent/ports";
 import { type AgentTurnOutcome, type AgentTurnRun, runAgentTurn } from "../agent/turn";
 import type { AutonomyTurn } from "./autonomy";
@@ -150,6 +153,10 @@ export interface AgentWorkerDeps {
   code(turn: AgentTurnContext): AgentTurnRun["ports"]["code"];
   egress: AgentTurnRun["ports"]["egress"];
   images?: AgentTurnRun["ports"]["images"];
+  /** ADR-130: sends mail through egress. */
+  mail?: AgentTurnRun["ports"]["mail"];
+  /** ADR-130 §3: adds the job that e-mails the team. */
+  enqueueAlert?(job: StaffAlertJob): Promise<void>;
 }
 
 /** What the worker's handoff summarizer is asked for (task 5.4); `model` is the bot's utility model. */
@@ -622,6 +629,7 @@ class ConversationRun {
       );
     }
     const turnId = turn.id;
+    if (event.kind === "timeout") return this.#agentFollowUp({ event, conversation, spec, turnId });
     const events = await this.#tx((tx) => eventsOfTurn(tx, turnId));
     const log = this.#log.child({ turnId, eventSeq: event.seq, agent: true });
     log.info("agent turn started");
@@ -673,6 +681,7 @@ class ConversationRun {
           code: agents.code(ctx),
           egress: agents.egress,
           ...(agents.images ? { images: agents.images } : {}),
+          ...(agents.mail ? { mail: agents.mail } : {}),
           ...(this.deps.keyring ? { keyring: this.deps.keyring } : {}),
           secret: async (name) => config.values[name],
           ...(endUser.credential ? { credential: endUser.credential } : {}),
@@ -693,12 +702,26 @@ class ConversationRun {
     const durationMs = Math.max(0, Math.round(clock.now() - turn.startedAt.getTime()));
     const failed = outcome.status === "failed";
     const error = outcome.result?.error ?? refused;
+    // ADR-130 §4: the wait for the customer starts when a reply reached them.
+    const followUp = ctx.mode === "live" && !failed && outcome.status !== "handed_off" ? spec?.followUp : undefined;
+    if (ctx.mode === "live" && spec?.alerts) {
+      const { newConversation, handoff } = spec.alerts;
+      if (newConversation && (await this.#tx((tx) => isFirstMessageTurn(tx, this.conversationId, turnId))))
+        await this.#alert(turnId, "new");
+      if (handoff && outcome.status === "handed_off") await this.#alert(turnId, "handoff");
+    }
     await this.#tx(async (tx) => {
       await writeConversation(tx, this.conversationId, this.epoch, {
         touchActivity: event.kind === "message",
+        timeoutMinutes: followUp?.minutes ?? null,
         ...(outcome.status === "handed_off"
           ? {}
-          : { state: { ...emptyState(), status: outcome.status === "waiting" ? "waiting_external" : "idle" } }),
+          : {
+              state: {
+                ...emptyState(),
+                status: outcome.status === "waiting" ? "waiting_external" : followUp ? "waiting_input" : "idle",
+              },
+            }),
       });
       await this.#appendOutbox(tx, conversation, [
         ...(failed
@@ -751,6 +774,112 @@ class ConversationRun {
         .publish(turnDoneChannel(this.conversationId, e.seq), JSON.stringify({ turnId, status: outcome.status }))
         .catch((err: unknown) => log.warn({ err }, "turn-done publish failed"));
     }
+    return true;
+  }
+
+  /** Asks for a staff alert. A queue that is down costs the alert, never the reply. */
+  async #alert(turnId: string, kind: StaffAlertJob["kind"]): Promise<void> {
+    const { workspaceId, conversationId } = this;
+    await this.deps.agents
+      ?.enqueueAlert?.({ workspaceId, conversationId, turnId, kind })
+      .catch((err: unknown) =>
+        this.#log.error({ err, turnId, code: "staff_alert_not_queued" }, "staff alert was not queued"),
+      );
+  }
+
+  /**
+   * ADR-130 §4: the customer said nothing for the agent's set time, so the conversation goes to a
+   * person, once. No model runs and no AI turn is counted. Everything is one transaction, so a
+   * worker that dies here sends nothing twice.
+   */
+  async #agentFollowUp(input: {
+    event: InboundEventRecord;
+    conversation: Awaited<ReturnType<typeof getConversation>>;
+    spec: AgentSpec | undefined;
+    turnId: string;
+  }): Promise<boolean> {
+    const { event, conversation, spec, turnId } = input;
+    const at = new Date((this.deps.clock ?? { now: () => Date.now() }).now());
+    const [newer, blocked] = await this.#tx(async (tx) => [
+      await unprocessedEventsAfter(tx, this.conversationId, event.seq),
+      await workspaceBlock(tx, at),
+    ]);
+    const followUp = spec?.followUp;
+    // A message that arrived after this event was written, or moved the timer, wins over it.
+    const due =
+      followUp !== undefined &&
+      conversation.mode === "live" &&
+      conversation.expiresAt !== null &&
+      conversation.expiresAt <= at &&
+      ["waiting_input", "waiting_external"].includes(conversation.status) &&
+      newer.length === 0 &&
+      blocked === undefined;
+    if (due && spec?.alerts?.handoff) await this.#alert(turnId, "handoff");
+    const status = due ? "handed_off" : "completed";
+    const reason = due ? followUp.note || `No reply from the customer for ${followUp.minutes} minutes.` : "";
+    await this.#tx(async (tx) => {
+      const outbox: NewOutboxEvent[] = [];
+      if (due && followUp.message) {
+        const payload = { type: "text" as const, text: followUp.message, format: "plain" as const };
+        const id = botMessageId(turnId, 1, 0);
+        const [row] = await insertBotMessages(tx, this.conversationId, [{ id, type: "text", payload, turnId }]);
+        if (!row) throw new Error("insert returned no row");
+        outbox.push({
+          type: "message.created",
+          payload: {
+            turnId,
+            data: {
+              message: {
+                id: row.id,
+                conversationId: this.conversationId,
+                seq: row.seq,
+                direction: "out",
+                payload,
+                citations: [],
+                turnId,
+                createdAt: row.createdAt.toISOString(),
+              },
+            },
+          },
+        });
+      }
+      if (due) {
+        const handoff = { reason, summary: "" };
+        await writeConversation(tx, this.conversationId, this.epoch, {
+          state: { ...emptyState(), status: "handed_off" },
+          handoff,
+          timeoutMinutes: null,
+        });
+        outbox.push({ type: "handoff.requested", payload: { turnId, data: { ...handoff, variables: {} } } });
+        await appendAgentEvent(tx, {
+          botId: conversation.botId,
+          conversationId: this.conversationId,
+          turnId,
+          event: {
+            type: "tool_finished",
+            at: at.toISOString(),
+            callId: "follow-up",
+            agent: "main",
+            tool: "follow_up",
+            ms: 0,
+            ok: true,
+            output: JSON.stringify({ minutes: followUp.minutes }),
+          },
+        });
+      } else if (newer.length === 0 && conversation.expiresAt !== null && conversation.expiresAt <= at) {
+        // Turned off, or not live: without this the janitor would raise the same event forever.
+        await writeConversation(tx, this.conversationId, this.epoch, { timeoutMinutes: null });
+      }
+      const messageCount = due && followUp.message ? 1 : 0;
+      outbox.push({ type: "turn.completed", payload: { turnId, data: { status, messageCount, durationMs: 0 } } });
+      await this.#appendOutbox(tx, conversation, outbox);
+      await finishTurn(tx, { turnId, status, stepCount: 0 });
+    });
+    this.#log.info({ turnId, due }, "customer follow-up handled");
+    await this.#notify();
+    await this.deps
+      .publish(turnDoneChannel(this.conversationId, event.seq), JSON.stringify({ turnId, status }))
+      .catch((err: unknown) => this.#log.warn({ err }, "turn-done publish failed"));
     return true;
   }
 

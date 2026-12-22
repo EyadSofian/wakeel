@@ -24,6 +24,10 @@ import type { KnowledgeDeps } from "../src/routes/knowledge";
 import type { StudioDeps } from "../src/studio";
 import { standInWorker } from "./stand-in-worker";
 
+const noMail: IntegrationRoutesDeps["mail"] = () => async () => {
+  throw new Error("This test sends no mail.");
+};
+
 /** The api on real Postgres (app_rw) and Redis, as main.ts wires it, for Studio API tests. */
 export const REDIS_IMAGE =
   "redis:7.2.17-alpine@sha256:2f66de68111e64c3927859f158f8e666066dae2b97d9f82770a6f37a5aa1c335";
@@ -99,6 +103,7 @@ export async function startStack(
     inbox?: boolean;
     /** Mounts the integration routes (ADR-120) with this network in place of egress. */
     integrationsHttp?: IntegrationRoutesDeps["http"];
+    integrationsMail?: IntegrationRoutesDeps["mail"];
   } = {},
 ): Promise<Stack> {
   const [pg, redisContainer]: [StartedTestDatabase, StartedRedisContainer] = await Promise.all([
@@ -200,7 +205,9 @@ export async function startStack(
     ...(options.agents ? { agents: options.agents } : {}),
     models: { offeredProviders: () => options.platformProviders ?? [] },
     ...(options.billing ? { billing: options.billing } : {}),
-    ...(options.integrationsHttp ? { integrations: { http: options.integrationsHttp } } : {}),
+    ...(options.integrationsHttp
+      ? { integrations: { http: options.integrationsHttp, mail: options.integrationsMail ?? noMail } }
+      : {}),
     ...(subscriber && work
       ? {
           bridge: {

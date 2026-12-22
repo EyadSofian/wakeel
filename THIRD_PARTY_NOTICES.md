@@ -27,7 +27,7 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 
 <!-- BEGIN GENERATED: pnpm licences --write -->
 
-516 packages installed by `pnpm install` (runtime and development), not counting platform builds.
+518 packages installed by `pnpm install` (runtime and development), not counting platform builds.
 
 ### MIT (362)
 
@@ -562,6 +562,11 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - fast-sha256 1.3.0
 - isbot 5.2.3 — https://isbot.js.org
 - tweetnacl 0.14.5 — https://tweetnacl.js.org
+
+### MIT-0 (2)
+
+- nodemailer 10.6.7 — https://nodemailer.com/
+- nodemailer 11.0.2 — https://nodemailer.com/
 
 ### MPL-2.0 (2)
 

@@ -1000,6 +1000,27 @@ export const ERRORS = {
     title: "The AI task did not return an answer",
     fix: "Try again, or shorten the text the agent sends.",
   },
+  // ADR-130: e-mail sent for an agent.
+  email_recipient_missing: {
+    status: 422,
+    title: "No address to send to",
+    fix: "Ask the customer to sign in, or let the card use a typed address.",
+  },
+  email_limit_reached: {
+    status: 429,
+    title: "The email limit is reached",
+    fix: "Try again tomorrow.",
+  },
+  mail_rejected: {
+    status: 502,
+    title: "The mail server refused the message",
+    fix: "Check the sending address, then try again.",
+  },
+  mail_login_rejected: {
+    status: 422,
+    title: "The mail server refused the sign-in",
+    fix: "Check the password, or use an app password.",
+  },
   integration_credentials_rejected: {
     status: 422,
     title: "{provider} did not accept these details",

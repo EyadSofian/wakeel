@@ -1,13 +1,16 @@
-import { CreateIntegrationRequest, type IntegrationProvider } from "@wakeel/contracts";
+import { AppError, CreateIntegrationRequest, type IntegrationProvider } from "@wakeel/contracts";
 import { type HttpPort, isRecord, jsonOf } from "./http";
+import type { MailPort } from "./mail";
 import { type CredentialCheck, checkGoogleSheets, checkZoho, credentialsFailure } from "./oauth";
 
 /** Checks supplied credentials and identifies which fields to seal. */
 export async function checkCredentials(
   r: CreateIntegrationRequest,
-  { http, now = () => new Date() }: { http: HttpPort; now?: () => Date },
+  { http, mail, now = () => new Date() }: { http: HttpPort; mail: MailPort; now?: () => Date },
 ): Promise<CredentialCheck> {
   switch (r.provider) {
+    case "email":
+      return checkEmail(r, mail);
     case "google_sheets":
       return checkGoogleSheets(r, http, now());
     case "zoho_crm":
@@ -15,6 +18,39 @@ export async function checkCredentials(
     case "odoo":
       return checkOdoo(r, http);
   }
+}
+
+/** Signs in to the mail server and leaves, without sending anything (ADR-130 §1). */
+async function checkEmail(
+  r: Extract<CreateIntegrationRequest, { provider: "email" }>,
+  mail: MailPort,
+): Promise<CredentialCheck> {
+  try {
+    await mail({ host: r.host, port: r.port, username: r.username, password: r.password });
+  } catch (error) {
+    if (error instanceof AppError && error.code === "mail_login_rejected")
+      return credentialsFailure(
+        "The mail server",
+        "integration_credentials_rejected",
+        "Check the username and password. Many providers need an app password.",
+      );
+    return credentialsFailure(
+      "The mail server",
+      "integration_unreachable",
+      "Check the server's name and port. It must accept a secure connection.",
+    );
+  }
+  return {
+    ok: true,
+    settings: {
+      host: r.host,
+      port: r.port,
+      username: r.username,
+      fromEmail: r.fromEmail,
+      ...(r.fromName ? { fromName: r.fromName } : {}),
+    },
+    secrets: { password: r.password },
+  };
 }
 
 async function checkOdoo(
@@ -70,23 +106,33 @@ export function storedRequest(
 ): CreateIntegrationRequest | null {
   const fields = { provider, name };
   const input =
-    provider === "google_sheets"
-      ? { ...fields, serviceAccountJson: secrets["serviceAccountJson"] }
-      : provider === "zoho_crm"
-        ? {
-            ...fields,
-            dataCentre: settings["dataCentre"],
-            clientId: secrets["clientId"],
-            clientSecret: secrets["clientSecret"],
-            refreshToken: secrets["refreshToken"],
-          }
-        : {
-            ...fields,
-            url: settings["url"],
-            database: settings["database"],
-            login: settings["login"],
-            apiKey: secrets["apiKey"],
-          };
+    provider === "email"
+      ? {
+          ...fields,
+          host: settings["host"],
+          port: settings["port"],
+          username: settings["username"],
+          password: secrets["password"],
+          fromEmail: settings["fromEmail"],
+          ...(settings["fromName"] ? { fromName: settings["fromName"] } : {}),
+        }
+      : provider === "google_sheets"
+        ? { ...fields, serviceAccountJson: secrets["serviceAccountJson"] }
+        : provider === "zoho_crm"
+          ? {
+              ...fields,
+              dataCentre: settings["dataCentre"],
+              clientId: secrets["clientId"],
+              clientSecret: secrets["clientSecret"],
+              refreshToken: secrets["refreshToken"],
+            }
+          : {
+              ...fields,
+              url: settings["url"],
+              database: settings["database"],
+              login: settings["login"],
+              apiKey: secrets["apiKey"],
+            };
   const parsed = CreateIntegrationRequest.safeParse(input);
   return parsed.success ? parsed.data : null;
 }

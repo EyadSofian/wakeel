@@ -5,9 +5,11 @@ import { BRAND } from "@wakeel/config/brand";
 import { AppError, ERRORS, formatPath, newRequestId, type Problem, verifyCapabilityToken } from "@wakeel/contracts";
 import type { Logger } from "@wakeel/telemetry";
 import { METRICS_CONTENT_TYPE, renderMetrics } from "@wakeel/telemetry";
+import type { ZodError } from "zod";
 import type { Clock } from "./clock";
 import { type Dial, directDial, type FetchLog, formatBytes, performFetch } from "./fetch";
-import { FetchRequest } from "./protocol";
+import { type MailLog, performMail } from "./mail";
+import { FetchRequest, MailRequest } from "./protocol";
 import { RateLimiter, type RateSettings } from "./rate-limit";
 import type { Resolver } from "./resolver";
 
@@ -37,8 +39,9 @@ const MAX_JSON_BYTES = Math.ceil(EGRESS_LIMITS.requestBodyBytes / 3) * 4 + 64 * 
 const digest = (value: string) => createHash("sha256").update(value).digest();
 
 /**
- * The egress service (task 3.1, ADR-020): `GET /health` and `POST /v1/fetch`. It is the only path
- * from the sandbox, crawler and webhook delivery to tenant URLs (CLAUDE.md §9).
+ * The egress service (task 3.1, ADR-020): `GET /health`, `POST /v1/fetch` and `POST /v1/mail`
+ * (ADR-130). It is the only path from the sandbox, crawler and webhook delivery to tenant URLs
+ * (CLAUDE.md §9). Tenant code can fetch but never mail: `/v1/mail` refuses capability tokens.
  */
 export function createEgressServer(options: EgressOptions): Server {
   const limiter = new RateLimiter(options.clock, options.rate);
@@ -77,9 +80,27 @@ export function createEgressServer(options: EgressOptions): Server {
       if (path === "/health" && req.method === "GET") {
         return sendJson(res, 200, { status: "ok" });
       }
-      if (path !== "/v1/fetch" || req.method !== "POST") throw new AppError("not_found");
+      const mail = path === "/v1/mail";
+      if ((!mail && path !== "/v1/fetch") || req.method !== "POST") throw new AppError("not_found");
       const caller = await authorise(req);
       if (!caller) throw new AppError("unauthenticated");
+      if (mail) {
+        if (caller.workspaceId !== undefined) throw new AppError("forbidden");
+        const request = MailRequest.safeParse(await readJson(req));
+        // The issues name fields, never their values: the body holds a password.
+        if (!request.success) throw invalid(request.error);
+        const log: MailLog = { host: request.data.server.host, port: request.data.server.port };
+        const about = { requestId, workspaceId: request.data.workspaceId };
+        try {
+          const result = await performMail(request.data, deps, log);
+          logger.info({ ...about, ...log, ...result }, request.data.message ? "mailed" : "mail sign-in checked");
+          return sendJson(res, 200, result);
+        } catch (error) {
+          const code = error instanceof AppError ? error.code : "internal_error";
+          logger.info({ ...about, ...log, code }, "mail refused or failed");
+          throw error;
+        }
+      }
 
       let body = await readJson(req);
       if (caller.workspaceId !== undefined && typeof body === "object" && body !== null && !Array.isArray(body)) {
@@ -104,15 +125,7 @@ export function createEgressServer(options: EgressOptions): Server {
       }
 
       const parsed = FetchRequest.safeParse(body);
-      if (!parsed.success) {
-        throw new AppError(
-          "validation_failed",
-          {},
-          {
-            errors: parsed.error.issues.map((i) => ({ path: formatPath(i.path), code: i.code, message: i.message })),
-          },
-        );
-      }
+      if (!parsed.success) throw invalid(parsed.error);
 
       const log: FetchLog = { origin: "", hops: 0 };
       try {
@@ -131,6 +144,13 @@ export function createEgressServer(options: EgressOptions): Server {
     }
   });
 }
+
+const invalid = (error: ZodError) =>
+  new AppError(
+    "validation_failed",
+    {},
+    { errors: error.issues.map((i) => ({ path: formatPath(i.path), code: i.code, message: i.message })) },
+  );
 
 function readJson(req: IncomingMessage): Promise<unknown> {
   return new Promise((resolve, reject) => {

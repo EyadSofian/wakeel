@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import { checkCredentials, storedRequest } from "../src/credentials";
 import type { HttpPort, HttpRequest, HttpResponse } from "../src/http";
 
+const noMail = async () => {
+  throw new Error("This provider sends no mail.");
+};
+
 /**
  * ADR-120 §1a: a connection is saved only after the provider accepted the details. Each check runs
  * against a fake network that records the request, so the tests see exactly what would leave.
@@ -30,7 +34,7 @@ describe("Odoo", () => {
 
   it("authenticates over JSON-RPC and keeps the key and uid secret", async () => {
     const { http, sent } = fakeHttp(() => json(200, { jsonrpc: "2.0", id: 1, result: 7 }));
-    const result = await checkCredentials(request, { http });
+    const result = await checkCredentials(request, { http, mail: noMail });
     expect(result).toEqual({
       ok: true,
       settings: { url: "https://erp.example.test", database: "prod", login: "bot@example.test" },
@@ -46,7 +50,7 @@ describe("Odoo", () => {
 
   it("names a wrong login or key", async () => {
     const { http } = fakeHttp(() => json(200, { jsonrpc: "2.0", id: 1, result: false }));
-    expect(await checkCredentials(request, { http })).toMatchObject({
+    expect(await checkCredentials(request, { http, mail: noMail })).toMatchObject({
       ok: false,
       code: "integration_credentials_rejected",
     });
@@ -54,7 +58,7 @@ describe("Odoo", () => {
 
   it("keeps provider diagnostics out of customer-visible errors", async () => {
     const { http } = fakeHttp(() => json(200, { jsonrpc: "2.0", id: 1, error: { data: { message: request.apiKey } } }));
-    const result = await checkCredentials(request, { http });
+    const result = await checkCredentials(request, { http, mail: noMail });
     expect(result).toMatchObject({ ok: false, code: "integration_credentials_rejected" });
     expect(JSON.stringify(result)).not.toContain(request.apiKey);
   });
@@ -69,12 +73,12 @@ describe("Odoo", () => {
     const down = fakeHttp(() => {
       throw new Error("connect ECONNREFUSED");
     });
-    expect(await checkCredentials(request, { http: down.http })).toMatchObject({
+    expect(await checkCredentials(request, { http: down.http, mail: noMail })).toMatchObject({
       ok: false,
       code: "integration_unreachable",
     });
     const html = fakeHttp(() => ({ status: 404, headers: {}, text: "<html>Not found</html>" }));
-    expect(await checkCredentials(request, { http: html.http })).toMatchObject({
+    expect(await checkCredentials(request, { http: html.http, mail: noMail })).toMatchObject({
       ok: false,
       code: "integration_unreachable",
     });

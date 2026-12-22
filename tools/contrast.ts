@@ -55,6 +55,7 @@ export const PAIRS: { text: string; background: string; min: number }[] = [
   { text: "--text-on-brand-mark", background: "--brand-mark-odoo", min: 3 },
   { text: "--text-on-brand-mark", background: "--brand-mark-google-sheets", min: 3 },
   { text: "--text-on-brand-mark", background: "--brand-mark-zoho-crm", min: 3 },
+  { text: "--text-on-brand-mark", background: "--brand-mark-email", min: 3 },
   // ADR-118: blue for people and records, the tinted card surfaces, and the stage ramp (text on its
   // tint and on surfaces at 4.5:1; the strip against the surface at 3:1).
   { text: "--text-on-info", background: "--info", min: 4.5 },

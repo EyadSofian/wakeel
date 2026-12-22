@@ -9,7 +9,7 @@ import { IntegrationConnectionId, IsoDateTime } from "./common";
  * and the status of the last check.
  */
 
-export const IntegrationProvider = z.enum(["odoo", "google_sheets", "zoho_crm"]);
+export const IntegrationProvider = z.enum(["odoo", "google_sheets", "zoho_crm", "email"]);
 export type IntegrationProvider = z.infer<typeof IntegrationProvider>;
 
 export const IntegrationStatus = z.enum(["connected", "error", "expired"]);
@@ -60,10 +60,47 @@ const ZohoConnectionRequest = z.strictObject({
   refreshToken: secret(1_000),
 });
 
+/** Submission ports only: implicit TLS, and STARTTLS (which the gateway requires, never skips). */
+export const SMTP_PORTS = [465, 587] as const;
+export const SmtpPort = z.union([z.literal(465), z.literal(587)]);
+export type SmtpPort = z.infer<typeof SmtpPort>;
+
+/** A mail server's public name. An address literal is refused: its certificate could not be checked. */
+export const SmtpHost = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(253)
+  .regex(
+    /^(?=.*[a-z])([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]{2,63}$/,
+    "Enter the server's name, such as smtp.example.com.",
+  );
+
+/** A display name in a mail header: one line. */
+const headerText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .regex(/^[^\r\n\0]*$/, "Use one line.");
+
+/** ADR-130 §1: the customer's own mailbox, so mail comes from their address. */
+const EmailConnectionRequest = z.strictObject({
+  provider: z.literal("email"),
+  name,
+  host: SmtpHost,
+  port: SmtpPort,
+  username: z.string().trim().min(1).max(200),
+  password: secret(500),
+  fromEmail: z.email().max(200),
+  fromName: headerText(80).optional(),
+});
+
 export const CreateIntegrationRequest = z.discriminatedUnion("provider", [
   OdooConnectionRequest,
   GoogleConnectionRequest,
   ZohoConnectionRequest,
+  EmailConnectionRequest,
 ]);
 export type CreateIntegrationRequest = z.infer<typeof CreateIntegrationRequest>;
 
@@ -81,6 +118,11 @@ export const IntegrationSettings = z.object({
   login: z.string().optional(),
   accountEmail: z.email().optional(),
   dataCentre: ZohoDataCentre.optional(),
+  host: z.string().optional(),
+  port: SmtpPort.optional(),
+  username: z.string().optional(),
+  fromEmail: z.email().optional(),
+  fromName: z.string().optional(),
 });
 export type IntegrationSettings = z.infer<typeof IntegrationSettings>;
 

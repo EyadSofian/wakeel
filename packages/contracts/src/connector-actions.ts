@@ -12,6 +12,7 @@ export const CONNECTOR_ACTIONS = {
   odoo: ["search_records", "get_record", "create_record", "update_record"],
   google_sheets: ["read_range", "find_rows", "append_row", "update_row"],
   zoho_crm: ["search_records", "get_record", "create_record", "update_record", "add_note"],
+  email: ["send_document", "send_invite"],
 } as const satisfies Record<IntegrationProvider, readonly string[]>;
 
 export const ConnectorAction = z.enum([
@@ -24,6 +25,8 @@ export const ConnectorAction = z.enum([
   "find_rows",
   "append_row",
   "update_row",
+  "send_document",
+  "send_invite",
 ]);
 export type ConnectorAction = z.infer<typeof ConnectorAction>;
 
@@ -34,6 +37,8 @@ export const CONNECTOR_WRITE_ACTIONS: ReadonlySet<ConnectorAction> = new Set([
   "add_note",
   "append_row",
   "update_row",
+  "send_document",
+  "send_invite",
 ]);
 
 export const connectorActionWrites = (action: string): boolean =>
@@ -59,6 +64,63 @@ const sheetBase = { spreadsheetId: sheetId, range: a1Range };
 export const ZohoModule = z.enum(["Leads", "Contacts", "Deals", "Accounts"]);
 export type ZohoModule = z.infer<typeof ZohoModule>;
 const zohoRecordId = z.string().regex(/^\d{1,30}$/);
+
+/**
+ * ADR-130 §2: who an e-mail card may write to. `user` is only the address the channel gave for this
+ * person; `given` also accepts one the customer typed, which they confirm before it is sent.
+ */
+export const EmailRecipient = z.enum(["user", "given"]);
+export type EmailRecipient = z.infer<typeof EmailRecipient>;
+
+export const TimeZone = z
+  .string()
+  .max(64)
+  .refine((zone) => {
+    try {
+      new Intl.DateTimeFormat("en", { timeZone: zone });
+      return true;
+    } catch {
+      return false;
+    }
+  }, "Use a time zone name, such as Africa/Cairo.");
+
+const EMAIL_LIMITS = { title: 200, summary: 2_000, sections: 60, heading: 300, text: 6_000 } as const;
+const line = (max: number) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .max(max)
+    .regex(/^[^\r\n\0]*$/, "Use one line.");
+const givenEmail = z.email().max(200);
+
+/** What the model fills for a document: text only, never HTML. The platform draws the file. */
+export const EmailDocumentInput = z.strictObject({
+  email: givenEmail.optional(),
+  title: line(EMAIL_LIMITS.title),
+  summary: z.string().trim().max(EMAIL_LIMITS.summary).optional(),
+  sections: z
+    .array(
+      z.strictObject({
+        heading: z.string().trim().max(EMAIL_LIMITS.heading).optional(),
+        text: z.string().trim().min(1).max(EMAIL_LIMITS.text),
+        mark: z.enum(["correct", "incorrect"]).optional(),
+      }),
+    )
+    .min(1)
+    .max(EMAIL_LIMITS.sections),
+});
+export type EmailDocumentInput = z.infer<typeof EmailDocumentInput>;
+
+export const EmailInviteInput = z.strictObject({
+  email: givenEmail.optional(),
+  title: line(EMAIL_LIMITS.title),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Write the date as YYYY-MM-DD."),
+  time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Write the time as HH:MM, 24-hour."),
+  minutes: z.number().int().min(5).max(480).optional(),
+  description: z.string().trim().max(2_000).optional(),
+});
+export type EmailInviteInput = z.infer<typeof EmailInviteInput>;
 
 /** The pinned values each action needs. Unknown keys are refused so nothing hidden rides along. */
 export const CONNECTOR_FIXED = {
@@ -88,6 +150,14 @@ export const CONNECTOR_FIXED = {
       writableFields: fieldList(30).default(["Description"]),
     }),
     add_note: z.strictObject({ module: ZohoModule }),
+  },
+  email: {
+    send_document: z.strictObject({ recipient: EmailRecipient.default("user") }),
+    send_invite: z.strictObject({
+      recipient: EmailRecipient.default("user"),
+      timeZone: TimeZone.default("Africa/Cairo"),
+      minutes: z.number().int().min(5).max(480).default(60),
+    }),
   },
 } as const;
 
@@ -185,6 +255,56 @@ export function connectorInputSchema(provider: IntegrationProvider, action: stri
         "recordId",
         "content",
       ]);
+  }
+  if (provider === "email") {
+    const given = fixed["recipient"] === "given";
+    const email: Record<string, JsonSchema> = given
+      ? { email: str("The address the customer gave. Leave it out to use the address on their account.") }
+      : {};
+    if (action === "send_document")
+      return obj(
+        {
+          ...email,
+          title: str("What the document is, in the customer's language. It is the subject too.", {
+            minLength: 1,
+            maxLength: EMAIL_LIMITS.title,
+          }),
+          summary: str("A short result or introduction, such as a score.", { maxLength: EMAIL_LIMITS.summary }),
+          sections: {
+            type: "array",
+            // The model's schema subset has no list bounds; EmailDocumentInput enforces them.
+            description: `The parts of the document in order, such as one per question or topic, at least one and at most ${EMAIL_LIMITS.sections}. Plain text.`,
+            items: obj(
+              {
+                heading: str("The part's heading, such as the question.", { maxLength: EMAIL_LIMITS.heading }),
+                text: str("The part's text. Start each point on its own line.", {
+                  minLength: 1,
+                  maxLength: EMAIL_LIMITS.text,
+                }),
+                mark: {
+                  type: "string",
+                  enum: ["correct", "incorrect"],
+                  description: "Only for an answered question: whether the customer's answer was right.",
+                },
+              },
+              ["text"],
+            ),
+          },
+        },
+        ["title", "sections"],
+      );
+    if (action === "send_invite")
+      return obj(
+        {
+          ...email,
+          title: str("What the event is.", { minLength: 1, maxLength: EMAIL_LIMITS.title }),
+          date: str("The day, as YYYY-MM-DD."),
+          time: str(`The start time in ${String(fixed["timeZone"] ?? "the set time zone")}, as HH:MM, 24-hour.`),
+          minutes: { type: "integer", minimum: 5, maximum: 480, description: "How long it lasts, when not the usual." },
+          description: str("What to do in it.", { maxLength: 2_000 }),
+        },
+        ["title", "date", "time"],
+      );
   }
   return obj({});
 }

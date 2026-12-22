@@ -3,6 +3,7 @@ import { newId } from "@wakeel/contracts";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, inject, test } from "vitest";
 import {
+  claimAgentEmail,
   claimConnectorWrite,
   confirmConnectorWrite,
   createDatabase,
@@ -13,6 +14,7 @@ import {
   getIntegration,
   type Keyring,
   listIntegrations,
+  markAgentEmailSent,
   openIntegrationSecrets,
   setIntegrationStatus,
   sql,
@@ -193,5 +195,33 @@ describe("connector write receipts (ADR-121)", () => {
     expect(await db.withWorkspace(a.ws, (tx) => claimConnectorWrite(tx, stamp))).toEqual({ kind: "uncertain" });
     const withoutScope = await bare.query("select call_key from connector_write_receipts");
     expect(withoutScope.rows).toHaveLength(0);
+  });
+});
+
+describe("agent e-mails (ADR-130)", () => {
+  test("a key is sent once, and another workspace sees and changes nothing", async () => {
+    const [a, b] = [await tenant(), await tenant()];
+    const conversationId = newId("conv");
+    const [botId, connectionId, endUserId] = [newId("bot"), newId("conn"), newId("eu")];
+    await db.withWorkspace(a.ws, async (tx) => {
+      await tx.execute(sql`insert into bots (id, workspace_id, name, slug) values (${botId}, ${a.ws}, 'B', 'b')`);
+      await tx.execute(
+        sql`insert into bridge_connections (id, workspace_id, bot_id, name, target) values (${connectionId}, ${a.ws}, ${botId}, 'C', 'draft')`,
+      );
+      await tx.execute(
+        sql`insert into end_users (id, workspace_id, bot_id, connection_id, external_id) values (${endUserId}, ${a.ws}, ${botId}, ${connectionId}, 'u')`,
+      );
+      await tx.execute(sql`insert into conversations (id, workspace_id, bot_id, connection_id, end_user_id, external_id, mode, status, state, state_bytes)
+        values (${conversationId}, ${a.ws}, ${botId}, ${connectionId}, ${endUserId}, 'c', 'live', 'idle', '{}'::jsonb, 2)`);
+    });
+    const mail = { key: "new:1", conversationId, kind: "alert" as const };
+    expect(await db.withWorkspace(a.ws, (tx) => claimAgentEmail(tx, mail))).toBe(true);
+    // Not sent yet, so a retry may go on; another tenant can neither mark it nor write into the conversation.
+    await db.withWorkspace(b.ws, (tx) => markAgentEmailSent(tx, mail.key));
+    expect(await db.withWorkspace(a.ws, (tx) => claimAgentEmail(tx, mail))).toBe(true);
+    await expect(db.withWorkspace(b.ws, (tx) => claimAgentEmail(tx, mail))).rejects.toThrow();
+    await db.withWorkspace(a.ws, (tx) => markAgentEmailSent(tx, mail.key));
+    expect(await db.withWorkspace(a.ws, (tx) => claimAgentEmail(tx, mail))).toBe(false);
+    expect((await bare.query("select send_key from agent_emails")).rows).toHaveLength(0);
   });
 });

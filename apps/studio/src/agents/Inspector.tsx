@@ -12,6 +12,7 @@ import { ConversationFields } from "./inspector/ConversationFields";
 import { KnowledgeFields } from "./inspector/KnowledgeFields";
 import type { InspectorTab } from "./inspector/parts";
 import { SubagentFields } from "./inspector/SubagentFields";
+import { AlertFields, FollowUpFields } from "./inspector/TeamFields";
 import { ToolFields } from "./inspector/ToolFields";
 import { removeSelection, type Selection, selectionId, TOOL_LABEL_KEY } from "./model";
 import { useAgent } from "./store";
@@ -78,7 +79,11 @@ export function Inspector({
   if (selection.kind === "agent")
     body =
       tab === "conversation" ? (
-        <ConversationFields candidate={candidate} edit={edit} />
+        <>
+          <ConversationFields candidate={candidate} edit={edit} />
+          <AlertFields workspaceId={workspaceId} candidate={candidate} edit={edit} />
+          <FollowUpFields candidate={candidate} edit={edit} />
+        </>
       ) : (
         <AgentFields
           workspaceId={workspaceId}

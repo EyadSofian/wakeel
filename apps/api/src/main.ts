@@ -18,7 +18,7 @@ import {
   platformModelEnv,
   redisEnv,
 } from "@wakeel/config";
-import { egressHttpPort } from "@wakeel/connectors";
+import { egressHttpPort, egressMailPort } from "@wakeel/connectors";
 import { createDatabase, effectiveModelTier, s3ObjectStore } from "@wakeel/db";
 import { createLlm, planModels, platformCredentials, platformKeysFrom, registry } from "@wakeel/llm";
 import { recordUsage, rerankThroughEgress, workspaceCredentials } from "@wakeel/retrieval/service";
@@ -250,6 +250,8 @@ if (config) {
     integrations: {
       http: (workspaceId) =>
         egressHttpPort({ egressUrl: config.egressUrl, egressToken: config.egressToken.reveal(), workspaceId }),
+      mail: (workspaceId) =>
+        egressMailPort({ egressUrl: config.egressUrl, egressToken: config.egressToken.reveal(), workspaceId }),
     },
     inbox: {
       db,

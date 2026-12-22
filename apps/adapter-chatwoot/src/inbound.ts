@@ -166,7 +166,12 @@ async function onMessage(deps: InboundDeps, hook: ChatwootWebhook): Promise<void
   const base = {
     userId: externalUserId(pair, sender.id),
     user: userData(sender, conversation, hook.inbox?.id),
-    metadata: { chatwootStatus: conversation.status ?? null, ...pageOf(hook.content_attributes) },
+    metadata: {
+      chatwootStatus: conversation.status ?? null,
+      // ADR-130 §3: the staff alert links here. The platform keeps it from the model.
+      conversationUrl: `${pair.chatwootBaseUrl}/app/accounts/${pair.chatwootAccountId}/conversations/${conversation.id}`,
+      ...pageOf(hook.content_attributes),
+    },
   } satisfies Omit<SendMessageRequest, "message">;
   const parts: { message: SendMessageRequest["message"]; suffix: string }[] = [];
 

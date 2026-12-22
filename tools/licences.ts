@@ -15,6 +15,8 @@ import { fileURLToPath } from "node:url";
 /** Permissive or, for MPL-2.0, file-level copyleft that only binds changes to its own files. */
 export const ALLOWED = new Set([
   "MIT",
+  // MIT without the attribution clause (nodemailer, ADR-130).
+  "MIT-0",
   "ISC",
   "Apache-2.0",
   "BSD-2-Clause",

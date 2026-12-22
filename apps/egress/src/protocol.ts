@@ -1,5 +1,5 @@
 import { EGRESS_LIMITS } from "@wakeel/config";
-import { WorkspaceId } from "@wakeel/contracts";
+import { SmtpHost, SmtpPort, WorkspaceId } from "@wakeel/contracts";
 import { z } from "zod";
 
 /**
@@ -45,3 +45,47 @@ export const FetchResult = z.object({
   redirected: z.boolean(),
 });
 export type FetchResult = z.infer<typeof FetchResult>;
+
+const headerText = (max: number) =>
+  z
+    .string()
+    .max(max)
+    .regex(/^[^\r\n\0]*$/, "Use one line");
+const address = z.email().max(200);
+
+/**
+ * Wire format of `POST /v1/mail` (ADR-130 §5): one message through the customer's own mail server, or
+ * with no `message` a sign-in check. The caller sends fields, never raw MIME, so it cannot add a
+ * header or a recipient this schema does not show.
+ */
+export const MailRequest = z.strictObject({
+  workspaceId: WorkspaceId,
+  server: z.strictObject({
+    host: SmtpHost,
+    port: SmtpPort,
+    username: z.string().min(1).max(200),
+    password: z.string().min(1).max(500),
+  }),
+  message: z
+    .strictObject({
+      from: z.strictObject({ email: address, name: headerText(80).optional() }),
+      to: z.array(address).min(1).max(10),
+      subject: headerText(250).min(1),
+      text: z.string().max(400_000),
+      html: z.string().max(1_000_000),
+      attachment: z
+        .strictObject({
+          fileName: headerText(150).min(1),
+          contentType: z.enum(["application/msword"]),
+          content: z.base64().max(4_000_000),
+        })
+        .optional(),
+      /** An iCalendar invitation (RFC 5545), sent as `method=REQUEST`. */
+      invite: z.string().max(20_000).optional(),
+    })
+    .optional(),
+});
+export type MailRequest = z.infer<typeof MailRequest>;
+
+export const MailResult = z.object({ accepted: z.int().nonnegative(), rejected: z.int().nonnegative() });
+export type MailResult = z.infer<typeof MailResult>;

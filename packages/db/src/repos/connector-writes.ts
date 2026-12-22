@@ -45,6 +45,15 @@ export async function findConnectorWrite(
   return row.confirmed ? { kind: "confirmed", result: Json.parse(row.result) } : { kind: "uncertain" };
 }
 
+/** Frees a claim when the provider certainly did nothing, so the same write may be tried again. */
+export async function releaseConnectorWrite(tx: Tx, identity: WriteIdentity): Promise<void> {
+  await tx.execute(sql`
+    delete from connector_write_receipts
+    where workspace_id = ${currentWorkspace} and call_key = ${identity.callKey}
+      and fingerprint = ${identity.fingerprint} and not confirmed
+  `);
+}
+
 /** Stores only the validated and redacted result returned by the connector worker. */
 export async function confirmConnectorWrite(tx: Tx, identity: WriteIdentity & { result: Json }): Promise<void> {
   const value = JSON.stringify(Json.parse(identity.result));
