@@ -1,4 +1,4 @@
-import { checkCredentials, type HttpPort, revokeZohoToken, storedRequest } from "@wakeel/connectors";
+import { checkCredentials, type HttpPort, type MailPort, revokeZohoToken, storedRequest } from "@wakeel/connectors";
 import {
   AppError,
   CreateIntegrationRequest,
@@ -29,6 +29,8 @@ export interface IntegrationRoutesDeps {
   studio: StudioDeps;
   /** The network for credential checks, through egress for this workspace (CLAUDE.md §9). */
   http: (workspaceId: string) => HttpPort;
+  /** The same for a mailbox's sign-in check (ADR-130). */
+  mail: (workspaceId: string) => MailPort;
   now?: () => Date;
 }
 
@@ -43,7 +45,7 @@ export async function integrationRoutes(app: FastifyInstance, deps: IntegrationR
   const now = deps.now ?? (() => new Date());
 
   const check = async (workspaceId: string, request: CreateIntegrationRequest) => {
-    const result = await checkCredentials(request, { http: deps.http(workspaceId), now });
+    const result = await checkCredentials(request, { http: deps.http(workspaceId), mail: deps.mail(workspaceId), now });
     if (!result.ok) throw new AppError(result.code, { provider: result.provider, detail: result.detail });
     return result;
   };
@@ -128,7 +130,7 @@ export async function integrationRoutes(app: FastifyInstance, deps: IntegrationR
       stored.opened.secrets,
     );
     const result = original
-      ? await checkCredentials(original, { http: deps.http(m.workspaceId), now })
+      ? await checkCredentials(original, { http: deps.http(m.workspaceId), mail: deps.mail(m.workspaceId), now })
       : {
           ok: false as const,
           code: "integration_credentials_rejected" as const,

@@ -107,6 +107,35 @@ const ODOO_CONNECTION = {
   createdAt: SHOT_TIME.toISOString(),
   updatedAt: SHOT_TIME.toISOString(),
 };
+/** ADR-130: a mailbox, an e-mail card, team alerts and the silent-customer follow-up. */
+const MAILBOX = {
+  ...ODOO_CONNECTION,
+  provider: "email",
+  name: "بريد الدعم",
+  settings: { host: "smtp.example.test", port: 465, username: "bot@example.test", fromEmail: "bot@example.test" },
+};
+const EMAIL_SPEC = {
+  tools: [
+    {
+      kind: "connector",
+      name: "email_document",
+      description: "E-mails the customer a Word file with the quiz result and the correction of every question.",
+      approval: "confirm",
+      connector: "email",
+      action: "send_document",
+      connectionId: INT,
+      fixed: { recipient: "user" },
+      input: { type: "object", properties: { title: { type: "string" } }, required: ["title"] },
+    },
+  ],
+  alerts: {
+    connectionId: INT,
+    to: ["mona@example.test", "omar@example.test"],
+    newConversation: true,
+    handoff: true,
+  },
+  followUp: { minutes: 15, message: "هحوّلك لزميل يكمل معاك.", note: "العميل توقف عن الرد" },
+};
 const ODOO_TOOL = {
   kind: "connector",
   name: "find_course",
@@ -357,6 +386,7 @@ export async function mockAgents(
     connectorRun?: "confirmed" | "uncertain";
     connector?: "connected" | "none";
     aiCards?: boolean;
+    email?: boolean;
     /** ADR-128 §E: the agent has write tools set to run with nobody confirming. */
     unconfirmed?: boolean;
   } = {},
@@ -532,19 +562,24 @@ export async function mockAgents(
       });
     }
     if (path === `/v1/workspaces/${WS}/integrations` && method === "GET")
-      return json(route, 200, { data: opts.connector === "connected" ? [ODOO_CONNECTION] : [], nextCursor: null });
+      return json(route, 200, {
+        data: opts.email ? [MAILBOX] : opts.connector === "connected" ? [ODOO_CONNECTION] : [],
+        nextCursor: null,
+      });
     if (path === agentBase && method === "GET") {
       if (state === "loading") return;
       if (state === "error") return json(route, 500, problem);
       const spec = opts.unconfirmed
         ? { ...SPEC, tools: [...SPEC.tools.map(lowered), MCP_UNCONFIRMED] }
-        : opts.aiCards
-          ? { ...SPEC, tools: [...SPEC.tools, CLASSIFY_TOOL, IMAGE_TOOL] }
-          : opts.connector
-            ? { ...SPEC, tools: [...SPEC.tools, ODOO_TOOL] }
-            : opts.invalid
-              ? { ...SPEC }
-              : SPEC;
+        : opts.email
+          ? { ...SPEC, ...EMAIL_SPEC, tools: [...SPEC.tools, ...EMAIL_SPEC.tools] }
+          : opts.aiCards
+            ? { ...SPEC, tools: [...SPEC.tools, CLASSIFY_TOOL, IMAGE_TOOL] }
+            : opts.connector
+              ? { ...SPEC, tools: [...SPEC.tools, ODOO_TOOL] }
+              : opts.invalid
+                ? { ...SPEC }
+                : SPEC;
       return route.fulfill({
         status: 200,
         contentType: "application/json",

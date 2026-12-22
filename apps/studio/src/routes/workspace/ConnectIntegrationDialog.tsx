@@ -2,6 +2,8 @@ import {
   type CreateIntegrationRequest,
   type IntegrationConnection,
   type IntegrationProvider,
+  SMTP_PORTS,
+  SmtpPort,
   ZohoDataCentre,
 } from "@wakeel/contracts/browser";
 import { Button, buttonClasses, Dialog, Field, Input, Select } from "@wakeel/ui";
@@ -55,6 +57,11 @@ export function ConnectIntegrationDialog({
     database: replacing?.settings.database ?? "",
     login: replacing?.settings.login ?? "",
     dataCentre: replacing?.settings.dataCentre ?? "com",
+    host: replacing?.settings.host ?? "",
+    port: String(replacing?.settings.port ?? 465),
+    username: replacing?.settings.username ?? "",
+    fromEmail: replacing?.settings.fromEmail ?? "",
+    fromName: replacing?.settings.fromName ?? "",
   });
   const set = (key: string) => (e: ChangeEvent<HTMLInputElement>) =>
     setForm((current) => ({ ...current, [key]: e.target.value }));
@@ -111,6 +118,18 @@ export function ConnectIntegrationDialog({
           refreshToken: value("refreshToken"),
         };
         break;
+      case "email":
+        body = {
+          provider,
+          name: displayName,
+          host: value("host"),
+          port: SmtpPort.parse(Number(value("port"))),
+          username: value("username"),
+          password: value("password"),
+          fromEmail: value("fromEmail").trim(),
+          ...(value("fromName").trim() ? { fromName: value("fromName").trim() } : {}),
+        };
+        break;
     }
     if (replacing) update.mutate({ connection: replacing, patch: { credentials: body } }, { onSuccess: close });
     else
@@ -129,7 +148,7 @@ export function ConnectIntegrationDialog({
         opts.secret
           ? provider === "odoo"
             ? t("integrations.secretNote")
-            : key === "refreshToken"
+            : key === "refreshToken" || key === "password"
               ? labels.secretNote
               : undefined
           : undefined
@@ -258,6 +277,42 @@ export function ConnectIntegrationDialog({
                 {field("clientSecret", labels.clientSecret, { secret: true })}
               </div>
               {field("refreshToken", labels.refreshToken, { secret: true })}
+            </>
+          )}
+
+          {provider === "email" && (
+            <>
+              <div className="wk-int-form__row">
+                {field("fromEmail", labels.fromEmail, { placeholder: "support@company.com" })}
+                <Field label={labels.fromName} error={errors["fromName"]}>
+                  {(p) => (
+                    <Input {...p} dir="auto" maxLength={80} value={value("fromName")} onChange={set("fromName")} />
+                  )}
+                </Field>
+              </div>
+              <div className="wk-int-form__row">
+                {field("host", labels.host, { placeholder: "smtp.company.com" })}
+                <Field label={labels.port} error={errors["port"]}>
+                  {(props) => (
+                    <Select
+                      {...props}
+                      value={value("port")}
+                      onChange={(event) => {
+                        const port = event.target.value;
+                        setForm((current) => ({ ...current, port }));
+                      }}
+                    >
+                      {SMTP_PORTS.map((port) => (
+                        <option key={port}>{port}</option>
+                      ))}
+                    </Select>
+                  )}
+                </Field>
+              </div>
+              <div className="wk-int-form__row">
+                {field("username", labels.username, { placeholder: "support@company.com" })}
+                {field("password", labels.password, { secret: true })}
+              </div>
             </>
           )}
 

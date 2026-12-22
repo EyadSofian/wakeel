@@ -27,7 +27,7 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 
 <!-- BEGIN GENERATED: pnpm licences --write -->
 
-516 packages installed by `pnpm install` (runtime and development), not counting platform builds.
+517 packages installed by `pnpm install` (runtime and development), not counting platform builds.
 
 ### MIT (362)
 
@@ -583,6 +583,10 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 ### MIT OR Apache-2.0 (1)
 
 - @biomejs/biome 2.6.7 — https://biomejs.dev
+
+### MIT-0 (1)
+
+- nodemailer 10.6.7 — https://nodemailer.com/
 
 <!-- END GENERATED -->
 

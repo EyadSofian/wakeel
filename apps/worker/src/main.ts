@@ -15,6 +15,7 @@ import {
   WORKER_LIMITS,
   workerEnv,
 } from "@wakeel/config";
+import { egressMailPort } from "@wakeel/connectors";
 import { AppError, mintCapabilityToken } from "@wakeel/contracts";
 import {
   createDatabase,
@@ -35,6 +36,7 @@ import {
 import { countMetric, createLogger, gaugeMetric, sampleStorageUsage, startMetricsServer } from "@wakeel/telemetry";
 import { Queue } from "bullmq";
 import { Redis } from "ioredis";
+import { STAFF_ALERT_JOB, staffAlertEnqueuer, staffAlertTask } from "./agent/alerts";
 import { agentEgress } from "./agent/egress";
 import { evalProcessor } from "./eval/run";
 import { inboxEnqueuer, inboxEventsChannel, inboxProcessor, inboxTurnFollowUp } from "./inbox/index";
@@ -117,6 +119,8 @@ if (config) {
   const enqueueSync = syncEnqueuer(syncQueue);
   const egressFor = (workspaceId: string) =>
     egressGet({ egressUrl: config.egressUrl, egressToken: config.egressToken.reveal(), workspaceId });
+  const mailFor = (workspaceId: string) =>
+    egressMailPort({ egressUrl: config.egressUrl, egressToken: config.egressToken.reveal(), workspaceId });
   // LangChain can send traces to LangSmith when these are set; our traces stay in our database (ADR-079).
   delete process.env["LANGSMITH_TRACING"];
   delete process.env["LANGCHAIN_TRACING_V2"];
@@ -226,6 +230,8 @@ if (config) {
         }),
       egress: agentEgress({ egressUrl: config.egressUrl, egressToken: config.egressToken.reveal() }),
       images: objectStore,
+      mail: mailFor,
+      enqueueAlert: staffAlertEnqueuer(maintenanceQueue),
     },
     // AI cards and the handoff summary use the same client: workspace keys, one usage event per call.
     ai: (turn) => aiPort({ llm }, turn),
@@ -266,6 +272,7 @@ if (config) {
         },
         // Scheduled knowledge base re-sync (task 8.5): finds due sources and adds kb-sync jobs.
         {
+          [STAFF_ALERT_JOB]: staffAlertTask({ db, keyring, mail: mailFor, now: () => new Date() }),
           "storage-usage": () => sampleStorageUsage(db, new Date()),
           "usage-rollup": () => rollupUsage(db, new Date()),
           "eval-recovery": async () => {

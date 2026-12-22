@@ -418,11 +418,14 @@ export function prepareConnectorAction(
     throw new AppError("validation_failed", {}, { detail: "Choose a connector action supported by this provider." });
   }
   const prepared =
-    spec.connector === "odoo"
-      ? odooAction(spec.action, fixed.data, input)
-      : spec.connector === "google_sheets"
-        ? sheetsAction(spec.action, fixed.data, input)
-        : zohoAction(spec.action, fixed.data, input);
+    // E-mail has no HTTP API: its cards are prepared by `prepareEmailAction` and leave as mail.
+    spec.connector === "email"
+      ? undefined
+      : spec.connector === "odoo"
+        ? odooAction(spec.action, fixed.data, input)
+        : spec.connector === "google_sheets"
+          ? sheetsAction(spec.action, fixed.data, input)
+          : zohoAction(spec.action, fixed.data, input);
   if (!prepared) {
     throw new AppError("validation_failed", {}, { detail: "Choose a connector action supported by this provider." });
   }

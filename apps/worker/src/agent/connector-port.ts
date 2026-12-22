@@ -4,31 +4,42 @@ import {
   type ConnectorSession,
   exchangeSheetsToken,
   type HttpPort,
+  mailNotSent,
   prepareConnectorAction,
+  prepareEmailAction,
   refreshZohoToken,
   storedRequest,
 } from "@wakeel/connectors";
 import { AppError } from "@wakeel/contracts";
 import {
   canonicalJson,
+  claimAgentEmail,
   claimConnectorWrite,
   confirmConnectorWrite,
+  EMAILS_PER_CONVERSATION,
+  EMAILS_PER_WORKSPACE_DAY,
+  emailWithinLimits,
   findConnectorWrite,
   getIntegration,
+  markAgentEmailSent,
   openIntegrationSecrets,
+  releaseAgentEmail,
+  releaseConnectorWrite,
   setIntegrationStatus,
 } from "@wakeel/db";
 import { z } from "zod";
+import { mailSender } from "./alerts";
 import type { AgentPortDeps, AgentTurnContext } from "./ports";
 
 type ConnectorDeps = Pick<AgentPortDeps, "db" | "egress" | "now"> &
   Required<Pick<AgentPortDeps, "keyring">> &
-  Pick<AgentPortDeps, "onConnectorConnection">;
+  Pick<AgentPortDeps, "onConnectorConnection" | "mail" | "endUser">;
 
 /** Resolves only a workspace-scoped, builder-pinned connection and dispatches through egress. */
 export function connectorPort(deps: ConnectorDeps, turn: AgentTurnContext): NonNullable<AgentPorts["connector"]> {
   return {
     async run({ tool, input, idempotencyKey, signal }) {
+      if (tool.connector === "email") return sendEmail(deps, turn, { tool, input, idempotencyKey, signal });
       let action: ReturnType<typeof prepareConnectorAction>;
       try {
         action = prepareConnectorAction(tool, input);
@@ -53,18 +64,9 @@ export function connectorPort(deps: ConnectorDeps, turn: AgentTurnContext): NonN
       });
       deps.onConnectorConnection?.(tool.name, connection.name);
       const creds = storedRequest(connection.provider, connection.name, opened.settings, opened.secrets);
-      if (!creds) throw new AppError("connector_request_failed");
+      if (!creds || creds.provider === "email") throw new AppError("connector_request_failed");
 
-      const identity = action.writes
-        ? {
-            callKey: createHash("sha256")
-              .update(canonicalJson([turn.botId, idempotencyKey]))
-              .digest("hex"),
-            fingerprint: createHash("sha256")
-              .update(canonicalJson([tool.connectionId, tool.connector, tool.action, tool.fixed, input]))
-              .digest("hex"),
-          }
-        : undefined;
+      const identity = action.writes ? writeIdentity(turn, { tool, input, idempotencyKey }) : undefined;
       if (identity) {
         const previous = await deps.db.withWorkspace(turn.workspaceId, (r) => findConnectorWrite(r, identity));
         if (previous?.kind === "confirmed") return previous.result;
@@ -130,4 +132,89 @@ export function connectorPort(deps: ConnectorDeps, turn: AgentTurnContext): NonN
       }
     },
   };
+}
+
+type Call = Parameters<NonNullable<AgentPorts["connector"]>["run"]>[0];
+
+function writeIdentity(turn: AgentTurnContext, { tool, input, idempotencyKey }: Omit<Call, "signal">) {
+  const hash = (value: unknown) => createHash("sha256").update(canonicalJson(value)).digest("hex");
+  return {
+    callKey: hash([turn.botId, idempotencyKey]),
+    fingerprint: hash([tool.connectionId, tool.connector, tool.action, tool.fixed, input]),
+  };
+}
+
+const Address = z.email().max(200);
+
+/**
+ * ADR-130 §2: one e-mail to the person in this conversation. The address is the one on their account
+ * unless the card lets the customer give another; the model can never add a second one. The write
+ * receipt stops a repeat, and is freed only when the mail server certainly took nothing.
+ */
+async function sendEmail(deps: ConnectorDeps, turn: AgentTurnContext, call: Call) {
+  const { tool, input } = call;
+  let email: ReturnType<typeof prepareEmailAction>;
+  try {
+    email = prepareEmailAction(tool, input);
+  } catch (error) {
+    if (error instanceof z.ZodError)
+      throw new AppError("validation_failed", {}, { detail: "Check the e-mail's title, text and date." });
+    throw error;
+  }
+  if (turn.mode !== "live") throw new AppError("connector_test_write_requires_confirmation");
+  if (!deps.mail) throw new AppError("connector_request_failed");
+  const own = Address.safeParse(deps.endUser?.attributes?.["email"]);
+  const to = email.given ?? (own.success ? own.data : undefined);
+  if (!to) throw new AppError("email_recipient_missing");
+  call.signal.throwIfAborted();
+
+  const { connection, opened } = await deps.db.withWorkspace(turn.workspaceId, async (r) => {
+    const connection = await getIntegration(r, tool.connectionId);
+    if (connection.provider !== "email") throw new AppError("not_found");
+    return { connection, opened: await openIntegrationSecrets(r, deps.keyring, connection.id) };
+  });
+  deps.onConnectorConnection?.(tool.name, connection.name);
+  const { server, from } = mailSender(connection.name, opened.settings, opened.secrets);
+  // The conversation is part of the identity: two customers may be sent the same words.
+  const identity = writeIdentity(turn, { ...call, input: [turn.conversationId, to, input] as never });
+  const content = email.build({ from: from.email, to, uid: identity.callKey.slice(0, 32), now: deps.now() });
+
+  const claim = await deps.db.withWorkspace(turn.workspaceId, async (r) => {
+    const claimed = await claimConnectorWrite(r, identity);
+    if (claimed.kind !== "claimed") return claimed;
+    // Thrown inside the transaction, so the receipt is undone with it.
+    if (!(await emailWithinLimits(r, turn.conversationId)))
+      throw new AppError("email_limit_reached", {
+        conversation: EMAILS_PER_CONVERSATION,
+        workspace: EMAILS_PER_WORKSPACE_DAY,
+      });
+    await claimAgentEmail(r, { key: identity.callKey, conversationId: turn.conversationId, kind: "customer" });
+    return claimed;
+  });
+  if (claim.kind === "confirmed") return claim.result;
+  if (claim.kind === "uncertain") throw new AppError("connector_write_uncertain");
+  try {
+    const sent = await deps.mail(turn.workspaceId)(server, { from, to: [to], ...content });
+    if (sent.accepted === 0) throw new AppError("mail_rejected");
+  } catch (error) {
+    if (!mailNotSent(error)) throw new AppError("connector_write_uncertain", {}, { cause: error });
+    await deps.db.withWorkspace(turn.workspaceId, async (r) => {
+      await releaseConnectorWrite(r, identity);
+      await releaseAgentEmail(r, identity.callKey);
+    });
+    if (error instanceof AppError && error.code === "mail_login_rejected")
+      await deps.db
+        .withWorkspace(turn.workspaceId, (r) =>
+          setIntegrationStatus(r, connection.id, connection.revision, "expired", error.title, deps.now()),
+        )
+        // Someone edited the connection meanwhile: their newer check stands.
+        .catch(() => undefined);
+    throw error;
+  }
+  const result = email.result(to);
+  await deps.db.withWorkspace(turn.workspaceId, async (r) => {
+    await confirmConnectorWrite(r, { ...identity, result });
+    await markAgentEmailSent(r, identity.callKey);
+  });
+  return result;
 }

@@ -134,6 +134,7 @@ describe("the integrations OpenAPI and zod agree", () => {
     ["OdooConnectionRequest", c.CreateIntegrationRequest.options[0]],
     ["GoogleConnectionRequest", c.CreateIntegrationRequest.options[1]],
     ["ZohoConnectionRequest", c.CreateIntegrationRequest.options[2]],
+    ["EmailConnectionRequest", c.CreateIntegrationRequest.options[3]],
     ["UpdateIntegrationRequest", c.UpdateIntegrationRequest],
     ["IntegrationConnection", c.IntegrationConnection],
     ["IntegrationList", c.IntegrationList],

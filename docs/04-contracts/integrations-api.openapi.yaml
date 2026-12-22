@@ -102,12 +102,14 @@ components:
         - { $ref: "#/components/schemas/OdooConnectionRequest" }
         - { $ref: "#/components/schemas/GoogleConnectionRequest" }
         - { $ref: "#/components/schemas/ZohoConnectionRequest" }
+        - { $ref: "#/components/schemas/EmailConnectionRequest" }
       discriminator:
         propertyName: provider
         mapping:
           odoo: "#/components/schemas/OdooConnectionRequest"
           google_sheets: "#/components/schemas/GoogleConnectionRequest"
           zoho_crm: "#/components/schemas/ZohoConnectionRequest"
+          email: "#/components/schemas/EmailConnectionRequest"
     OdooConnectionRequest:
       type: object
       additionalProperties: false
@@ -145,6 +147,23 @@ components:
         clientId: { type: string, minLength: 1, maxLength: 200, writeOnly: true }
         clientSecret: { type: string, minLength: 1, maxLength: 500, writeOnly: true }
         refreshToken: { type: string, minLength: 1, maxLength: 1000, writeOnly: true }
+    SmtpPort:
+      type: integer
+      enum: [465, 587]
+      description: 465 starts with TLS; 587 must upgrade with STARTTLS. No other port is used.
+    EmailConnectionRequest:
+      type: object
+      additionalProperties: false
+      required: [provider, name, host, port, username, password, fromEmail]
+      properties:
+        provider: { type: string, const: email }
+        name: { type: string, minLength: 1, maxLength: 80 }
+        host: { type: string, maxLength: 253, description: The outgoing server's public name, never an address }
+        port: { $ref: "#/components/schemas/SmtpPort" }
+        username: { type: string, minLength: 1, maxLength: 200 }
+        password: { type: string, minLength: 1, maxLength: 500, writeOnly: true }
+        fromEmail: { type: string, format: email, maxLength: 200 }
+        fromName: { type: string, maxLength: 80 }
     UpdateIntegrationRequest:
       type: object
       additionalProperties: false
@@ -159,13 +178,18 @@ components:
         login: { type: string }
         accountEmail: { type: string, format: email }
         dataCentre: { $ref: "#/components/schemas/ZohoDataCentre" }
+        host: { type: string }
+        port: { $ref: "#/components/schemas/SmtpPort" }
+        username: { type: string }
+        fromEmail: { type: string, format: email }
+        fromName: { type: string }
     IntegrationConnection:
       type: object
       required: [id, revision, provider, name, settings, status, statusDetail, lastCheckedAt, createdAt, updatedAt]
       properties:
         id: { $ref: "#/components/schemas/IntegrationId" }
         revision: { type: integer, minimum: 0 }
-        provider: { type: string, enum: [odoo, google_sheets, zoho_crm] }
+        provider: { type: string, enum: [odoo, google_sheets, zoho_crm, email] }
         name: { type: string }
         settings: { $ref: "#/components/schemas/IntegrationSettings" }
         status: { type: string, enum: [connected, error, expired] }

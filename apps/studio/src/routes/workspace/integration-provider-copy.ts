@@ -13,6 +13,7 @@ const providers = {
   odoo: { guide: "https://www.odoo.com/documentation/18.0/developer/reference/external_api.html#api-keys" },
   google_sheets: { guide: "https://console.cloud.google.com/iam-admin/serviceaccounts" },
   zoho_crm: { guide: "https://www.zoho.com/developer/oauth/self-client/overview.html" },
+  email: { guide: "https://support.google.com/accounts/answer/185833" },
 } as const;
 
 const copy = {
@@ -29,6 +30,18 @@ const copy = {
       setup:
         "In the Zoho API console, create a Self Client and generate a code with the ZohoCRM.modules.ALL scope. Exchange the code for a refresh token using Zoho’s instructions.",
     },
+    email: {
+      name: "E-mail",
+      description: "Send files, invitations and team alerts from your own mailbox.",
+      setup:
+        "Your e-mail provider lists the outgoing (SMTP) server and port in its help pages. If the mailbox uses two-step sign-in, create an app password for Wakeelk and enter it here. Connect only signs in; it sends nothing.",
+    },
+    fromEmail: "Send from",
+    fromName: "Sender name (optional)",
+    host: "Outgoing server (SMTP)",
+    port: "Port",
+    username: "Username",
+    password: "Password",
     keyFile: "Service account key (JSON)",
     chooseFile: "Choose file",
     fileError: "Choose a readable JSON key file of up to 12 KB.",
@@ -56,6 +69,18 @@ const copy = {
       setup:
         "أنشئ Self Client في وحدة مطوّري زوهو وولّد رمزًا بصلاحية ZohoCRM.modules.ALL. استبدل الرمز برمز تحديث وفق تعليمات زوهو.",
     },
+    email: {
+      name: "البريد الإلكتروني",
+      description: "أرسل الملفات والدعوات وتنبيهات الفريق من صندوق بريدك.",
+      setup:
+        "ستجد خادم البريد الصادر (SMTP) والمنفذ في صفحات المساعدة لدى مزوّد بريدك. إذا كان الصندوق يستخدم التحقق بخطوتين، فأنشئ كلمة مرور تطبيق لوكيلك وأدخلها هنا. يسجّل الربط الدخول فقط ولا يرسل شيئًا.",
+    },
+    fromEmail: "الإرسال من",
+    fromName: "اسم المرسل (اختياري)",
+    host: "خادم البريد الصادر (SMTP)",
+    port: "المنفذ",
+    username: "اسم المستخدم",
+    password: "كلمة المرور",
     keyFile: "مفتاح حساب الخدمة (JSON)",
     chooseFile: "اختر ملفًا",
     fileError: "اختر ملف مفتاح JSON قابلًا للقراءة بحجم ١٢ كيلوبايت أو أقل.",
@@ -87,4 +112,4 @@ export function useIntegrationProviderCopy() {
   };
 }
 
-export const integrationProviders = ["odoo", "google_sheets", "zoho_crm"] as const;
+export const integrationProviders = ["odoo", "google_sheets", "zoho_crm", "email"] as const;

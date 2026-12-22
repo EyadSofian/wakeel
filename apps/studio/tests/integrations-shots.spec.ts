@@ -22,6 +22,8 @@ const states = [
   "google-rtl",
   "zoho",
   "zoho-rtl",
+  "email",
+  "email-rtl",
 ] as const;
 const row = {
   id: "int_01m9es2j2qzp9vvvrfg07epa01",
@@ -147,13 +149,16 @@ if (!selected || screen.startsWith(selected)) {
             state.startsWith("connect") ||
             state === "rejected" ||
             state.startsWith("google") ||
-            state.startsWith("zoho")
+            state.startsWith("zoho") ||
+            state.startsWith("email")
           ) {
             const app = state.startsWith("google")
               ? page.getByRole("article", { name: rtl ? "جداول Google" : "Google Sheets" })
               : state.startsWith("zoho")
                 ? page.getByRole("article", { name: rtl ? "زوهو CRM" : "Zoho CRM" })
-                : odoo;
+                : state.startsWith("email")
+                  ? page.getByRole("article", { name: rtl ? "البريد الإلكتروني" : "E-mail", exact: true })
+                  : odoo;
             await app.getByRole("button", { name: /^(Connect|اربط)$/ }).click();
             const dialog = page.getByRole("dialog");
             await expect(dialog).toHaveCSS("opacity", "1");

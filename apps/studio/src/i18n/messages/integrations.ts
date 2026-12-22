@@ -52,6 +52,8 @@ export const integrationsEn = {
   "inspector.connector.action": "Action",
   "inspector.connector.writes":
     "This action changes data in {provider}, so a person approves each call unless you turn approval off.",
+  "inspector.connector.sends":
+    "The customer confirms each e-mail before it is sent, unless you turn that off above. Test chats send nothing.",
   "inspector.connector.listHelp": "Technical names, separated by commas.",
   "inspector.connector.action.search_records": "Search records",
   "inspector.connector.action.get_record": "Get a record",
@@ -62,6 +64,16 @@ export const integrationsEn = {
   "inspector.connector.action.find_rows": "Find rows",
   "inspector.connector.action.append_row": "Add a row",
   "inspector.connector.action.update_row": "Update a row",
+  "inspector.connector.action.send_document": "Send a file by e-mail",
+  "inspector.connector.action.send_invite": "Send a calendar invitation",
+  "inspector.connector.fixed.recipient": "Send to",
+  "inspector.connector.fixed.timeZone": "Time zone",
+  "inspector.connector.fixed.minutes": "Usual length in minutes",
+  "inspector.connector.recipient.user": "The customer's account e-mail",
+  "inspector.connector.recipient.given": "Also an address the customer types",
+  "inspector.connector.help.recipient":
+    "An address typed in the chat is not verified. The customer sees it and confirms before it is used.",
+  "inspector.connector.help.timeZone": "The customer's times are read in this zone, such as Africa/Cairo.",
   "inspector.connector.fixed.model": "Model",
   "inspector.connector.fixed.fields": "Fields to return",
   "inspector.connector.fixed.searchFields": "Fields to search",

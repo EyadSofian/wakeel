@@ -14,7 +14,7 @@ const base = {
 describe("the card library", () => {
   test("every ready card builds a tool the agent spec accepts", () => {
     for (const card of LIBRARY.filter((c) => c.ready)) {
-      const connections = (["odoo", "google_sheets", "zoho_crm"] as const).map((provider) => ({
+      const connections = (["odoo", "google_sheets", "zoho_crm", "email"] as const).map((provider) => ({
         id: newId("int"),
         provider,
       }));

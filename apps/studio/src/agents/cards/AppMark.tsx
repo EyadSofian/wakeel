@@ -1,7 +1,7 @@
 import type { IntegrationProvider } from "@wakeel/contracts/browser";
-import { Boxes, BriefcaseBusiness, Sheet } from "lucide-react";
+import { Boxes, BriefcaseBusiness, Mail, Sheet } from "lucide-react";
 
-const marks = { odoo: Boxes, google_sheets: Sheet, zoho_crm: BriefcaseBusiness };
+const marks = { odoo: Boxes, google_sheets: Sheet, zoho_crm: BriefcaseBusiness, email: Mail };
 
 /** Each tile pairs a shared icon with the provider's colour. */
 export function AppMark({ provider, size = "md" }: { provider: IntegrationProvider; size?: "md" | "lg" }) {

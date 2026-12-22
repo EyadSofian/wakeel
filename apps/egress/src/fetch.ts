@@ -185,6 +185,24 @@ async function pin(url: URL, resolver: Resolver, signal: AbortSignal, log: Fetch
     return literal;
   }
 
+  return pinHost(host, url.host, resolver, signal, log);
+}
+
+/**
+ * Resolves a name once and returns the one address to dial, or refuses it. Shared by every way out of
+ * this service (HTTP and mail), so there is one address policy.
+ */
+export async function pinHost(
+  host: string,
+  label: string,
+  resolver: Resolver,
+  signal: AbortSignal,
+  log: Pick<FetchLog, "range">,
+): Promise<string> {
+  const refuse = (range: string) => {
+    log.range = range;
+    return new AppError("fetch_blocked", { host });
+  };
   const name = checkHostname(host);
   if (!name.allowed) throw refuse(name.range);
 
@@ -193,10 +211,10 @@ async function pin(url: URL, resolver: Resolver, signal: AbortSignal, log: Fetch
     answers = await abortable(resolver.resolve(host), signal);
   } catch (error) {
     if (signal.aborted) throw error;
-    throw new AppError("fetch_failed", { host: url.host, message: "the address could not be found" }, { cause: error });
+    throw new AppError("fetch_failed", { host: label, message: "the address could not be found" }, { cause: error });
   }
   const [first] = answers;
-  if (!first) throw new AppError("fetch_failed", { host: url.host, message: "the address could not be found" });
+  if (!first) throw new AppError("fetch_failed", { host: label, message: "the address could not be found" });
   // Every answer must pass: a client may otherwise fall back to a blocked one, and a mixed answer is
   // a rebinding tell.
   for (const answer of answers) {

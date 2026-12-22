@@ -41,6 +41,8 @@ export interface ConversationRecord {
   state: ConversationState;
   leaseEpoch: number;
   lastActivityAt: Date;
+  /** When silence ends the wait (architecture §4.3); null when nothing is waiting. */
+  expiresAt: Date | null;
 }
 
 export interface EndUserRecord {
@@ -135,6 +137,7 @@ export async function getConversation(tx: Tx, conversationId: string): Promise<C
     state: ConversationState.parse(row.state),
     leaseEpoch: row.leaseEpoch,
     lastActivityAt: row.lastActivityAt,
+    expiresAt: row.expiresAt,
   };
 }
 

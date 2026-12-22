@@ -154,7 +154,11 @@ describe("Chatwoot → platform", () => {
           channel: "Channel::WebWidget",
         },
       },
-      metadata: { chatwootStatus: "pending" },
+      metadata: {
+        chatwootStatus: "pending",
+        // ADR-130 §3: the staff alert's link.
+        conversationUrl: "https://chat.example.test/app/accounts/2/conversations/900",
+      },
       message: { type: "text", text: "عايز كورس HVAC من فضلك 👍", format: "plain" },
       externalMessageId: "cw-msg-501",
     });

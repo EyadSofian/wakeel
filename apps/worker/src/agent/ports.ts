@@ -12,6 +12,7 @@ import {
   mcpClient,
   mcpSessionCache,
 } from "@wakeel/agents";
+import type { MailPort } from "@wakeel/connectors";
 import { AppError, type Json, type ModelSpec, type PageMeta, type ToolHeaderValue } from "@wakeel/contracts";
 import {
   type Database,
@@ -84,6 +85,8 @@ export interface AgentPortDeps {
   redact?: readonly string[];
   /** POST /v1/fetch on the egress service. */
   egress(request: EgressRequest): Promise<{ status: number; body: Uint8Array; headers: Record<string, string> }>;
+  /** ADR-130: POST /v1/mail on the egress service. Absent: e-mail cards fail with a code. */
+  mail?(workspaceId: string): MailPort;
   handoff(reason: string, summary: string): Promise<void>;
   now(): Date;
   /** MCP sessions; the process-wide cache when absent. */

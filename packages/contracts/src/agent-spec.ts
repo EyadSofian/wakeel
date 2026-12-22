@@ -543,6 +543,31 @@ export const AgentAppearance = z.object({
 });
 export type AgentAppearance = z.infer<typeof AgentAppearance>;
 
+/** ADR-130 §3: e-mails the team when a conversation starts or needs a person. The model never sees it. */
+export const AgentAlerts = z
+  .strictObject({
+    connectionId: IntegrationConnectionId,
+    to: z.array(z.email().max(200)).min(1, "Add at least one address.").max(10),
+    newConversation: z.boolean().default(true),
+    handoff: z.boolean().default(true),
+  })
+  .refine((a) => a.newConversation || a.handoff, {
+    path: ["newConversation"],
+    message: "Choose at least one alert, or turn alerts off.",
+  });
+export type AgentAlerts = z.infer<typeof AgentAlerts>;
+
+/**
+ * ADR-130 §4: when the customer goes quiet after the agent's reply, the conversation goes to a
+ * person, once. `message` is sent to the customer first; `note` tells the person why.
+ */
+export const AgentFollowUp = z.strictObject({
+  minutes: z.number().int().min(1).max(1440),
+  message: z.string().trim().max(1000).default(""),
+  note: z.string().trim().max(1000).default(""),
+});
+export type AgentFollowUp = z.infer<typeof AgentFollowUp>;
+
 export const AGENT_SPEC_VERSION = 1;
 
 /** The registry model a new agent uses when the workspace has not chosen a default. */
@@ -567,6 +592,8 @@ export const AgentSpec = z
     limits: AgentLimits.default({ modelCalls: 12, toolCalls: 24, turnSeconds: 120 }),
     starters: z.array(z.string().trim().min(1).max(200)).max(6).default([]),
     tests: z.array(AgentTestCase).max(50).default([]),
+    alerts: AgentAlerts.optional(),
+    followUp: AgentFollowUp.optional(),
   })
   .superRefine((spec, ctx) => {
     const callable = new Map<string, string>();
