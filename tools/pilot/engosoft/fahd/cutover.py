@@ -39,7 +39,7 @@ NOTE = "⏱️ **تنبيه:** انتهت مدة انتظار رد العميل.
 # Runs on the server: reads the pair on stdin, keeps a copy of the env file, and puts the copy back
 # when the adapter does not come up with the new one.
 REMOTE = r"""
-import json, os, pathlib, shutil, subprocess, sys, time
+import json, os, pathlib, re, shutil, subprocess, sys, time, urllib.request
 new = json.load(sys.stdin)
 env = pathlib.Path("/opt/wakeel/env/adapter-chatwoot.env")
 copy = env.with_name(env.name + ".before-fahd-" + time.strftime("%Y%m%dT%H%M%S"))
@@ -51,24 +51,39 @@ if raw[:1] in "'\"" and raw[-1:] == raw[:1]:
     raw = raw[1:-1]
 pairs = [p for p in json.loads(raw) if p["id"] != new["id"]] + [new]
 lines[at] = "ADAPTER_PAIRS='" + json.dumps(pairs).replace("'", "\\u0027") + "'"
+def compose(*args):
+    return subprocess.run(["docker", "compose", *args], cwd="/opt/wakeel", stdin=subprocess.DEVNULL,
+                          capture_output=True, text=True)
+def healthy():
+    try:
+        return urllib.request.urlopen("https://chatwoot.wakeelk.org/healthz", timeout=3).status == 200
+    except OSError:
+        return False
 def up():
-    subprocess.run(["docker", "compose", "up", "-d", "--force-recreate", "adapter-chatwoot"],
-                   cwd="/opt/wakeel", check=True, stdin=subprocess.DEVNULL, capture_output=True)
-    time.sleep(6)
-    out = subprocess.run(["docker", "compose", "ps", "--status", "running", "--services"],
-                         cwd="/opt/wakeel", stdin=subprocess.DEVNULL, capture_output=True, text=True).stdout
-    probe = "fetch('http://localhost:4600/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
-    ok = subprocess.run(["docker", "compose", "exec", "-T", "adapter-chatwoot", "node", "-e", probe],
-                        cwd="/opt/wakeel", stdin=subprocess.DEVNULL, capture_output=True).returncode == 0
-    return ok and "adapter-chatwoot" in out.split()
+    # From outside: the image is distroless, so nothing can be run inside the container.
+    if compose("up", "-d", "--force-recreate", "adapter-chatwoot").returncode != 0:
+        return False
+    good, end = 0, time.time() + 30
+    while time.time() < end:
+        time.sleep(1)
+        good = good + 1 if healthy() else 0
+        if good == 3:
+            return True
+    return False
+def reason():
+    # The adapter names the field that is wrong, never its value; nothing else is repeated here.
+    out = compose("logs", "--no-color", "--tail", "60", "adapter-chatwoot")
+    found = re.findall(r"(?:Invalid adapter configuration|ADAPTER_PAIRS must be)[^\n]*", out.stdout + out.stderr)
+    return found[-1] if found else "the adapter gave no configuration error"
 def put(text):
     env.write_text(text)
     os.chmod(env, 0o600)
 put("\n".join(lines) + "\n")
 if not up():
+    why = reason()
     put(copy.read_text())
-    up()
-    sys.exit("The adapter did not start with the new pair. The old settings are back.")
+    back = "The old settings are back." if up() else "THE OLD SETTINGS DID NOT START EITHER: check the adapter now."
+    sys.exit("The adapter did not start with the new pair: " + why + ". " + back)
 print("The adapter runs with", len(pairs), "pairs. Copy of the old settings:", copy.name)
 """
 
