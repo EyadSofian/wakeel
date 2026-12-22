@@ -563,10 +563,6 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - isbot 5.2.3 — https://isbot.js.org
 - tweetnacl 0.14.5 — https://tweetnacl.js.org
 
-### MIT-0 (1)
-
-- nodemailer 10.6.7 — https://nodemailer.com/
-
 ### MPL-2.0 (2)
 
 - axe-core 4.11.1 — https://www.deque.com/axe/
@@ -587,6 +583,10 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 ### MIT OR Apache-2.0 (1)
 
 - @biomejs/biome 2.6.7 — https://biomejs.dev
+
+### MIT-0 (1)
+
+- nodemailer 10.6.7 — https://nodemailer.com/
 
 <!-- END GENERATED -->
 
