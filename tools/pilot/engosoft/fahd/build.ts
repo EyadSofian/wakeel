@@ -8,7 +8,6 @@
  * - `fahd.agent.json`: a `wakeel.agent` export (ADR-099 §3) to import in the Studio or PUT as the draft;
  * - `fahd-eval.agent.json`: the same agent whose hand-over calls nothing, for a test agent (evals/bridge.ts);
  * - `kb/`: the six knowledge files to upload to the knowledge base `--kb`, renamed, nothing else;
- * - `context-fields.json`: the hand-over fields the runtime must fill from the conversation (ADR-110 §3).
  *
  * With no --kb the spec gets a placeholder id, for a dry run; the import drops knowledge anyway.
  */
@@ -17,7 +16,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { AgentExport, agentSecrets, newId } from "@wakeel/contracts";
-import { buildFahdSpec, HAND_OVER_CONTEXT_FIELDS, KB_EXCLUDED, KB_FILES } from "./spec";
+import { buildFahdSpec, KB_EXCLUDED, KB_FILES } from "./spec";
 
 const ROOT = resolve(fileURLToPath(new URL("../../../..", import.meta.url)));
 const PRIVATE = join(ROOT, "docs/pilot/engosoft/private/fahd");
@@ -60,10 +59,6 @@ function main(): void {
   writeFileSync(
     join(out, "fahd-eval.agent.json"),
     `${JSON.stringify(AgentExport.parse({ ...exported, spec: evalSpec }), null, 2)}\n`,
-  );
-  writeFileSync(
-    join(out, "context-fields.json"),
-    `${JSON.stringify({ hand_over: HAND_OVER_CONTEXT_FIELDS }, null, 2)}\n`,
   );
 
   if (values.sources) {

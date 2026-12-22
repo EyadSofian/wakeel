@@ -8,7 +8,7 @@
  * `docs/pilot/engosoft/private/fahd/instructions.md`; secrets are referenced by name and set as
  * write-only agent secrets in the workspace, never written anywhere in the repository.
  */
-import { AgentSpec, type AgentSpecInput } from "@wakeel/contracts";
+import { AgentSpec, type AgentSpecInput, type BoundFieldSource } from "@wakeel/contracts";
 
 type ToolInput = NonNullable<AgentSpecInput["tools"]>[number];
 
@@ -29,17 +29,19 @@ export type Department = (typeof DEPARTMENTS)[number];
 
 /**
  * Body fields of the hand-over that the model must never write, and where they come from. A wrong
- * conversation id would route another customer's chat, so it can only come from the channel. Until
- * the runtime fills tool fields from the conversation (ADR-110 §3) the spec cannot carry these and the
- * agent must not go live; `contextFields` in the build output lists them for that step.
+ * conversation id would route another customer's chat, so it can only come from the channel: the
+ * runtime fills them as the tool's bound fields (ADR-110 §3) and the model never sees them.
+ *
+ * The phone is not one of them. A bound field without a value fails the whole call, so a customer
+ * with no phone in Chatwoot could never be handed over, and chatwoot-actions does not read a phone:
+ * people see it in the summary's «الهاتف» line.
  */
 export const HAND_OVER_CONTEXT_FIELDS = {
   conversationId: { endUser: "attribute", key: "chatwootConversationId" },
-  phone: { endUser: "phone" },
   resolvedReentry: { value: true },
   isBroadcastReply: { value: false },
   source: { value: "wakeelk-fahd" },
-} as const;
+} satisfies Record<string, BoundFieldSource>;
 
 /** What chatwoot-actions answers a hand-over that routed the conversation (`handleBotpressCloudHandoff`). */
 export const ACTIONS_OK = {
@@ -61,6 +63,7 @@ export function handOverTool(actionsUrl = CHATWOOT_ACTIONS_URL): ToolInput {
     method: "POST",
     url: `${actionsUrl.replace(/\/+$/, "")}/botpress-cloud`,
     headers: { "x-botpress-secret": { secret: ACTIONS_SECRET } },
+    bind: HAND_OVER_CONTEXT_FIELDS,
     // chatwoot-actions makes several Chatwoot calls (note, status, routing, label); Botpress gave it 10 s.
     timeoutMs: 15_000,
     input: {

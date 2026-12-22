@@ -74,6 +74,15 @@ export async function runCase(c: EvalCase, deps: HarnessDeps): Promise<CaseResul
       },
     },
     handoff: async () => undefined,
+    // The adapter's end user (apps/adapter-chatwoot router.ts): the hand-over's bound fields read it.
+    endUser: {
+      conversation: "chatwoot-conv-1",
+      attributes: {
+        chatwootConversationId: 1,
+        ...(c.customer.name ? { name: c.customer.name } : {}),
+        ...(c.customer.phone ? { phone: c.customer.phone } : {}),
+      },
+    },
     now: () => new Date(deps.clock()),
   };
 
