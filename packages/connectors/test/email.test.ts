@@ -169,4 +169,67 @@ describe("the gateway client", () => {
     expect(error).toMatchObject({ code: "mail_rejected" });
     expect(mailNotSent(error)).toBe(true);
   });
+
+  test("a sent message goes to the gateway with the workspace and reports who was accepted", async () => {
+    const sent = vi.fn(async (_url: unknown, _init?: RequestInit) =>
+      Response.json({ accepted: 1, rejected: 0 }, { status: 200 }),
+    );
+    expect(await port(sent as unknown as typeof fetch)(server, message)).toEqual({ accepted: 1, rejected: 0 });
+    const [url, init] = sent.mock.calls[0] ?? [];
+    expect(String(url)).toBe("http://egress.test/v1/mail");
+    expect(new Headers(init?.headers).get("authorization")).toBe("Bearer t");
+    expect(JSON.parse(String(init?.body))).toEqual({ workspaceId: "ws_1", server, message });
+  });
+
+  test.each([
+    ["an unknown code", () => problem("some_new_code", 500)],
+    ["a known code that does not say whether it was sent", () => problem("internal_error", 500)],
+    ["a page that is not a problem document", () => new Response("<html>", { status: 502 })],
+  ])("%s after a send is uncertain, and unreachable for a sign-in check", async (_name, answer) => {
+    await expect(port(async () => answer())(server, message)).rejects.toMatchObject({
+      code: "connector_write_uncertain",
+    });
+    await expect(port(async () => answer())(server)).rejects.toMatchObject({ code: "integration_unreachable" });
+  });
+});
+
+describe("a card from its settings to the message", () => {
+  const to = { from: "bot@example.test", to: "karim@example.test", uid: "u1", now };
+
+  test("an invitation takes the card's zone and length, and says what was booked", () => {
+    const card = prepareEmailAction(
+      { action: "send_invite", fixed: { recipient: "user", timeZone: "Africa/Cairo", minutes: 45 } },
+      { title: "Study session", date: "2027-01-10", time: "18:00" },
+    );
+    expect(card.given).toBeUndefined();
+    const mail = card.build(to);
+    expect(mail.invite).toContain("DTEND:20270110T164500Z");
+    expect(mail.invite).not.toContain("DESCRIPTION");
+    expect(card.result("karim@example.test")).toMatchObject({ sent: true, date: "2027-01-10", time: "18:00" });
+  });
+
+  test("a document names its file, even when the title has no letters", () => {
+    const card = prepareEmailAction(
+      { action: "send_document", fixed: { recipient: "user" } },
+      { title: "???", sections: [{ text: "x" }] },
+    );
+    expect(card.build(to).attachment?.fileName).toBe("document.doc");
+    expect(card.result("karim@example.test")).toEqual({
+      sent: true,
+      to: "karim@example.test",
+      file: "Word document",
+    });
+  });
+
+  test("settings that do not fit the action are refused", () => {
+    expect(() => prepareEmailAction({ action: "send_invite", fixed: { recipient: "user", timeZone: 5 } }, {})).toThrow(
+      AppError,
+    );
+  });
+
+  test("a sender name is kept with the connection", async () => {
+    const mail = async () => ({ accepted: 0, rejected: 0 });
+    const result = await checkCredentials({ ...request, fromName: "Support team" }, { http, mail });
+    expect(result).toMatchObject({ ok: true, settings: { fromName: "Support team" } });
+  });
 });
