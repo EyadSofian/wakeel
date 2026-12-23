@@ -16,6 +16,12 @@
 
 wakeelk.org {
 	import common
+	# ADR-114/125: the widget script, its preview, share page and pictures live on the Studio's
+	# public name (API_PUBLIC_URL), so their paths go to the channel intake here too.
+	@channels path /hooks/* /chat/*
+	handle @channels {
+		reverse_proxy channels:4800
+	}
 	reverse_proxy studio:8080 {
 		# Turn waits stream; do not buffer them.
 		flush_interval -1
