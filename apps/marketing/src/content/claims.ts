@@ -84,7 +84,8 @@ export const claims: readonly Claim[] = [
     status: "preview",
     wording:
       "Send user messages in over HTTP; receive replies by signed webhook, by waiting on the request, or as a stream.",
-    limits: "Wakeelk does not deliver messages to channels itself: your inbox or your code does.",
+    limits:
+      "Over the Bridge API your inbox or your code delivers the replies; the built-in channels deliver their own.",
   },
   {
     id: "signed-webhooks",
@@ -96,8 +97,8 @@ export const claims: readonly Claim[] = [
     id: "handoff",
     name: "Handoff",
     status: "preview",
-    wording: "The bot pauses and your inbox takes over; releasing the handoff resumes automation.",
-    limits: "Wakeelk is not an inbox. People answer in the tool you already use.",
+    wording:
+      "The agent pauses and your team takes over, in the Wakeelk inbox or the one you already use; handing back resumes the agent.",
   },
   {
     id: "conversation-history",
@@ -175,11 +176,46 @@ export const claims: readonly Claim[] = [
   { id: "sso", name: "Single sign-on", status: "not-offered", wording: "" },
   {
     id: "native-channels",
-    name: "Native channels",
-    status: "not-offered",
-    wording: "Your channels stay in the tools you already use.",
+    name: "Channels",
+    status: "preview",
+    wording:
+      "Connect WhatsApp, Instagram, Messenger and a website chat; other channels connect through your inbox or the Bridge API.",
+    limits: "You connect your own Meta apps and numbers. Telegram and email are not built-in channels yet.",
   },
-  { id: "inbox", name: "Agent inbox", status: "not-offered", wording: "Wakeelk is not an inbox." },
+  {
+    id: "inbox",
+    name: "Inbox",
+    status: "preview",
+    wording: "One inbox for the chats your agents and your team answer: assign, take over, note, snooze and resolve.",
+  },
+  {
+    id: "crm",
+    name: "Deals and tasks",
+    status: "preview",
+    wording:
+      "The agent can open a deal, move its stage, write the next step and create a task for the customer it talks to.",
+  },
+  {
+    id: "web-chat",
+    name: "Website chat",
+    status: "preview",
+    wording:
+      "A chat for your website with your logo, colours and popups for each page, installed with one line of code.",
+  },
+  {
+    id: "connector-cards",
+    name: "Ready cards",
+    status: "preview",
+    wording: "Ready cards for Odoo, Zoho CRM, Google Sheets, email and calendar invitations; MCP servers and APIs too.",
+    limits: "Actions that write ask for approval unless you turn it off.",
+  },
+  {
+    id: "follow-up",
+    name: "Follow-up",
+    status: "preview",
+    wording:
+      "When a customer goes quiet, the agent sends one message after the time you set and passes the chat to your team.",
+  },
   { id: "voice", name: "Voice", status: "not-offered", wording: "" },
   {
     id: "workflow-automation",

@@ -41,6 +41,27 @@
   --mk-msg-step: 1.1s;
   --mk-msg-first: 0.3s;
   --mk-drift: 38s;
-  --mk-drift-slow: 44s;
-  --mk-drift-slower: 50s;
+
+  /* Home redesign (owner, 2026-12-24): large rounded panels and the scenes inside them. */
+  --mk-radius-panel: 32px;
+  --mk-radius-card: 20px;
+  --mk-display-hero: clamp(40px, 1.1rem + 4.4vw, 84px);
+  --mk-weight-display: 700;
+  --mk-track-display: -0.035em;
+  --mk-line-display-ar: 1.3;
+  --lh-title: clamp(42px, 1rem + 4.2vw, 78px);
+  --su-panel: min(76svh, 680px);
+  --tg-knot: clamp(270px, 26vw, 340px);
+  --tg-pop: cubic-bezier(0.34, 1.5, 0.5, 1);
+  --ev-row: clamp(128px, 11vw, 176px);
+  --cp-card: min(82vw, 400px);
+  --cp-visual: 260px;
+  --eg-visual: 188px;
+  /* Loops inside the small product pictures. */
+  --mk-loop: 5s;
+}
+
+/* Arabic is a joined script: letter spacing breaks it. */
+[dir="rtl"] {
+  --mk-track-display: 0em;
 }

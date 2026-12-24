@@ -72,7 +72,7 @@ const deal = (n: number, over: Record<string, unknown>) => ({
   ...over,
 });
 
-const DEALS = [
+export const DEALS = [
   deal(1, {
     stageId: id("stg", 4),
     stageName: "Proposal",
@@ -142,7 +142,7 @@ const DEALS = [
   deal(5, { contactName: "سارة محمود", title: "اشتراك سنوي", stageId: id("stg", 1), stageName: "New" }),
 ];
 
-const SUMMARY = {
+export const SUMMARY = {
   open: 5,
   needsAttention: 3,
   openTotals: [

@@ -1,0 +1,288 @@
+.mk-headline {
+  display: grid;
+  gap: var(--space-6);
+  justify-items: center;
+  text-align: center;
+}
+
+.mk-headline h2 {
+  max-width: 18ch;
+}
+
+.mk-headline h2,
+.cp__head h2 {
+  font-weight: var(--mk-weight-display);
+  letter-spacing: var(--mk-track-display);
+}
+
+[dir="rtl"] .mk-headline h2,
+[dir="rtl"] .cp__head h2 {
+  line-height: var(--mk-line-display-ar);
+}
+
+.mk-headline .mk-lead {
+  text-wrap: balance;
+  max-width: 56ch;
+}
+
+.tg {
+  overflow-x: clip;
+}
+
+.tg__stage {
+  position: relative;
+  margin-top: var(--space-10);
+}
+
+/* The rope runs from one edge of the window to the other and melts into both. */
+.tg__rope {
+  position: absolute;
+  top: 0;
+  left: calc(50% - 50vw);
+  width: 100vw;
+  height: 100%;
+  mask-image: linear-gradient(to right, transparent, black 14%, black 86%, transparent);
+}
+
+.tg .tg__list {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-9);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tg__knot {
+  position: relative;
+  height: var(--tg-knot);
+}
+
+/* A tag hangs on the rope. The outer box places and turns it, the inner one appears and floats. */
+.tg__tag {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+}
+
+.tg__tag > span {
+  display: grid;
+  place-items: center;
+  min-width: calc(var(--space-12) + var(--space-3));
+  height: calc(var(--space-12) + var(--space-3));
+  margin: calc(-0.5 * (var(--space-12) + var(--space-3)));
+  border-radius: var(--mk-radius-card);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-drag);
+  opacity: 0;
+  transform: scale(0.4);
+  transition:
+    opacity var(--mk-header-slide),
+    transform var(--mk-msg-in) var(--tg-pop);
+}
+
+.tg__knot[data-on] .tg__tag > span {
+  opacity: 1;
+  transform: none;
+}
+
+.tg__tag[data-at="1"] > span {
+  transition-delay: calc(var(--mk-msg-in) * 0.3);
+}
+
+.tg__tag[data-at="2"] > span {
+  transition-delay: calc(var(--mk-msg-in) * 0.6);
+}
+
+.tg__tag[data-at="3"] > span {
+  transition-delay: calc(var(--mk-msg-in) * 0.9);
+}
+
+.tg__tag svg,
+.tg__tag img {
+  width: var(--space-9);
+  height: var(--space-9);
+}
+
+.tg__knot[data-kind="disc"] .tg__tag > span {
+  border-radius: var(--radius-full);
+}
+
+.tg__knot[data-kind="say"] .tg__tag > span {
+  width: max-content;
+  padding-inline: var(--space-7);
+  font-size: var(--mk-text-body);
+  font-weight: var(--type-weight-semibold);
+}
+
+.tg__tag[data-at="0"] {
+  animation: tg-hang-a var(--mk-loop) ease-in-out infinite alternate;
+}
+
+.tg__tag[data-at="1"] {
+  animation: tg-hang-b var(--mk-loop) ease-in-out infinite alternate;
+}
+
+.tg__tag[data-at="2"] {
+  animation: tg-hang-c var(--mk-loop) ease-in-out infinite alternate;
+}
+
+.tg__tag[data-at="3"] {
+  animation: tg-hang-d var(--mk-loop) ease-in-out infinite alternate;
+}
+
+.tg__tag[data-at="0"] {
+  --x: -96px;
+  --y: -92px;
+  --turn: -12deg;
+}
+
+.tg__tag[data-at="1"] {
+  --x: 78px;
+  --y: -108px;
+  --turn: 9deg;
+}
+
+.tg__tag[data-at="2"] {
+  --x: -70px;
+  --y: 88px;
+  --turn: 8deg;
+}
+
+.tg__tag[data-at="3"] {
+  --x: 104px;
+  --y: 62px;
+  --turn: -8deg;
+}
+
+.tg__knot[data-kind="disc"] .tg__tag[data-at="0"] {
+  --x: -22px;
+  --y: -122px;
+}
+
+.tg__knot[data-kind="disc"] .tg__tag[data-at="1"] {
+  --x: 112px;
+  --y: -28px;
+}
+
+.tg__knot[data-kind="disc"] .tg__tag[data-at="2"] {
+  --x: -112px;
+  --y: 18px;
+}
+
+.tg__knot[data-kind="disc"] .tg__tag[data-at="3"] {
+  --x: 34px;
+  --y: 104px;
+}
+
+.tg__knot[data-kind="say"] .tg__tag[data-at="0"] {
+  --x: 30px;
+  --y: -112px;
+  --turn: 4deg;
+}
+
+.tg__knot[data-kind="say"] .tg__tag[data-at="1"] {
+  --x: -92px;
+  --y: 22px;
+  --turn: -5deg;
+}
+
+.tg__knot[data-kind="say"] .tg__tag[data-at="2"] {
+  --x: 78px;
+  --y: 104px;
+  --turn: 5deg;
+}
+
+.tg__tag {
+  transform: translate(var(--x), var(--y)) rotate(var(--turn));
+}
+
+@keyframes tg-hang-a {
+  to {
+    transform: translate(var(--x), calc(var(--y) + 8px)) rotate(calc(var(--turn) + 3deg));
+  }
+}
+
+@keyframes tg-hang-b {
+  to {
+    transform: translate(var(--x), calc(var(--y) + -7px)) rotate(calc(var(--turn) + -3deg));
+  }
+}
+
+@keyframes tg-hang-c {
+  to {
+    transform: translate(var(--x), calc(var(--y) + -8px)) rotate(calc(var(--turn) + 2deg));
+  }
+}
+
+@keyframes tg-hang-d {
+  to {
+    transform: translate(var(--x), calc(var(--y) + 6px)) rotate(calc(var(--turn) + -3deg));
+  }
+}
+
+.tg__lead {
+  display: block;
+  width: 96px;
+  height: 104px;
+  margin-inline-start: calc(50% - 96px);
+  overflow: visible;
+}
+
+.tg__lead path {
+  fill: none;
+  stroke: var(--brand-medium-gray);
+  stroke-width: var(--mk-hairline);
+}
+
+/* The text starts where its line ends. */
+.tg__text {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+  margin-inline-start: calc(50% - 96px);
+  margin-inline-end: calc(-1 * var(--space-6));
+}
+
+@media (max-width: 1023px) {
+  .tg__lead,
+  .tg__text {
+    margin-inline-start: 0;
+  }
+}
+
+@media (max-width: 767px) {
+  .tg .tg__list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-9);
+  }
+
+  .tg__knot[data-kind="say"] .tg__tag[data-at="1"] {
+    --x: -62px;
+  }
+
+  .tg__lead {
+    height: 72px;
+    margin-inline-start: calc(50% - 96px);
+  }
+
+  .tg__text {
+    justify-items: center;
+    max-width: 32ch;
+    margin: var(--space-4) auto 0;
+    text-align: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tg__tag[data-at] {
+    animation: none;
+  }
+
+  .tg__tag[data-at] > span {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}

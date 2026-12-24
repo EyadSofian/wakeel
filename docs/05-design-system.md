@@ -16,7 +16,7 @@ Botpress Studio is the functional reference. Its branding, colours, icons and la
 6. **Content is bilingual.** Chrome is English and left-to-right. Anything written by a builder, a user or a model renders with `dir="auto"` and must look right in Arabic, English and both mixed.
 7. **Words are plain.** Names say what a thing does. Errors say what happened and what to do.
 
-Never: decorative gradients, glows, decorative colour, emoji as icons, ALL-CAPS labels, letter-spaced eyebrow text, pulsing dots, identical rounded-card grids, category colours outside nodes and the node library, drop shadows on things that do not float. Orange is an approved selective brand accent; turquoise remains the primary action colour (ADR-054).
+Never: decorative gradients, glows, decorative colour, emoji as icons, ALL-CAPS labels, letter-spaced eyebrow text, pulsing dots, identical rounded-card grids, category colours outside nodes and the node library, drop shadows on things that do not float. Orange is an approved selective brand accent; turquoise remains the primary action colour (ADR-054). One exception: the public home page in `apps/marketing` may use soft light and tinted tops where ADR-132 names them, and full panels in the brand colours.
 
 ## 2. Tokens
 
@@ -160,7 +160,7 @@ Rules:
 - Bounce never exceeds 0.10. Nothing overshoots visibly.
 - Enter = fade + 4–8 px travel from the direction it came from. Exit = fade only, at 0.75× the enter duration.
 - Only `transform` and `opacity` animate. Layout animation uses Motion `layout` on the smallest subtree that changed.
-- No animation runs during canvas pan or zoom. No looping animation anywhere except the three-dot typing indicator, a determinate progress bar and the run path's flowing dash (ADR-033).
+- No animation runs during canvas pan or zoom. No looping animation anywhere except the three-dot typing indicator, a determinate progress bar and the run path's flowing dash (ADR-033). The public home page's film also loops, with a pause button (ADR-132).
 - ADR-033 interaction motion: buttons and clickable tiles shrink to `press.scale` while held; dialogs enter from `pop.scale`; cards lift by `lift.y` on hover; bot tiles tilt up to `tilt.max` degrees toward a mouse pointer; pages and table rows rise in with `stagger.list`. All values are in `motion.ts` and mirrored in `tokens.css`.
 - Streamed reply text (ADR-091) is revealed at the pace that shows each arrival `stream.maxLag` later: Arabic a whole word at a time, Latin a grapheme at a time. The bubble that streamed a message stays mounted when the final message replaces it.
 - `prefers-reduced-motion: reduce`: all springs and travel are replaced by an 80 ms opacity change; pan inertia is off; trace playback jumps step to step; the typing indicator is static text "Typing…"; streamed text shows as it arrives. `useMotionTokens()` returns the reduced set; components do not check the media query themselves.

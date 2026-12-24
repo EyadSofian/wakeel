@@ -1,0 +1,134 @@
+/* The home hero: one sentence, then the film of the agent at work. */
+.lh {
+  display: grid;
+  gap: var(--space-9);
+  padding-top: var(--space-11);
+}
+
+/* The sentence on one side, what it means and the way in on the other, so the film starts high on the page. */
+.lh__copy {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: var(--space-6) var(--space-11);
+  align-items: end;
+  justify-items: start;
+}
+
+.lh__say,
+.lh__more {
+  display: grid;
+  gap: var(--space-6);
+  justify-items: start;
+}
+
+.lh__copy h1 {
+  max-width: 14ch;
+  font-size: var(--lh-title);
+}
+
+.lh__pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: var(--mk-control);
+  padding-inline: var(--space-6);
+  border-radius: var(--radius-full);
+  background: var(--accent-subtle);
+  color: var(--text-primary);
+  font-size: var(--font-size-content);
+  font-weight: var(--type-weight-medium);
+  text-decoration: none;
+}
+
+.lh__pill:hover {
+  background: var(--accent-border);
+}
+
+.lh__lead {
+  color: var(--text-secondary);
+  font-size: var(--mk-text-body);
+  line-height: var(--mk-line-body);
+}
+
+.lh__ctas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+/* The film is wider than the text column and runs out to the page's edges. */
+.lh__film {
+  width: min(100%, 1480px);
+  margin-inline: auto;
+}
+
+/* The tools, drifting past. */
+.lh-strip {
+  width: 100%;
+  overflow: hidden;
+  mask-image: linear-gradient(to right, transparent, black 10%, black 90%, transparent);
+}
+
+.lh-strip__track {
+  display: flex;
+  width: max-content;
+  animation: lh-strip var(--mk-drift) linear infinite;
+}
+
+.lh-strip:hover .lh-strip__track {
+  animation-play-state: paused;
+}
+
+.lh-strip__group {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lh-strip__item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding-inline-end: var(--space-11);
+  font-weight: var(--type-weight-semibold);
+  white-space: nowrap;
+}
+
+@keyframes lh-strip {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@media (max-width: 1023px) {
+  .lh__copy {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 767px) {
+  .lh {
+    gap: var(--space-9);
+    padding-top: var(--space-9);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lh-strip__track {
+    animation: none;
+  }
+
+  .lh-strip__track {
+    width: auto;
+  }
+
+  .lh-strip__group {
+    flex-wrap: wrap;
+    gap: var(--space-5) 0;
+  }
+
+  .lh-strip__group[aria-hidden] {
+    display: none;
+  }
+}

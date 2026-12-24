@@ -3,7 +3,7 @@ import { type ReactNode, useEffect, useRef } from "react";
 import { labelSwap } from "../motion";
 import "./button.css";
 
-type Variant = "primary" | "secondary" | "ink";
+type Variant = "primary" | "secondary" | "ink" | "quiet";
 
 interface Common {
   variant?: Variant;

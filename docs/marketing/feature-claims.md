@@ -27,7 +27,7 @@ The whole product is described publicly as **in private preview**. No page says 
 | `versions` | Immutable published versions; Publish in the Studio; each Bridge connection pins the version it answers with; roll back and restore through the API | `packages/db/migrations/0012_versions.sql`, `apps/api/src/routes/versions.ts`, ADR-036, `apps/studio/src/agents/AgentLayout.tsx` | Preview | The new Studio has no version list yet; compare and roll back are API-only | "Publishing creates a version that never changes; each connection answers with the version you choose." |
 | `bridge-api` | Inbound REST; async signed webhooks; sync `wait`; SSE stream | `apps/api/src/routes/bridge`, `packages/contracts/src/bridge.ts`, ADR-005, ADR-028, ADR-062 | Preview | Channel delivery is the customer's system | "Send user messages in over HTTP; receive replies by signed webhook, by waiting on the request, or as a stream." |
 | `signed-webhooks` | HMAC-signed, retried, ordered delivery with delivery log | ADR-028, `0009_webhook_deliveries.sql` | Preview | — | "Signed, retried webhook delivery with a delivery log." |
-| `handoff` | Handoff request and release; bot stays silent while handed off | `packages/contracts/src/bridge.ts` (`handed_off`), ADR-029 | Preview | Wakeelk is not an inbox | "The bot pauses and your inbox takes over; releasing the handoff resumes automation." |
+| `handoff` | Handoff request and release; bot stays silent while handed off | `packages/contracts/src/bridge.ts` (`handed_off`), ADR-029 | Preview | With an external inbox, that inbox assigns people | "The agent pauses and your team takes over, in the Wakeelk inbox or the one you already use; handing back resumes the agent." |
 | `conversation-history` | Conversation log per bot | `apps/api/src/routes/conversation-history.ts` | Preview | — | "Review past conversations." |
 | `traces` | Runs: every reply (live and test) with its steps (searches, model calls with tokens, tool calls with input and output, timings); a Problems filter; runs waiting for approval | `0008_trace_spans.sql`, ADR-026, ADR-049, `apps/studio/src/agents/RunsScreen.tsx` | Preview | Retention per ADR-049; redaction of secrets | "See each step of every reply: the searches, model calls and tool calls, with their time and tokens." |
 | `evaluations` | Eval suites with turn assertions (reply text, tool called, handoff, grounded, judge), run against a draft or version through the API; agents run on the same worker path | `0023_evals.sql`, `apps/api/src/routes/evals.ts`, `apps/worker/src/eval/run.ts`, ADR-053 | Preview | No evaluations screen in the new Studio yet (ADR-079 §6 step 8); node and exit assertions do not apply to agents; judge assertions are unreliable on reasoning models | "Write test cases for an agent and run them before you publish." |
@@ -40,15 +40,23 @@ The whole product is described publicly as **in private preview**. No page says 
 | `tenant-isolation` | Postgres row-level security on every tenant table, two-tenant tests | ADR-004, CLAUDE.md §6 | Preview | — | "Every workspace's data is separated in the database by row-level security, tested on every table." |
 | `trace-redaction` | Secrets never logged or traced | CLAUDE.md §9, redaction tests | Preview | — | "Secrets are kept out of logs and runs." |
 | `sso` | Single sign-on | Product thesis "Later" | Not offered | — | Do not mention. |
-| `native-channels` | Wakeelk-owned WhatsApp, web chat, etc. | Thesis "Never" | Not offered | — | "Your channels stay in the tools you already use." |
-| `inbox` | Agent inbox / helpdesk | Thesis "Never" | Not offered | — | "Wakeelk is not an inbox." |
+| `native-channels` | WhatsApp, Instagram, Messenger and website chat, connected in the workspace | `packages/channels/src/registry.ts`, `apps/channels`, ADR-112, ADR-114 | Preview | The customer connects their own Meta app and number; Telegram and email are declared but not built | "Connect WhatsApp, Instagram, Messenger and a website chat." |
+| `inbox` | One inbox for agents and people: views, assign, take over, hand back, notes, snooze, resolve, delivery state | `packages/inbox`, `apps/studio/src/routes/inbox`, ADR-113, ADR-119 | Preview | A customer may keep their own inbox through the Bridge API | "One inbox for the chats your agents and your team answer." |
+| `crm` | Deals, pipelines, tasks with reminders, and the agent's sales-record card bound to the customer in the chat | `packages/crm`, `CrmToolSpec`, ADR-115 | Preview | — | "The agent can open a deal, move its stage, write the next step and create a task." |
+| `web-chat` | Website chat: identity, colours, popups by page, AI-drafted popups, one-line install, shareable page | `apps/channels/src/widget.ts`, `apps/studio/src/routes/web-chat`, ADR-123 to 125, ADR-129 | Preview | Opens only on the websites the customer lists | "A chat for your website with your logo, colours and popups for each page." |
+| `connector-cards` | Ready cards: Odoo, Zoho CRM, Google Sheets, e-mailed file, calendar invitation; MCP servers and HTTP | `packages/connectors`, `apps/studio/src/agents/cards/library.ts` (`ready: true` only), ADR-109, ADR-120, ADR-130 | Preview | Cards marked "soon" in the library (voice, documents, some media) are not claimed | "Ready cards for Odoo, Zoho CRM, Google Sheets, email and calendar." |
+| `follow-up` | One message to a silent customer after a set time, then hand-over | `AgentFollowUp` in `agent-spec.ts`, ADR-130 §4 | Preview | Once per conversation | "It follows up when a customer goes quiet." |
 | `voice` | Voice agents | Not planned | Not offered | — | Do not mention. |
 | `workflow-automation` | General automation | Thesis "Never" | Not offered | — | Point to n8n, Make and similar via webhooks. |
 | `dedicated-instance` | Dedicated instance in a chosen region | Thesis §3.7, "Later" automation | Planned | Manual ops task | Enterprise copy may say "discuss deployment requirements", not promise a region. |
 
 ## Words never used
 
-SOC 2, ISO 27001, HIPAA, GDPR certified/compliant, 99.9…% uptime, zero retention, unlimited (agents, conversations, tokens), guaranteed savings, customer counts, "trusted by", partner, official integration, native omnichannel, voice, SSO, integrated inbox, model parity, production-ready.
+SOC 2, ISO 27001, HIPAA, GDPR certified/compliant, 99.9…% uptime, zero retention, unlimited (agents, conversations, tokens), guaranteed savings, customer counts, "trusted by", partner, official integration, voice, SSO, model parity, production-ready.
+
+## Owner direction, 2026-12-24: the whole product
+
+The owner asked for the site to speak for every feature the product has today. The inbox, channels, deals and tasks, website chat, ready cards and follow-up were checked on `main` at `43734965` and moved to Preview above; the lines saying "Wakeelk is not an inbox" were removed from the site.
 
 ## Owner decision, 2026-12-01: integration statuses
 

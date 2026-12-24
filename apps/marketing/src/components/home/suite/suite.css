@@ -1,0 +1,93 @@
+.su__stack {
+  display: grid;
+  gap: var(--space-9);
+  margin-top: var(--space-11);
+}
+
+.su__panel {
+  position: sticky;
+  top: calc(var(--mk-header) + var(--space-5));
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+  gap: var(--space-9);
+  align-items: center;
+  min-height: var(--su-panel);
+  padding-inline-start: var(--space-10);
+  overflow: hidden;
+  border-radius: var(--mk-radius-panel);
+  background: var(--brand-blue);
+  color: var(--neutral-white);
+}
+
+.su__panel[data-panel="deals"] {
+  background: var(--brand-orange);
+  color: var(--neutral-950);
+}
+
+.su__panel[data-panel="webchat"] {
+  background: var(--brand-turquoise);
+  color: var(--text-on-accent);
+}
+
+.su__copy {
+  display: grid;
+  gap: var(--space-6);
+  padding-block: var(--space-10);
+}
+
+.su .su__copy .mk-lead {
+  color: inherit;
+}
+
+.su .su__points {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-weight: var(--type-weight-semibold);
+}
+
+.su__points li {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+}
+
+.su__points svg {
+  flex: none;
+}
+
+/* The screen runs off the panel's end and bottom edges, so its text stays large enough to read. */
+.su__shot {
+  align-self: end;
+  width: 118%;
+  max-width: none;
+  height: auto;
+  margin-top: var(--space-10);
+  border-start-start-radius: var(--mk-radius-card);
+}
+
+.su__sample {
+  margin-top: var(--space-6);
+  text-align: center;
+}
+
+@media (max-width: 1023px) {
+  .su__panel {
+    position: static;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding-inline-start: var(--space-7);
+  }
+
+  .su__copy {
+    padding-block: var(--space-9) 0;
+    padding-inline-end: var(--space-7);
+  }
+
+  .su__shot {
+    width: 150%;
+    margin-top: var(--space-8);
+  }
+}

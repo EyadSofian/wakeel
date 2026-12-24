@@ -68,7 +68,7 @@ export function PageHero({
 
 /** A real product screenshot in a browser frame, or nothing when it has not been captured. */
 export function ProductFigure({ id, priority }: { id: ProductShotId | undefined; priority?: boolean }) {
-  const s = shot(id);
+  const s = shot(id, useLocale());
   if (!s) return null;
   return (
     <figure className="mk-shot">

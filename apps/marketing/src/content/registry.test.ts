@@ -6,7 +6,7 @@ import { claims } from "./claims";
 import { integrations, logoFor, SHOWCASE } from "./integrations";
 import logoManifest from "./logos.json";
 import { photos, reviewedPhotos } from "./photos";
-import { capturedShots, productShots } from "./product-shots";
+import { capturedShots, productShots, SUITE_SHOTS } from "./product-shots";
 
 const app = fileURLToPath(new URL("../..", import.meta.url));
 const repo = join(app, "..", "..");
@@ -69,7 +69,8 @@ describe("assets", () => {
       "/brand/wakeelk-mark.png",
       "/brand/wakeelk-favicon.png",
       ...logoManifest.map((l) => l.file),
-      ...Object.values(productShots).map((s) => s.file),
+      ...Object.values(productShots).flatMap((s) => [s.file, ...(s.ar ? [s.ar.file] : [])]),
+      ...SUITE_SHOTS,
       ...Object.values(photos).map((p) => p.file),
     ]);
     for (const f of files(join(app, "public"))) {
@@ -81,7 +82,10 @@ describe("assets", () => {
   it("has a file for every captured product shot and reviewed photo", () => {
     for (const id of capturedShots) {
       expect(() => statSync(join(app, "public", productShots[id].file)), id).not.toThrow();
+      const ar = productShots[id].ar?.file;
+      if (ar) expect(() => statSync(join(app, "public", ar)), id).not.toThrow();
     }
+    for (const f of SUITE_SHOTS) expect(() => statSync(join(app, "public", f)), f).not.toThrow();
     for (const id of reviewedPhotos) {
       const p = photos[id];
       expect(p, id).toBeDefined();
