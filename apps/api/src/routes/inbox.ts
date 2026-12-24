@@ -28,10 +28,11 @@ import {
   UpdateChannelRequest,
   UpdateContactRequest,
 } from "@wakeel/contracts";
-import { type Database, type Keyring, type ObjectStore, outboundMessages } from "@wakeel/db";
+import { type Database, type Keyring, type ObjectStore, outboundMessages, type Tx } from "@wakeel/db";
 import { applyBatch } from "@wakeel/inbox/pipeline";
 import {
   addNote,
+  assertThreadVisible,
   assignThread,
   attachmentFileKey,
   claimThread,
@@ -47,7 +48,6 @@ import {
   listChannels,
   listContacts,
   listThreads,
-  lockThread,
   markRead,
   messagesSince,
   openChannelSecrets,
@@ -127,6 +127,12 @@ export async function inboxRoutes(app: FastifyInstance, deps: InboxRoutesDeps): 
     membershipId: m.membership.id,
     seeAll: can(m.membership.role, "inbox.assign"),
   });
+  /** Runs `work` on a thread the member may see; any other is not found, whatever the action. */
+  const onThread = <T>(m: MemberContext, threadId: string, work: (tx: Tx) => Promise<T>): Promise<T> =>
+    db.withWorkspace(m.workspaceId, async (tx) => {
+      await assertThreadVisible(tx, threadId, viewerOf(m));
+      return work(tx);
+    });
 
   // Contacts ------------------------------------------------------------------------------------
 
@@ -343,7 +349,11 @@ export async function inboxRoutes(app: FastifyInstance, deps: InboxRoutesDeps): 
   app.get(`${root}/inbox/attachments/:attachmentId/url`, async (request, reply) => {
     const m = await member(request, reply, "inbox.read");
     const { attachmentId } = pathParams(Attachment, request);
-    const file = await db.withWorkspace(m.workspaceId, (tx) => attachmentFileKey(tx, attachmentId));
+    const file = await db.withWorkspace(m.workspaceId, async (tx) => {
+      const found = await attachmentFileKey(tx, attachmentId);
+      if (found) await assertThreadVisible(tx, found.threadId, viewerOf(m));
+      return found;
+    });
     if (!file) throw new AppError("not_found");
     const url = await deps.objectStore.presignGet(file.key, {
       ttlSeconds: 300,
@@ -358,7 +368,7 @@ export async function inboxRoutes(app: FastifyInstance, deps: InboxRoutesDeps): 
     const m = await member(request, reply, "inbox.reply");
     const { threadId } = pathParams(Thread, request);
     const body = SendReplyRequest.parse(request.body);
-    const sent = await db.withWorkspace(m.workspaceId, (tx) =>
+    const sent = await onThread(m, threadId, (tx) =>
       sendReply(tx, { threadId, membershipId: m.membership.id, request: body, now: now() }),
     );
     if (!sent.replayed) {
@@ -372,7 +382,7 @@ export async function inboxRoutes(app: FastifyInstance, deps: InboxRoutesDeps): 
     const m = await member(request, reply, "inbox.reply");
     const { threadId } = pathParams(Thread, request);
     const body = AddNoteRequest.parse(request.body);
-    const note = await db.withWorkspace(m.workspaceId, (tx) =>
+    const note = await onThread(m, threadId, (tx) =>
       addNote(tx, { threadId, membershipId: m.membership.id, body: body.body, mentions: body.mentions }),
     );
     await event(m.workspaceId, { type: "note.created", threadId });
@@ -394,7 +404,7 @@ export async function inboxRoutes(app: FastifyInstance, deps: InboxRoutesDeps): 
 
   app.post(`${root}/inbox/threads/:threadId/claim`, (request, reply) =>
     act(request, reply, (m, threadId) =>
-      db.withWorkspace(m.workspaceId, (tx) => claimThread(tx, { threadId, membershipId: m.membership.id })),
+      onThread(m, threadId, (tx) => claimThread(tx, { threadId, membershipId: m.membership.id })),
     ),
   );
 
@@ -404,7 +414,7 @@ export async function inboxRoutes(app: FastifyInstance, deps: InboxRoutesDeps): 
       reply,
       (m, threadId) => {
         const body = AssignRequest.parse(request.body);
-        return db.withWorkspace(m.workspaceId, async (tx) => {
+        return onThread(m, threadId, async (tx) => {
           const state = await assignThread(tx, {
             threadId,
             toMembershipId: body.membershipId,
@@ -423,14 +433,14 @@ export async function inboxRoutes(app: FastifyInstance, deps: InboxRoutesDeps): 
 
   app.post(`${root}/inbox/threads/:threadId/pending`, (request, reply) =>
     act(request, reply, (m, threadId) =>
-      db.withWorkspace(m.workspaceId, (tx) => setThreadPending(tx, threadId, m.membership.id)),
+      onThread(m, threadId, (tx) => setThreadPending(tx, threadId, m.membership.id)),
     ),
   );
 
   app.post(`${root}/inbox/threads/:threadId/snooze`, (request, reply) =>
     act(request, reply, (m, threadId) => {
       const body = SnoozeRequest.parse(request.body);
-      return db.withWorkspace(m.workspaceId, (tx) =>
+      return onThread(m, threadId, (tx) =>
         snoozeThread(tx, { threadId, actor: m.membership.id, request: body, now: now() }),
       );
     }),
@@ -439,7 +449,7 @@ export async function inboxRoutes(app: FastifyInstance, deps: InboxRoutesDeps): 
   app.post(`${root}/inbox/threads/:threadId/resolve`, (request, reply) =>
     act(request, reply, (m, threadId) => {
       const body = ResolveRequest.parse(request.body);
-      return db.withWorkspace(m.workspaceId, async (tx) => {
+      return onThread(m, threadId, async (tx) => {
         const state = await resolveThread(tx, {
           threadId,
           actor: m.membership.id,
@@ -460,7 +470,7 @@ export async function inboxRoutes(app: FastifyInstance, deps: InboxRoutesDeps): 
 
   app.post(`${root}/inbox/threads/:threadId/resume-ai`, (request, reply) =>
     act(request, reply, async (m, threadId) => {
-      const released = await db.withWorkspace(m.workspaceId, async (tx) => {
+      const released = await onThread(m, threadId, async (tx) => {
         const locked = await resumeAi(tx, { threadId, actor: m.membership.id });
         // Tell the agent what people said while it was paused, so it does not repeat or contradict them.
         const since = await messagesSince(tx, threadId, 0, 20);
@@ -490,7 +500,7 @@ export async function inboxRoutes(app: FastifyInstance, deps: InboxRoutesDeps): 
       reply,
       (m, threadId) => {
         const body = LinkContactRequest.parse(request.body);
-        return db.withWorkspace(m.workspaceId, async (tx) => {
+        return onThread(m, threadId, async (tx) => {
           await getContact(tx, body.contactId);
           await linkIdentityToContact(tx, threadId, body.contactId);
         });
@@ -503,10 +513,7 @@ export async function inboxRoutes(app: FastifyInstance, deps: InboxRoutesDeps): 
     const m = await member(request, reply, "inbox.read");
     const { threadId } = pathParams(Thread, request);
     const body = ReadBody.parse(request.body);
-    await db.withWorkspace(m.workspaceId, async (tx) => {
-      await lockThread(tx, threadId);
-      await markRead(tx, threadId, m.membership.id, body.seq);
-    });
+    await onThread(m, threadId, (tx) => markRead(tx, threadId, m.membership.id, body.seq));
     return reply.code(204).send();
   });
 
@@ -520,6 +527,7 @@ export async function inboxRoutes(app: FastifyInstance, deps: InboxRoutesDeps): 
         .from(outboundMessages)
         .where(eq(outboundMessages.id, outboundId));
       if (!row) throw new AppError("not_found");
+      await assertThreadVisible(tx, row.threadId, viewerOf(m));
       await retryOutbound(tx, outboundId, body.confirmUnknown, now());
       await audit(tx, auditActor(m, request), {
         action: "message.retried",

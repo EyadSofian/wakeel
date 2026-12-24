@@ -21,6 +21,7 @@ import {
   type Tx,
   threadCycles,
 } from "@wakeel/db";
+import { normalizeArabic } from "@wakeel/retrieval/arabic";
 import { and, asc, desc, eq, inArray, lt, sql } from "drizzle-orm";
 import { windowFor } from "../capabilities";
 import { searchQuery } from "../search";
@@ -29,7 +30,8 @@ import { toContact } from "./contacts";
 /**
  * Reads for the inbox screens (ADR-113 §6). One query shapes the list, so a view, its count and its
  * page always agree. A member who cannot see everyone (`seeAll: false`) gets their own threads and
- * the unassigned and agent-held ones, which is what an agent needs to pick work up.
+ * the unassigned and agent-held ones, which is what an agent needs to pick work up. `VISIBLE` is
+ * that rule, once: the lists, the counts, an opened thread and every action on one all apply it.
  */
 
 export interface Viewer {
@@ -71,7 +73,27 @@ const FROM = sql`
   ) lc on true
 `;
 
+/**
+ * Whether the viewer may see thread `t` (ADR-113 §6). A resolved thread has no live cycle, so whoever
+ * held its last one decides; a thread that never had a cycle is nobody's, so anyone may see it.
+ */
+const VISIBLE = (viewer: Viewer) =>
+  viewer.seeAll
+    ? sql`true`
+    : sql`not exists (
+        select 1 from (
+          select c.handler, c.owner_member_id from thread_cycles c
+          where c.thread_id = t.id
+          order by (c.status <> 'resolved') desc, c.opened_at desc, c.id desc
+          limit 1
+        ) held
+        where held.handler = 'member' and held.owner_member_id is distinct from ${viewer.membershipId})`;
+
 function viewCondition(view: InboxView, viewer: Viewer) {
+  return sql`${viewFilter(view, viewer)} and ${VISIBLE(viewer)}`;
+}
+
+function viewFilter(view: InboxView, viewer: Viewer) {
   const me = viewer.membershipId;
   switch (view) {
     case "mine":
@@ -79,9 +101,7 @@ function viewCondition(view: InboxView, viewer: Viewer) {
     case "unassigned":
       return sql`lc.handler = 'unassigned' and lc.status = 'open'`;
     case "all":
-      return viewer.seeAll
-        ? sql`lc.id is not null`
-        : sql`lc.id is not null and (lc.owner_member_id = ${me} or lc.handler in ('unassigned', 'ai'))`;
+      return sql`lc.id is not null`;
     case "ai":
       return sql`lc.handler = 'ai'`;
     case "snoozed":
@@ -143,8 +163,12 @@ export async function listThreads(
   viewer: Viewer,
   now: Date,
 ): Promise<{ data: ThreadSummary[]; nextCursor: string | null }> {
+  const asLike = (text: string) => `%${text.replace(/[\\%_]/g, "\\$&")}%`;
+  // Names are stored by `contactSearchText`, where a phone number is its digits; what people wrote is
+  // stored by the database's twin of the same normaliser, where a number stays as it was typed.
   const needle = query.search ? searchQuery(query.search) : null;
-  const like = needle ? `%${needle.replace(/[\\%_]/g, "\\$&")}%` : null;
+  const like = needle ? asLike(needle) : null;
+  const bodyLike = query.search?.trim() ? asLike(normalizeArabic(query.search.trim())) : null;
   const waiting = query.sort === "waiting_longest";
   let cursorCond = sql`true`;
   if (query.cursor) {
@@ -162,7 +186,12 @@ export async function listThreads(
       ${query.channelKind ? sql`and ch.kind = ${query.channelKind}` : sql``}
       ${query.ownerMembershipId ? sql`and lc.owner_member_id = ${query.ownerMembershipId}` : sql``}
       ${query.contactId ? sql`and i.contact_id = ${query.contactId}` : sql``}
-      ${like ? sql`and (ct.search_text like ${like} or i.search_text like ${like} or t.preview like ${like})` : sql``}
+      ${
+        like
+          ? sql`and (ct.search_text like ${like} or i.search_text like ${like}
+        or t.id in (select m.thread_id from inbox_messages m where m.search_text like ${bodyLike}))`
+          : sql``
+      }
       and ${cursorCond}
     order by ${waiting ? sql`t.last_inbound_at asc nulls last, t.id asc` : sql`coalesce(t.last_message_at, 'epoch'::timestamptz) desc, t.id desc`}
     limit ${query.limit + 1}
@@ -179,10 +208,21 @@ export async function listThreads(
 }
 
 export async function getThreadSummary(tx: Tx, threadId: string, viewer: Viewer, now: Date): Promise<ThreadSummary> {
-  const result = await tx.execute(sql`${SELECT(viewer)} ${FROM} where t.id = ${threadId}`);
+  const result = await tx.execute(sql`${SELECT(viewer)} ${FROM} where t.id = ${threadId} and ${VISIBLE(viewer)}`);
   const row = (result.rows as Row[])[0];
   if (!row) throw new AppError("not_found");
   return toSummary(row, now);
+}
+
+/**
+ * Refuses a thread the viewer may not see, as if it did not exist, so its id alone opens nothing.
+ * It locks the thread first: an action that follows in the same transaction cannot act on a thread
+ * that was handed to someone else in between.
+ */
+export async function assertThreadVisible(tx: Tx, threadId: string, viewer: Viewer): Promise<void> {
+  await tx.execute(sql`select 1 from inbox_threads where id = ${threadId} for update`);
+  const result = await tx.execute(sql`select 1 from inbox_threads t where t.id = ${threadId} and ${VISIBLE(viewer)}`);
+  if (result.rows.length === 0) throw new AppError("not_found");
 }
 
 export async function inboxCounts(tx: Tx, viewer: Viewer): Promise<InboxCounts> {
@@ -191,12 +231,13 @@ export async function inboxCounts(tx: Tx, viewer: Viewer): Promise<InboxCounts> 
     select
       count(*) filter (where lc.owner_member_id = ${me} and lc.status in ('open', 'pending'))::int as mine,
       count(*) filter (where lc.handler = 'unassigned' and lc.status = 'open')::int as unassigned,
-      count(*) filter (where lc.id is not null and (${viewer.seeAll} or lc.owner_member_id = ${me} or lc.handler in ('unassigned', 'ai')))::int as "all",
+      count(*) filter (where lc.id is not null)::int as "all",
       count(*) filter (where lc.handler = 'ai')::int as ai,
       count(*) filter (where lc.status = 'snoozed' and (${viewer.seeAll} or lc.owner_member_id = ${me}))::int as snoozed,
       count(*) filter (where lc.status = 'pending' and (${viewer.seeAll} or lc.owner_member_id = ${me}))::int as pending,
       count(*) filter (where exists (select 1 from outbound_messages o where o.thread_id = t.id and o.state in ('failed', 'unknown')))::int as failed
     ${FROM}
+    where ${VISIBLE(viewer)}
   `);
   const r = (result.rows[0] ?? {}) as Record<string, number>;
   return {
@@ -348,10 +389,11 @@ export const payloadOf = (m: typeof inboxMessages.$inferSelect): Record<string, 
 export async function attachmentFileKey(
   tx: Tx,
   attachmentId: string,
-): Promise<{ key: string; name: string | null } | null> {
+): Promise<{ key: string; name: string | null; threadId: string } | null> {
   const [row] = await tx
-    .select({ key: files.key, name: inboxAttachments.fileName })
+    .select({ key: files.key, name: inboxAttachments.fileName, threadId: inboxMessages.threadId })
     .from(inboxAttachments)
+    .innerJoin(inboxMessages, eq(inboxMessages.id, inboxAttachments.messageId))
     .innerJoin(files, eq(files.id, inboxAttachments.fileId))
     .where(and(eq(inboxAttachments.id, attachmentId), eq(inboxAttachments.status, "stored")));
   return row ?? null;

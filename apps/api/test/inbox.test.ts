@@ -177,7 +177,9 @@ describe("a conversation from the simulator", () => {
         })
       ).statusCode,
     ).toBe(403);
-    expect((await t.viewer.get(`${t.base}/inbox/threads/${threadId}`)).statusCode).toBe(200);
+    // Claimed by the agent: only its owner and the managers still see it, in the list and by its id.
+    expect((await t.viewer.get(`${t.base}/inbox/threads/${threadId}`)).statusCode).toBe(404);
+    expect((await t.owner.get(`${t.base}/inbox/threads/${threadId}`)).statusCode).toBe(200);
 
     const mine = (await t.agent.get(`${t.base}/inbox/threads?view=mine`)).json();
     expect(mine.data[0]).toMatchObject({ id: threadId, handler: "member", lastDirection: "outbound" });
@@ -253,6 +255,56 @@ describe("a conversation from the simulator", () => {
         .statusCode,
     ).toBe(200);
     expect((await t.agent.get(`${t.base}/inbox/threads?view=mine`)).json().data).toHaveLength(1);
+  });
+
+  test("a teammate's thread is not found for an agent, whatever they try on it", async () => {
+    const t = await team();
+    const channelId = await simulator(t);
+    const sent = await t.owner.send("POST", `${t.base}/inbox/simulator/messages`, {
+      channelId,
+      customer: "v-1",
+      text: "hello",
+    });
+    const thread = `${t.base}/inbox/threads/${sent.json().threadId}`;
+    expect((await t.agent.get(thread)).statusCode).toBe(200);
+    expect((await t.owner.send("POST", `${thread}/claim`)).statusCode).toBe(200);
+    const made = await t.owner.send("POST", `${thread}/messages`, { clientKey: "client-key-1", body: "Hi" });
+    expect(made.statusCode, made.body).toBe(202);
+    await su("update outbound_messages set state = 'failed' where id = $1", [made.json().outboundId]);
+    const contact = await t.agent.send("POST", `${t.base}/contacts`, { displayName: "Visitor" });
+
+    expect((await t.agent.get(thread)).statusCode).toBe(404);
+    const attempts: [string, unknown][] = [
+      [`${thread}/messages`, { clientKey: "client-key-2", body: "Mine now" }],
+      [`${thread}/notes`, { body: "note" }],
+      [`${thread}/claim`, undefined],
+      [`${thread}/pending`, undefined],
+      [`${thread}/snooze`, { untilReply: true }],
+      [`${thread}/resolve`, { category: "resolved" }],
+      [`${thread}/resume-ai`, undefined],
+      [`${thread}/link-contact`, { contactId: contact.json().id }],
+      [`${thread}/read`, { seq: 1 }],
+      [`${t.base}/inbox/outbound/${made.json().outboundId}/retry`, { confirmUnknown: false }],
+    ];
+    for (const [url, body] of attempts) expect((await t.agent.send("POST", url, body)).statusCode, url).toBe(404);
+    expect((await t.owner.get(thread)).statusCode).toBe(200);
+  });
+
+  test("a reply that names attachments is refused with a reason", async () => {
+    const t = await team();
+    const channelId = await simulator(t);
+    const sent = await t.owner.send("POST", `${t.base}/inbox/simulator/messages`, {
+      channelId,
+      customer: "v-1",
+      text: "hello",
+    });
+    const res = await t.owner.send("POST", `${t.base}/inbox/threads/${sent.json().threadId}/messages`, {
+      clientKey: "client-key-1",
+      body: "See the file",
+      attachmentIds: ["iatt_01m9es2j2qzp9vvvrfg07epa01"],
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.body).toContain("attachmentIds");
   });
 
   test("another workspace's thread is not found, not forbidden", async () => {

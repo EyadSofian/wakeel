@@ -2,12 +2,14 @@ import { randomBytes } from "node:crypto";
 import { newId } from "@wakeel/contracts";
 import { createBot, createDatabase, createWorkspace, type Database, type Keyring, sql } from "@wakeel/db";
 import { type StartedTestDatabase, startTestDatabase, superuserQuery } from "@wakeel/db/testing";
+import { normalizeArabic } from "@wakeel/retrieval/arabic";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { revalidateSend } from "../src/index";
 import * as store from "../src/store/index";
 import {
   addNote,
   applyProviderStatus,
+  assertThreadVisible,
   assignThread,
   claimThread,
   consumeAgentOutput,
@@ -268,6 +270,47 @@ describe("working a thread", () => {
     ]);
   });
 
+  test("on Messenger a person can still reply between 24 hours and 7 days, under the human agent tag", async () => {
+    const t = await tenant();
+    const msg = await inbound(t, "hi", "m1");
+    await bare.query("update inbox_channels set kind = 'messenger' where id = $1", [t.channel.id]);
+    const send = (key: string, hours: number) =>
+      db.withWorkspace(t.ws, (tx) =>
+        sendReply(tx, {
+          threadId: msg.threadId,
+          membershipId: t.owner,
+          request: { clientKey: key, body: "Still here", attachmentIds: [], confirmedNewActivity: true },
+          now: at(hours * 60),
+        }),
+      );
+    const late = await send("client-key-1", 30);
+    const due = await db.withWorkspace(t.ws, (tx) => leaseOutbound(tx, late.outboundId, "w1", at(30 * 60)));
+    const ctx = await db.withWorkspace(t.ws, (tx) => sendContextOf(tx, due!, at(30 * 60)));
+    expect(ctx).toMatchObject({ window: "tag", usesAgentTag: true });
+    expect(revalidateSend(ctx)).toBeNull();
+    await expect(send("client-key-2", 24 * 7 + 1)).rejects.toMatchObject({ code: "window_closed" });
+  });
+
+  test("a reply with attachments is refused, never sent without them", async () => {
+    const t = await tenant();
+    const msg = await inbound(t, "hi", "m1");
+    await expect(
+      db.withWorkspace(t.ws, (tx) =>
+        sendReply(tx, {
+          threadId: msg.threadId,
+          membershipId: t.owner,
+          request: {
+            clientKey: "client-key-1",
+            body: "The file",
+            attachmentIds: [newId("iatt")],
+            confirmedNewActivity: true,
+          },
+          now: at(1),
+        }),
+      ),
+    ).rejects.toMatchObject({ code: "validation_failed" });
+  });
+
   test("a lost lease writes nothing, and an unknown send needs confirmation to retry", async () => {
     const t = await tenant();
     const msg = await inbound(t, "hi", "m1");
@@ -498,6 +541,98 @@ describe("lists and counts", () => {
       listThreads(tx, { view: "all", sort: "newest", limit: 30 }, viewer(t), at(1)),
     );
     expect(all.data).toHaveLength(2);
+  });
+
+  test("a teammate's thread is not found for an agent, open or resolved, in every view and count", async () => {
+    const t = await tenant();
+    const mine = await inbound(t, "mine", "m1", 0, { externalId: "va" });
+    const theirs = await inbound(t, "theirs", "m2", 0, { externalId: "vb" });
+    await inbound(t, "waiting", "m3", 0, { externalId: "vc" });
+    await db.withWorkspace(t.ws, async (tx) => {
+      await claimThread(tx, { threadId: mine.threadId, membershipId: t.agent });
+      await claimThread(tx, { threadId: theirs.threadId, membershipId: t.owner });
+    });
+    const open = (id: string, who: "owner" | "agent") =>
+      db.withWorkspace(t.ws, (tx) => getThreadDetail(tx, id, viewer(t, who), { limit: 10 }, at(1)));
+    const act = (id: string, who: "owner" | "agent") =>
+      db.withWorkspace(t.ws, (tx) => assertThreadVisible(tx, id, viewer(t, who)));
+    await expect(open(theirs.threadId, "agent")).rejects.toMatchObject({ code: "not_found" });
+    await expect(act(theirs.threadId, "agent")).rejects.toMatchObject({ code: "not_found" });
+    expect((await open(theirs.threadId, "owner")).messages.length).toBeGreaterThan(0);
+    expect((await open(mine.threadId, "agent")).messages.length).toBeGreaterThan(0);
+    await act(mine.threadId, "agent");
+
+    // Resolved: whoever held the last cycle still decides who sees it.
+    for (const [id, actor] of [
+      [mine.threadId, t.agent],
+      [theirs.threadId, t.owner],
+    ] as const)
+      await db.withWorkspace(t.ws, (tx) =>
+        resolveThread(tx, { threadId: id, actor, category: "resolved", summaryRequired: false, now: at(2) }),
+      );
+    await expect(open(theirs.threadId, "agent")).rejects.toMatchObject({ code: "not_found" });
+    const resolved = (who: "owner" | "agent") =>
+      db.withWorkspace(t.ws, (tx) =>
+        listThreads(tx, { view: "resolved", sort: "newest", limit: 30 }, viewer(t, who), at(3)),
+      );
+    expect((await resolved("agent")).data.map((r) => r.id)).toEqual([mine.threadId]);
+    expect((await resolved("owner")).data).toHaveLength(2);
+  });
+
+  test("a failed send of a teammate's is neither listed nor counted for an agent", async () => {
+    const t = await tenant();
+    const msg = await inbound(t, "hi", "m1");
+    await db.withWorkspace(t.ws, (tx) =>
+      sendReply(tx, {
+        threadId: msg.threadId,
+        membershipId: t.owner,
+        request: { clientKey: "client-key-1", body: "yes", attachmentIds: [], confirmedNewActivity: true },
+        now: at(1),
+      }),
+    );
+    await bare.query("update outbound_messages set state = 'failed' where thread_id = $1", [msg.threadId]);
+    const failed = async (who: "owner" | "agent") => ({
+      rows: (
+        await db.withWorkspace(t.ws, (tx) =>
+          listThreads(tx, { view: "failed_sends", sort: "newest", limit: 30 }, viewer(t, who), at(2)),
+        )
+      ).data.length,
+      count: (await db.withWorkspace(t.ws, (tx) => inboxCounts(tx, viewer(t, who)))).failedSends,
+    });
+    expect(await failed("owner")).toEqual({ rows: 1, count: 1 });
+    expect(await failed("agent")).toEqual({ rows: 0, count: 0 });
+  });
+
+  test("search reads every message, whatever Arabic spelling was typed, and treats % and _ as text", async () => {
+    const t = await tenant();
+    const first = await inbound(t, "عايز أعرف سعر الدورة رقم ٤٥ خصم 50%", "m1", 0, { externalId: "va" });
+    await inbound(t, "شكرًا", "m2", 1, { externalId: "va" });
+    await inbound(t, "Do you ship to Riyadh?", "m3", 1, { externalId: "vb" });
+    const find = async (search: string) =>
+      (
+        await db.withWorkspace(t.ws, (tx) =>
+          listThreads(tx, { view: "all", sort: "newest", limit: 30, search }, viewer(t), at(2)),
+        )
+      ).data.map((r) => r.id);
+    for (const q of ["أعرف", "اعرف", "الدورة", "الدوره", "رقم 45", "50%", "شكرا"])
+      expect(await find(q), q).toEqual([first.threadId]);
+    expect(await find("RIYADH")).toHaveLength(1);
+    expect(await find("%%%")).toHaveLength(0);
+    expect(await find("غير موجود")).toHaveLength(0);
+  });
+
+  test("the database's search text agrees with the normaliser the contacts use", async () => {
+    const samples = [
+      "أحمد إبراهيم آدم ٱلله مُحَمَّد مكتبة ى ی ک",
+      "ـــمرحباـــ ١٢٣٤٥ ۱۲۳ ٫٬",
+      "Order ORD-2026-45123 جاهز للاستلام ＦＵＬＬ ﻻ",
+      "a\u200fb\u00adc \u2066x\u2069",
+      "Émile STRAßE",
+    ];
+    for (const s of samples) {
+      const row = (await bare.query("select app_internal.search_text($1) as v", [s])).rows[0];
+      expect(row.v, s).toBe(normalizeArabic(s));
+    }
   });
 
   test("contacts list searches through the same normaliser as the write", async () => {
