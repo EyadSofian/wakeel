@@ -1,22 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import type { Channel, ChannelKind, ChannelSetup } from "@wakeel/contracts/browser";
-import {
-  Badge,
-  Button,
-  buttonClasses,
-  Dialog,
-  EmptyState,
-  Field,
-  Input,
-  Select,
-  Skeleton,
-  Table,
-  Td,
-  Textarea,
-  THead,
-  Th,
-  Tr,
-} from "@wakeel/ui";
+import { Badge, Button, buttonClasses, Dialog, EmptyState, Field, Input, Select, Skeleton, Textarea } from "@wakeel/ui";
 import { fieldErrors } from "@wakeel/web/api";
 import { MoreHorizontal } from "lucide-react";
 import { type FormEvent, useMemo, useState } from "react";
@@ -36,6 +20,8 @@ import { Menu, MenuItem } from "../../shell/Menu";
 import { Page, PageHeader } from "../../shell/PageHeader";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 import { ChannelMark } from "./ChannelMark";
+import { ChannelTemplates } from "./ChannelTemplates";
+import { useFilesT } from "./files-copy";
 import { CONNECTABLE_KINDS, KIND_LABEL } from "./model";
 
 /** What each connectable kind is called in the gallery, in the order a customer usually wants them. */
@@ -185,6 +171,8 @@ function ChannelCard({
   const navigate = useNavigate();
   const [confirm, setConfirm] = useState(false);
   const [trying, setTrying] = useState(false);
+  const [templates, setTemplates] = useState(false);
+  const f = useFilesT();
   const paused = c.status === "paused";
   const tone =
     c.status !== "active"
@@ -247,6 +235,16 @@ function ChannelCard({
                     }}
                   >
                     {t("inbox.channels.action.customize")}
+                  </MenuItem>
+                ) : null}
+                {c.kind === "whatsapp" ? (
+                  <MenuItem
+                    onSelect={() => {
+                      close();
+                      setTemplates(true);
+                    }}
+                  >
+                    {f("templates.manage")}
                   </MenuItem>
                 ) : null}
                 <MenuItem
@@ -319,6 +317,9 @@ function ChannelCard({
       >
         {del.isError ? <ProblemBanner error={del.error} /> : null}
       </Dialog>
+      {templates ? (
+        <ChannelTemplates workspaceId={workspaceId} channel={c} onClose={() => setTemplates(false)} />
+      ) : null}
       {trying ? <SimulatorDialog workspaceId={workspaceId} channel={c} onClose={() => setTrying(false)} /> : null}
     </article>
   );

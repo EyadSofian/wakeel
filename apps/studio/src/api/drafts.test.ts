@@ -31,6 +31,13 @@ describe("Drafts", () => {
     expect(drafts.keyFor("thr_a", "Hi")).not.toBe(last);
   });
 
+  test("the same text with another file is another message", () => {
+    const drafts = new Drafts();
+    const key = drafts.keyFor("thr_a", "Hi", ["iatt_1"]);
+    expect(drafts.keyFor("thr_a", "Hi", ["iatt_1"])).toBe(key);
+    expect(drafts.keyFor("thr_a", "Hi", ["iatt_2"])).not.toBe(key);
+  });
+
   test("an accepted message clears its draft, not what was typed while it was on its way", () => {
     const drafts = new Drafts();
     drafts.set("thr_a", "reply", " Hi ");
