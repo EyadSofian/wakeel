@@ -95,7 +95,8 @@ export interface OutboundCommand {
   options?: { label: string; value: string }[];
   /** Messenger and Instagram: a human sends outside the 24 h window under the HUMAN_AGENT tag. */
   humanAgentTag?: boolean;
-  template?: { name: string; language: string; params: string[] };
+  /** `names` is set for a template with named values, in the order of `params`. */
+  template?: { name: string; language: string; params: string[]; names?: string[] };
   /** The message this replies to, when the provider can quote it. */
   replyToProviderId?: string;
   /** Our own message id, so a polling client (web chat) can refer to it. */
@@ -128,6 +129,44 @@ export interface HttpResponse {
  */
 export type HttpPort = (request: HttpRequest) => Promise<HttpResponse>;
 
+/** Downloads bytes from a provider, through egress like every other call (ADR-133 §1). */
+export type DownloadPort = (request: {
+  url: string;
+  headers?: Record<string, string>;
+}) => Promise<{ status: number; mimeType: string | null; bytes: Uint8Array }>;
+
+/** The file is larger than a download may be. */
+export class DownloadTooLarge extends Error {
+  constructor() {
+    super("the file is larger than the download limit");
+    this.name = "DownloadTooLarge";
+  }
+}
+
+export type MediaResult =
+  | { ok: true; bytes: Uint8Array; mimeType: string | null }
+  | {
+      ok: false;
+      code: "too_large" | "expired" | "not_configured" | "unavailable";
+      /** Trying again later may work. */
+      retry: boolean;
+    };
+
+/** A template as the provider describes it, before Wakeelk decides whether it can send it. */
+export interface ProviderTemplate {
+  id: string;
+  name: string;
+  language: string;
+  category: string;
+  status: string;
+  named: boolean;
+  components: Record<string, unknown>[];
+}
+
+export type TemplatesResult =
+  | { ok: true; templates: ProviderTemplate[] }
+  | { ok: false; code: "not_configured" | "refused" | "unavailable"; detail: string };
+
 export interface DriverContext {
   secrets: Secrets;
   settings: Settings;
@@ -148,4 +187,8 @@ export interface ChannelDriver {
   parse(request: RawRequest, ctx: Pick<DriverContext, "secrets" | "settings">): ParsedBatch;
   send(command: OutboundCommand, ctx: DriverContext): Promise<SendResult>;
   health?(ctx: DriverContext): Promise<HealthResult>;
+  /** Fetches a customer's file by the provider's media id. Drivers whose files are plain links omit it. */
+  fetchMedia?(mediaId: string, ctx: DriverContext & { download: DownloadPort }): Promise<MediaResult>;
+  /** The approved message templates of the account (WhatsApp). */
+  listTemplates?(ctx: DriverContext): Promise<TemplatesResult>;
 }

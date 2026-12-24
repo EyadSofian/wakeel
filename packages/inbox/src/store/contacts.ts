@@ -9,6 +9,7 @@ import {
 } from "@wakeel/contracts";
 import { contacts, type Tx } from "@wakeel/db";
 import { and, desc, eq, lt, or, sql } from "drizzle-orm";
+import { z } from "zod";
 import { normalisePhone } from "../phone";
 import { contactSearchText, searchQuery } from "../search";
 import { workspaceNow } from "./ids";
@@ -144,13 +145,40 @@ export async function listContacts(
   return rows.map(toContact);
 }
 
-/** Exact match by E.164, for provider-supplied numbers only (ADR-113 §5). */
-export async function findContactByPhone(tx: Tx, e164: string): Promise<Contact | undefined> {
-  const [row] = await tx
-    .select()
-    .from(contacts)
-    .where(and(eq(contacts.phoneE164, e164), eq(contacts.status, "active")));
-  return row ? toContact(row) : undefined;
+/**
+ * The contact behind a customer's message (ADR-134): the one with their number or address, or a new one.
+ * Null for a customer the channel gives neither for. Both must come from the provider, never from text.
+ */
+export async function contactForCustomer(
+  tx: Tx,
+  customer: { phone: string | null; email: string | null; name: string | null },
+): Promise<string | null> {
+  const phone = customer.phone;
+  const email =
+    customer.email && z.email().max(254).safeParse(customer.email).success ? customer.email.toLowerCase() : null;
+  const byPhone = async () => {
+    // Archived too: the number is unique in the workspace, and a second contact could not have it.
+    const [row] = phone ? await tx.select({ id: contacts.id }).from(contacts).where(eq(contacts.phoneE164, phone)) : [];
+    return row?.id;
+  };
+  const known = (await byPhone()) ?? (email ? (await findContactByEmail(tx, email))?.id : undefined);
+  if (known) return known;
+  const displayName = (customer.name?.trim() || phone || email)?.slice(0, 200);
+  if ((!phone && !email) || !displayName) return null;
+  const [made] = await tx
+    .insert(contacts)
+    .values({
+      id: newId("ct"),
+      workspaceId: workspaceNow,
+      displayName,
+      phoneE164: phone,
+      email,
+      searchText: contactSearchText({ displayName, phone, email }),
+    })
+    .onConflictDoNothing()
+    .returning({ id: contacts.id });
+  // Nothing returned: another message from this number made the contact a moment ago.
+  return made?.id ?? (await byPhone()) ?? null;
 }
 
 export async function findContactByEmail(tx: Tx, email: string): Promise<Contact | undefined> {

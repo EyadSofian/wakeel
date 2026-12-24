@@ -20,13 +20,15 @@ import {
   threadCycles,
   threadReadStates,
 } from "@wakeel/db";
-import { and, desc, eq, gt, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, ne, or, sql } from "drizzle-orm";
 import { windowFor } from "../capabilities";
 import type { CycleRefusal, CycleResult, CycleState } from "../cycle";
 import * as rules from "../cycle";
+import { partKey, planReply } from "../files";
 import { previewText } from "../search";
 import { recordOwnership, stateColumns, toState } from "./cycles";
 import { workspaceNow } from "./ids";
+import { attachToMessage, uploadsForReply } from "./media";
 
 /**
  * What a member can do to a thread (ADR-113). Each action locks the thread row, applies the pure
@@ -127,11 +129,151 @@ async function applyToCycle(
 }
 
 export interface ReplyResult {
+  /** The first message of the reply; one with files has a message per file (ADR-133 §2). */
   messageId: string;
   outboundId: string;
+  /** Every send of the reply, in the order they leave. */
+  outboundIds: string[];
   seq: number;
   /** The reply was already accepted with this client key; nothing new was queued. */
   replayed: boolean;
+}
+
+/** The sends already accepted under this client key, or null when it is new. */
+export async function replayOf(tx: Tx, threadId: string, clientKey: string): Promise<ReplyResult | null> {
+  const rows = await tx
+    .select({ id: outboundMessages.id, messageId: outboundMessages.messageId, seq: inboxMessages.seq })
+    .from(outboundMessages)
+    .innerJoin(inboxMessages, eq(inboxMessages.id, outboundMessages.messageId))
+    .where(
+      and(
+        eq(outboundMessages.threadId, threadId),
+        or(
+          eq(outboundMessages.clientKey, clientKey),
+          sql`starts_with(${outboundMessages.clientKey}, ${`${clientKey}#`})`,
+        ),
+      ),
+    )
+    .orderBy(asc(inboxMessages.seq));
+  const [first] = rows;
+  if (!first) return null;
+  return {
+    messageId: first.messageId,
+    outboundId: first.id,
+    outboundIds: rows.map((r) => r.id),
+    seq: first.seq,
+    replayed: true,
+  };
+}
+
+/**
+ * A member is writing: they take the live cycle, or open one on a resolved thread, and the response
+ * clocks move. Returns the cycle the message belongs to.
+ */
+export async function beginReply(tx: Tx, locked: Locked, membershipId: string, now: Date): Promise<string> {
+  let cycleRow = locked.cycle;
+  if (cycleRow) {
+    const r = must(rules.onMemberReply(toState(cycleRow), membershipId));
+    await applyToCycle(tx, locked, r, membershipId);
+  } else {
+    // Writing first on a resolved thread opens a new cycle owned by the writer.
+    const open = must(rules.openCycle({ hasAgent: false }));
+    const r = must(rules.onMemberReply(open.cycle, membershipId));
+    const [row] = await tx
+      .insert(threadCycles)
+      .values({
+        id: newId("cyc"),
+        workspaceId: workspaceNow,
+        threadId: locked.thread.id,
+        ...stateColumns(r.cycle),
+        openedAt: now,
+      })
+      .returning();
+    if (!row) throw new Error("insert returned no row");
+    cycleRow = row;
+    await recordOwnership(tx, row.id, r.change, membershipId);
+  }
+  const clocks = rules.responseClocks(
+    { firstResponseAt: cycleRow.firstResponseAt, firstHumanReplyAt: cycleRow.firstHumanReplyAt },
+    "member",
+    now,
+  );
+  await tx
+    .update(threadCycles)
+    .set({ firstResponseAt: clocks.firstResponseAt, firstHumanReplyAt: clocks.firstHumanReplyAt })
+    .where(eq(threadCycles.id, cycleRow.id));
+  return cycleRow.id;
+}
+
+export interface QueuedPart {
+  kind: InboxMessageKind;
+  body: string | null;
+  payload?: Record<string, Json>;
+  attachmentId?: string;
+}
+
+/** Writes a member's reply: one message and one queued send per part, in order. */
+export async function queueReply(
+  tx: Tx,
+  locked: Locked,
+  input: {
+    cycleId: string;
+    membershipId: string;
+    clientKey: string;
+    parts: readonly QueuedPart[];
+    replyToId?: string;
+    now: Date;
+  },
+): Promise<ReplyResult> {
+  const { thread, channel } = locked;
+  const queued: { messageId: string; outboundId: string }[] = [];
+  for (const [i, part] of input.parts.entries()) {
+    const messageId = newId("imsg");
+    await tx.insert(inboxMessages).values({
+      id: messageId,
+      workspaceId: workspaceNow,
+      threadId: thread.id,
+      channelId: channel.id,
+      cycleId: input.cycleId,
+      seq: thread.nextSeq + i,
+      direction: "outbound",
+      authorType: "member",
+      authorMemberId: input.membershipId,
+      kind: part.kind,
+      body: part.body,
+      replyToId: i === 0 ? (input.replyToId ?? null) : null,
+      payload: part.payload ?? {},
+    });
+    if (part.attachmentId) await attachToMessage(tx, part.attachmentId, messageId);
+    const outboundId = newId("iout");
+    await tx.insert(outboundMessages).values({
+      id: outboundId,
+      workspaceId: workspaceNow,
+      messageId,
+      threadId: thread.id,
+      channelId: channel.id,
+      source: "member",
+      clientKey: partKey(input.clientKey, i),
+    });
+    queued.push({ messageId, outboundId });
+  }
+  const [first] = queued;
+  const last = input.parts.at(-1);
+  if (!first || !last) throw new Error("a reply has at least one part");
+  const lastSeq = thread.nextSeq + input.parts.length - 1;
+  await tx
+    .update(inboxThreads)
+    .set({
+      nextSeq: lastSeq + 1,
+      lastMessageAt: input.now,
+      lastDirection: "outbound",
+      preview: previewText(last.body) ?? `[${last.kind}]`,
+      updatedAt: sql`now()`,
+    })
+    .where(eq(inboxThreads.id, thread.id));
+  // Marking the thread read for the writer keeps their own reply from showing as unread.
+  await markRead(tx, thread.id, input.membershipId, lastSeq);
+  return { ...first, outboundIds: queued.map((q) => q.outboundId), seq: thread.nextSeq, replayed: false };
 }
 
 export async function sendReply(
@@ -140,36 +282,14 @@ export async function sendReply(
 ): Promise<ReplyResult> {
   const locked = await lockThread(tx, input.threadId);
   const { thread, channel } = locked;
-
-  const [again] = await tx
-    .select({ id: outboundMessages.id, messageId: outboundMessages.messageId })
-    .from(outboundMessages)
-    .where(and(eq(outboundMessages.threadId, thread.id), eq(outboundMessages.clientKey, input.request.clientKey)));
-  if (again) {
-    const [m] = await tx
-      .select({ seq: inboxMessages.seq })
-      .from(inboxMessages)
-      .where(eq(inboxMessages.id, again.messageId));
-    return { messageId: again.messageId, outboundId: again.id, seq: m?.seq ?? 0, replayed: true };
-  }
+  const again = await replayOf(tx, thread.id, input.request.clientKey);
+  if (again) return again;
 
   if (channel.status !== "active") throw new AppError("channel_not_active");
   const window = windowFor(channel.kind as ChannelKind, thread.lastInboundAt, input.now);
   // `tag` is Messenger's and Instagram's longer window for a person's own reply, which this always
   // is: the message is stored with the human agent tag and the dispatcher sends it under it.
   if (window.state === "closed") throw new AppError("window_closed");
-  // Nothing sends files yet. Refusing is the only honest answer: the text alone would look complete.
-  if (input.request.attachmentIds.length > 0) {
-    throw new AppError(
-      "validation_failed",
-      {},
-      {
-        errors: [
-          { path: "attachmentIds", code: "not_supported", message: "Files cannot be sent yet. Send the text only." },
-        ],
-      },
-    );
-  }
 
   // The send-time check (ADR-113 §4): warn, never block. The caller confirms to send anyway.
   const seen = input.request.seenSeq;
@@ -189,82 +309,26 @@ export async function sendReply(
     if (newer) throw new AppError("new_activity_since_open");
   }
 
-  let cycleRow = locked.cycle;
-  let state: CycleState;
-  if (cycleRow) {
-    const r = must(rules.onMemberReply(toState(cycleRow), input.membershipId));
-    state = await applyToCycle(tx, locked, r, input.membershipId);
-  } else {
-    // Writing first on a resolved thread opens a new cycle owned by the writer.
-    const open = must(rules.openCycle({ hasAgent: false }));
-    const r = must(rules.onMemberReply(open.cycle, input.membershipId));
-    const [row] = await tx
-      .insert(threadCycles)
-      .values({
-        id: newId("cyc"),
-        workspaceId: workspaceNow,
-        threadId: thread.id,
-        ...stateColumns(r.cycle),
-        openedAt: input.now,
-      })
-      .returning();
-    if (!row) throw new Error("insert returned no row");
-    cycleRow = row;
-    state = r.cycle;
-    await recordOwnership(tx, row.id, r.change, input.membershipId);
-  }
-  const clocks = rules.responseClocks(
-    { firstResponseAt: cycleRow.firstResponseAt, firstHumanReplyAt: cycleRow.firstHumanReplyAt },
-    "member",
-    input.now,
-  );
-  await tx
-    .update(threadCycles)
-    .set({ firstResponseAt: clocks.firstResponseAt, firstHumanReplyAt: clocks.firstHumanReplyAt })
-    .where(eq(threadCycles.id, cycleRow.id));
-
-  const seq = thread.nextSeq;
-  const messageId = newId("imsg");
-  const kind: InboxMessageKind = "text";
-  await tx.insert(inboxMessages).values({
-    id: messageId,
-    workspaceId: workspaceNow,
+  const uploads = await uploadsForReply(tx, {
     threadId: thread.id,
-    channelId: channel.id,
-    cycleId: cycleRow.id,
-    seq,
-    direction: "outbound",
-    authorType: "member",
-    authorMemberId: input.membershipId,
-    kind,
-    body: input.request.body,
-    replyToId: input.request.replyToId ?? null,
-    payload: window.state === "tag" ? { humanAgentTag: true } : {},
+    membershipId: input.membershipId,
+    ids: input.request.attachmentIds,
   });
-  const outboundId = newId("iout");
-  await tx.insert(outboundMessages).values({
-    id: outboundId,
-    workspaceId: workspaceNow,
-    messageId,
-    threadId: thread.id,
-    channelId: channel.id,
-    source: "member",
+  const payload: Record<string, Json> = window.state === "tag" ? { humanAgentTag: true } : {};
+  const cycleId = await beginReply(tx, locked, input.membershipId, input.now);
+  return queueReply(tx, locked, {
+    cycleId,
+    membershipId: input.membershipId,
     clientKey: input.request.clientKey,
+    now: input.now,
+    ...(input.request.replyToId ? { replyToId: input.request.replyToId } : {}),
+    parts: planReply(channel.kind as ChannelKind, input.request.body, uploads).map((p) => ({
+      kind: p.kind,
+      body: p.body,
+      payload,
+      ...(p.file ? { attachmentId: p.file.id } : {}),
+    })),
   });
-  await tx
-    .update(inboxThreads)
-    .set({
-      nextSeq: seq + 1,
-      lastMessageAt: input.now,
-      lastDirection: "outbound",
-      preview: previewText(input.request.body),
-      updatedAt: sql`now()`,
-    })
-    .where(eq(inboxThreads.id, thread.id));
-  // Marking the thread read for the writer keeps their own reply from showing as unread.
-  await markRead(tx, thread.id, input.membershipId, seq);
-  void state;
-  return { messageId, outboundId, seq, replayed: false };
 }
 
 export async function addNote(

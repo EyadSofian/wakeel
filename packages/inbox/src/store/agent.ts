@@ -4,6 +4,7 @@ import {
   ensureConversation,
   getBot,
   getBridgeConversation,
+  inboxAttachments,
   inboxChannels,
   inboxMessages,
   inboxThreads,
@@ -14,7 +15,7 @@ import {
   upsertEndUser,
   workspaceBlock,
 } from "@wakeel/db";
-import { eq, sql } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import { toAgentPayload } from "../render";
 
 /**
@@ -80,6 +81,11 @@ export async function forwardToAgent(
     kind: message.kind as InboxMessageKind,
     body: message.body,
     payload: message.payload as Record<string, Json>,
+    files: await tx
+      .select({ fileName: inboxAttachments.fileName, understanding: inboxAttachments.understanding })
+      .from(inboxAttachments)
+      .where(eq(inboxAttachments.messageId, message.id))
+      .orderBy(asc(inboxAttachments.createdAt), asc(inboxAttachments.id)),
   });
   const turnId = newId("turn");
   const stored = await insertUserMessage(tx, {

@@ -3,7 +3,7 @@ import { createGoogle } from "@ai-sdk/google";
 import { createOpenAI } from "@ai-sdk/openai";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { AppError } from "@wakeel/contracts";
-import type { EmbeddingModel, ImageModel, LanguageModel } from "ai";
+import type { EmbeddingModel, ImageModel, LanguageModel, TranscriptionModel } from "ai";
 import type { ModelEntry } from "./registry";
 
 /**
@@ -23,6 +23,8 @@ export interface ModelFactory {
   embedding(model: ModelEntry, credential: Credential): EmbeddingModel;
   /** ADR-120 §2: an image model on the platform key. */
   image?(provider: "openai" | "google", modelId: string, credential: Credential): ImageModel;
+  /** ADR-133 §3: a speech-to-text model on the platform key. */
+  transcription?(modelId: string, credential: Credential): TranscriptionModel;
 }
 
 export const aiSdkModels: ModelFactory = {
@@ -50,6 +52,9 @@ export const aiSdkModels: ModelFactory = {
     return provider === "openai"
       ? createOpenAI({ apiKey: c.apiKey }).image(modelId)
       : createGoogle({ apiKey: c.apiKey }).image(modelId);
+  },
+  transcription(modelId, c) {
+    return createOpenAI({ apiKey: c.apiKey }).transcription(modelId);
   },
   embedding(model, c) {
     switch (model.provider) {

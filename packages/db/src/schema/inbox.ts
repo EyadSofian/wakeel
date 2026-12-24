@@ -117,6 +117,8 @@ export const inboxMessages = pgTable("inbox_messages", {
   payload: jsonb("payload").notNull().default(emptyObject),
   /** `body` normalised for search by the database itself (migration 0050); never written here. */
   searchText: text("search_text").generatedAlwaysAs(sql`app_internal.search_text(body)`),
+  /** Not given to the agent yet: a file in it, or in an earlier message, is still being read (ADR-133 §3). */
+  agentHoldUntil: at("agent_hold_until"),
   createdAt: at("created_at").notNull().defaultNow(),
 });
 
@@ -144,13 +146,23 @@ export const outboundMessages = pgTable("outbound_messages", {
 export const inboxAttachments = pgTable("inbox_attachments", {
   id: text("id").primaryKey(),
   workspaceId: text("workspace_id").notNull(),
-  messageId: text("message_id").notNull(),
+  /** Null while an upload waits for the reply that will carry it; `threadId` is set then (ADR-133). */
+  messageId: text("message_id"),
+  threadId: text("thread_id"),
+  uploadedBy: text("uploaded_by"),
   fileId: text("file_id"),
   fileName: text("file_name"),
   mimeType: text("mime_type").notNull(),
   sizeBytes: seq("size_bytes"),
   providerMediaId: text("provider_media_id"),
+  providerUrl: text("provider_url"),
   status: text("status").notNull().default("pending"),
+  errorCode: text("error_code"),
+  understanding: text("understanding"),
+  attempts: integer("attempts").notNull().default(0),
+  nextAttemptAt: at("next_attempt_at").notNull().defaultNow(),
+  leaseUntil: at("lease_until"),
+  processedAt: at("processed_at"),
   createdAt: at("created_at").notNull().defaultNow(),
 });
 
@@ -197,4 +209,24 @@ export const channelReceipts = pgTable("channel_receipts", {
   leaseUntil: at("lease_until"),
   receivedAt: at("received_at").notNull().defaultNow(),
   processedAt: at("processed_at"),
+});
+
+/** A WhatsApp template synced from the channel's business account (ADR-133 §4). */
+export const messageTemplates = pgTable("message_templates", {
+  id: text("id").primaryKey(),
+  workspaceId: text("workspace_id").notNull(),
+  channelId: text("channel_id").notNull(),
+  providerId: text("provider_id").notNull(),
+  name: text("name").notNull(),
+  language: text("language").notNull(),
+  category: text("category").notNull(),
+  status: text("status").notNull(),
+  header: text("header"),
+  body: text("body").notNull().default(""),
+  footer: text("footer"),
+  buttons: jsonb("buttons").notNull().default(sql`'[]'::jsonb`),
+  variables: jsonb("variables").notNull().default(sql`'[]'::jsonb`),
+  named: boolean("named").notNull().default(false),
+  unsupported: text("unsupported"),
+  syncedAt: at("synced_at").notNull().defaultNow(),
 });

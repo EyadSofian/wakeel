@@ -1,22 +1,15 @@
 import { type InboxMessageKind, type Json, newId } from "@wakeel/contracts";
-import {
-  channelIdentities,
-  inboxAttachments,
-  inboxMessages,
-  inboxThreads,
-  memberships,
-  type Tx,
-  threadCycles,
-} from "@wakeel/db";
+import { channelIdentities, inboxMessages, inboxThreads, memberships, type Tx, threadCycles } from "@wakeel/db";
 import { and, desc, eq, isNotNull, ne, sql } from "drizzle-orm";
 import { consentKeyword } from "../consent";
 import { type CycleState, onInbound, openCycle } from "../cycle";
 import { normalisePhone } from "../phone";
 import { contactSearchText, previewText } from "../search";
 import { getChannelRow, recordChannelReceived } from "./channels";
-import { findContactByEmail, findContactByPhone, setConsent } from "./contacts";
+import { contactForCustomer, setConsent } from "./contacts";
 import { recordOwnership, stateColumns, toState } from "./cycles";
 import { workspaceNow } from "./ids";
+import { type InboundAttachment, insertAttachments } from "./media";
 
 /**
  * An inbound customer message, from any channel, into the inbox (ADR-113, ADR-114 §2). One
@@ -41,7 +34,7 @@ export interface InboundMessageInput {
   replyToProviderId?: string;
   /** The provider's timestamp; the window counts from it, but never from the future. */
   sentAt: Date;
-  attachments?: { fileName?: string; mimeType: string; sizeBytes?: number; providerMediaId?: string }[];
+  attachments?: InboundAttachment[];
 }
 
 export interface InboundResult {
@@ -57,6 +50,8 @@ export interface InboundResult {
   /** The agent should answer this message (the handler is `ai`, not paused, and the channel has one). */
   forwardToAgent: boolean;
   optedOut: boolean;
+  /** Files to fetch from the provider. */
+  attachmentIds: string[];
 }
 
 export async function recordInbound(
@@ -94,7 +89,8 @@ export async function recordInbound(
   const [found] = await tx
     .select()
     .from(channelIdentities)
-    .where(and(eq(channelIdentities.channelId, channel.id), eq(channelIdentities.externalId, input.from.externalId)));
+    .where(and(eq(channelIdentities.channelId, channel.id), eq(channelIdentities.externalId, input.from.externalId)))
+    .for("update");
   if (!found) throw new Error("the identity was neither inserted nor found");
 
   // Fill what the provider now tells us; never erase what we already know.
@@ -106,15 +102,15 @@ export async function recordInbound(
     ...(input.from.name && !found.displayName ? { displayName: input.from.name.slice(0, 200) } : {}),
   };
   let identity = found;
-  // Match a contact only on a number or address the provider supplied, never on a name (ADR-113 §5).
+  // A contact is matched, or made, only on a number or address the provider supplied, never on a name
+  // (ADR-113 §5, ADR-134).
   let contactId = found.contactId;
   if (contactId === null) {
-    const e164 = phone ?? found.phoneE164;
-    const email = input.from.email ?? found.email;
-    const match =
-      (e164 ? await findContactByPhone(tx, e164) : undefined) ??
-      (email ? await findContactByEmail(tx, email) : undefined);
-    if (match) contactId = match.id;
+    contactId = await contactForCustomer(tx, {
+      phone: phone ?? found.phoneE164,
+      email: input.from.email ?? found.email,
+      name: input.from.name ?? found.displayName ?? input.from.username ?? found.username,
+    });
   }
   if (Object.keys(identityPatch).length > 0 || contactId !== found.contactId) {
     const merged = { ...found, ...identityPatch };
@@ -183,6 +179,7 @@ export async function recordInbound(
             },
         forwardToAgent: false,
         optedOut: false,
+        attachmentIds: [],
       };
     }
   }
@@ -267,17 +264,7 @@ export async function recordInbound(
     payload: input.message.payload ?? {},
     createdAt: sentAt,
   });
-  for (const a of input.message.attachments ?? []) {
-    await tx.insert(inboxAttachments).values({
-      id: newId("iatt"),
-      workspaceId: workspaceNow,
-      messageId,
-      fileName: a.fileName ?? null,
-      mimeType: a.mimeType,
-      sizeBytes: a.sizeBytes ?? null,
-      providerMediaId: a.providerMediaId ?? null,
-    });
-  }
+  const attachmentIds = await insertAttachments(tx, messageId, input.message.attachments ?? []);
   await tx
     .update(inboxThreads)
     .set({
@@ -307,5 +294,6 @@ export async function recordInbound(
     cycle: state,
     forwardToAgent: hasAgent && state.handler === "ai" && !state.aiPaused && keyword !== "opt_out",
     optedOut: keyword === "opt_out",
+    attachmentIds,
   };
 }

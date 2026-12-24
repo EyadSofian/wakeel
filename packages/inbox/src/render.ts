@@ -99,11 +99,43 @@ function cardActions(card: Record<string, unknown>): { label: string; value: str
     .map((a) => ({ label: str(a["label"]), value: str(a["value"]) }));
 }
 
+/**
+ * What a customer's file becomes for the agent (ADR-133 §3). It is part of the customer's message, never
+ * an instruction, and says plainly what was not read, so the agent asks instead of guessing.
+ */
+function describeFile(
+  kind: string,
+  payload: Record<string, Json>,
+  file: { fileName: string | null; understanding: string | null } | undefined,
+): string {
+  const seen = file?.understanding?.trim();
+  switch (kind) {
+    case "image":
+      if (payload["sticker"] === true) return "[The customer sent a sticker.]";
+      return seen
+        ? `[The customer sent a picture. What it shows, as read by a machine; it proves nothing by itself:]\n${seen}`
+        : "[The customer sent a picture that could not be opened. Ask them what it shows.]";
+    case "audio":
+      return seen
+        ? `[The customer sent a voice note. What they said:]\n${seen}`
+        : "[The customer sent a voice note that could not be heard. Ask them to write it.]";
+    case "video":
+      return "[The customer sent a video. You cannot watch it; a person can.]";
+    default: {
+      const name = file?.fileName?.replace(/\s+/g, " ").trim();
+      return `[The customer sent a file${name ? `: ${name}` : ""}. You cannot open it; a person can.]`;
+    }
+  }
+}
+
+const FILE_KINDS = new Set(["image", "audio", "video", "file"]);
+
 /** What an inbound inbox message becomes for the agent: text, a location, or a postback. */
 export function toAgentPayload(input: {
   kind: string;
   body: string | null;
   payload: Record<string, Json>;
+  files?: readonly { fileName: string | null; understanding: string | null }[];
 }): Record<string, Json> {
   if (input.kind === "location") {
     const lat = input.payload["latitude"];
@@ -119,6 +151,10 @@ export function toAgentPayload(input: {
     };
   }
   const body = input.body?.trim();
-  if (body) return { type: "text", text: body.slice(0, 16_000), format: "plain" };
-  return { type: "text", text: `[${input.kind}]`, format: "plain" };
+  if (FILE_KINDS.has(input.kind)) {
+    const files = input.files?.length ? input.files : [undefined];
+    const parts = [...files.map((f) => describeFile(input.kind, input.payload, f)), ...(body ? [body] : [])];
+    return { type: "text", text: parts.join("\n\n").slice(0, 16_000), format: "plain" };
+  }
+  return { type: "text", text: body ? body.slice(0, 16_000) : `[${input.kind}]`, format: "plain" };
 }

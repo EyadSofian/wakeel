@@ -720,6 +720,26 @@ export const ERRORS = {
     title: "The reply window for this customer is closed",
     fix: "Send an approved template, or wait for the customer to write again.",
   },
+  contact_opted_out: {
+    status: 409,
+    title: "This customer asked not to get marketing messages here",
+    fix: "Send a utility template, or wait for the customer to write again.",
+  },
+  template_not_sendable: {
+    status: 409,
+    title: "This template cannot be sent",
+    fix: "Choose a template WhatsApp has approved, or update the list and try again.",
+  },
+  template_account_missing: {
+    status: 409,
+    title: "Templates need the WhatsApp Business Account ID",
+    fix: "Add the account ID and an access token in the channel's settings, then update the list.",
+  },
+  template_sync_failed: {
+    status: 502,
+    title: "WhatsApp did not return the templates: {message}",
+    fix: "Check the account ID and the access token's permissions, then update the list again.",
+  },
   channel_not_active: {
     status: 409,
     title: "This channel is paused or disconnected",

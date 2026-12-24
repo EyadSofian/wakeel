@@ -4,7 +4,7 @@ import { createBot, createDatabase, createWorkspace, type Database, type Keyring
 import { type StartedTestDatabase, startTestDatabase, superuserQuery } from "@wakeel/db/testing";
 import { normalizeArabic } from "@wakeel/retrieval/arabic";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { revalidateSend } from "../src/index";
+import { readTemplate, revalidateSend, type TemplateFields } from "../src/index";
 import * as store from "../src/store/index";
 import {
   addNote,
@@ -12,22 +12,29 @@ import {
   assertThreadVisible,
   assignThread,
   claimThread,
+  completeUpload,
   consumeAgentOutput,
   createChannel,
   createContact,
+  createUpload,
   finishOutbound,
   getChannelRow,
   getThreadDetail,
+  getUpload,
   inboxCounts,
+  insertAttachments,
   leaseOutbound,
+  listChannelTemplates,
   listContacts,
   listThreads,
   openChannelSecrets,
   recordInbound,
   resolveThread,
   retryOutbound,
+  saveTemplates,
   sendContextOf,
   sendReply,
+  sendTemplate,
   snoozeThread,
   storeReceipt,
   wakeThread,
@@ -187,7 +194,8 @@ describe("a customer message", () => {
       name: "مي أحمد",
       phone: "+201099999999",
     });
-    expect(sameNameOtherPhone.contactId).toBeNull();
+    // Their own contact (ADR-134), not the one that shares the name.
+    expect(sameNameOtherPhone.contactId).not.toBe(contact.id);
   });
 
   test("a STOP message opts the contact out of this channel kind", async () => {
@@ -291,7 +299,7 @@ describe("working a thread", () => {
     await expect(send("client-key-2", 24 * 7 + 1)).rejects.toMatchObject({ code: "window_closed" });
   });
 
-  test("a reply with attachments is refused, never sent without them", async () => {
+  test("a file that was not uploaded here is refused, and nothing is sent", async () => {
     const t = await tenant();
     const msg = await inbound(t, "hi", "m1");
     await expect(
@@ -300,15 +308,17 @@ describe("working a thread", () => {
           threadId: msg.threadId,
           membershipId: t.owner,
           request: {
-            clientKey: "client-key-1",
-            body: "The file",
+            clientKey: "key-files-1",
+            body: "see this",
             attachmentIds: [newId("iatt")],
-            confirmedNewActivity: true,
+            confirmedNewActivity: false,
           },
           now: at(1),
         }),
       ),
     ).rejects.toMatchObject({ code: "validation_failed" });
+    const sent = await bare.query("select id from outbound_messages where workspace_id = $1", [t.ws]);
+    expect(sent.rows).toEqual([]);
   });
 
   test("a lost lease writes nothing, and an unknown send needs confirmation to retry", async () => {
@@ -750,6 +760,208 @@ describe("receipts", () => {
   });
 });
 
+const template = (name: string, over: Partial<TemplateFields> = {}): TemplateFields => ({
+  ...readTemplate({
+    id: `prov-${name}`,
+    name,
+    language: "ar",
+    category: "utility",
+    status: "approved",
+    named: false,
+    components: [{ type: "BODY", text: "أهلا {{1}}", example: { body_text: [["منى"]] } }],
+  }),
+  ...over,
+});
+
+/** A finished upload in this thread, as the composer leaves it. */
+async function upload(t: Tenant, threadId: string, fileName: string, mimeType: string, membershipId = t.owner) {
+  return db.withWorkspace(t.ws, async (tx) => {
+    const made = await createUpload(tx, {
+      workspaceId: t.ws,
+      threadId,
+      membershipId,
+      userId: t.userId,
+      request: { fileName, mimeType, sizeBytes: 1000 },
+      now: at(0),
+    });
+    const { row } = await getUpload(tx, made.attachment.id, membershipId);
+    return (await completeUpload(tx, row)).id;
+  });
+}
+const replyWith = (t: Tenant, threadId: string, body: string, attachmentIds: string[], clientKey = "key-files-0001") =>
+  db.withWorkspace(t.ws, (tx) =>
+    sendReply(tx, {
+      threadId,
+      membershipId: t.owner,
+      request: { clientKey, body, attachmentIds: attachmentIds as never, confirmedNewActivity: false },
+      now: at(1),
+    }),
+  );
+
+describe("sending files (ADR-133 §2)", () => {
+  test("two files become two messages that leave in order, and a repeat sends nothing new", async () => {
+    const t = await tenant();
+    const { threadId } = await inbound(t, "hi", "m1");
+    const ids = [
+      await upload(t, threadId, "photo.jpg", "image/jpeg"),
+      await upload(t, threadId, "الجدول.pdf", "application/pdf"),
+    ];
+    const sent = await replyWith(t, threadId, "اتفضل", ids);
+    expect(sent.outboundIds).toHaveLength(2);
+    const detail = await db.withWorkspace(t.ws, (tx) => getThreadDetail(tx, threadId, viewer(t), { limit: 50 }, at(1)));
+    const mine = detail.messages.filter((m) => m.authorType === "member");
+    expect(mine.map((m) => [m.kind, m.body, m.attachments.map((a) => a.fileName)])).toEqual([
+      ["image", "اتفضل", ["photo.jpg"]],
+      ["file", null, ["الجدول.pdf"]],
+    ]);
+    const again = await replyWith(t, threadId, "اتفضل", ids);
+    expect(again).toMatchObject({ replayed: true, outboundIds: sent.outboundIds });
+
+    const lease = (id: string | undefined) =>
+      db.withWorkspace(t.ws, (tx) => leaseOutbound(tx, id as string, "w1", at(1)));
+    expect(await lease(sent.outboundIds[1])).toBeNull();
+    const first = await lease(sent.outboundIds[0]);
+    expect(first?.file).toMatchObject({ name: "photo.jpg", mime: "image/jpeg" });
+    await db.withWorkspace(t.ws, (tx) =>
+      finishOutbound(
+        tx,
+        sent.outboundIds[0] as string,
+        first?.epoch as number,
+        { kind: "sent", providerMessageId: "p1" },
+        at(1),
+      ),
+    );
+    expect(await lease(sent.outboundIds[1])).not.toBeNull();
+  });
+
+  test("another member's upload, another thread's and one already sent cannot be attached", async () => {
+    const t = await tenant();
+    const { threadId } = await inbound(t, "hi", "m1");
+    const other = await inbound(t, "hi", "m2", 0, { externalId: "visitor-2" });
+    const theirs = await upload(t, threadId, "a.jpg", "image/jpeg", t.agent);
+    const elsewhere = await upload(t, other.threadId, "a.jpg", "image/jpeg");
+    const mine = await upload(t, threadId, "a.jpg", "image/jpeg");
+    await replyWith(t, threadId, "", [mine], "key-files-used");
+    for (const id of [theirs, elsewhere, mine])
+      await expect(replyWith(t, threadId, "x", [id], `key-${id}`)).rejects.toMatchObject({
+        code: "validation_failed",
+      });
+  });
+
+  test("a type the channel cannot send is refused before upload", async () => {
+    const t = await tenant();
+    const { threadId } = await inbound(t, "hi", "m1");
+    await expect(upload(t, threadId, "x.exe", "application/x-msdownload")).rejects.toMatchObject({
+      code: "validation_failed",
+    });
+  });
+});
+
+describe("templates (ADR-133 §4)", () => {
+  async function whatsapp() {
+    const t = await tenant();
+    const { threadId } = await inbound(t, "hi", "m1");
+    await bare.query("update inbox_channels set kind = 'whatsapp' where id = $1", [t.channel.id]);
+    return { ...t, threadId };
+  }
+  const save = (t: Tenant, list: TemplateFields[], minute = 0) =>
+    db.withWorkspace(t.ws, async (tx) => {
+      await saveTemplates(tx, t.channel.id, list, at(minute));
+      return listChannelTemplates(tx, t.channel.id);
+    });
+  const send = (t: Tenant & { threadId: string }, templateId: string, values: Record<string, string>, key: string) =>
+    db.withWorkspace(t.ws, (tx) =>
+      sendTemplate(tx, {
+        threadId: t.threadId,
+        membershipId: t.owner,
+        request: { clientKey: key, templateId: templateId as never, values },
+        // Two days later the window is closed: only a template may be sent.
+        now: at(2 * 24 * 60),
+      }),
+    );
+
+  test("a sync updates in place and drops what the provider no longer lists", async () => {
+    const t = await whatsapp();
+    const [first] = await save(t, [template("welcome"), template("old")]).then((l) =>
+      l.filter((x) => x.name === "welcome"),
+    );
+    const after = await save(t, [template("welcome", { status: "paused" })], 1);
+    expect(after.map((x) => [x.id, x.name, x.status])).toEqual([[first?.id, "welcome", "paused"]]);
+  });
+
+  test("an approved template goes through a closed window with the text staff saw", async () => {
+    const t = await whatsapp();
+    const [made] = await save(t, [template("welcome")]);
+    const sent = await send(t, made?.id as string, { "1": "منى" }, "key-template-1");
+    const due = await db.withWorkspace(t.ws, (tx) => leaseOutbound(tx, sent.outboundId, "w1", at(2 * 24 * 60)));
+    expect(due?.message).toMatchObject({
+      kind: "template",
+      body: "أهلا منى",
+      payload: { template: { name: "welcome", language: "ar", params: ["منى"] } },
+    });
+    const ctx = await db.withWorkspace(t.ws, (tx) =>
+      sendContextOf(tx, due as NonNullable<typeof due>, at(2 * 24 * 60)),
+    );
+    expect(revalidateSend(ctx)).toBeNull();
+  });
+
+  test("a missing value, an unapproved template and an opted-out customer are refused", async () => {
+    const t = await whatsapp();
+    const list = await save(t, [
+      template("ok"),
+      template("waiting", { status: "pending" }),
+      template("media", { unsupported: "header_media" }),
+      template("offer", { category: "marketing" }),
+    ]);
+    const id = (name: string) => list.find((x) => x.name === name)?.id as string;
+    await expect(send(t, id("ok"), {}, "key-t-00001")).rejects.toMatchObject({ code: "validation_failed" });
+    for (const name of ["waiting", "media"])
+      await expect(send(t, id(name), { "1": "x" }, "key-t-00002")).rejects.toMatchObject({
+        code: "template_not_sendable",
+      });
+    await bare.query(`update contacts set consent = '{"whatsapp":"opted_out"}' where workspace_id = $1`, [t.ws]);
+    await expect(send(t, id("offer"), { "1": "x" }, "key-t-00003")).rejects.toMatchObject({
+      code: "contact_opted_out",
+    });
+    await expect(send(t, id("ok"), { "1": "x" }, "key-t-00004")).resolves.toMatchObject({ replayed: false });
+  });
+});
+
+describe("automatic contacts (ADR-134)", () => {
+  const people = async (t: Tenant) =>
+    (await bare.query("select id, display_name, phone_e164, email from contacts where workspace_id = $1", [t.ws])).rows;
+
+  test("a customer with a number becomes one contact, whatever channel identity they write from", async () => {
+    const t = await tenant();
+    await inbound(t, "hi", "m1");
+    await inbound(t, "hi again", "m2");
+    await inbound(t, "hi", "m3", 1, { ...customer(2) });
+    const rows = await people(t);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ display_name: "مي أحمد", phone_e164: "+201012345678" });
+  });
+
+  test("two first messages at once make one contact", async () => {
+    const t = await tenant();
+    await Promise.all([1, 2, 3].map((n) => inbound(t, "hi", `m${n}`, 0, customer(n))));
+    expect(await people(t)).toHaveLength(1);
+    const { rows } = await bare.query("select distinct contact_id from channel_identities where workspace_id = $1", [
+      t.ws,
+    ]);
+    expect(rows).toHaveLength(1);
+  });
+
+  test("an anonymous visitor gets none, and an archived contact is linked, not copied", async () => {
+    const t = await tenant();
+    await inbound(t, "hi", "m1", 0, { externalId: "anon", name: "زائر" });
+    expect(await people(t)).toEqual([]);
+    await inbound(t, "hi", "m2");
+    await bare.query("update contacts set status = 'archived' where workspace_id = $1", [t.ws]);
+    await inbound(t, "hi", "m3", 1, customer(3));
+    expect(await people(t)).toHaveLength(1);
+  });
+});
+
 describe("two tenants", () => {
   const TABLES = [
     "contacts",
@@ -763,6 +975,8 @@ describe("two tenants", () => {
     "ownership_changes",
     "thread_read_states",
     "channel_receipts",
+    "inbox_attachments",
+    "message_templates",
   ];
 
   test("every inbox table is invisible to the other workspace, both ways", async () => {
@@ -790,6 +1004,8 @@ describe("two tenants", () => {
         }),
       );
       await db.withWorkspace(t.ws, (tx) => storeReceipt(tx, t.channel.id, `{"ws":"${t.ws}"}`));
+      await db.withWorkspace(t.ws, (tx) => insertAttachments(tx, msg.messageId, [{ mimeType: "image/jpeg" }]));
+      await db.withWorkspace(t.ws, (tx) => saveTemplates(tx, t.channel.id, [template("welcome")], at(0)));
     }
     for (const [mine, theirs] of [
       [a, b],

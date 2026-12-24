@@ -3,6 +3,7 @@ import {
   BotId,
   ChannelId,
   ChannelIdentityId,
+  ChannelTemplateId,
   ConnectionId,
   ContactId,
   CycleId,
@@ -211,10 +212,71 @@ export const InboxAttachment = z.object({
   mimeType: z.string(),
   sizeBytes: z.number().int().nonnegative().nullable(),
   status: z.enum(["pending", "stored", "failed", "too_large"]),
-  /** Short-lived signed link; null until stored. */
-  url: z.string().nullable(),
+  /** What a reader saw in the picture or heard in the voice note, as the agent was told (ADR-133 §3). */
+  understanding: z.string().nullable(),
 });
 export type InboxAttachment = z.infer<typeof InboxAttachment>;
+
+/** Announces a file a member wants to send; the bytes go straight to the object store (ADR-133 §2). */
+export const CreateInboxAttachmentRequest = z.strictObject({
+  fileName: text(255),
+  mimeType: z.string().trim().min(3).max(127),
+  sizeBytes: z.number().int().positive(),
+});
+export type CreateInboxAttachmentRequest = z.infer<typeof CreateInboxAttachmentRequest>;
+
+export const CreateInboxAttachmentResponse = z.object({
+  attachment: InboxAttachment,
+  upload: z.object({
+    url: z.string(),
+    method: z.literal("PUT"),
+    headers: z.record(z.string(), z.string()),
+    expiresAt: IsoDateTime,
+  }),
+});
+export type CreateInboxAttachmentResponse = z.infer<typeof CreateInboxAttachmentResponse>;
+
+// WhatsApp templates (ADR-133 §4) ---------------------------------------------------------------
+
+export const TemplateVariable = z.object({
+  /** `1`, `2`… or a name, as written between the braces. */
+  key: z.string().min(1).max(100),
+  example: z.string().max(1024).nullable(),
+});
+export type TemplateVariable = z.infer<typeof TemplateVariable>;
+
+export const TemplateUnsupported = z.enum(["header_media", "header_variable", "button_variable", "component"]);
+export type TemplateUnsupported = z.infer<typeof TemplateUnsupported>;
+
+export const ChannelTemplate = z.object({
+  id: ChannelTemplateId,
+  channelId: ChannelId,
+  name: z.string(),
+  language: z.string(),
+  category: z.enum(["marketing", "utility", "authentication", "other"]),
+  /** The provider's word in lower case. Only `approved` can be sent. */
+  status: z.string(),
+  header: z.string().nullable(),
+  body: z.string(),
+  footer: z.string().nullable(),
+  buttons: z.array(z.string()),
+  variables: z.array(TemplateVariable),
+  /** Why Wakeelk cannot send it; null when it can. */
+  unsupported: TemplateUnsupported.nullable(),
+  syncedAt: IsoDateTime,
+});
+export type ChannelTemplate = z.infer<typeof ChannelTemplate>;
+
+export const ChannelTemplateList = z.object({ data: z.array(ChannelTemplate), nextCursor: z.null() });
+export type ChannelTemplateList = z.infer<typeof ChannelTemplateList>;
+
+export const SendTemplateRequest = z.strictObject({
+  clientKey: z.string().min(8).max(90),
+  templateId: ChannelTemplateId,
+  /** One value per variable, by key. */
+  values: z.record(z.string(), text(1024)).default({}),
+});
+export type SendTemplateRequest = z.infer<typeof SendTemplateRequest>;
 
 export const InboxMessage = z.object({
   id: InboxMessageId,
@@ -336,22 +398,31 @@ export const ThreadMessagesQuery = z.object({
 });
 
 /** A reply typed by a member. `clientKey` makes a double click or retry idempotent. */
-export const SendReplyRequest = z.strictObject({
-  clientKey: z.string().min(8).max(100),
-  body: text(4096),
-  replyToId: InboxMessageId.optional(),
-  attachmentIds: z.array(InboxAttachmentId).max(10).default([]),
-  /** The last `seq` the member saw. A newer inbound message makes the API answer with a warning, never a block. */
-  seenSeq: z.number().int().nonnegative().optional(),
-  /** Set after the warning, to send anyway. */
-  confirmedNewActivity: z.boolean().default(false),
-});
+export const SendReplyRequest = z
+  .strictObject({
+    clientKey: z.string().min(8).max(90),
+    /** May be empty when the reply carries files. */
+    body: z.string().trim().max(4096),
+    replyToId: InboxMessageId.optional(),
+    /** Files uploaded for this thread. Each one leaves as its own message (ADR-133 §2). */
+    attachmentIds: z.array(InboxAttachmentId).max(10).default([]),
+    /** The last `seq` the member saw. A newer inbound message makes the API answer with a warning, never a block. */
+    seenSeq: z.number().int().nonnegative().optional(),
+    /** Set after the warning, to send anyway. */
+    confirmedNewActivity: z.boolean().default(false),
+  })
+  .refine((r) => r.body !== "" || r.attachmentIds.length > 0, {
+    path: ["body"],
+    message: "Write a message or attach a file",
+  });
 export type SendReplyRequest = z.infer<typeof SendReplyRequest>;
 
 /** A reply accepted and queued. A repeat with the same `clientKey` answers with `replayed: true`. */
 export const SendReplyResponse = z.object({
   messageId: InboxMessageId,
   outboundId: OutboundMessageId,
+  /** Every send of the reply: one, plus one per further file. */
+  outboundIds: z.array(OutboundMessageId),
   seq: z.number().int().positive(),
   replayed: z.boolean(),
 });

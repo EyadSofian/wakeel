@@ -25,6 +25,7 @@ import {
   s3ObjectStore,
   workspaces,
 } from "@wakeel/db";
+import { removeUnusedFiles } from "@wakeel/inbox/pipeline";
 import { createLlm, planModels, platformCredentials, platformKeysFrom, registry } from "@wakeel/llm";
 import { CRAWLER_USER_AGENT, httpParser, visionOcr } from "@wakeel/retrieval";
 import {
@@ -40,6 +41,7 @@ import { STAFF_ALERT_JOB, staffAlertEnqueuer, staffAlertTask } from "./agent/ale
 import { agentEgress } from "./agent/egress";
 import { evalProcessor } from "./eval/run";
 import { inboxEnqueuer, inboxEventsChannel, inboxProcessor, inboxTurnFollowUp } from "./inbox/index";
+import { fileReader } from "./inbox/understand";
 import {
   egressGet,
   egressRequest,
@@ -252,6 +254,8 @@ if (config) {
     },
     enqueueTurn: turnEnqueuer(turnQueue),
     add: addInbox,
+    objectStore,
+    understand: fileReader(llm),
   };
   const turnDone = turnFollowUp({ db, logger, enqueueTurn: turnEnqueuer(turnQueue) });
   const inboxWake = inboxTurnFollowUp({ db, add: addInbox, logger });
@@ -274,6 +278,11 @@ if (config) {
         {
           [STAFF_ALERT_JOB]: staffAlertTask({ db, keyring, mail: mailFor, now: () => new Date() }),
           "storage-usage": () => sampleStorageUsage(db, new Date()),
+          // ADR-133 §5: uploads nobody sent, and files whose conversation was deleted.
+          "inbox-files": async () => {
+            const removed = await removeUnusedFiles({ db, objectStore }, new Date());
+            if (removed > 0) logger.info({ removed }, "unused inbox files deleted");
+          },
           "usage-rollup": () => rollupUsage(db, new Date()),
           "eval-recovery": async () => {
             for (const workspace of await db.platform.select({ id: workspaces.id }).from(workspaces)) {
@@ -397,6 +406,12 @@ if (config) {
         "storage-usage",
         { every: 60 * 60 * 1000 },
         { name: "storage-usage", opts: { removeOnComplete: true, removeOnFail: 100 } },
+      );
+    if (config.queues.includes("maintenance"))
+      await maintenanceQueue.upsertJobScheduler(
+        "inbox-files",
+        { every: 60 * 60 * 1000 },
+        { name: "inbox-files", opts: { removeOnComplete: true, removeOnFail: 100 } },
       );
     if (config.queues.includes("maintenance"))
       await maintenanceQueue.upsertJobScheduler(

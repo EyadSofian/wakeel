@@ -26,7 +26,7 @@ import {
 } from "@wakeel/contracts";
 import type { Database, Keyring } from "@wakeel/db";
 import { applyBatch } from "@wakeel/inbox/pipeline";
-import { getChannelRow, openChannelSecrets, readWebChat, storeReceipt } from "@wakeel/inbox/store";
+import { getChannelRow, openChannelSecrets, readWebChat, type SignFile, storeReceipt } from "@wakeel/inbox/store";
 import Fastify from "fastify";
 import { widgetPreviewPage, widgetScript, widgetSettings } from "./widget";
 
@@ -52,6 +52,8 @@ export interface ChannelsDeps {
   ratePerMinute?: number;
   /** ADR-123: how a desk channel reaches its Chatwoot (egress in production). */
   deskHttp?: (workspaceId: string) => HttpPort;
+  /** Signs a file's address for a visitor (ADR-133 §2). Without it a file is shown by its name. */
+  signFile?: SignFile;
   /** Logs a refused identity or a desk failure: a code, never the token or a secret. */
   log?: (code: string, data: Record<string, unknown>) => void;
 }
@@ -402,11 +404,15 @@ export function buildChannelsApp(deps: ChannelsDeps) {
       return reply.header("cache-control", "no-store").send({ messages: messages.filter((m) => m.id > from) });
     }
     const read = await deps.db.withWorkspace(v.channel.workspaceId, (tx) =>
-      readWebChat(tx, {
-        channelId: v.channelId,
-        visitorId: v.visitorId,
-        afterSeq: Number.isFinite(after) && after >= 0 ? after : 0,
-      }),
+      readWebChat(
+        tx,
+        {
+          channelId: v.channelId,
+          visitorId: v.visitorId,
+          afterSeq: Number.isFinite(after) && after >= 0 ? after : 0,
+        },
+        deps.signFile,
+      ),
     );
     return reply.header("cache-control", "no-store").send(read);
   });

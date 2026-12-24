@@ -12,6 +12,8 @@ export const UsageKind = z.enum([
   "webhook_deliveries",
   // ADR-120 §2: one per generated image.
   "images",
+  // ADR-133 §3: how long a customer's voice note was.
+  "audio_ms",
 ]);
 export const UsageMode = z.enum(["live", "emulator", "eval"]);
 export const NewUsage = z
@@ -41,6 +43,7 @@ export const NewUsage = z
         table_rows: "rows",
         webhook_deliveries: "deliveries",
         images: "images",
+        audio_ms: "ms",
       }[event.kind],
     { message: "Use the unit defined for this usage kind", path: ["unit"] },
   );

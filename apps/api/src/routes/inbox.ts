@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { can } from "@wakeel/auth";
 import { SSE_HEADERS, sseFrame } from "@wakeel/bridge";
 import { AVAILABLE_KINDS, driverFor, type HttpPort } from "@wakeel/channels";
+import { FILE_LIMITS } from "@wakeel/config";
 import {
   AddNoteRequest,
   AppError,
@@ -13,6 +14,8 @@ import {
   ContactListQuery,
   CreateChannelRequest,
   CreateContactRequest,
+  CreateInboxAttachmentRequest,
+  type CreateInboxAttachmentResponse,
   InboxAttachmentId,
   type InboxEvent,
   LinkContactRequest,
@@ -20,6 +23,7 @@ import {
   ResolveRequest,
   RetryRequest,
   SendReplyRequest,
+  SendTemplateRequest,
   SimulatorMessageRequest,
   SnoozeRequest,
   ThreadId,
@@ -28,7 +32,8 @@ import {
   UpdateChannelRequest,
   UpdateContactRequest,
 } from "@wakeel/contracts";
-import { type Database, type Keyring, type ObjectStore, outboundMessages, type Tx } from "@wakeel/db";
+import { type Database, type Keyring, memberships, type ObjectStore, outboundMessages, type Tx } from "@wakeel/db";
+import { baseMime, CAPABILITIES, readTemplate } from "@wakeel/inbox";
 import { applyBatch } from "@wakeel/inbox/pipeline";
 import {
   addNote,
@@ -36,26 +41,33 @@ import {
   assignThread,
   attachmentFileKey,
   claimThread,
+  completeUpload,
   createChannel,
   createContact,
+  createUpload,
   deleteChannel,
   getChannel,
   getChannelRow,
   getContact,
   getThreadDetail,
+  getUpload,
   inboxCounts,
   linkIdentityToContact,
   listChannels,
+  listChannelTemplates,
   listContacts,
   listThreads,
   markRead,
   messagesSince,
   openChannelSecrets,
+  type ReplyResult,
   releaseAgentHandoff,
   resolveThread,
   resumeAi,
   retryOutbound,
+  saveTemplates,
   sendReply,
+  sendTemplate,
   setChannelHealth,
   setThreadPending,
   snoozeThread,
@@ -63,7 +75,7 @@ import {
   updateContact,
 } from "@wakeel/inbox/store";
 import { audit } from "@wakeel/telemetry";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { pathParams } from "../params";
@@ -308,6 +320,50 @@ export async function inboxRoutes(app: FastifyInstance, deps: InboxRoutesDeps): 
     return result;
   });
 
+  // Templates (ADR-133 §4) -----------------------------------------------------------------------
+
+  app.get(`${root}/channels/:channelId/templates`, async (request, reply) => {
+    const m = await member(request, reply, "inbox.read");
+    const { channelId } = pathParams(Chan, request);
+    return {
+      data: await db.withWorkspace(m.workspaceId, (tx) => listChannelTemplates(tx, channelId)),
+      nextCursor: null,
+    };
+  });
+
+  /** Replaces the stored list with what the provider has now. */
+  app.post(`${root}/channels/:channelId/templates/sync`, async (request, reply) => {
+    const m = await member(request, reply, "inbox.manage_channels");
+    const { channelId } = pathParams(Chan, request);
+    const { row, secrets } = await db.withWorkspace(m.workspaceId, async (tx) => {
+      const found = await getChannelRow(tx, channelId);
+      return { row: found, secrets: await openChannelSecrets(tx, deps.keyring, found) };
+    });
+    const kind = row.kind as ChannelKind;
+    const driver = driverFor(kind);
+    if (!CAPABILITIES[kind].templates || !driver?.listTemplates) throw new AppError("template_not_sendable");
+    const listed = await driver
+      .listTemplates({
+        secrets,
+        settings: row.settings as Record<string, never>,
+        http: deps.http(m.workspaceId),
+      })
+      .catch(() => ({ ok: false as const, code: "unavailable" as const, detail: "it could not be reached" }));
+    if (!listed.ok) {
+      if (listed.code === "not_configured") throw new AppError("template_account_missing");
+      throw new AppError("template_sync_failed", { message: listed.detail });
+    }
+    return db.withWorkspace(m.workspaceId, async (tx) => {
+      await saveTemplates(tx, channelId, listed.templates.map(readTemplate), now());
+      await audit(tx, auditActor(m, request), {
+        action: "channel.templates_synced",
+        target: { type: "channel", id: channelId },
+        meta: { count: listed.templates.length },
+      });
+      return { data: await listChannelTemplates(tx, channelId), nextCursor: null };
+    });
+  });
+
   // Threads -------------------------------------------------------------------------------------
 
   app.get(`${root}/inbox/threads`, async (request, reply) => {
@@ -356,13 +412,78 @@ export async function inboxRoutes(app: FastifyInstance, deps: InboxRoutesDeps): 
     });
     if (!file) throw new AppError("not_found");
     const url = await deps.objectStore.presignGet(file.key, {
-      ttlSeconds: 300,
-      ...(file.name ? { downloadName: file.name } : {}),
+      ttlSeconds: FILE_LIMITS.downloadUrlSeconds,
+      // Always named, so the store answers "download this": a file never runs as a page of its host.
+      downloadName: file.name,
     });
     return reply.header("cache-control", "no-store").send({ url });
   });
 
   const event = (workspaceId: string, e: InboxEvent) => deps.publish(workspaceId, e).catch(() => undefined);
+
+  /** Announces a file for a reply and signs one PUT for exactly it; the browser uploads the bytes. */
+  app.post(`${root}/inbox/threads/:threadId/attachments`, async (request, reply) => {
+    const m = await member(request, reply, "inbox.reply");
+    const { threadId } = pathParams(Thread, request);
+    const body = CreateInboxAttachmentRequest.parse(request.body);
+    const { attachment, file } = await onThread(m, threadId, (tx) =>
+      createUpload(tx, {
+        workspaceId: m.workspaceId,
+        threadId,
+        membershipId: m.membership.id,
+        userId: m.session.user.id,
+        request: body,
+        now: now(),
+      }),
+    );
+    const ttlSeconds = FILE_LIMITS.uploadUrlSeconds;
+    const res: CreateInboxAttachmentResponse = {
+      attachment,
+      upload: {
+        url: await deps.objectStore.presignPut(file.key, { mime: file.mime, size: file.size, ttlSeconds }),
+        method: "PUT",
+        headers: { "content-type": file.mime },
+        expiresAt: new Date(now().getTime() + ttlSeconds * 1000).toISOString(),
+      },
+    };
+    return reply.code(201).header("cache-control", "no-store").send(res);
+  });
+
+  app.post(`${root}/inbox/attachments/:attachmentId/complete`, async (request, reply) => {
+    const m = await member(request, reply, "inbox.reply");
+    const { attachmentId } = pathParams(Attachment, request);
+    const { file } = await db.withWorkspace(m.workspaceId, (tx) => getUpload(tx, attachmentId, m.membership.id));
+    const head = await deps.objectStore.head(file.key);
+    if (!head || head.size !== file.size || (head.mime !== undefined && baseMime(head.mime) !== file.mime)) {
+      throw new AppError("upload_incomplete");
+    }
+    return db.withWorkspace(m.workspaceId, async (tx) =>
+      completeUpload(tx, (await getUpload(tx, attachmentId, m.membership.id)).row),
+    );
+  });
+
+  /** Queues every message of an accepted reply, once, and tells open screens. */
+  const accepted = async (m: MemberContext, threadId: string, sent: ReplyResult, reply: FastifyReply) => {
+    if (!sent.replayed) {
+      for (const id of sent.outboundIds) await deps.enqueueOutbound(m.workspaceId, id);
+      await event(m.workspaceId, {
+        type: "message.created",
+        threadId: threadId as InboxEvent["threadId"],
+        seq: sent.seq,
+      });
+    }
+    return reply.code(sent.replayed ? 200 : 202).send(sent);
+  };
+
+  app.post(`${root}/inbox/threads/:threadId/template`, async (request, reply) => {
+    const m = await member(request, reply, "inbox.reply");
+    const { threadId } = pathParams(Thread, request);
+    const body = SendTemplateRequest.parse(request.body);
+    const sent = await onThread(m, threadId, (tx) =>
+      sendTemplate(tx, { threadId, membershipId: m.membership.id, request: body, now: now() }),
+    );
+    return accepted(m, threadId, sent, reply);
+  });
 
   app.post(`${root}/inbox/threads/:threadId/messages`, async (request, reply) => {
     const m = await member(request, reply, "inbox.reply");
@@ -371,11 +492,7 @@ export async function inboxRoutes(app: FastifyInstance, deps: InboxRoutesDeps): 
     const sent = await onThread(m, threadId, (tx) =>
       sendReply(tx, { threadId, membershipId: m.membership.id, request: body, now: now() }),
     );
-    if (!sent.replayed) {
-      await deps.enqueueOutbound(m.workspaceId, sent.outboundId);
-      await event(m.workspaceId, { type: "message.created", threadId, seq: sent.seq });
-    }
-    return reply.code(sent.replayed ? 200 : 202).send(sent);
+    return accepted(m, threadId, sent, reply);
   });
 
   app.post(`${root}/inbox/threads/:threadId/notes`, async (request, reply) => {
@@ -415,6 +532,20 @@ export async function inboxRoutes(app: FastifyInstance, deps: InboxRoutesDeps): 
       (m, threadId) => {
         const body = AssignRequest.parse(request.body);
         return onThread(m, threadId, async (tx) => {
+          if (body.membershipId) {
+            // Someone who cannot reply would hold the conversation where nobody else looks for it.
+            const [to] = await tx
+              .select({ role: memberships.role })
+              .from(memberships)
+              .where(and(eq(memberships.id, body.membershipId), eq(memberships.workspaceId, m.workspaceId)));
+            if (!to || !can(to.role as MemberContext["membership"]["role"], "inbox.reply")) {
+              throw new AppError(
+                "validation_failed",
+                {},
+                { errors: [{ path: "membershipId", code: "cannot_reply", message: "Choose someone who can reply" }] },
+              );
+            }
+          }
           const state = await assignThread(tx, {
             threadId,
             toMembershipId: body.membershipId,

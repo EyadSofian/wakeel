@@ -1,6 +1,6 @@
 import { type ChannelDriver, driverFor, type HttpPort, type OutboundCommand, type SendResult } from "@wakeel/channels";
 import type { ChannelKind, InboxEvent, Json } from "@wakeel/contracts";
-import { type Database, inboxMessages, type Keyring } from "@wakeel/db";
+import { type Database, inboxMessages, type Keyring, type ObjectStore } from "@wakeel/db";
 import { eq } from "drizzle-orm";
 import {
   type DueSend,
@@ -22,6 +22,8 @@ export interface SendDeps {
   http: (workspaceId: string) => HttpPort;
   now: () => Date;
   owner: string;
+  /** Signs the link a provider fetches a member's file from. */
+  objectStore: Pick<ObjectStore, "presignGet">;
   /** Overrides the registry (tests). */
   driver?: (kind: ChannelKind) => ChannelDriver | undefined;
   log?: (message: string, fields: Record<string, unknown>) => void;
@@ -37,10 +39,14 @@ export interface SendReport {
 const asRecord = (value: unknown): Record<string, Json> =>
   value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, Json>) : {};
 
-/** What the provider is asked to send for a stored message. */
-export function toCommand(due: DueSend, replyToProviderId: string | null): OutboundCommand {
+/** How long a provider may take to fetch a file we link to (ADR-133 §2). */
+const FILE_LINK_SECONDS = 3600;
+
+/** What the provider is asked to send for a stored message; `fileUrl` is the signed link of its file. */
+export function toCommand(due: DueSend, replyToProviderId: string | null, fileUrl?: string): OutboundCommand {
   const payload = asRecord(due.message.payload);
-  const media = asRecord(payload["media"]);
+  const media: Record<string, Json> =
+    due.file && fileUrl ? { url: fileUrl, name: due.file.name, mime: due.file.mime } : asRecord(payload["media"]);
   const location = asRecord(payload["location"]);
   const template = asRecord(payload["template"]);
   const options = Array.isArray(payload["options"])
@@ -91,6 +97,7 @@ export function toCommand(due: DueSend, replyToProviderId: string | null): Outbo
             name: template["name"],
             language: String(template["language"] ?? "ar"),
             params: Array.isArray(template["params"]) ? template["params"].map(String) : [],
+            ...(Array.isArray(template["names"]) ? { names: template["names"].map(String) } : {}),
           },
         }
       : {}),
@@ -141,9 +148,12 @@ export async function dispatchOutbound(deps: SendDeps, workspaceId: string, outb
     return { secrets: opened, replyTo: replyProvider };
   });
 
+  const fileUrl = due.file
+    ? await deps.objectStore.presignGet(due.file.key, { ttlSeconds: FILE_LINK_SECONDS })
+    : undefined;
   let result: SendResult;
   try {
-    result = await driver.send(toCommand(due, replyTo), {
+    result = await driver.send(toCommand(due, replyTo, fileUrl), {
       secrets,
       settings: asRecord(due.channel.settings),
       http: deps.http(workspaceId),

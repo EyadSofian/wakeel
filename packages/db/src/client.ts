@@ -85,6 +85,12 @@ export interface Lookups {
   ): Promise<{ threadId: string; workspaceId: string } | undefined>;
   /** Snoozed cycles whose time has come. */
   inboxSnoozesDue(limit: number): Promise<{ cycleId: string; workspaceId: string }[]>;
+  /** Customer files waiting to be fetched from their provider (ADR-133 §1). */
+  inboxMediaDue(limit: number): Promise<{ attachmentId: string; workspaceId: string }[]>;
+  /** Threads holding a message for the agent past its time. */
+  inboxHoldsDue(limit: number): Promise<{ threadId: string; workspaceId: string }[]>;
+  /** Inbox files older than `before` that no message carries. */
+  inboxFilesUnused(before: Date, limit: number): Promise<{ fileId: string; workspaceId: string }[]>;
   /** Open tasks whose reminder time has come and has not fired (ADR-115 §3). */
   crmTaskRemindersDue(limit: number): Promise<{ taskId: string; workspaceId: string }[]>;
 }
@@ -236,6 +242,27 @@ export function createDatabase(options: DatabaseOptions): Database {
         const { rows } = await pool.query<{ cycleId: string; workspaceId: string }>(
           'select cycle_id as "cycleId", workspace_id as "workspaceId" from lookup.snoozes_due($1)',
           [limit],
+        );
+        return rows;
+      },
+      async inboxMediaDue(limit) {
+        const { rows } = await pool.query<{ attachmentId: string; workspaceId: string }>(
+          'select attachment_id as "attachmentId", workspace_id as "workspaceId" from lookup.inbox_media_due($1)',
+          [limit],
+        );
+        return rows;
+      },
+      async inboxHoldsDue(limit) {
+        const { rows } = await pool.query<{ threadId: string; workspaceId: string }>(
+          'select thread_id as "threadId", workspace_id as "workspaceId" from lookup.inbox_holds_due($1)',
+          [limit],
+        );
+        return rows;
+      },
+      async inboxFilesUnused(before, limit) {
+        const { rows } = await pool.query<{ fileId: string; workspaceId: string }>(
+          'select file_id as "fileId", workspace_id as "workspaceId" from lookup.inbox_files_unused($1, $2)',
+          [before, limit],
         );
         return rows;
       },

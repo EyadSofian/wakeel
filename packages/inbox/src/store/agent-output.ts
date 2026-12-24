@@ -1,4 +1,4 @@
-import { type Json, newId } from "@wakeel/contracts";
+import { type ChannelKind, type Json, newId } from "@wakeel/contracts";
 import {
   inboxChannels,
   inboxMessages,
@@ -9,8 +9,10 @@ import {
   threadCycles,
 } from "@wakeel/db";
 import { and, asc, eq, gt, ne, sql } from "drizzle-orm";
+import { CAPABILITIES } from "../capabilities";
 import { handoff, responseClocks } from "../cycle";
-import { renderBotMessage } from "../render";
+import { partKey } from "../files";
+import { type RenderedBotMessage, renderBotMessage } from "../render";
 import { previewText } from "../search";
 import { recordOwnership, stateColumns, toState } from "./cycles";
 import { workspaceNow } from "./ids";
@@ -48,6 +50,7 @@ export async function consumeAgentOutput(tx: Tx, threadId: string, now: Date): P
     )
     .orderBy(asc(outboxEvents.seq));
   if (events.length === 0) return result;
+  const { captions } = CAPABILITIES[channel.kind as ChannelKind];
 
   const [cycle] = await tx
     .select()
@@ -66,40 +69,50 @@ export async function consumeAgentOutput(tx: Tx, threadId: string, now: Date): P
       const message = data?.["message"] as Record<string, Json> | undefined;
       const rendered = message ? renderBotMessage(message["payload"] ?? null) : null;
       if (!rendered) continue;
-      const messageId = newId("imsg");
-      await tx.insert(inboxMessages).values({
-        id: messageId,
-        workspaceId: workspaceNow,
-        threadId: thread.id,
-        channelId: channel.id,
-        cycleId: cycle?.id ?? null,
-        seq,
-        direction: "outbound",
-        authorType: "agent",
-        kind: rendered.kind === "text" ? "text" : rendered.kind,
-        body: rendered.body === "" ? null : rendered.body,
-        payload: {
-          ...(rendered.media ? { media: rendered.media } : {}),
-          ...(rendered.location ? { location: rendered.location } : {}),
-          ...(rendered.options.length ? { options: rendered.options } : {}),
-          agentEventId: event.id,
-        },
-      });
-      const outboundId = newId("iout");
-      await tx.insert(outboundMessages).values({
-        id: outboundId,
-        workspaceId: workspaceNow,
-        messageId,
-        threadId: thread.id,
-        channelId: channel.id,
-        source: "agent",
-        clientKey: `agent:${event.id}`,
-      });
-      result.outbound.push(outboundId);
-      result.messageIds.push(messageId);
-      seq += 1;
-      last = previewText(rendered.body) ?? `[${rendered.kind}]`;
-      lastAt = now;
+      // Where a file cannot carry text, the agent's caption is its own message before it.
+      const split = rendered.media !== undefined && rendered.body !== "" && !captions;
+      const parts: RenderedBotMessage[] = split
+        ? [
+            { kind: "text", body: rendered.body, options: [] },
+            { ...rendered, body: "" },
+          ]
+        : [rendered];
+      for (const [i, part] of parts.entries()) {
+        const messageId = newId("imsg");
+        await tx.insert(inboxMessages).values({
+          id: messageId,
+          workspaceId: workspaceNow,
+          threadId: thread.id,
+          channelId: channel.id,
+          cycleId: cycle?.id ?? null,
+          seq,
+          direction: "outbound",
+          authorType: "agent",
+          kind: part.kind,
+          body: part.body === "" ? null : part.body,
+          payload: {
+            ...(part.media ? { media: part.media } : {}),
+            ...(part.location ? { location: part.location } : {}),
+            ...(part.options.length ? { options: part.options } : {}),
+            agentEventId: event.id,
+          },
+        });
+        const outboundId = newId("iout");
+        await tx.insert(outboundMessages).values({
+          id: outboundId,
+          workspaceId: workspaceNow,
+          messageId,
+          threadId: thread.id,
+          channelId: channel.id,
+          source: "agent",
+          clientKey: partKey(`agent:${event.id}`, i),
+        });
+        result.outbound.push(outboundId);
+        result.messageIds.push(messageId);
+        seq += 1;
+        last = previewText(part.body) ?? `[${part.kind}]`;
+        lastAt = now;
+      }
     } else if (event.type === "handoff.requested") {
       handedOff = {
         reason: typeof data?.["reason"] === "string" ? data["reason"] : "",

@@ -1,6 +1,6 @@
 import type { Json } from "@wakeel/contracts";
 import { safeEqual, verifySha256Header } from "./crypto";
-import { DEFAULT_GRAPH_HOST, DEFAULT_GRAPH_VERSION, graphPost } from "./graph";
+import { DEFAULT_GRAPH_HOST, DEFAULT_GRAPH_VERSION, graphPost, mapGraphFailure } from "./graph";
 import {
   type ChannelDriver,
   type DriverContext,
@@ -9,6 +9,7 @@ import {
   type ParsedAttachment,
   type ParsedBatch,
   type ParsedInbound,
+  type ProviderTemplate,
   type RawRequest,
   type SendResult,
   type Settings,
@@ -251,7 +252,16 @@ function sendPayload(cmd: OutboundCommand): Record<string, unknown> {
           language: { code: cmd.template?.language },
           ...(cmd.template?.params.length
             ? {
-                components: [{ type: "body", parameters: cmd.template.params.map((text) => ({ type: "text", text })) }],
+                components: [
+                  {
+                    type: "body",
+                    parameters: cmd.template.params.map((text, i) => ({
+                      type: "text",
+                      ...(cmd.template?.names?.[i] ? { parameter_name: cmd.template.names[i] } : {}),
+                      text,
+                    })),
+                  },
+                ],
               }
             : {}),
         },
@@ -306,6 +316,70 @@ export const whatsappDriver: ChannelDriver = {
       return id ?? null;
     });
   },
+  async fetchMedia(mediaId, ctx) {
+    const token = ctx.secrets["accessToken"];
+    if (!token) return { ok: false, code: "not_configured", retry: false };
+    const headers = { authorization: `Bearer ${token}` };
+    // The id becomes a link that lives five minutes, so both calls belong to one attempt.
+    const found = await ctx.http({ method: "GET", url: graphUrl(ctx.settings, encodeURIComponent(mediaId)), headers });
+    if (found.status !== 200) {
+      const failure = mapGraphFailure(found);
+      if (failure.outcome === "retry_later") return { ok: false, code: "unavailable", retry: true };
+      const denied = found.status === 401 || failure.code === "token_expired" || failure.code === "permission_denied";
+      return { ok: false, code: denied ? "not_configured" : "expired", retry: false };
+    }
+    let info: { url?: string; mime_type?: string } = {};
+    try {
+      info = JSON.parse(found.text) as typeof info;
+    } catch {
+      // Falls through: no link means no file.
+    }
+    if (!info.url || !isMediaHost(info.url, ctx.settings)) return { ok: false, code: "unavailable", retry: false };
+    const file = await ctx.download({ url: info.url, headers });
+    if (file.status !== 200)
+      return { ok: false, code: "unavailable", retry: file.status >= 500 || file.status === 404 };
+    return { ok: true, bytes: file.bytes, mimeType: info.mime_type ?? file.mimeType };
+  },
+  async listTemplates(ctx) {
+    const token = ctx.secrets["accessToken"];
+    const account = ctx.settings["businessAccountId"];
+    if (!token || typeof account !== "string" || !/^\d+$/.test(account)) {
+      return {
+        ok: false,
+        code: "not_configured",
+        detail: "Add the WhatsApp Business Account ID and the access token.",
+      };
+    }
+    const templates: ProviderTemplate[] = [];
+    let after = "";
+    for (let page = 0; page < TEMPLATE_PAGES; page++) {
+      const response = await ctx.http({
+        method: "GET",
+        url: `${graphUrl(ctx.settings, `${account}/message_templates`)}?fields=id,name,language,category,status,parameter_format,components&limit=100${after ? `&after=${encodeURIComponent(after)}` : ""}`,
+        headers: { authorization: `Bearer ${token}` },
+      });
+      if (response.status !== 200) {
+        const failure = mapGraphFailure(response);
+        return {
+          ok: false,
+          code: failure.outcome === "retry_later" ? "unavailable" : "refused",
+          detail: failure.code === "invalid_parameter" ? "WhatsApp does not know this account id." : failure.detail,
+        };
+      }
+      const json = JSON.parse(response.text) as {
+        data?: Record<string, unknown>[];
+        paging?: { next?: string; cursors?: { after?: string } };
+      };
+      for (const raw of json.data ?? []) {
+        const template = toProviderTemplate(raw);
+        if (template) templates.push(template);
+      }
+      // The cursor, not Meta's ready-made `next` link: that link carries the token.
+      after = json.paging?.next ? (json.paging.cursors?.after ?? "") : "";
+      if (!after) break;
+    }
+    return { ok: true, templates };
+  },
   async health(ctx) {
     const token = ctx.secrets["accessToken"];
     const phoneNumberId = ctx.settings["phoneNumberId"];
@@ -329,6 +403,35 @@ export const whatsappDriver: ChannelDriver = {
     }
   },
 };
+
+/** The hosts Meta serves customer media from. The channel's token is sent nowhere else. */
+const MEDIA_HOST = /(^|\.)(fbsbx\.com|facebook\.com|fbcdn\.net|whatsapp\.net)$/;
+
+function isMediaHost(url: string, settings: Settings): boolean {
+  try {
+    const { hostname, protocol } = new URL(url);
+    return protocol === "https:" && (MEDIA_HOST.test(hostname) || hostname === settings["graphHost"]);
+  } catch {
+    return false;
+  }
+}
+
+/** At most this many pages of 100 templates; Meta allows an account 6000, a sane team has dozens. */
+const TEMPLATE_PAGES = 20;
+
+function toProviderTemplate(raw: Record<string, unknown>): ProviderTemplate | null {
+  const text = (key: string) => (typeof raw[key] === "string" ? (raw[key] as string) : "");
+  if (!text("id") || !text("name") || !text("language")) return null;
+  return {
+    id: text("id"),
+    name: text("name"),
+    language: text("language"),
+    category: text("category").toLowerCase(),
+    status: text("status").toLowerCase(),
+    named: text("parameter_format").toUpperCase() === "NAMED",
+    components: Array.isArray(raw["components"]) ? (raw["components"] as Record<string, unknown>[]) : [],
+  };
+}
 
 /** Meta's GET handshake: answer with the challenge when the verify token matches. */
 export function metaHandshake(request: RawRequest, ctx: { secrets: Readonly<Record<string, string>> }): string | null {

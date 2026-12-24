@@ -302,6 +302,14 @@ export function workspaceCredentials(db: Database, keyring: Keyring) {
   };
 }
 
+const USAGE_UNITS = {
+  rerank_units: "units",
+  images: "images",
+  audio_ms: "ms",
+  llm_tokens: "tokens",
+  embedding_tokens: "tokens",
+} as const;
+
 /** Writes one `usage_events` row per model call (task 6.1). */
 export function recordUsage(db: Database) {
   return async (e: UsageEvent) => {
@@ -313,8 +321,10 @@ export function recordUsage(db: Database) {
             ? (e.rerankUnits ?? 0)
             : e.kind === "images"
               ? (e.images ?? 0)
-              : e.usage.inputTokens + e.usage.cachedInputTokens + e.usage.cacheWriteTokens + e.usage.outputTokens,
-        unit: e.kind === "rerank_units" ? "units" : e.kind === "images" ? "images" : "tokens",
+              : e.kind === "audio_ms"
+                ? (e.audioMs ?? 0)
+                : e.usage.inputTokens + e.usage.cachedInputTokens + e.usage.cacheWriteTokens + e.usage.outputTokens,
+        unit: USAGE_UNITS[e.kind],
         model: e.model,
         costMicroUsd: e.costMicroUsd,
         mode: e.mode,

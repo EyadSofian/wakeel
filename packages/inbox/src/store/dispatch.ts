@@ -2,6 +2,7 @@ import { AppError, type ChannelKind, type ConsentState, type DeliveryState } fro
 import {
   channelIdentities,
   contacts,
+  files,
   inboxAttachments,
   inboxChannels,
   inboxMessages,
@@ -10,9 +11,10 @@ import {
   type Tx,
   threadCycles,
 } from "@wakeel/db";
-import { and, asc, desc, eq, gt, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, ne, sql } from "drizzle-orm";
 import { windowFor } from "../capabilities";
 import { advanceDelivery, type CancelCode, retryDelaySeconds, revalidateSend, type SendContext } from "../delivery";
+import { earlierParts } from "../files";
 
 /**
  * The outbound lifecycle (ADR-114 §4). A worker leases one row, loads everything the driver needs,
@@ -27,7 +29,8 @@ export interface DueSend {
   channel: typeof inboxChannels.$inferSelect;
   thread: typeof inboxThreads.$inferSelect;
   identity: typeof channelIdentities.$inferSelect;
-  attachments: (typeof inboxAttachments.$inferSelect)[];
+  /** The stored file this message carries; a message carries at most one (ADR-133 §2). */
+  file: { key: string; name: string; mime: string } | null;
   /** Null when no cycle is live: only a member's explicit reply can be sent then. */
   cycle: typeof threadCycles.$inferSelect | undefined;
   consent: ConsentState;
@@ -46,6 +49,22 @@ export async function leaseOutbound(
   if (row.state !== "queued" && row.state !== "sending") return null;
   if (row.nextAttemptAt > now) return null;
   if (row.leaseUntil && row.leaseUntil > now) return null;
+  // Parts of one reply leave in order: this one waits, and the sweep comes back for it.
+  const before = earlierParts(row.clientKey);
+  if (before.length > 0) {
+    const [waiting] = await tx
+      .select({ id: outboundMessages.id })
+      .from(outboundMessages)
+      .where(
+        and(
+          eq(outboundMessages.threadId, row.threadId),
+          inArray(outboundMessages.clientKey, before),
+          inArray(outboundMessages.state, ["queued", "sending"]),
+        ),
+      )
+      .limit(1);
+    if (waiting) return null;
+  }
 
   const [leased] = await tx
     .update(outboundMessages)
@@ -67,11 +86,12 @@ export async function leaseOutbound(
   if (!message || !channel || !thread) return null;
   const [identity] = await tx.select().from(channelIdentities).where(eq(channelIdentities.id, thread.identityId));
   if (!identity) return null;
-  const attachments = await tx
-    .select()
+  const [file] = await tx
+    .select({ key: files.key, name: files.name, mime: files.mime })
     .from(inboxAttachments)
-    .where(eq(inboxAttachments.messageId, message.id))
-    .orderBy(asc(inboxAttachments.createdAt));
+    .innerJoin(files, eq(files.id, inboxAttachments.fileId))
+    .where(and(eq(inboxAttachments.messageId, message.id), eq(inboxAttachments.status, "stored")))
+    .limit(1);
   const [cycle] = message.cycleId
     ? await tx.select().from(threadCycles).where(eq(threadCycles.id, message.cycleId))
     : [undefined];
@@ -90,7 +110,7 @@ export async function leaseOutbound(
     channel,
     thread,
     identity,
-    attachments,
+    file: file ?? null,
     cycle,
     consent,
     epoch: leased.leaseEpoch,

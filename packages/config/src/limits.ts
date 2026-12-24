@@ -67,6 +67,11 @@ export const EGRESS_LIMITS = {
    */
   maxTimeoutMs: LIMITS.toolTimeoutMs,
   responseBytes: LIMITS.fetchResponseBytes,
+  /**
+   * The most a caller may ask for (ADR-133 §1): a customer's voice note or video. `responseBytes`
+   * stays the default, and the sandbox's guest `fetch` never asks for more.
+   */
+  mediaResponseBytes: 16 * 1024 * 1024,
   redirects: LIMITS.fetchRedirects,
   /** Decoded request body a caller may send out. */
   requestBodyBytes: LIMITS.fetchResponseBytes,

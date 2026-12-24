@@ -13,6 +13,8 @@ export interface Capabilities {
   maxTextLength: number;
   receipts: "none" | "delivered" | "read";
   media: readonly ("image" | "video" | "audio" | "file" | "location")[];
+  /** Text can travel under a file. Without it the text is its own message (ADR-133 §2). */
+  captions: boolean;
 }
 
 export const CAPABILITIES: Record<ChannelKind, Capabilities> = {
@@ -23,6 +25,7 @@ export const CAPABILITIES: Record<ChannelKind, Capabilities> = {
     maxTextLength: 4096,
     receipts: "read",
     media: ["image", "video", "audio", "file", "location"],
+    captions: true,
   },
   messenger: {
     windowHours: 24,
@@ -31,6 +34,7 @@ export const CAPABILITIES: Record<ChannelKind, Capabilities> = {
     maxTextLength: 2000,
     receipts: "read",
     media: ["image", "video", "audio", "file"],
+    captions: false,
   },
   instagram: {
     windowHours: 24,
@@ -39,6 +43,7 @@ export const CAPABILITIES: Record<ChannelKind, Capabilities> = {
     maxTextLength: 1000,
     receipts: "read",
     media: ["image", "video", "audio", "file"],
+    captions: false,
   },
   telegram: {
     windowHours: null,
@@ -47,6 +52,7 @@ export const CAPABILITIES: Record<ChannelKind, Capabilities> = {
     maxTextLength: 4096,
     receipts: "none",
     media: ["image", "video", "audio", "file", "location"],
+    captions: true,
   },
   email: {
     windowHours: null,
@@ -55,6 +61,7 @@ export const CAPABILITIES: Record<ChannelKind, Capabilities> = {
     maxTextLength: 20000,
     receipts: "none",
     media: ["image", "file"],
+    captions: true,
   },
   web_chat: {
     windowHours: null,
@@ -63,6 +70,7 @@ export const CAPABILITIES: Record<ChannelKind, Capabilities> = {
     maxTextLength: 4096,
     receipts: "read",
     media: ["image", "file"],
+    captions: true,
   },
   simulator: {
     windowHours: null,
@@ -71,6 +79,7 @@ export const CAPABILITIES: Record<ChannelKind, Capabilities> = {
     maxTextLength: 4096,
     receipts: "read",
     media: ["image", "file"],
+    captions: true,
   },
   custom: {
     windowHours: null,
@@ -79,6 +88,7 @@ export const CAPABILITIES: Record<ChannelKind, Capabilities> = {
     maxTextLength: 20000,
     receipts: "delivered",
     media: ["image", "video", "audio", "file", "location"],
+    captions: true,
   },
 };
 

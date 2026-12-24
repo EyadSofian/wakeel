@@ -1,8 +1,17 @@
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import { AppError } from "@wakeel/contracts";
-import { APICallError, embedMany, generateImage, type LanguageModelUsage, streamText } from "ai";
+import {
+  APICallError,
+  embedMany,
+  generateImage,
+  type LanguageModelUsage,
+  NoTranscriptGeneratedError,
+  streamText,
+  transcribe,
+} from "ai";
 import { z } from "zod";
 import { aiSdkModels, type Credential, type ModelFactory } from "./adapters";
+import { audioDurationMs } from "./audio";
 import { type ChatReasoning, langchainChatModel } from "./langchain";
 import { costMicroUsd, type ModelEntry, type Registry, registry as shippedRegistry, type TokenUsage } from "./registry";
 
@@ -107,7 +116,7 @@ export interface ReadImageRequest {
   system: string;
   instruction: string;
   image: Uint8Array;
-  mediaType: "image/png" | "image/jpeg";
+  mediaType: "image/png" | "image/jpeg" | "image/webp" | "image/gif";
   maxOutputTokens?: number;
   purpose: string;
   context: CallContext;
@@ -123,6 +132,14 @@ export interface GenerateImageRequest {
   signal?: AbortSignal;
 }
 
+/** ADR-133 §3: one recording turned into text, on the platform's key. */
+export interface TranscribeRequest {
+  audio: Uint8Array;
+  purpose: string;
+  context: CallContext;
+  signal?: AbortSignal;
+}
+
 export interface GeneratedImage {
   image: Uint8Array;
   mediaType: string;
@@ -131,7 +148,9 @@ export interface GeneratedImage {
 }
 
 export interface UsageEvent {
-  kind: "llm_tokens" | "embedding_tokens" | "rerank_units" | "images";
+  kind: "llm_tokens" | "embedding_tokens" | "rerank_units" | "images" | "audio_ms";
+  /** `audio_ms`: how long the recording was. */
+  audioMs?: number;
   rerankUnits?: number;
   /** `images`: how many images the call made. */
   images?: number;
@@ -246,6 +265,8 @@ export interface LlmClient {
   readImage(request: ReadImageRequest): Promise<StreamResult>;
   rerank(request: RerankRequest): Promise<{ index: number; score: number }[]>;
   generateImage(request: GenerateImageRequest): Promise<GeneratedImage>;
+  /** The words spoken; an empty string when the recording has none. */
+  transcribe(request: TranscribeRequest): Promise<string>;
 }
 
 const BASE_BACKOFF_MS = 500;
@@ -260,6 +281,13 @@ export const IMAGE_MODELS: Record<ImageProvider, { model: string; costMicroUsd: 
   openai: { model: "gpt-image-2", costMicroUsd: 40_000 },
   google: { model: "gemini-2.5-flash-image", costMicroUsd: 39_000 },
 };
+
+/**
+ * The speech-to-text model and its price per minute in micro-USD ($0.0045, OpenAI's list price on
+ * 2026-12-25: developers.openai.com/api/docs/models/gpt-transcribe). Older names such as `whisper-1`
+ * shut down on 2027-02-26.
+ */
+export const TRANSCRIBE_MODEL = { model: "gpt-transcribe", costMicroUsdPerMinute: 4_500 } as const;
 
 /** Gemini image models take an aspect ratio, not pixel sizes. */
 function aspectOf(size: string): `${number}:${number}` {
@@ -349,6 +377,47 @@ export function createLlm(deps: LlmDeps): LlmClient {
   }
 
   return {
+    async transcribe(request) {
+      const found = await deps.credentials.platformKey("openai");
+      const platform = found ? withSource(found, "platform") : undefined;
+      if (!platform?.apiKey) throw new AppError("model_not_configured");
+      const factory = deps.models?.transcription ? deps.models : aiSdkModels;
+      let text = "";
+      let seconds: number | undefined;
+      try {
+        const out = await transcribe({
+          model: (factory.transcription as NonNullable<ModelFactory["transcription"]>)(
+            TRANSCRIBE_MODEL.model,
+            platform,
+          ),
+          audio: request.audio,
+          providerOptions: { openai: { responseFormat: "json" } },
+          maxRetries: retries,
+          ...(request.signal ? { abortSignal: request.signal } : {}),
+        });
+        text = out.text.trim();
+        seconds = out.durationInSeconds;
+      } catch (err) {
+        // The SDK's word for a recording without speech; the provider still charges for it.
+        if (!NoTranscriptGeneratedError.isInstance(err)) {
+          deps.onError?.("openai");
+          throw new AppError("model_unavailable", { model: TRANSCRIBE_MODEL.model }, { cause: err });
+        }
+      }
+      const audioMs = seconds ? Math.ceil(seconds * 1000) : audioDurationMs(request.audio);
+      await deps.onUsage({
+        kind: "audio_ms",
+        audioMs,
+        ...request.context,
+        model: TRANSCRIBE_MODEL.model,
+        provider: "openai",
+        keySource: "platform",
+        purpose: request.purpose,
+        usage: { inputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0, outputTokens: 0 },
+        costMicroUsd: Math.ceil((audioMs / 60_000) * TRANSCRIBE_MODEL.costMicroUsdPerMinute),
+      });
+      return text;
+    },
     async generateImage(request) {
       const entry = IMAGE_MODELS[request.provider];
       const found = await deps.credentials.platformKey(request.provider);

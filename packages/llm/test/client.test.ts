@@ -1,7 +1,8 @@
 import { APICallError } from "ai";
-import { MockEmbeddingModelV4, MockLanguageModelV4, simulateReadableStream } from "ai/test";
+import { MockEmbeddingModelV4, MockLanguageModelV4, MockTranscriptionModelV4, simulateReadableStream } from "ai/test";
 import { describe, expect, test, vi } from "vitest";
 import type { Credential, ModelFactory } from "../src/adapters";
+import { audioDurationMs } from "../src/audio";
 import { createLlm, type LlmDeps, type UsageEvent } from "../src/client";
 import { loadRegistry } from "../src/registry";
 
@@ -392,5 +393,84 @@ describe("readImage (ADR-040, the OCR tier)", () => {
     const s = visionSetup({ eyes: () => rateLimited(), "eyes-backup": () => streamOf(["نص"]) });
     const out = await s.llm.readImage(read);
     expect(out).toMatchObject({ text: "نص", model: "eyes-backup" });
+  });
+});
+
+/** Two Ogg pages whose last sample count is `samples`. */
+function ogg(samples: number): Uint8Array {
+  const page = (count: number) => {
+    const bytes = new Uint8Array(60);
+    bytes.set([0x4f, 0x67, 0x67, 0x53]);
+    new DataView(bytes.buffer).setBigInt64(6, BigInt(count), true);
+    return bytes;
+  };
+  return new Uint8Array([...page(0), ...page(samples)]);
+}
+
+describe("transcribe (ADR-133 §3)", () => {
+  function voice(result: { text: string; durationInSeconds?: number } | Error, key: string | undefined = "plat") {
+    const events: UsageEvent[] = [];
+    const llm = createLlm({
+      models: {
+        language: () => {
+          throw new Error("unused");
+        },
+        embedding: () => {
+          throw new Error("unused");
+        },
+        transcription: (modelId) =>
+          new MockTranscriptionModelV4({
+            modelId,
+            doGenerate: async () => {
+              if (result instanceof Error) throw result;
+              return {
+                segments: [],
+                language: "ar",
+                durationInSeconds: undefined,
+                warnings: [],
+                response: { timestamp: new Date(0), modelId },
+                ...result,
+              };
+            },
+          }),
+      },
+      credentials: { platformKey: async () => key, workspaceKey: async () => undefined },
+      onUsage: async (e) => void events.push(e),
+      retries: 0,
+    });
+    const run = (audio: Uint8Array) =>
+      llm.transcribe({ audio, purpose: "inbox_audio", context: { workspaceId: "ws_1", mode: "live" } });
+    return { events, run };
+  }
+
+  test("returns the words and records the length and its price", async () => {
+    const v = voice({ text: " عايز أعرف ميعاد الكورس " });
+    expect(await v.run(ogg(48_000 * 60))).toBe("عايز أعرف ميعاد الكورس");
+    expect(v.events).toMatchObject([
+      { kind: "audio_ms", audioMs: 60_000, costMicroUsd: 4_500, model: "gpt-transcribe", purpose: "inbox_audio" },
+    ]);
+  });
+
+  test("the provider's own length wins", async () => {
+    const v = voice({ text: "hi", durationInSeconds: 30 });
+    await v.run(ogg(48_000 * 60));
+    expect(v.events[0]).toMatchObject({ audioMs: 30_000, costMicroUsd: 2_250 });
+  });
+
+  test("a recording without speech is an empty string and still counted", async () => {
+    const v = voice({ text: "" });
+    expect(await v.run(ogg(48_000))).toBe("");
+    expect(v.events).toHaveLength(1);
+  });
+
+  test("a provider failure has a code and no usage; no platform key says so", async () => {
+    const down = voice(new Error("boom"));
+    await expect(down.run(ogg(48))).rejects.toMatchObject({ code: "model_unavailable" });
+    expect(down.events).toEqual([]);
+    await expect(voice({ text: "x" }, "").run(ogg(48))).rejects.toMatchObject({ code: "model_not_configured" });
+  });
+
+  test("the length of a file that does not say is overstated from its size", () => {
+    expect(audioDurationMs(new Uint8Array(4_000))).toBe(2_000);
   });
 });

@@ -90,11 +90,29 @@ describe("toAgentPayload", () => {
       value: "yes",
       label: "أيوه",
     });
-    expect(toAgentPayload({ kind: "image", body: null, payload: {} })).toEqual({
+    expect(toAgentPayload({ kind: "contacts", body: null, payload: {} })).toEqual({
       type: "text",
-      text: "[image]",
+      text: "[contacts]",
       format: "plain",
     });
     expect(toAgentPayload({ kind: "location", body: "x", payload: {} })).toMatchObject({ type: "text" });
+  });
+
+  test("a file is described as something the customer sent, and says when it was not read", () => {
+    const say = (kind: string, understanding: string | null, over: object = {}) =>
+      toAgentPayload({
+        kind,
+        body: null,
+        payload: {},
+        files: [{ fileName: "سيرة\nذاتية.pdf", understanding }],
+        ...over,
+      })["text"];
+    expect(say("audio", "عايز أعرف السعر")).toBe("[The customer sent a voice note. What they said:]\nعايز أعرف السعر");
+    expect(say("audio", null)).toContain("could not be heard");
+    expect(say("image", null, { payload: { sticker: true } })).toBe("[The customer sent a sticker.]");
+    expect(say("file", null)).toBe("[The customer sent a file: سيرة ذاتية.pdf. You cannot open it; a person can.]");
+    expect(say("video", null, { body: "شوف ده" })).toBe(
+      "[The customer sent a video. You cannot watch it; a person can.]\n\nشوف ده",
+    );
   });
 });

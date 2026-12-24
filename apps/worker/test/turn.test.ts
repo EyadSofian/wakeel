@@ -1515,6 +1515,9 @@ describe("knowledge search in committed turns", () => {
           })),
         };
       },
+      transcribe: async () => {
+        throw new Error("unused");
+      },
       generateImage: async () => {
         throw new Error("not an image test");
       },
@@ -1585,6 +1588,9 @@ describe("knowledge search in committed turns", () => {
             usage: { ...out.usage, cacheWriteTokens: 0 },
           })),
         };
+      },
+      transcribe: async () => {
+        throw new Error("unused");
       },
       generateImage: async () => {
         throw new Error("not an image test");

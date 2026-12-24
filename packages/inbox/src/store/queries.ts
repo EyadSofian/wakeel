@@ -2,7 +2,6 @@ import {
   AppError,
   type ChannelKind,
   type CycleSummary,
-  type InboxAttachment,
   type InboxCounts,
   type InboxMessage,
   type InboxView,
@@ -26,6 +25,7 @@ import { and, asc, desc, eq, inArray, lt, sql } from "drizzle-orm";
 import { windowFor } from "../capabilities";
 import { searchQuery } from "../search";
 import { toContact } from "./contacts";
+import { toAttachment } from "./media";
 
 /**
  * Reads for the inbox screens (ADR-113 §6). One query shapes the list, so a view, its count and its
@@ -269,8 +269,6 @@ export interface ThreadDetailRows {
   contact: ReturnType<typeof toContact> | null;
   cycles: CycleSummary[];
   messages: InboxMessage[];
-  /** Attachment id → stored file id, for the API to sign (never a URL from here). */
-  attachmentFiles: Record<string, string>;
   notes: InternalNote[];
   nextBeforeSeq: number | null;
   lastSeq: number;
@@ -307,7 +305,11 @@ export async function getThreadDetail(
   const page = rows.slice(0, options.limit).reverse();
   const ids = page.map((m) => m.id);
   const atts = ids.length
-    ? await tx.select().from(inboxAttachments).where(inArray(inboxAttachments.messageId, ids))
+    ? await tx
+        .select()
+        .from(inboxAttachments)
+        .where(inArray(inboxAttachments.messageId, ids))
+        .orderBy(asc(inboxAttachments.createdAt), asc(inboxAttachments.id))
     : [];
   const outs = ids.length
     ? await tx.select().from(outboundMessages).where(inArray(outboundMessages.messageId, ids))
@@ -323,22 +325,9 @@ export async function getThreadDetail(
     .from(inboxMessages)
     .where(eq(inboxMessages.threadId, threadId));
 
-  const attachmentFiles: Record<string, string> = {};
   const messages = page.map((m): InboxMessage => {
     const out = outs.find((o) => o.messageId === m.id);
-    const attachments = atts
-      .filter((a) => a.messageId === m.id)
-      .map((a): InboxAttachment => {
-        if (a.fileId) attachmentFiles[a.id] = a.fileId;
-        return {
-          id: a.id as InboxAttachment["id"],
-          fileName: a.fileName,
-          mimeType: a.mimeType,
-          sizeBytes: a.sizeBytes,
-          status: a.status as InboxAttachment["status"],
-          url: null,
-        };
-      });
+    const attachments = atts.filter((a) => a.messageId === m.id).map(toAttachment);
     return {
       id: m.id as InboxMessage["id"],
       threadId: m.threadId as InboxMessage["threadId"],
@@ -367,7 +356,6 @@ export async function getThreadDetail(
     contact: contactRow ? toContact(contactRow) : null,
     cycles: cycles.map(toCycle),
     messages,
-    attachmentFiles,
     notes: noteRows.map((n) => ({
       id: n.id as InternalNote["id"],
       threadId: n.threadId as InternalNote["threadId"],
@@ -389,9 +377,9 @@ export const payloadOf = (m: typeof inboxMessages.$inferSelect): Record<string, 
 export async function attachmentFileKey(
   tx: Tx,
   attachmentId: string,
-): Promise<{ key: string; name: string | null; threadId: string } | null> {
+): Promise<{ key: string; name: string; threadId: string } | null> {
   const [row] = await tx
-    .select({ key: files.key, name: inboxAttachments.fileName, threadId: inboxMessages.threadId })
+    .select({ key: files.key, name: files.name, threadId: inboxMessages.threadId })
     .from(inboxAttachments)
     .innerJoin(inboxMessages, eq(inboxMessages.id, inboxAttachments.messageId))
     .innerJoin(files, eq(files.id, inboxAttachments.fileId))
