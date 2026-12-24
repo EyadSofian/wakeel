@@ -1,4 +1,4 @@
-import type { Currency, Deal, Pipeline } from "@wakeel/contracts/browser";
+import { CURRENCIES, type Currency, type Deal, type Pipeline } from "@wakeel/contracts/browser";
 import { Badge, Banner, Button, Field, Input, Select, Sheet, Skeleton, Textarea, tabClasses } from "@wakeel/ui";
 import { ApiError, fieldErrors } from "@wakeel/web/api";
 import { useState } from "react";
@@ -9,6 +9,7 @@ import { amountText, formatMoney, isoToLocal, localToIso, parseAmount, requireme
 import { TaskList } from "./TaskList";
 
 type Tab = "details" | "tasks" | "history";
+type Run = (path: string, body: unknown, method?: "POST" | "PUT" | "PATCH", onSaved?: () => void) => void;
 
 /**
  * One deal (ADR-115 §2). The stage track and the two closing actions come first because they are
@@ -39,12 +40,9 @@ export function DealSheet({
           <ProblemBanner error={deal.error} />
         </div>
       ) : deal.data ? (
-        <DealBody
-          key={`${deal.data.id}:${deal.data.revision}`}
-          workspaceId={workspaceId}
-          deal={deal.data}
-          pipelines={pipelines}
-        />
+        // Keyed by the deal alone: a save changes the revision, and must not close the open tab or
+        // throw away what is typed in the other fields.
+        <DealBody key={deal.data.id} workspaceId={workspaceId} deal={deal.data} pipelines={pipelines} />
       ) : (
         <div className="wk-sheet" aria-hidden="true">
           <Skeleton className="h-5 w-full" />
@@ -71,10 +69,16 @@ function DealBody({ workspaceId, deal, pipelines }: { workspaceId: string; deal:
   const requirementRefusal = refusal?.code === "deal_stage_requirements" || refusal?.code === "deal_won_requirements";
   const errors = fieldErrors(act.error);
 
-  const run = (path: string, body: unknown, method?: "POST" | "PUT" | "PATCH") =>
-    act.mutate({ path, body, ...(method ? { method } : {}) });
+  const run: Run = (path, body, method, onSaved) =>
+    act.mutate({ path, body, ...(method ? { method } : {}) }, { onSuccess: onSaved });
+  /** The stage, won, lost and reopen forms close once their action went through. */
+  const settled = () => {
+    setMode(undefined);
+    setPendingStage(undefined);
+    setReason("");
+  };
   const move = (toStageId: string, override = false) =>
-    run("stage", { toStageId, overrideRequirements: override, ...(override ? { reason } : {}) });
+    run("stage", { toStageId, overrideRequirements: override, ...(override ? { reason } : {}) }, "POST", settled);
 
   return (
     <div className="wk-sheet">
@@ -120,7 +124,7 @@ function DealBody({ workspaceId, deal, pipelines }: { workspaceId: string; deal:
               variant="primary"
               onClick={() => {
                 setPendingStage(undefined);
-                run("win", { overrideRequirements: false });
+                run("win", { overrideRequirements: false }, "POST", settled);
               }}
             >
               {t("crm.action.win")}
@@ -149,7 +153,11 @@ function DealBody({ workspaceId, deal, pipelines }: { workspaceId: string; deal:
       ) : null}
 
       {mode === "lose" ? (
-        <LoseForm workspaceId={workspaceId} onLose={(body) => run("lose", body)} error={errors["lostReasonCode"]} />
+        <LoseForm
+          workspaceId={workspaceId}
+          onLose={(body) => run("lose", body, "POST", settled)}
+          error={errors["lostReasonCode"]}
+        />
       ) : null}
       {mode === "reopen" || mode === "override" ? (
         <div className="wk-block">
@@ -165,10 +173,10 @@ function DealBody({ workspaceId, deal, pipelines }: { workspaceId: string; deal:
               disabled={reason.trim().length === 0}
               onClick={() =>
                 mode === "reopen"
-                  ? run("reopen", { reason })
+                  ? run("reopen", { reason }, "POST", settled)
                   : pendingStage
                     ? move(pendingStage, true)
-                    : run("win", { overrideRequirements: true, reason })
+                    : run("win", { overrideRequirements: true, reason }, "POST", settled)
               }
             >
               {t(mode === "reopen" ? "crm.action.confirmReopen" : "crm.action.confirmOverride")}
@@ -192,7 +200,7 @@ function DealBody({ workspaceId, deal, pipelines }: { workspaceId: string; deal:
         ))}
       </div>
 
-      {tab === "details" ? <Details deal={deal} open={open} run={run} errors={errors} /> : null}
+      {tab === "details" ? <Details deal={deal} open={open} run={run} saving={act.isPending} errors={errors} /> : null}
       {tab === "tasks" ? <TaskList workspaceId={workspaceId} dealId={deal.id} contactId={deal.contactId} /> : null}
       {tab === "history" ? <History workspaceId={workspaceId} deal={deal} /> : null}
     </div>
@@ -271,85 +279,185 @@ function Details({
   deal,
   open,
   run,
+  saving,
   errors,
 }: {
   deal: Deal;
   open: boolean;
-  run: (path: string, body: unknown, method?: "POST" | "PUT" | "PATCH") => void;
+  run: Run;
+  saving: boolean;
+  errors: Record<string, string>;
+}) {
+  return (
+    <>
+      {open ? <NextStep deal={deal} run={run} saving={saving} errors={errors} /> : null}
+      {open ? <Worth deal={deal} run={run} saving={saving} errors={errors} /> : null}
+      <Lines deal={deal} />
+    </>
+  );
+}
+
+/**
+ * The two forms below keep only what the member changed (`undefined` until then), so a field nobody
+ * touched follows the deal, and saving one form leaves the other as it was typed.
+ */
+function NextStep({
+  deal,
+  run,
+  saving,
+  errors,
+}: {
+  deal: Deal;
+  run: Run;
+  saving: boolean;
   errors: Record<string, string>;
 }) {
   const t = useT();
-  const { locale } = useLocale();
-  const [step, setStep] = useState(deal.nextStep ?? "");
-  const [due, setDue] = useState(isoToLocal(deal.nextStepDueAt));
-  const [noStep, setNoStep] = useState(deal.noNextStepReason ?? "");
-  const [value, setValue] = useState(
-    deal.value ? amountText(deal.value.amountMinor, deal.value.currency as Currency) : "",
+  const [edit, setEdit] = useState<{ step?: string; due?: string; noStep?: string }>({});
+  const step = edit.step ?? deal.nextStep ?? "";
+  const due = edit.due ?? isoToLocal(deal.nextStepDueAt);
+  const noStep = edit.noStep ?? deal.noNextStepReason ?? "";
+  return (
+    <div className="wk-block">
+      <h3 className="wk-block__title">{t("crm.section.nextStep")}</h3>
+      <div className="wk-form-grid">
+        <div data-wide="">
+          <Field label={t("crm.field.nextStep")} error={errors["nextStep"]}>
+            {(p) => (
+              <Input {...p} dir="auto" value={step} onChange={(e) => setEdit({ ...edit, step: e.target.value })} />
+            )}
+          </Field>
+        </div>
+        <Field label={t("crm.field.nextStepDue")}>
+          {(p) => (
+            <Input
+              {...p}
+              dir="ltr"
+              type="datetime-local"
+              value={due}
+              onChange={(e) => setEdit({ ...edit, due: e.target.value })}
+            />
+          )}
+        </Field>
+        <Field label={t("crm.field.noNextStep")}>
+          {(p) => (
+            <Input {...p} dir="auto" value={noStep} onChange={(e) => setEdit({ ...edit, noStep: e.target.value })} />
+          )}
+        </Field>
+      </div>
+      <div>
+        <Button
+          disabled={saving}
+          onClick={() =>
+            run(
+              "next-step",
+              step.trim()
+                ? { nextStep: step, ...(due ? { dueAt: localToIso(due) } : {}) }
+                : { nextStep: null, noNextStepReason: noStep },
+              "PUT",
+              () => setEdit({}),
+            )
+          }
+        >
+          {t("crm.action.saveStep")}
+        </Button>
+      </div>
+    </div>
   );
-  const [valueBad, setValueBad] = useState(false);
+}
+
+/** What the deal is worth and when it should close: the two things a late stage asks for. */
+function Worth({
+  deal,
+  run,
+  saving,
+  errors,
+}: {
+  deal: Deal;
+  run: Run;
+  saving: boolean;
+  errors: Record<string, string>;
+}) {
+  const t = useT();
+  const [edit, setEdit] = useState<{ amount?: string; currency?: Currency; close?: string }>({});
+  const [bad, setBad] = useState(false);
+  // With lines, the amount is their total and is not typed here.
+  const typed = deal.lineItems.length === 0;
+  const currency = edit.currency ?? ((deal.value?.currency ?? "EGP") as Currency);
+  const amount = edit.amount ?? (deal.value ? amountText(deal.value.amountMinor, deal.value.currency as Currency) : "");
+  const close = edit.close ?? deal.expectedCloseOn ?? "";
+  const save = () => {
+    const minor = amount.trim() ? parseAmount(amount, currency) : undefined;
+    if (typed && minor === null) return setBad(true);
+    setBad(false);
+    // The amount always goes with the date: leaving it out would clear it (ADR-115 §2).
+    const value = minor === undefined || minor === null ? null : { amountMinor: minor, currency };
+    run("details", { title: deal.title, expectedCloseOn: close || null, ...(typed ? { value } : {}) }, "PATCH", () =>
+      setEdit({}),
+    );
+  };
+  return (
+    <div className="wk-block">
+      <h3 className="wk-block__title">{t(typed ? "crm.section.worth" : "crm.field.expectedClose")}</h3>
+      <div className="wk-form-grid">
+        {typed ? (
+          <>
+            <Field label={t("crm.field.amount")} error={bad ? t("crm.field.valueInvalid") : errors["value"]}>
+              {(p) => (
+                <Input
+                  {...p}
+                  dir="ltr"
+                  inputMode="decimal"
+                  value={amount}
+                  onChange={(e) => setEdit({ ...edit, amount: e.target.value })}
+                />
+              )}
+            </Field>
+            <Field label={t("crm.field.currency")}>
+              {(p) => (
+                <Select
+                  {...p}
+                  value={currency}
+                  onChange={(e) => setEdit({ ...edit, currency: e.target.value as Currency })}
+                >
+                  {CURRENCIES.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+          </>
+        ) : null}
+        <div data-wide="">
+          <Field label={t("crm.field.expectedClose")} error={errors["expectedCloseOn"]}>
+            {(p) => (
+              <Input
+                {...p}
+                dir="ltr"
+                type="date"
+                value={close}
+                onChange={(e) => setEdit({ ...edit, close: e.target.value })}
+              />
+            )}
+          </Field>
+        </div>
+      </div>
+      <div>
+        <Button disabled={saving} onClick={save}>
+          {t(typed ? "crm.action.saveWorth" : "crm.action.saveClose")}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function Lines({ deal }: { deal: Deal }) {
+  const t = useT();
+  const { locale } = useLocale();
   return (
     <>
-      {open ? (
-        <div className="wk-block">
-          <h3 className="wk-block__title">{t("crm.section.nextStep")}</h3>
-          <div className="wk-form-grid">
-            <div data-wide="">
-              <Field label={t("crm.field.nextStep")} error={errors["nextStep"]}>
-                {(p) => <Input {...p} dir="auto" value={step} onChange={(e) => setStep(e.target.value)} />}
-              </Field>
-            </div>
-            <Field label={t("crm.field.nextStepDue")}>
-              {(p) => (
-                <Input {...p} dir="ltr" type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} />
-              )}
-            </Field>
-            <Field label={t("crm.field.noNextStep")}>
-              {(p) => <Input {...p} dir="auto" value={noStep} onChange={(e) => setNoStep(e.target.value)} />}
-            </Field>
-          </div>
-          <div>
-            <Button
-              onClick={() =>
-                run(
-                  "next-step",
-                  step.trim()
-                    ? { nextStep: step, ...(due ? { dueAt: localToIso(due) } : {}) }
-                    : { nextStep: null, noNextStepReason: noStep },
-                  "PUT",
-                )
-              }
-            >
-              {t("crm.action.saveStep")}
-            </Button>
-          </div>
-        </div>
-      ) : null}
-
-      {open && deal.lineItems.length === 0 ? (
-        <div className="wk-block">
-          <h3 className="wk-block__title">{t("crm.section.value")}</h3>
-          <div className="wk-row wk-row--value">
-            <Field label={t("crm.field.amount")} error={valueBad ? t("crm.field.valueInvalid") : errors["value"]}>
-              {(p) => (
-                <Input {...p} dir="ltr" inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} />
-              )}
-            </Field>
-            <Button
-              onClick={() => {
-                const currency = (deal.value?.currency ?? "EGP") as Currency;
-                if (!value.trim()) return run("details", { title: deal.title, value: null }, "PATCH");
-                const minor = parseAmount(value, currency);
-                if (minor === null) return setValueBad(true);
-                setValueBad(false);
-                run("details", { title: deal.title, value: { amountMinor: minor, currency } }, "PATCH");
-              }}
-            >
-              {t("crm.action.saveValue")}
-            </Button>
-          </div>
-        </div>
-      ) : null}
-
       {deal.lineItems.length > 0 ? (
         <div className="wk-block">
           <h3 className="wk-block__title">{t("crm.section.lines")}</h3>

@@ -662,7 +662,8 @@ li:first-child > .wk-thread-row {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-5);
-  padding: 0 var(--space-4) var(--space-4) var(--space-6);
+  padding-block-end: var(--space-4);
+  padding-inline: var(--space-6) var(--space-4);
 }
 .wk-composer__hint {
   display: flex;

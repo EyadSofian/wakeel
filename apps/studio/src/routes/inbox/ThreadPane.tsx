@@ -12,6 +12,7 @@ import {
   StickyNote,
 } from "lucide-react";
 import { type FormEvent, Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { drafts, useDraft } from "../../api/drafts";
 import {
   useAddNote,
   useClaim,
@@ -31,7 +32,7 @@ import { Menu, MenuItem } from "../../shell/Menu";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 import { ChannelMark } from "./ChannelMark";
 import { DeliveryIcon } from "./DeliveryIcon";
-import { clientKey, Drafts, HANDLER_LABEL, KIND_LABEL, retryKind, windowRemaining } from "./model";
+import { HANDLER_LABEL, KIND_LABEL, retryKind, windowRemaining } from "./model";
 
 const CATEGORIES = ["resolved", "won", "booked", "not_interested", "support", "spam", "other"] as const;
 const SYSTEM_TEXT: Record<string, Parameters<ReturnType<typeof useT>>[0]> = {
@@ -117,7 +118,7 @@ function Loaded({
   // Scrolls the conversation itself to the newest line, never the page around it.
   useEffect(() => {
     const log = logRef.current;
-    if (!log || data.lastSeq < 0) return;
+    if (!log || data.lastSeq + data.notes.length === 0) return;
     const toEnd = () => {
       log.scrollTop = log.scrollHeight;
     };
@@ -125,7 +126,7 @@ function Loaded({
     // Fonts and long lines settle a frame later; follow them to the end.
     const frame = requestAnimationFrame(toEnd);
     return () => cancelAnimationFrame(frame);
-  }, [data.lastSeq]);
+  }, [data.lastSeq, data.notes.length]);
   const mine = thread.ownerMembershipId !== null && thread.ownerMembershipId === me.membershipId;
   const clock = useMemo(() => new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" }), [locale]);
   const day = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: "medium" }), [locale]);
@@ -188,7 +189,7 @@ function Loaded({
         {claim.isError ? <ProblemBanner error={claim.error} /> : null}
       </header>
 
-      <div className="wk-thread-log" role="log" aria-label={t("inbox.thread.messages")}>
+      <div ref={logRef} className="wk-thread-log" role="log" aria-label={t("inbox.thread.messages")}>
         {entries.length === 0 ? (
           <EmptyState title={t("inbox.pick.title")} />
         ) : (
@@ -216,7 +217,7 @@ function Loaded({
         )}
       </div>
 
-      {can("inbox.reply") && !resolved ? <Composer workspaceId={workspaceId} threadId={threadId} data={data} /> : null}
+      {can("inbox.reply") ? <Composer workspaceId={workspaceId} threadId={threadId} data={data} /> : null}
       <ResolveDialog
         workspaceId={workspaceId}
         threadId={threadId}
@@ -350,40 +351,41 @@ function Composer({ workspaceId, threadId, data }: { workspaceId: string; thread
   const t = useT();
   const send = useSendReply(workspaceId, threadId);
   const addNote = useAddNote(workspaceId, threadId);
-  const drafts = useRef(new Drafts());
   const [tab, setTab] = useState<"reply" | "note">("reply");
-  const [text, setText] = useState(() => drafts.current.get(threadId));
-  const key = useRef<{ text: string; value: string } | null>(null);
+  // Kept outside this component, which is remounted for every conversation, and apart per tab.
+  const text = useDraft(threadId, tab);
   const window = data.thread.windowState;
   const left = windowRemaining(data.thread.windowClosesAt, new Date());
   const blocked = tab === "reply" && window === "closed";
-  const newActivity = send.isError && (send.error as { code?: string }).code === "new_activity_since_open";
+  const newActivity =
+    tab === "reply" && send.isError && (send.error as { code?: string }).code === "new_activity_since_open";
   const errors = fieldErrors(send.error);
-
-  // Each conversation keeps its own draft; this component is keyed by thread, so a switch remounts it.
-  useEffect(() => {
-    drafts.current.set(threadId, text);
-  }, [text, threadId]);
 
   const submit = (e: FormEvent, confirmed = false) => {
     e.preventDefault();
     const body = text.trim();
     if (!body || blocked) return;
+    // `mutateAsync`, because it still answers after a switch to another conversation: a message that
+    // was accepted must not wait there as a draft. The error itself is shown from the mutation.
     if (tab === "note") {
-      addNote.mutate({ body, mentions: [] }, { onSuccess: () => setText("") });
+      addNote.mutateAsync({ body, mentions: [] }).then(
+        () => drafts.accepted(threadId, "note", body),
+        () => undefined,
+      );
       return;
     }
-    // The same text keeps its key, so a retry after a dropped connection is not a second message.
-    if (key.current?.text !== body) key.current = { text: body, value: clientKey() };
-    send.mutate(
-      { clientKey: key.current.value, body, attachmentIds: [], seenSeq: data.lastSeq, confirmedNewActivity: confirmed },
-      {
-        onSuccess: () => {
-          setText("");
-          key.current = null;
-        },
-      },
-    );
+    send
+      .mutateAsync({
+        clientKey: drafts.keyFor(threadId, body),
+        body,
+        attachmentIds: [],
+        seenSeq: data.lastSeq,
+        confirmedNewActivity: confirmed,
+      })
+      .then(
+        () => drafts.accepted(threadId, "reply", body),
+        () => undefined,
+      );
   };
 
   return (
@@ -395,10 +397,10 @@ function Composer({ workspaceId, threadId, data }: { workspaceId: string; thread
             {t("inbox.composer.sendAnyway")}
           </Button>
         </div>
-      ) : send.isError && Object.keys(errors).length === 0 ? (
+      ) : tab === "reply" && send.isError && Object.keys(errors).length === 0 ? (
         <ProblemBanner error={send.error} />
       ) : null}
-      {addNote.isError ? <ProblemBanner error={addNote.error} /> : null}
+      {tab === "note" && addNote.isError ? <ProblemBanner error={addNote.error} /> : null}
       <div className="wk-composer__box">
         <div className="wk-composer__tabs" role="tablist">
           {(["reply", "note"] as const).map((id) => (
@@ -422,7 +424,7 @@ function Composer({ workspaceId, threadId, data }: { workspaceId: string; thread
           placeholder={t(tab === "reply" ? "inbox.composer.replyPlaceholder" : "inbox.composer.notePlaceholder")}
           value={text}
           disabled={blocked}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => drafts.set(threadId, tab, e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit(e as unknown as FormEvent);
           }}
@@ -431,6 +433,8 @@ function Composer({ workspaceId, threadId, data }: { workspaceId: string; thread
           <p className="wk-composer__hint" data-tone={tab === "reply" && window === "closed" ? "warning" : undefined}>
             {tab === "reply" && window === "closed" ? (
               t("inbox.composer.templateOnly")
+            ) : tab === "reply" && data.thread.status === "resolved" ? (
+              t("inbox.composer.reopens")
             ) : tab === "reply" && data.thread.handler === "ai" && !data.thread.aiPaused ? (
               t("inbox.composer.agentActive")
             ) : tab === "reply" && window === "tag" ? (

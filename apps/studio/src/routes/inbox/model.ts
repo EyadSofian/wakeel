@@ -75,22 +75,3 @@ export function windowRemaining(closesAt: string | null, now: Date): { hours: nu
   if (ms <= 0) return null;
   return { hours: Math.floor(ms / 3_600_000), minutes: Math.floor((ms % 3_600_000) / 60_000) };
 }
-
-/** A draft kept per thread, so switching threads can never send one customer's draft to another. */
-export class Drafts {
-  readonly #byThread = new Map<string, string>();
-  get(threadId: string): string {
-    return this.#byThread.get(threadId) ?? "";
-  }
-  set(threadId: string, text: string): void {
-    if (text === "") this.#byThread.delete(threadId);
-    else this.#byThread.set(threadId, text);
-  }
-}
-
-/** A new idempotency key per attempt of typing: reused only for an immediate retry of the same text. */
-export function clientKey(): string {
-  const bytes = new Uint8Array(12);
-  crypto.getRandomValues(bytes);
-  return `ck_${Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("")}`;
-}

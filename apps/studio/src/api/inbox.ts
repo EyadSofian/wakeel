@@ -19,6 +19,7 @@ import type {
 } from "@wakeel/contracts/browser";
 import { api } from "@wakeel/web/api";
 import { useEffect } from "react";
+import { keepLive } from "./live";
 import { useMembers, useSession } from "./queries";
 
 /** The inbox screens' calls (ADR-112 to 114). Realtime events carry ids only; these refetch. */
@@ -72,14 +73,12 @@ export function useThread(ws: string, threadId: string | undefined) {
   });
 }
 
-/** One EventSource per open inbox: any event refreshes what is on screen. EventSource reconnects by itself. */
+/** One event stream per open inbox: any event, or a stream that dropped and came back, refreshes what is on screen. */
 export function useInboxEvents(ws: string) {
   const qc = useQueryClient();
   useEffect(() => {
-    const source = new EventSource(`${base(ws)}/inbox/events`, { withCredentials: true });
     const refresh = () => void qc.invalidateQueries({ queryKey: inboxKeys.all(ws) });
-    source.addEventListener("inbox", refresh);
-    return () => source.close();
+    return keepLive(() => new EventSource(`${base(ws)}/inbox/events`, { withCredentials: true }), "inbox", refresh);
   }, [ws, qc]);
 }
 

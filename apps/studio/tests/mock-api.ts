@@ -67,6 +67,14 @@ const permissions = [
   "inbox.manage_channels",
   "contact.read",
   "contact.write",
+  // ADR-115: deals, pipelines and tasks.
+  "crm.read",
+  "crm.write",
+  "crm.override",
+  "crm.configure",
+  "task.read",
+  "task.write",
+  "task.manage",
 ];
 
 /** Connection ids the Connections screens open (task 5.5). */

@@ -32,6 +32,30 @@ describe("the workspace column", () => {
   });
 });
 
+describe("what a member may open", () => {
+  const gated = [
+    "/w/$workspaceId/channels",
+    "/w/$workspaceId/pipelines",
+    "/w/$workspaceId/usage",
+    "/w/$workspaceId/settings/general",
+  ];
+
+  test("staff do not see the pages that would refuse them", () => {
+    const staff = ["workspace.read", "member.read", "bot.read", "inbox.read", "inbox.reply", "crm.read", "task.read"];
+    const tos = rows(navGroups({ inAgent: false, agencyMissing: false, permissions: staff })).map((r) => r.to);
+    for (const to of gated) expect(tos).not.toContain(to);
+    expect(tos).toEqual(expect.arrayContaining(["/w/$workspaceId/inbox", "/w/$workspaceId/deals"]));
+  });
+
+  test("a manager sees them, and so does everyone until the permissions are known", () => {
+    const manager = ["inbox.manage_channels", "crm.configure", "usage.read", "workspace.update"];
+    for (const permissions of [manager, undefined])
+      expect(rows(navGroups({ inAgent: false, agencyMissing: false, permissions })).map((r) => r.to)).toEqual(
+        expect.arrayContaining(gated),
+      );
+  });
+});
+
 describe("the agent column", () => {
   const groups = navGroups({ inAgent: true, agencyMissing: false });
 
