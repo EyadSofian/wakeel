@@ -25,6 +25,8 @@ export const ModelEntry = z.object({
     structuredOutput: z.boolean(),
     /** False when the provider rejects a `temperature` (OpenAI's GPT-6 family accepts only its default). */
     temperature: z.boolean().default(true),
+    /** True when the provider can keep a prompt prefix cached for 12 hours on request (ADR-131). */
+    cache12h: z.boolean().default(false),
     /** False when the provider rejects stop sequences; the Autonomous Node then reads `:::end` from the text. */
     stopSequences: z.boolean().default(true),
     /**
@@ -40,8 +42,16 @@ export const ModelEntry = z.object({
       outputPerMTok: PerMTok,
       cacheReadPerMTok: PerMTok.optional(),
       cacheWritePerMTok: PerMTok.optional(),
+      cacheWrite12hPerMTok: PerMTok.optional(),
       longContext: z
-        .object({ thresholdTokens: z.number().int().positive(), inputPerMTok: PerMTok, outputPerMTok: PerMTok })
+        .object({
+          thresholdTokens: z.number().int().positive(),
+          inputPerMTok: PerMTok,
+          outputPerMTok: PerMTok,
+          cacheReadPerMTok: PerMTok.optional(),
+          cacheWritePerMTok: PerMTok.optional(),
+          cacheWrite12hPerMTok: PerMTok.optional(),
+        })
         .optional(),
     })
     .nullable(),
@@ -88,7 +98,10 @@ export interface TokenUsage {
   /** Input tokens read at the full price (not from the cache). */
   inputTokens: number;
   cachedInputTokens: number;
+  /** Every token written to the cache, whatever its lifetime. */
   cacheWriteTokens: number;
+  /** Of `cacheWriteTokens`, those written for 12 hours (ADR-131): they cost more to write. */
+  cacheWrite12hTokens?: number;
   outputTokens: number;
   /** Of `outputTokens`, the hidden reasoning (ADR-058): billed as output, and it delays the first token. */
   reasoningTokens?: number;
@@ -96,9 +109,8 @@ export interface TokenUsage {
 
 /**
  * The cost of one call in micro-USD (integer). Cache reads without their own price are charged at
- * the input price and cache writes without theirs at the input price too, which overstates rather
- * than understates. Past `longContext.thresholdTokens` of total input, the long-context prices apply
- * to the whole call.
+ * the input price, which overstates; cache writes without theirs at the input price too. Past
+ * `longContext.thresholdTokens` of total input, the long-context prices apply to the whole call.
  */
 export function costMicroUsd(model: ModelEntry, usage: TokenUsage): number {
   const p = model.prices;
@@ -107,11 +119,17 @@ export function costMicroUsd(model: ModelEntry, usage: TokenUsage): number {
   const long = p.longContext && totalInput > p.longContext.thresholdTokens ? p.longContext : undefined;
   const input = long?.inputPerMTok ?? p.inputPerMTok;
   const output = long?.outputPerMTok ?? p.outputPerMTok;
+  // A model without long-context cache prices keeps its ordinary ones.
+  const cacheRead = long?.cacheReadPerMTok ?? p.cacheReadPerMTok ?? input;
+  const cacheWrite = long?.cacheWritePerMTok ?? p.cacheWritePerMTok ?? input;
+  const cacheWrite12h = long?.cacheWrite12hPerMTok ?? p.cacheWrite12hPerMTok ?? cacheWrite;
+  const written12h = usage.cacheWrite12hTokens ?? 0;
   // $/MTok × tokens = micro-USD exactly (10^6 cancels).
   return Math.round(
     usage.inputTokens * input +
-      usage.cachedInputTokens * (p.cacheReadPerMTok ?? input) +
-      usage.cacheWriteTokens * (p.cacheWritePerMTok ?? input) +
+      usage.cachedInputTokens * cacheRead +
+      (usage.cacheWriteTokens - written12h) * cacheWrite +
+      written12h * cacheWrite12h +
       usage.outputTokens * output,
   );
 }

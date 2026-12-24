@@ -1,3 +1,4 @@
+import { SystemMessage } from "@langchain/core/messages";
 import type { AgentSpec, SubagentSpec } from "@wakeel/contracts";
 
 /**
@@ -39,20 +40,44 @@ function dateLine(now: Date): string {
   return `Today is ${now.toISOString().slice(0, 10)} (UTC).`;
 }
 
+/**
+ * A system prompt in two blocks: the text that is the same on every call, then the date. The model
+ * layer caches the first block for longer than the second (ADR-131), so nothing that changes
+ * between calls may go in it.
+ */
+export function promptMessage(fixed: string, now: Date): SystemMessage {
+  return new SystemMessage({
+    content: [
+      { type: "text", text: fixed },
+      { type: "text", text: dateLine(now) },
+    ],
+  });
+}
+
 /** The main agent's system prompt. */
 export function mainPrompt(spec: AgentSpec, now: Date): string {
+  return `${mainInstructions(spec)}${dateLine(now)}`;
+}
+
+/** The part of the main agent's prompt that is the same on every call. */
+export function mainInstructions(spec: AgentSpec): string {
   const delegation =
     spec.subagents.length === 0
       ? ""
       : `\n\nYou have specialists (tools named after them). Give one a task when its description fits; write the task with every detail it needs, because it does not see this conversation. Check its answer before you pass it on.`;
   const cards = cardsOn(spec) ? CARDS_RULE : "";
-  return `${RULES}${cards}${LANGUAGE[spec.language]}${delegation}\n\n<instructions>\n${spec.instructions}\n</instructions>\n\n${dateLine(now)}`;
+  return `${RULES}${cards}${LANGUAGE[spec.language]}${delegation}\n\n<instructions>\n${spec.instructions}\n</instructions>\n\n`;
 }
 
 /** A sub-agent's system prompt: same rules, its own instructions, and a reminder of its role. */
 export function subagentPrompt(spec: AgentSpec, sub: SubagentSpec, now: Date): string {
+  return `${subagentInstructions(spec, sub)}${dateLine(now)}`;
+}
+
+/** The part of a sub-agent's prompt that is the same on every call. */
+export function subagentInstructions(spec: AgentSpec, sub: SubagentSpec): string {
   const cards = cardsOn(spec, sub.knowledge)
     ? `${CARDS_RULE} Your answer goes to the main agent: keep each tag next to the item, and it will show the card.`
     : "";
-  return `${RULES}${cards}\n\nYou are "${sub.name}", a specialist working for the main agent "${spec.name}". You receive one task and return one complete answer to the main agent, not to the user. Include the facts and sources the main agent needs.\n\n<instructions>\n${sub.instructions}\n</instructions>\n\n${dateLine(now)}`;
+  return `${RULES}${cards}\n\nYou are "${sub.name}", a specialist working for the main agent "${spec.name}". You receive one task and return one complete answer to the main agent, not to the user. Include the facts and sources the main agent needs.\n\n<instructions>\n${sub.instructions}\n</instructions>\n\n`;
 }

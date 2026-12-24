@@ -3,6 +3,40 @@ import { costMicroUsd, loadRegistry, registry } from "../src/registry";
 
 /** Task 6.1 (ADR-010): the model registry and the cost of one call. */
 
+describe("OpenAI cache prices (read from OpenAI's price page, 2026-12-24)", () => {
+  const terra = registry.get("gpt-6.1-terra");
+
+  test("a warm reply bills the fixed instructions at the cached price", () => {
+    // Majed's usual call in production: 8,908 cached, 1,188 written, 83 out. It was recorded as $0.0105.
+    expect(
+      costMicroUsd(terra, { inputTokens: 3, cachedInputTokens: 8_908, cacheWriteTokens: 1_188, outputTokens: 83 }),
+    ).toBe(Math.round(3 + 8_908 * 0.05 + 1_188 * 1.25 + 83 * 5));
+  });
+
+  test("tokens written for 12 hours cost 2.5 times the input price, and are not counted twice", () => {
+    expect(
+      costMicroUsd(terra, {
+        inputTokens: 0,
+        cachedInputTokens: 0,
+        cacheWriteTokens: 10_000,
+        cacheWrite12hTokens: 9_000,
+        outputTokens: 0,
+      }),
+    ).toBe(9_000 * 2.5 + 1_000 * 1.25);
+  });
+
+  test("a long request pays the long-context cache prices too", () => {
+    expect(
+      costMicroUsd(terra, { inputTokens: 0, cachedInputTokens: 300_000, cacheWriteTokens: 0, outputTokens: 0 }),
+    ).toBe(300_000 * 0.1);
+  });
+
+  test("every model that can cache for 12 hours has a price for it", () => {
+    for (const m of registry.models())
+      if (m.capabilities.cache12h) expect(m.prices?.cacheWrite12hPerMTok, m.id).toBeGreaterThan(0);
+  });
+});
+
 describe("registry", () => {
   test("the shipped registry is valid and every fallback names a chat model in it", () => {
     for (const m of registry.models()) {

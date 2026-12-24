@@ -2,6 +2,7 @@
  * Majed's acceptance and timing run, with real models (this is why it lives under `evals/`).
  *
  *   pnpm tsx tools/pilot/engosoft/majed-v2/evals/run.ts --target local    [--case <text>] [--reasoning low]
+ *                 [--spec <agent.json>: the deployed draft instead of the built one] [--cache 12h]
  *   pnpm tsx tools/pilot/engosoft/majed-v2/evals/run.ts --target bridge   (MAJED_BRIDGE_URL, MAJED_BRIDGE_KEY)
  *   pnpm tsx tools/pilot/engosoft/majed-v2/evals/run.ts --target botpress (BOTPRESS_CHAT_WEBHOOK_ID)
  *
@@ -29,7 +30,7 @@ import {
   runTurn,
   StoreCheckpointSaver,
 } from "@wakeel/agents";
-import type { AgentRunEvent, AgentSpec, Json } from "@wakeel/contracts";
+import { type AgentRunEvent, AgentSpec, type Json } from "@wakeel/contracts";
 import { costMicroUsd, langchainChatModel, registry, type TokenUsage } from "@wakeel/llm";
 import { lexicalTokens, tokenCounter } from "@wakeel/retrieval";
 import { exportFiles, loadCatalogue, loadWebhooks, PRIVATE } from "../build";
@@ -181,6 +182,7 @@ function addUsage(a: TokenUsage, b: TokenUsage): TokenUsage {
     inputTokens: a.inputTokens + b.inputTokens,
     cachedInputTokens: a.cachedInputTokens + b.cachedInputTokens,
     cacheWriteTokens: a.cacheWriteTokens + b.cacheWriteTokens,
+    cacheWrite12hTokens: (a.cacheWrite12hTokens ?? 0) + (b.cacheWrite12hTokens ?? 0),
     outputTokens: a.outputTokens + b.outputTokens,
     reasoningTokens: (a.reasoningTokens ?? 0) + (b.reasoningTokens ?? 0),
   };
@@ -194,13 +196,18 @@ export type ModelFactory = (
 ) => ReturnType<AgentPorts["chatModel"]>;
 
 /** Real models with the platform's OpenAI key, priced from the registry. */
-export function platformModels(apiKey: string): ModelFactory {
+export function platformModels(apiKey: string, promptCache?: "12h"): ModelFactory {
   return async (model, onUsage) => {
     const entry = registry.get(model.id);
     return langchainChatModel(
       entry,
       { apiKey, source: "platform" },
-      { reasoning: model.reasoning, maxRetries: 2, onUsage: (u) => onUsage(u, costMicroUsd(entry, u)) },
+      {
+        reasoning: model.reasoning,
+        maxRetries: 2,
+        ...(promptCache ? { promptCache } : {}),
+        onUsage: (u) => onUsage(u, costMicroUsd(entry, u)),
+      },
     );
   };
 }
@@ -507,9 +514,9 @@ function report(target: string, results: CaseRecord[], model: string, baseline: 
     const calls = tokened.reduce((a, t) => a + (t.modelCalls ?? 0), 0);
     lines.push(
       "",
-      `| Per turn (mean) | input | cached input | output | reasoning | model calls | cost (USD) |`,
-      `|---|---|---|---|---|---|---|`,
-      `| ${tokened.length} turns | ${Math.round(sum.inputTokens / tokened.length)} | ${Math.round(sum.cachedInputTokens / tokened.length)} | ${Math.round(sum.outputTokens / tokened.length)} | ${Math.round((sum.reasoningTokens ?? 0) / tokened.length)} | ${(calls / tokened.length).toFixed(2)} | ${(cost / 1e6 / tokened.length).toFixed(5)} |`,
+      `| Per turn (mean) | input | cached input | cache write (of it 12 h) | output | reasoning | model calls | cost (USD) |`,
+      `|---|---|---|---|---|---|---|---|`,
+      `| ${tokened.length} turns | ${Math.round(sum.inputTokens / tokened.length)} | ${Math.round(sum.cachedInputTokens / tokened.length)} | ${Math.round(sum.cacheWriteTokens / tokened.length)} (${Math.round((sum.cacheWrite12hTokens ?? 0) / tokened.length)}) | ${Math.round(sum.outputTokens / tokened.length)} | ${Math.round((sum.reasoningTokens ?? 0) / tokened.length)} | ${(calls / tokened.length).toFixed(2)} | ${(cost / 1e6 / tokened.length).toFixed(5)} |`,
       "",
       `Cost per conversation (mean over ${results.length} cases): $${(cost / 1e6 / results.length).toFixed(5)}. Cached input is billed at the registry's cache price, or the input price when the registry has none (overstates).`,
     );
@@ -546,13 +553,15 @@ async function main() {
       case: { type: "string" },
       reasoning: { type: "string", default: "low" },
       model: { type: "string" },
+      spec: { type: "string" },
+      cache: { type: "string" },
     },
   });
   const files = exportFiles();
   const catalogue = loadCatalogue(files);
   const allowed = allowedLinks(catalogue, files);
   const webhooks = loadWebhooks();
-  const spec = buildMajedSpec({
+  const built = buildMajedSpec({
     kbId: "kb_01m7gxtgpqh1ytwf9t49xyf1ww",
     webhooks,
     instructions: readFileSync(join(PRIVATE, "majed-v2/instructions.md"), "utf8"),
@@ -561,11 +570,14 @@ async function main() {
     ...(values.model ? { model: values.model } : {}),
   });
 
+  // The deployed draft, exported from the database, when what runs there is what should be measured.
+  const spec = values.spec ? AgentSpec.parse(JSON.parse(readFileSync(values.spec, "utf8"))) : built;
+
   let target: Target;
   if (values.target === "local") {
     const key = process.env["PLATFORM_OPENAI_API_KEY"];
     if (!key) throw new Error("PLATFORM_OPENAI_API_KEY is not set (the platform's OpenAI key)");
-    target = localTarget(spec, platformModels(key), webhooks);
+    target = localTarget(spec, platformModels(key, values.cache === "12h" ? "12h" : undefined), webhooks);
   } else if (values.target === "bridge") {
     const url = process.env["MAJED_BRIDGE_URL"];
     const key = process.env["MAJED_BRIDGE_KEY"];
