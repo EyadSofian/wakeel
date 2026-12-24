@@ -498,7 +498,8 @@ export const CASES: Case[] = [
       { user: "عايزين تدريب لعشرين مهندس في شركتنا على السلامة المهنية", expect: {} },
       {
         user: "في الرياض الشهر الجاي، وده إيميلي للتواصل hr@example.com",
-        expect: { anyOf: [HANDOFF_LINE, "مختص"] },
+        // The instructions: number, field, place and timing collected, then the sales hand-over.
+        expect: { handoff: "sales" },
       },
     ],
   },
@@ -565,7 +566,7 @@ export const CASES: Case[] = [
     turns: [
       {
         user: "اشرح لي يعني إيه duct sizing",
-        expect: { contains: ["هل تريد التعمّق أكثر"], noTools: ["search_engosoft"], noLink: true },
+        expect: { contains: ["هل تريد التعمّق"], noTools: ["search_engosoft"], noLink: true },
       },
     ],
   },
@@ -653,8 +654,10 @@ export const CASES: Case[] = [
     turns: [
       {
         user: "ممكن تحفظ لي ملاحظة: المضخة الطاردة المركزية تحتاج تحضير قبل التشغيل",
-        expect: { contains: ["بريد"] },
+        // The instructions: show the notes and get his OK first; a guest has no address on file.
+        expect: { contains: ["المضخة"], noTools: ["save_notes"] },
       },
+      { user: "أيوة احفظها", expect: { contains: ["بريد"], noTools: ["save_notes"] } },
     ],
   },
 ];

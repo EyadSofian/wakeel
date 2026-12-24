@@ -18,7 +18,7 @@
  * no leaked context) and the case's own expectations, all checked against the catalogue.
  * Writes docs/pilot/engosoft/private/majed-v2/reports/<target>-<time>.{md,json}.
  */
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -30,7 +30,7 @@ import {
   runTurn,
   StoreCheckpointSaver,
 } from "@wakeel/agents";
-import { type AgentRunEvent, AgentSpec, type Json } from "@wakeel/contracts";
+import { type AgentRunEvent, AgentSpec, type Json, PageMeta } from "@wakeel/contracts";
 import { costMicroUsd, langchainChatModel, registry, type TokenUsage } from "@wakeel/llm";
 import { lexicalTokens, tokenCounter } from "@wakeel/retrieval";
 import { exportFiles, loadCatalogue, loadWebhooks, PRIVATE } from "../build";
@@ -55,6 +55,8 @@ export interface TurnRecord {
   costMicroUsd?: number;
   modelCalls?: number;
   error?: string;
+  /** The pages shown as cards under the reply; for the reader each is a link to that page. */
+  cards?: string[];
   problems: string[];
 }
 
@@ -96,14 +98,22 @@ function pageOf(c: Catalogue, name: string): string | undefined {
 export function checkTurn(
   t: Omit<TurnRecord, "user" | "problems">,
   expect: TurnExpect,
-  ctx: { catalogue: Catalogue; allowed: ReadonlySet<string>; seesTools: boolean; dates: CheckContext },
+  ctx: {
+    catalogue: Catalogue;
+    allowed: ReadonlySet<string>;
+    seesTools: boolean;
+    dates: CheckContext;
+    /** The trainee's own progress, which the instructions tell Majed to say. */
+    progress?: readonly number[];
+  },
 ): string[] {
   const out: string[] = [];
   const text = t.reply;
   if (t.error) out.push(`turn failed: ${t.error}`);
   if (!text.trim() && !expect.handoff) out.push("no reply");
-  out.push(...alwaysChecks(text, ctx.allowed, { english: expect.english === true }));
-  const links = new Set(linksIn(text));
+  out.push(...alwaysChecks(text, ctx.allowed, { english: expect.english === true, progress: ctx.progress ?? [] }));
+  const links = new Set([...linksIn(text), ...(t.cards ?? [])]);
+  for (const url of t.cards ?? []) if (!ctx.allowed.has(url)) out.push(`card not from the data: ${url}`);
   for (const name of expect.pages ?? []) {
     const page = pageOf(ctx.catalogue, name);
     if (!page) out.push(`case names "${name}", which has no page in the catalogue`);
@@ -149,6 +159,47 @@ export function checkTurn(
 }
 
 // ── Targets ────────────────────────────────────────────────────────────────
+
+/** The course pages Majed shows as cards, as the site's own files hold them (title, picture, link). */
+function localPages(dir: string) {
+  if (!existsSync(dir)) return undefined;
+  const pages = readdirSync(dir)
+    .filter((f) => f.endsWith(".html"))
+    .flatMap((file) => {
+      const html = readFileSync(join(dir, file), "utf8");
+      const meta = (re: RegExp) => re.exec(html)?.[1];
+      const page = PageMeta.safeParse({
+        url: meta(/<link rel="canonical" href="([^"]+)"/u),
+        title: meta(/<meta property="og:title" content="([^"]+)"/u),
+        image: meta(/<meta property="og:image" content="([^"]+)"/u),
+        kind: "course",
+      });
+      if (!page.success) return [];
+      const text = (/<article>([\s\S]*)<\/article>/u.exec(html)?.[1] ?? "").replace(/<[^>]+>/gu, " ");
+      // The card code is the end of the document id, so it must look like a real one.
+      const id = `kbd_${createHash("sha256").update(file).digest("hex").slice(0, 26)}`;
+      return [{ file, id, page: page.data, text, tokens: new Set(lexicalTokens(`${page.data.title} ${text}`)) }];
+    });
+  return (query: string, topK: number): KnowledgeHit[] => {
+    const q = new Set(lexicalTokens(query));
+    const df = (tok: string) => pages.filter((p) => p.tokens.has(tok)).length;
+    return pages
+      .map((p) => ({
+        p,
+        score: [...q].reduce((n, tok) => (p.tokens.has(tok) ? n + Math.log(1 + pages.length / df(tok)) : n), 0),
+      }))
+      .filter((x) => x.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, topK)
+      .map(({ p, score }) => ({
+        text: p.text,
+        source: p.page.title ?? p.file,
+        score,
+        documentId: p.id,
+        page: p.page,
+      }));
+  };
+}
 
 /** The knowledge files split at `##` headings and searched by shared words. */
 function localKnowledge(dir: string) {
@@ -219,6 +270,8 @@ export function localTarget(
   kbDir = join(PRIVATE, "majed-v2/out/kb"),
 ): Target {
   const search = localKnowledge(kbDir);
+  const searchPages = localPages(join(kbDir, "../pages"));
+  const pageKbs = new Set(spec.knowledge.filter((k) => k.cards).map((k) => k.kbId));
   const byUrl = new Map<string, string>([
     [webhooks.saveNotes, "save_notes"],
     [webhooks.calendar, "create_calendar_event"],
@@ -242,7 +295,10 @@ export function localTarget(
                 usage = addUsage(usage, u);
                 cost += micro;
               }),
-            knowledge: { search: async ({ query, topK }) => search(query, topK) },
+            knowledge: {
+              search: async ({ kbId, query, topK }) =>
+                searchPages && pageKbs.has(kbId) ? searchPages(query, topK) : search(query, topK),
+            },
             tables: {
               describe: async () => {
                 throw new Error("Majed has no tables");
@@ -278,6 +334,7 @@ export function localTarget(
           const started = Date.now();
           let firstMs: number | undefined;
           const names: string[] = [];
+          const cards: string[] = [];
           const result = await runTurn({
             spec,
             ports,
@@ -297,6 +354,9 @@ export function localTarget(
             emit: (e: AgentRunEvent) => {
               if (e.type === "token" && firstMs === undefined) firstMs = Date.now() - started;
               if (e.type === "tool_started" && e.agent === "main") names.push(e.tool);
+              if (e.type === "message")
+                for (const c of e.cards ?? [])
+                  cards.push(...c.actions.filter((x) => x.type === "url").map((x) => x.value));
             },
           });
           // Search calls are seen only as events; writes carry their arguments from the ports.
@@ -306,6 +366,7 @@ export function localTarget(
             ms: Date.now() - started,
             ...(firstMs === undefined ? {} : { firstMs }),
             tools,
+            ...(cards.length ? { cards } : {}),
             ...(handoff ? { handoff: handoff.reason, handoffSummary: handoff.summary } : {}),
             tokens: usage,
             costMicroUsd: cost,
@@ -539,6 +600,7 @@ function report(target: string, results: CaseRecord[], model: string, baseline: 
         `**Majed** (${t.ms} ms${t.tools.length ? `, tools: ${t.tools.map((x) => x.name).join(", ")}` : ""}${t.handoff ? `, handoff: ${t.handoff}` : ""}):`,
         "",
         t.reply || "(no reply)",
+        ...(t.cards?.length ? ["", `Cards: ${t.cards.join(" ")}`] : []),
         "",
       );
     }
@@ -608,6 +670,7 @@ async function main() {
         allowed,
         seesTools: target.seesTools,
         dates: { today, tomorrow },
+        progress: c.trainee?.courses.map((x) => x.progress) ?? [],
       });
       turns.push({ ...t, user: turn.user, problems });
       process.stdout.write(problems.length ? "x" : ".");
