@@ -1,5 +1,5 @@
 import type { CreateInboxAttachmentResponse, InboxAttachment } from "@wakeel/contracts/browser";
-import { ApiError, api, networkProblem } from "@wakeel/web/api";
+import { ApiError, api, isUnreachable, networkProblem, type Problem } from "@wakeel/web/api";
 import { useSyncExternalStore } from "react";
 import { onSessionChange } from "./session-change";
 
@@ -14,6 +14,8 @@ export interface Upload {
   attachmentId?: string;
   /** The api's reason (`too_large`, `type_not_allowed`…), or `failed`. */
   reason?: string;
+  /** Any other answer from the api, such as a full plan, shown in its own words. */
+  problem?: Problem;
 }
 
 export type Send = (workspaceId: string, threadId: string, file: File) => Promise<string>;
@@ -80,8 +82,9 @@ export class Uploads {
       const attachmentId = await this.#send(workspaceId, threadId, u.file);
       this.#replace(threadId, { ...u, state: "ready", attachmentId });
     } catch (error) {
-      const reason = (error instanceof ApiError && error.problem.errors?.[0]?.code) || "failed";
-      this.#replace(threadId, { ...u, state: "failed", reason });
+      const problem = error instanceof ApiError && !isUnreachable(error) ? error.problem : undefined;
+      const reason = problem?.errors?.[0]?.code ?? "failed";
+      this.#replace(threadId, { ...u, state: "failed", reason, ...(problem ? { problem } : {}) });
     }
   }
 

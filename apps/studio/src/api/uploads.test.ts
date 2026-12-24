@@ -1,4 +1,4 @@
-import { ApiError, networkProblem } from "@wakeel/web/api";
+import { ApiError, networkProblem, type Problem } from "@wakeel/web/api";
 import { expect, test } from "vitest";
 import { MAX_FILES, Uploads } from "./uploads";
 
@@ -16,7 +16,7 @@ test("a file belongs to its conversation and becomes ready with its stored id", 
 
 test("a refusal keeps the api's reason, and a retry can succeed", async () => {
   let fail = true;
-  const refused = { ...networkProblem(), errors: [{ path: "sizeBytes", code: "too_large", message: "" }] };
+  const refused = { ...networkProblem(), status: 422, errors: [{ path: "sizeBytes", code: "too_large", message: "" }] };
   const uploads = new Uploads(async () => {
     if (fail) throw new ApiError(refused);
     return "iatt_1";
@@ -29,6 +29,20 @@ test("a refusal keeps the api's reason, and a retry can succeed", async () => {
   uploads.retry("ws", "thr_a", failed?.key as string);
   await settle();
   expect(uploads.get("thr_a")[0]).toMatchObject({ state: "ready" });
+});
+
+test("a full plan is said in the api's words, a lost connection is not", async () => {
+  const full = { ...networkProblem(), status: 402, code: "plan_limit_reached", title: "Storage is full" } as Problem;
+  const answers = [full, networkProblem()];
+  const uploads = new Uploads(async () => {
+    throw new ApiError(answers.shift() as Problem);
+  });
+  uploads.add("ws", "thr_a", [file("a.png"), file("b.png")]);
+  await settle();
+  const [limit, lost] = uploads.get("thr_a");
+  expect(limit?.problem?.title).toBe("Storage is full");
+  expect(lost).toMatchObject({ state: "failed", reason: "failed" });
+  expect(lost?.problem).toBeUndefined();
 });
 
 test("a file removed while it uploads does not come back, and a full reply takes no more", async () => {
