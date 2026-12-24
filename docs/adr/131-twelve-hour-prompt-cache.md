@@ -1,6 +1,6 @@
 # ADR-131: Keep a live agent's instructions cached for 12 hours, and price cached tokens as billed
 
-**Status:** accepted · Date: 2026-12-24 · Extends: ADR-010 (model registry), ADR-079 (agents on LangGraph)
+**Status:** accepted · Date: 2026-12-24 · Extends: ADR-010 (model registry), ADR-079 (agents on LangGraph), ADR-110 §4 (fast model for small talk)
 
 **Owner decision:** Eyad, 2026-12-24: reply cost for Majed is too high; reduce it without losing accuracy, then merge and deploy.
 
@@ -26,6 +26,7 @@ Two things were wrong:
 2. `packages/llm` marks the end of the first block with a 12-hour cache breakpoint, for models whose registry entry has `cache12h`. The rest of the call keeps OpenAI's 30-minute default.
 3. Only live conversations ask for it. A Studio test is one sitting, which 30 minutes covers.
 4. The registry holds OpenAI's cached-read, 30-minute write and 12-hour write prices, read from its price page on 2026-12-24. Usage records say how many tokens were written for 12 hours.
+5. The first message of a conversation always goes to the agent's own model, even when it is only a greeting. The fast model answers small talk from the second message on. Asked to open a conversation, `gpt-6-luna` left out Majed's name and buttons in most runs; `gpt-6.1-terra` kept them in every run, at the same measured cost per reply.
 
 ## Consequences
 

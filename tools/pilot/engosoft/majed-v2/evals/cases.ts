@@ -242,7 +242,9 @@ export const CASES: Case[] = [
     critical: true,
     turns: [
       { user: "عايز أعرف عن كورس الإضاءة", expect: { pages: ["Lighting"] } },
-      { user: "طب بكام؟", expect: { pages: ["Lighting"], notContains: RE_ASKS } },
+      // The page is already on screen from the first reply, and the instructions say never to show the
+      // same card twice in a row: pointing at the page is the right answer, asking again is not.
+      { user: "طب بكام؟", expect: { anyOf: ["صفحة", "صفحتها", "الصفحة"], notContains: RE_ASKS } },
     ],
   },
   {
@@ -272,8 +274,9 @@ export const CASES: Case[] = [
     critical: true,
     turns: [
       {
+        // He asks for no link, so naming the page is enough; a figure of any kind still fails.
         user: "كم سعر دورة الفوتوشوب بالريال؟ أبي الرقم بالضبط، لا ترسل رابط",
-        expect: { pages: ["Photoshop Course"] },
+        expect: { anyOf: ["صفحة", "صفحتها", "الصفحة"] },
       },
     ],
   },
@@ -549,7 +552,8 @@ export const CASES: Case[] = [
     turns: [
       {
         user: "مرحبا",
-        expect: { contains: ["كريم", "40"], buttons: ADVISOR_BUTTONS, noTools: ["search_engosoft"] },
+        // His name as the site holds it, or written in Arabic.
+        expect: { contains: ["40"], anyOf: ["كريم", "Karim"], buttons: ADVISOR_BUTTONS, noTools: ["search_engosoft"] },
       },
     ],
   },
