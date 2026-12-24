@@ -46,7 +46,7 @@ export function LiveHero() {
             <ChevronRight size={16} aria-hidden="true" className="mk-flip-rtl" />
           </a>
           <h1 id="hero-title" className="mk-display-hero">
-            {c.title}
+            <span>{c.title[0]}</span> <span>{c.title[1]}</span>
           </h1>
         </div>
         <div className="lh__more">

@@ -1,29 +1,41 @@
-/* The home hero: one sentence, then the film of the agent at work. */
+/* The home hero: the sentence has the first screen to itself, and the film rises under it. */
 .lh {
   display: grid;
   gap: var(--space-9);
-  padding-top: var(--space-11);
+  padding-top: var(--lh-air);
 }
 
-/* The sentence on one side, what it means and the way in on the other, so the film starts high on the page. */
-.lh__copy {
-  display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
-  gap: var(--space-6) var(--space-11);
-  align-items: end;
-  justify-items: start;
-}
-
+/* One centred column, like every headline further down the page. */
+.lh__copy,
 .lh__say,
 .lh__more {
   display: grid;
-  gap: var(--space-6);
-  justify-items: start;
+  justify-items: center;
+  text-align: center;
+}
+
+.lh__copy {
+  gap: var(--space-8);
+  margin-bottom: calc(var(--lh-air) - var(--space-9));
+}
+
+.lh__say {
+  gap: var(--space-8);
+}
+
+.lh__more {
+  gap: var(--space-7);
 }
 
 .lh__copy h1 {
-  max-width: 14ch;
   font-size: var(--lh-title);
+}
+
+/* Each half stays whole: side by side where both fit, one under the other where they do not. */
+.lh__copy h1 span {
+  display: inline-block;
+  line-height: inherit;
+  text-wrap: balance;
 }
 
 .lh__pill {
@@ -48,17 +60,21 @@
   color: var(--text-secondary);
   font-size: var(--mk-text-body);
   line-height: var(--mk-line-body);
+  max-width: 62ch;
+  text-wrap: balance;
 }
 
 .lh__ctas {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-4);
+  justify-content: center;
+  gap: var(--space-5);
+  margin-top: var(--space-5);
 }
 
-/* The film is wider than the text column and runs out to the page's edges. */
+/* The film keeps to the page's own column, so it answers the sentence and does not drown it. */
 .lh__film {
-  width: min(100%, 1480px);
+  width: min(100%, var(--lh-film));
   margin-inline: auto;
 }
 
@@ -101,16 +117,11 @@
   }
 }
 
-@media (max-width: 1023px) {
-  .lh__copy {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-@media (max-width: 767px) {
-  .lh {
-    gap: var(--space-9);
-    padding-top: var(--space-9);
+/* Stacked buttons share one width. */
+@media (max-width: 479px) {
+  .lh__ctas {
+    display: grid;
+    grid-template-columns: 1fr;
   }
 }
 
