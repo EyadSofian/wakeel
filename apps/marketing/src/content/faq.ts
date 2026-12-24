@@ -5,15 +5,15 @@ import type { Faq } from "./platform";
 export const generalFaqs: readonly Faq[] = [
   {
     q: "What is Wakeelk?",
-    a: "A hosted platform for building, running and debugging conversational AI agents. You design an agent in the Studio, connect it to your inbox or app through the Bridge API, and inspect every turn in its trace. It is in private preview.",
+    a: "A hosted platform for building, running and debugging conversational AI agents. You give it your website and files, and it builds an agent that answers customers and works inside your systems, with an inbox, deals and tasks for your team. It is in private preview.",
   },
   {
     q: "How is it different from an inbox or helpdesk?",
-    a: "Wakeelk is the agent, not the inbox. Your channels, contacts and human agents stay in the tool you already use, such as Chatwoot. Wakeelk answers, and hands the conversation to your team when a person is needed.",
+    a: "Wakeelk has a full inbox, but the agent works it first: it answers, acts in your systems and brings in your team when a person is needed. If you already use another inbox, such as Chatwoot, keep it and the agent works through it.",
   },
   {
     q: "Which channels does it support?",
-    a: "Any channel your inbox or provider supports, through the Bridge API. A tested reference adapter connects Chatwoot. Wakeelk does not connect to WhatsApp or other channels directly.",
+    a: "WhatsApp, Instagram, Messenger and a website chat connect directly. Telegram and others connect through your inbox or provider and the Bridge API, and a tested reference adapter connects Chatwoot.",
   },
   {
     q: "Do I need my own model keys?",
@@ -29,7 +29,7 @@ export const generalFaqs: readonly Faq[] = [
   },
   {
     q: "What happens when a person needs to take over?",
-    a: "The agent calls its handoff tool, stops replying and sends your system an event with the reason. Your team answers in your inbox, and releasing the handoff resumes the agent.",
+    a: "The agent stops replying, and your team gets the chat with the reason and a summary. They answer in the Wakeelk inbox or in the one you already use, then hand the chat back to the agent.",
   },
   {
     q: "What support do you offer?",

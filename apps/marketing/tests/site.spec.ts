@@ -80,65 +80,137 @@ test("home has no overflow at tablet and wide widths", async ({ page }) => {
   }
 });
 
-test.describe("hero", () => {
-  test("the slogan is the H1, the scene is one labelled example, and the calls to action lead on", async ({ page }) => {
+test.describe("home", () => {
+  test("the hero says what it is, leads on, and plays a film that can be paused", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/");
-    await expect(page.getByRole("heading", { level: 1, name: "Vibe your AI agent" })).toBeVisible();
-    await expect(page.getByRole("img", { name: /^Example: a store's agent/ })).toBeVisible();
-    await expect(page.locator(".vh__ctas a")).toHaveCount(2);
-    await page.waitForTimeout(5600);
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Customers ask. Your AI agent gets it done." }),
+    ).toBeVisible();
+    await expect(page.locator(".lh__ctas a")).toHaveCount(2);
+    await expect(page.getByRole("img", { name: /^A short film of Wakeelk at work/ })).toBeVisible();
     await page.screenshot({ path: `${SHOTS}/hero-1440.png` });
-    // The scripted conversation ends with every bubble shown, in Arabic and in English.
-    await expect(page.locator(".vh-msg")).toHaveCount(4);
-    expect(
-      await page
-        .locator(".vh-msg")
-        .last()
-        .evaluate((el) => getComputedStyle(el).opacity),
-    ).toBe("1");
-    // Real connections, by name, in text and on the rings.
-    for (const name of ["respond.io", "Salla", "Zid", "Odoo", "HubSpot"]) {
-      await expect(page.locator(".vh__works")).toContainText(name);
+    // It moves by itself, and the button stops it where it is.
+    const camera = () => page.locator(".fm-cam").first().getAttribute("style");
+    const first = await camera();
+    await expect.poll(camera).not.toBe(first);
+    await page.getByRole("button", { name: "Pause the film" }).click();
+    const held = await camera();
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    expect(await camera()).toBe(held);
+    await expect(page.getByRole("button", { name: "Play the film" })).toBeVisible();
+    for (const name of ["respond.io", "Salla", "Odoo", "HubSpot"]) {
+      await expect(page.locator(".lh-strip__group").first()).toContainText(name);
     }
-    await expect(page.locator(".vh-logo[title='Zid']")).toHaveCount(1);
+    await expect(page.locator(".lh-strip")).not.toContainText("Connects to");
   });
 
-  test("Arabic: the title is Arabic, the slogan stays in English beside it, the page is right to left", async ({
-    page,
-  }) => {
+  test("the film tells its story in order: files, agent, inbox, answer, deal, task", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/");
+    await page.getByRole("button", { name: "Pause the film" }).click();
+    const seek = (at: number) =>
+      page
+        .locator(".fm__stage")
+        .evaluate((el, detail) => el.dispatchEvent(new CustomEvent("film:seek", { detail })), at);
+    for (const [at, shot, text] of [
+      [4.2, "drop", "Learned"],
+      [7.8, "ready", "Oasis agent"],
+      [14, "inbox", "Your agent is on it"],
+      [20, "act", "Yes, all 200 are in stock."],
+      [24.5, "deal", "Moved by your agent"],
+      [28.5, "task", "Call Omar about 200 lamps"],
+    ] as const) {
+      await seek(at);
+      const seen = page.locator(`[data-shot="${shot}"]`);
+      await expect(seen).toBeVisible();
+      await expect(seen).toContainText(text);
+      await expect(page.locator(".fm-shot:visible")).toHaveCount(1);
+    }
+  });
+
+  test("the rope ties three knots and shows what hangs on each; the wall lists the product", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/");
+    await page.locator(".tg__text").first().scrollIntoViewIfNeeded();
+    await expect(page.locator(".tg__knot[data-on]")).toHaveCount(3);
+    await expect(page.locator(".tg__item h3")).toHaveCount(3);
+    await expect(page.locator(".ev-tile")).toHaveCount(4);
+    await expect(page.locator(".ev-cell")).toHaveCount(32);
+    // The wall has no hole and no cell left over: every row is full.
+    const rows = await page.locator(".ev__wall").evaluate((el) => {
+      const row = (el.querySelector(".ev-cell") as HTMLElement).offsetHeight;
+      return Math.round((el as HTMLElement).offsetHeight / row);
+    });
+    expect(rows).toBe(6);
+  });
+
+  test("each edition speaks one language: no Latin sentences in the Arabic scenes", async ({ page }) => {
     await page.goto("/ar/");
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("اصنع وكيلك");
-    await expect(page.locator(".vh__slogan")).toHaveText("Vibe your AI agent");
+    const latin = await page.evaluate(() =>
+      [...document.querySelectorAll(".fm p, .fm b, .tg li, .tg p, .ev p, .ev li, .cp p, .cp li, .cl p, h1, h2")]
+        .map((el) => el.textContent ?? "")
+        .filter((t) => /[A-Za-z]+\s+[A-Za-z]+\s+[A-Za-z]+/.test(t)),
+    );
+    expect(latin).toEqual([]);
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.screenshot({ path: `${SHOTS}/hero-ar-1440.png` });
   });
 
-  test("reduced motion: nothing loops and the conversation is complete at once", async ({ browser }) => {
+  test("reduced motion: nothing loops", async ({ browser }) => {
     const ctx = await browser.newContext({ reducedMotion: "reduce", viewport: { width: 1440, height: 900 } });
     const page = await ctx.newPage();
     await page.goto("/");
-    for (const selector of [".vh-ring", ".vh-logo", ".vh-msg", ".mk-band__column"]) {
-      const name = await page
-        .locator(selector)
-        .first()
-        .evaluate((el) => getComputedStyle(el).animationName);
-      expect(name, selector).toBe("none");
-    }
-    expect(
-      await page
-        .locator(".vh-msg")
-        .last()
-        .evaluate((el) => getComputedStyle(el).opacity),
-    ).toBe("1");
+    const loops = await page.evaluate(() =>
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().iterations === Number.POSITIVE_INFINITY)
+        .map((a) => ("animationName" in a ? String(a.animationName) : a.id)),
+    );
+    expect(loops).toEqual([]);
+    // The film stands still on the finished answer, and the rope is already tied.
+    await expect(page.locator('[data-shot="act"]')).toBeVisible();
+    await expect(page.getByRole("button", { name: "Play the film" })).toBeVisible();
+    await page.locator(".tg__text").first().scrollIntoViewIfNeeded();
+    await expect(page.locator(".tg__knot[data-on]")).toHaveCount(3);
     await ctx.close();
   });
 
-  test("on a phone the hero keeps the copy, the conversation and the rings without overflow", async ({ page }) => {
+  test("the inbox, the deals and the website chat show real screens in the page's own language", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    for (const [path, l] of [
+      ["/", "en"],
+      ["/ar/", "ar"],
+    ] as const) {
+      await page.goto(path);
+      const shots = page.locator(".su__shot");
+      await expect(shots).toHaveCount(3);
+      for (const img of await shots.all()) {
+        await img.scrollIntoViewIfNeeded();
+        await expect(img).toHaveAttribute("src", new RegExp(`-${l}\\.webp$`));
+        await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(1660);
+      }
+    }
+  });
+
+  test("the cards step with the arrows, and the tabs with the keyboard", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/");
+    const back = page.getByRole("button", { name: "Previous cards" });
+    await expect(back).toBeDisabled();
+    await page.getByRole("button", { name: "Next cards" }).click();
+    await expect(back).toBeEnabled();
+    await page.getByRole("tab", { name: "Customer support" }).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByRole("tab", { name: "Sales" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("tabpanel")).toContainText("From first message to open deal");
+  });
+
+  test("on a phone the home page keeps every scene without overflow", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/");
-    await expect(page.locator(".vh-chat")).toBeVisible();
+    await expect(page.locator(".fm__stage")).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     await page.screenshot({ path: `${SHOTS}/hero-390.png`, fullPage: false });
   });
@@ -495,7 +567,7 @@ test.describe("Arabic", () => {
     await page.goto("/ar/");
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
     await expect(page.locator("html")).toHaveAttribute("lang", "ar");
-    await expect(page.locator("h1")).toContainText("اصنع وكيلك");
+    await expect(page.locator("h1")).toContainText("عميلك يطلب، ووكيلك يُنجز");
     await expect(page.locator("link[hreflang='en']")).toHaveAttribute("href", "https://wakeelk.org/");
     await expect(page.getByRole("link", { name: "Read the site in English" }).first()).toHaveAttribute("href", "/");
   });

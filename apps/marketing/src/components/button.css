@@ -66,6 +66,14 @@
   background: var(--neutral-800);
 }
 
+.mk-btn--quiet .mk-btn__bg {
+  background: var(--bg-muted);
+}
+
+.mk-btn--quiet:hover .mk-btn__bg {
+  background: var(--border-strong);
+}
+
 /* The window shows one label; the stack holds the label and its copy, one above the other. */
 .mk-btn__window {
   display: block;

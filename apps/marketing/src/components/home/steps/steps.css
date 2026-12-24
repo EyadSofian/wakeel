@@ -1,0 +1,44 @@
+.mk-container .sp {
+  display: grid;
+  gap: var(--mk-section);
+  margin: var(--space-11) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sp__item {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+  align-items: center;
+  gap: var(--space-11);
+}
+
+/* Every second step puts the screen first and keeps it in the wide column. */
+.sp__item:nth-child(even) {
+  grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
+}
+
+.sp__item:nth-child(even) .sp__copy {
+  order: 2;
+}
+
+.sp__copy {
+  display: grid;
+  gap: var(--space-6);
+}
+
+@media (max-width: 1023px) {
+  .mk-container .sp {
+    gap: var(--space-11);
+  }
+
+  .sp__item,
+  .sp__item:nth-child(even) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-8);
+  }
+
+  .sp__item:nth-child(even) .sp__copy {
+    order: 0;
+  }
+}

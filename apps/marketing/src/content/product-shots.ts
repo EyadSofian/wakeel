@@ -1,3 +1,5 @@
+import type { Locale } from "../i18n";
+
 /**
  * Real Studio screenshots (docs/marketing/asset-sources.md). Captured from the Studio's own screenshot
  * harness and mock API, with the workspace renamed to a synthetic one; never drawn or generated. A shot whose
@@ -18,6 +20,8 @@ export interface ProductShot {
   height: number;
   alt: string;
   caption: string;
+  /** The Arabic edition's own capture; without one, both editions show the same file. */
+  ar?: { file: string; alt: string };
 }
 
 /**
@@ -28,26 +32,38 @@ export interface ProductShot {
 export const productShots: Record<ProductShotId, ProductShot> = {
   "vibe-create": {
     id: "vibe-create",
-    file: "/product/vibe-create.jpg",
-    width: 1192,
-    height: 836,
-    alt: "The new-agent screen: a website field, a drop zone for documents and an optional description.",
+    file: "/product/create-en.webp",
+    width: 1660,
+    height: 1162,
+    alt: "The new-agent screen: a website address, a drop zone for documents and one sentence about the job.",
+    ar: {
+      file: "/product/create-ar.webp",
+      alt: "شاشة الوكيل الجديد: عنوان الموقع، ومكان إفلات المستندات، وجملة واحدة عن المهمة.",
+    },
     caption: "Creating an agent from a website and documents. Sample data.",
   },
   "knowledge-stages": {
     id: "knowledge-stages",
-    file: "/product/knowledge-stages.jpg",
-    width: 1376,
-    height: 836,
-    alt: "The knowledge screen: a website being read with its stages, a source with some pages that could not be read and why, and the upload queue.",
+    file: "/product/learn-en.webp",
+    width: 1660,
+    height: 976,
+    alt: "An agent being built: 42 pages found on the website, 17 read so far, and a live count for each stage.",
+    ar: {
+      file: "/product/learn-ar.webp",
+      alt: "وكيل قيد البناء: عُثر على ٤٢ صفحة في الموقع وقُرئ منها ١٧، مع عدد مباشر لكل مرحلة.",
+    },
     caption: "Knowledge being read, stage by stage. Sample data.",
   },
   "test-run": {
     id: "test-run",
-    file: "/product/test-run.jpg",
-    width: 1192,
-    height: 900,
-    alt: "The test chat answering an Arabic question about an order, beside the agent's graph and the run's steps: a knowledge search, two model calls and an orders table lookup, each with its duration.",
+    file: "/product/test-en.webp",
+    width: 1660,
+    height: 975,
+    ar: {
+      file: "/product/test-ar.webp",
+      alt: "محادثة الاختبار تجيب عن سؤال حول طلب، وبجانبها مخطط الوكيل وخطوات التشغيل مع مدة كل خطوة.",
+    },
+    alt: "The test chat answering a question about an order, beside the agent's graph and the run's steps: a knowledge search, two model calls and an orders table lookup, each with its duration.",
     caption: "Testing the draft and seeing every step. Sample data.",
   },
   "build-graph": {
@@ -86,7 +102,14 @@ export const capturedShots: readonly ProductShotId[] = [
   "deliveries",
 ];
 
-export function shot(id: ProductShotId | undefined): ProductShot | null {
+/** The home page's suite panels, one capture per edition (`Suite.tsx`). */
+export const SUITE_SHOTS = ["inbox", "deals", "webchat"].flatMap((n) => [
+  `/product/${n}-en.webp`,
+  `/product/${n}-ar.webp`,
+]);
+
+export function shot(id: ProductShotId | undefined, l: Locale): ProductShot | null {
   if (!id || !capturedShots.includes(id)) return null;
-  return productShots[id];
+  const s = productShots[id];
+  return l === "ar" && s.ar ? { ...s, ...s.ar } : s;
 }

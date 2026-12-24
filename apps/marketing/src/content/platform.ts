@@ -305,8 +305,8 @@ export const features: readonly Feature[] = [
     blurb: "Pause the agent and let your team take over",
     icon: "hand",
     group: "Connect",
-    title: "Hand off when it matters, in the inbox you already use.",
-    lead: "Give the agent a handoff tool and say when to use it. When it hands off, the agent stops replying and your system receives a handoff event with the reason. Your inbox assigns a person, and when they release the conversation the agent picks up again.",
+    title: "Hand off when it matters, in our inbox or yours.",
+    lead: "Give the agent a handoff tool and say when to use it. When it hands off, the agent stops replying and your team gets the chat with the reason and a summary. They answer in the Wakeelk inbox, or your own inbox receives a signed event. When they hand the chat back, the agent picks up again.",
     claimIds: ["handoff", "bridge-api", "inbox"],
     steps: [
       {
@@ -335,11 +335,13 @@ export const features: readonly Feature[] = [
         "The team resolves it and sets the conversation back to pending, which releases the handoff.",
       ],
     },
-    limits: ["Wakeelk is not an inbox. People answer in the tool you already use."],
+    limits: [
+      "With your own inbox, that inbox assigns the person and releases the chat; a reference adapter covers Chatwoot.",
+    ],
     faqs: [
       {
         q: "Can my team reply inside Wakeelk?",
-        a: "No. Wakeelk is the agent; your inbox or helpdesk is where people work. That keeps channels, assignments and reporting in one place.",
+        a: "Yes. The inbox shows every chat, who is handling it and what the agent did. Reply to take one over, add private notes, and hand it back when you are done. You can also keep the inbox you already use.",
       },
     ],
     related: ["bridge-api", "agents-and-tools"],

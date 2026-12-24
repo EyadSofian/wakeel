@@ -81,3 +81,121 @@ export const sheetIn = {
   spring: { type: "spring", duration: 0.9, bounce: 0.08 },
   stagger: 0.09,
 } as const;
+
+/**
+ * Home page scenes (owner, 2026-12-24: "the same theme and motion as ClickUp's landing, as our own").
+ * Everything below drives original scenes; the pages they appear on read no other numbers.
+ */
+
+/**
+ * The hero film. Seconds inside each shot. A camera key is [time, x, y, tilt back, turn, roll, scale]:
+ * px of the film's own 1200-wide frame and degrees. The Arabic edition mirrors x, turn and roll.
+ */
+export type CameraKey = readonly [number, number, number, number, number, number, number];
+export const film = {
+  /** The frame's own width, in px, that the camera keys are written for. */
+  width: 1200,
+  /** A landing card: fall height (z), rise (y) in px, and how long it takes to settle. */
+  land: { z: 190, y: 46, settle: 0.62, fade: 0.16 },
+  /** The coloured light that runs along a card's edge as it lands. */
+  sweep: 1.15,
+  /** Rows changing places. */
+  swap: { time: 0.8, lift: 38, stagger: 0.07 },
+  /** Cross-fade between two shots. */
+  cut: 0.22,
+  shimmer: 1.5,
+  /** The moving daylight: seconds for one pass. */
+  light: 9,
+  /** A thrown file: how long it flies, and how high it is above the page when it leaves the hand. */
+  throw: { time: 0.85, z: 520 },
+  shots: {
+    drop: {
+      length: 5,
+      camera: [
+        [0, 60, 40, 46, -9, 5, 0.86],
+        [1.2, 10, 10, 38, -7, 4, 0.92],
+        [4.4, -14, -14, 32, -5, 3, 0.97],
+        [5, -30, -10, 20, -2, 1, 1.14],
+      ],
+      /** One throw per file: second, start x, start y (px), turn (degrees). */
+      files: [
+        [0.35, -620, -420, -38],
+        [0.72, 640, -460, 34],
+        [1.12, -560, 480, 42],
+        [1.5, 660, 380, -30],
+      ],
+      busy: 2.35,
+      learn: [2.45, 2.75, 3.05, 3.35],
+      fill: 0.8,
+    },
+    ready: {
+      length: 3.5,
+      camera: [
+        [0, -40, 90, 34, 10, -4, 0.84],
+        [0.9, 0, 6, 26, 8, -3.5, 0.94],
+        [3.5, 14, -18, 20, 5, -2.5, 0.99],
+      ],
+      card: 0.05,
+      channels: [0.85, 1.2, 1.55, 1.9],
+    },
+    inbox: {
+      length: 5.9,
+      camera: [
+        [0, 90, 130, 44, -13, -8, 0.86],
+        [0.9, 62, 70, 40, -12, -7.5, 0.9],
+        [3.3, 40, 40, 38, -11, -7, 0.92],
+        [3.85, 262, 14, 32, -9, -6, 1.26],
+        [5.9, 240, -8, 29, -8, -5.5, 1.29],
+      ],
+      rows: [0.35, 0.62, 0.89, 1.16],
+      swap: 1.95,
+      sorted: 2.8,
+      busy: 4,
+    },
+    act: {
+      length: 6.3,
+      camera: [
+        [0, 50, 90, 26, 9, -2, 0.96],
+        [0.8, 20, 30, 21, 7, -2, 1],
+        [1.45, 14, 16, 20, 6.5, -2, 1.01],
+        [2.05, 6, -44, 18, 6, -1.7, 1.02],
+        [6.3, -10, -62, 15, 4, -1, 1.04],
+      ],
+      message: 0.1,
+      agent: 0.95,
+      cards: [1.65, 2.4, 3.15],
+      done: 4.15,
+    },
+    deal: {
+      length: 4.4,
+      camera: [
+        [0, -20, 110, 40, -14, 7, 0.86],
+        [0.9, 24, 44, 34, -12, 6, 0.91],
+        [4.4, 60, 12, 28, -9, 4.5, 0.95],
+      ],
+      card: 0.55,
+      move: 1.75,
+      by: 2.7,
+    },
+    task: {
+      length: 4,
+      camera: [
+        [0, 130, 130, 38, -10, -6, 0.86],
+        [0.9, 70, 56, 33, -9, -5.5, 0.91],
+        [4, 44, 22, 27, -7, -4.5, 0.95],
+      ],
+      rows: [0.15, 0.3, 0.45],
+      card: 1.15,
+      by: 2,
+    },
+  },
+} as const;
+
+/** The knotted rope: the scroll span that draws it, and how far (radians) and how fast each knot sways. */
+export const tangle = { draw: [0, 0.55], sway: 0.045, speed: 0.7 } as const;
+
+/** Headline words settle from muted to full ink as the heading enters. Seconds. */
+export const headline = { word: { duration: 0.5, ease: [0.2, 0, 0, 1] }, stagger: 0.055 } as const;
+
+/** Solution tabs: the panel's rows arrive one after another. */
+export const tabs = { rise: 14, spring: { type: "spring", duration: 0.5, bounce: 0.08 }, stagger: 0.06 } as const;

@@ -1,5 +1,4 @@
 import { type Locale, localePath } from "../i18n";
-import { SUPPORT_EMAIL } from "./commercial";
 import { featuresFor, solutionsFor } from "./localized";
 import type { IconName } from "./platform";
 import { strings } from "./strings";
@@ -138,7 +137,6 @@ export function footerFor(l: Locale): readonly { heading: string; links: readonl
         { label: c.pricing, href: p("/pricing/") },
         { label: c.security, href: p("/security/") },
         { label: c.contact, href: p("/contact/") },
-        { label: SUPPORT_EMAIL, href: `mailto:${SUPPORT_EMAIL}` },
       ],
     },
     {

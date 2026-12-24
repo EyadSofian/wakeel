@@ -134,6 +134,19 @@ button {
 }
 
 /* Type */
+/* The home page's largest line, in the brand's bold cut. */
+.mk-display-hero {
+  font-size: var(--mk-display-hero);
+  line-height: var(--mk-line-display);
+  font-weight: var(--mk-weight-display);
+  letter-spacing: var(--mk-track-display);
+  text-wrap: balance;
+}
+
+[dir="rtl"] .mk-display-hero {
+  line-height: var(--mk-line-display-ar);
+}
+
 .mk-display-1 {
   font-size: var(--mk-display-1);
   line-height: var(--mk-line-display);
@@ -535,6 +548,10 @@ fieldset {
 /* Section backgrounds, for rhythm and contrast between sections. */
 .mk-section--tint {
   background: var(--accent-subtle);
+}
+
+.mk-section--soft {
+  background: var(--bg-subtle);
 }
 
 .mk-section--warm {

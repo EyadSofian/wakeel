@@ -25,15 +25,15 @@ export const solutions: readonly Solution[] = [
     name: "Customer support",
     blurb: "Answer from your policies, hand off with context",
     icon: "headset",
-    title: "Support agents that answer from your policies and know when to step back.",
-    lead: "Answer common questions from your own help content, look up orders, and hand the conversation to your team with a summary when a person is needed.",
+    title: "Support that solves the case, not just the ticket.",
+    lead: "The agent reads your policy, checks the order and gives a real answer. When a case needs a person, your team opens it with the whole story in front of them.",
     problem: [
       "The same questions arrive all day, in Arabic and English, on several channels.",
       "Answers must follow the current policy, not a model’s guess.",
       "When a case needs a person, they should not have to re-read the whole conversation.",
     ],
     workflow: [
-      { step: "Customer asks a question", detail: "From your inbox, through the Bridge API.", kind: "input" },
+      { step: "Customer asks a question", detail: "On WhatsApp, Instagram, Messenger or your website.", kind: "input" },
       {
         step: "Search the help centre",
         detail: "The knowledge base returns the passages; the reply uses them.",
@@ -52,9 +52,9 @@ export const solutions: readonly Solution[] = [
     ],
     integrations: ["chatwoot", "whatsapp", "respond-io", "zendesk", "freshdesk"],
     escalation:
-      "Refunds, complaints and anything the knowledge base does not cover go to your team in your inbox. The bot stays silent until the handoff is released.",
+      "Refunds, complaints and anything the knowledge base does not cover go to your team. The agent stays silent until they hand the chat back.",
     limits: [
-      "Wakeelk is not an inbox; your helpdesk stays where your team works.",
+      "Keep your helpdesk if you have one: it connects through its API, and we set that up with you.",
       "Answers are only as current as the sources you keep in the knowledge base.",
     ],
     faqs: [
@@ -69,34 +69,34 @@ export const solutions: readonly Solution[] = [
     name: "Sales",
     blurb: "Qualify leads and pass them on with context",
     icon: "trending",
-    title: "Qualify leads in the conversation, and pass warm ones to your team.",
-    lead: "Answer product and pricing questions from approved content, collect the details your team needs, record the lead, and hand off when the customer is ready.",
+    title: "From first message to open deal, while your team sleeps.",
+    lead: "The agent answers on price and product, asks the questions your sales team would ask, opens the deal and writes the next step. Your team wakes up to buyers, not to a list of chats.",
     problem: [
       "Leads arrive outside working hours and wait for a reply.",
       "Sales staff spend time on questions the website already answers.",
       "Lead details end up scattered across chats.",
     ],
     workflow: [
-      { step: "Visitor asks about a product", detail: "From web chat or WhatsApp, via your inbox.", kind: "input" },
+      { step: "Visitor asks about a product", detail: "On your website, WhatsApp or Instagram.", kind: "input" },
       {
         step: "Answer from the catalogue",
         detail: "Knowledge base and a prices table, nothing invented.",
         kind: "action",
       },
       { step: "Collect lead details", detail: "Typed questions, saved to a table.", kind: "action" },
-      { step: "Send to your CRM", detail: "Through your CRM’s API, with an HTTP request tool.", kind: "action" },
+      { step: "Open the deal", detail: "In Wakeelk, or in Odoo or Zoho CRM with a ready card.", kind: "action" },
       { step: "Hand off ready buyers", detail: "To the sales team with a summary.", kind: "handoff" },
     ],
     integrations: ["hubspot", "odoo", "salesforce", "n8n", "chatwoot"],
     escalation: "Ready-to-buy and custom requests go to a salesperson with the lead’s answers attached.",
     limits: [
       "Pricing and offers must come from your content; the bot does not negotiate on its own.",
-      "CRM connections run through each CRM’s API; we set them up with you.",
+      "Odoo and Zoho CRM have ready cards; other CRMs connect through their API.",
     ],
     faqs: [
       {
         q: "Can it book meetings?",
-        a: "Yes, through your scheduling tool’s API, for example Cal.com or Calendly, called with an HTTP request tool.",
+        a: "It can email a calendar invitation with a ready card. For live availability, connect your scheduling tool’s API, for example Cal.com or Calendly.",
       },
     ],
   },
@@ -105,8 +105,8 @@ export const solutions: readonly Solution[] = [
     name: "E-commerce",
     blurb: "Order status, product questions and returns",
     icon: "store",
-    title: "Order questions handled, returns routed, stock checked.",
-    lead: "Answer product questions, check order status through your store’s API, explain the returns policy and pass exceptions to a person.",
+    title: "“Where is my order?” answered before you see it.",
+    lead: "The agent checks the order in your store, helps with sizes and stock, and walks the customer through a return. Damaged items and special cases go to a person, with the details collected.",
     problem: [
       "Most messages are “where is my order”, sizes and returns.",
       "Order data lives in the store platform, not in the chat tool.",
@@ -144,8 +144,8 @@ export const solutions: readonly Solution[] = [
     name: "Education",
     blurb: "Course advice, enrolment questions, follow-up",
     icon: "graduation",
-    title: "Course advice that stays accurate to your catalogue.",
-    lead: "Help learners compare courses, understand schedules and prices, and reach an advisor, in Arabic and English.",
+    title: "An advisor for every learner, at any hour.",
+    lead: "The agent understands the learner’s goal, recommends from your catalogue and gives the right date and price. When they are ready to enrol, an advisor takes over knowing what they want.",
     problem: [
       "Prospective learners ask the same comparison questions in many ways.",
       "Course details change every term.",
@@ -176,8 +176,8 @@ export const solutions: readonly Solution[] = [
     name: "Enterprise",
     blurb: "Review, control and deployment requirements",
     icon: "building",
-    title: "Agents your security and operations teams can review.",
-    lead: "Explicit tools, typed data, versioned releases and full traces make an agent something a reviewer can read. Talk to us about capacity, deployment and integration requirements.",
+    title: "AI your security team can say yes to.",
+    lead: "Every tool is listed, every write can need approval, every version is kept and every answer can be traced step by step. Talk to us about capacity, deployment and integrations.",
     problem: [
       "A model must not take actions nobody approved.",
       "Changes need a review trail and a way back.",
@@ -211,8 +211,8 @@ export const solutions: readonly Solution[] = [
     name: "Agencies",
     blurb: "Build and run bots for several clients",
     icon: "briefcase",
-    title: "Build bots for your clients without rebuilding the plumbing.",
-    lead: "Agencies building Arabic and bilingual bots for several clients can keep each client in its own workspace, reuse patterns through export and import, and connect each client’s inbox through the same Bridge API.",
+    title: "Build the agent once. Deliver it to every client.",
+    lead: "Give each client a workspace of their own, start the next agent from the last one, and answer “why did it say that?” from the run itself. You set your fees, and you keep them.",
     problem: [
       "Every client has a different inbox, CRM and policy set.",
       "Hand-written bridge servers and handoff flags are rebuilt for each project.",

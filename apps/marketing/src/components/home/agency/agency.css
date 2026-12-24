@@ -1,0 +1,28 @@
+.ag {
+  display: grid;
+  grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+  align-items: center;
+  gap: var(--space-11);
+  padding: var(--space-11);
+  border-radius: var(--mk-radius-panel);
+  background: var(--brand-orange);
+  color: var(--neutral-950);
+}
+
+.ag .mk-muted,
+.ag .ag__copy li svg {
+  color: inherit;
+}
+
+.ag__copy {
+  display: grid;
+  gap: var(--space-7);
+}
+
+@media (max-width: 1023px) {
+  .ag {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-8);
+    padding: var(--space-9) var(--space-7);
+  }
+}

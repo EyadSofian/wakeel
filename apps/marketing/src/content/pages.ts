@@ -4,8 +4,8 @@ import type { ByLocale } from "../i18n";
 const en = {
   meta: {
     home: [
-      "Wakeelk — Build AI agents that work with your business",
-      "Design conversational AI agents, connect them to the systems you already use, and understand every decision they make. Arabic-aware, with human handoff.",
+      "Wakeelk — AI agents that answer, act and sell",
+      "Give Wakeelk your website and files and get an AI agent on WhatsApp, Instagram, Messenger and your site, with one inbox, deals and tasks for your team.",
     ],
     platform: [
       "Platform — Wakeelk",
@@ -32,7 +32,10 @@ const en = {
       "Security — Wakeelk",
       "How Wakeelk is designed to separate tenants, protect secrets and contain code, and what is not yet in place.",
     ],
-    about: ["About — Wakeelk", "Wakeelk is the agent in the middle: built for teams that already own their channels."],
+    about: [
+      "About — Wakeelk",
+      "Wakeelk builds AI agents that answer customers, act in your systems and work beside your team.",
+    ],
     contact: ["Contact — Wakeelk", "Book a demo or ask a question about Wakeelk."],
     legal: ["Legal — Wakeelk", "Terms of service, privacy, refunds, acceptable use and cookies."],
     notFound: ["Page not found — Wakeelk", "This page does not exist."],
@@ -57,7 +60,7 @@ const en = {
     all: [
       "Integrations",
       "Connect Wakeelk to the tools you already use.",
-      "Wakeelk is the agent in the middle. Your inbox, channels, CRM and store stay where they are. Each entry shows how it connects.",
+      "Your agent works inside the tools you have: channels, CRM, store and sheets. Each entry shows how it connects.",
     ],
     channels: [
       "Channels",
@@ -155,16 +158,16 @@ const en = {
   },
   about: {
     kicker: "About",
-    title: "The agent in the middle.",
-    lead: "Wakeelk (وكيلك, “your agent”) is a platform for building, running and debugging conversational AI agents, for teams that already own their customer channels.",
+    title: "We build agents that do the work.",
+    lead: "Wakeelk (وكيلك, “your agent”) is a platform for building, running and debugging AI agents that answer customers and act in your systems, with an inbox, deals and tasks for the team beside them.",
     sections: [
       [
         "Why it exists",
         "Teams that build support, sales and education bots for the Middle East and North Africa often end up stitching together a bot builder, a hand-written bridge server, an automation tool and a helpdesk. Handoff becomes a flag in a database, Arabic search is an afterthought, and when a bot says something wrong nobody can see why. Wakeelk treats those problems as the product: a first-class API between your inbox and your agent, explicit handoff, Arabic-aware retrieval that is tested, and a full trace of every turn.",
       ],
       [
-        "What it is not",
-        "Wakeelk is not a helpdesk, not a channel provider and not a general automation tool. Those already exist where our customers work. We build the agent that sits between them.",
+        "What we focus on",
+        "The agent comes first. The inbox, the deals and the website chat exist so that people can see what the agent does, take over and hand back. Wakeelk is not a general automation tool, and it works with the helpdesk, CRM and automation you already run.",
       ],
       [
         "Where it is today",
@@ -227,8 +230,8 @@ export type PageCopy = typeof en;
 const ar: PageCopy = {
   meta: {
     home: [
-      "وكيلك — ابنِ وكلاء ذكاء اصطناعي يعملون مع أعمالك",
-      "صمّم وكلاء محادثة بالذكاء الاصطناعي، واربطهم بأنظمتك الحالية، وافهم كل قرار يتخذونه. مصمم للعربية مع التسليم لموظفيك.",
+      "وكيلك — وكلاء ذكاء اصطناعي يجيبون وينفّذون ويبيعون",
+      "أعطِ وكيلك موقعك وملفاتك، واحصل على وكيل ذكاء اصطناعي على واتساب وإنستجرام وماسنجر وموقعك، مع صندوق وارد وصفقات ومهام لفريقك.",
     ],
     platform: [
       "المنصة — وكيلك",
@@ -246,7 +249,7 @@ const ar: PageCopy = {
       "البداية 200 دولار، الأعمال 400 دولار، الوكالات 600 دولار شهريًا، وأقل 5% سنويًا. النماذج مشمولة؛ والمؤسسات بعرض سعر.",
     ],
     security: ["الأمان — وكيلك", "كيف صُمم وكيلك لعزل البيانات وحماية الأسرار واحتواء الكود، وما لم يكتمل بعد."],
-    about: ["من نحن — وكيلك", "وكيلك هو الوكيل في المنتصف، للفرق التي تملك قنواتها بالفعل."],
+    about: ["من نحن — وكيلك", "نبني وكلاء ذكاء اصطناعي يردون على العملاء وينفّذون داخل أنظمتك ويعملون مع فريقك."],
     contact: ["تواصل معنا — وكيلك", "احجز عرضًا أو اسأل سؤالًا عن وكيلك."],
     legal: ["القانونية — وكيلك", "شروط الخدمة والخصوصية والاسترداد والاستخدام المقبول وملفات تعريف الارتباط."],
     notFound: ["الصفحة غير موجودة — وكيلك", "هذه الصفحة غير موجودة."],
@@ -271,7 +274,7 @@ const ar: PageCopy = {
     all: [
       "التكاملات",
       "اربط وكيلك بالأدوات التي تستخدمها.",
-      "وكيلك هو الوكيل في المنتصف. صندوقك وقنواتك ونظام عملائك ومتجرك يبقون حيث هم، وكل تكامل يوضح طريقة الربط.",
+      "يعمل وكيلك داخل أدواتك: القنوات ونظام العملاء والمتجر والجداول. وكل بطاقة توضح طريقة الربط.",
     ],
     channels: [
       "القنوات",
@@ -361,16 +364,16 @@ const ar: PageCopy = {
   },
   about: {
     kicker: "من نحن",
-    title: "الوكيل في المنتصف.",
-    lead: "وكيلك (Wakeelk) منصة لبناء وتشغيل وتصحيح وكلاء المحادثة بالذكاء الاصطناعي، للفرق التي تملك قنوات عملائها بالفعل.",
+    title: "نبني وكلاء يُنجزون العمل.",
+    lead: "وكيلك (Wakeelk) منصة لبناء وكلاء ذكاء اصطناعي يردون على العملاء وينفّذون داخل أنظمتك، ومعهم صندوق وارد وصفقات ومهام لفريقك.",
     sections: [
       [
         "لماذا وُجد",
         "الفرق التي تبني وكلاء دعم ومبيعات وتعليم في الشرق الأوسط وشمال أفريقيا تنتهي غالبًا بتجميع أداة بناء وخادم ربط يدوي وأداة أتمتة ونظام دعم. التسليم يصبح علامة في قاعدة بيانات، والبحث بالعربية فكرة لاحقة، وحين يخطئ الوكيل لا يعرف أحد السبب. وكيلك يجعل هذه المشاكل هي المنتج: واجهة أساسية بين صندوقك ووكيلك، وتسليم صريح، واسترجاع عربي مختبر، وتتبّع كامل لكل جولة.",
       ],
       [
-        "ما ليس هو",
-        "وكيلك ليس نظام دعم ولا مزود قنوات ولا أداة أتمتة عامة؛ فهذه موجودة حيث يعمل عملاؤنا. نحن نبني الوكيل الذي يقف بينها.",
+        "على ماذا نركّز",
+        "الوكيل أولًا. أما صندوق الوارد والصفقات ودردشة الموقع فلكي يرى فريقك ما يفعله الوكيل، ويستلم منه، ويعيد إليه. وكيلك ليس أداة أتمتة عامة، ويعمل مع نظام الدعم ونظام العملاء والأتمتة التي لديك.",
       ],
       [
         "أين هو اليوم",
