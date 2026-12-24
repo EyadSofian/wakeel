@@ -10,11 +10,20 @@
   position: relative;
   height: clamp(380px, 41vw, 560px);
   overflow: hidden;
-  /* The picture melts into the page on all four sides. */
-  mask-image:
-    linear-gradient(to right, transparent, black 7%, black 93%, transparent),
-    linear-gradient(to bottom, transparent, black 12%, black 88%, transparent);
-  mask-composite: intersect;
+  isolation: isolate;
+}
+
+/* The picture melts into the page on all four sides. Page colour laid over it, because a mask over a moving
+   picture is worked out again for every frame. */
+.fm__stage::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: 5;
+  background:
+    linear-gradient(to right, var(--bg-canvas), transparent 7%, transparent 93%, var(--bg-canvas)),
+    linear-gradient(to bottom, var(--bg-canvas), transparent 12%, transparent 88%, var(--bg-canvas));
+  pointer-events: none;
 }
 
 .fm__world {
@@ -89,6 +98,23 @@
   transform-style: preserve-3d;
 }
 
+/* Painted once and then only moved. */
+.fm-cam,
+.fm-light,
+.fm-cam [data-land],
+.fm-cam [data-throw],
+.fm-cam [data-swap],
+.fm-cam [data-move],
+.fm-cam [data-pop],
+.fm-cam [data-fill],
+.fm-glint {
+  will-change: transform, opacity;
+}
+
+.fm-air {
+  will-change: opacity;
+}
+
 .fm-cam svg {
   flex: none;
   width: 1.1em;
@@ -115,47 +141,75 @@
   background-size: 28px 28px;
   opacity: 0.4;
   transform: translateZ(-90px);
-  mask-image: radial-gradient(closest-side, black 40%, transparent);
 }
 
-/* A card has a thick lower edge. While it is in the air (--lift, --swap) the edge and the shadow grow. */
+/* A card has a thick lower edge and a close shadow. The far shadow it has in the air is .fm-air. */
 .fm-card,
 .fm-slab {
-  --air: max(var(--lift, 0), var(--swap, 0));
   position: relative;
-  box-shadow:
-    0 calc(2px + var(--air) * 12px) 0 var(--brand-light-gray),
-    0 calc(6px + var(--air) * 60px) calc(18px + var(--air) * 60px) calc(-6px - var(--air) * 14px) var(--neutral-300);
 }
 
 .fm-card {
   border-radius: 0.8em;
   background: var(--neutral-white);
+  box-shadow:
+    0 3px 0 var(--brand-light-gray),
+    0 10px 24px -8px var(--neutral-300);
 }
 
 .fm-slab {
   background: color-mix(in srgb, var(--neutral-white) 88%, var(--info-subtle));
-  box-shadow:
-    0 calc(1px + var(--air) * 14px) 0 var(--brand-light-gray),
-    0 calc(var(--air) * 40px) calc(var(--air) * 40px) var(--brand-light-gray);
+  box-shadow: 0 1px 0 var(--brand-light-gray);
 }
 
-.fm-bloom {
+.fm-air {
   position: absolute;
-  inset: auto 0 -1.1em;
-  z-index: -1;
-  height: 2.2em;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 60px 70px -20px var(--neutral-400);
+  opacity: 0;
   pointer-events: none;
 }
 
-.fm-bloom i {
+/* The card's own lower edge, cut to its rounded corners. */
+.fm-edge {
   position: absolute;
   inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+/* The light: a bright line on the edge itself and its glow on the card above. */
+.fm-glint {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3em;
   opacity: 0;
   background:
-    radial-gradient(22% 50% at 34% 50%, var(--brand-turquoise), transparent),
-    radial-gradient(22% 50% at 52% 50%, var(--brand-blue), transparent),
-    radial-gradient(20% 50% at 69% 50%, var(--brand-orange), transparent);
+    linear-gradient(
+      to right,
+      transparent 4%,
+      var(--brand-turquoise) 28%,
+      var(--brand-blue) 50%,
+      var(--brand-orange) 72%,
+      transparent 96%
+    )
+    bottom / 100% 5px no-repeat,
+    radial-gradient(50% 100% at 50% 100%, color-mix(in srgb, var(--brand-blue) 26%, transparent), transparent);
+}
+
+.fm-learnt {
+  position: absolute;
+  inset: auto 0 0;
+  height: 7px;
+  background: var(--tint);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+[dir="rtl"] .fm-learnt {
+  transform-origin: right;
 }
 
 .fm-cam [data-tint="turquoise"] {
@@ -223,9 +277,19 @@
   gap: 0.5em;
   padding: 0.2em 0.7em;
   border-radius: 0.5em;
-  background: color-mix(in srgb, var(--brand-blue) 9%, var(--neutral-white));
+  background: var(--neutral-950);
+  color: var(--neutral-white);
   font-weight: var(--type-weight-semibold);
   white-space: nowrap;
+}
+
+.fm-busy .fm-shimmer {
+  --base: var(--neutral-white);
+  --mid: var(--brand-turquoise);
+}
+
+.fm-busy .fm-dots i {
+  background: var(--neutral-white);
 }
 
 .fm-busy img {
@@ -236,11 +300,10 @@
 .fm-shimmer {
   background-image: linear-gradient(
     90deg,
-    var(--neutral-500) 30%,
-    var(--accent-text) 42%,
-    var(--brand-blue) 50%,
-    var(--brand-orange) 58%,
-    var(--neutral-500) 70%
+    var(--base, var(--neutral-700)) 28%,
+    var(--mid, var(--brand-blue)) 44%,
+    var(--brand-orange) 56%,
+    var(--base, var(--neutral-700)) 72%
   );
   background-size: 200% 100%;
   background-clip: text;
@@ -282,38 +345,17 @@
   left: 190px;
   width: 820px;
   padding: 1.3em 1.4em 1.5em;
+  /* The coloured edge is the box's own border, so it turns with it as one piece. */
+  border: 4px solid transparent;
   border-radius: 1.4em;
-  background: var(--neutral-white);
+  background:
+    linear-gradient(var(--neutral-white), var(--neutral-white)) padding-box,
+    linear-gradient(100deg, var(--brand-turquoise), var(--brand-blue) 45%, var(--brand-orange)) border-box;
   box-shadow:
-    0 6px 0 var(--brand-light-gray),
-    0 70px 90px -30px var(--neutral-300);
+    -22px 14px 60px -6px color-mix(in srgb, var(--brand-turquoise) 55%, transparent),
+    22px 14px 60px -6px color-mix(in srgb, var(--brand-orange) 45%, transparent),
+    0 50px 70px -34px var(--neutral-300);
   transform-style: preserve-3d;
-}
-
-/* The glowing edge: a wide soft one under the box and a sharp one around it. */
-.fm-zone::before,
-.fm-zone__edge {
-  content: "";
-  position: absolute;
-  inset: -4px;
-  z-index: -1;
-  border-radius: 1.55em;
-  background: linear-gradient(100deg, var(--brand-turquoise), var(--brand-blue) 45%, var(--brand-orange));
-}
-
-.fm-zone::before {
-  inset: -14px;
-  opacity: 0.55;
-  filter: blur(22px);
-}
-
-.fm-zone::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: 1.4em;
-  background: var(--neutral-white);
 }
 
 .fm-zone__top {
@@ -362,7 +404,7 @@
   grid-template-columns: auto 1fr;
   gap: 0.6em 0.8em;
   align-items: center;
-  padding: 1em;
+  padding: 1.35em 1em;
 }
 
 .fm-file__icon {
@@ -390,6 +432,7 @@
 
 .fm-file__text > b {
   font-size: 1.12em;
+  white-space: nowrap;
 }
 
 .fm-file__note {
@@ -399,6 +442,15 @@
 
 .fm-file__note > * {
   grid-area: 1 / 1;
+}
+
+.fm-file__done {
+  justify-self: start;
+  transform-origin: left;
+}
+
+[dir="rtl"] .fm-file__done {
+  transform-origin: right;
 }
 
 .fm-file__done,
@@ -414,26 +466,6 @@
 .fm-result__note svg {
   width: 0.9em;
   height: 0.9em;
-}
-
-.fm-file__bar {
-  grid-column: 1 / -1;
-  height: 0.34em;
-  overflow: hidden;
-  border-radius: var(--radius-full);
-  background: var(--neutral-150);
-}
-
-.fm-file__bar i {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--tint);
-  transform-origin: left;
-}
-
-[dir="rtl"] .fm-file__bar i {
-  transform-origin: right;
 }
 
 /* Shot 2: the agent and its channels. */
@@ -695,22 +727,23 @@
 .fm-group > b {
   padding: 0.12em 0.7em;
   border-radius: 0.4em;
-  background: var(--neutral-950);
-  color: var(--neutral-white);
+  background: var(--neutral-150);
 }
 
-.fm-group__by,
+/* What the agent did. The strongest words in the picture. */
 .fm-by {
   display: inline-flex;
   align-items: center;
   gap: 0.5em;
   margin-inline-start: 0.5em;
-  color: var(--text-secondary);
+  padding: 0.28em 0.85em;
+  border-radius: var(--radius-full);
+  background: var(--neutral-950);
+  color: var(--neutral-white);
   font-weight: var(--type-weight-semibold);
   white-space: nowrap;
 }
 
-.fm-group__by img,
 .fm-by img {
   width: 1.5em;
   height: auto;
@@ -827,7 +860,7 @@
   --fm-gap: 22px;
   position: relative;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--fm-gap);
   padding: 1.2em 1.4em;
   transform-style: preserve-3d;
@@ -835,7 +868,7 @@
 
 .fm-column {
   display: grid;
-  gap: 0.7em;
+  gap: 1.3em;
   align-content: start;
   min-height: 620px;
   padding: 0.8em;
@@ -884,7 +917,7 @@
 /* The travelling card stands over the first column's free place and is exactly one column wide. */
 .fm-carry {
   position: absolute;
-  top: calc(1.2em + 0.8em + 1.6em + 0.7em);
+  top: calc(1.2em + 0.8em + 1.6em + 1.3em);
   inset-inline-start: 1.4em;
   width: calc((100% - 2.8em - 2 * var(--fm-gap)) / 3);
   padding-inline: 0.8em;
@@ -893,14 +926,11 @@
 
 .fm-carry .fm-by {
   position: absolute;
-  bottom: -1.45em;
+  bottom: -1.5em;
   inset-inline-end: 1.6em;
+  width: max-content;
   margin: 0;
-  padding: 0.25em 0.7em;
-  border-radius: var(--radius-full);
-  background: var(--neutral-950);
-  color: var(--neutral-white);
-  font-size: 0.82em;
+  font-size: 0.88em;
 }
 
 /* Shot 6: the task. */
@@ -919,9 +949,7 @@
 }
 
 .fm-fresh .fm-by {
-  height: 52px;
-  margin-inline-start: 1em;
-  color: var(--info-text);
+  margin: 0.55em 0.9em;
 }
 
 .fm-tick {
@@ -954,7 +982,7 @@
   }
 
   .fm-file {
-    padding: 0.8em;
+    padding: 1.1em 0.8em;
   }
 
   .fm-files {
@@ -1028,7 +1056,44 @@
   }
 
   .fm-board {
-    width: 900px;
+    width: 1000px;
+  }
+
+  .fm-deal {
+    padding-inline: 0.7em;
+  }
+
+  .fm-deal__foot {
+    gap: 0.4em;
+  }
+
+  /* The camera travels less here, so the board itself stands nearer to the column the deal moves to. */
+  .fm-shot[data-shot="deal"] .fm-app {
+    left: -190px;
+  }
+
+  [dir="rtl"] .fm-shot[data-shot="deal"] .fm-app {
+    right: -190px;
+    left: auto;
+  }
+
+  /* The question and what the agent does about it fit in one look. */
+  .fm-group,
+  .fm-rows .fm-row__text {
+    font-size: 0.8em;
+    gap: 0.45em;
+  }
+
+  .fm-rows .fm-busy {
+    padding-inline: 0.5em;
+  }
+
+  .fm-rows .fm-dots {
+    display: none;
+  }
+
+  .fm__toggle {
+    bottom: calc(-1 * var(--space-6));
   }
 }
 

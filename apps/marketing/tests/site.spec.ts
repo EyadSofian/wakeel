@@ -135,16 +135,21 @@ test.describe("home", () => {
     for (const [at, shot, text] of [
       [4.2, "drop", "Learned"],
       [7.8, "ready", "Oasis agent"],
-      [14, "inbox", "Your agent is on it"],
-      [20, "act", "Yes, all 200 are in stock."],
+      [14, "inbox", "On it now"],
+      [20, "act", "Yes, you get the company price."],
       [24.5, "deal", "Moved by your agent"],
-      [28.5, "task", "Call Omar about 200 lamps"],
+      [28.5, "task", "Call Omar about his team"],
     ] as const) {
       await seek(at);
       const seen = page.locator(`[data-shot="${shot}"]`);
       await expect(seen).toBeVisible();
       await expect(seen).toContainText(text);
-      await expect(page.locator(".fm-shot:visible")).toHaveCount(1);
+      // The next shot may already be painted underneath; this one is whole and on top of it.
+      const front = await page.locator(".fm-shot:visible").evaluateAll((all) => {
+        const top = all.reduce((a, b) => (Number(b.style.zIndex) > Number(a.style.zIndex) ? b : a));
+        return [top.getAttribute("data-shot"), top.style.opacity];
+      });
+      expect(front).toEqual([shot, "1"]);
     }
   });
 

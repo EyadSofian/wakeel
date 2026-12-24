@@ -1,5 +1,4 @@
 import {
-  BadgeCheck,
   Bot,
   CalendarClock,
   Check,
@@ -11,11 +10,11 @@ import {
   Handshake,
   Inbox,
   ListChecks,
-  Package,
   Pause,
   Play,
   Search,
   Tag,
+  Users,
 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { type FilmChannel, type FilmCopy, homeFilm, type Tint } from "../../../content/home-film";
@@ -25,7 +24,7 @@ import { type FilmPlayer, filmPlayer, STILL } from "./play";
 import "./film.css";
 
 const FILE_ICON = { pdf: FileText, sheet: FileSpreadsheet, doc: FileText, site: Globe } as const;
-const CARD_ICON = { stock: Package, price: Tag, deal: Handshake } as const;
+const CARD_ICON = { places: Users, price: Tag, deal: Handshake } as const;
 const RAIL_ICON = [Bot, Inbox, Handshake, ListChecks] as const;
 const S = F.shots;
 
@@ -49,12 +48,21 @@ function Avatar({ text, tint }: { text: string; tint: Tint }) {
   );
 }
 
-/** The light that runs along a card's lower edge when it lands. */
-function Bloom({ at }: { at: number }) {
+/**
+ * What a card carries besides its words: its shadow while it is in the air, and its own lower edge, cut to
+ * the card's shape. Along that edge runs the light when it lands (`at`), and what it has learned (children).
+ */
+function Edge({ at = [], children }: { at?: readonly number[]; children?: ReactNode }) {
   return (
-    <span className="fm-bloom">
-      <i data-sweep={at} />
-    </span>
+    <>
+      <i className="fm-air" />
+      <span className="fm-edge">
+        {children}
+        {at.map((x) => (
+          <i key={x} className="fm-glint" data-sweep={x} />
+        ))}
+      </span>
+    </>
   );
 }
 
@@ -121,7 +129,6 @@ function Drop({ c }: { c: FilmCopy["drop"] }) {
     <Shot id="drop">
       <div className="fm-floor" />
       <div className="fm-zone">
-        <span className="fm-zone__edge" />
         <div className="fm-zone__top">
           <b>{c.title}</b>
           <span className="fm-zone__state">
@@ -146,16 +153,15 @@ function Drop({ c }: { c: FilmCopy["drop"] }) {
                     <b>{f.name}</b>
                     <span className="fm-file__note">
                       <span data-hide={learn + S.drop.fill}>{f.note}</span>
-                      <span className="fm-file__done" data-show={learn + S.drop.fill}>
+                      <span className="fm-file__done" data-pop={learn + S.drop.fill + 0.12}>
                         <Check strokeWidth={3} />
                         {c.learned}
                       </span>
                     </span>
                   </span>
-                  <span className="fm-file__bar" data-tint={f.tint}>
-                    <i data-fill={`${learn},${S.drop.fill}`} />
-                  </span>
-                  <Bloom at={at + F.throw.time * 0.45} />
+                  <Edge at={[at + F.throw.time * 0.45]}>
+                    <i className="fm-learnt" data-tint={f.tint} data-fill={`${learn},${S.drop.fill}`} />
+                  </Edge>
                 </div>
               </div>
             );
@@ -184,7 +190,7 @@ function Ready({ c }: { c: FilmCopy["ready"] }) {
             </span>
             <span className="fm-soft">{c.line}</span>
           </span>
-          <Bloom at={S.ready.card + 0.25} />
+          <Edge at={[S.ready.card + 0.25]} />
         </div>
         <div className="fm-ready__row">
           {c.channels.map((x, i) => {
@@ -193,10 +199,10 @@ function Ready({ c }: { c: FilmCopy["ready"] }) {
               <div key={x.id} className="fm-tile fm-card" data-land={at}>
                 <Channel id={x.id} />
                 <b>{x.name}</b>
-                <span className="fm-tile__on" data-show={at + 0.45}>
+                <span className="fm-tile__on" data-pop={at + 0.45}>
                   <Check strokeWidth={3} />
                 </span>
-                <Bloom at={at + 0.2} />
+                <Edge at={[at + 0.2]} />
               </div>
             );
           })}
@@ -229,7 +235,7 @@ function InboxShot({ c }: { c: FilmCopy }) {
           <div className="fm-group">
             <b>{x.group}</b>
             <span>{x.rows.length.toLocaleString(c === homeFilm.ar ? "ar-EG" : "en")}</span>
-            <span className="fm-group__by" data-show={S.inbox.sorted}>
+            <span className="fm-by" data-pop={S.inbox.sorted}>
               <Mark />
               {x.sorted}
             </span>
@@ -256,7 +262,7 @@ function InboxShot({ c }: { c: FilmCopy }) {
                     <Flag strokeWidth={0} />
                     {r.urgency}
                   </span>
-                  {r.rank === 0 ? <Bloom at={S.inbox.busy} /> : null}
+                  <Edge at={r.rank === 0 ? [S.inbox.busy] : []} />
                 </div>
               </div>
             ))}
@@ -328,7 +334,7 @@ function Act({ c }: { c: FilmCopy }) {
                       <Check strokeWidth={3} />
                       {r.note}
                     </span>
-                    <Bloom at={at + 0.2} />
+                    <Edge at={[at + 0.2]} />
                   </div>
                 );
               })}
@@ -378,10 +384,9 @@ function Deal({ c }: { c: FilmCopy }) {
             <div className="fm-carry" data-move={S.deal.move}>
               <div className="fm-deal fm-card" data-land={S.deal.card}>
                 <DealCard x={x.card} />
-                <Bloom at={S.deal.card + 0.2} />
-                <Bloom at={S.deal.move + F.swap.time * 0.85} />
+                <Edge at={[S.deal.card + 0.2, S.deal.move + F.swap.time * 0.85]} />
               </div>
-              <span className="fm-by" data-show={S.deal.by}>
+              <span className="fm-by" data-pop={S.deal.by}>
                 <Mark />
                 {x.by}
               </span>
@@ -425,16 +430,17 @@ function Task({ c }: { c: FilmCopy }) {
           <div className="fm-fresh">
             <div className="fm-row fm-row--task fm-card" data-land={S.task.card}>
               {row(x.fresh, "blue")}
-              <Bloom at={S.task.card + 0.25} />
+              <Edge at={[S.task.card + 0.25]} />
             </div>
-            <span className="fm-by" data-show={S.task.by}>
-              <BadgeCheck />
+            <span className="fm-by" data-pop={S.task.by}>
+              <Mark />
               {x.by}
             </span>
           </div>
           {x.rows.map((r, i) => (
             <div key={r.name} className="fm-row fm-row--task fm-slab" data-land={S.task.rows[i]}>
               {row(r, r.tint)}
+              <Edge />
             </div>
           ))}
         </div>
