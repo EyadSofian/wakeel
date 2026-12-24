@@ -32,6 +32,7 @@ export function ChannelTemplates({
   return (
     <Dialog
       open
+      scrollBody
       onOpenChange={(open) => !open && onClose()}
       title={f("templates.manage")}
       description={f("templates.manage.about")}

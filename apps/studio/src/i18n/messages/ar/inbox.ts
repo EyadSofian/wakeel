@@ -50,7 +50,6 @@ export const inboxAr: Record<keyof typeof inboxEn, string> = {
   "inbox.composer.notePlaceholder": "اكتب ملاحظة يراها فريقك فقط",
   "inbox.composer.send": "إرسال",
   "inbox.composer.addNote": "إضافة الملاحظة",
-  "inbox.composer.templateOnly": "نافذة الرد مغلقة. يمكن إرسال قالب معتمد فقط.",
   "inbox.composer.reopens": "هذه المحادثة منتهية. ردك يفتحها من جديد.",
   "inbox.composer.windowLeft": "تُغلق نافذة الرد بعد {hours} س {minutes} د.",
   "inbox.composer.tag": "مرّ أكثر من 24 ساعة. سيُرسل ردك بوسم الموظف البشري.",

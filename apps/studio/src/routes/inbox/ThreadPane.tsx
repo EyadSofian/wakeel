@@ -124,6 +124,35 @@ function Loaded({
   const [resolving, setResolving] = useState(false);
   const [assigning, setAssigning] = useState(false);
   const logRef = useRef<HTMLDivElement>(null);
+  const atEnd = useRef(true);
+  // A picture that loads late or a composer that grows must not push the newest line out of sight.
+  // Someone reading further up is left where they are.
+  useEffect(() => {
+    const log = logRef.current;
+    if (!log) return;
+    const follow = () => {
+      if (atEnd.current) log.scrollTop = log.scrollHeight;
+    };
+    // Only moving up leaves the end: the lines may have grown since the scroll this event reports.
+    let last = log.scrollTop;
+    const moved = () => {
+      if (log.scrollHeight - log.clientHeight - log.scrollTop < 48) atEnd.current = true;
+      else if (log.scrollTop < last) atEnd.current = false;
+      last = log.scrollTop;
+    };
+    const observer = new ResizeObserver(follow);
+    observer.observe(log);
+    log.addEventListener("scroll", moved, { passive: true });
+    // Media events do not bubble; they are heard on the way down.
+    log.addEventListener("load", follow, true);
+    log.addEventListener("loadedmetadata", follow, true);
+    return () => {
+      observer.disconnect();
+      log.removeEventListener("scroll", moved);
+      log.removeEventListener("load", follow, true);
+      log.removeEventListener("loadedmetadata", follow, true);
+    };
+  }, []);
   // Scrolls the conversation itself to the newest line, never the page around it.
   useEffect(() => {
     const log = logRef.current;
@@ -397,7 +426,7 @@ function Composer({ workspaceId, threadId, data }: { workspaceId: string; thread
   const [choosing, setChoosing] = useState(false);
   const files = tab === "reply" ? attached : [];
   const waiting = files.some((u) => u.state !== "ready");
-  const templates = tab === "reply" && data.thread.channelKind === "whatsapp";
+  const whatsapp = data.thread.channelKind === "whatsapp";
   const attach = (list: FileList | null) => {
     if (list && list.length > 0) setFull(!uploads.add(workspaceId, threadId, [...list]));
   };
@@ -448,6 +477,16 @@ function Composer({ workspaceId, threadId, data }: { workspaceId: string; thread
         ) : tab === "reply" && send.isError ? (
           <ProblemBanner error={send.error} />
         ) : null}
+        {blocked ? (
+          <div className="wk-composer__notice" role="status">
+            <p>{f(whatsapp ? "templates.windowClosed" : "files.windowClosed")}</p>
+            {whatsapp ? (
+              <Button variant="primary" size="compact" onClick={() => setChoosing(true)}>
+                {f("templates.send")}
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
         {tab === "note" && addNote.isError ? <ProblemBanner error={addNote.error} /> : null}
         <div className="wk-composer__box">
           <div className="wk-composer__tabs" role="tablist">
@@ -472,7 +511,8 @@ function Composer({ workspaceId, threadId, data }: { workspaceId: string; thread
           ) : null}
           <textarea
             aria-label={t(tab === "reply" ? "inbox.composer.reply" : "inbox.composer.note")}
-            dir="auto"
+            // Empty, `auto` means left to right, which puts the Arabic placeholder on the wrong side.
+            dir={text ? "auto" : undefined}
             rows={2}
             className="wk-composer__input"
             placeholder={t(tab === "reply" ? "inbox.composer.replyPlaceholder" : "inbox.composer.notePlaceholder")}
@@ -511,23 +551,20 @@ function Composer({ workspaceId, threadId, data }: { workspaceId: string; thread
                   icon={<Paperclip />}
                   onClick={() => picker.current?.click()}
                 />
-                {templates ? (
+                {whatsapp && !blocked ? (
                   <Button
-                    variant={blocked ? "secondary" : "ghost"}
+                    variant="ghost"
                     size="compact"
+                    aria-label={f("templates.send")}
+                    title={f("templates.send")}
                     icon={<LayoutTemplate />}
-                    {...(blocked ? {} : { "aria-label": f("templates.send"), title: f("templates.send") })}
                     onClick={() => setChoosing(true)}
-                  >
-                    {blocked ? f("templates.send") : null}
-                  </Button>
+                  />
                 ) : null}
               </div>
             ) : null}
-            <p className="wk-composer__hint" data-tone={tab === "reply" && window === "closed" ? "warning" : undefined}>
-              {tab === "reply" && window === "closed" ? (
-                t("inbox.composer.templateOnly")
-              ) : tab === "reply" && data.thread.status === "resolved" ? (
+            <p className="wk-composer__hint">
+              {blocked ? null : tab === "reply" && data.thread.status === "resolved" ? (
                 t("inbox.composer.reopens")
               ) : tab === "reply" && data.thread.handler === "ai" && !data.thread.aiPaused ? (
                 t("inbox.composer.agentActive")

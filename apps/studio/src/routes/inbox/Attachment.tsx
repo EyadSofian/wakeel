@@ -57,7 +57,7 @@ export function Attachment({
           onClick={() => download.mutate(file.id)}
         >
           <FileDown aria-hidden="true" />
-          <bdi dir="auto" className="wk-file__name">
+          <bdi dir="auto" className="wk-file__name" title={name}>
             {name}
           </bdi>
           {file.sizeBytes !== null ? (

@@ -12,7 +12,15 @@ import {
   releaseThread,
   removeUnusedFiles,
 } from "../src/pipeline/index";
-import { completeUpload, createChannel, createUpload, getThreadDetail, getUpload, sendReply } from "../src/store/index";
+import {
+  completeUpload,
+  createChannel,
+  createUpload,
+  getThreadDetail,
+  getUpload,
+  readWebChat,
+  sendReply,
+} from "../src/store/index";
 
 /**
  * The whole path with a real driver's parser and a recording provider: a webhook body in, a member's
@@ -612,5 +620,15 @@ describe("a customer's file (ADR-133 §1 and §3)", () => {
     const body = JSON.parse(provider.calls[0]?.body ?? "{}");
     expect(body).toMatchObject({ type: "document", document: { filename: "offer.pdf", caption: "العرض" } });
     expect(body.document.link).toMatch(/^\w+:/);
+    // The website chat reads the same message as a named, signed link; unsigned, it keeps the name.
+    const visitor = { channelId: t.channel.id, visitorId: "201012345678", afterSeq: 1 };
+    const shown = await db.withWorkspace(t.ws, (tx) =>
+      readWebChat(tx, visitor, async (_key, name) => `https://files.example.test/${name}?signed`),
+    );
+    expect(shown.messages).toMatchObject([
+      { text: "العرض", files: [{ name: "offer.pdf", url: "https://files.example.test/offer.pdf?signed" }] },
+    ]);
+    const unsigned = await db.withWorkspace(t.ws, (tx) => readWebChat(tx, visitor));
+    expect(unsigned.messages[0]?.text).toBe("العرض\noffer.pdf");
   });
 });

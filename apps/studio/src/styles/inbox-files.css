@@ -181,8 +181,9 @@ button.wk-template:hover {
   flex-direction: column;
   gap: var(--space-3);
   padding: var(--space-5);
+  border: var(--size-hairline) solid var(--border-hairline);
   border-radius: var(--radius-md);
-  background: var(--bg-subtle);
+  background: var(--bg-surface);
 }
 .wk-template__preview h3 {
   margin: 0;
@@ -203,4 +204,14 @@ button.wk-template:hover {
   border: var(--size-hairline) solid var(--border-strong);
   border-radius: var(--radius-md);
   font-size: var(--font-size-small);
+}
+
+/* Beside the customer panel on a small screen the name comes first; who holds the conversation is in that panel. */
+.wk-thread-head {
+  container-type: inline-size;
+}
+@container (max-width: 30rem) {
+  .wk-thread-head .wk-handler {
+    display: none;
+  }
 }

@@ -42,6 +42,7 @@ export function TemplateDialog({
   return (
     <Dialog
       open
+      scrollBody
       onOpenChange={(open) => !open && onClose()}
       title={f("templates.title")}
       description={f("templates.about")}
@@ -50,15 +51,17 @@ export function TemplateDialog({
           <Button size="large" onClick={onClose}>
             {f("templates.cancel")}
           </Button>
-          <Button
-            type="submit"
-            form="template-form"
-            variant="primary"
-            size="large"
-            disabled={!filled || send.isPending}
-          >
-            {f("templates.confirm")}
-          </Button>
+          {chosen ? (
+            <Button
+              type="submit"
+              form="template-form"
+              variant="primary"
+              size="large"
+              disabled={!filled || send.isPending}
+            >
+              {f("templates.confirm")}
+            </Button>
+          ) : null}
         </>
       }
     >
@@ -100,11 +103,9 @@ export function TemplateDialog({
               {previewTemplate(chosen, values)}
             </p>
             {chosen.buttons.length > 0 ? (
-              <ul>
+              <ul dir="auto">
                 {chosen.buttons.map((b) => (
-                  <li key={b} dir="auto">
-                    {b}
-                  </li>
+                  <li key={b}>{b}</li>
                 ))}
               </ul>
             ) : null}
@@ -117,7 +118,12 @@ export function TemplateDialog({
           <Skeleton className="h-10" />
         </div>
       ) : list.isError ? (
-        <ProblemBanner error={list.error} />
+        <>
+          <ProblemBanner error={list.error} />
+          <Button className="self-start" onClick={() => void list.refetch()}>
+            {f("templates.reload")}
+          </Button>
+        </>
       ) : list.data.length === 0 ? (
         <EmptyState title={f("templates.empty.title")} detail={f("templates.empty.detail")} />
       ) : (
@@ -126,6 +132,9 @@ export function TemplateDialog({
     </Dialog>
   );
 }
+
+const STATUSES = ["pending", "rejected", "paused", "disabled"] as const;
+const isKnownStatus = (s: string): s is (typeof STATUSES)[number] => (STATUSES as readonly string[]).includes(s);
 
 /** Templates by name and text. Without `onChoose` it only shows them, as the Channels page does. */
 export function TemplateList({
@@ -153,7 +162,11 @@ export function TemplateList({
       </span>
       {sendable(t) ? null : (
         <span className="wk-template__why">
-          {t.unsupported ? f(`templates.why.${t.unsupported}`) : f("templates.why.status", { status: t.status })}
+          {t.unsupported
+            ? f(`templates.why.${t.unsupported}`)
+            : isKnownStatus(t.status)
+              ? f(`templates.status.${t.status}`)
+              : f("templates.why.status", { status: t.status })}
         </span>
       )}
     </>

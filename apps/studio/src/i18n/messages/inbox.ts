@@ -52,7 +52,6 @@ export const inboxEn = {
   "inbox.composer.notePlaceholder": "Write a note only your team sees",
   "inbox.composer.send": "Send",
   "inbox.composer.addNote": "Add note",
-  "inbox.composer.templateOnly": "The reply window is closed. Only an approved template can be sent.",
   "inbox.composer.reopens": "This conversation is resolved. Your reply opens it again.",
   "inbox.composer.windowLeft": "The reply window closes in {hours} h {minutes} m.",
   "inbox.composer.tag": "More than 24 hours have passed. Your reply goes out under the human agent tag.",
