@@ -105,6 +105,25 @@ test.describe("home", () => {
     await expect(page.locator(".lh-strip")).not.toContainText("Connects to");
   });
 
+  test("on a laptop the sentence and both buttons have the first screen, with the film rising under them", async ({
+    page,
+  }) => {
+    for (const [width, height] of [
+      [1440, 900],
+      [1280, 720],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      for (const path of ["/", "/ar/"]) {
+        await page.goto(path);
+        const note = await page.locator(".lh__more").boundingBox();
+        const film = await page.locator(".fm__stage").boundingBox();
+        if (!note || !film) throw new Error("the hero is missing a part");
+        expect(film.y - (note.y + note.height), `${path} air at ${width}`).toBeGreaterThanOrEqual(36);
+        expect(film.y, `${path} film in view at ${width}`).toBeLessThan(height - 60);
+      }
+    }
+  });
+
   test("the film tells its story in order: files, agent, inbox, answer, deal, task", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/");
