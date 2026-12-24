@@ -1,6 +1,6 @@
 # ADR-132 — The public home page: a coded film and full brand colours
 
-Status: proposed; directed by Eyad in chat on 2026-12-24 · Date: 2026-12-24
+Status: accepted (Eyad, 2026-12-24) · Date: 2026-12-24
 
 ## Context
 
@@ -27,5 +27,5 @@ The Studio and the Back Office do not change. No shared token changes.
 
 ## Consequences
 
-- docs/05 needs a short note that points here once this is accepted.
+- docs/05 points here from its list of what is never used and from its rule on looping animation.
 - The film repeats some product wording. `claims.ts` stays the source, and a change there must be checked against `home-film.ts` and `home-everything.ts`.
