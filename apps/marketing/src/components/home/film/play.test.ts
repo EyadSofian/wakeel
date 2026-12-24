@@ -24,6 +24,32 @@ describe("the hero film", () => {
     }
   });
 
+  it("never brings the camera to rest inside a shot, and carries on through the cut", () => {
+    for (const id of SHOT_IDS) {
+      const { camera, length } = film.shots[id];
+      const step = 1 / 30;
+      for (let t = 0; t < length + film.cut; t += step) {
+        const a = cameraAt(camera, t);
+        const b = cameraAt(camera, t + step);
+        const moved = a.reduce((n, v, i) => n + Math.abs((b[i] ?? 0) - v), 0);
+        expect(moved, `${id} at ${t.toFixed(2)}`).toBeGreaterThan(0.05);
+      }
+    }
+  });
+
+  it("does not run past its keys", () => {
+    for (const id of SHOT_IDS) {
+      const { camera, length } = film.shots[id];
+      for (let t = 0; t <= length; t += 0.05) {
+        cameraAt(camera, t).forEach((v, n) => {
+          const all = camera.map((k) => k[n + 1] ?? 0);
+          expect(v, `${id} at ${t.toFixed(2)}`).toBeGreaterThanOrEqual(Math.min(...all) - 1e-9);
+          expect(v, `${id} at ${t.toFixed(2)}`).toBeLessThanOrEqual(Math.max(...all) + 1e-9);
+        });
+      }
+    }
+  });
+
   it("holds the still frame inside the conversation, after the answer", () => {
     const before = film.shots.drop.length + film.shots.ready.length + film.shots.inbox.length;
     expect(STILL).toBeGreaterThan(before + film.shots.act.done);

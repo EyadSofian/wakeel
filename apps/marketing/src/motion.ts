@@ -101,8 +101,11 @@ export const film = {
   sweep: 1.15,
   /** Rows changing places. */
   swap: { time: 0.8, lift: 38, stagger: 0.07 },
-  /** Cross-fade between two shots. */
-  cut: 0.22,
+  /** Cross-fade between two shots, and how early the next one is painted. */
+  cut: 0.26,
+  warm: 0.7,
+  /** What the agent did, in a label that springs out. */
+  pop: { from: 0.55, time: 0.6 },
   shimmer: 1.5,
   /** The moving daylight: seconds for one pass. */
   light: 9,
@@ -112,9 +115,9 @@ export const film = {
     drop: {
       length: 5,
       camera: [
-        [0, 60, 40, 46, -9, 5, 0.86],
+        [0, 60, 40, 46, -9, 5, 0.84],
         [1.2, 10, 10, 38, -7, 4, 0.92],
-        [4.4, -14, -14, 32, -5, 3, 0.97],
+        [4.3, -14, -14, 30, -5, 3, 1],
         [5, -30, -10, 20, -2, 1, 1.14],
       ],
       /** One throw per file: second, start x, start y (px), turn (degrees). */
@@ -169,9 +172,11 @@ export const film = {
     deal: {
       length: 4.4,
       camera: [
-        [0, -20, 110, 40, -14, 7, 0.86],
-        [0.9, 24, 44, 34, -12, 6, 0.91],
-        [4.4, 60, 12, 28, -9, 4.5, 0.95],
+        [0, -20, 120, 42, -14, 7, 0.86],
+        [0.9, 110, 40, 35, -12, 6, 1],
+        [1.8, 124, 22, 32, -11, 5.5, 1.06],
+        [2.6, -10, 8, 28, -9, 4.5, 1.09],
+        [4.4, -40, -4, 24, -7, 3.6, 1.13],
       ],
       card: 0.55,
       move: 1.75,
@@ -180,9 +185,9 @@ export const film = {
     task: {
       length: 4,
       camera: [
-        [0, 130, 130, 38, -10, -6, 0.86],
-        [0.9, 70, 56, 33, -9, -5.5, 0.91],
-        [4, 44, 22, 27, -7, -4.5, 0.95],
+        [0, 130, 130, 40, -10, -6, 0.86],
+        [0.9, 90, 56, 34, -9, -5.5, 0.94],
+        [4, 100, 10, 25, -7, -4, 1.08],
       ],
       rows: [0.15, 0.3, 0.45],
       card: 1.15,

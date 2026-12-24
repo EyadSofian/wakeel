@@ -194,7 +194,7 @@ export const homeScenes: Record<Locale, HomeScenesCopy> = {
         ],
         handoff: {
           reason: "Customer asked for a person",
-          summary: "Lamp arrived broken. Order 4790. Wants a refund.",
+          summary: "Order 4790 arrived damaged. Wants a refund.",
           to: "Mona, support",
         },
         followup: {
@@ -271,8 +271,8 @@ export const homeScenes: Record<Locale, HomeScenesCopy> = {
         url: "oasis-store.example",
         build: "Build my agent",
         hello: "Hi, I am the Oasis Store agent. I have read your site.",
-        ask: "Which lamp suits a small desk?",
-        answer: "The Noor lamp. It is 38 cm tall and in stock in white and black.",
+        ask: "Can I pay in instalments?",
+        answer: "Yes, over 3 or 6 months. Shall I send you the details?",
       },
     },
   },
@@ -391,7 +391,7 @@ export const homeScenes: Record<Locale, HomeScenesCopy> = {
         ],
         handoff: {
           reason: "طلب العميل التحدث إلى شخص",
-          summary: "وصل المصباح مكسورًا. الطلب ٤٧٩٠. يريد استرداد المبلغ.",
+          summary: "وصل الطلب ٤٧٩٠ تالفًا. يريد استرداد المبلغ.",
           to: "منى، خدمة العملاء",
         },
         followup: {
@@ -468,8 +468,8 @@ export const homeScenes: Record<Locale, HomeScenesCopy> = {
         url: "oasis-store.example",
         build: "ابنِ وكيلي",
         hello: "أهلًا، أنا وكيل متجر الواحة، وقد قرأت موقعك.",
-        ask: "أي مصباح يناسب مكتبًا صغيرًا؟",
-        answer: "مصباح نور: ارتفاعه ٣٨ سم، ومتوفر بالأبيض والأسود.",
+        ask: "هل يمكنني الدفع بالتقسيط؟",
+        answer: "نعم، على ٣ أو ٦ أشهر. هل أرسل إليك التفاصيل؟",
       },
     },
   },

@@ -89,14 +89,14 @@ export const everything: Record<Locale, EverythingCopy> = {
     title: "Everything your agent needs, in one place",
     lead: "Build it, connect it, watch it work and sell with it. One platform and one bill, with the AI models included.",
     tiles: { agents: "Agents", inbox: "Inbox", deals: "Deals", knowledge: "Knowledge" },
-    prompt: "Answer from our files, check the stock and open a deal for big orders",
+    prompt: "Answer from our files, quote our prices and open a deal for big requests",
     build: "Build",
   },
   ar: {
     title: "كل ما يحتاجه وكيلك في مكان واحد",
     lead: "ابنِه، واربطه بقنواتك، وتابع عمله، وبِع من خلاله. منصة واحدة وفاتورة واحدة، تشمل نماذج الذكاء الاصطناعي.",
     tiles: { agents: "الوكلاء", inbox: "الوارد", deals: "الصفقات", knowledge: "المعرفة" },
-    prompt: "أجب من ملفاتنا، وراجع المخزون، وافتح صفقة للطلبات الكبيرة",
+    prompt: "أجب من ملفاتنا، واذكر أسعارنا، وافتح صفقة للطلبات الكبيرة",
     build: "ابنِ",
   },
 };

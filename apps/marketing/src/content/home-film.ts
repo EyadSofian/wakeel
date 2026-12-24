@@ -1,7 +1,7 @@
 import type { Locale } from "../i18n";
 
 /**
- * The hero film (owner, 2026-12-24): six shots of one story in a fictional store. Files are dropped
+ * The hero film (owner, 2026-12-24): six shots of one story in a fictional business. The examples fit any trade (owner: general, not one shop's goods). Files are dropped
  * in and become an agent; it sorts the inbox, answers a customer, opens the deal and creates the task. Every step is
  * something the product does today (claims.ts). Each edition speaks its own language only.
  */
@@ -55,7 +55,7 @@ export interface FilmCopy {
     badge: string;
     busy: string;
     done: string;
-    cards: readonly { icon: "stock" | "price" | "deal"; title: string; note: string; tint: Tint }[];
+    cards: readonly { icon: "places" | "price" | "deal"; title: string; note: string; tint: Tint }[];
   };
   deal: {
     title: string;
@@ -74,10 +74,10 @@ export interface FilmCopy {
 
 const en: FilmCopy = {
   label:
-    "A short film of Wakeelk at work: files are dropped in, they become an agent, the agent sorts the inbox, answers a hotel asking for 200 lamps, opens the deal and creates the task.",
+    "A short film of Wakeelk at work: files are dropped in, they become an agent, the agent sorts the inbox, answers a customer asking for a price for 50 people, opens the deal and creates the task.",
   play: "Play the film",
   pause: "Pause the film",
-  store: "Oasis Store",
+  store: "Oasis",
   drop: {
     title: "New agent",
     zone: "Drop your files here",
@@ -85,8 +85,8 @@ const en: FilmCopy = {
     learned: "Learned",
     files: [
       { name: "Price list", note: "Excel", kind: "sheet", tint: "turquoise" },
-      { name: "Lamp catalogue", note: "PDF", kind: "pdf", tint: "orange" },
-      { name: "Returns policy", note: "Word", kind: "doc", tint: "blue" },
+      { name: "Services guide", note: "PDF", kind: "pdf", tint: "orange" },
+      { name: "Policies", note: "Word", kind: "doc", tint: "blue" },
       { name: "Your website", note: "Link", kind: "site", tint: "ink" },
     ],
   },
@@ -108,21 +108,21 @@ const en: FilmCopy = {
     heads: ["Message", "Customer", "Topic", "Priority"],
     group: "Today",
     sorted: "Sorted by your agent",
-    busy: "Your agent is on it",
+    busy: "On it now",
     rows: [
       {
-        text: "Do you ship to Riyadh?",
+        text: "Can I move my booking?",
         who: "Sara",
         initials: "SA",
         channel: "instagram",
-        label: "Delivery",
+        label: "Bookings",
         tint: "turquoise",
         urgency: "Normal",
         flag: "low",
         rank: 2,
       },
       {
-        text: "We need 200 lamps",
+        text: "A price for 50 people?",
         who: "Omar",
         initials: "OK",
         channel: "whatsapp",
@@ -144,11 +144,11 @@ const en: FilmCopy = {
         rank: 3,
       },
       {
-        text: "My order arrived broken",
+        text: "Where is my order?",
         who: "Nora",
         initials: "NS",
         channel: "messenger",
-        label: "Refund",
+        label: "Orders",
         tint: "blue",
         urgency: "High",
         flag: "mid",
@@ -161,53 +161,53 @@ const en: FilmCopy = {
     who: "Omar",
     initials: "OK",
     time: "9:41 pm",
-    ask: "We need 200 lamps for our hotel by March. Can you do it?",
+    ask: "We are a team of 50. Do you have a price for companies?",
     agent: "Oasis agent",
     badge: "Agent",
-    busy: "Checking stock and prices",
-    done: "Yes, all 200 are in stock. Nour will call you tomorrow at 10.",
+    busy: "Checking your price list",
+    done: "Yes, you get the company price. Nour will call you tomorrow at 10.",
     cards: [
-      { icon: "stock", title: "200 Noor lamps", note: "In stock", tint: "turquoise" },
-      { icon: "price", title: "Wholesale price", note: "From your price list", tint: "orange" },
-      { icon: "deal", title: "Hotel lobby lamps", note: "Deal opened", tint: "blue" },
+      { icon: "places", title: "50 places", note: "Available", tint: "turquoise" },
+      { icon: "price", title: "Company price", note: "From your price list", tint: "orange" },
+      { icon: "deal", title: "Team of 50", note: "Deal opened", tint: "blue" },
     ],
   },
   deal: {
     title: "Sales",
     by: "Moved by your agent",
     columns: [
-      { name: "New", tint: "blue", cards: [{ name: "Cafe wall lights", who: "Huda", value: "2,400 SAR" }] },
-      { name: "Qualified", tint: "orange", cards: [{ name: "Office desk lamps", who: "Rami", value: "8,100 SAR" }] },
+      { name: "New", tint: "blue", cards: [{ name: "Monthly plan", who: "Huda", value: "2,400 SAR" }] },
+      { name: "Qualified", tint: "orange", cards: [{ name: "Yearly plan", who: "Rami", value: "8,100 SAR" }] },
       {
         name: "Won",
         tint: "turquoise",
         cards: [
-          { name: "Villa garden lights", who: "Maha", value: "5,600 SAR" },
-          { name: "Clinic reception", who: "Ziad", value: "3,900 SAR" },
+          { name: "Team training", who: "Maha", value: "5,600 SAR" },
+          { name: "Annual support", who: "Ziad", value: "3,900 SAR" },
         ],
       },
     ],
-    card: { name: "Hotel lobby lamps", who: "Omar", value: "36,000 SAR" },
+    card: { name: "Plan for 50 people", who: "Omar", value: "36,000 SAR" },
   },
   task: {
     title: "Tasks",
     by: "Created by your agent",
     heads: ["Task", "Owner", "Due"],
-    fresh: { name: "Call Omar about 200 lamps", who: "Nour", initials: "NH", when: "Tomorrow, 10:00" },
+    fresh: { name: "Call Omar about his team", who: "Nour", initials: "NH", when: "Tomorrow, 10:00" },
     rows: [
       { name: "Send Rami the quote", who: "Khaled", initials: "KA", when: "Today", tint: "orange" },
-      { name: "Confirm Maha's delivery", who: "Nour", initials: "NH", when: "Thursday", tint: "blue" },
-      { name: "Ask Huda for the sizes", who: "Mona", initials: "MS", when: "Sunday", tint: "turquoise" },
+      { name: "Confirm Maha's date", who: "Nour", initials: "NH", when: "Thursday", tint: "blue" },
+      { name: "Send Huda the contract", who: "Mona", initials: "MS", when: "Sunday", tint: "turquoise" },
     ],
   },
 };
 
 const ar: FilmCopy = {
   label:
-    "فيلم قصير لوكيلك وهو يعمل: تضع ملفاتك فتصبح وكيلًا، يرتّب الوارد، ويرد على فندق يطلب ٢٠٠ مصباح، ثم يفتح الصفقة وينشئ المهمة.",
+    "فيلم قصير لوكيلك وهو يعمل: تضع ملفاتك فتصبح وكيلًا، يرتّب الوارد، ويرد على عميل يسأل عن سعر لخمسين شخصًا، ثم يفتح الصفقة وينشئ المهمة.",
   play: "تشغيل الفيلم",
   pause: "إيقاف الفيلم",
-  store: "متجر الواحة",
+  store: "الواحة",
   drop: {
     title: "وكيل جديد",
     zone: "ضع ملفاتك هنا",
@@ -215,8 +215,8 @@ const ar: FilmCopy = {
     learned: "تعلّمه",
     files: [
       { name: "قائمة الأسعار", note: "جدول", kind: "sheet", tint: "turquoise" },
-      { name: "كتالوج المصابيح", note: "٤٨ صفحة", kind: "pdf", tint: "orange" },
-      { name: "سياسة الاسترجاع", note: "مستند", kind: "doc", tint: "blue" },
+      { name: "دليل الخدمات", note: "٤٨ صفحة", kind: "pdf", tint: "orange" },
+      { name: "الأسئلة الشائعة", note: "مستند", kind: "doc", tint: "blue" },
       { name: "موقعك", note: "رابط", kind: "site", tint: "ink" },
     ],
   },
@@ -238,21 +238,21 @@ const ar: FilmCopy = {
     heads: ["الرسالة", "العميل", "الموضوع", "الأولوية"],
     group: "اليوم",
     sorted: "رتّبها وكيلك",
-    busy: "وكيلك يتولاها الآن",
+    busy: "يتولاها الآن",
     rows: [
       {
-        text: "هل توصلون إلى الرياض؟",
+        text: "هل يمكنني تغيير موعدي؟",
         who: "سارة",
         initials: "س",
         channel: "instagram",
-        label: "توصيل",
+        label: "حجوزات",
         tint: "turquoise",
         urgency: "عادية",
         flag: "low",
         rank: 2,
       },
       {
-        text: "نحتاج إلى ٢٠٠ مصباح",
+        text: "كم السعر لخمسين شخصًا؟",
         who: "عمر",
         initials: "ع",
         channel: "whatsapp",
@@ -274,11 +274,11 @@ const ar: FilmCopy = {
         rank: 3,
       },
       {
-        text: "وصل طلبي مكسورًا",
+        text: "أين وصل طلبي؟",
         who: "نورة",
         initials: "ن",
         channel: "messenger",
-        label: "استرداد",
+        label: "طلبات",
         tint: "blue",
         urgency: "مرتفعة",
         flag: "mid",
@@ -291,43 +291,43 @@ const ar: FilmCopy = {
     who: "عمر",
     initials: "ع",
     time: "٩:٤١ م",
-    ask: "نحتاج إلى ٢٠٠ مصباح لفندقنا قبل مارس. هل يمكنكم ذلك؟",
+    ask: "نحن فريق من ٥٠ شخصًا. هل لديكم سعر للشركات؟",
     agent: "وكيل الواحة",
     badge: "وكيل",
-    busy: "يراجع المخزون والأسعار",
-    done: "نعم، المصابيح كلها متوفرة. ستتصل بك نور غدًا في العاشرة.",
+    busy: "يراجع قائمة أسعارك",
+    done: "نعم، لكم سعر الشركات. ستتصل بك نور غدًا في العاشرة.",
     cards: [
-      { icon: "stock", title: "٢٠٠ مصباح نور", note: "متوفر", tint: "turquoise" },
-      { icon: "price", title: "سعر الجملة", note: "من قائمة أسعارك", tint: "orange" },
-      { icon: "deal", title: "مصابيح بهو الفندق", note: "فُتحت الصفقة", tint: "blue" },
+      { icon: "places", title: "٥٠ مقعدًا", note: "متاحة", tint: "turquoise" },
+      { icon: "price", title: "سعر الشركات", note: "من قائمة أسعارك", tint: "orange" },
+      { icon: "deal", title: "فريق من ٥٠", note: "فُتحت الصفقة", tint: "blue" },
     ],
   },
   deal: {
     title: "المبيعات",
     by: "نقلها وكيلك",
     columns: [
-      { name: "جديدة", tint: "blue", cards: [{ name: "إضاءة جدران المقهى", who: "هدى", value: "٢٬٤٠٠ ر.س" }] },
-      { name: "مؤهلة", tint: "orange", cards: [{ name: "مصابيح مكاتب", who: "رامي", value: "٨٬١٠٠ ر.س" }] },
+      { name: "جديدة", tint: "blue", cards: [{ name: "باقة شهرية", who: "هدى", value: "٢٬٤٠٠ ر.س" }] },
+      { name: "مؤهلة", tint: "orange", cards: [{ name: "باقة سنوية", who: "رامي", value: "٨٬١٠٠ ر.س" }] },
       {
         name: "رابحة",
         tint: "turquoise",
         cards: [
-          { name: "إضاءة حديقة فيلا", who: "مها", value: "٥٬٦٠٠ ر.س" },
-          { name: "استقبال العيادة", who: "زياد", value: "٣٬٩٠٠ ر.س" },
+          { name: "تدريب فريق", who: "مها", value: "٥٬٦٠٠ ر.س" },
+          { name: "دعم سنوي", who: "زياد", value: "٣٬٩٠٠ ر.س" },
         ],
       },
     ],
-    card: { name: "مصابيح بهو الفندق", who: "عمر", value: "٣٦٬٠٠٠ ر.س" },
+    card: { name: "باقة لخمسين شخصًا", who: "عمر", value: "٣٦٬٠٠٠ ر.س" },
   },
   task: {
     title: "المهام",
     by: "أنشأها وكيلك",
     heads: ["المهمة", "المسؤول", "الموعد"],
-    fresh: { name: "الاتصال بعمر بشأن ٢٠٠ مصباح", who: "نور", initials: "ن", when: "غدًا، ١٠:٠٠" },
+    fresh: { name: "الاتصال بعمر بشأن باقة فريقه", who: "نور", initials: "ن", when: "غدًا، ١٠:٠٠" },
     rows: [
       { name: "إرسال عرض السعر إلى رامي", who: "خالد", initials: "خ", when: "اليوم", tint: "orange" },
-      { name: "تأكيد موعد التسليم مع مها", who: "نور", initials: "ن", when: "الخميس", tint: "blue" },
-      { name: "سؤال هدى عن المقاسات", who: "منى", initials: "م", when: "الأحد", tint: "turquoise" },
+      { name: "تأكيد الموعد مع مها", who: "نور", initials: "ن", when: "الخميس", tint: "blue" },
+      { name: "إرسال العقد إلى هدى", who: "منى", initials: "م", when: "الأحد", tint: "turquoise" },
     ],
   },
 };
