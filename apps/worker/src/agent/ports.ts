@@ -221,6 +221,8 @@ export function agentPorts(deps: AgentPortDeps, turn: AgentTurnContext): AgentPo
         model: model.id,
         reasoning: model.reasoning,
         ...(model.temperature === undefined ? {} : { temperature: model.temperature }),
+        // ADR-131: customers write all day; a Studio test is one sitting, which 30 minutes covers.
+        ...(turn.mode === "live" ? { promptCache: "12h" as const } : {}),
         purpose: `agent.${purpose}`,
         context: {
           workspaceId: turn.workspaceId,

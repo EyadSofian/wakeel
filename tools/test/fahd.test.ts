@@ -411,14 +411,17 @@ describe("Bridge run", () => {
 
 describe("report", () => {
   test("prices tokens at the registry's rates, cached reads apart", () => {
-    // terra: $1 in, $5 out per million; no cache-read price in the registry, so cached reads cost input.
-    expect(costOf("gpt-6.1-terra", { input: 1_000_000, cachedInput: 0, output: 0, reasoning: 0 })).toBe(1_000_000);
+    // terra: $1 in, $0.05 cached; past 272K input tokens in one call the long-context prices apply.
+    expect(costOf("gpt-6.1-terra", { input: 200_000, cachedInput: 100_000, output: 0, reasoning: 0 })).toBe(
+      100_000 + 5_000,
+    );
+    expect(costOf("gpt-6.1-terra", { input: 1_000_000, cachedInput: 0, output: 0, reasoning: 0 })).toBe(2_000_000);
     expect(costOf("gpt-6-luna", { input: 100_000, cachedInput: 100_000, output: 100_000, reasoning: 0 })).toBe(
       1_000 + 50_000,
     );
-    // Past 272K input tokens in one call, luna's long-context output price applies.
+    // Past 272K input tokens in one call, luna's long-context prices apply, cached reads included.
     expect(costOf("gpt-6-luna", { input: 1_000_000, cachedInput: 1_000_000, output: 1_000_000, reasoning: 0 })).toBe(
-      760_000,
+      20_000 + 750_000,
     );
   });
 

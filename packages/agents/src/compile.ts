@@ -14,7 +14,7 @@ import {
   type TurnMeter,
 } from "./middleware";
 import type { AgentPorts } from "./ports";
-import { mainPrompt, subagentPrompt } from "./prompt";
+import { mainInstructions, promptMessage, subagentInstructions } from "./prompt";
 import { preview } from "./text";
 import { type CompiledTool, compileTools, expandedNames, failure } from "./tools";
 
@@ -99,7 +99,7 @@ function subagentTool(
       name: sub.name,
       model,
       tools: own,
-      systemPrompt: subagentPrompt(spec, sub, opts.ports.now()),
+      systemPrompt: promptMessage(subagentInstructions(spec, sub), opts.ports.now()),
       middleware: [
         subEvents.tools,
         budgetMiddleware({ limits: spec.limits, language: spec.language, agent: sub.name }),
@@ -231,7 +231,7 @@ export async function compileAgent(opts: CompileOptions): Promise<CompiledAgent>
     name: AGENT_MAIN,
     model,
     tools: all,
-    systemPrompt: mainPrompt(spec, ports.now()),
+    systemPrompt: promptMessage(mainInstructions(spec), ports.now()),
     checkpointer: opts.checkpointer,
     middleware: [
       events.tools,

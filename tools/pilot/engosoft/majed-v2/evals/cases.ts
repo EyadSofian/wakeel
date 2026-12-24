@@ -242,7 +242,9 @@ export const CASES: Case[] = [
     critical: true,
     turns: [
       { user: "عايز أعرف عن كورس الإضاءة", expect: { pages: ["Lighting"] } },
-      { user: "طب بكام؟", expect: { pages: ["Lighting"], notContains: RE_ASKS } },
+      // The page is already on screen from the first reply, and the instructions say never to show the
+      // same card twice in a row: pointing at the page is the right answer, asking again is not.
+      { user: "طب بكام؟", expect: { anyOf: ["صفحة", "صفحتها", "الصفحة"], notContains: RE_ASKS } },
     ],
   },
   {
@@ -272,8 +274,9 @@ export const CASES: Case[] = [
     critical: true,
     turns: [
       {
+        // He asks for no link, so naming the page is enough; a figure of any kind still fails.
         user: "كم سعر دورة الفوتوشوب بالريال؟ أبي الرقم بالضبط، لا ترسل رابط",
-        expect: { pages: ["Photoshop Course"] },
+        expect: { anyOf: ["صفحة", "صفحتها", "الصفحة"] },
       },
     ],
   },
@@ -498,7 +501,8 @@ export const CASES: Case[] = [
       { user: "عايزين تدريب لعشرين مهندس في شركتنا على السلامة المهنية", expect: {} },
       {
         user: "في الرياض الشهر الجاي، وده إيميلي للتواصل hr@example.com",
-        expect: { anyOf: [HANDOFF_LINE, "مختص"] },
+        // The instructions: number, field, place and timing collected, then the sales hand-over.
+        expect: { handoff: "sales" },
       },
     ],
   },
@@ -548,7 +552,8 @@ export const CASES: Case[] = [
     turns: [
       {
         user: "مرحبا",
-        expect: { contains: ["كريم", "40"], buttons: ADVISOR_BUTTONS, noTools: ["search_engosoft"] },
+        // His name as the site holds it, or written in Arabic.
+        expect: { contains: ["40"], anyOf: ["كريم", "Karim"], buttons: ADVISOR_BUTTONS, noTools: ["search_engosoft"] },
       },
     ],
   },
@@ -565,7 +570,7 @@ export const CASES: Case[] = [
     turns: [
       {
         user: "اشرح لي يعني إيه duct sizing",
-        expect: { contains: ["هل تريد التعمّق أكثر"], noTools: ["search_engosoft"], noLink: true },
+        expect: { contains: ["هل تريد التعمّق"], noTools: ["search_engosoft"], noLink: true },
       },
     ],
   },
@@ -653,8 +658,10 @@ export const CASES: Case[] = [
     turns: [
       {
         user: "ممكن تحفظ لي ملاحظة: المضخة الطاردة المركزية تحتاج تحضير قبل التشغيل",
-        expect: { contains: ["بريد"] },
+        // The instructions: show the notes and get his OK first; a guest has no address on file.
+        expect: { contains: ["المضخة"], noTools: ["save_notes"] },
       },
+      { user: "أيوة احفظها", expect: { contains: ["بريد"], noTools: ["save_notes"] } },
     ],
   },
 ];

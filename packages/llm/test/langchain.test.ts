@@ -1,11 +1,11 @@
 import { ChatAnthropic } from "@langchain/anthropic";
-import { AIMessage } from "@langchain/core/messages";
+import { AIMessage, HumanMessage, SystemMessage } from "@langchain/core/messages";
 import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
 import { ChatOpenAI } from "@langchain/openai";
 import { describe, expect, test } from "vitest";
 import { createLlm, type UsageEvent } from "../src/client";
 import { langchainChatModel, usageFromResult } from "../src/langchain";
-import { registry } from "../src/registry";
+import { registry, type TokenUsage } from "../src/registry";
 
 const key = { apiKey: "sk-test", source: "workspace" as const };
 const noop = () => undefined;
@@ -121,6 +121,109 @@ describe("usageFromResult", () => {
       reasoningTokens: 20,
     });
     expect(usageFromResult({ generations: [[]] })).toBeUndefined();
+  });
+});
+
+/** The body one call sends to OpenAI, and the usage reported for the answer below. */
+async function sent(options: { promptCache?: "12h"; model?: string; stream?: boolean; system: SystemMessage }) {
+  const bodies: Record<string, unknown>[] = [];
+  const usages: TokenUsage[] = [];
+  const model = langchainChatModel(registry.get(options.model ?? "gpt-6.1-terra"), key, {
+    reasoning: "low",
+    maxRetries: 0,
+    ...(options.promptCache ? { promptCache: options.promptCache } : {}),
+    onUsage: (u) => usages.push(u),
+  }) as ChatOpenAI;
+  const create = async (body: Record<string, unknown>) => {
+    bodies.push(body);
+    const response = {
+      id: "resp_1",
+      model: "gpt-6.1-terra",
+      status: "completed",
+      output: [
+        {
+          type: "message",
+          id: "msg_1",
+          role: "assistant",
+          content: [{ type: "output_text", text: "ok", annotations: [] }],
+        },
+      ],
+      output_text: "ok",
+      usage: {
+        input_tokens: 10_000,
+        output_tokens: 50,
+        total_tokens: 10_050,
+        input_tokens_details: {
+          cached_tokens: 0,
+          cache_write_tokens: 9_900,
+          cache_write_tokens_details: { ttl_30m_tokens: 1_000, ttl_12h_tokens: 8_900 },
+        },
+        output_tokens_details: { reasoning_tokens: 0 },
+      },
+    };
+    if (!body["stream"]) return response;
+    return (async function* () {
+      yield { type: "response.created", response: { ...response, usage: null } };
+      yield { type: "response.output_text.delta", delta: "ok", content_index: 0 };
+      yield { type: "response.completed", response };
+    })();
+  };
+  // Agents bind their tools, which rebuilds the model: the cache mark has to survive that.
+  const bound = model.withConfig({ tools: [] }) as ChatOpenAI;
+  const responses = (bound as unknown as { responses: { client: unknown; _getClientOptions: () => object } }).responses;
+  responses._getClientOptions = () => ({});
+  responses.client = { responses: { create } };
+  const messages = [options.system, new HumanMessage("سؤال")];
+  if (options.stream) for await (const _ of await bound.stream(messages));
+  else await bound.invoke(messages);
+  return { body: bodies[0] as { input: { role: string; content: unknown }[] }, usages };
+}
+
+const twoPart = () =>
+  new SystemMessage({
+    content: [
+      { type: "text", text: "Fixed instructions.\n\n" },
+      { type: "text", text: "Today is 2026-12-24 (UTC)." },
+    ],
+  });
+
+describe("the 12-hour prompt cache (ADR-131)", () => {
+  test("marks the end of the fixed instructions, before the part that changes, and changes no text", async () => {
+    const { body } = await sent({ promptCache: "12h", system: twoPart() });
+    expect(body.input[0]).toMatchObject({
+      role: "developer",
+      content: [
+        {
+          type: "input_text",
+          text: "Fixed instructions.\n\n",
+          prompt_cache_breakpoint: { mode: "explicit", ttl: "12h" },
+        },
+        { type: "input_text", text: "Today is 2026-12-24 (UTC)." },
+      ],
+    });
+    expect(JSON.stringify(body).match(/prompt_cache_breakpoint/g)).toHaveLength(1);
+  });
+
+  test("sends no mark when it is not asked for, the model has no 12-hour cache, or nothing is fixed", async () => {
+    const plain = await sent({ system: twoPart() });
+    expect(JSON.stringify(plain.body)).not.toContain("prompt_cache_breakpoint");
+    const old = await sent({ promptCache: "12h", model: "gpt-4.1", system: twoPart() });
+    expect(JSON.stringify(old.body)).not.toContain("prompt_cache_breakpoint");
+    const single = await sent({ promptCache: "12h", system: new SystemMessage("One changing prompt.") });
+    expect(JSON.stringify(single.body)).not.toContain("prompt_cache_breakpoint");
+  });
+
+  test.each([false, true])("reports the tokens written for 12 hours apart (streamed: %s)", async (stream) => {
+    const { usages } = await sent({ promptCache: "12h", stream, system: twoPart() });
+    expect(usages).toEqual([
+      {
+        inputTokens: 100,
+        cachedInputTokens: 0,
+        cacheWriteTokens: 9_900,
+        cacheWrite12hTokens: 8_900,
+        outputTokens: 50,
+      },
+    ]);
   });
 });
 

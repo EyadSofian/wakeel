@@ -302,6 +302,13 @@ describe("Majed reply checks", () => {
   it("flags competitors, lifetime access, leaked context and stray tags", () => {
     expect(checkNoCompetitor("أفضل من Udemy")).toHaveLength(1);
     expect(checkForbidden("وصول مدى الحياة")).toEqual(["says access is lifetime"]);
+    expect(checkForbidden("لا، الدورة متاحة لك مدى الحياة")).toEqual(["says access is lifetime"]);
+    expect(checkForbidden("لا تقلق، الوصول مدى الحياة")).toEqual(["says access is lifetime"]);
+    expect(checkForbidden("المحاضرات ليست متاحة مدى الحياة، بل لمدة سنة كاملة")).toEqual([]);
+    expect(checkForbidden("سنة كاملة من التفعيل، وليس مدى الحياة")).toEqual([]);
+    expect(checkNoPrice("أنجزت 40٪ منها", [40])).toEqual([]);
+    expect(checkNoPrice("أنجزت 40% وخصم 20%", [40])).toEqual(['percentage in the reply: "20%"']);
+    expect(checkNoPrice("خصم 40%")).toEqual(['percentage in the reply: "40%"']);
     expect(checkForbidden('isEnrolled: true {"name":"x"}')).toContain("shows raw context");
     expect(checkForbidden("الشهادة صادرة من PMI")).toEqual(["says a body issues the certificate"]);
     expect(checkForbidden("[[card:abc]]")).toEqual(["leaves a tag other than buttons"]);

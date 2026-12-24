@@ -146,6 +146,13 @@ export async function runTurn(opts: RunTurnOptions): Promise<TurnResult> {
     const filters = new Map<string, TagFilter>();
     const stepCodes = new Map<string, string[]>();
     const sentCards = new Map<string, number>();
+    // ADR-131 §5: the reply that opens a conversation carries the agent's own introduction, which the
+    // fast model often leaves out; it answers small talk only once the conversation is under way.
+    const smallTalk =
+      opts.input.kind === "message" &&
+      spec.model.fast !== undefined &&
+      isSmallTalk(opts.input.text) &&
+      (await opts.checkpointer.getTuple({ configurable: { thread_id: opts.threadId } })) !== undefined;
     const { agent, approvals, confirms, recursionLimit } = await compileAgent({
       spec,
       ports,
@@ -154,7 +161,7 @@ export async function runTurn(opts: RunTurnOptions): Promise<TurnResult> {
       signal,
       meter,
       ledger,
-      smallTalk: opts.input.kind === "message" && isSmallTalk(opts.input.text),
+      smallTalk,
       ...(opts.approver ? { approver: opts.approver } : {}),
     });
     const config = { configurable: { thread_id: opts.threadId }, signal, recursionLimit };

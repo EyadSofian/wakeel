@@ -2,7 +2,7 @@ import { AIMessage, HumanMessage, ToolMessage } from "@langchain/core/messages";
 import { AgentSpec, AppError } from "@wakeel/contracts";
 import { describe, expect, test } from "vitest";
 import { addTokens, budgetMessage, tokensOf, trimHistory } from "../src/middleware";
-import { mainPrompt, subagentPrompt } from "../src/prompt";
+import { mainInstructions, mainPrompt, promptMessage, subagentPrompt } from "../src/prompt";
 import { runTurn } from "../src/run";
 import { asText, forModel, preview } from "../src/text";
 import { compileTools, failure, fillUrl, isFailure, passagesForModel } from "../src/tools";
@@ -355,5 +355,18 @@ describe("prompts", () => {
     const sp = subagentPrompt(s, s.subagents[0] as never, now);
     expect(sp).toContain('You are "advisor"');
     expect(sp).toContain("Recommend one course");
+  });
+
+  test("keeps everything that changes out of the part cached for 12 hours (ADR-131)", () => {
+    const now = new Date("2026-12-10T08:00:00Z");
+    const s = spec({ language: "ar" });
+    const text = (m: { content: unknown }) => (m.content as { text: string }[]).map((b) => b.text);
+    const today = text(promptMessage(mainInstructions(s), now));
+    const tomorrow = text(promptMessage(mainInstructions(s), new Date(now.getTime() + 24 * 3600e3)));
+    expect(today).toHaveLength(2);
+    expect(today[0]).toBe(tomorrow[0]);
+    expect(today[1]).not.toBe(tomorrow[1]);
+    // The model reads exactly the prompt it read before the split.
+    expect(today.join("")).toBe(mainPrompt(s, now));
   });
 });

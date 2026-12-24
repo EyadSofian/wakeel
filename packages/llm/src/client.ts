@@ -229,6 +229,8 @@ export interface ChatModelRequest {
    * (the Architect's one structured answer); agents with tools must use the Responses API.
    */
   chatCompletions?: boolean;
+  /** ADR-131: keep the fixed instructions cached for 12 hours, for agents that answer all day. */
+  promptCache?: "12h";
   purpose: string;
   context: CallContext;
 }
@@ -395,6 +397,7 @@ export function createLlm(deps: LlmDeps): LlmClient {
         reasoning: request.reasoning,
         ...(request.temperature === undefined ? {} : { temperature: request.temperature }),
         ...(request.chatCompletions ? { chatCompletions: true } : {}),
+        ...(request.promptCache ? { promptCache: request.promptCache } : {}),
         maxRetries: retries,
         onUsage: (usage) => {
           void record("llm_tokens", request, model, cred.source, usage).catch(() => undefined);

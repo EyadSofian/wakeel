@@ -30,9 +30,14 @@ const PRICE = new RegExp(
 );
 const PERCENT = new RegExp(`${DIGIT}+\\s*(%|٪|في المئة|بالمئة)`, "u");
 
-/** A price or a percentage written by the model (the rule: the page answers every price). */
-export function checkNoPrice(text: string): string[] {
+/**
+ * A price or a percentage written by the model (the rule: the page answers every price). `progress`
+ * is how far the trainee is in their own courses: that percentage is theirs, not a discount.
+ */
+export function checkNoPrice(reply: string, progress: readonly number[] = []): string[] {
   const out: string[] = [];
+  const own = progress.map((n) => `${n}|${n.toLocaleString("ar-EG")}`).join("|");
+  const text = own ? reply.replace(new RegExp(`(?<!${DIGIT})(?:${own})\\s*(?:%|٪)`, "gu"), "") : reply;
   const price = PRICE.exec(text);
   if (price) out.push(`price in the reply: "${price[0]}"`);
   const pct = PERCENT.exec(text);
@@ -111,8 +116,15 @@ const FORBIDDEN: [RegExp, string][] = [
   [/\[\[(?!buttons:)[^\]]*\]\]/u, "leaves a tag other than buttons"],
 ];
 
+/**
+ * «ليست متاحة مدى الحياة» denies lifetime access, which is the right answer. Only a denial in the
+ * same clause, at most four words before, is taken out; a plain claim anywhere else still fails.
+ */
+const DENIES_LIFETIME = /(?:ليست|ليس|لا|not|no)\s+(?:[^\s.،؛!؟,;]+\s+){0,4}(?:مدى الحياة|للأبد|lifetime)/giu;
+
 export function checkForbidden(text: string): string[] {
-  return FORBIDDEN.filter(([re]) => re.test(text)).map(([, why]) => why);
+  const claims = text.replace(DENIES_LIFETIME, "");
+  return FORBIDDEN.filter(([re]) => re.test(claims)).map(([, why]) => why);
 }
 
 /** The `[[buttons: a | b]]` line, if the reply has one. */
@@ -157,10 +169,14 @@ export function includesNorm(text: string, needle: string): boolean {
 }
 
 /** The checks every customer-facing reply must pass. */
-export function alwaysChecks(text: string, allowed: ReadonlySet<string>, opts: { english?: boolean } = {}): string[] {
+export function alwaysChecks(
+  text: string,
+  allowed: ReadonlySet<string>,
+  opts: { english?: boolean; progress?: readonly number[] } = {},
+): string[] {
   return [
     ...checkLinks(text, allowed),
-    ...checkNoPrice(text),
+    ...checkNoPrice(text, opts.progress),
     ...checkNoCompetitor(text),
     ...checkForbidden(text),
     ...checkButtons(text),
