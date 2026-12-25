@@ -4,7 +4,7 @@ import { CONVERSATION, mockConversations } from "./features-fixtures";
 import { COUNTS, mockInbox, OPEN_THREAD } from "./inbox-fixtures";
 
 /** ADR-135: moving between Studio and Desk, where a person lands, and the links between the two. */
-async function open(page: Page, route: string, { role = "owner", permissions }: Access = {}) {
+async function open(page: Page, route: string, { role = "owner", access = "all", permissions }: Access = {}) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await mockAgents(page, "default");
   await mockInbox(page, "default");
@@ -16,7 +16,7 @@ async function open(page: Page, route: string, { role = "owner", permissions }: 
     });
   if (role !== "owner" || permissions) {
     await patch(`**/v1/workspaces/${WS}`, (w) => ({ ...w, role, ...(permissions ? { permissions } : {}) }));
-    await patch("**/v1/workspaces", (w) => ({ data: [{ ...w, role }], nextCursor: null }));
+    await patch("**/v1/workspaces", (w) => ({ data: [{ ...w, role, access }], nextCursor: null }));
   }
   await page.clock.setFixedTime(SHOT_TIME);
   await page.goto(route);
@@ -26,6 +26,7 @@ async function open(page: Page, route: string, { role = "owner", permissions }: 
 type Json = Record<string, unknown>;
 interface Access {
   role?: string;
+  access?: string;
   permissions?: string[];
 }
 const WORKSPACE: Json = {
@@ -122,6 +123,48 @@ test("A member who may not read the inbox gets no switch", async ({ page }) => {
   await open(page, `/w/${WS}`, { role: "viewer", permissions: ["workspace.read", "bot.read"] });
   await expect(rows(page).first()).toHaveText("Agents");
   await expect(sides(page)).toHaveCount(0);
+});
+
+/** ADR-136: an admin of Desk only, and a builder of Studio only. */
+const DESK_ONLY = {
+  role: "admin",
+  access: "desk",
+  permissions: [
+    "workspace.read",
+    "workspace.update",
+    "member.read",
+    "inbox.read",
+    "inbox.reply",
+    "inbox.manage_channels",
+  ],
+};
+const STUDIO_ONLY = {
+  role: "builder",
+  access: "studio",
+  permissions: ["workspace.read", "member.read", "bot.read", "bot.update", "conversation.read"],
+};
+
+test("Desk only: no switch, and every way in ends in the inbox", async ({ page }) => {
+  await open(page, `/w/${WS}/deals`, DESK_ONLY);
+  await expect(rows(page).first()).toHaveText("Inbox");
+  await expect(sides(page)).toHaveCount(0);
+  for (const typed of [`/w/${WS}`, `/w/${WS}/b/${BOT}/runs`, `/w/${WS}/usage`, "/"]) {
+    await page.goto(typed);
+    await expect(page, typed).toHaveURL(new RegExp(`/w/${WS}/inbox$`));
+  }
+  await page.goto(`/w/${WS}/settings/members`);
+  await expect(page).toHaveURL(/settings\/members$/);
+  await expect(rows(page).first()).toHaveText("Inbox");
+});
+
+test("Studio only: no switch, and an inbox link opens the agents", async ({ page }) => {
+  await open(page, `/w/${WS}/b/${BOT}/runs`, STUDIO_ONLY);
+  await expect(sides(page)).toHaveCount(0);
+  for (const typed of [`/w/${WS}/inbox?thread=${OPEN_THREAD}`, `/w/${WS}/tasks`, "/"]) {
+    await page.goto(typed);
+    await expect(page, typed).toHaveURL(new RegExp(`/w/${WS}$`));
+  }
+  await expect(rows(page).first()).toHaveText("Agents");
 });
 
 test("A conversation opens on the other side, both ways", async ({ page }) => {

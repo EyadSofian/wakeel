@@ -1,21 +1,27 @@
-import { type MemberResponse, WORKSPACE_ROLES, type WorkspaceRole } from "@wakeel/contracts/browser";
+import {
+  MEMBER_ACCESS,
+  type MemberAccess,
+  type MemberResponse,
+  WORKSPACE_ROLES,
+  type WorkspaceRole,
+} from "@wakeel/contracts/browser";
 import { Button, Dialog, Field, Input, Select, Skeleton, Table, Td, THead, Th, Tr } from "@wakeel/ui";
 import { fieldErrors } from "@wakeel/web/api";
 import { UserPlus } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import {
-  useChangeRole,
   useInvitations,
   useInvite,
   useMembers,
   useRemoveMember,
   useRevokeInvitation,
   useSession,
+  useUpdateMember,
   useWorkspace,
 } from "../../api/queries";
 import { useLocale, useT } from "../../i18n";
 import { ProblemBanner } from "../../shell/ProblemBanner";
-import { ROLE_LABELS, SettingsLayout } from "./SettingsLayout";
+import { ACCESS_LABELS, ROLE_LABELS, SettingsLayout } from "./SettingsLayout";
 
 /** Settings → Members (design system §5.13): table, invite, role select. */
 export function Members({ workspaceId }: { workspaceId: string }) {
@@ -26,7 +32,7 @@ export function Members({ workspaceId }: { workspaceId: string }) {
   const can = (p: string) => workspace.data?.permissions.includes(p) ?? false;
   const members = useMembers(workspaceId);
   const invitations = useInvitations(workspaceId, can("member.invite"));
-  const changeRole = useChangeRole(workspaceId);
+  const update = useUpdateMember(workspaceId);
   const revoke = useRevokeInvitation(workspaceId);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [removing, setRemoving] = useState<MemberResponse | undefined>();
@@ -49,9 +55,9 @@ export function Members({ workspaceId }: { workspaceId: string }) {
       }
     >
       <div className="flex flex-col gap-9">
-        {changeRole.isError ? (
+        {update.isError ? (
           <div>
-            <ProblemBanner error={changeRole.error} />
+            <ProblemBanner error={update.error} />
           </div>
         ) : null}
         {members.isError ? (
@@ -63,8 +69,8 @@ export function Members({ workspaceId }: { workspaceId: string }) {
             <THead>
               <tr>
                 <Th>{t("workspace.col.name")}</Th>
-                <Th>{t("workspace.col.email")}</Th>
                 <Th>{t("workspace.col.role")}</Th>
+                <Th>{t("workspace.members.col.access")}</Th>
                 <Th>{t("workspace.members.col.joined")}</Th>
                 <Th>
                   <span className="sr-only">{t("workspace.col.actions")}</span>
@@ -88,9 +94,11 @@ export function Members({ workspaceId }: { workspaceId: string }) {
                         <span dir="auto" className="block truncate font-medium text-primary">
                           {m.name}
                         </span>
-                      </Td>
-                      <Td className="max-w-node-compact text-secondary">
-                        <span dir="ltr" className="block truncate" title={m.email}>
+                        <span
+                          dir="ltr"
+                          className="block w-fit max-w-full truncate text-small text-secondary"
+                          title={m.email}
+                        >
                           {m.email}
                         </span>
                       </Td>
@@ -100,10 +108,8 @@ export function Members({ workspaceId }: { workspaceId: string }) {
                             aria-label={t("workspace.members.roleOf", { name: m.name })}
                             className="w-widget-min"
                             value={m.role}
-                            disabled={changeRole.isPending}
-                            onChange={(e) =>
-                              changeRole.mutate({ memberId: m.id, role: e.target.value as WorkspaceRole })
-                            }
+                            disabled={update.isPending}
+                            onChange={(e) => update.mutate({ memberId: m.id, role: e.target.value as WorkspaceRole })}
                           >
                             {WORKSPACE_ROLES.map((r) => (
                               <option key={r} value={r}>
@@ -113,6 +119,21 @@ export function Members({ workspaceId }: { workspaceId: string }) {
                           </Select>
                         ) : (
                           <span className="text-secondary">{t(ROLE_LABELS[m.role])}</span>
+                        )}
+                      </Td>
+                      <Td>
+                        {can("member.update_role") && m.role !== "owner" && m.userId !== session.data?.user.id ? (
+                          <Select
+                            aria-label={t("workspace.members.accessOf", { name: m.name })}
+                            className="w-widget-min"
+                            value={m.access}
+                            disabled={update.isPending}
+                            onChange={(e) => update.mutate({ memberId: m.id, access: e.target.value as MemberAccess })}
+                          >
+                            <AccessOptions />
+                          </Select>
+                        ) : (
+                          <span className="text-secondary">{t(ACCESS_LABELS[m.access])}</span>
                         )}
                       </Td>
                       <Td className="text-secondary">{date(m.createdAt)}</Td>
@@ -146,6 +167,7 @@ export function Members({ workspaceId }: { workspaceId: string }) {
                   <tr>
                     <Th>{t("workspace.col.email")}</Th>
                     <Th>{t("workspace.col.role")}</Th>
+                    <Th>{t("workspace.members.col.access")}</Th>
                     <Th>{t("workspace.members.col.expires")}</Th>
                     <Th>
                       <span className="sr-only">{t("workspace.col.actions")}</span>
@@ -159,6 +181,7 @@ export function Members({ workspaceId }: { workspaceId: string }) {
                         <span dir="ltr">{i.email}</span>
                       </Td>
                       <Td className="text-secondary">{t(ROLE_LABELS[i.role])}</Td>
+                      <Td className="text-secondary">{t(ACCESS_LABELS[i.access])}</Td>
                       <Td className="text-secondary">{date(i.expiresAt)}</Td>
                       <Td className="text-end">
                         <Button
@@ -190,6 +213,18 @@ export function Members({ workspaceId }: { workspaceId: string }) {
   );
 }
 
+function AccessOptions() {
+  const t = useT();
+  return MEMBER_ACCESS.map((a) => (
+    <option key={a} value={a}>
+      {t(ACCESS_LABELS[a])}
+    </option>
+  ));
+}
+
+/** What a role usually needs: staff who answer customers work in Desk, the rest in both. */
+const usualAccess = (role: WorkspaceRole): MemberAccess => (role === "agent" ? "desk" : "all");
+
 function InviteDialog({
   workspaceId,
   open,
@@ -203,6 +238,11 @@ function InviteDialog({
   const invite = useInvite(workspaceId);
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<WorkspaceRole>("builder");
+  const [access, setAccess] = useState<MemberAccess>("all");
+  const chooseRole = (next: WorkspaceRole) => {
+    setRole(next);
+    setAccess(usualAccess(next));
+  };
   const errors = fieldErrors(invite.error);
   const link = invite.data?.acceptUrl;
 
@@ -211,12 +251,12 @@ function InviteDialog({
     if (!o) {
       invite.reset();
       setEmail("");
-      setRole("builder");
+      chooseRole("builder");
     }
   };
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    invite.mutate({ email, role });
+    invite.mutate({ email, role, access });
   };
 
   if (link !== undefined) {
@@ -271,12 +311,24 @@ function InviteDialog({
         </Field>
         <Field label={t("workspace.col.role")} help={t("workspace.members.roleHelp")}>
           {(p) => (
-            <Select {...p} value={role} onChange={(e) => setRole(e.target.value as WorkspaceRole)}>
+            <Select {...p} value={role} onChange={(e) => chooseRole(e.target.value as WorkspaceRole)}>
               {WORKSPACE_ROLES.map((r) => (
                 <option key={r} value={r}>
                   {t(ROLE_LABELS[r])}
                 </option>
               ))}
+            </Select>
+          )}
+        </Field>
+        <Field label={t("workspace.members.col.access")} help={t("workspace.members.accessHelp")}>
+          {(p) => (
+            <Select
+              {...p}
+              value={access}
+              disabled={role === "owner"}
+              onChange={(e) => setAccess(e.target.value as MemberAccess)}
+            >
+              <AccessOptions />
             </Select>
           )}
         </Field>

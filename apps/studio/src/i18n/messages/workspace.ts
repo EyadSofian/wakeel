@@ -37,6 +37,12 @@ export const workspaceEn = {
   "workspace.general.readOnly": "Only owners and admins can change these.",
 
   // Members.
+  "workspace.access.all": "Studio and Desk",
+  "workspace.access.studio": "Studio only",
+  "workspace.access.desk": "Desk only",
+  "workspace.members.col.access": "Can open",
+  "workspace.members.accessOf": "What {name} can open",
+  "workspace.members.accessHelp": "Studio is where agents are built. Desk is the inbox, contacts, deals and tasks.",
   "workspace.members.invite": "Invite member",
   "workspace.members.col.joined": "Joined",
   "workspace.members.col.expires": "Expires",
@@ -49,7 +55,7 @@ export const workspaceEn = {
     "No email is sent yet. The link works once, for this address, and expires in 7 days.",
   "workspace.members.share.link": "Invitation link",
   "workspace.members.roleHelp":
-    "Admins manage members, keys and settings. Builders build and publish bots. Viewers only read.",
+    "Admins manage members, keys and settings. Builders build and publish agents. Agents answer customers. Viewers only read.",
   "workspace.members.remove.title": "Remove {name} from {workspace}?",
   "workspace.members.remove.description":
     "They lose access to every bot in this workspace at once. You can invite them again later.",

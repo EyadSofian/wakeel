@@ -114,6 +114,7 @@ export const agentsHomeAr: Record<keyof typeof agentsHomeEn, string> = {
   "agentsHome.activity.unarchived": "استعاد {name}",
   "agentsHome.activity.purged": "حذف {name} بعد 30 يومًا في الأرشيف",
   "agentsHome.activity.memberJoined": "انضم إلى مساحة العمل",
+  "agentsHome.activity.accessChanged": "غيّر ما يمكن لأحد الأعضاء فتحه",
   "agentsHome.activity.roleChanged": "غيّر دور أحد الأعضاء",
   "agentsHome.activity.memberRemoved": "أزال أحد الأعضاء",
   "agentsHome.activity.invited": "دعا شخصًا إلى مساحة العمل",

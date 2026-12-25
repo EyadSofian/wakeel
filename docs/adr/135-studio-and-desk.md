@@ -30,7 +30,7 @@ The workspace column shows eleven pages for two different jobs. One person build
 
 - Desk is short and names the place where the team works its customers. Botpress and Zoho also sell products called Desk, which Eyad was told before he chose it. Ours always appears as one side of Wakeelk, never as a product name of its own.
 - The code calls the sides `build` and `serve`, so a new name changes only messages.
-- The workspace, sign-in, data, permissions and every address stay the same. This is navigation, not access control: the API still decides what a member may do.
+- The workspace, sign-in, data, permissions and every address stay the same. This is navigation, not access control: the API still decides what a member may do. ADR-136 adds which side each member may open.
 
 ### 2. The switch
 

@@ -1,10 +1,10 @@
-import type { WorkspaceRole } from "@wakeel/contracts/browser";
+import type { MemberAccess, WorkspaceRole } from "@wakeel/contracts/browser";
 import { useEffect } from "react";
 
 /**
  * The two sides of a workspace (ADR-135): building the agents (`build`, shown as Studio) and serving
- * the customers (`serve`, shown as Desk). The names people read live in the messages only. A side is
- * navigation, never permission: the API decides what a member may do.
+ * the customers (`serve`, shown as Desk). The names people read live in the messages only. The column
+ * follows what the member may open (ADR-136); the API is what refuses.
  */
 export type Side = "build" | "serve";
 
@@ -22,8 +22,28 @@ export function sideOf(path: string): Side | null {
   return SERVE.test(path) ? "serve" : "build";
 }
 
-/** Where to start: the side used last; with none yet, Desk for staff who answer customers. */
-export function landingSide(last: Side | null, role: WorkspaceRole | null | undefined): Side {
+/**
+ * The sides a member may open, from what they hold. Before that is known, both: an owner's column
+ * must not grow a switch a moment after it appears.
+ */
+export function sidesOpen(permissions: readonly string[] | undefined): readonly Side[] {
+  if (!permissions) return ["build", "serve"];
+  return [
+    ...(permissions.includes("bot.read") ? (["build"] as const) : []),
+    ...(permissions.includes("inbox.read") ? (["serve"] as const) : []),
+  ];
+}
+
+/**
+ * Where to start: the only side a member may open; else the side used last; with none yet, Desk for
+ * staff who answer customers.
+ */
+export function landingSide(
+  last: Side | null,
+  role: WorkspaceRole | null | undefined,
+  access: MemberAccess = "all",
+): Side {
+  if (access !== "all") return access === "desk" ? "serve" : "build";
   return last ?? (role === "agent" ? "serve" : "build");
 }
 
@@ -48,12 +68,18 @@ function keepSide(side: Side): void {
 }
 
 /** The side the column shows on `path`: the page's own, or on a shared page the one just left. */
-export function useSide(path: string, role: WorkspaceRole | null | undefined): Side {
+export function useSide(
+  path: string,
+  role: WorkspaceRole | null | undefined,
+  permissions: readonly string[] | undefined,
+): Side {
   const own = sideOf(path);
+  const open = sidesOpen(permissions);
   useEffect(() => {
     if (own) keepSide(own);
   }, [own]);
-  return own ?? landingSide(lastSide(), role);
+  const side = own ?? landingSide(lastSide(), role);
+  return open.length === 1 && open[0] ? open[0] : side;
 }
 
 export interface Place {

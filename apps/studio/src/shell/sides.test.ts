@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { navGroups } from "./nav-groups";
-import { landingSide, placeOf, rememberPlace, sideOf } from "./sides";
+import { landingSide, placeOf, rememberPlace, sideOf, sidesOpen } from "./sides";
 
 /** ADR-135: Studio (`build`) and Desk (`serve`), two sides of one workspace. */
 
@@ -43,6 +43,22 @@ describe("where a person lands", () => {
     expect(landingSide(null, "agent")).toBe("serve");
     for (const role of ["owner", "admin", "builder", "viewer", undefined] as const)
       expect(landingSide(null, role)).toBe("build");
+  });
+});
+
+describe("which sides a member may open (ADR-136)", () => {
+  test("follow what they hold; before that is known, both", () => {
+    expect(sidesOpen(undefined)).toEqual(["build", "serve"]);
+    expect(sidesOpen(["bot.read", "inbox.read"])).toEqual(["build", "serve"]);
+    expect(sidesOpen(["bot.read"])).toEqual(["build"]);
+    expect(sidesOpen(["inbox.read", "inbox.manage_channels"])).toEqual(["serve"]);
+    expect(sidesOpen(["workspace.read"])).toEqual([]);
+  });
+
+  test("the only side a member may open wins over the one used last", () => {
+    expect(landingSide("build", "admin", "desk")).toBe("serve");
+    expect(landingSide("serve", "agent", "studio")).toBe("build");
+    expect(landingSide("serve", "admin", "all")).toBe("serve");
   });
 });
 

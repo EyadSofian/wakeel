@@ -1,4 +1,4 @@
-import { AppError, newId, WorkspaceRole } from "@wakeel/contracts";
+import { AppError, MemberAccess, newId, WorkspaceRole } from "@wakeel/contracts";
 import { and, asc, eq, gt, isNull } from "drizzle-orm";
 import type { Tx } from "../client";
 import { invitations } from "../schema/platform";
@@ -10,6 +10,7 @@ export interface Invitation {
   workspaceId: string;
   email: string;
   role: WorkspaceRole;
+  access: MemberAccess;
   invitedBy: string | null;
   expiresAt: Date;
   acceptedAt: Date | null;
@@ -23,11 +24,13 @@ export interface Invitation {
 const toInvitation = ({ tokenHash: _hash, ...row }: typeof invitations.$inferSelect): Invitation => ({
   ...row,
   role: WorkspaceRole.parse(row.role),
+  access: MemberAccess.parse(row.access),
 });
 
 export interface CreateInvitationInput {
   email: string;
   role: WorkspaceRole;
+  access?: MemberAccess;
   /** SHA-256 hex of the token sent in the link. */
   tokenHash: string;
   invitedBy: string;
@@ -43,6 +46,7 @@ export async function createInvitation(tx: Tx, input: CreateInvitationInput): Pr
       workspaceId: currentWorkspace,
       email: input.email,
       role: WorkspaceRole.parse(input.role),
+      access: MemberAccess.parse(input.access ?? "all"),
       tokenHash: input.tokenHash,
       invitedBy: input.invitedBy,
       expiresAt: input.expiresAt,

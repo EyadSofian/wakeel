@@ -94,6 +94,11 @@ describe("every Phase 1 mutation route writes one entry", () => {
     );
     expect(changed.meta).toMatchObject({ from: "builder", to: "viewer" });
 
+    const narrowed = await expectOne("member.access_changed", () =>
+      owner.send("PATCH", `/v1/workspaces/${ws}/members/${inviteeMember}`, { access: "desk" }),
+    );
+    expect(narrowed.meta).toMatchObject({ from: "all", to: "desk" });
+
     await expectOne("member.removed", () => owner.send("DELETE", `/v1/workspaces/${ws}/members/${inviteeMember}`));
 
     const second = await owner.send("POST", `/v1/workspaces/${ws}/invitations`, {
