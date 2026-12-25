@@ -99,7 +99,7 @@ export function ConversationList({
         </div>
       ) : (
         <div className="wk-dashboard-table">
-          <Table label={t("conversations.table")} fixed>
+          <Table stack label={t("conversations.table")} fixed>
             <THead>
               <tr>
                 <Th>{t("conversations.col.person")}</Th>
@@ -167,10 +167,10 @@ function PersonName({ conversation }: { conversation: ConversationHistoryItem })
   const { name, externalId } = conversation.user;
   return (
     <span className="flex min-w-0 flex-col">
-      <span dir="auto" className="truncate text-body text-primary">
+      <span dir="auto" className="truncate text-body font-medium text-primary">
         {name || externalId}
       </span>
-      <span className="truncate text-small text-tertiary">
+      <span className="truncate text-small text-secondary">
         {name ? <bdi>{externalId}</bdi> : null}
         {name ? " · " : null}
         <bdi dir="auto">{conversation.connectionName}</bdi>
@@ -259,7 +259,7 @@ export function ConversationPanel({
                   <button
                     type="button"
                     onClick={() => m.turnId && onOpenRun(m.turnId)}
-                    className="self-start rounded-sm px-2 py-1 text-small text-accent hover:bg-subtle"
+                    className="self-start rounded-sm px-2 py-1 text-small text-accent-text hover:bg-subtle"
                   >
                     {t("conversations.openRun")}
                   </button>

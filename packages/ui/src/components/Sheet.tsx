@@ -14,6 +14,9 @@ const endSign = () => (typeof document !== "undefined" && document.documentEleme
  * the window edge (radius 0), over a scrim. Radix behaviour: focus trap, `Esc`, focus restored.
  * Enters with a short travel from the end side on `spring.smooth`; exits with a fade.
  * It has a layer of its own, above whatever sticks in the page and under a dialog opened from it.
+ *
+ * `from="bottom"` (ADR-143) is a phone's menu: as tall as what it holds, over the bottom edge, where
+ * the thumb is. It rises instead of sliding in, and its first row (`lead`) stands for the header.
  */
 export function Sheet({
   open,
@@ -21,6 +24,8 @@ export function Sheet({
   title,
   description,
   onCloseAutoFocus,
+  from = "end",
+  lead,
   children,
 }: {
   open: boolean;
@@ -29,9 +34,13 @@ export function Sheet({
   description?: string;
   /** Call `preventDefault()` to keep focus where a choice in the sheet moved it. */
   onCloseAutoFocus?: (e: Event) => void;
+  from?: "end" | "bottom";
+  /** Drawn beside the close button in place of the title, which is then only read out. */
+  lead?: ReactNode;
   children: ReactNode;
 }) {
   const tokens = useMotionTokens();
+  const bottom = from === "bottom";
   return (
     <MotionScope>
       <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
@@ -53,13 +62,20 @@ export function Sheet({
                 {...(onCloseAutoFocus ? { onCloseAutoFocus } : {})}
               >
                 <m.div
-                  className="fixed inset-y-0 end-0 z-40 flex w-inspector-max max-w-full flex-col border-s border-hairline bg-surface shadow-modal"
-                  initial={{ opacity: 0, x: tokens.travel * endSign() }}
-                  animate={{ opacity: 1, x: 0, transition: enterTransition(tokens, "smooth") }}
+                  className={
+                    bottom
+                      ? "wk-sheet-bottom fixed inset-x-0 bottom-0 z-40 flex flex-col border-t border-hairline bg-surface shadow-modal"
+                      : "fixed inset-y-0 end-0 z-40 flex w-inspector-max max-w-full flex-col border-s border-hairline bg-surface shadow-modal"
+                  }
+                  initial={bottom ? { opacity: 0, y: tokens.travel } : { opacity: 0, x: tokens.travel * endSign() }}
+                  animate={{ opacity: 1, x: 0, y: 0, transition: enterTransition(tokens, "smooth") }}
                   exit={{ opacity: 0, transition: exitTransition(tokens, "smooth") }}
                 >
-                  <header className="flex min-h-topbar shrink-0 items-center gap-4 border-b border-hairline py-4 pe-5 ps-7">
-                    <div className="flex min-w-0 flex-1 flex-col">
+                  <header
+                    className={`flex min-h-topbar shrink-0 items-center gap-4 py-4 ${lead ? "px-6" : "border-b border-hairline pe-5 ps-7"}`}
+                  >
+                    {lead ? <div className="min-w-0 flex-1">{lead}</div> : null}
+                    <div className={lead ? "sr-only" : "flex min-w-0 flex-1 flex-col"}>
                       <RadixDialog.Title className="truncate text-title text-primary">{title}</RadixDialog.Title>
                       {description ? (
                         <RadixDialog.Description className="truncate text-small text-secondary">

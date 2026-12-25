@@ -19,10 +19,11 @@ import {
   type Tone,
   Tr,
 } from "@wakeel/ui";
-import { Check, CreditCard, Download, Receipt } from "lucide-react";
+import { Bot, Building2, Check, CreditCard, Download, type LucideIcon, Receipt, Rocket } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { UsageRows } from "../../agents/home/PlanCards";
 import { useBilling, useBillingCheckout, useBillingOrders, useBillingPortal, useOrderInvoice } from "../../api/billing";
-import { keys, useMembers, usePublicPlans, useWorkspace } from "../../api/queries";
+import { keys, useMembers, usePublicPlans, useQuota, useWorkspace } from "../../api/queries";
 import { type MessageKey, useLocale, useT } from "../../i18n";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 import {
@@ -48,6 +49,7 @@ import {
   shownDemo,
   showsPayments,
 } from "./billing-model";
+import { SetCard } from "./parts";
 import { SettingsLayout } from "./SettingsLayout";
 
 type Subscription = NonNullable<WorkspaceBilling["subscription"]>;
@@ -85,7 +87,12 @@ const ORDER_STATUS: Record<OrderStatus, { label: MessageKey; tone?: Tone }> = {
   pending: { label: "billing.payments.status.pending", tone: "warning" },
 };
 
-const icon = "size-icon shrink-0";
+/** A plan's icon, by the models it opens, so the three read apart before their names do. */
+const TIER_ICON: Record<PublicPlan["capabilities"]["modelTier"], LucideIcon> = {
+  standard: Bot,
+  advanced: Rocket,
+  premium: Building2,
+};
 
 /**
  * Settings → Billing (ADR-106): what the workspace pays for, and the way to pay. Any member reads
@@ -171,6 +178,7 @@ export function Billing({ workspaceId }: { workspaceId: string }) {
         ) : (
           <>
             <CurrentPlan
+              workspaceId={workspaceId}
               subscription={subscription}
               name={subscription ? name(subscription.planKey) : ""}
               demo={demo === null ? null : { name: name(demo.planKey), endsAt: demo.endsAt }}
@@ -224,7 +232,7 @@ function BillingSkeleton() {
 
 function PlanSkeletons() {
   return (
-    <div className="grid grid-cols-3 gap-6" aria-hidden="true">
+    <div className="wk-plans" aria-hidden="true">
       {[0, 1, 2].map((i) => (
         <Card key={i}>
           <div className="flex flex-col gap-5">
@@ -299,6 +307,7 @@ function CheckoutNotice({
 }
 
 function CurrentPlan({
+  workspaceId,
   subscription,
   name,
   demo,
@@ -307,6 +316,7 @@ function CurrentPlan({
   portalBusy,
   onManage,
 }: {
+  workspaceId: string;
   subscription: Subscription | null;
   name: string;
   /** A running demo with no live paid plan; it replaces the plan shown. */
@@ -322,8 +332,9 @@ function CurrentPlan({
   const now = Date.now();
   const current = subscription === null ? null : planState(subscription, now);
   const state = current === null ? null : STATE[current];
+  const quota = useQuota(workspaceId);
   return (
-    <Card
+    <SetCard
       title={t("billing.current.title")}
       icon={<CreditCard />}
       actions={
@@ -332,6 +343,13 @@ function CurrentPlan({
             {portalBusy ? t("billing.opening") : t("billing.manage")}
           </Button>
         ) : null
+      }
+      foot={
+        quota.data === undefined ? null : (
+          <div className="wk-usage">
+            <UsageRows workspaceId={workspaceId} />
+          </div>
+        )
       }
     >
       {demo !== null ? (
@@ -393,7 +411,7 @@ function CurrentPlan({
           </p>
         </div>
       )}
-    </Card>
+    </SetCard>
   );
 }
 
@@ -471,9 +489,13 @@ function Plans({
       ) : plans.data.length === 0 ? (
         <EmptyCard title={t("billing.empty.title")} detail={t("billing.empty.detail", { email: BRAND.contactEmail })} />
       ) : (
-        <ul className="grid grid-cols-3 gap-6">
+        <ul className="wk-plans">
           {plans.data.map((plan) => (
-            <li key={plan.key} className="flex">
+            <li
+              key={plan.key}
+              className="flex"
+              data-current={(current?.planKey === plan.key && current.interval === chosen) || undefined}
+            >
               <PlanCard
                 plan={plan}
                 interval={chosen}
@@ -514,6 +536,7 @@ function PlanCard({
   const name = arabic && plan.nameAr ? plan.nameAr : plan.name;
   const description = arabic && plan.descriptionAr ? plan.descriptionAr : plan.description;
   const price = priceView(plan.prices, interval);
+  const Glyph = TIER_ICON[plan.capabilities.modelTier];
   const limits = [
     plan.limits.agents === null
       ? t("agentsHome.plan.unlimitedAgents")
@@ -527,9 +550,12 @@ function PlanCard({
     <Card className="w-full" label={name}>
       <div className="flex flex-1 flex-col gap-6">
         <div className="flex items-center justify-between gap-4">
-          <h3 dir="auto" className="truncate text-title text-primary">
-            {name}
-          </h3>
+          <div className="wk-plans__name wk-draws">
+            <Glyph aria-hidden="true" />
+            <h3 dir="auto" className="truncate text-title text-primary">
+              {name}
+            </h3>
+          </div>
           {current ? <Badge>{t("billing.plan.current")}</Badge> : null}
         </div>
         <div className="flex flex-col gap-2">
@@ -540,7 +566,7 @@ function PlanCard({
                 <span dir="ltr" className="text-stat text-primary tabular-nums">
                   {formatMoney(price.amountCents, plan.prices.currency)}
                 </span>
-                <span className="text-body text-secondary">
+                <span className="whitespace-nowrap text-body text-secondary">
                   {t(price.per === "month" ? "billing.price.perMonth" : "billing.price.perYear")}
                 </span>
               </p>
@@ -571,10 +597,10 @@ function PlanCard({
             {description}
           </p>
         ) : null}
-        <ul className="flex flex-1 flex-col gap-3">
+        <ul className="wk-plans__facts flex flex-1 flex-col gap-3">
           {limits.map((line) => (
             <li key={line} className="flex items-center gap-3 text-body text-secondary">
-              <Check className={`${icon} text-tertiary`} strokeWidth={1.5} aria-hidden="true" />
+              <Check className="size-icon-sm shrink-0 text-primary" strokeWidth={2} aria-hidden="true" />
               <span>{line}</span>
             </li>
           ))}
@@ -610,7 +636,7 @@ function Payments({ workspaceId }: { workspaceId: string }) {
   // A table runs to the card's edges; a message keeps the card's padding.
   const table = !orders.isError && (orders.isPending || orders.data.length > 0);
   return (
-    <Card title={t("billing.payments.title")} icon={<Receipt />} flush={table} busy={orders.isPending}>
+    <SetCard title={t("billing.payments.title")} icon={<Receipt />} flush={table} busy={orders.isPending}>
       {orders.isError ? (
         <ProblemBanner error={orders.error} />
       ) : orders.isPending ? (
@@ -635,7 +661,7 @@ function Payments({ workspaceId }: { workspaceId: string }) {
           </tbody>
         </Table>
       )}
-    </Card>
+    </SetCard>
   );
 }
 

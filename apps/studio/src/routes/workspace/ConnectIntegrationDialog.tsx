@@ -18,6 +18,7 @@ import { DatabaseAddress } from "../../database/DatabaseAddress";
 import { DatabaseConnectionFields } from "../../database/DatabaseConnectionFields";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 import { useIntegrationMessages, useIntegrationProviderCopy } from "./integration-provider-copy";
+import "../../styles/settings.css";
 
 /**
  * Connects an app, or replaces a connection's details (ADR-120 §1a). The builder fills what the app

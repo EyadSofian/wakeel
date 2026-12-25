@@ -1,6 +1,6 @@
 @import "tailwindcss";
 @import "@wakeel/ui/theme.css";
-@import "@wakeel/ui/fonts.css";
+@import "@wakeel/ui/fonts-studio.css";
 @import "@wakeel/ui/effects.css";
 @import "@wakeel/ui/dashboard.css";
 @import "@wakeel/ui/dropdown.css";
@@ -9,7 +9,8 @@
 /* xyflow's layout-only stylesheet; its colours are set below from tokens. */
 @import "@xyflow/react/dist/base.css";
 
-/* The Studio's own rules, one file per area. The order is the cascade order: keep it. */
+/* The Studio's own rules, one file per area. The order is the cascade order: keep it.
+   `styles/settings.css` is not here: it loads with the settings pages (ADR-143). */
 @import "./styles/base.css";
 @import "./styles/canvas.css";
 @import "./styles/panels.css";
@@ -25,9 +26,9 @@
 @import "./styles/nav.css";
 @import "./styles/inbox.css";
 @import "./styles/crm.css";
-@import "./styles/integrations.css";
 @import "./styles/narrow.css";
 @import "./styles/account.css";
+@import "./styles/phone.css";
 
 /* Tailwind scans these for class names; the shared UI package lives outside this folder. */
 @source "../../../packages/ui/src";

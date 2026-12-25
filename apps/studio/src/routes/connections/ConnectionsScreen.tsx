@@ -16,6 +16,7 @@ import { ChannelMark } from "../inbox/ChannelMark";
 import { KIND_LABEL } from "../inbox/model";
 import { connectionStatus, deliveryStatus, TARGET_LABELS, webhookHost } from "./model";
 import { EventChecklist, ShownOnceDialog } from "./parts";
+import "../../styles/settings.css";
 
 const DATE_TIME: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" };
 /** A URL scheme, not copy: the same in every locale. */

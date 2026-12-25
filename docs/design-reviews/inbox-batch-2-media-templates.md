@@ -40,3 +40,7 @@ New pictures for the six screens. The channels pictures were already out of date
 ## After ADR-140 (one Integrations page)
 
 The channels page is gone, so a WhatsApp number's templates open from its panel in Settings, Integrations: a button beside the other actions, shown to whoever may manage channels. The dialog opens over the panel, and closing it returns there. Looked at in English and Arabic, light, and the panel itself in dark at 1280: the four actions wrap to a second row without being cut. The empty list now names the new place.
+
+## After ADR-141 to ADR-143 (phone, readable lines, new typeface)
+
+All 64 pictures were retaken because the typeface changed. Six were looked at on a desktop, light and dark, in both languages: the layout is the same. The attached files, the closed window, the template list, filling a template, and a number's panel and templates were also looked at 390 px wide in both languages: nothing is cut, long lists scroll inside the dialog, and its buttons stay in view. Nothing had to change.

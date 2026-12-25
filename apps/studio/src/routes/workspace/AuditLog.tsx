@@ -1,17 +1,30 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { AuditEntryResponse } from "@wakeel/contracts/browser";
-import { Button, EmptyState, Field, Select, Skeleton, Table, Td, THead, Th, Tr } from "@wakeel/ui";
+import { Button, EmptyState, Select, Skeleton } from "@wakeel/ui";
 import { api } from "@wakeel/web/api";
+import { Bot, KeyRound, Lock, type LucideIcon, PlugZap, ScrollText, Settings, Users } from "lucide-react";
 import { useMemo, useState } from "react";
 import { z } from "zod";
 import { describeActivity } from "../../agents/home-model";
 import { useBots, useMembers, useWorkspace } from "../../api/queries";
 import { useLocale, useT } from "../../i18n";
+import { useSettingsT } from "../../i18n/settings-copy";
 import { ProblemBanner } from "../../shell/ProblemBanner";
-import { AUDIT_FILTERS, type AuditFilter, auditParams } from "./audit-model";
+import { AUDIT_FILTERS, type AuditFilter, auditKind, auditParams, byDay, daysAgo } from "./audit-model";
+import { SetCard } from "./parts";
 import { SettingsLayout } from "./SettingsLayout";
 
 const AuditPage = z.object({ data: z.array(AuditEntryResponse), nextCursor: z.string().nullable() });
+
+/** What each kind of change is drawn as. */
+const KIND: Record<Exclude<AuditFilter, "all">, LucideIcon> = {
+  agents: Bot,
+  people: Users,
+  keys: KeyRound,
+  secrets: Lock,
+  connections: PlugZap,
+  workspace: Settings,
+};
 
 /**
  * Settings → Audit log (ADR-099 §5): every recorded change in the workspace, newest first, filtered
@@ -20,7 +33,8 @@ const AuditPage = z.object({ data: z.array(AuditEntryResponse), nextCursor: z.st
  */
 export function AuditLog({ workspaceId }: { workspaceId: string }) {
   const t = useT();
-  const { locale } = useLocale();
+  const s = useSettingsT();
+  const { locale, formatDate } = useLocale();
   const allowed = useWorkspace(workspaceId).data?.permissions.includes("audit.read");
   const members = useMembers(workspaceId);
   const bots = useBots(workspaceId);
@@ -39,10 +53,7 @@ export function AuditLog({ workspaceId }: { workspaceId: string }) {
   const rows = useMemo(() => log.data?.pages.flatMap((p) => p.data) ?? [], [log.data]);
   const people = useMemo(() => new Map((members.data ?? []).map((m) => [m.userId, m.name || m.email])), [members.data]);
   const agents = useMemo(() => new Map((bots.data ?? []).map((b) => [b.id, b.name])), [bots.data]);
-  const when = useMemo(
-    () => new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }),
-    [locale],
-  );
+  const time = useMemo(() => new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" }), [locale]);
   const narrowed = filter !== "all" || actor !== undefined;
 
   const who = (entry: z.infer<typeof AuditEntryResponse>) =>
@@ -52,104 +63,107 @@ export function AuditLog({ workspaceId }: { workspaceId: string }) {
         ? t("audit.actor.apiKey")
         : (people.get(entry.actor.id ?? "") ?? t("audit.actor.unknown"));
 
+  const dayName = (day: Date) => {
+    const ago = daysAgo(day, new Date());
+    if (ago === 0) return s("audit.today");
+    if (ago === 1) return s("audit.yesterday");
+    return formatDate(day, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  };
+
   return (
     <SettingsLayout workspaceId={workspaceId} tab="audit">
       {allowed === false ? (
         <div className="wk-dashboard-table">
           <EmptyState title={t("audit.forbidden")} />
         </div>
+      ) : log.error ? (
+        <ProblemBanner error={log.error} />
       ) : (
-        <div className="flex flex-col gap-5">
-          <p className="text-body text-secondary">{t("audit.description")}</p>
-          <div className="flex flex-wrap items-end gap-4">
-            <Field label={t("audit.filter")}>
-              {(c) => (
-                <Select {...c} value={filter} onChange={(e) => setFilter(e.target.value as AuditFilter)}>
-                  {AUDIT_FILTERS.map((f) => (
-                    <option key={f.id} value={f.id}>
-                      {t(f.label)}
-                    </option>
-                  ))}
-                </Select>
-              )}
-            </Field>
-            <div className="w-picker max-w-full">
-              <Field label={t("audit.person")}>
-                {(c) => (
-                  <Select {...c} value={actor ?? ""} onChange={(e) => setActor(e.target.value || undefined)}>
-                    <option value="">{t("audit.person.all")}</option>
-                    {(members.data ?? []).map((m) => (
-                      <option key={m.userId} value={m.userId}>
-                        {m.name || m.email}
-                      </option>
-                    ))}
-                  </Select>
-                )}
-              </Field>
+        <SetCard
+          title={s("audit.card")}
+          about={t("audit.description")}
+          icon={<ScrollText />}
+          flush
+          busy={log.isPending}
+          actions={
+            <div className="wk-set__filters">
+              <Select
+                aria-label={t("audit.filter")}
+                value={filter}
+                onChange={(e) => setFilter(e.target.value as AuditFilter)}
+              >
+                {AUDIT_FILTERS.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {t(f.label)}
+                  </option>
+                ))}
+              </Select>
+              <Select
+                aria-label={t("audit.person")}
+                value={actor ?? ""}
+                onChange={(e) => setActor(e.target.value || undefined)}
+              >
+                <option value="">{t("audit.person.all")}</option>
+                {(members.data ?? []).map((m) => (
+                  <option key={m.userId} value={m.userId}>
+                    {m.name || m.email}
+                  </option>
+                ))}
+              </Select>
             </div>
-          </div>
-          {log.error ? (
-            <ProblemBanner error={log.error} />
-          ) : !log.isPending && rows.length === 0 ? (
-            <div className="wk-dashboard-table">
-              <EmptyState
-                title={t(narrowed ? "audit.empty.filteredTitle" : "audit.empty.title")}
-                detail={t(narrowed ? "audit.empty.filteredDetail" : "audit.empty.detail")}
-              />
-            </div>
-          ) : (
-            <div className="wk-dashboard-table">
-              <Table label={t("audit.table")}>
-                <THead>
-                  <tr>
-                    <Th>{t("audit.col.when")}</Th>
-                    <Th>{t("audit.col.who")}</Th>
-                    <Th>{t("audit.col.what")}</Th>
-                  </tr>
-                </THead>
-                <tbody>
-                  {log.isPending
-                    ? [0, 1, 2, 3].map((i) => (
-                        <Tr key={i} aria-hidden="true">
-                          {[0, 1, 2].map((j) => (
-                            <Td key={j}>
-                              <Skeleton className="h-3 w-11" />
-                            </Td>
-                          ))}
-                        </Tr>
-                      ))
-                    : rows.map((entry) => (
-                        <Tr key={entry.id}>
-                          <Td>
-                            <span className="whitespace-nowrap tabular-nums">{when.format(new Date(entry.at))}</span>
-                          </Td>
-                          <Td>
-                            <span dir="auto">{who(entry)}</span>
-                          </Td>
-                          <Td>
-                            <span className="flex flex-col">
-                              <span dir="auto" className="text-body text-primary">
-                                {describeActivity(entry, { agent: (id) => agents.get(id) }, t)}
-                              </span>
-                              <code dir="ltr" className="font-mono text-small text-tertiary">
-                                {entry.action}
-                              </code>
-                            </span>
-                          </Td>
-                        </Tr>
-                      ))}
-                </tbody>
-              </Table>
-              {log.hasNextPage ? (
-                <div className="flex justify-center p-5">
-                  <Button onClick={() => void log.fetchNextPage()} disabled={log.isFetchingNextPage}>
-                    {log.isFetchingNextPage ? t("audit.loadingMore") : t("audit.more")}
-                  </Button>
+          }
+        >
+          {log.isPending ? (
+            <div aria-hidden="true">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="wk-log__row wk-draws">
+                  <Skeleton className="size-tile" />
+                  <Skeleton className="h-4 w-widget-min" />
                 </div>
-              ) : null}
+              ))}
             </div>
+          ) : rows.length === 0 ? (
+            <EmptyState
+              title={t(narrowed ? "audit.empty.filteredTitle" : "audit.empty.title")}
+              detail={t(narrowed ? "audit.empty.filteredDetail" : "audit.empty.detail")}
+            />
+          ) : (
+            <ol className="wk-log" aria-label={t("audit.table")}>
+              {byDay(rows).map(({ day, entries }) => (
+                <li key={entries[0]?.id}>
+                  <h3 className="wk-log__day">{dayName(day)}</h3>
+                  <ul>
+                    {entries.map((entry) => {
+                      const Glyph = KIND[auditKind(entry.action)];
+                      const at = new Date(entry.at);
+                      return (
+                        <li key={entry.id} className="wk-log__row wk-draws">
+                          <Glyph aria-hidden="true" />
+                          <div className="wk-log__text">
+                            <p dir="auto" className="wk-log__what">
+                              {describeActivity(entry, { agent: (id) => agents.get(id) }, t)}
+                            </p>
+                            <span className="wk-who__line">
+                              <bdi>{who(entry)}</bdi>
+                            </span>
+                          </div>
+                          <time dateTime={at.toISOString()}>{time.format(at)}</time>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </li>
+              ))}
+            </ol>
           )}
-        </div>
+          {log.hasNextPage ? (
+            <div className="wk-set__foot justify-center">
+              <Button onClick={() => void log.fetchNextPage()} disabled={log.isFetchingNextPage}>
+                {log.isFetchingNextPage ? t("audit.loadingMore") : t("audit.more")}
+              </Button>
+            </div>
+          ) : null}
+        </SetCard>
       )}
     </SettingsLayout>
   );

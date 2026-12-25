@@ -193,7 +193,7 @@ function VersionPanel({
       ) : null}
       {done === "restore" ? (
         <Banner tone="success" title={t("versions.restore.done", { n: version.number })}>
-          <Link to="/w/$workspaceId/b/$botId" params={{ workspaceId, botId }} className="text-accent underline">
+          <Link to="/w/$workspaceId/b/$botId" params={{ workspaceId, botId }} className="text-accent-text underline">
             {t("versions.openBuild")}
           </Link>
         </Banner>

@@ -76,7 +76,15 @@ function NavItem({
   );
 }
 
-function WorkspaceMenu({ workspaceId, side, collapsed }: { workspaceId: string; side: Side; collapsed: boolean }) {
+export function WorkspaceMenu({
+  workspaceId,
+  side,
+  collapsed,
+}: {
+  workspaceId: string;
+  side: Side;
+  collapsed: boolean;
+}) {
   const t = useT();
   const navigate = useNavigate();
   const workspace = useWorkspace(workspaceId);

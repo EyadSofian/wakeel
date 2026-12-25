@@ -23,39 +23,6 @@
   fill-opacity: 0.35;
 }
 
-/*
- * Ports (ADR-017): a 10 px dot in the node's category colour with a surface ring, on the node's end
- * edge; the hit area is 8 px larger on each side. Inputs are a dot on the start edge of the header.
- */
-.wk-canvas .react-flow__handle.wk-output,
-.wk-canvas .react-flow__handle.wk-input {
-  width: var(--size-port);
-  height: var(--size-port);
-  min-width: 0;
-  min-height: 0;
-  border: 2px solid var(--bg-surface);
-  border-radius: var(--radius-full);
-  background: var(--text-tertiary);
-  transition: background-color var(--duration-instant) var(--ease-out);
-}
-.wk-canvas .react-flow__handle.wk-output {
-  right: calc(-1 * var(--size-port) / 2);
-}
-.wk-canvas .react-flow__handle.wk-input {
-  left: calc(-1 * var(--size-port) / 2);
-}
-/*
- * Inputs take no pointer events: a transition can be dropped anywhere on a node (task 2.4b), and a
- * hit area here would sit on top of the transition's end and swallow the press that reconnects it.
- */
-.wk-canvas .react-flow__handle.wk-input {
-  pointer-events: none;
-}
-.wk-canvas .react-flow__handle.wk-output::before {
-  content: "";
-  position: absolute;
-  inset: calc(-1 * var(--space-4));
-}
 .wk-canvas .react-flow__handle.wk-port-trigger {
   background: var(--cat-trigger);
 }
@@ -74,23 +41,6 @@
 .wk-canvas .react-flow__handle.wk-port-flow {
   background: var(--cat-flow);
 }
-.wk-canvas .react-flow__handle.wk-output:hover,
-.wk-canvas .react-flow__handle.wk-output.connectingfrom,
-.wk-canvas .react-flow__handle.wk-input.connectingto,
-.wk-canvas .react-flow__handle.wk-input.valid {
-  background: var(--accent);
-}
-
-/* Task 2.5: the node a dragged or keyboard transition would enter, and the output it starts from. */
-.wk-canvas .wk-drop-target {
-  box-shadow:
-    inset 3px 0 0 var(--accent-border),
-    var(--shadow-node);
-  border-color: var(--accent-border);
-}
-.wk-canvas .wk-connect-source {
-  background: var(--accent-subtle);
-}
 
 .wk-canvas .react-flow__node:focus-visible,
 .wk-canvas .react-flow__edge:focus-visible {
@@ -105,25 +55,6 @@
   border-radius: var(--radius-lg);
   overflow: hidden;
   box-shadow: var(--shadow-pop);
-}
-
-.wk-minimap .wk-mm-trigger {
-  fill: var(--cat-trigger-border);
-}
-.wk-minimap .wk-mm-logic {
-  fill: var(--cat-logic-border);
-}
-.wk-minimap .wk-mm-ai {
-  fill: var(--cat-ai-border);
-}
-.wk-minimap .wk-mm-tool {
-  fill: var(--cat-tool-border);
-}
-.wk-minimap .wk-mm-human {
-  fill: var(--cat-human-border);
-}
-.wk-minimap .wk-mm-flow {
-  fill: var(--cat-flow-border);
 }
 
 .wk-canvas .react-flow__attribution {
@@ -226,7 +157,6 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .wk-agent-node-active,
   .wk-pulse-dot,
   .wk-spin {
     animation: none;

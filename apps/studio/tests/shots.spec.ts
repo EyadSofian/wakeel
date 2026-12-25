@@ -560,10 +560,12 @@ for (const screen of selectedScreens()) {
           if (screen.mock && state !== "loading") await page.waitForLoadState("networkidle");
           await page.evaluate(() => document.fonts.ready);
           if (screen.id === "settings-models" && state === "loading") {
-            await expect(page.locator("table tbody tr")).toHaveCount(5);
-            await expect(
-              page.getByRole("region", { name: "Defaults" }).locator('[aria-hidden="true"] > *'),
-            ).toHaveCount(3);
+            // Three jobs, then three lines where the models will be; both blocks say they are busy.
+            for (const name of ["Defaults", "Models"]) {
+              const block = page.getByRole("region", { name, exact: true });
+              await expect(block).toHaveAttribute("aria-busy", "true");
+              await expect(block.locator('span.bg-muted[aria-hidden="true"]')).toHaveCount(3);
+            }
           }
           // The shell scrolls inside <main>, so fullPage alone would stop at the viewport. Grow the
           // viewport by the hidden content height so the shot shows the whole screen.

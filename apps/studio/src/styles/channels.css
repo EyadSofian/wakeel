@@ -17,6 +17,11 @@
   inline-size: 62%;
   block-size: 62%;
 }
+.wk-mark img {
+  inline-size: 60%;
+  block-size: 60%;
+  object-fit: contain;
+}
 .wk-mark--md {
   inline-size: 2.25rem;
   block-size: 2.25rem;

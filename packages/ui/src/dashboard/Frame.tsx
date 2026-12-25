@@ -29,7 +29,7 @@ export function FrameNav({
   label: string;
   collapsed?: boolean;
   /** The brand row: the mark, the name and, where the app has one, the collapse control. */
-  brand: ReactNode;
+  brand?: ReactNode;
   /** Under the brand: the workspace switcher or the operator's environment. */
   top?: ReactNode;
   children: ReactNode;
@@ -39,7 +39,7 @@ export function FrameNav({
   useGlidingNotch(rows, notch);
   return (
     <aside className="wk-frame-nav" data-collapsed={collapsed ? "true" : undefined}>
-      <div className="wk-frame-nav__brand">{brand}</div>
+      {brand ? <div className="wk-frame-nav__brand">{brand}</div> : null}
       {top ? <div className="wk-frame-nav__top">{top}</div> : null}
       <nav ref={rows} className="wk-frame-nav__rows" aria-label={label}>
         <span ref={notch} className="wk-frame-notch" data-hidden="true" aria-hidden="true" />

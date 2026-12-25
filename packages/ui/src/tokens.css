@@ -69,7 +69,6 @@
      card, a chart's second series, a "new" moment); never a button, a link, focus or a status. */
   --highlight: var(--brand-orange);
   --highlight-subtle: color-mix(in srgb, var(--brand-orange) 12%, var(--neutral-white));
-  --highlight-border: color-mix(in srgb, var(--brand-orange) 38%, var(--brand-light-gray));
   --highlight-text: color-mix(in srgb, var(--brand-orange) 70%, var(--neutral-950));
   --text-on-highlight: var(--neutral-950);
   /* ADR-118: blue, the third brand colour. It marks people and records (a human handler, a contact,
@@ -77,7 +76,6 @@
   --brand-blue: oklch(0.56 0.15 250);
   --info: var(--brand-blue);
   --info-subtle: color-mix(in srgb, var(--brand-blue) 12%, var(--neutral-white));
-  --info-border: color-mix(in srgb, var(--brand-blue) 38%, var(--brand-light-gray));
   --info-text: color-mix(in srgb, var(--brand-blue) 85%, var(--neutral-950));
   --text-on-info: var(--neutral-white);
   /* ADR-118 §2: tinted card surfaces, one family per card. */
@@ -110,42 +108,9 @@
   --scrim: oklch(0.21 0 0 / 0.32);
 
   /* Shared semantic contract. Existing shorter aliases above remain for established components. */
-  --semantic-background: var(--bg-canvas);
-  --semantic-foreground: var(--text-primary);
-  --semantic-surface: var(--bg-surface);
-  --semantic-surface-elevated: var(--glass-surface-strong);
-  --semantic-surface-subtle: var(--bg-subtle);
-  --semantic-primary: var(--brand-turquoise);
-  --semantic-primary-foreground: var(--text-on-accent);
-  --semantic-secondary: var(--bg-muted);
-  --semantic-secondary-foreground: var(--text-primary);
-  --semantic-accent: var(--brand-orange);
-  --semantic-accent-foreground: var(--neutral-950);
-  --semantic-muted: var(--bg-muted);
-  --semantic-muted-foreground: var(--text-secondary);
-  --semantic-border: var(--border-hairline);
-  --semantic-input: var(--bg-surface);
   --semantic-ring: var(--accent);
-  --semantic-destructive: var(--error);
-  --semantic-destructive-foreground: var(--neutral-white);
-  --semantic-warning: var(--warning);
-  --semantic-success: var(--success);
-  --semantic-information: var(--cat-logic);
-  --semantic-disabled: var(--text-tertiary);
-  --semantic-selected: var(--accent-subtle);
-  --semantic-hover: var(--bg-subtle);
-  --semantic-active: var(--bg-muted);
-  --semantic-overlay: var(--scrim);
 
   /* Component mappings are only defined where the component needs a distinct contract. */
-  --button-primary-background: var(--semantic-primary);
-  --button-primary-foreground: var(--semantic-primary-foreground);
-  --input-background: var(--semantic-input);
-  --dialog-background: var(--semantic-surface-elevated);
-  --canvas-background: var(--semantic-background);
-  --canvas-selection: var(--semantic-ring);
-  --editor-background: var(--semantic-surface);
-  --navigation-background: var(--semantic-surface);
 
   /* Node categories (ADR-017): strong = icon, port and border accent; subtle = icon tile. */
   --cat-trigger: oklch(0.58 0.11 185);
@@ -226,9 +191,6 @@
   --size-hero-tile: 64px;
   /* ADR-081 vibe build: the stage, its core and the orbit loops. */
   --size-vibe-stage: 360px;
-  --size-vibe-core: 160px;
-  --vibe-orbit-loop: 9s;
-  --vibe-orbit-loop-2: 14s;
   /* ADR-082 glow and glass: turquoise light on what is active, glass on what floats. */
   --glow-accent: color-mix(in srgb, var(--brand-turquoise) 55%, transparent);
   --glow-soft: color-mix(in srgb, var(--brand-turquoise) 18%, transparent);
@@ -292,13 +254,9 @@
   --size-page-wide: 1360px;
   --font-size-stat: 40px;
   --line-height-stat: 48px;
-  --size-dashboard-count: 48px;
-  --size-dashboard-title: 28px;
-  --dashboard-wash: color-mix(in srgb, var(--brand-turquoise) 7%, var(--bg-surface));
   /* ADR-096: the plan card is the page's one orange surface. */
   --dashboard-feature-surface: var(--highlight);
   --dashboard-feature-ink: var(--text-on-highlight);
-  --dashboard-edge: color-mix(in srgb, var(--brand-turquoise) 24%, var(--border-hairline));
   --size-resource-panel: 272px;
   --size-node: 288px;
   /* ADR-089: the compact canvas card, the test dock's height and its trace column. */
@@ -372,7 +330,6 @@
   --shadow-pop: 0 4px 12px -2px oklch(0.21 0 0 / 0.1), 0 1px 2px oklch(0.21 0 0 / 0.05);
   --shadow-drag: 0 10px 24px -6px oklch(0.21 0 0 / 0.16);
   --shadow-modal: 0 24px 56px -12px oklch(0.21 0 0 / 0.24);
-  --elevation-border: var(--border-hairline);
 
   /* ADR-033: glass on floating surfaces, depth on cards, the ambient backdrop. */
   --glass-surface: oklch(1 0 0 / 0.74);
@@ -382,13 +339,9 @@
   --glass-blur: 16px;
   --glass-saturate: 1.6;
   --scrim-blur: 3px;
-  --ambient-a: none;
-  --ambient-b: none;
-  --ambient-c: none;
   --shadow-lift: 0 10px 24px -10px oklch(0.21 0 0 / 0.22), 0 2px 6px -2px oklch(0.21 0 0 / 0.08);
   --shadow-halo: 0 0 0 3px var(--accent-border);
   --shadow-press: 0 1px 0 oklch(1 0 0 / 0.28) inset, 0 1px 2px oklch(0.21 0 0 / 0.2);
-  --run-sweep: var(--brand-turquoise);
 
   /* §2.6 Motion for CSS transitions; must equal packages/ui/src/motion.ts (a test checks). */
   --duration-instant: 80ms;
@@ -423,7 +376,6 @@
   --lift: -2px;
   --run-loop: 1.2s;
   --sweep-duration: 1.2s;
-  --stagger-each: 24ms;
   --travel: 8px;
   --run-dash: 6px;
   --size-tilt-perspective: 600px;
@@ -439,7 +391,6 @@
     --press-scale: 1;
     --lift: 0px;
     --travel: 0px;
-    --stagger-each: 0ms;
     --motion-build-step: 0ms;
     --motion-drawer: 80ms;
     --motion-rise-screen: 0px;
@@ -470,11 +421,9 @@
     --accent-border: color-mix(in srgb, var(--brand-turquoise) 55%, var(--neutral-700));
     --accent-text: var(--brand-turquoise);
     --highlight-subtle: color-mix(in srgb, var(--brand-orange) 16%, var(--neutral-900));
-    --highlight-border: color-mix(in srgb, var(--brand-orange) 48%, var(--neutral-700));
     --highlight-text: color-mix(in srgb, var(--brand-orange) 85%, var(--neutral-white));
     --info: oklch(0.7 0.13 250);
     --info-subtle: color-mix(in srgb, var(--brand-blue) 20%, var(--neutral-900));
-    --info-border: color-mix(in srgb, var(--brand-blue) 55%, var(--neutral-700));
     --info-text: oklch(0.78 0.11 250);
     --text-on-info: var(--neutral-950);
     --accent-surface: color-mix(in srgb, var(--brand-turquoise) 10%, var(--bg-surface));
@@ -519,14 +468,10 @@
     --shadow-pop: 0 4px 16px -2px oklch(0 0 0 / 0.5), 0 1px 2px oklch(0 0 0 / 0.3);
     --shadow-drag: 0 12px 28px -6px oklch(0 0 0 / 0.6);
     --shadow-modal: 0 24px 56px -12px oklch(0 0 0 / 0.7);
-    --elevation-border: var(--border-strong);
     --glass-surface: oklch(0.2 0 0 / 0.7);
     --glass-surface-strong: oklch(0.2 0 0 / 0.86);
     --glass-border: oklch(1 0 0 / 0.09);
     --glass-highlight: oklch(1 0 0 / 0.07);
-    --ambient-a: none;
-    --ambient-b: none;
-    --ambient-c: none;
     --shadow-lift: 0 12px 28px -10px oklch(0 0 0 / 0.65), 0 2px 6px -2px oklch(0 0 0 / 0.4);
     --shadow-halo: 0 0 0 3px var(--accent-border);
     --shadow-press: 0 1px 0 oklch(1 0 0 / 0.16) inset, 0 1px 2px oklch(0 0 0 / 0.4);
@@ -541,7 +486,6 @@
     --widget-ink-muted: var(--neutral-600);
     --meter-warning: var(--warning);
     --chart-fill: color-mix(in srgb, var(--brand-turquoise) 6%, transparent);
-    --run-sweep: var(--brand-turquoise);
   }
 }
 
@@ -563,11 +507,9 @@
   --accent-border: color-mix(in srgb, var(--brand-turquoise) 55%, var(--neutral-700));
   --accent-text: var(--brand-turquoise);
   --highlight-subtle: color-mix(in srgb, var(--brand-orange) 16%, var(--neutral-900));
-  --highlight-border: color-mix(in srgb, var(--brand-orange) 48%, var(--neutral-700));
   --highlight-text: color-mix(in srgb, var(--brand-orange) 85%, var(--neutral-white));
   --info: oklch(0.7 0.13 250);
   --info-subtle: color-mix(in srgb, var(--brand-blue) 20%, var(--neutral-900));
-  --info-border: color-mix(in srgb, var(--brand-blue) 55%, var(--neutral-700));
   --info-text: oklch(0.78 0.11 250);
   --text-on-info: var(--neutral-950);
   --accent-surface: color-mix(in srgb, var(--brand-turquoise) 10%, var(--bg-surface));
@@ -612,14 +554,10 @@
   --shadow-pop: 0 4px 16px -2px oklch(0 0 0 / 0.5), 0 1px 2px oklch(0 0 0 / 0.3);
   --shadow-drag: 0 12px 28px -6px oklch(0 0 0 / 0.6);
   --shadow-modal: 0 24px 56px -12px oklch(0 0 0 / 0.7);
-  --elevation-border: var(--border-strong);
   --glass-surface: oklch(0.2 0 0 / 0.7);
   --glass-surface-strong: oklch(0.2 0 0 / 0.86);
   --glass-border: oklch(1 0 0 / 0.09);
   --glass-highlight: oklch(1 0 0 / 0.07);
-  --ambient-a: none;
-  --ambient-b: none;
-  --ambient-c: none;
   --shadow-lift: 0 12px 28px -10px oklch(0 0 0 / 0.65), 0 2px 6px -2px oklch(0 0 0 / 0.4);
   --shadow-halo: 0 0 0 3px var(--accent-border);
   --shadow-press: 0 1px 0 oklch(1 0 0 / 0.16) inset, 0 1px 2px oklch(0 0 0 / 0.4);
@@ -634,13 +572,16 @@
   --widget-ink-muted: var(--neutral-600);
   --meter-warning: var(--warning);
   --chart-fill: color-mix(in srgb, var(--brand-turquoise) 6%, transparent);
-  --run-sweep: var(--brand-turquoise);
 }
 
 /* §2.2: Arabic content gets more line height and no tracking; §2.7: one focus ring everywhere. */
 :where([dir="rtl"], :dir(rtl)) {
   line-height: 1.75;
   letter-spacing: 0;
+}
+/* ADR-142: a wrapped line never ends in one lonely word. */
+:where(h1, h2, h3, p, li) {
+  text-wrap: pretty;
 }
 
 :where(:focus-visible) {

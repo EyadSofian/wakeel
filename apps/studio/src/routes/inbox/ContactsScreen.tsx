@@ -69,7 +69,7 @@ export function ContactsScreen({ workspaceId }: { workspaceId: string }) {
           </Card>
         ) : (
           <Card flush label={t("inbox.contacts.title")}>
-            <Table label={t("inbox.contacts.table")}>
+            <Table stack label={t("inbox.contacts.table")}>
               <THead>
                 <tr>
                   <Th>{t("inbox.contacts.col.name")}</Th>

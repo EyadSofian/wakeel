@@ -10,12 +10,12 @@ import type { ReactNode } from "react";
 export function TopBar({ title, actions }: { title?: ReactNode; actions?: ReactNode }) {
   const utilities = useFrameUtilities();
   return (
-    <header className="flex h-topbar shrink-0 items-center gap-5 border-b border-hairline bg-surface px-7">
+    <header className="wk-topbar flex h-topbar shrink-0 items-center gap-5 border-b border-hairline bg-surface px-7">
       <div className="flex min-w-0 flex-1 items-center gap-3 truncate text-body text-secondary">{title}</div>
       {actions ? <div className="flex shrink-0 items-center gap-4">{actions}</div> : null}
       {utilities ? (
         <>
-          {actions ? <span className="h-7 border-s border-hairline" aria-hidden="true" /> : null}
+          {actions ? <span className="wk-utilities-rule h-7 border-s border-hairline" aria-hidden="true" /> : null}
           {utilities}
         </>
       ) : null}

@@ -95,13 +95,7 @@
   background: var(--bg-muted);
   color: var(--text-primary);
 }
-/* ADR-090: Agents / Archived on the Agents page; labelled segments size to their text. */
-.wk-segmented.wk-segmented-text > button {
-  width: auto;
-  padding-inline: var(--space-5);
-  font-size: var(--text-body);
-  font-weight: 500;
-}
+
 .wk-menu-enter {
   animation: wk-section-enter var(--duration-fast) var(--ease-out) both;
 }
@@ -125,13 +119,6 @@
   -webkit-backdrop-filter: none;
 }
 
-/* CSS section entrance never remounts an editor or changes its document state. */
-.wk-section-enter {
-  animation: wk-section-enter var(--duration-slow) var(--ease-out) both;
-}
-.wk-content-reveal {
-  animation: wk-content-reveal var(--duration-base) var(--ease-out) both;
-}
 @keyframes wk-content-reveal {
   from {
     opacity: 0;
@@ -148,13 +135,6 @@
   to {
     opacity: 1;
     translate: 0 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .wk-section-enter,
-  .wk-content-reveal {
-    animation: none;
   }
 }
 
@@ -591,6 +571,44 @@
   width: var(--size-icon-lg);
   height: var(--size-icon-lg);
 }
+/*
+ * Icons answer the hand (ADR-143): under the pointer a line icon draws itself once, and the one just
+ * opened lands with a small bounce. The dash is longer than any stroke of a 24-unit icon.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  @media (hover: hover) {
+    :is(.wk-frame-item, .wk-draws, .wk-draws button):hover svg:not(.lucide-settings) > * {
+      animation: wk-icon-draw calc(2 * var(--motion-drawer)) var(--ease-out);
+    }
+    :is(.wk-frame-item, .wk-draws):hover .lucide-settings {
+      rotate: 60deg;
+    }
+  }
+  .lucide-settings {
+    transition: rotate var(--motion-drawer) var(--ease-settle);
+  }
+  :is(.wk-frame-item, .wk-draws):active svg {
+    scale: 0.8;
+  }
+  :is(.wk-frame-item, .wk-draws)[aria-current="page"] svg {
+    animation: wk-icon-land var(--motion-drawer) var(--ease-settle);
+  }
+}
+@keyframes wk-icon-draw {
+  from {
+    stroke-dasharray: 90;
+    stroke-dashoffset: 90;
+  }
+  to {
+    stroke-dasharray: 90;
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes wk-icon-land {
+  from {
+    scale: 0.7;
+  }
+}
 .wk-frame-item__label {
   min-width: 0;
   flex: 1;
@@ -769,22 +787,22 @@
 .wk-dash-header__lead {
   display: flex;
   min-width: 0;
-  /* Keeps three tenths of the row before the actions move under it, so a narrow page (an open
-     side panel at 1280) wraps the actions instead of cutting its title to an ellipsis. */
-  flex: 1 1 30%;
+  /* A readable line, or the whole row: the actions move under it before its words stack (ADR-142). */
+  flex: 1 1 min(100%, 22rem);
   flex-direction: column;
   gap: var(--space-2);
 }
 .wk-dash-header__title {
-  overflow: hidden;
+  overflow-wrap: anywhere;
   color: var(--text-primary);
   font-size: var(--font-size-display);
   font-weight: var(--type-weight-semibold);
   line-height: var(--line-height-display);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  text-wrap: balance;
 }
 .wk-dash-header__description {
+  max-width: 72ch;
+  text-wrap: pretty;
   color: var(--text-secondary);
   font-size: var(--font-size-body);
   line-height: var(--line-height-body);
@@ -930,6 +948,10 @@
 }
 .wk-widgets--stats {
   grid-template-columns: repeat(auto-fit, minmax(var(--size-widget-min), 1fr));
+}
+/* Four in a row while a caption fits, then two by two: never three and one left over. */
+.wk-widgets--stats:has(> :nth-child(4):last-child) {
+  grid-template-columns: repeat(auto-fit, minmax(max(8.5rem, 22%), 1fr));
 }
 .wk-widgets--split {
   grid-template-columns: minmax(0, 1fr);
@@ -1138,7 +1160,7 @@
   overflow-wrap: anywhere;
 }
 .wk-stat__trend {
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
   font-size: var(--font-size-small);
   font-weight: var(--type-weight-medium);
   line-height: var(--line-height-small);
@@ -1966,5 +1988,27 @@
 @media (max-width: 959px) {
   .wk-app-pane[data-hide-below="medium"] {
     display: none;
+  }
+}
+
+/* ADR-142: in a row the name leads and its facts step back. */
+.wk-cell {
+  color: var(--text-secondary);
+}
+.wk-cell:first-child {
+  color: var(--text-primary);
+  font-weight: var(--type-weight-medium);
+}
+.wk-cell:first-child .text-small {
+  font-weight: var(--type-weight-normal);
+}
+/* A cut name keeps its own direction and starts where the line above it starts. */
+:is(.truncate, .wk-views__label, .wk-deal__title, .wk-sheet__who-text > bdi)[dir="auto"] {
+  text-align: -webkit-match-parent;
+}
+/* Firefox knows only the standard name, Chrome only the prefixed one. */
+@supports (text-align: match-parent) {
+  :is(.truncate, .wk-views__label, .wk-deal__title, .wk-sheet__who-text > bdi)[dir="auto"] {
+    text-align: match-parent;
   }
 }

@@ -15,11 +15,13 @@ import {
   Tr,
 } from "@wakeel/ui";
 import { fieldErrors } from "@wakeel/web/api";
-import { KeyRound } from "lucide-react";
+import { Activity, Ban, Eye, KeyRound, PencilRuler, Terminal } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { useApiKeys, useCreateApiKey, useRevokeApiKey, useWorkspace } from "../../api/queries";
 import { type MessageKey, useLocale, useT } from "../../i18n";
+import { useSettingsT } from "../../i18n/settings-copy";
 import { ProblemBanner } from "../../shell/ProblemBanner";
+import { CopyBox, SetCard, Tally } from "./parts";
 import { SettingsLayout } from "./SettingsLayout";
 
 /**
@@ -54,12 +56,15 @@ export const ACCESS_LEVELS = {
 } as const satisfies Record<string, { label: MessageKey; help: MessageKey; scopes: readonly string[] }>;
 type Access = keyof typeof ACCESS_LEVELS;
 
-const accessOf = (k: ApiKeyResponse): MessageKey =>
-  k.scopes.includes("bot.update") ? ACCESS_LEVELS.build.label : ACCESS_LEVELS.read.label;
+const accessOf = (k: ApiKeyResponse): Access => (k.scopes.includes("bot.update") ? "build" : "read");
+const ACCESS_ICON = { read: Eye, build: PencilRuler } as const;
+
+const MONTH_MS = 30 * 86_400_000;
 
 /** Settings → API keys: list, create (the key is shown once), revoke. Owners and admins only. */
 export function ApiKeys({ workspaceId }: { workspaceId: string }) {
   const { t, formatDate } = useLocale();
+  const s = useSettingsT();
   const date = (iso: string | Date) => formatDate(new Date(iso), { dateStyle: "medium" });
   const workspace = useWorkspace(workspaceId);
   const canRead = workspace.data?.permissions.includes("api_key.read") ?? false;
@@ -67,6 +72,8 @@ export function ApiKeys({ workspaceId }: { workspaceId: string }) {
   const [createOpen, setCreateOpen] = useState(false);
   const [revoking, setRevoking] = useState<ApiKeyResponse | undefined>();
   const active = (keys.data ?? []).filter((k) => k.revokedAt === null);
+  const all = keys.data ?? [];
+  const usedLately = active.filter((k) => k.lastUsedAt && Date.now() - new Date(k.lastUsedAt).getTime() < MONTH_MS);
   const icon = <KeyRound className="size-icon" strokeWidth={1.5} aria-hidden="true" />;
 
   return (
@@ -81,79 +88,129 @@ export function ApiKeys({ workspaceId }: { workspaceId: string }) {
         ) : null
       }
     >
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-8">
         {workspace.isError ? (
           <div>
             <ProblemBanner error={workspace.error} />
           </div>
         ) : workspace.data && !canRead ? (
-          <EmptyState title={t("workspace.keys.forbidden.title")} detail={t("workspace.keys.forbidden.detail")} />
+          <div className="wk-dashboard-table">
+            <EmptyState title={t("workspace.keys.forbidden.title")} detail={t("workspace.keys.forbidden.detail")} />
+          </div>
         ) : keys.isError ? (
           <div>
             <ProblemBanner error={keys.error} />
           </div>
-        ) : keys.data && keys.data.length === 0 ? (
-          <EmptyState title={t("workspace.keys.empty.title")} detail={t("workspace.keys.empty.detail")} />
         ) : (
-          <Table label={t("workspace.settings.tab.apiKeys")}>
-            <THead>
-              <tr>
-                <Th>{t("workspace.col.name")}</Th>
-                <Th>{t("workspace.keys.col.key")}</Th>
-                <Th>{t("workspace.keys.col.access")}</Th>
-                <Th>{t("workspace.keys.col.lastUsed")}</Th>
-                <Th>{t("workspace.keys.col.created")}</Th>
-                <Th>
-                  <span className="sr-only">{t("workspace.col.actions")}</span>
-                </Th>
-              </tr>
-            </THead>
-            <tbody>
-              {keys.isPending || !workspace.data
-                ? [0, 1, 2].map((i) => (
-                    <Tr key={i} aria-hidden="true">
-                      {[0, 1, 2, 3, 4, 5].map((c) => (
-                        <Td key={c}>
-                          <Skeleton className="h-3 w-12" />
-                        </Td>
-                      ))}
-                    </Tr>
-                  ))
-                : [...active, ...(keys.data ?? []).filter((k) => k.revokedAt !== null)].map((k) => (
-                    <Tr key={k.id} className={k.revokedAt === null ? "" : "text-tertiary"}>
-                      <Td className="max-w-node">
-                        <span dir="auto" className="block truncate font-medium">
-                          {k.name}
-                        </span>
-                      </Td>
-                      <Td>
-                        <code dir="ltr" className="text-code-small text-secondary">
-                          {k.prefix}_…
-                        </code>
-                      </Td>
-                      <Td className="text-secondary">{t(accessOf(k))}</Td>
-                      <Td className="text-secondary">
-                        {k.lastUsedAt ? date(k.lastUsedAt) : t("workspace.keys.never")}
-                      </Td>
-                      <Td className="text-secondary">{date(k.createdAt)}</Td>
-                      <Td className="text-end">
-                        {k.revokedAt === null ? (
-                          <Button variant="ghost" size="compact" onClick={() => setRevoking(k)}>
-                            {t("workspace.revoke")}
-                          </Button>
-                        ) : (
-                          <Badge>{t("workspace.keys.revoked")}</Badge>
-                        )}
-                      </Td>
-                    </Tr>
-                  ))}
-            </tbody>
-          </Table>
+          <>
+            {all.length > 0 || keys.isPending ? (
+              <Tally
+                loading={keys.isPending}
+                items={[
+                  { id: "active", icon: <KeyRound />, label: s("keys.stat.active"), value: active.length },
+                  { id: "used", icon: <Activity />, label: s("keys.stat.used"), value: usedLately.length },
+                  {
+                    id: "revoked",
+                    icon: <Ban />,
+                    label: t("workspace.keys.revoked"),
+                    value: all.length - active.length,
+                  },
+                ]}
+              />
+            ) : null}
+            <SetCard
+              title={s("keys.list")}
+              about={s("keys.list.about")}
+              icon={<KeyRound />}
+              flush
+              busy={keys.isPending}
+            >
+              {keys.data && all.length === 0 ? (
+                <EmptyState title={t("workspace.keys.empty.title")} detail={t("workspace.keys.empty.detail")} />
+              ) : (
+                <Table stack label={t("workspace.settings.tab.apiKeys")}>
+                  <THead>
+                    <tr>
+                      <Th>{t("workspace.col.name")}</Th>
+                      <Th>{t("workspace.keys.col.access")}</Th>
+                      <Th>{t("workspace.keys.col.lastUsed")}</Th>
+                      <Th className="wk-set-late">{t("workspace.keys.col.created")}</Th>
+                      <Th>
+                        <span className="sr-only">{t("workspace.col.actions")}</span>
+                      </Th>
+                    </tr>
+                  </THead>
+                  <tbody>
+                    {keys.isPending || !workspace.data
+                      ? [0, 1, 2].map((i) => (
+                          <Tr key={i} aria-hidden="true">
+                            {[0, 1, 2, 3, 4].map((c) => (
+                              <Td key={c}>
+                                <Skeleton className="h-3 w-12" />
+                              </Td>
+                            ))}
+                          </Tr>
+                        ))
+                      : [...active, ...all.filter((k) => k.revokedAt !== null)].map((k) => (
+                          <Tr key={k.id} className={k.revokedAt === null ? "" : "text-tertiary"}>
+                            <Td className="max-w-node">
+                              <span className="wk-who">
+                                <span className="min-w-0">
+                                  <span className="wk-who__name">
+                                    <bdi>{k.name}</bdi>
+                                  </span>
+                                  <span className="wk-who__line">
+                                    <code dir="ltr">{k.prefix}_…</code>
+                                  </span>
+                                </span>
+                              </span>
+                            </Td>
+                            <Td>
+                              <AccessChip access={accessOf(k)} />
+                            </Td>
+                            <Td className="text-secondary">
+                              {k.lastUsedAt ? date(k.lastUsedAt) : t("workspace.keys.never")}
+                            </Td>
+                            <Td className="wk-set-late text-secondary">{date(k.createdAt)}</Td>
+                            <Td className="text-end">
+                              {k.revokedAt === null ? (
+                                <Button variant="ghost" size="compact" onClick={() => setRevoking(k)}>
+                                  {t("workspace.revoke")}
+                                </Button>
+                              ) : (
+                                <Badge>{t("workspace.keys.revoked")}</Badge>
+                              )}
+                            </Td>
+                          </Tr>
+                        ))}
+                  </tbody>
+                </Table>
+              )}
+            </SetCard>
+            <SetCard title={s("keys.use")} about={s("keys.use.about")} icon={<Terminal />}>
+              <CopyBox text={curlFor(workspaceId)} />
+            </SetCard>
+          </>
         )}
       </div>
       <CreateKeyDialog workspaceId={workspaceId} open={createOpen} onOpenChange={setCreateOpen} />
       <RevokeKeyDialog workspaceId={workspaceId} apiKey={revoking} onClose={() => setRevoking(undefined)} />
     </SettingsLayout>
+  );
+}
+
+/** The first call a developer makes: it lists the agents, which a key of either kind may do. */
+const curlFor = (workspaceId: string) =>
+  `curl ${window.location.origin}/v1/workspaces/${workspaceId}/bots \\\n  -H "Authorization: Bearer YOUR_KEY"`;
+
+function AccessChip({ access }: { access: Access }) {
+  const t = useT();
+  const Glyph = ACCESS_ICON[access];
+  return (
+    <span className="wk-chip">
+      <Glyph aria-hidden="true" />
+      {t(ACCESS_LEVELS[access].label)}
+    </span>
   );
 }
 

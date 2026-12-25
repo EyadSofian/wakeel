@@ -153,7 +153,7 @@
   display: grid;
   margin: 0;
   padding: 0;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(max(8.5rem, 40%), 1fr));
   gap: var(--space-6);
   list-style: none;
 }
@@ -331,17 +331,6 @@
   font-size: var(--font-size-micro);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-}
-
-.wk-panel-card {
-  display: flex;
-  min-block-size: 0;
-  min-inline-size: 0;
-  flex-direction: column;
-  overflow: hidden;
-  border: var(--size-hairline) solid var(--border-hairline);
-  border-radius: var(--radius-xl);
-  background: var(--bg-surface);
 }
 
 .wk-thread-row {

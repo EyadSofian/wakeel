@@ -75,11 +75,13 @@
   height: var(--size-tile-sm);
   flex-shrink: 0;
   place-items: center;
+  border: var(--size-hairline) solid var(--border-hairline);
   border-radius: var(--radius-sm);
-  background: var(--accent-subtle);
-  color: var(--accent-text);
-  font-size: var(--font-size-micro);
-  font-weight: var(--type-weight-semibold);
+  background: var(--logo-tile);
+}
+.wk-provider-mark img {
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
 }
 .wk-model-trigger {
   display: flex;

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { navGroups } from "./nav-groups";
+import { navGroups, phoneRows } from "./nav-groups";
 
 /** ADR-125 and ADR-135: the column shows one side and one level at a time, in short labelled groups. */
 
@@ -132,5 +132,37 @@ describe("every column", () => {
     for (const r of rows(groups)) expect(r.icon).toBeTruthy();
     const tos = rows(groups).map((r) => r.to);
     expect(new Set(tos).size).toBe(tos.length);
+  });
+});
+
+describe("a phone's bar (ADR-141)", () => {
+  const bar = (side: "build" | "serve", inAgent = false) =>
+    phoneRows(navGroups({ side, inAgent, agencyMissing: false })).map((r) => r.to);
+
+  test("carries the day's work in Desk", () => {
+    expect(bar("serve")).toEqual([
+      "/w/$workspaceId/inbox",
+      "/w/$workspaceId/tickets",
+      "/w/$workspaceId/tasks",
+      "/w/$workspaceId/contacts",
+    ]);
+  });
+
+  test("carries the agents, then what they cost and connect to, in Studio", () => {
+    expect(bar("build")).toEqual([
+      "/w/$workspaceId",
+      "/w/$workspaceId/usage",
+      "/w/$workspaceId/settings/integrations",
+      "/w/$workspaceId/settings/members",
+    ]);
+  });
+
+  test("keeps the way back first inside an agent", () => {
+    expect(bar("build", true)).toEqual([
+      "/w/$workspaceId",
+      "/w/$workspaceId/b/$botId",
+      "/w/$workspaceId/b/$botId/knowledge",
+      "/w/$workspaceId/b/$botId/runs",
+    ]);
   });
 });
