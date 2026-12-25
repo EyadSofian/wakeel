@@ -136,7 +136,7 @@ export interface ReplyResult {
 
 export async function sendReply(
   tx: Tx,
-  input: { threadId: string; membershipId: string; request: SendReplyRequest; now: Date; useAgentTag?: boolean },
+  input: { threadId: string; membershipId: string; request: SendReplyRequest; now: Date },
 ): Promise<ReplyResult> {
   const locked = await lockThread(tx, input.threadId);
   const { thread, channel } = locked;
@@ -155,7 +155,21 @@ export async function sendReply(
 
   if (channel.status !== "active") throw new AppError("channel_not_active");
   const window = windowFor(channel.kind as ChannelKind, thread.lastInboundAt, input.now);
-  if (window.state === "closed" || (window.state === "tag" && !input.useAgentTag)) throw new AppError("window_closed");
+  // `tag` is Messenger's and Instagram's longer window for a person's own reply, which this always
+  // is: the message is stored with the human agent tag and the dispatcher sends it under it.
+  if (window.state === "closed") throw new AppError("window_closed");
+  // Nothing sends files yet. Refusing is the only honest answer: the text alone would look complete.
+  if (input.request.attachmentIds.length > 0) {
+    throw new AppError(
+      "validation_failed",
+      {},
+      {
+        errors: [
+          { path: "attachmentIds", code: "not_supported", message: "Files cannot be sent yet. Send the text only." },
+        ],
+      },
+    );
+  }
 
   // The send-time check (ADR-113 §4): warn, never block. The caller confirms to send anyway.
   const seen = input.request.seenSeq;

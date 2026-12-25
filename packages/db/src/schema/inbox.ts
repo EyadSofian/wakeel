@@ -115,6 +115,8 @@ export const inboxMessages = pgTable("inbox_messages", {
   replyToId: text("reply_to_id"),
   providerMessageId: text("provider_message_id"),
   payload: jsonb("payload").notNull().default(emptyObject),
+  /** `body` normalised for search by the database itself (migration 0050); never written here. */
+  searchText: text("search_text").generatedAlwaysAs(sql`app_internal.search_text(body)`),
   createdAt: at("created_at").notNull().defaultNow(),
 });
 

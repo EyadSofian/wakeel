@@ -153,9 +153,14 @@ export function Sidebar({ workspaceId, botId }: { workspaceId?: string; botId?: 
   const agencyMissing = agencies.error instanceof ApiError && agencies.error.problem.status === 404;
   // ADR-125: with an agent open the column shows that agent's pages only, under a way back.
   const bots = useBots(workspaceId ?? "", { enabled: Boolean(workspaceId && botId) });
+  const workspace = useWorkspace(workspaceId ?? "");
   const t = useT();
   const agentName = bots.data?.find((b) => b.id === botId)?.name ?? t("workspace.nav.agentFallback");
-  const groups = navGroups({ inAgent: botId !== undefined, agencyMissing });
+  const groups = navGroups({
+    inAgent: botId !== undefined,
+    agencyMissing,
+    permissions: workspace.data?.permissions,
+  });
   const search = useLocation({ select: (l) => l.search as Record<string, unknown> });
   const webChatTab = typeof search["tab"] === "string" ? search["tab"] : "identity";
   return (

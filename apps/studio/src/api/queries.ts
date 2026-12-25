@@ -12,6 +12,7 @@ import type {
 import { AgencySummary, PublicPlansResponse, QuotaStatus } from "@wakeel/contracts/browser";
 import { ApiError, api, setCsrfToken } from "@wakeel/web/api";
 import { z } from "zod";
+import { sessionChanged } from "./session-change";
 
 /** Query keys and hooks for the Phase 1 Studio API (tasks 1.2–1.6). */
 interface Page<T> {
@@ -52,6 +53,7 @@ export function useSession() {
 }
 
 const acceptSession = (qc: QueryClient, s: SessionResponse) => {
+  sessionChanged();
   setCsrfToken(s.csrfToken);
   qc.setQueryData(keys.session, s);
   void qc.invalidateQueries({ queryKey: keys.workspaces });
@@ -84,6 +86,7 @@ export function useSignOut() {
     mutationFn: () => api<void>("POST", "/v1/auth/sign-out"),
     onSuccess: () => {
       setCsrfToken(undefined);
+      sessionChanged();
       qc.clear();
       qc.setQueryData(keys.session, null);
     },
@@ -224,6 +227,8 @@ export function useCreateWorkspace() {
 
 export function useWorkspace(id: string) {
   return useQuery({
+    // The column asks before a workspace is chosen (New workspace), with no id yet.
+    enabled: id !== "",
     queryKey: keys.workspace(id),
     queryFn: () => api<WorkspaceResponse>("GET", `/v1/workspaces/${id}`),
   });

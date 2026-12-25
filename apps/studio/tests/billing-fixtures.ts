@@ -64,6 +64,8 @@ const OWNER_PERMISSIONS = [
   "connection.manage",
   "secret.read",
   "secret.write",
+  "inbox.manage_channels",
+  "crm.configure",
 ];
 const VIEWER_PERMISSIONS = ["workspace.read", "member.read", "bot.read", "connection.read"];
 

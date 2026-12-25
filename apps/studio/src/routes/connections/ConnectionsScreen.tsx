@@ -139,7 +139,7 @@ function ConnectionCard({
     <Link
       to="/w/$workspaceId/b/$botId/connections/$connectionId"
       params={{ workspaceId, botId, connectionId: c.id }}
-      className="wk-tile wk-tile--button"
+      className="wk-tile wk-tile--button wk-tile--stacked"
     >
       <div className="flex items-start gap-3">
         <ChannelMark kind={markFor(c.name)} size="md" />

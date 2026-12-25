@@ -53,6 +53,8 @@ export interface NavRow {
   back?: boolean;
   /** The open agent itself: drawn with the agent's own name. */
   agent?: boolean;
+  /** The permission the page is for; without it the row is left out rather than linked to a refusal. */
+  needs?: string;
   /** Pages of this row, shown under it while it is open (ADR-125: Web chat). */
   children?: NavChild[];
 }
@@ -72,8 +74,19 @@ export interface NavGroup {
  * customers, sales and workspace groups. With an agent open: the way back, the agent, then what
  * building, going live and watching it need, and its settings last. No group holds more than four
  * rows, so the column reads at a glance.
+ *
+ * `permissions` is what the member holds, or undefined while it is not known yet: everything shows
+ * until then, so an owner's column does not grow row by row. The API decides either way.
  */
-export function navGroups({ inAgent, agencyMissing }: { inAgent: boolean; agencyMissing: boolean }): NavGroup[] {
+export function navGroups({
+  inAgent,
+  agencyMissing,
+  permissions,
+}: {
+  inAgent: boolean;
+  agencyMissing: boolean;
+  permissions?: readonly string[] | undefined;
+}): NavGroup[] {
   if (inAgent) {
     return [
       {
@@ -117,12 +130,18 @@ export function navGroups({ inAgent, agencyMissing }: { inAgent: boolean; agency
     ];
   }
   const workspace: NavRow[] = [
-    { labelKey: "usage.title", icon: TrendingUp, to: "/w/$workspaceId/usage" },
+    { labelKey: "usage.title", icon: TrendingUp, to: "/w/$workspaceId/usage", needs: "usage.read" },
     { labelKey: "workspace.nav.team", icon: Users, to: "/w/$workspaceId/settings/members" },
     { labelKey: "workspace.nav.workspaces", icon: LayoutGrid, to: "/w/$workspaceId/agency" },
-    { labelKey: "workspace.settings.title", icon: Settings, to: "/w/$workspaceId/settings/general" },
+    {
+      labelKey: "workspace.settings.title",
+      icon: Settings,
+      to: "/w/$workspaceId/settings/general",
+      needs: "workspace.update",
+    },
   ];
-  return [
+  const allowed = (row: NavRow) => !row.needs || !permissions || permissions.includes(row.needs);
+  const groups: NavGroup[] = [
     {
       rows: [
         { labelKey: "workspace.nav.agents", icon: Bot, to: "/w/$workspaceId" },
@@ -133,7 +152,12 @@ export function navGroups({ inAgent, agencyMissing }: { inAgent: boolean; agency
       labelKey: "workspace.nav.customers",
       rows: [
         { labelKey: "inbox.nav.contacts", icon: UserRound, to: "/w/$workspaceId/contacts" },
-        { labelKey: "inbox.nav.channels", icon: Plug, to: "/w/$workspaceId/channels" },
+        {
+          labelKey: "inbox.nav.channels",
+          icon: Plug,
+          to: "/w/$workspaceId/channels",
+          needs: "inbox.manage_channels",
+        },
       ],
     },
     {
@@ -141,7 +165,7 @@ export function navGroups({ inAgent, agencyMissing }: { inAgent: boolean; agency
       rows: [
         { labelKey: "crm.nav.deals", icon: Handshake, to: "/w/$workspaceId/deals" },
         { labelKey: "crm.nav.tasks", icon: ListChecks, to: "/w/$workspaceId/tasks" },
-        { labelKey: "crm.nav.pipelines", icon: Workflow, to: "/w/$workspaceId/pipelines" },
+        { labelKey: "crm.nav.pipelines", icon: Workflow, to: "/w/$workspaceId/pipelines", needs: "crm.configure" },
       ],
     },
     {
@@ -149,4 +173,5 @@ export function navGroups({ inAgent, agencyMissing }: { inAgent: boolean; agency
       rows: workspace.filter((r) => r.to !== "/w/$workspaceId/agency" || !agencyMissing),
     },
   ];
+  return groups.map((g) => ({ ...g, rows: g.rows.filter(allowed) })).filter((g) => g.rows.length > 0);
 }

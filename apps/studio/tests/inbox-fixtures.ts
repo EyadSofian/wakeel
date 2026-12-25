@@ -122,7 +122,7 @@ const m = (
   ...extra,
 });
 
-const DETAIL = {
+export const DETAIL = {
   thread: THREADS[0],
   contact: {
     id: id("ct", 1),
