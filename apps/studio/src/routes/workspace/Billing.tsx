@@ -224,7 +224,7 @@ function BillingSkeleton() {
 
 function PlanSkeletons() {
   return (
-    <div className="grid grid-cols-3 gap-6" aria-hidden="true">
+    <div className="grid grid-cols-3 gap-6 wk-plans" aria-hidden="true">
       {[0, 1, 2].map((i) => (
         <Card key={i}>
           <div className="flex flex-col gap-5">
@@ -471,7 +471,7 @@ function Plans({
       ) : plans.data.length === 0 ? (
         <EmptyCard title={t("billing.empty.title")} detail={t("billing.empty.detail", { email: BRAND.contactEmail })} />
       ) : (
-        <ul className="grid grid-cols-3 gap-6">
+        <ul className="grid grid-cols-3 gap-6 wk-plans">
           {plans.data.map((plan) => (
             <li key={plan.key} className="flex">
               <PlanCard

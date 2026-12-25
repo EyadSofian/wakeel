@@ -34,7 +34,7 @@ export function KnowledgeDetail({
   const path = `${knowledgePath(workspaceId, botId)}/${base.id}`;
   return (
     <>
-      <Link to={home} params={{ workspaceId, botId }} className="text-accent">
+      <Link to={home} params={{ workspaceId, botId }} className="text-accent-text">
         {t("knowledge.allBases")}
       </Link>
       <PageHeader title={<span dir="auto">{base.name}</span>} />

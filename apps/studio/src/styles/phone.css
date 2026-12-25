@@ -85,7 +85,7 @@
   .wk-widgets {
     gap: var(--space-5);
   }
-  .wk-widgets--stats {
+  .wk-widgets--stats:has(> .wk-stat) {
     grid-template-columns: 1fr 1fr;
   }
   .wk-switcher {
@@ -215,11 +215,23 @@
   .wk-deals__search {
     flex: 1 0 50%;
   }
+  .wk-drop-compact,
+  .wk-source-card > header {
+    flex-wrap: wrap;
+  }
+  .wk-drop-compact > div,
+  .wk-source-card > header > div:nth-child(2) {
+    flex-basis: 60%;
+  }
   .wk-hub__search {
     max-inline-size: none;
   }
+  .wk-widgets--stats:not(:has(> .wk-stat)),
+  .wk-plans,
   .wk-setting {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .wk-setting {
     gap: var(--space-6);
     padding: var(--space-6);
   }

@@ -54,7 +54,7 @@ export function KnowledgeScreen({ workspaceId, botId, kbId }: { workspaceId: str
                     <Tr key={b.id}>
                       <Td>
                         <Link
-                          className="text-accent"
+                          className="text-accent-text"
                           dir="auto"
                           to={detail}
                           params={{ workspaceId, botId, kbId: b.id }}

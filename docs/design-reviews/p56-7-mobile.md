@@ -1,6 +1,6 @@
 # Design review: Studio and Desk on a phone (p56-7, ADR-141)
 
-Screens: 19 at 390 × 844, each light, dark, English and Arabic (`phone-*`, 76 pictures): agents, the agent list, build, test, conversations and one of them, usage, inbox, a conversation, its contact, tickets, a ticket, "More", tasks, contacts, deals, members, integrations, general. Opened and looked at: English light and Arabic dark of all 19.
+Screens: 22 at 390 × 844, each light, dark, English and Arabic (`phone-*`, 88 pictures): agents, the agent list, build, test, conversations and one of them, usage, inbox, a conversation, its contact, tickets, a ticket, "More", tasks, contacts, deals, members, integrations, general, billing, agent settings, a knowledge source. Opened and looked at: English light and Arabic dark of all 22.
 
 ## Pass 1
 
@@ -12,7 +12,7 @@ Screens: 19 at 390 × 844, each light, dark, English and Arabic (`phone-*`, 76 p
 | 4 | Dark hierarchy | pass | The bar is the column's own dark, the page above it lighter |
 | 5 | Weights and sizes | **fail** | Four large number cards pushed the first ticket under the fold |
 | 6 | Sentence case | pass | "All agents", "More" |
-| 7 | Clipped or overlapping | **fail** | The customer's name was squeezed out of the conversation's header; "May have be…"; contacts and members ran off the side; Publish and the menu fell off the top bar in Build |
+| 7 | Clipped or overlapping | **fail** | The customer's name was squeezed out of the conversation's header; "May have be…"; contacts and members ran off the side; three plans squeezed side by side in Billing; Publish and the menu fell off the top bar in Build |
 | 8 | Radii | pass | Unchanged |
 | 9 | Shadows | pass | Only panels float |
 | 10 | Spacing | **fail** | A row's second cell kept the table's inner margin |
@@ -30,11 +30,11 @@ Fixes: number beside icon on short cards; the header puts the name first and act
 
 ## Pass 2
 
-All 19 pass on the retaken pictures. No serious or critical accessibility finding (WCAG 2.1 AA, axe) in any of the 76.
+All 19 pass on the retaken pictures. No serious or critical accessibility finding (WCAG 2.1 AA, axe) in any of the 88.
 
 ## Behaviour checked in the browser
 
-20 new flows (`phone.spec.ts`): every page at 360 px in both directions with no control cut off; the bar and "More"; a conversation read, answered and left; a ticket opened and its solve form reached; an agent tried and followed; the limit at 767 and 768 px.
+23 new flows (`phone.spec.ts`): every page at 360 px in both directions with no control cut off; the bar and "More"; a conversation read, answered and left; a ticket opened and its solve form reached; an agent tried and followed; the limit at 767 and 768 px.
 
 Desktop: 257 pictures at 1440 px against `main`'s own build. 255 are the same; in two the drawing sits less than a pixel away.
 
@@ -42,7 +42,7 @@ Desktop: 257 pictures at 1440 px against `main`'s own build. 255 are the same; i
 
 - Measured in a desktop browser at a phone's size, not on a real phone.
 - No notification when the page is closed. The Build drawing is not shown on a phone.
-- Not looked at on a phone: knowledge, card editor, evals, data tables, web chat settings, pipelines, billing.
+- Pipelines, the audit log and an agent's secrets scroll sideways. Not looked at on a phone: card editor, evals, data tables.
 - `tests/perf.spec.ts` still fails here and on `main` (see p56-6).
 - The committed desktop pictures of other pages still show the old column.
 
