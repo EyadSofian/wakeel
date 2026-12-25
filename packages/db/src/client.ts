@@ -192,7 +192,7 @@ export function createDatabase(options: DatabaseOptions): Database {
       },
       async kbSourcesDue(now, limit) {
         const { rows } = await pool.query<{ sourceId: string; workspaceId: string }>(
-          'select source_id as "sourceId", workspace_id as "workspaceId" from lookup.kb_sources_due_v2($1, $2)',
+          'select source_id as "sourceId", workspace_id as "workspaceId" from lookup.kb_sources_due_v3($1, $2)',
           [now, limit],
         );
         return rows;

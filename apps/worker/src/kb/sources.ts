@@ -1,9 +1,11 @@
+import { createHash } from "node:crypto";
 import { AppError, KbSourceConfig } from "@wakeel/contracts";
 import {
   type Database,
   deleteDocument,
   getFile,
   listDocuments,
+  type ObjectStore,
   updateDocument,
   updateSource,
   upsertDocument,
@@ -21,6 +23,7 @@ import {
   sharepointToken,
 } from "@wakeel/retrieval";
 import type { Logger } from "@wakeel/telemetry";
+import { type DatabaseDocMeta, type DatabaseSourcePort, failed, readRows, rowDocuments, rowKey } from "./database";
 import type { IngestJob } from "./ingest";
 
 /**
@@ -39,6 +42,8 @@ export interface SyncDeps {
   logger: Logger;
   /** ADR-087 §6: Microsoft Graph through egress, and the workspace secret holding the app's secret. */
   sharepoint?: SharePointPort;
+  /** ADR-137 §4: rows of a customer's database, staged in the object store for the pipeline. */
+  databases?: DatabaseSourcePort & { objectStore: ObjectStore };
 }
 
 export interface SharePointPort {
@@ -181,6 +186,51 @@ export async function syncSource(deps: SyncDeps, workspaceId: string, sourceId: 
             url: x.name,
             reason: x.reason === "over_limit" ? "limit" : x.reason,
           })),
+        };
+      }
+      case "database": {
+        const { databases } = deps;
+        if (!databases) throw failed(config, "databases are not available here");
+        const answer = await readRows(deps.db, databases, workspaceId, config);
+        // As with SharePoint: no rows is more likely a wrong filter or a lost permission than an empty table.
+        if (answer.rows.length === 0) throw failed(config, "the query returned no rows");
+        const rows = rowDocuments(config, answer);
+        const existing = new Map(
+          (await deps.db.withWorkspace(workspaceId, (tx) => listDocuments(tx, { sourceId }))).map((d) => [d.uri, d]),
+        );
+        for (const row of rows) {
+          const hash = createHash("sha256").update(row.text).digest("hex");
+          const prev = existing.get(row.uri);
+          const known = (prev?.meta as { database?: DatabaseDocMeta } | undefined)?.database;
+          if (prev && known?.hash === hash && prev.status !== "failed") continue;
+          const doc =
+            prev ??
+            (await deps.db.withWorkspace(workspaceId, (tx) =>
+              upsertDocument(tx, { kbId, sourceId, uri: row.uri, title: row.title }),
+            ));
+          await databases.objectStore.put(
+            rowKey(workspaceId, kbId, doc.id),
+            new TextEncoder().encode(row.text),
+            "text/markdown",
+          );
+          await deps.enqueueIngest({ workspaceId, documentId: doc.id, stage: "fetch" });
+          // Remembered last: a sync that stops half way sends the row again instead of skipping it.
+          const meta: DatabaseDocMeta = { hash };
+          await deps.db.withWorkspace(workspaceId, (tx) =>
+            updateDocument(tx, doc.id, { title: row.title, meta: { ...(doc.meta as object), database: meta } }),
+          );
+        }
+        // Past the limit we have not seen every row, so a missing one may still be there.
+        const keep = new Set(rows.map((r) => r.uri));
+        const gone = answer.more ? [] : [...existing.values()].filter((d) => !keep.has(d.uri));
+        await deps.db.withWorkspace(workspaceId, async (tx) => {
+          for (const d of gone) await deleteDocument(tx, d.id);
+        });
+        if (gone.length > 0) deps.logger.info({ sourceId, removed: gone.length }, "removed rows no longer returned");
+        return {
+          documents: rows.length,
+          removed: gone.length,
+          skipped: answer.more ? [{ url: config.name, reason: "limit" }] : [],
         };
       }
       case "sitemap":

@@ -2,12 +2,16 @@ import { createHash } from "node:crypto";
 import type { AgentPorts } from "@wakeel/agents";
 import {
   type ConnectorSession,
+  databaseServer,
   exchangeSheetsToken,
   type HttpPort,
+  lookupOf,
   mailNotSent,
   prepareConnectorAction,
   prepareEmailAction,
+  prepareLookup,
   refreshZohoToken,
+  rowsForModel,
   storedRequest,
 } from "@wakeel/connectors";
 import { AppError } from "@wakeel/contracts";
@@ -33,13 +37,14 @@ import type { AgentPortDeps, AgentTurnContext } from "./ports";
 
 type ConnectorDeps = Pick<AgentPortDeps, "db" | "egress" | "now"> &
   Required<Pick<AgentPortDeps, "keyring">> &
-  Pick<AgentPortDeps, "onConnectorConnection" | "mail" | "endUser">;
+  Pick<AgentPortDeps, "onConnectorConnection" | "mail" | "databases" | "endUser">;
 
 /** Resolves only a workspace-scoped, builder-pinned connection and dispatches through egress. */
 export function connectorPort(deps: ConnectorDeps, turn: AgentTurnContext): NonNullable<AgentPorts["connector"]> {
   return {
     async run({ tool, input, idempotencyKey, signal }) {
       if (tool.connector === "email") return sendEmail(deps, turn, { tool, input, idempotencyKey, signal });
+      if (tool.connector === "database") return lookUp(deps, turn, { tool, input, idempotencyKey, signal });
       let action: ReturnType<typeof prepareConnectorAction>;
       try {
         action = prepareConnectorAction(tool, input);
@@ -64,7 +69,8 @@ export function connectorPort(deps: ConnectorDeps, turn: AgentTurnContext): NonN
       });
       deps.onConnectorConnection?.(tool.name, connection.name);
       const creds = storedRequest(connection.provider, connection.name, opened.settings, opened.secrets);
-      if (!creds || creds.provider === "email") throw new AppError("connector_request_failed");
+      if (!creds || creds.provider === "email" || creds.provider === "database")
+        throw new AppError("connector_request_failed");
 
       const identity = action.writes ? writeIdentity(turn, { tool, input, idempotencyKey }) : undefined;
       if (identity) {
@@ -142,6 +148,48 @@ function writeIdentity(turn: AgentTurnContext, { tool, input, idempotencyKey }: 
     callKey: hash([turn.botId, idempotencyKey]),
     fingerprint: hash([tool.connectionId, tool.connector, tool.action, tool.fixed, input]),
   };
+}
+
+/** The agent waits this long for a customer's database; a slower query needs an index, not patience. */
+const LOOKUP_TIMEOUT_MS = 8_000;
+
+/** ADR-137 §3: runs the builder's query with the model's values and the customer's own. It only reads. */
+async function lookUp(deps: ConnectorDeps, turn: AgentTurnContext, { tool, input, signal }: Call) {
+  if (!deps.databases) throw new AppError("connector_request_failed");
+  const { connection, opened } = await deps.db.withWorkspace(turn.workspaceId, async (r) => {
+    const connection = await getIntegration(r, tool.connectionId);
+    if (connection.provider !== "database") throw new AppError("not_found");
+    return { connection, opened: await openIntegrationSecrets(r, deps.keyring, connection.id) };
+  });
+  deps.onConnectorConnection?.(tool.name, connection.name);
+  const creds = storedRequest(connection.provider, connection.name, opened.settings, opened.secrets);
+  if (creds?.provider !== "database") throw new AppError("connector_request_failed");
+  const { limit, ...lookup } = lookupOf(tool.fixed);
+  const query = prepareLookup(
+    creds.engine,
+    lookup,
+    z.record(z.string(), z.unknown()).catch({}).parse(input),
+    deps.endUser?.attributes,
+  );
+  try {
+    const rows = await deps.databases(turn.workspaceId)(
+      databaseServer(creds),
+      { query, maxRows: limit, timeoutMs: LOOKUP_TIMEOUT_MS },
+      signal,
+    );
+    return rowsForModel(rows);
+  } catch (error) {
+    if (error instanceof AppError && error.code === "database_login_rejected")
+      await deps.db
+        .withWorkspace(turn.workspaceId, (r) =>
+          setIntegrationStatus(r, connection.id, connection.revision, "expired", error.title, deps.now()),
+        )
+        // Someone edited the connection meanwhile: their newer check stands.
+        .catch(() => undefined);
+    // The database's own words name its tables; they are for the builder's test, not for the model.
+    if (error instanceof AppError && error.code === "database_query_failed") throw new AppError(error.code);
+    throw error;
+  }
 }
 
 const Address = z.email().max(200);

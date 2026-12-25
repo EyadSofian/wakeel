@@ -36,7 +36,7 @@ const answer = (body: unknown, status = 200) =>
 describe("provider credential checks", () => {
   test("Google signs only the Sheets scope and keeps short-lived tokens out of stored credentials", async () => {
     const http = answer({ access_token: "access-canary", token_type: "Bearer", expires_in: 3600 });
-    const checked = await checkCredentials(google, { http, mail: noMail, now });
+    const checked = await checkCredentials(google, { http, mail: noMail, database: noMail, now });
     expect(checked).toMatchObject({ ok: true, settings: { accountEmail: email } });
     expect(JSON.stringify(checked)).not.toContain("access-canary");
     const [sent] = http.mock.calls[0] ?? [];
@@ -73,14 +73,19 @@ describe("provider credential checks", () => {
   test("Google validates the key locally and ignores token endpoints in uploaded JSON", async () => {
     const http = answer({ error: "secret-canary" }, 400);
     for (const serviceAccountJson of ["not JSON", "{}", jsonKey.replace("PRIVATE KEY", "TOKEN")]) {
-      expect(await checkCredentials({ ...google, serviceAccountJson }, { http, mail: noMail, now })).toMatchObject({
+      expect(
+        await checkCredentials({ ...google, serviceAccountJson }, { http, mail: noMail, database: noMail, now }),
+      ).toMatchObject({
         ok: false,
         code: "integration_google_key_invalid",
       });
     }
     expect(http).not.toHaveBeenCalled();
     const withUrl = JSON.stringify({ ...JSON.parse(jsonKey), token_uri: "https://unknown.example.test" });
-    const checked = await checkCredentials({ ...google, serviceAccountJson: withUrl }, { http, mail: noMail, now });
+    const checked = await checkCredentials(
+      { ...google, serviceAccountJson: withUrl },
+      { http, mail: noMail, database: noMail, now },
+    );
     expect(checked).toMatchObject({ ok: false, code: "integration_credentials_rejected" });
     expect(JSON.stringify(checked)).not.toContain("secret-canary");
     expect(http.mock.calls[0]?.[0]?.url).toBe("https://oauth2.googleapis.com/token");
@@ -93,7 +98,7 @@ describe("provider credential checks", () => {
       api_domain: "https://sandbox.zohoapis.eu",
       token_type: "Bearer",
     });
-    const checked = await checkCredentials(zoho, { http, mail: noMail, now });
+    const checked = await checkCredentials(zoho, { http, mail: noMail, database: noMail, now });
     expect(checked).toMatchObject({ ok: true, settings: { dataCentre: "eu" } });
     expect(JSON.stringify(checked)).not.toContain("access-canary");
     expect(http.mock.calls[0]?.[0]?.url).toBe("https://accounts.zoho.eu/oauth/v2/token");
@@ -109,7 +114,7 @@ describe("provider credential checks", () => {
       { error: "secret-canary" },
       { access_token: "access-canary", expires_in: 3600, api_domain: "https://www.zohoapis.com", token_type: "Bearer" },
     ]) {
-      const checked = await checkCredentials(zoho, { http: answer(body), mail: noMail, now });
+      const checked = await checkCredentials(zoho, { http: answer(body), mail: noMail, database: noMail, now });
       expect(checked).toMatchObject({ ok: false, code: "integration_credentials_rejected" });
       expect(JSON.stringify(checked)).not.toMatch(/secret-canary|access-canary/);
     }

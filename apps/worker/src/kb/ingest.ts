@@ -43,6 +43,7 @@ import {
   tokenCounter,
 } from "@wakeel/retrieval";
 import type { Logger } from "@wakeel/telemetry";
+import { rowKey } from "./database";
 import { type SharePointDocMeta, type SharePointPort, sharepointSession } from "./sources";
 
 /**
@@ -322,6 +323,13 @@ export async function runStage(deps: IngestDeps, job: IngestJob): Promise<"done"
           name: doc.title || doc.uri,
         });
       }
+      case "database":
+        // The sync read the row; asking the customer's database again for each one would be thousands of queries.
+        return {
+          body: await deps.objectStore.get(rowKey(ws, doc.kbId, doc.id)),
+          mime: "text/markdown",
+          name: doc.title || doc.uri,
+        };
       default: {
         if (!deps.fetchRemote) throw new Error(`no fetcher for ${source.kind} sources`);
         return deps.fetchRemote({ workspaceId: ws, url: doc.uri });

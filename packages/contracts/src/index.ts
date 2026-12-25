@@ -18,6 +18,7 @@ export * from "./connections";
 export * from "./connector-actions";
 export * from "./conversation-history";
 export * from "./crm";
+export * from "./database-query";
 export * from "./diff";
 export * from "./entitlement";
 export * from "./errors";

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { BotId, FileId, Json, NodeId, VariableId, WorkflowId } from "./common";
+import { BotId, FileId, IntegrationConnectionId, Json, NodeId, VariableId, WorkflowId } from "./common";
 import { UserData } from "./event";
 import { VariableScope, VariableType } from "./variable";
 
@@ -510,6 +510,20 @@ export const KbSourceConfig = z.discriminatedUnion("kind", [
     /** Map SharePoint permissions to access groups (ADR-087 §4); files shared only with people are hidden. */
     syncPermissions: z.boolean().default(false),
     maxFiles: z.int().min(1).max(50_000).default(5_000),
+  }),
+  /**
+   * ADR-137 §4: rows of a customer's database, one document each. The query is the builder's; the
+   * connection holds the credentials.
+   */
+  z.strictObject({
+    kind: z.literal("database"),
+    name: z.string().trim().min(1, "Enter a name").max(120),
+    connectionId: IntegrationConnectionId,
+    query: z.string().trim().min(1, "Write a query.").max(8_000),
+    /** The column that tells rows apart, so a changed row updates its document. */
+    keyColumn: z.string().trim().min(1).max(120),
+    titleColumn: z.string().trim().min(1).max(120),
+    maxRows: z.int().min(1).max(5_000).default(1_000),
   }),
 ]);
 export type KbSourceConfig = z.infer<typeof KbSourceConfig>;

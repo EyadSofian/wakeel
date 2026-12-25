@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { IntegrationConnectionId, IsoDateTime } from "./common";
+import { DATABASE_PORTS, DatabaseEngine, DatabaseParameter } from "./database-query";
 
 /**
  * Integration connections (ADR-120 §1, §1a): an account of a third-party system linked once per
@@ -9,7 +10,7 @@ import { IntegrationConnectionId, IsoDateTime } from "./common";
  * and the status of the last check.
  */
 
-export const IntegrationProvider = z.enum(["odoo", "google_sheets", "zoho_crm", "email"]);
+export const IntegrationProvider = z.enum(["odoo", "google_sheets", "zoho_crm", "email", "database"]);
 export type IntegrationProvider = z.infer<typeof IntegrationProvider>;
 
 export const IntegrationStatus = z.enum(["connected", "error", "expired"]);
@@ -96,11 +97,101 @@ const EmailConnectionRequest = z.strictObject({
   fromName: headerText(80).optional(),
 });
 
+const IPV4 = /^(\d{1,3})(\.\d{1,3}){3}$/;
+export const isIpAddress = (host: string): boolean => IPV4.test(host) || host.includes(":");
+
+/** A database server's public name or address. The gateway refuses private ones when it connects. */
+export const DatabaseHost = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(1)
+  .max(253)
+  .regex(
+    /^(([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]{2,63}|\d{1,3}(\.\d{1,3}){3}|[0-9a-f:]*:[0-9a-f:]+)$/,
+    "Enter the server's name, such as db.example.com.",
+  );
+
+/** ADR-137 §1: a customer's own database. One provider, because everything after the form is the same. */
+export const DatabaseConnectionRequest = z
+  .strictObject({
+    provider: z.literal("database"),
+    name,
+    engine: DatabaseEngine,
+    host: DatabaseHost,
+    port: z.number().int().min(1).max(65_535),
+    /** MongoDB only: find the servers through DNS, as `mongodb+srv` does; the port is then unused. */
+    srv: z.boolean().default(false),
+    database: z.string().trim().min(1).max(120),
+    username: z.string().trim().min(1).max(200),
+    password: secret(500),
+    /** The server's own certificate authority, when it is not a public one. */
+    certificate: z
+      .string()
+      .trim()
+      .max(20_000)
+      .regex(/^-----BEGIN CERTIFICATE-----[\s\S]+-----END CERTIFICATE-----$/, "Paste the whole certificate, in PEM.")
+      .optional(),
+  })
+  .superRefine((r, ctx) => {
+    if (r.srv && r.engine !== "mongodb")
+      ctx.addIssue({ code: "custom", path: ["srv"], message: "Only MongoDB finds its servers this way." });
+    if (isIpAddress(r.host) && !r.certificate)
+      ctx.addIssue({
+        code: "custom",
+        path: ["certificate"],
+        message: "A server given by number needs its certificate here. Otherwise use its name.",
+      });
+  });
+export type DatabaseConnectionRequest = z.infer<typeof DatabaseConnectionRequest>;
+
+const ENGINE_OF_SCHEME: Record<string, DatabaseEngine> = {
+  postgres: "postgres",
+  postgresql: "postgres",
+  mysql: "mysql",
+  mariadb: "mysql",
+  sqlserver: "sqlserver",
+  mssql: "sqlserver",
+  mongodb: "mongodb",
+  "mongodb+srv": "mongodb",
+};
+
+/** Reads a pasted connection string into the form's fields, or undefined when it is not one. */
+export function parseDatabaseUrl(
+  value: string,
+):
+  | Pick<DatabaseConnectionRequest, "engine" | "host" | "port" | "srv" | "database" | "username" | "password">
+  | undefined {
+  const m = /^([a-z+]+):\/\/(?:([^:@/]*)(?::([^@/]*))?@)?([^/?,]+)(?:,[^/?]*)?(?:\/([^?]*))?(?:\?.*)?$/i.exec(
+    value.trim(),
+  );
+  const engine = ENGINE_OF_SCHEME[m?.[1]?.toLowerCase() ?? ""];
+  if (!m || !engine) return undefined;
+  const decode = (text = "") => {
+    try {
+      return decodeURIComponent(text);
+    } catch {
+      return text;
+    }
+  };
+  const [, host = "", port] = /^(.*?)(?::(\d+))?$/.exec(m[4] ?? "") ?? [];
+  return {
+    engine,
+    host: host.replace(/^\[|\]$/g, "").toLowerCase(),
+    port: port ? Number(port) : DATABASE_PORTS[engine],
+    srv: m[1]?.toLowerCase() === "mongodb+srv",
+    database: decode(m[5]),
+    username: decode(m[2]),
+    password: decode(m[3]),
+  };
+}
+
 export const CreateIntegrationRequest = z.discriminatedUnion("provider", [
   OdooConnectionRequest,
   GoogleConnectionRequest,
   ZohoConnectionRequest,
   EmailConnectionRequest,
+  DatabaseConnectionRequest,
 ]);
 export type CreateIntegrationRequest = z.infer<typeof CreateIntegrationRequest>;
 
@@ -119,7 +210,11 @@ export const IntegrationSettings = z.object({
   accountEmail: z.email().optional(),
   dataCentre: ZohoDataCentre.optional(),
   host: z.string().optional(),
-  port: SmtpPort.optional(),
+  port: z.number().int().optional(),
+  engine: DatabaseEngine.optional(),
+  srv: z.boolean().optional(),
+  /** Whether the customer pasted a certificate; it is public, but long. */
+  ownCertificate: z.boolean().optional(),
   username: z.string().optional(),
   fromEmail: z.email().optional(),
   fromName: z.string().optional(),
@@ -150,3 +245,27 @@ export const IntegrationList = z.object({
   nextCursor: IntegrationConnectionId.nullable(),
 });
 export type IntegrationList = z.infer<typeof IntegrationList>;
+
+/** `POST …/integrations/{id}/query`: a builder trying a lookup before saving it (ADR-137 §5). */
+export const TryDatabaseQuery = z.strictObject({
+  query: z.string().max(8_000),
+  parameters: z.array(DatabaseParameter).max(10).default([]),
+  values: z.record(z.string(), z.string().max(500)).default({}),
+});
+export type TryDatabaseQuery = z.input<typeof TryDatabaseQuery>;
+
+const DatabaseCell = z.union([z.string(), z.number(), z.boolean(), z.null()]);
+/** Rows as the gateway returns them; `more` says the limit cut the answer. */
+export const DatabaseRows = z.object({
+  columns: z.array(z.string()),
+  rows: z.array(z.array(DatabaseCell)),
+  more: z.boolean(),
+});
+export type DatabaseRows = z.infer<typeof DatabaseRows>;
+
+/** `GET …/integrations/{id}/tables`: what a query can read, to write it without leaving the page. */
+export const DatabaseTables = z.object({
+  tables: z.array(z.object({ name: z.string(), columns: z.array(z.object({ name: z.string(), type: z.string() })) })),
+  more: z.boolean(),
+});
+export type DatabaseTables = z.infer<typeof DatabaseTables>;
