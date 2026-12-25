@@ -1,5 +1,5 @@
 import { AppError, KbSettings, SearchCandidate, type SearchFilters } from "@wakeel/contracts";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, type SQL, sql } from "drizzle-orm";
 import type { Tx } from "../client";
 import { knowledgeBases } from "../schema/kb";
 
@@ -36,6 +36,45 @@ const visibleTo = (groups: readonly string[] = []) =>
       )}]::text[])`
     : sql`cardinality(d.access_groups) = 0`;
 const JOINS = sql`kb_chunks c join knowledge_bases k on k.id = c.kb_id and k.workspace_id = c.workspace_id join kb_documents d on d.id = c.document_id and d.workspace_id = c.workspace_id`;
+
+/**
+ * ADR-138: the thirty chunks whose words say the most. Each word counts by how often the chunk holds
+ * it (`ts_rank`, which flattens repeats) times how few of the searched chunks hold it at all. Without
+ * the second part a chunk that says "price" five times beat the one about the course that was named.
+ *
+ * Length is left out: the chunker makes chunks of about one size, and dividing by it lost answers.
+ * Every chunk's vector is read once (`offset 0` keeps the decompressed copy), because row-level
+ * security keeps Postgres from using the index on `lex`, and reading it once per word is slower than
+ * the ranking this replaced. Each word is its own parameter.
+ */
+function lexicalQuery(words: readonly string[], where: SQL): SQL {
+  const col = (prefix: "f" | "w", i: number) => sql.raw(`${prefix}${i}`);
+  const each = (render: (i: number, word: string) => SQL, by: SQL) =>
+    sql.join(
+      words.map((word, i) => render(i, word)),
+      by,
+    );
+  return sql`with found as materialized (
+    select c.id, ${each((i, word) => {
+      const q = sql`plainto_tsquery('simple', ${word})`;
+      // ts_rank gives a token of two words a trace above zero when only one is there.
+      return sql`case when l.v @@ ${q} then ts_rank(l.v, ${q}) else 0 end as ${col("f", i)}`;
+    }, sql`, `)}
+    from ${JOINS} cross join lateral (select c.lex || ''::tsvector as v offset 0) l where ${where}
+  ), held as (
+    select count(*) as n, ${each((i) => sql`count(*) filter (where ${col("f", i)} > 0) as ${col("w", i)}`, sql`, `)} from found
+  ), best as (
+    select found.id, ${each(
+      (i) => sql`${col("f", i)} * ln(1 + (n - ${col("w", i)} + 0.5) / (${col("w", i)} + 0.5))`,
+      sql` + `,
+    )} as score
+    from found cross join held where ${each((i) => sql`${col("f", i)} > 0`, sql` or `)}
+    order by score desc, found.id limit 30
+  )
+  select ${COLUMNS}, best.score from best join kb_chunks c on c.id = best.id
+    join kb_documents d on d.id = c.document_id and d.workspace_id = c.workspace_id
+    order by best.score desc, c.id`;
+}
 
 /** Both legs share one parameterized predicate and the active index version (architecture §8.2). */
 export async function searchCandidates(
@@ -106,19 +145,9 @@ export async function searchCandidates(
     order by c.embedding <=> ${vector}::vector limit 30
   ) select *, 1 - distance as score from nearest order by distance + 0, "chunkId"`);
   // Any of the query's words, not all of them: a question of nine words matched no chunk when every
-  // word had to be present (the Engosoft pilot, 2026-11-30). ts_rank_cd still ranks a chunk with more
-  // of the words higher. Each token stays its own parameter.
-  const unique = [...new Set(input.tokens)].slice(0, 32);
-  const query = sql.join(
-    unique.map((token) => sql`plainto_tsquery('simple', ${token})`),
-    sql` || `,
-  );
-  const lexical = unique.length
-    ? await tx.execute(sql`with q as (select (${query}) as tsq)
-    select ${columns}, ts_rank_cd(c.lex, q.tsq) as score
-    from ${joins} cross join q where ${where} and c.lex @@ q.tsq
-    order by score desc, c.id limit 30`)
-    : { rows: [] };
+  // word had to be present (the Engosoft pilot, 2026-11-30).
+  const words = [...new Set(input.tokens)].slice(0, 32);
+  const lexical = words.length ? await tx.execute(lexicalQuery(words, where)) : { rows: [] };
   return {
     dense: dense.rows.map((row) => SearchCandidate.parse(row)),
     lexical: lexical.rows.map((row) => SearchCandidate.parse(row)),

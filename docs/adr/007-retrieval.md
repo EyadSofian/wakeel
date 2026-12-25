@@ -17,7 +17,7 @@ Knowledge bases must work well on Arabic. Dense-only retrieval loses names, numb
 
 ## Alternatives considered
 - **Dedicated vector database (Qdrant)**: better filtered search and quantisation at scale; a second system to secure, back up and keep tenant-isolated. Deferred until numbers demand it.
-- **True BM25 (OpenSearch, or a Postgres BM25 extension)**: better ranking than `ts_rank_cd`. Deferred: the reranker corrects most ordering error, and an extra engine or an extension with a restrictive licence is not worth it before we have eval evidence.
+- **True BM25 (OpenSearch, or a Postgres BM25 extension)**: better ranking than `ts_rank_cd`. Deferred (settled by ADR-138, which adds word rarity without an extension): the reranker corrects most ordering error, and an extra engine or an extension with a restrictive licence is not worth it before we have eval evidence.
 - **Postgres built-in `arabic` text search configuration**: rejected because its stemming cannot be reproduced exactly in application code for query-side use and for mixed-language text.
 - **Node-only parsing**: rejected; tables and RTL reading order are where Arabic RAG fails.
 - **A RAG framework**: rejected; the pipeline is a few hundred lines we must be able to debug.

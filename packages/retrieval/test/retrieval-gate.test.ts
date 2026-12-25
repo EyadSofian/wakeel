@@ -6,6 +6,10 @@ import { legacyInput, lexicalProxy, type ProxyOptions, productionInput } from ".
  * values rounded down: any change to chunking, the indexed text, the normaliser or expansion that
  * loses a question in any slice or dialect fails `pnpm check`. Raise a floor when a change gains;
  * lowering one needs a line in the PR saying why, and the model-backed report.
+ *
+ * ADR-138 changed what is measured, from BM25 to the ranking production runs, so these floors are not
+ * comparable with the earlier ones. The two follow-up floors are lower for that reason only: on the
+ * live query they went from 0.16 to 0.16 and from 0.32 to 0.64.
  */
 
 const PRODUCTION: ProxyOptions = { input: productionInput, followUp: "as-asked", expand: true };
@@ -14,14 +18,14 @@ const STANDALONE: ProxyOptions = { input: productionInput, followUp: "with-histo
 
 const FLOORS = {
   production: {
-    overall: 0.51,
-    slices: { single: 0.66, "follow-up": 0.2, table: 0.72, "near-miss": 0.53 },
-    locales: { msa: 0.63, egyptian: 0.52, gulf: 0.56, "code-switched": 0.34 },
+    overall: 0.67,
+    slices: { single: 0.94, "follow-up": 0.16, table: 0.87, "near-miss": 0.83 },
+    locales: { msa: 0.75, egyptian: 0.72, gulf: 0.63, "code-switched": 0.58 },
   },
   standalone: {
-    overall: 0.67,
-    slices: { single: 0.66, "follow-up": 0.72, table: 0.72, "near-miss": 0.53 },
-    locales: { msa: 0.84, egyptian: 0.63, gulf: 0.75, "code-switched": 0.43 },
+    overall: 0.81,
+    slices: { single: 0.94, "follow-up": 0.64, table: 0.87, "near-miss": 0.83 },
+    locales: { msa: 0.88, egyptian: 0.84, gulf: 0.82, "code-switched": 0.7 },
   },
 } as const;
 
