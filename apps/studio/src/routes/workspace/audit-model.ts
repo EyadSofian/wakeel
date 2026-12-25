@@ -25,3 +25,27 @@ export function auditParams(filter: AuditFilter, actor: string | undefined, curs
   if (cursor) params.set("cursor", cursor);
   return params.toString();
 }
+
+/** The kind of change an action is, by the same prefixes the filters use; what no filter names is the workspace's. */
+export function auditKind(action: string): Exclude<AuditFilter, "all"> {
+  const kind = AUDIT_FILTERS.find((f) => f.prefixes.some((p) => action.startsWith(p)))?.id;
+  return kind === undefined || kind === "all" ? "workspace" : kind;
+}
+
+/** Entries by the day they happened on in the reader's own time, in the order they came. */
+export function byDay<E extends { at: string | Date }>(entries: readonly E[]): { day: Date; entries: E[] }[] {
+  const days: { day: Date; entries: E[] }[] = [];
+  for (const entry of entries) {
+    const at = new Date(entry.at);
+    const last = days.at(-1);
+    if (last && last.day.toDateString() === at.toDateString()) last.entries.push(entry);
+    else days.push({ day: at, entries: [entry] });
+  }
+  return days;
+}
+
+/** How many days ago a day was in the reader's own time: 0 today, 1 yesterday. */
+export function daysAgo(day: Date, now: Date): number {
+  const start = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  return Math.round((start(now) - start(day)) / 86_400_000);
+}

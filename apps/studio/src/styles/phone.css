@@ -52,19 +52,91 @@
     text-align: center;
   }
 
-  /* The whole column, inside the panel "More" opens. */
-  [role="dialog"]:has(> div > .wk-frame-nav) {
-    background: var(--frame-rail);
+  /* The whole column, as tiles in the panel "More" opens. It is a page's surface, not the dark rail's. */
+  .wk-sheet-bottom {
+    --frame-rail-card: var(--bg-canvas);
+    --frame-rail-hover: var(--bg-subtle);
+    --frame-rail-border: var(--border-hairline);
+    --frame-rail-text: var(--text-secondary);
+    --frame-rail-text-muted: var(--text-secondary);
+    --frame-rail-text-strong: var(--text-primary);
+    max-block-size: 88dvh;
+    border-start-start-radius: var(--radius-xl);
+    border-start-end-radius: var(--radius-xl);
+    padding-block-end: env(safe-area-inset-bottom);
   }
-  [role="dialog"]:has(> div > .wk-frame-nav) :is(h2, header > button) {
-    color: var(--frame-rail-text-strong);
+  .wk-sheet-bottom header > button {
+    inline-size: var(--size-touch);
+    block-size: var(--size-touch);
   }
-  [role="dialog"] .wk-frame-nav {
-    inline-size: 100%;
-    padding-block-start: var(--space-6);
+  .wk-phone-menu {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    padding: 0 var(--space-6) var(--space-6);
   }
-  .wk-frame-item {
+  .wk-phone-menu .wk-frame-side {
+    block-size: var(--size-control-lg);
+  }
+  .wk-phone-menu__label {
+    padding-block-end: var(--space-4);
+    color: var(--text-secondary);
+    font-size: var(--font-size-small);
+  }
+  .wk-phone-menu__tiles {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+  }
+  .wk-phone-tile {
+    display: flex;
+    min-block-size: var(--size-touch);
+    align-items: center;
+    gap: var(--space-5);
+    padding: var(--space-4) var(--space-5);
+    border: var(--size-hairline) solid var(--border-hairline);
+    border-radius: var(--radius-lg);
+    background: var(--bg-canvas);
+    color: var(--text-primary);
+    font-size: var(--font-size-small);
+    font-weight: var(--type-weight-medium);
+  }
+  .wk-phone-tile > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .wk-phone-tile > svg {
+    inline-size: var(--size-icon);
+    block-size: var(--size-icon);
+    flex: none;
+    color: var(--text-secondary);
+  }
+  .wk-phone-tile[aria-current="page"] {
+    border-color: var(--border-strong);
+    background: var(--bg-muted);
+  }
+  .wk-phone-tile[aria-current="page"] > svg {
+    color: var(--text-primary);
+  }
+  .wk-phone-menu__sub {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    padding-block-start: var(--space-4);
+  }
+  .wk-phone-menu__sub a {
+    display: flex;
     min-block-size: var(--size-control-lg);
+    align-items: center;
+    padding-inline: var(--space-5);
+    border-radius: var(--radius-full);
+    background: var(--bg-subtle);
+    font-size: var(--font-size-small);
+  }
+  .wk-phone-menu__sub a[aria-current="page"] {
+    background: var(--bg-muted);
+    font-weight: var(--type-weight-medium);
   }
 
   /* Pages: the edges and gaps a small screen can spare. */
@@ -220,16 +292,8 @@
   .wk-source-card > header > div:nth-child(2) {
     flex-basis: 60%;
   }
-  .wk-hub__search {
-    max-inline-size: none;
-  }
-  .wk-widgets--stats:not(:has(> .wk-stat)),
-  .wk-setting {
+  .wk-widgets--stats:not(:has(> .wk-stat)) {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .wk-setting {
-    gap: var(--space-6);
-    padding: var(--space-6);
   }
 
   /* Typing: iOS zooms the page into any field under 16 px. */

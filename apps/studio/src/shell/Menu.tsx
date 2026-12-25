@@ -70,18 +70,22 @@ export function MenuItem({
   children,
   onSelect,
   tone = "default",
+  current = false,
 }: {
   icon?: ReactNode;
   children: ReactNode;
   onSelect: () => void;
   tone?: "default" | "danger";
+  /** Where you already are. */
+  current?: boolean;
 }) {
   return (
     <button
       type="button"
       role="menuitem"
       onClick={onSelect}
-      className={`flex h-control items-center gap-4 rounded-md px-4 text-start text-body transition-colors hover:bg-subtle ${tone === "danger" ? "text-error" : "text-primary"}`}
+      aria-current={current ? "page" : undefined}
+      className={`flex h-control items-center gap-4 rounded-md px-4 text-start text-body transition-colors hover:bg-subtle ${current ? "bg-muted font-medium" : ""} ${tone === "danger" ? "text-error" : "text-primary"}`}
     >
       {icon ? <span className="flex size-icon shrink-0 items-center justify-center text-secondary">{icon}</span> : null}
       <span className="min-w-0 flex-1 truncate">{children}</span>

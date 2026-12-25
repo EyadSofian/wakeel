@@ -13,6 +13,7 @@
     "./dashboard.css": "./src/dashboard.css",
     "./dropdown.css": "./src/dropdown.css",
     "./fonts.css": "./src/fonts.css",
+    "./fonts-studio.css": "./src/fonts-studio.css",
     "./glow.css": "./src/glow.css",
     "./motion": "./src/motion.ts",
     "./theme.css": "./src/theme.css",

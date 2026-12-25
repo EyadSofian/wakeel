@@ -3,15 +3,17 @@ import { Check, ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { type LocaleContextValue, useT } from "../../i18n";
 import { providerLabel, unavailableReasonKey } from "../../routes/settings/models/ModelPicker";
+import { providerLogo } from "../../routes/settings/models/model-look";
+import { logoSrc } from "../../shell/Logo";
 import { planModels } from "../build-model";
 
-/** A provider's initial on a quiet tile. Wakeelk ships no third-party logos (ADR-089). */
+/** A provider's own logo on a small white tile (ADR-143; an initial until then). */
 export function ProviderMark({ provider }: { provider: ModelSummary["provider"] }) {
   const t = useT();
   const name = providerLabel(provider, t);
   return (
     <span className="wk-provider-mark" aria-hidden="true" title={name}>
-      {name.charAt(0)}
+      <img src={logoSrc(providerLogo(provider))} alt="" width="16" height="16" decoding="async" />
     </span>
   );
 }

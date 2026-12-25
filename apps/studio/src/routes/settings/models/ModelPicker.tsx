@@ -3,6 +3,7 @@ import { Select } from "@wakeel/ui";
 import type { SelectHTMLAttributes } from "react";
 import { type LocaleContextValue, type MessageKey, useT } from "../../../i18n";
 import { en } from "../../../i18n/messages/en";
+import { modelName } from "./model-look";
 
 /** Providers whose name is a brand: shown as they are in every language. */
 const PROVIDER_BRANDS = {
@@ -100,7 +101,7 @@ export function ModelPicker({
               const reason = unavailableReasonKey(m);
               return (
                 <option key={m.id} value={m.id} disabled={reason !== undefined && m.id !== value}>
-                  {m.id}
+                  {modelName(m.id)}
                   {reason ? ` (${t(reason)})` : ""}
                 </option>
               );

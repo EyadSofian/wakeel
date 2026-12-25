@@ -571,6 +571,44 @@
   width: var(--size-icon-lg);
   height: var(--size-icon-lg);
 }
+/*
+ * Icons answer the hand (ADR-143): under the pointer a line icon draws itself once, and the one just
+ * opened lands with a small bounce. The dash is longer than any stroke of a 24-unit icon.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  @media (hover: hover) {
+    :is(.wk-frame-item, .wk-draws, .wk-draws button):hover svg:not(.lucide-settings) > * {
+      animation: wk-icon-draw calc(2 * var(--motion-drawer)) var(--ease-out);
+    }
+    :is(.wk-frame-item, .wk-draws):hover .lucide-settings {
+      rotate: 60deg;
+    }
+  }
+  .lucide-settings {
+    transition: rotate var(--motion-drawer) var(--ease-settle);
+  }
+  :is(.wk-frame-item, .wk-draws):active svg {
+    scale: 0.8;
+  }
+  :is(.wk-frame-item, .wk-draws)[aria-current="page"] svg {
+    animation: wk-icon-land var(--motion-drawer) var(--ease-settle);
+  }
+}
+@keyframes wk-icon-draw {
+  from {
+    stroke-dasharray: 90;
+    stroke-dashoffset: 90;
+  }
+  to {
+    stroke-dasharray: 90;
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes wk-icon-land {
+  from {
+    scale: 0.7;
+  }
+}
 .wk-frame-item__label {
   min-width: 0;
   flex: 1;

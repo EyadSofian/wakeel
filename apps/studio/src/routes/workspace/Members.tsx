@@ -5,9 +5,9 @@ import {
   WORKSPACE_ROLES,
   type WorkspaceRole,
 } from "@wakeel/contracts/browser";
-import { Button, Dialog, Field, Input, Select, Skeleton, Table, Td, THead, Th, Tr } from "@wakeel/ui";
+import { Badge, Button, Dialog, Field, Input, initials, Select, Skeleton, Table, Td, THead, Th, Tr } from "@wakeel/ui";
 import { fieldErrors } from "@wakeel/web/api";
-import { UserPlus } from "lucide-react";
+import { Mail, ShieldCheck, UserPlus, Users } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import {
   useInvitations,
@@ -20,12 +20,15 @@ import {
   useWorkspace,
 } from "../../api/queries";
 import { useLocale, useT } from "../../i18n";
+import { useSettingsT } from "../../i18n/settings-copy";
 import { ProblemBanner } from "../../shell/ProblemBanner";
+import { SetCard, Tally } from "./parts";
 import { ACCESS_LABELS, ROLE_LABELS, SettingsLayout } from "./SettingsLayout";
 
 /** Settings → Members (design system §5.13): table, invite, role select. */
 export function Members({ workspaceId }: { workspaceId: string }) {
   const { t, formatDate } = useLocale();
+  const s = useSettingsT();
   const date = (iso: string | Date) => formatDate(new Date(iso), { dateStyle: "medium" });
   const workspace = useWorkspace(workspaceId);
   const session = useSession();
@@ -54,7 +57,31 @@ export function Members({ workspaceId }: { workspaceId: string }) {
         ) : null
       }
     >
-      <div className="flex flex-col gap-9">
+      <div className="flex flex-col gap-8">
+        {members.isError ? null : (
+          <Tally
+            loading={members.isPending}
+            items={[
+              { id: "all", icon: <Users />, label: s("members.stat.all"), value: members.data?.length ?? 0 },
+              {
+                id: "admins",
+                icon: <ShieldCheck />,
+                label: s("members.stat.admins"),
+                value: (members.data ?? []).filter((m) => m.role === "owner" || m.role === "admin").length,
+              },
+              ...(can("member.invite")
+                ? [
+                    {
+                      id: "pending",
+                      icon: <Mail />,
+                      label: t("workspace.members.pending"),
+                      value: invitations.data?.length ?? 0,
+                    },
+                  ]
+                : []),
+            ]}
+          />
+        )}
         {update.isError ? (
           <div>
             <ProblemBanner error={update.error} />
@@ -65,96 +92,104 @@ export function Members({ workspaceId }: { workspaceId: string }) {
             <ProblemBanner error={members.error} />
           </div>
         ) : (
-          <Table stack label={t("workspace.settings.tab.members")}>
-            <THead>
-              <tr>
-                <Th>{t("workspace.col.name")}</Th>
-                <Th>{t("workspace.col.role")}</Th>
-                <Th>{t("workspace.members.col.access")}</Th>
-                <Th>{t("workspace.members.col.joined")}</Th>
-                <Th>
-                  <span className="sr-only">{t("workspace.col.actions")}</span>
-                </Th>
-              </tr>
-            </THead>
-            <tbody>
-              {members.isPending
-                ? [0, 1, 2].map((i) => (
-                    <Tr key={i} aria-hidden="true">
-                      {[0, 1, 2, 3, 4].map((c) => (
-                        <Td key={c}>
-                          <Skeleton className="h-3 w-12" />
+          <SetCard
+            title={s("members.people")}
+            about={s("members.people.about")}
+            icon={<Users />}
+            flush
+            busy={members.isPending}
+          >
+            <Table stack label={t("workspace.settings.tab.members")}>
+              <THead>
+                <tr>
+                  <Th>{t("workspace.col.name")}</Th>
+                  <Th>{t("workspace.col.role")}</Th>
+                  <Th>{t("workspace.members.col.access")}</Th>
+                  <Th className="wk-set-late">{t("workspace.members.col.joined")}</Th>
+                  <Th>
+                    <span className="sr-only">{t("workspace.col.actions")}</span>
+                  </Th>
+                </tr>
+              </THead>
+              <tbody>
+                {members.isPending
+                  ? [0, 1, 2].map((i) => (
+                      <Tr key={i} aria-hidden="true">
+                        {[0, 1, 2, 3, 4].map((c) => (
+                          <Td key={c}>
+                            <Skeleton className="h-3 w-12" />
+                          </Td>
+                        ))}
+                      </Tr>
+                    ))
+                  : (members.data ?? []).map((m) => (
+                      <Tr key={m.id}>
+                        <Td className="max-w-node-compact">
+                          <Person
+                            name={m.name}
+                            line={m.email}
+                            you={m.userId === session.data?.user.id ? s("members.you") : undefined}
+                          />
                         </Td>
-                      ))}
-                    </Tr>
-                  ))
-                : (members.data ?? []).map((m) => (
-                    <Tr key={m.id}>
-                      <Td className="max-w-node-compact">
-                        <span dir="auto" className="block truncate font-medium text-primary">
-                          {m.name}
-                        </span>
-                        <span
-                          dir="ltr"
-                          className="block w-fit max-w-full truncate text-small text-secondary"
-                          title={m.email}
-                        >
-                          {m.email}
-                        </span>
-                      </Td>
-                      <Td>
-                        {can("member.update_role") ? (
-                          <Select
-                            aria-label={t("workspace.members.roleOf", { name: m.name })}
-                            className="w-widget-min"
-                            value={m.role}
-                            disabled={update.isPending}
-                            onChange={(e) => update.mutate({ memberId: m.id, role: e.target.value as WorkspaceRole })}
-                          >
-                            {WORKSPACE_ROLES.map((r) => (
-                              <option key={r} value={r}>
-                                {t(ROLE_LABELS[r])}
-                              </option>
-                            ))}
-                          </Select>
-                        ) : (
-                          <span className="text-secondary">{t(ROLE_LABELS[m.role])}</span>
-                        )}
-                      </Td>
-                      <Td>
-                        {can("member.update_role") && m.role !== "owner" && m.userId !== session.data?.user.id ? (
-                          <Select
-                            aria-label={t("workspace.members.accessOf", { name: m.name })}
-                            className="w-widget-min"
-                            value={m.access}
-                            disabled={update.isPending}
-                            onChange={(e) => update.mutate({ memberId: m.id, access: e.target.value as MemberAccess })}
-                          >
-                            <AccessOptions />
-                          </Select>
-                        ) : (
-                          <span className="text-secondary">{t(ACCESS_LABELS[m.access])}</span>
-                        )}
-                      </Td>
-                      <Td className="text-secondary">{date(m.createdAt)}</Td>
-                      <Td className="text-end">
-                        {can("member.remove") && m.userId !== session.data?.user.id ? (
-                          <Button variant="ghost" size="compact" onClick={() => setRemoving(m)}>
-                            {t("workspace.members.remove")}
-                          </Button>
-                        ) : null}
-                      </Td>
-                    </Tr>
-                  ))}
-            </tbody>
-          </Table>
+                        <Td>
+                          {can("member.update_role") ? (
+                            <Select
+                              aria-label={t("workspace.members.roleOf", { name: m.name })}
+                              className="w-widget-min"
+                              value={m.role}
+                              disabled={update.isPending}
+                              onChange={(e) => update.mutate({ memberId: m.id, role: e.target.value as WorkspaceRole })}
+                            >
+                              {WORKSPACE_ROLES.map((r) => (
+                                <option key={r} value={r}>
+                                  {t(ROLE_LABELS[r])}
+                                </option>
+                              ))}
+                            </Select>
+                          ) : (
+                            <span className="text-secondary">{t(ROLE_LABELS[m.role])}</span>
+                          )}
+                        </Td>
+                        <Td>
+                          {can("member.update_role") && m.role !== "owner" && m.userId !== session.data?.user.id ? (
+                            <Select
+                              aria-label={t("workspace.members.accessOf", { name: m.name })}
+                              className="w-widget-min"
+                              value={m.access}
+                              disabled={update.isPending}
+                              onChange={(e) =>
+                                update.mutate({ memberId: m.id, access: e.target.value as MemberAccess })
+                              }
+                            >
+                              <AccessOptions />
+                            </Select>
+                          ) : (
+                            <span className="text-secondary">{t(ACCESS_LABELS[m.access])}</span>
+                          )}
+                        </Td>
+                        <Td className="wk-set-late text-secondary">{date(m.createdAt)}</Td>
+                        <Td className="text-end">
+                          {can("member.remove") && m.userId !== session.data?.user.id ? (
+                            <Button variant="ghost" size="compact" onClick={() => setRemoving(m)}>
+                              {t("workspace.members.remove")}
+                            </Button>
+                          ) : null}
+                        </Td>
+                      </Tr>
+                    ))}
+              </tbody>
+            </Table>
+          </SetCard>
         )}
 
         {can("member.invite") ? (
-          <section aria-labelledby="pending-title" className="flex flex-col gap-4">
-            <h2 id="pending-title" className="text-title text-primary">
-              {t("workspace.members.pending")}
-            </h2>
+          <SetCard
+            title={t("workspace.members.pending")}
+            about={s("members.pending.about")}
+            icon={<Mail />}
+            flush={(invitations.data?.length ?? 0) > 0}
+            busy={invitations.isPending}
+          >
             {invitations.isError ? (
               <div>
                 <ProblemBanner error={invitations.error} />
@@ -178,7 +213,7 @@ export function Members({ workspaceId }: { workspaceId: string }) {
                   {(invitations.data ?? []).map((i) => (
                     <Tr key={i.id}>
                       <Td>
-                        <span dir="ltr">{i.email}</span>
+                        <Person name={i.email} />
                       </Td>
                       <Td className="text-secondary">{t(ROLE_LABELS[i.role])}</Td>
                       <Td className="text-secondary">{t(ACCESS_LABELS[i.access])}</Td>
@@ -198,7 +233,7 @@ export function Members({ workspaceId }: { workspaceId: string }) {
                 </tbody>
               </Table>
             )}
-          </section>
+          </SetCard>
         ) : null}
       </div>
 
@@ -210,6 +245,30 @@ export function Members({ workspaceId }: { workspaceId: string }) {
         onClose={() => setRemoving(undefined)}
       />
     </SettingsLayout>
+  );
+}
+
+/** A person: their initials, their name, and one line that tells two of the same name apart. */
+function Person({ name, line, you }: { name: string; line?: string; you?: string | undefined }) {
+  return (
+    <span className="wk-who">
+      <span className="wk-monogram wk-monogram--round" data-tone={you ? "you" : undefined} aria-hidden="true">
+        <bdi>{initials(name)}</bdi>
+      </span>
+      <span className="min-w-0">
+        <span className="wk-who__name wk-who__name--row">
+          <bdi title={name}>{name}</bdi>
+          {you ? <Badge>{you}</Badge> : null}
+        </span>
+        {line ? (
+          <span className="wk-who__line">
+            <bdi dir="ltr" title={line}>
+              {line}
+            </bdi>
+          </span>
+        ) : null}
+      </span>
+    </span>
   );
 }
 
