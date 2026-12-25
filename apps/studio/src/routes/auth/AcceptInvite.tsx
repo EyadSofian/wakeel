@@ -21,9 +21,9 @@ export function AcceptInvite({ token }: { token: string }) {
         disabled={accept.isPending}
         onClick={() =>
           accept.mutate(token, {
-            // The invitation's role decides, not the side last used in another workspace (ADR-135 §4).
+            // The invitation's role and access decide, not the side last used in another workspace (ADR-135 §4).
             onSuccess: (w) =>
-              void navigate({ to: SIDE_HOME[landingSide(null, w.role)], params: { workspaceId: w.id } }),
+              void navigate({ to: SIDE_HOME[landingSide(null, w.role, w.access)], params: { workspaceId: w.id } }),
           })
         }
       >

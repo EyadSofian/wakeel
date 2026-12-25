@@ -1,4 +1,4 @@
-import { type AuthService, can, type Permission, parseKey, type SessionView, secretMatches } from "@wakeel/auth";
+import { type AuthService, holds, type Permission, parseKey, type SessionView, secretMatches } from "@wakeel/auth";
 import { AppError, WorkspaceParams } from "@wakeel/contracts";
 import type { Keyring, ObjectStore } from "@wakeel/db";
 import {
@@ -92,7 +92,8 @@ export async function requireMember(
   deps: StudioDeps,
   request: FastifyRequest,
   reply: FastifyReply,
-  permission: Permission,
+  /** One permission, or several of which any one is enough. */
+  permission: Permission | readonly Permission[],
 ): Promise<MemberContext> {
   if (request.headers.authorization !== undefined) throw new AppError("forbidden");
   const session = await requireSession(deps.auth, deps.studioOrigin, request, reply);
@@ -100,7 +101,7 @@ export async function requireMember(
   const workspaceId = workspaceParam(request);
   const membership = await deps.db.withWorkspace(workspaceId, (tx) => findMembershipByUser(tx, session.user.id));
   if (!membership) throw new AppError("not_found");
-  if (!can(membership.role, permission)) throw new AppError("forbidden");
+  if (![permission].flat().some((p) => holds(membership, p))) throw new AppError("forbidden");
   return { session, workspaceId, membership };
 }
 
@@ -113,7 +114,8 @@ export async function requirePermission(
   deps: StudioDeps,
   request: FastifyRequest,
   reply: FastifyReply,
-  permission: Permission,
+  /** One permission, or several of which any one is enough. */
+  permission: Permission | readonly Permission[],
 ): Promise<ActorContext> {
   const header = request.headers.authorization;
   if (header === undefined) return { type: "user", ...(await requireMember(deps, request, reply, permission)) };
@@ -142,8 +144,13 @@ export async function requirePermission(
   // A key from workspace A answers as if B did not exist.
   const workspaceId = workspaceParam(request);
   if (workspaceId !== key.workspaceId) throw new AppError("not_found");
-  if (!key.scopes.includes(permission)) throw new AppError("forbidden");
+  if (![permission].flat().some((p) => key.scopes.includes(p))) throw new AppError("forbidden");
   return { type: "api_key", workspaceId, key };
+}
+
+/** Whether whoever asked, a member or an API key, also holds `permission`. */
+export function mayAlso(ctx: ActorContext, permission: Permission): boolean {
+  return ctx.type === "user" ? holds(ctx.membership, permission) : ctx.key.scopes.includes(permission);
 }
 
 /** The audit actor for a request: the signed-in user or the API key, with the client address. */

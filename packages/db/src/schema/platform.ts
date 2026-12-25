@@ -140,6 +140,7 @@ export const memberships = pgTable("memberships", {
   workspaceId: text("workspace_id").notNull(),
   userId: text("user_id").notNull(),
   role: text("role").notNull(),
+  access: text("access").notNull().default("all"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -149,6 +150,7 @@ export const invitations = pgTable("invitations", {
   workspaceId: text("workspace_id").notNull(),
   email: citext("email").notNull(),
   role: text("role").notNull(),
+  access: text("access").notNull().default("all"),
   tokenHash: text("token_hash").notNull(),
   invitedBy: text("invited_by"),
   expiresAt: at("expires_at").notNull(),

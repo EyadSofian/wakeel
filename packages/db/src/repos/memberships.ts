@@ -1,4 +1,4 @@
-import { AppError, newId, WorkspaceRole } from "@wakeel/contracts";
+import { AppError, MemberAccess, newId, WorkspaceRole } from "@wakeel/contracts";
 import { asc, eq } from "drizzle-orm";
 import type { Tx } from "../client";
 import { memberships, users } from "../schema/platform";
@@ -10,6 +10,7 @@ export interface Membership {
   workspaceId: string;
   userId: string;
   role: WorkspaceRole;
+  access: MemberAccess;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -22,6 +23,7 @@ export interface Member extends Membership {
 const toMembership = (row: typeof memberships.$inferSelect): Membership => ({
   ...row,
   role: WorkspaceRole.parse(row.role),
+  access: MemberAccess.parse(row.access),
 });
 
 /** Members of the scoped workspace with their name and email, oldest first. */
@@ -47,7 +49,10 @@ export async function getMembership(tx: Tx, membershipId: string): Promise<Membe
 }
 
 /** Adds a user to the scoped workspace. An existing member is `unique_violation`. */
-export async function addMember(tx: Tx, input: { userId: string; role: WorkspaceRole }): Promise<Membership> {
+export async function addMember(
+  tx: Tx,
+  input: { userId: string; role: WorkspaceRole; access?: MemberAccess },
+): Promise<Membership> {
   const [row] = await tx
     .insert(memberships)
     .values({
@@ -55,6 +60,7 @@ export async function addMember(tx: Tx, input: { userId: string; role: Workspace
       workspaceId: currentWorkspace,
       userId: input.userId,
       role: WorkspaceRole.parse(input.role),
+      access: MemberAccess.parse(input.access ?? "all"),
     })
     .returning()
     .catch(rethrowUnique({ memberships_workspace_id_user_id_key: "user" }));
@@ -62,10 +68,22 @@ export async function addMember(tx: Tx, input: { userId: string; role: Workspace
   return toMembership(row);
 }
 
+/** Changes a member's role. A new owner gets both sides back: an owner is never narrowed (ADR-136). */
 export async function changeRole(tx: Tx, membershipId: string, role: WorkspaceRole): Promise<Membership> {
   const [row] = await tx
     .update(memberships)
-    .set({ role: WorkspaceRole.parse(role), updatedAt: new Date() })
+    .set({ role: WorkspaceRole.parse(role), ...(role === "owner" ? { access: "all" } : {}), updatedAt: new Date() })
+    .where(eq(memberships.id, membershipId))
+    .returning();
+  if (!row) throw new AppError("not_found");
+  return toMembership(row);
+}
+
+/** Changes which sides of the workspace a member may open (ADR-136). */
+export async function changeAccess(tx: Tx, membershipId: string, access: MemberAccess): Promise<Membership> {
+  const [row] = await tx
+    .update(memberships)
+    .set({ access: MemberAccess.parse(access), updatedAt: new Date() })
     .where(eq(memberships.id, membershipId))
     .returning();
   if (!row) throw new AppError("not_found");

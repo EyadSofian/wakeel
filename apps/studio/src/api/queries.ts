@@ -3,6 +3,7 @@ import type {
   ApiKeyResponse,
   BotResponse,
   InvitationResponse,
+  MemberAccess,
   MemberResponse,
   SessionResponse,
   WorkspaceResponse,
@@ -271,11 +272,12 @@ export function useMembers(id: string) {
   });
 }
 
-export function useChangeRole(id: string) {
+/** Changes a member's role or which sides they may open (ADR-136). */
+export function useUpdateMember(id: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (v: { memberId: string; role: WorkspaceRole }) =>
-      api<MemberResponse>("PATCH", `/v1/workspaces/${id}/members/${v.memberId}`, { role: v.role }),
+    mutationFn: ({ memberId, ...change }: { memberId: string; role?: WorkspaceRole; access?: MemberAccess }) =>
+      api<MemberResponse>("PATCH", `/v1/workspaces/${id}/members/${memberId}`, change),
     onSettled: () => qc.invalidateQueries({ queryKey: keys.members(id) }),
   });
 }
@@ -299,7 +301,7 @@ export function useInvitations(id: string, enabled: boolean) {
 export function useInvite(id: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: { email: string; role: WorkspaceRole }) =>
+    mutationFn: (body: { email: string; role: WorkspaceRole; access: MemberAccess }) =>
       api<InvitationResponse & { acceptUrl: string }>("POST", `/v1/workspaces/${id}/invitations`, body),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.invitations(id) }),
   });

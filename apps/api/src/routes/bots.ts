@@ -77,8 +77,9 @@ const sendDoc = (reply: FastifyReply, d: DraftDoc, status = 200) =>
 export async function botRoutes(app: FastifyInstance, deps: StudioDeps): Promise<void> {
   const base = "/v1/workspaces/:workspaceId/bots";
 
+  // Whoever connects channels picks the agent that answers there, also without the Studio side (ADR-136).
   app.get(base, async (request, reply) => {
-    const ctx = await requirePermission(deps, request, reply, "bot.read");
+    const ctx = await requirePermission(deps, request, reply, ["bot.read", "inbox.manage_channels"]);
     const list = await deps.db.withWorkspace(ctx.workspaceId, listBots);
     // A workspace has tens of bots; one page.
     return { data: list.map(toBot), nextCursor: null };

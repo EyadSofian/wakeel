@@ -10,7 +10,7 @@ import { Menu, MenuItem } from "./Menu";
 import { type NavTo, navGroups } from "./nav-groups";
 import { isWorkbench, useRail } from "./rail-state";
 import { SideSwitch } from "./SideSwitch";
-import { SIDE_HOME, type Side, useSide } from "./sides";
+import { SIDE_HOME, type Side, sidesOpen, useSide } from "./sides";
 
 /** Where an agent's web chat pages live, to open its sub-rows there (ADR-125). */
 const webChatPath = (workspaceId: string, botId: string | undefined) => `/w/${workspaceId}/b/${botId ?? ""}/web-chat`;
@@ -159,7 +159,7 @@ export function Sidebar({ workspaceId, botId }: { workspaceId?: string; botId?: 
   const workspace = useWorkspace(workspaceId ?? "");
   const t = useT();
   const agentName = bots.data?.find((b) => b.id === botId)?.name ?? t("workspace.nav.agentFallback");
-  const side = useSide(path, workspace.data?.role);
+  const side = useSide(path, workspace.data?.role, workspace.data?.permissions);
   const groups = navGroups({
     side,
     inAgent: botId !== undefined,
@@ -187,7 +187,7 @@ export function Sidebar({ workspaceId, botId }: { workspaceId?: string; botId?: 
         workspaceId ? (
           <>
             <WorkspaceMenu workspaceId={workspaceId} side={side} collapsed={collapsed} />
-            {workspace.data?.permissions?.includes("inbox.read") === false ? null : (
+            {sidesOpen(workspace.data?.permissions).length < 2 ? null : (
               <SideSwitch
                 workspaceId={workspaceId}
                 side={side}

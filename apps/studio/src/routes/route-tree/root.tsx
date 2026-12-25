@@ -44,7 +44,13 @@ function Landing() {
   if (workspaces.isError) return <ErrorState />;
   const first = workspaces.data[0];
   if (!first) return <Navigate to="/new" replace />;
-  return <Navigate to={SIDE_HOME[landingSide(lastSide(), first.role)]} params={{ workspaceId: first.id }} replace />;
+  return (
+    <Navigate
+      to={SIDE_HOME[landingSide(lastSide(), first.role, first.access)]}
+      params={{ workspaceId: first.id }}
+      replace
+    />
+  );
 }
 
 export const indexRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: Landing });

@@ -1,6 +1,7 @@
-import { checkRemoval, checkRoleChange, type RoleChangeDenial } from "@wakeel/auth";
+import { checkAccessChange, checkRemoval, checkRoleChange, type RoleChangeDenial } from "@wakeel/auth";
 import { AppError, type MemberResponse, MembershipId, UpdateMemberRequest } from "@wakeel/contracts";
 import {
+  changeAccess,
   changeRole,
   countOwners,
   findMembershipByUser,
@@ -23,6 +24,7 @@ export const toMemberResponse = (m: Member | (Omit<Member, "email" | "name"> & {
     email: m.email,
     name: m.name,
     role: m.role,
+    access: m.access,
     createdAt: m.createdAt.toISOString(),
   }) satisfies MemberResponse;
 
@@ -31,9 +33,13 @@ export const toMemberResponse = (m: Member | (Omit<Member, "email" | "name"> & {
  * guard saw may be stale if someone changed it a moment ago.
  */
 async function currentActorRole(tx: Tx, userId: string) {
+  return (await currentActor(tx, userId)).role;
+}
+
+async function currentActor(tx: Tx, userId: string) {
   const actor = await findMembershipByUser(tx, userId);
   if (!actor) throw new AppError("not_found");
-  return actor.role;
+  return actor;
 }
 
 export function denialError(denial: RoleChangeDenial): AppError {
@@ -52,19 +58,36 @@ export async function memberRoutes(app: FastifyInstance, deps: StudioDeps): Prom
   app.patch("/v1/workspaces/:workspaceId/members/:memberId", async (request, reply) => {
     const ctx = await requireMember(deps, request, reply, "member.update_role");
     const { memberId } = pathParams(z.object({ memberId: MembershipId }), request);
-    const { role } = UpdateMemberRequest.parse(request.body);
+    const { role, access } = UpdateMemberRequest.parse(request.body);
     const updated = await deps.db.withWorkspace(ctx.workspaceId, async (tx) => {
       const ownerCount = await countOwners(tx);
-      const actorRole = await currentActorRole(tx, ctx.session.user.id);
+      const actor = await currentActor(tx, ctx.session.user.id);
       const target = await getMembership(tx, memberId);
-      const denial = checkRoleChange({ actorRole, from: target.role, to: role, ownerCount });
-      if (denial) throw denialError(denial);
-      await changeRole(tx, memberId, role);
-      await audit(tx, auditActor(ctx, request), {
-        action: "member.role_changed",
-        target: { type: "membership", id: memberId },
-        meta: { userId: target.userId, from: target.role, to: role },
-      });
+      if (role !== undefined) {
+        const denial = checkRoleChange({ actorRole: actor.role, from: target.role, to: role, ownerCount });
+        if (denial) throw denialError(denial);
+        await changeRole(tx, memberId, role);
+        await audit(tx, auditActor(ctx, request), {
+          action: "member.role_changed",
+          target: { type: "membership", id: memberId },
+          meta: { userId: target.userId, from: target.role, to: role },
+        });
+      }
+      if (access !== undefined) {
+        const denial = checkAccessChange({
+          actor,
+          self: target.userId === ctx.session.user.id,
+          targetRole: role ?? target.role,
+          to: access,
+        });
+        if (denial) throw denialError(denial);
+        await changeAccess(tx, memberId, access);
+        await audit(tx, auditActor(ctx, request), {
+          action: "member.access_changed",
+          target: { type: "membership", id: memberId },
+          meta: { userId: target.userId, from: target.access, to: access },
+        });
+      }
       return (await listMembers(tx)).find((m) => m.id === memberId);
     });
     if (!updated) throw new AppError("not_found");

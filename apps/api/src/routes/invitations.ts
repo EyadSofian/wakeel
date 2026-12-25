@@ -35,6 +35,7 @@ const toResponse = (i: Invitation): InvitationResponse => ({
   id: i.id,
   email: i.email,
   role: i.role,
+  access: i.access,
   invitedBy: i.invitedBy,
   expiresAt: i.expiresAt.toISOString(),
   createdAt: i.createdAt.toISOString(),
@@ -54,7 +55,10 @@ export async function invitationRoutes(app: FastifyInstance, deps: StudioDeps): 
   app.post("/v1/workspaces/:workspaceId/invitations", async (request, reply) => {
     const ctx = await requireMember(deps, request, reply, "member.invite");
     const body = CreateInvitationRequest.parse(request.body);
-    const denial = checkInvite(ctx.membership.role, body.role);
+    const denial = checkInvite(ctx.membership.role, body.role, {
+      mine: ctx.membership.access,
+      theirs: body.access,
+    });
     if (denial) throw denialError(denial);
 
     const token = randomBytes(32).toString("base64url");
@@ -68,6 +72,7 @@ export async function invitationRoutes(app: FastifyInstance, deps: StudioDeps): 
       const created = await createInvitation(tx, {
         email: body.email,
         role: body.role,
+        access: body.access,
         tokenHash: sha256(token),
         invitedBy: ctx.session.user.id,
         expiresAt: new Date(now.getTime() + INVITATION_DAYS * 86_400_000),
@@ -75,7 +80,7 @@ export async function invitationRoutes(app: FastifyInstance, deps: StudioDeps): 
       await audit(tx, auditActor(ctx, request), {
         action: "invitation.created",
         target: { type: "invitation", id: created.id },
-        meta: { email: created.email, role: created.role },
+        meta: { email: created.email, role: created.role, access: created.access },
       });
       return created;
     });
@@ -110,18 +115,22 @@ export async function invitationRoutes(app: FastifyInstance, deps: StudioDeps): 
       const invitation = await getInvitation(tx, found.invitationId);
       if (invitation.email.toLowerCase() !== session.user.email.toLowerCase()) throw new AppError("not_found");
       await markInvitationAccepted(tx, invitation.id, session.user.id, deps.now());
-      const membership = await addMember(tx, { userId: session.user.id, role: invitation.role });
+      const membership = await addMember(tx, {
+        userId: session.user.id,
+        role: invitation.role,
+        access: invitation.access,
+      });
       await audit(
         tx,
         { type: "user", id: session.user.id, ip: request.ip },
         {
           action: "member.joined",
           target: { type: "membership", id: membership.id },
-          meta: { invitationId: invitation.id, role: invitation.role },
+          meta: { invitationId: invitation.id, role: invitation.role, access: invitation.access },
         },
       );
       const w = await getWorkspace(tx);
-      return { id: w.id, name: w.name, slug: w.slug, role: invitation.role };
+      return { id: w.id, name: w.name, slug: w.slug, role: invitation.role, access: invitation.access };
     });
     return reply.code(200).send(summary);
   });

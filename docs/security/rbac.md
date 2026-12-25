@@ -54,14 +54,28 @@
 | `task.write` | ✓ | ✓ | ✓ | ✓ |  |
 | `task.manage` | ✓ | ✓ |  |  |  |
 
+## Access to Studio and Desk (ADR-136)
+
+Every member also has an access: both sides (the default), Studio only or Desk only. It takes away the other side's permissions and never adds any. Code: `holds` and `SIDE_AREAS`.
+
+| Side | Permissions |
+|---|---|
+| Studio | `bot.*`, `connection.*`, `integration.*`, `conversation.*`, `eval.*`, `usage.*` |
+| Desk | `inbox.*`, `contact.*`, `crm.*`, `task.*` |
+| Neither, so the role decides alone | `workspace.*`, `member.*`, `api_key.*`, `secret.*`, `audit.*`, `billing.*` |
+
+One exception: `GET /bots` (names and ids) also accepts `inbox.manage_channels`, because whoever connects a channel chooses the agent that answers on it.
+
 ## Rules that depend on the target
 
-These are not in the matrix because they depend on who is being changed. Code: `checkRoleChange`, `checkRemoval` and `checkInvite`.
+These are not in the matrix because they depend on who is being changed. Code: `checkRoleChange`, `checkAccessChange`, `checkRemoval` and `checkInvite`.
 
 - Only an owner may make someone an owner, change an owner's role or remove an owner.
 - An admin may only give out roles at or below admin.
 - The last owner cannot be demoted or removed: `last_owner` (409).
 - An invitation carries the same ceiling as a role change.
+- Access is changed by whoever holds `member.update_role`. Nobody changes their own, an owner always has both sides, and nobody but an owner gives a side they cannot open.
+- An API key carries at most what its creator holds, after their access is applied. Like a role change, narrowing a member later does not change keys they already made; revoke those.
 
 ## API key scopes (task 1.4)
 

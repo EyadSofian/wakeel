@@ -286,17 +286,24 @@ export type WelcomeScenario =
   | "claimed";
 
 const OWNED: WorkspaceSummary[] = [
-  { id: WS, name: "Oasis Store", slug: "oasis", role: "owner" },
+  { id: WS, name: "Oasis Store", slug: "oasis", role: "owner", access: "all" },
   {
     id: "ws_01m7a256m0a13warwhczsjhx9h",
     name: "Oasis Wholesale and Distribution Partners",
     slug: "oasis-wholesale",
     role: "owner",
+    access: "all",
   },
 ];
 const OWNED_AR: WorkspaceSummary[] = [
-  { id: WS, name: "متجر الواحة", slug: "oasis", role: "owner" },
-  { id: "ws_01m7a256m0a13warwhczsjhx9h", name: "الواحة للجملة Wholesale", slug: "oasis-wholesale", role: "owner" },
+  { id: WS, name: "متجر الواحة", slug: "oasis", role: "owner", access: "all" },
+  {
+    id: "ws_01m7a256m0a13warwhczsjhx9h",
+    name: "الواحة للجملة Wholesale",
+    slug: "oasis-wholesale",
+    role: "owner",
+    access: "all",
+  },
 ];
 /** A workspace the buyer only builds in: never offered, and the page says why. */
 const NOT_OWNED: WorkspaceSummary = {
@@ -304,6 +311,7 @@ const NOT_OWNED: WorkspaceSummary = {
   name: "Nile Clinics",
   slug: "nile-clinics",
   role: "builder",
+  access: "all",
 };
 
 function welcomeWorkspaces(scenario: WelcomeScenario, rtl: boolean): WorkspaceSummary[] {

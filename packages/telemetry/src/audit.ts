@@ -14,6 +14,7 @@ export const AUDIT_ACTIONS = [
   "workspace.updated",
   "member.joined",
   "member.role_changed",
+  "member.access_changed",
   "member.removed",
   "invitation.created",
   "invitation.revoked",

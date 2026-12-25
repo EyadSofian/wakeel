@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { can } from "@wakeel/auth";
+import { holds } from "@wakeel/auth";
 import { SSE_HEADERS, sseFrame } from "@wakeel/bridge";
 import { AVAILABLE_KINDS, driverFor, type HttpPort } from "@wakeel/channels";
 import {
@@ -125,7 +125,7 @@ export async function inboxRoutes(app: FastifyInstance, deps: InboxRoutesDeps): 
     requireMember(deps.studio, request, reply, permission);
   const viewerOf = (m: MemberContext) => ({
     membershipId: m.membership.id,
-    seeAll: can(m.membership.role, "inbox.assign"),
+    seeAll: holds(m.membership, "inbox.assign"),
   });
   /** Runs `work` on a thread the member may see; any other is not found, whatever the action. */
   const onThread = <T>(m: MemberContext, threadId: string, work: (tx: Tx) => Promise<T>): Promise<T> =>
@@ -340,7 +340,8 @@ export async function inboxRoutes(app: FastifyInstance, deps: InboxRoutesDeps): 
       cycles: detail.cycles,
       messages: detail.messages,
       notes: detail.notes,
-      agent: detail.agent,
+      // The agent's side is not named to someone who may not open it (ADR-136).
+      agent: holds(m.membership, "conversation.read") ? detail.agent : null,
       nextBeforeSeq: detail.nextBeforeSeq,
       lastSeq: detail.lastSeq,
     };

@@ -31,6 +31,12 @@ export const workspaceAr: Record<keyof typeof workspaceEn, string> = {
   "workspace.general.autosave": "تُحفظ التغييرات عند مغادرة الحقل.",
   "workspace.general.readOnly": "لا يغيّر هذه الإعدادات إلا المالكون والمسؤولون.",
 
+  "workspace.access.all": "الاستوديو وديسك",
+  "workspace.access.studio": "الاستوديو فقط",
+  "workspace.access.desk": "ديسك فقط",
+  "workspace.members.col.access": "يمكنه فتح",
+  "workspace.members.accessOf": "ما يمكن لـ {name} فتحه",
+  "workspace.members.accessHelp": "الاستوديو لبناء الوكلاء. وديسك لصندوق الوارد وجهات الاتصال والصفقات والمهام.",
   "workspace.members.invite": "دعوة عضو",
   "workspace.members.col.joined": "تاريخ الانضمام",
   "workspace.members.col.expires": "تاريخ الانتهاء",
@@ -43,7 +49,7 @@ export const workspaceAr: Record<keyof typeof workspaceEn, string> = {
     "لا يُرسَل بريد إلكتروني حتى الآن. يعمل الرابط مرة واحدة ولهذا العنوان وحده، وتنتهي صلاحيته بعد 7 أيام.",
   "workspace.members.share.link": "رابط الدعوة",
   "workspace.members.roleHelp":
-    "يدير المسؤولون الأعضاء والمفاتيح والإعدادات، ويبني المنشئون الوكلاء وينشرونها، ويكتفي المشاهدون بالاطلاع.",
+    "يدير المسؤولون الأعضاء والمفاتيح والإعدادات، ويبني المنشئون الوكلاء وينشرونها، ويرد موظفو المحادثات على العملاء، ويكتفي المشاهدون بالاطلاع.",
   "workspace.members.remove.title": "إزالة {name} من {workspace}؟",
   "workspace.members.remove.description":
     "يفقد العضو فورًا الوصول إلى كل الوكلاء في مساحة العمل هذه. يمكنك دعوته مجددًا لاحقًا.",
