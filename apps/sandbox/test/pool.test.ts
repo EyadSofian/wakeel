@@ -402,18 +402,31 @@ describe("pool", () => {
 
 /**
  * Build plan Phase 3: a fresh context costs under 5 ms at p50. A shared CI runner can be several times
- * slower than itself an hour earlier, so the same code took 3 ms or 18. What stays the same is how our
- * setup compares with a bare QuickJS context made at the same moment: 10 to 12.5 times, on fast, slow
- * and busy cores alike. On a slow machine the budget follows that yardstick; elsewhere it is 5 ms.
+ * slower than a laptop, so on a slow machine the budget follows a yardstick timed at the same moment.
+ * About nine tenths of our setup is QuickJS reading the prelude, so the yardstick is the same kind of
+ * work: a new context reading a fixed script of similar size. It is not the prelude itself, or a
+ * prelude that grew would raise its own budget. Setup measured 1.0 to 1.2 times the yardstick on macOS
+ * and Linux, on fast, slow and throttled cores. (A bare context is no yardstick: 9 to 22 times.)
  */
 const SETUP_BUDGET_MS = 5;
-const SETUP_BUDGET_BARE_CONTEXTS = 20;
+const SETUP_BUDGET_YARDSTICKS = 3;
+const YARDSTICK = `(function () { "use strict"; const out = {}; ${Array.from(
+  { length: 60 },
+  (_, i) => `
+  function f${i}(a, b) {
+    if (typeof a !== "object" || a === null) throw new TypeError("bad input ${i}");
+    const c = {};
+    for (const k of Object.keys(a)) c[k] = b ? a[k] : String(a[k]);
+    return Object.freeze(c);
+  }
+  out.f${i} = f${i};`,
+).join("")} return out; })()`;
 
 describe("overhead", () => {
   test("a fresh runtime and context per exec costs well under 5 ms at p50", async () => {
     const quickjs = await newQuickJSWASMModuleFromVariant(variant);
     const setup: number[] = [];
-    const bare: number[] = [];
+    const yardstick: number[] = [];
     for (let i = 0; i < 200; i++) {
       const outcome = await run("return 1;");
       if (outcome.t !== "result") throw new Error("expected a result");
@@ -421,11 +434,13 @@ describe("overhead", () => {
       const started = performance.now();
       const runtime = quickjs.newRuntime();
       const context = runtime.newContext();
-      bare.push(performance.now() - started);
+      context.unwrapResult(context.evalCode(YARDSTICK, "yardstick.js", { type: "global", strict: true })).dispose();
+      yardstick.push(performance.now() - started);
       context.dispose();
       runtime.dispose();
     }
     const p50 = (xs: number[]) => xs.sort((a, b) => a - b)[100] as number;
-    expect(p50(setup)).toBeLessThan(Math.max(SETUP_BUDGET_MS, SETUP_BUDGET_BARE_CONTEXTS * p50(bare)));
+    const measured = `setup ${p50(setup).toFixed(2)} ms, yardstick ${p50(yardstick).toFixed(2)} ms`;
+    expect(p50(setup), measured).toBeLessThan(Math.max(SETUP_BUDGET_MS, SETUP_BUDGET_YARDSTICKS * p50(yardstick)));
   });
 });
