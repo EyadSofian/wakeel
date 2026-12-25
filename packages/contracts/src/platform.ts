@@ -13,6 +13,14 @@ export const WORKSPACE_ROLES = ["owner", "admin", "builder", "agent", "viewer"] 
 export const WorkspaceRole = z.enum(WORKSPACE_ROLES);
 export type WorkspaceRole = z.infer<typeof WorkspaceRole>;
 
+/**
+ * Which side of the workspace a member may open (ADR-136): the agents (`studio`), the customers
+ * (`desk`) or both (`all`). It narrows the role and never adds to it. An owner always has both.
+ */
+export const MEMBER_ACCESS = ["all", "studio", "desk"] as const;
+export const MemberAccess = z.enum(MEMBER_ACCESS);
+export type MemberAccess = z.infer<typeof MemberAccess>;
+
 export const ApiKeyKind = z.enum(["workspace", "bridge"]);
 export type ApiKeyKind = z.infer<typeof ApiKeyKind>;
 
@@ -145,6 +153,7 @@ export const WorkspaceSummary = z.object({
   name: z.string(),
   slug: z.string(),
   role: WorkspaceRole,
+  access: MemberAccess,
 });
 export type WorkspaceSummary = z.infer<typeof WorkspaceSummary>;
 
@@ -177,16 +186,20 @@ export const MemberResponse = z.object({
   email: z.string(),
   name: z.string(),
   role: WorkspaceRole,
+  access: MemberAccess,
   createdAt: isoDate,
 });
 export type MemberResponse = z.infer<typeof MemberResponse>;
 
-export const UpdateMemberRequest = z.strictObject({ role: WorkspaceRole });
+export const UpdateMemberRequest = z
+  .strictObject({ role: WorkspaceRole.optional(), access: MemberAccess.optional() })
+  .refine((v) => v.role !== undefined || v.access !== undefined, "Change at least one field");
 
 export const InvitationResponse = z.object({
   id: z.string(),
   email: z.string(),
   role: WorkspaceRole,
+  access: MemberAccess,
   invitedBy: z.string().nullable(),
   expiresAt: isoDate,
   createdAt: isoDate,
@@ -196,7 +209,11 @@ export type InvitationResponse = z.infer<typeof InvitationResponse>;
 /** Returned once, when the invitation is created. No mail is sent yet; the inviter shares the link. */
 export const CreatedInvitationResponse = InvitationResponse.extend({ acceptUrl: z.url() });
 
-export const CreateInvitationRequest = z.strictObject({ email: EmailAddress, role: WorkspaceRole });
+export const CreateInvitationRequest = z.strictObject({
+  email: EmailAddress,
+  role: WorkspaceRole,
+  access: MemberAccess.default("all"),
+});
 export const AcceptInvitationRequest = z.strictObject({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/) });
 
 export const page = <T extends z.ZodType>(item: T) =>

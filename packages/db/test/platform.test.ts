@@ -277,7 +277,7 @@ describe("lookups (ADR-015)", () => {
     // three; 0009 adds the webhook janitor's (ADR-028); 0017 the knowledge base re-sync's (ADR-042);
     // 0032 its successor with SharePoint sources (ADR-087 §6), as the migrator cannot replace the old one.
     // 0035 adds the Back Office's three (ADR-098 §6); 0042 the inbox's six (ADR-114);
-    // 0051 the inbox's files: those to fetch, messages held for one, and those no message carries (ADR-133).
+    // 0052 the inbox's files: those to fetch, messages held for one, and those no message carries (ADR-133).
     expect(rows.map((r) => r.proname)).toEqual([
       "active_trials",
       "api_key_by_prefix",
@@ -340,7 +340,7 @@ describe("lookups (ADR-015)", () => {
     expect(rows.filter((row) => maintenance.has(row.fn))).toHaveLength(2);
     // Nine lookups since 0032 added kb_sources_due_v2 (ADR-087 §6); twelve since 0035 (ADR-098 §6);
     // eighteen since 0042 (the inbox: channel, receipts, sends, agent output, snoozes, thread of a conversation); nineteen since 0043 (task reminders);
-    // twenty-two since 0051 (inbox files, ADR-133).
+    // twenty-two since 0052 (inbox files, ADR-133).
     expect(rows.filter((row) => !maintenance.has(row.fn))).toHaveLength(22);
     for (const r of rows) {
       const ddl = maintenance.has(r.fn);

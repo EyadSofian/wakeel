@@ -240,8 +240,14 @@ function data(state: MockState) {
     permissions,
   };
   const workspaces: WorkspaceSummary[] = [
-    { id: WS, name, slug: "oasis", role: "owner" },
-    { id: "ws_01m7a256m0a13warwhczsjhx9h", name: rtl ? "مختبر الوكيل" : "Agency lab", slug: "lab", role: "admin" },
+    { id: WS, name, slug: "oasis", role: "owner", access: "all" },
+    {
+      id: "ws_01m7a256m0a13warwhczsjhx9h",
+      name: rtl ? "مختبر الوكيل" : "Agency lab",
+      slug: "lab",
+      role: "admin",
+      access: "all",
+    },
   ];
   const members: MemberResponse[] = [
     {
@@ -250,6 +256,7 @@ function data(state: MockState) {
       email: session.user.email,
       name: session.user.name,
       role: "owner",
+      access: "all",
       createdAt: T0,
     },
     {
@@ -258,6 +265,7 @@ function data(state: MockState) {
       email: "ahmed@oasis.example",
       name: rtl ? "محمد عبد الرحمن" : "Ahmed Hassan",
       role: "admin",
+      access: "all",
       createdAt: "2026-11-04T12:00:00.000Z",
     },
     {
@@ -266,6 +274,7 @@ function data(state: MockState) {
       email: "sara@oasis.example",
       name: rtl ? "سارة Al-Mansouri" : "Sara Mansour",
       role: "builder",
+      access: "studio",
       createdAt: "2026-11-06T08:15:00.000Z",
     },
     {
@@ -274,6 +283,7 @@ function data(state: MockState) {
       email: "support.lead.with.a.long.address@oasis.example",
       name: rtl ? `مُراجِع ${longToken}` : "Support lead with a long display name that needs room",
       role: "viewer",
+      access: "all",
       createdAt: "2026-11-10T16:45:00.000Z",
     },
   ];
@@ -282,6 +292,7 @@ function data(state: MockState) {
       id: "inv_01m7a256m0a13warwhczsjhx01",
       email: "new.builder@oasis.example",
       role: "builder",
+      access: "studio",
       invitedBy: owner,
       expiresAt: "2026-11-20T09:30:00.000Z",
       createdAt: "2026-11-13T09:30:00.000Z",

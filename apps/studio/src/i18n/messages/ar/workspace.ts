@@ -31,6 +31,12 @@ export const workspaceAr: Record<keyof typeof workspaceEn, string> = {
   "workspace.general.autosave": "تُحفظ التغييرات عند مغادرة الحقل.",
   "workspace.general.readOnly": "لا يغيّر هذه الإعدادات إلا المالكون والمسؤولون.",
 
+  "workspace.access.all": "الاستوديو وديسك",
+  "workspace.access.studio": "الاستوديو فقط",
+  "workspace.access.desk": "ديسك فقط",
+  "workspace.members.col.access": "يمكنه فتح",
+  "workspace.members.accessOf": "ما يمكن لـ {name} فتحه",
+  "workspace.members.accessHelp": "الاستوديو لبناء الوكلاء. وديسك لصندوق الوارد وجهات الاتصال والصفقات والمهام.",
   "workspace.members.invite": "دعوة عضو",
   "workspace.members.col.joined": "تاريخ الانضمام",
   "workspace.members.col.expires": "تاريخ الانتهاء",
@@ -43,7 +49,7 @@ export const workspaceAr: Record<keyof typeof workspaceEn, string> = {
     "لا يُرسَل بريد إلكتروني حتى الآن. يعمل الرابط مرة واحدة ولهذا العنوان وحده، وتنتهي صلاحيته بعد 7 أيام.",
   "workspace.members.share.link": "رابط الدعوة",
   "workspace.members.roleHelp":
-    "يدير المسؤولون الأعضاء والمفاتيح والإعدادات، ويبني المنشئون الوكلاء وينشرونها، ويكتفي المشاهدون بالاطلاع.",
+    "يدير المسؤولون الأعضاء والمفاتيح والإعدادات، ويبني المنشئون الوكلاء وينشرونها، ويرد موظفو المحادثات على العملاء، ويكتفي المشاهدون بالاطلاع.",
   "workspace.members.remove.title": "إزالة {name} من {workspace}؟",
   "workspace.members.remove.description":
     "يفقد العضو فورًا الوصول إلى كل الوكلاء في مساحة العمل هذه. يمكنك دعوته مجددًا لاحقًا.",
@@ -112,6 +118,11 @@ export const workspaceAr: Record<keyof typeof workspaceEn, string> = {
   "workspace.models.save": "حفظ الإعدادات الافتراضية",
   "workspace.models.choose": "اختر نموذجًا",
 
+  "workspace.side.build": "الاستوديو",
+  "workspace.side.serve": "ديسك",
+  "workspace.side.label": "التبديل بين الاستوديو وديسك",
+  "workspace.side.waiting":
+    "{count, plural, one {محادثة واحدة لم يستلمها أحد} two {محادثتان لم يستلمهما أحد} few {# محادثات لم يستلمها أحد} other {# محادثة لم يستلمها أحد}}",
   "workspace.nav.label": "الاستوديو",
   "workspace.nav.switch": "تبديل مساحة العمل",
   "workspace.nav.plan": "باقة {plan}",
@@ -120,8 +131,7 @@ export const workspaceAr: Record<keyof typeof workspaceEn, string> = {
   "workspace.nav.build": "البناء",
   "workspace.nav.goLive": "النشر",
   "workspace.nav.watch": "المتابعة",
-  "workspace.nav.customers": "العملاء",
-  "workspace.nav.sales": "المبيعات",
+  "workspace.nav.setup": "الإعداد",
   "workspace.nav.agentFallback": "الوكيل",
   "workspace.nav.workspace": "مساحة العمل",
   "workspace.nav.knowledge": "المعرفة",

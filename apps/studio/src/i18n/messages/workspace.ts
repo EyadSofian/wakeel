@@ -37,6 +37,12 @@ export const workspaceEn = {
   "workspace.general.readOnly": "Only owners and admins can change these.",
 
   // Members.
+  "workspace.access.all": "Studio and Desk",
+  "workspace.access.studio": "Studio only",
+  "workspace.access.desk": "Desk only",
+  "workspace.members.col.access": "Can open",
+  "workspace.members.accessOf": "What {name} can open",
+  "workspace.members.accessHelp": "Studio is where agents are built. Desk is the inbox, contacts, deals and tasks.",
   "workspace.members.invite": "Invite member",
   "workspace.members.col.joined": "Joined",
   "workspace.members.col.expires": "Expires",
@@ -49,7 +55,7 @@ export const workspaceEn = {
     "No email is sent yet. The link works once, for this address, and expires in 7 days.",
   "workspace.members.share.link": "Invitation link",
   "workspace.members.roleHelp":
-    "Admins manage members, keys and settings. Builders build and publish bots. Viewers only read.",
+    "Admins manage members, keys and settings. Builders build and publish agents. Agents answer customers. Viewers only read.",
   "workspace.members.remove.title": "Remove {name} from {workspace}?",
   "workspace.members.remove.description":
     "They lose access to every bot in this workspace at once. You can invite them again later.",
@@ -121,6 +127,12 @@ export const workspaceEn = {
   "workspace.models.choose": "Choose a model",
 
   // Sidebar and frame.
+  // ADR-135: the names of the workspace's two sides. Change them here and in ar/workspace.ts only.
+  "workspace.side.build": "Studio",
+  "workspace.side.serve": "Desk",
+  "workspace.side.label": "Switch between Studio and Desk",
+  "workspace.side.waiting":
+    "{count, plural, one {# conversation nobody has taken} other {# conversations nobody has taken}}",
   "workspace.nav.label": "Studio",
   "workspace.nav.switch": "Switch workspace",
   "workspace.nav.plan": "{plan} plan",
@@ -129,8 +141,7 @@ export const workspaceEn = {
   "workspace.nav.build": "Build",
   "workspace.nav.goLive": "Go live",
   "workspace.nav.watch": "Watch",
-  "workspace.nav.customers": "Customers",
-  "workspace.nav.sales": "Sales",
+  "workspace.nav.setup": "Setup",
   "workspace.nav.agentFallback": "Agent",
   "workspace.nav.workspace": "Workspace",
   "workspace.nav.knowledge": "Knowledge",

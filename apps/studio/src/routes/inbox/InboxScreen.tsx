@@ -25,7 +25,8 @@ import {
   UserPlus,
 } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
-import { type ThreadSort, useChannels, useInboxCounts, useInboxEvents, useThreads } from "../../api/inbox";
+import { type ThreadSort, useChannels, useInboxEvents, useThreads } from "../../api/inbox";
+import { useInboxCounts } from "../../api/inbox-counts";
 import { type MessageKey, useLocale, useT } from "../../i18n";
 import { AppShell } from "../../shell/AppShell";
 import { ProblemBanner } from "../../shell/ProblemBanner";

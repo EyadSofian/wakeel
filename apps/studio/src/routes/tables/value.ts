@@ -1,5 +1,6 @@
 import { type Column, Json } from "@wakeel/contracts/browser";
-import type { LocaleContextValue } from "../../i18n";
+import type { PageT } from "../../i18n/page-copy";
+import type { TablesKey } from "./copy";
 
 export function displayCell(value: Json | undefined) {
   if (value == null) return "";
@@ -7,7 +8,7 @@ export function displayCell(value: Json | undefined) {
 }
 
 /** Reads what was typed into a cell as the column's type. Throws an `Error` whose message is translated with `t`. */
-export function parseCell(column: Column, value: string, t: LocaleContextValue["t"]): Json {
+export function parseCell(column: Column, value: string, t: PageT<TablesKey>): Json {
   if (value === "") {
     if (column.required) throw new Error(t("tables.value.required", { column: column.name }));
     return null;

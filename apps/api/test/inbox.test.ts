@@ -380,6 +380,12 @@ describe("a conversation from the simulator", () => {
     expect((await assign(id("agent"))).statusCode).toBe(200);
     expect((await assign(id("viewer"))).statusCode).toBe(400);
     expect((await assign(null)).statusCode).toBe(200);
+    // The same person, once they may open Studio only (ADR-136): nobody would see the conversation.
+    await su("update memberships set access = 'studio' where id = $1", [id("agent")]);
+    expect((await assign(id("agent"))).statusCode).toBe(400);
+    await su("update memberships set access = 'desk' where id = $1", [id("agent")]);
+    expect((await assign(id("agent"))).statusCode).toBe(200);
+    expect((await assign(null)).statusCode).toBe(200);
     const other = await team();
     const theirs = (await su("select id from memberships where workspace_id = $1 and role = 'agent'", [other.ws])) as {
       id: string;

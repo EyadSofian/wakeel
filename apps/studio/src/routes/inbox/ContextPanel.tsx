@@ -120,6 +120,16 @@ function Loaded({ workspaceId, data }: { workspaceId: string; data: ThreadDetail
           <dt>{t("inbox.context.window")}</dt>
           <dd>{windowText}</dd>
         </dl>
+        {data.agent ? (
+          <Link
+            to="/w/$workspaceId/b/$botId/runs"
+            params={{ workspaceId, botId: data.agent.botId }}
+            search={{ conversation: data.agent.conversationId }}
+            className="text-small text-accent-text"
+          >
+            {t("inbox.context.openAgent")}
+          </Link>
+        ) : null}
       </section>
 
       <section className="wk-contact__section" aria-labelledby="ctx-crm">

@@ -123,6 +123,8 @@ export function describeActivity(
       return t("agentsHome.activity.purged", { name });
     case "member.joined":
       return t("agentsHome.activity.memberJoined");
+    case "member.access_changed":
+      return t("agentsHome.activity.accessChanged");
     case "member.role_changed":
       return t("agentsHome.activity.roleChanged");
     case "member.removed":

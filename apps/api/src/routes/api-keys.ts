@@ -1,4 +1,4 @@
-import { can, generateKey, KEY_SCOPES, type Permission } from "@wakeel/auth";
+import { generateKey, holds, KEY_SCOPES, type Permission } from "@wakeel/auth";
 import { ApiKeyId, type ApiKeyResponse, AppError, CreateApiKeyRequest } from "@wakeel/contracts";
 import { type ApiKeyRecord, insertApiKey, listApiKeys, revokeApiKey } from "@wakeel/db";
 import { audit } from "@wakeel/telemetry";
@@ -33,7 +33,7 @@ export async function apiKeyRoutes(app: FastifyInstance, deps: StudioDeps): Prom
     const scopes = [...new Set(body.scopes)];
     // A key may carry only scopes keys are allowed, and only ones its creator holds.
     const bad = scopes.filter(
-      (s) => !(KEY_SCOPES as readonly string[]).includes(s) || !can(ctx.membership.role, s as Permission),
+      (s) => !(KEY_SCOPES as readonly string[]).includes(s) || !holds(ctx.membership, s as Permission),
     );
     if (bad.length > 0) {
       throw new AppError(

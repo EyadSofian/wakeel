@@ -118,6 +118,7 @@ export const agentsHomeEn = {
   "agentsHome.activity.unarchived": "restored {name}",
   "agentsHome.activity.purged": "deleted {name} after 30 days in the archive",
   "agentsHome.activity.memberJoined": "joined the workspace",
+  "agentsHome.activity.accessChanged": "changed what a member can open",
   "agentsHome.activity.roleChanged": "changed a member's role",
   "agentsHome.activity.memberRemoved": "removed a member",
   "agentsHome.activity.invited": "invited someone to the workspace",

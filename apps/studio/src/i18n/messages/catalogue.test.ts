@@ -1,13 +1,17 @@
 import { catalogueIssues } from "@wakeel/web/i18n-check";
 import { describe, expect, test } from "vitest";
+import { agencyEn } from "./agency";
 import { aiCardsEn } from "./ai-cards";
 import { ar } from "./ar";
+import { agencyAr } from "./ar/agency";
 import { aiCardsAr } from "./ar/ai-cards";
 import { cardItemsAr } from "./ar/card-items";
 import { integrationsAr } from "./ar/integrations";
+import { tablesAr } from "./ar/tables";
 import { cardItemsEn } from "./card-items";
 import { en } from "./en";
 import { integrationsEn } from "./integrations";
+import { tablesEn } from "./tables";
 
 /**
  * The Studio's two catalogues stay in step (ADR-066 WP3). The locale rules themselves (detection,
@@ -20,8 +24,8 @@ describe("the Studio's catalogues", () => {
     // values a builder types as they are, in any language (ADR-107 §2).
     expect(
       catalogueIssues(
-        { ...en, ...integrationsEn, ...cardItemsEn, ...aiCardsEn },
-        { ...ar, ...integrationsAr, ...cardItemsAr, ...aiCardsAr },
+        { ...en, ...integrationsEn, ...cardItemsEn, ...aiCardsEn, ...agencyEn, ...tablesEn },
+        { ...ar, ...integrationsAr, ...cardItemsAr, ...aiCardsAr, ...agencyAr, ...tablesAr },
         {
           notArabic: [
             // Provider names, the same in every language.

@@ -1,4 +1,4 @@
-import { permissionsOf } from "@wakeel/auth";
+import { permissionsHeld, permissionsOf } from "@wakeel/auth";
 import {
   CreateWorkspaceRequest,
   QuotaStatus,
@@ -28,8 +28,7 @@ import {
 } from "../studio";
 
 const roleOf = (ctx: ActorContext): WorkspaceRole | null => (ctx.type === "user" ? ctx.membership.role : null);
-const permissionsFor = (ctx: ActorContext) =>
-  ctx.type === "user" ? permissionsOf(ctx.membership.role) : ctx.key.scopes;
+const permissionsFor = (ctx: ActorContext) => (ctx.type === "user" ? permissionsHeld(ctx.membership) : ctx.key.scopes);
 
 const toResponse = (w: Workspace, role: WorkspaceRole | null, permissions: string[]): WorkspaceResponse => ({
   id: w.id,
@@ -56,7 +55,7 @@ export async function workspaceRoutes(app: FastifyInstance, deps: StudioDeps): P
         const membership = await findMembershipByUser(tx, session.user.id);
         if (!membership) return undefined;
         const w = await getWorkspace(tx);
-        return { id: w.id, name: w.name, slug: w.slug, role: membership.role };
+        return { id: w.id, name: w.name, slug: w.slug, role: membership.role, access: membership.access };
       });
       if (item) items.push(item);
     }
@@ -112,6 +111,6 @@ export async function workspaceRoutes(app: FastifyInstance, deps: StudioDeps): P
       });
       return after;
     });
-    return toResponse(w, ctx.membership.role, permissionsOf(ctx.membership.role));
+    return toResponse(w, ctx.membership.role, permissionsHeld(ctx.membership));
   });
 }

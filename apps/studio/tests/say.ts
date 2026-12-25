@@ -1,7 +1,13 @@
 import type { Page } from "@playwright/test";
-import { ar } from "../src/i18n/messages/ar";
-import { en, type MessageKey } from "../src/i18n/messages/en";
+import { agencyEn } from "../src/i18n/messages/agency";
+import { ar as sharedAr } from "../src/i18n/messages/ar";
+import { agencyAr } from "../src/i18n/messages/ar/agency";
+import { en as sharedEn } from "../src/i18n/messages/en";
 import { formatPlurals } from "../src/i18n/plural";
+
+/** The words every visit loads, and those of the pages that bring their own. */
+const en = { ...sharedEn, ...agencyEn };
+const ar = { ...sharedAr, ...agencyAr };
 
 /**
  * A catalogue message in the page's own language. A shot's setup clicks the same control in the
@@ -9,7 +15,7 @@ import { formatPlurals } from "../src/i18n/plural";
  */
 export async function say(
   page: Page,
-  key: MessageKey,
+  key: keyof typeof en,
   params?: Readonly<Record<string, string | number>>,
 ): Promise<string> {
   const lang = await page.evaluate(() => document.documentElement.lang);

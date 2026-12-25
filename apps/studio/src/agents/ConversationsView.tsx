@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import type { ConversationHistoryItem, ConversationStatus } from "@wakeel/contracts/browser";
 import {
   Badge,
@@ -220,6 +221,16 @@ export function ConversationPanel({
           <Badge {...(STATUS_TONE[conversation.status] ? { tone: STATUS_TONE[conversation.status] } : {})}>
             {t(`conversations.status.${conversation.status}`)}
           </Badge>
+          {conversation.inboxThreadId ? (
+            <Link
+              to="/w/$workspaceId/inbox"
+              params={{ workspaceId }}
+              search={{ thread: conversation.inboxThreadId }}
+              className="text-accent-text"
+            >
+              {t("conversations.openInInbox")}
+            </Link>
+          ) : null}
         </p>
       ) : null}
       {transcript.hasNextPage ? (

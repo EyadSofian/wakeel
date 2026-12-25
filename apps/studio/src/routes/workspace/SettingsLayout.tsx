@@ -70,6 +70,13 @@ export function SettingsLayout({
   );
 }
 
+/** Which sides of the workspace a member may open (ADR-136). */
+export const ACCESS_LABELS = {
+  all: "workspace.access.all",
+  studio: "workspace.access.studio",
+  desk: "workspace.access.desk",
+} as const satisfies Record<string, MessageKey>;
+
 export const ROLE_LABELS = {
   owner: "workspace.role.owner",
   admin: "workspace.role.admin",

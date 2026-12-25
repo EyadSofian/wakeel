@@ -86,6 +86,9 @@ test("A conversation is assigned to a teammate", async ({ page }) => {
   await page.locator(".wk-thread, main").getByRole("button", { name: "More actions" }).last().click();
   await page.getByRole("menuitem", { name: words["assign.action"] }).click();
   const dialog = page.getByRole("dialog");
+  // Sara may open Studio only (ADR-136), so a conversation given to her would be out of sight.
+  await expect(dialog.getByRole("option", { name: "Ahmed Hassan" })).toHaveCount(1);
+  await expect(dialog.getByRole("option", { name: "Sara Mansour" })).toHaveCount(0);
   await dialog.getByRole("combobox").selectOption("");
   await dialog.getByRole("button", { name: words["assign.confirm"] }).click();
   await expect(dialog).toHaveCount(0);

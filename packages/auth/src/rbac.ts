@@ -1,4 +1,4 @@
-import { WORKSPACE_ROLES, type WorkspaceRole } from "@wakeel/contracts";
+import { type MemberAccess, WORKSPACE_ROLES, type WorkspaceRole } from "@wakeel/contracts";
 
 /**
  * Who may do what in a workspace (task 1.3, threat T7). The matrix is data: one row per permission,
@@ -84,6 +84,58 @@ export function permissionsOf(role: WorkspaceRole): Permission[] {
   return PERMISSION_NAMES.filter((p) => can(role, p));
 }
 
+/**
+ * ADR-136: the permissions that belong to one side of the workspace. The rest (the workspace, its
+ * people, keys, billing and log) belong to neither, and stay with the role. A test fails when a new
+ * permission is in no list, so nobody adds one without deciding which side it is on.
+ */
+export const SIDE_AREAS = {
+  studio: ["bot", "connection", "integration", "conversation", "eval", "usage"],
+  desk: ["inbox", "contact", "crm", "task"],
+  shared: ["workspace", "member", "api_key", "secret", "audit", "billing"],
+} as const;
+
+const areaOf = (permission: Permission) => permission.slice(0, permission.indexOf("."));
+const isIn = (side: keyof typeof SIDE_AREAS, permission: Permission) =>
+  (SIDE_AREAS[side] as readonly string[]).includes(areaOf(permission));
+
+/** What a membership holds: its role, narrowed to the sides it may open. */
+export interface Holder {
+  role: WorkspaceRole;
+  access: MemberAccess;
+}
+
+/** Whether a member holds `permission`. Routes ask this, never `can`, which knows the role only. */
+export function holds(member: Holder, permission: Permission): boolean {
+  if (!can(member.role, permission)) return false;
+  // An owner is never narrowed, whatever the row says: someone must always be able to see everything.
+  if (member.access === "all" || member.role === "owner") return true;
+  return !isIn(member.access === "studio" ? "desk" : "studio", permission);
+}
+
+/** Every permission a member holds, in matrix order. */
+export function permissionsHeld(member: Holder): Permission[] {
+  return PERMISSION_NAMES.filter((p) => holds(member, p));
+}
+
+const covers = (mine: MemberAccess, theirs: MemberAccess) => mine === "all" || mine === theirs;
+
+/**
+ * Whether the actor may set a member's access to `to`. Nobody changes their own, an owner's stays
+ * whole, and nobody opens a side they cannot open themselves.
+ */
+export function checkAccessChange(input: {
+  actor: Holder;
+  self: boolean;
+  targetRole: WorkspaceRole;
+  to: MemberAccess;
+}): RoleChangeDenial | undefined {
+  if (!can(input.actor.role, "member.update_role") || input.self) return "not_allowed";
+  if (input.targetRole === "owner") return input.to === "all" ? undefined : "owner_only";
+  if (input.actor.role !== "owner" && !covers(input.actor.access, input.to)) return "not_allowed";
+  return undefined;
+}
+
 const rank = (role: WorkspaceRole) => WORKSPACE_ROLES.indexOf(role);
 
 export type RoleChangeDenial = "not_allowed" | "owner_only" | "last_owner";
@@ -125,10 +177,16 @@ export function checkRemoval(input: {
 }
 
 /** Whether the actor may invite someone with `role`: the same ceiling as a role change. */
-export function checkInvite(actorRole: WorkspaceRole, role: WorkspaceRole): RoleChangeDenial | undefined {
+export function checkInvite(
+  actorRole: WorkspaceRole,
+  role: WorkspaceRole,
+  access: { mine: MemberAccess; theirs: MemberAccess } = { mine: "all", theirs: "all" },
+): RoleChangeDenial | undefined {
   if (!can(actorRole, "member.invite")) return "not_allowed";
   if (role === "owner" && actorRole !== "owner") return "owner_only";
   if (rank(role) < rank(actorRole)) return "owner_only";
+  if (role === "owner" && access.theirs !== "all") return "owner_only";
+  if (actorRole !== "owner" && !covers(access.mine, access.theirs)) return "not_allowed";
   return undefined;
 }
 

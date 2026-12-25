@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { can } from "@wakeel/auth";
+import { type Holder, holds } from "@wakeel/auth";
 import { SSE_HEADERS, sseFrame } from "@wakeel/bridge";
 import { AVAILABLE_KINDS, driverFor, type HttpPort } from "@wakeel/channels";
 import { FILE_LIMITS } from "@wakeel/config";
@@ -137,7 +137,7 @@ export async function inboxRoutes(app: FastifyInstance, deps: InboxRoutesDeps): 
     requireMember(deps.studio, request, reply, permission);
   const viewerOf = (m: MemberContext) => ({
     membershipId: m.membership.id,
-    seeAll: can(m.membership.role, "inbox.assign"),
+    seeAll: holds(m.membership, "inbox.assign"),
   });
   /** Runs `work` on a thread the member may see; any other is not found, whatever the action. */
   const onThread = <T>(m: MemberContext, threadId: string, work: (tx: Tx) => Promise<T>): Promise<T> =>
@@ -396,6 +396,8 @@ export async function inboxRoutes(app: FastifyInstance, deps: InboxRoutesDeps): 
       cycles: detail.cycles,
       messages: detail.messages,
       notes: detail.notes,
+      // The agent's side is not named to someone who may not open it (ADR-136).
+      agent: holds(m.membership, "conversation.read") ? detail.agent : null,
       nextBeforeSeq: detail.nextBeforeSeq,
       lastSeq: detail.lastSeq,
     };
@@ -533,12 +535,13 @@ export async function inboxRoutes(app: FastifyInstance, deps: InboxRoutesDeps): 
         const body = AssignRequest.parse(request.body);
         return onThread(m, threadId, async (tx) => {
           if (body.membershipId) {
-            // Someone who cannot reply would hold the conversation where nobody else looks for it.
+            // Someone who cannot reply, or may not open Desk (ADR-136), would hold the conversation
+            // where nobody else looks for it.
             const [to] = await tx
-              .select({ role: memberships.role })
+              .select({ role: memberships.role, access: memberships.access })
               .from(memberships)
               .where(and(eq(memberships.id, body.membershipId), eq(memberships.workspaceId, m.workspaceId)));
-            if (!to || !can(to.role as MemberContext["membership"]["role"], "inbox.reply")) {
+            if (!to || !holds(to as Holder, "inbox.reply")) {
               throw new AppError(
                 "validation_failed",
                 {},

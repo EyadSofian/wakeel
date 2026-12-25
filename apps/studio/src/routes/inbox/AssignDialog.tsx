@@ -4,7 +4,10 @@ import { useAssign, useMe } from "../../api/inbox";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 import { useFilesT } from "./files-copy";
 
-/** Who may hold a conversation: the roles that can reply (ADR-113 §6). The server checks it too. */
+/**
+ * Who may hold a conversation: the roles that can reply (ADR-113 §6), unless the member may open Studio
+ * only (ADR-136). The server checks it too.
+ */
 const CAN_REPLY = new Set(["owner", "admin", "builder", "agent"]);
 
 export function AssignDialog({
@@ -56,7 +59,7 @@ export function AssignDialog({
             <Select {...p} value={to} onChange={(e) => setTo(e.target.value)}>
               <option value="">{f("assign.nobody")}</option>
               {me.members
-                .filter((m) => CAN_REPLY.has(m.role))
+                .filter((m) => CAN_REPLY.has(m.role) && m.access !== "studio")
                 .map((m) => {
                   const name = m.name || m.email;
                   return (

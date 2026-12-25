@@ -5,10 +5,14 @@ import type { Tx } from "../client";
 const fields = sql`c.id, c.status, c.connection_id as "connectionId", b.name as "connectionName",
   to_char(c.last_activity_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as "lastActivityAt",
   exists(select 1 from turns t where t.conversation_id = c.id and t.status = 'failed') as "hasError",
-  jsonb_build_object('id', u.id, 'externalId', u.external_id, 'name', u.attributes ->> 'name') as "user"`;
+  jsonb_build_object('id', u.id, 'externalId', u.external_id, 'name', u.attributes ->> 'name') as "user",
+  it.id as "inboxThreadId"`;
+// An inbox thread names its agent conversation after itself, so the join is a primary-key lookup.
 const joined = sql`conversations c
   join bridge_connections b on b.id = c.connection_id and b.workspace_id = c.workspace_id
-  join end_users u on u.id = c.end_user_id and u.workspace_id = c.workspace_id`;
+  join end_users u on u.id = c.end_user_id and u.workspace_id = c.workspace_id
+  left join inbox_threads it on it.id = c.external_id and it.workspace_id = c.workspace_id
+    and it.agent_conversation_id = c.id`;
 
 export async function listConversationHistory(
   tx: Tx,

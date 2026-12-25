@@ -1,4 +1,4 @@
-import { can } from "@wakeel/auth";
+import { holds } from "@wakeel/auth";
 import {
   AddDealNoteRequest,
   AppError,
@@ -92,12 +92,12 @@ export async function crmRoutes(app: FastifyInstance, deps: CrmRoutesDeps): Prom
   const dealViewer = (m: MemberContext) => ({ membershipId: m.membership.id, seeAll: true });
   const dealActor = (m: MemberContext) => ({
     membershipId: m.membership.id,
-    canOverride: can(m.membership.role, "crm.override"),
+    canOverride: holds(m.membership, "crm.override"),
     source: "user" as const,
   });
   const taskViewer = (m: MemberContext) => ({
     membershipId: m.membership.id,
-    manage: can(m.membership.role, "task.manage"),
+    manage: holds(m.membership, "task.manage"),
   });
   const withETag = <T extends { revision: number }>(reply: FastifyReply, doc: T): T => {
     void reply.header("etag", etag(doc.revision));
@@ -400,7 +400,7 @@ export async function crmRoutes(app: FastifyInstance, deps: CrmRoutesDeps): Prom
     const m = await member(request, reply, "crm.write");
     const body = CreateDealRequest.parse(request.body);
     const created = await db.withWorkspace(m.workspaceId, async (tx) => {
-      const d = await crm.createDeal(tx, body, dealActor(m), { canAssign: can(m.membership.role, "inbox.assign") });
+      const d = await crm.createDeal(tx, body, dealActor(m), { canAssign: holds(m.membership, "inbox.assign") });
       await audit(tx, auditActor(m, request), {
         action: "deal.created",
         target: { type: "deal", id: d.id },
@@ -561,7 +561,7 @@ export async function crmRoutes(app: FastifyInstance, deps: CrmRoutesDeps): Prom
       const t = await crm.createTask(
         tx,
         body,
-        { membershipId: m.membership.id, manage: can(m.membership.role, "task.manage") },
+        { membershipId: m.membership.id, manage: holds(m.membership, "task.manage") },
         now(),
       );
       await audit(tx, auditActor(m, request), {

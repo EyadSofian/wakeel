@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { json, problem, SHOT_TIME, WS } from "./agents-fixtures";
+import { BOT, json, problem, SHOT_TIME, WS } from "./agents-fixtures";
 
 /**
  * Mocks for the inbox screens (ADR-112 to 114): threads, one open conversation with every kind of
@@ -174,6 +174,7 @@ export const DETAIL = {
       createdAt: ago(30),
     },
   ],
+  agent: { botId: BOT, conversationId: "conv_01m9es2j2qzp9vvvrfg07epa41" },
   nextBeforeSeq: null,
   lastSeq: 10,
 };
@@ -268,7 +269,7 @@ const CONTACTS = [
   },
 ];
 
-const COUNTS = { mine: 1, unassigned: 1, all: 4, ai: 1, snoozed: 0, pending: 1, failedSends: 1 };
+export const COUNTS = { mine: 1, unassigned: 1, all: 4, ai: 1, snoozed: 0, pending: 1, failedSends: 1 };
 
 export async function mockInbox(page: Page, state: InboxState) {
   const waits = state === "loading";

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ConnectionId, ConversationId, EndUserId, IsoDateTime } from "./common";
+import { ConnectionId, ConversationId, EndUserId, IsoDateTime, ThreadId } from "./common";
 import { Message } from "./message";
 import { ConversationStatus } from "./runtime";
 
@@ -29,6 +29,8 @@ export const ConversationHistoryItem = z.object({
     externalId: z.string(),
     name: z.string().nullable(),
   }),
+  /** The same conversation in the inbox, when it came through one of our channels (ADR-135 §5). */
+  inboxThreadId: ThreadId.nullable(),
 });
 export type ConversationHistoryItem = z.infer<typeof ConversationHistoryItem>;
 

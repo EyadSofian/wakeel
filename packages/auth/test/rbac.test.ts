@@ -3,13 +3,18 @@ import { WORKSPACE_ROLES, type WorkspaceRole } from "@wakeel/contracts";
 import { describe, expect, test } from "vitest";
 import {
   can,
+  checkAccessChange,
   checkInvite,
   checkRemoval,
   checkRoleChange,
+  type Holder,
+  holds,
   PERMISSION_NAMES,
   type PERMISSIONS,
+  permissionsHeld,
   permissionsOf,
   renderPermissionTable,
+  SIDE_AREAS,
 } from "../src/rbac";
 
 /**
@@ -140,5 +145,64 @@ describe("invites", () => {
     ["viewer", "viewer", "not_allowed"],
   ] as const)("%s inviting a %s: %s", (actor, role, result) => {
     expect(checkInvite(actor, role)).toBe(result);
+  });
+});
+
+/** ADR-136: a member's access narrows the role to one side of the workspace. */
+describe("access to the two sides", () => {
+  const admin = (access: Holder["access"]): Holder => ({ role: "admin", access });
+
+  test("every permission is on exactly one side, or shared", () => {
+    const areas = Object.values(SIDE_AREAS).flat() as string[];
+    expect(new Set(areas).size).toBe(areas.length);
+    for (const p of PERMISSION_NAMES) expect(areas, p).toContain(p.slice(0, p.indexOf(".")));
+  });
+
+  test("with both sides, a member holds exactly what the role holds", () => {
+    for (const role of WORKSPACE_ROLES) expect(permissionsHeld({ role, access: "all" })).toEqual(permissionsOf(role));
+  });
+
+  test("Desk only: no agent, and no way to read what an agent did", () => {
+    const held = permissionsHeld(admin("desk"));
+    expect(held.filter((p) => /^(bot|connection|integration|conversation|eval|usage)\./.test(p))).toEqual([]);
+    expect(held).toEqual(
+      expect.arrayContaining(["inbox.read", "crm.write", "task.read", "member.read", "secret.read"]),
+    );
+  });
+
+  test("Studio only: no customer, deal or task", () => {
+    const held = permissionsHeld(admin("studio"));
+    expect(held.filter((p) => /^(inbox|contact|crm|task)\./.test(p))).toEqual([]);
+    expect(held).toEqual(expect.arrayContaining(["bot.publish", "conversation.read", "usage.read"]));
+  });
+
+  test("access never adds to a role", () => {
+    for (const role of WORKSPACE_ROLES)
+      for (const access of ["studio", "desk"] as const)
+        for (const p of permissionsHeld({ role, access })) expect(can(role, p), `${role} ${access} ${p}`).toBe(true);
+  });
+
+  test("an owner is never narrowed, whatever the row says", () => {
+    expect(permissionsHeld({ role: "owner", access: "desk" })).toEqual(permissionsOf("owner"));
+    expect(holds({ role: "owner", access: "studio" }, "inbox.read")).toBe(true);
+  });
+
+  test.each([
+    ["an owner narrows an admin", { role: "owner", access: "all" }, false, "admin", "desk", undefined],
+    ["an admin narrows a builder", admin("all"), false, "builder", "studio", undefined],
+    ["an admin of one side gives that side", admin("desk"), false, "agent", "desk", undefined],
+    ["an admin of one side cannot give the other", admin("desk"), false, "agent", "studio", "not_allowed"],
+    ["an admin of one side cannot give both", admin("desk"), false, "agent", "all", "not_allowed"],
+    ["nobody changes their own", admin("all"), true, "admin", "desk", "not_allowed"],
+    ["an owner cannot be narrowed", { role: "owner", access: "all" }, false, "owner", "desk", "owner_only"],
+    ["a builder changes nobody", { role: "builder", access: "all" }, false, "viewer", "desk", "not_allowed"],
+  ] as const)("%s", (_name, actor, self, targetRole, to, denial) => {
+    expect(checkAccessChange({ actor, self, targetRole, to })).toBe(denial);
+  });
+
+  test("an invitation cannot open a side the inviter lacks, nor narrow an owner", () => {
+    expect(checkInvite("admin", "agent", { mine: "desk", theirs: "desk" })).toBeUndefined();
+    expect(checkInvite("admin", "agent", { mine: "desk", theirs: "all" })).toBe("not_allowed");
+    expect(checkInvite("owner", "owner", { mine: "all", theirs: "desk" })).toBe("owner_only");
   });
 });

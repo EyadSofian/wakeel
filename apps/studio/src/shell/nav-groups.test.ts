@@ -1,63 +1,79 @@
 import { describe, expect, test } from "vitest";
 import { navGroups } from "./nav-groups";
 
-/** ADR-125: the column shows one level at a time, in short labelled groups. */
+/** ADR-125 and ADR-135: the column shows one side and one level at a time, in short labelled groups. */
 
 const rows = (groups: ReturnType<typeof navGroups>) => groups.flatMap((g) => g.rows);
 
-describe("the workspace column", () => {
-  const groups = navGroups({ inAgent: false, agencyMissing: false });
+describe("Studio's column", () => {
+  const groups = navGroups({ side: "build", inAgent: false, agencyMissing: false });
 
-  test("groups the pages by what they are for", () => {
-    expect(groups.map((g) => g.labelKey ?? null)).toEqual([
-      null,
-      "workspace.nav.customers",
-      "workspace.nav.sales",
-      "workspace.nav.workspace",
+  test("has the agents, then the workspace, and nothing of the customers' side", () => {
+    expect(groups.map((g) => g.rows.map((r) => r.to))).toEqual([
+      ["/w/$workspaceId"],
+      [
+        "/w/$workspaceId/usage",
+        "/w/$workspaceId/agency",
+        "/w/$workspaceId/settings/members",
+        "/w/$workspaceId/settings/general",
+      ],
+    ]);
+  });
+
+  test("leaves Workspaces out when the api has no agencies", () => {
+    const without = navGroups({ side: "build", inAgent: false, agencyMissing: true });
+    expect(rows(without).some((r) => r.to === "/w/$workspaceId/agency")).toBe(false);
+  });
+});
+
+describe("Desk's column", () => {
+  const groups = navGroups({ side: "serve", inAgent: false, agencyMissing: false });
+
+  test("has the day's work first, then its setup, then what both sides share", () => {
+    expect(groups.map((g) => g.labelKey ?? null)).toEqual([null, "workspace.nav.setup", "workspace.nav.workspace"]);
+    expect(groups.map((g) => g.rows.map((r) => r.to))).toEqual([
+      ["/w/$workspaceId/inbox", "/w/$workspaceId/contacts", "/w/$workspaceId/deals", "/w/$workspaceId/tasks"],
+      ["/w/$workspaceId/channels", "/w/$workspaceId/pipelines"],
+      ["/w/$workspaceId/settings/members", "/w/$workspaceId/settings/general"],
     ]);
   });
 
   test("shows no agent page", () => {
-    expect(rows(groups).some((r) => r.to.includes("/b/$botId"))).toBe(false);
-  });
-
-  test("keeps Agents and Inbox first", () => {
-    expect(groups[0]?.rows.map((r) => r.to)).toEqual(["/w/$workspaceId", "/w/$workspaceId/inbox"]);
-  });
-
-  test("leaves Workspaces out when the api has no agencies", () => {
-    const without = navGroups({ inAgent: false, agencyMissing: true });
-    expect(rows(without).some((r) => r.to === "/w/$workspaceId/agency")).toBe(false);
-    expect(rows(groups).some((r) => r.to === "/w/$workspaceId/agency")).toBe(true);
+    expect(rows(groups).some((r) => r.to === "/w/$workspaceId" || r.to.includes("/b/$botId"))).toBe(false);
   });
 });
 
 describe("what a member may open", () => {
-  const gated = [
-    "/w/$workspaceId/channels",
-    "/w/$workspaceId/pipelines",
-    "/w/$workspaceId/usage",
-    "/w/$workspaceId/settings/general",
-  ];
+  const gated = {
+    build: ["/w/$workspaceId/usage", "/w/$workspaceId/settings/general"],
+    serve: ["/w/$workspaceId/channels", "/w/$workspaceId/pipelines", "/w/$workspaceId/settings/general"],
+  };
+  const tos = (side: "build" | "serve", permissions?: string[]) =>
+    rows(navGroups({ side, inAgent: false, agencyMissing: false, permissions })).map((r) => r.to);
 
-  test("staff do not see the pages that would refuse them", () => {
+  test.each(["build", "serve"] as const)("staff do not see the %s pages that would refuse them", (side) => {
     const staff = ["workspace.read", "member.read", "bot.read", "inbox.read", "inbox.reply", "crm.read", "task.read"];
-    const tos = rows(navGroups({ inAgent: false, agencyMissing: false, permissions: staff })).map((r) => r.to);
-    for (const to of gated) expect(tos).not.toContain(to);
-    expect(tos).toEqual(expect.arrayContaining(["/w/$workspaceId/inbox", "/w/$workspaceId/deals"]));
+    for (const to of gated[side]) expect(tos(side, staff)).not.toContain(to);
+    expect(tos(side, staff).length).toBeGreaterThan(0);
   });
 
-  test("a manager sees them, and so does everyone until the permissions are known", () => {
-    const manager = ["inbox.manage_channels", "crm.configure", "usage.read", "workspace.update"];
-    for (const permissions of [manager, undefined])
-      expect(rows(navGroups({ inAgent: false, agencyMissing: false, permissions })).map((r) => r.to)).toEqual(
-        expect.arrayContaining(gated),
-      );
+  test("a group with nothing left to show goes with its label", () => {
+    const groups = navGroups({ side: "serve", inAgent: false, agencyMissing: false, permissions: ["inbox.read"] });
+    expect(groups.map((g) => g.labelKey ?? null)).toEqual([null, "workspace.nav.workspace"]);
   });
+
+  test.each(["build", "serve"] as const)(
+    "a manager sees them on %s, and so does everyone until the permissions are known",
+    (side) => {
+      const manager = ["inbox.manage_channels", "crm.configure", "usage.read", "workspace.update"];
+      for (const permissions of [manager, undefined])
+        expect(tos(side, permissions)).toEqual(expect.arrayContaining(gated[side]));
+    },
+  );
 });
 
 describe("the agent column", () => {
-  const groups = navGroups({ inAgent: true, agencyMissing: false });
+  const groups = navGroups({ side: "build", inAgent: true, agencyMissing: false });
 
   test("starts with the way back to every agent", () => {
     expect(groups[0]?.rows[0]).toMatchObject({
@@ -91,16 +107,20 @@ describe("the agent column", () => {
 
 describe("web chat's pages", () => {
   test("Web chat opens onto identity, appearance, popups and deploy", () => {
-    const row = navGroups({ inAgent: true, agencyMissing: false })
+    const row = navGroups({ side: "build", inAgent: true, agencyMissing: false })
       .flatMap((g) => g.rows)
       .find((r) => r.to === "/w/$workspaceId/b/$botId/web-chat");
     expect(row?.children?.map((c) => c.tab)).toEqual(["identity", "appearance", "popups", "deploy"]);
   });
 });
 
-describe("either column", () => {
-  test.each([true, false])("agent open %s: no group holds more than four rows, every row has an icon", (inAgent) => {
-    const groups = navGroups({ inAgent, agencyMissing: false });
+describe("every column", () => {
+  test.each([
+    ["build", true],
+    ["build", false],
+    ["serve", false],
+  ] as const)("%s, agent open %s: no group holds more than four rows, every row has an icon", (side, inAgent) => {
+    const groups = navGroups({ side, inAgent, agencyMissing: false });
     for (const g of groups) expect(g.rows.length).toBeLessThanOrEqual(4);
     for (const r of rows(groups)) expect(r.icon).toBeTruthy();
     const tos = rows(groups).map((r) => r.to);

@@ -18,6 +18,7 @@ const ws = (id: string, role: WorkspaceSummary["role"]): WorkspaceSummary => ({
   name: id,
   slug: id,
   role,
+  access: "all",
 });
 
 describe("welcomePhase", () => {
