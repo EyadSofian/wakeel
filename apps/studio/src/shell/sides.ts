@@ -13,10 +13,10 @@ export const SIDE_HOME = {
   serve: "/w/$workspaceId/inbox",
 } as const satisfies Record<Side, string>;
 
-const SERVE = /^\/w\/[^/]+\/(inbox|contacts|deals|tasks|tickets|channels|pipelines)(\/|$)/;
+const SERVE = /^\/w\/[^/]+\/(inbox|contacts|deals|tasks|tickets|pipelines)(\/|$)/;
 const SHARED = /^\/w\/[^/]+\/settings(\/|$)/;
 
-/** The side a page is on, or null for settings and the team, which belong to both. */
+/** The side a page is on, or null for settings, which belong to both. */
 export function sideOf(path: string): Side | null {
   if (SHARED.test(path)) return null;
   return SERVE.test(path) ? "serve" : "build";
@@ -93,8 +93,7 @@ const places = new Map<string, Place>();
 export function rememberPlace(workspaceId: string, { pathname, search }: Place): void {
   const side = sideOf(pathname);
   if (!side) return;
-  // `?connect=` opens the connect dialog (channelsRoute); coming back must not open it again.
-  places.set(`${workspaceId}:${side}`, { pathname, search: "connect" in search ? {} : search });
+  places.set(`${workspaceId}:${side}`, { pathname, search });
 }
 
 export function placeOf(workspaceId: string, side: Side): Place | undefined {

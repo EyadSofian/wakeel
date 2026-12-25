@@ -36,7 +36,7 @@ export const inboxFilesEn = {
   "templates.search": "Search templates",
   "templates.noMatch": "No template has these words",
   "templates.empty.title": "No templates yet",
-  "templates.empty.detail": "An admin can load them in Channels, from the menu of this WhatsApp number.",
+  "templates.empty.detail": "An admin can load them in Settings, Integrations, by opening this WhatsApp number.",
   "templates.notSendable": "Cannot be sent from here",
   "templates.why.status": "WhatsApp status: {status}",
   "templates.status.pending": "Waiting for approval",

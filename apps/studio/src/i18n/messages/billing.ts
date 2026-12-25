@@ -1,7 +1,5 @@
 /** ADR-106: Settings → Billing, paying for a plan through Polar. Spread into `en.ts` and `ar.ts`. */
 export const billingEn = {
-  "billing.tab": "Billing",
-  "billing.description": "Your plan and how you pay for it. Payments go through Polar, our payment provider.",
   "billing.loading": "Loading billing",
 
   "billing.current.title": "Current plan",

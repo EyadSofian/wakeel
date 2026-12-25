@@ -3,8 +3,6 @@ import type { integrationsEn } from "../integrations";
 /** Arabic for `integrationsEn` (Modern Standard Arabic). Loaded only when the Studio is in Arabic. */
 export const integrationsAr: Record<keyof typeof integrationsEn, string> = {
   "integrations.loadMore": "حمّل المزيد",
-  "integrations.connected.title": "اتصالاتك",
-  "integrations.gallery.title": "اربط تطبيقًا",
   "integrations.connect": "اربط",
   "integrations.connecting": "جارٍ التحقق مع {provider}",
   "integrations.connectTitle": "اربط {provider}",
@@ -18,14 +16,10 @@ export const integrationsAr: Record<keyof typeof integrationsEn, string> = {
   "integrations.status.error": "تعذّر الوصول",
   "integrations.status.expired.help": "استبدل بيانات أودو لإعادة الاتصال.",
   "integrations.status.expired": "يحتاج بيانات جديدة",
-  "integrations.checkedAt": "آخر تحقق {when}",
   "integrations.action.check": "تحقّق مرة أخرى",
   "integrations.action.replace": "استبدل البيانات",
   "integrations.action.rename": "إعادة التسمية",
   "integrations.action.disconnect": "افصل",
-  "integrations.actions": "إجراءات الاتصال",
-  "integrations.rename.title": "أعد تسمية هذا الاتصال",
-  "integrations.rename.save": "حفظ",
   "integrations.disconnect.title": "فصل {name}؟",
   "integrations.disconnect.detail": "أزل اتصال {provider} المحفوظ من مساحة العمل.",
   "integrations.forbidden.title": "إدارة الاتصالات للبنّائين والمسؤولين فقط",

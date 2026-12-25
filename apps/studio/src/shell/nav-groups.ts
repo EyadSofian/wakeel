@@ -11,7 +11,6 @@ import {
   MessageSquareText,
   MessagesSquare,
   PencilRuler,
-  Plug,
   PlugZap,
   Settings,
   SlidersHorizontal,
@@ -38,7 +37,6 @@ export type NavTo =
   | "/w/$workspaceId/b/$botId/web-chat"
   | "/w/$workspaceId/inbox"
   | "/w/$workspaceId/contacts"
-  | "/w/$workspaceId/channels"
   | "/w/$workspaceId/deals"
   | "/w/$workspaceId/tasks"
   | "/w/$workspaceId/tickets"
@@ -46,6 +44,7 @@ export type NavTo =
   | "/w/$workspaceId/agency"
   | "/w/$workspaceId/usage"
   | "/w/$workspaceId/settings/members"
+  | "/w/$workspaceId/settings/integrations"
   | "/w/$workspaceId/settings/general";
 
 export interface NavRow {
@@ -56,8 +55,8 @@ export interface NavRow {
   back?: boolean;
   /** The open agent itself: drawn with the agent's own name. */
   agent?: boolean;
-  /** The permission the page is for; without it the row is left out rather than linked to a refusal. */
-  needs?: string;
+  /** The permissions the page is for; with none of them the row is left out rather than linked to a refusal. */
+  needs?: readonly string[];
   /** Pages of this row, shown under it while it is open (ADR-125: Web chat). */
   children?: NavChild[];
 }
@@ -74,8 +73,8 @@ export interface NavGroup {
 
 /**
  * ADR-125: the column shows one level at a time, and ADR-135 one side at a time. Studio (`build`):
- * the agents. Desk (`serve`): the customers' work, then its setup. Both end with what they share,
- * the team and the settings. With an agent open: the way back, the agent, then what
+ * the agents. Desk (`serve`): the customers' work, then its setup. Both end with what they share:
+ * the integrations, the team and the settings. With an agent open: the way back, the agent, then what
  * building, going live and watching it need, and its settings last. No group holds more than four
  * rows, so the column reads at a glance.
  *
@@ -135,33 +134,40 @@ export function navGroups({
       },
     ];
   }
-  const allowed = (row: NavRow) => !row.needs || !permissions || permissions.includes(row.needs);
+  const allowed = (row: NavRow) => !row.needs || !permissions || row.needs.some((p) => permissions.includes(p));
   const groups = side === "serve" ? serveGroups() : buildGroups(agencyMissing);
   return groups.map((g) => ({ ...g, rows: g.rows.filter(allowed) })).filter((g) => g.rows.length > 0);
 }
 
 /** What both sides end with. */
 const SHARED_ROWS: NavRow[] = [
+  {
+    labelKey: "workspace.nav.integrations",
+    icon: PlugZap,
+    to: "/w/$workspaceId/settings/integrations",
+    needs: ["integration.read", "inbox.manage_channels"],
+  },
   { labelKey: "workspace.nav.team", icon: Users, to: "/w/$workspaceId/settings/members" },
   {
     labelKey: "workspace.settings.title",
     icon: Settings,
     to: "/w/$workspaceId/settings/general",
-    needs: "workspace.update",
+    needs: ["workspace.update"],
   },
 ];
 
 function buildGroups(agencyMissing: boolean): NavGroup[] {
   const agencies: NavRow = { labelKey: "workspace.nav.workspaces", icon: LayoutGrid, to: "/w/$workspaceId/agency" };
   return [
-    { rows: [{ labelKey: "workspace.nav.agents", icon: Bot, to: "/w/$workspaceId" }] },
+    {
+      rows: [
+        { labelKey: "workspace.nav.agents", icon: Bot, to: "/w/$workspaceId" },
+        { labelKey: "usage.title", icon: TrendingUp, to: "/w/$workspaceId/usage", needs: ["usage.read"] },
+      ],
+    },
     {
       labelKey: "workspace.nav.workspace",
-      rows: [
-        { labelKey: "usage.title", icon: TrendingUp, to: "/w/$workspaceId/usage", needs: "usage.read" },
-        ...(agencyMissing ? [] : [agencies]),
-        ...SHARED_ROWS,
-      ],
+      rows: [...(agencyMissing ? [] : [agencies]), ...SHARED_ROWS],
     },
   ];
 }
@@ -171,7 +177,7 @@ function serveGroups(): NavGroup[] {
     {
       rows: [
         { labelKey: "inbox.nav.inbox", icon: Inbox, to: "/w/$workspaceId/inbox" },
-        { labelKey: "inbox.nav.tickets", icon: Ticket, to: "/w/$workspaceId/tickets", needs: "ticket.read" },
+        { labelKey: "inbox.nav.tickets", icon: Ticket, to: "/w/$workspaceId/tickets", needs: ["ticket.read"] },
         { labelKey: "crm.nav.tasks", icon: ListChecks, to: "/w/$workspaceId/tasks" },
         { labelKey: "inbox.nav.contacts", icon: UserRound, to: "/w/$workspaceId/contacts" },
       ],
@@ -179,16 +185,13 @@ function serveGroups(): NavGroup[] {
     {
       labelKey: "workspace.nav.sales",
       rows: [
-        { labelKey: "crm.nav.deals", icon: Handshake, to: "/w/$workspaceId/deals", needs: "crm.read" },
-        { labelKey: "crm.nav.pipelines", icon: Workflow, to: "/w/$workspaceId/pipelines", needs: "crm.configure" },
+        { labelKey: "crm.nav.deals", icon: Handshake, to: "/w/$workspaceId/deals", needs: ["crm.read"] },
+        { labelKey: "crm.nav.pipelines", icon: Workflow, to: "/w/$workspaceId/pipelines", needs: ["crm.configure"] },
       ],
     },
     {
       labelKey: "workspace.nav.workspace",
-      rows: [
-        { labelKey: "inbox.nav.channels", icon: Plug, to: "/w/$workspaceId/channels", needs: "inbox.manage_channels" },
-        ...SHARED_ROWS,
-      ],
+      rows: [...SHARED_ROWS],
     },
   ];
 }

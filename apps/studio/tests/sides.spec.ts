@@ -48,7 +48,7 @@ const rows = (page: Page) => page.getByRole("navigation", { name: "Studio", exac
 test("Each side shows its own pages, and the switch says which one is open", async ({ page }) => {
   await open(page, `/w/${WS}`);
   await expect(side(page, "Studio")).toHaveAttribute("aria-current", /page|true/);
-  await expect(rows(page)).toHaveText(["Agents", "Usage", "Workspaces", "Team", "Settings"]);
+  await expect(rows(page)).toHaveText(["Agents", "Usage", "Workspaces", "Integrations", "Team", "Settings"]);
   await side(page, "Desk").click();
   await expect(page).toHaveURL(new RegExp(`/w/${WS}/inbox$`));
   await expect(rows(page)).toHaveText([
@@ -58,7 +58,7 @@ test("Each side shows its own pages, and the switch says which one is open", asy
     "Contacts",
     "Deals",
     "Pipelines",
-    "Channels",
+    "Integrations",
     "Team",
     "Settings",
   ]);
@@ -91,7 +91,7 @@ test("The start page opens the side used last, and staff start in Desk", async (
   await page.evaluate(() => localStorage.removeItem("wakeel-studio-side"));
   await page.goto("/");
   await expect(page).toHaveURL(new RegExp(`/w/${WS}/inbox$`));
-  await expect(rows(page).filter({ hasText: "Channels" })).toHaveCount(0);
+  await expect(rows(page).filter({ hasText: "Integrations" })).toHaveCount(0);
   await side(page, "Studio").click();
   await expect(rows(page).first()).toHaveText("Agents");
   await page.goto("/");

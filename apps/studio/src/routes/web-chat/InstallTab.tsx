@@ -109,7 +109,7 @@ export function InstallTab({ workspaceId, view }: { workspaceId: string; view: W
         )}
         <p className="text-small text-secondary">
           {t("webChat.install.originsHelp")}{" "}
-          <Link to="/w/$workspaceId/channels" params={{ workspaceId }} className="text-accent underline">
+          <Link to="/w/$workspaceId/settings/integrations" params={{ workspaceId }} className="text-accent underline">
             {t("webChat.install.openChannels")}
           </Link>
         </p>

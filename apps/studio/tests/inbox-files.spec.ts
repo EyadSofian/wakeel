@@ -95,7 +95,7 @@ test("A conversation is assigned to a teammate", async ({ page }) => {
   expect(calls.assigned).toEqual([{ membershipId: null }]);
 });
 
-test("The channel's templates are updated from its menu once an account ID is given", async ({ page }) => {
+test("The channel's templates are updated from its panel once an account ID is given", async ({ page }) => {
   await open(page);
   const patches: unknown[] = [];
   await page.route(`**/v1/workspaces/${WS}/channels/chn_*`, (route) => {
@@ -103,15 +103,19 @@ test("The channel's templates are updated from its menu once an account ID is gi
     return route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
   });
   await page.goto(`/w/${WS}/channels`);
-  await page.locator(".wk-tile", { hasText: "خط المبيعات" }).getByRole("button").first().click();
-  await page.getByRole("menuitem", { name: words["templates.manage"] }).click();
-  const dialog = page.getByRole("dialog");
+  await page.getByRole("row").filter({ hasText: "خط المبيعات" }).click();
+  await page.getByRole("button", { name: words["templates.manage"] }).click();
+  const dialog = page.getByRole("dialog", { name: words["templates.manage"] });
   const update = dialog.getByRole("button", { name: words["templates.sync"] });
   await expect(update).toBeDisabled();
   await dialog.getByRole("textbox").first().fill("1029384756");
   await update.click();
   await expect.poll(() => patches).toEqual([{ settings: { businessAccountId: "1029384756" } }]);
   await expect(dialog).toContainText("order_update");
+  // Closing it leaves the channel's own panel open behind it.
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("dialog", { name: "خط المبيعات" })).toBeVisible();
 });
 
 test("The newest line stays in sight when a picture loads late and the composer grows", async ({ page }) => {

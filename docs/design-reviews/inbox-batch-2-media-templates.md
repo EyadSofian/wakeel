@@ -36,3 +36,7 @@ Fixes made: the send button appears once a template is chosen; dialogs scroll in
 ## Baselines
 
 New pictures for the six screens. The channels pictures were already out of date (sidebar icons and earlier redesigns, last saved before them) and were refreshed. No motion was added, so there is no motion review.
+
+## After ADR-140 (one Integrations page)
+
+The channels page is gone, so a WhatsApp number's templates open from its panel in Settings, Integrations: a button beside the other actions, shown to whoever may manage channels. The dialog opens over the panel, and closing it returns there. Looked at in English and Arabic, light, and the panel itself in dark at 1280: the four actions wrap to a second row without being cut. The empty list now names the new place.

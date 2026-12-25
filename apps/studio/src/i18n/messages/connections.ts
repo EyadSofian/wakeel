@@ -7,13 +7,17 @@ export const connectionsEn = {
   "connections.channels.title": "Answer on a channel",
   "connections.developers.title": "Developer connections",
   "connections.title": "Integrations",
+  "connections.channels.connect": "Connect",
+  "connections.channels.answering": "This agent answers here",
   "connections.description": "Where this agent answers customers, and the systems connected to it.",
   "connections.new": "New connection",
   "connections.empty.title": "No connections yet",
   "connections.empty.detail":
     "Create one for each bridge, such as your Chatwoot adapter, to give it a key and a webhook.",
   "connections.col.name": "Name",
+  "connections.col.webhook": "Webhook",
   "connections.col.status": "Status",
+  "connections.col.lastDelivery": "Last delivery",
   "connections.none": "None",
   "connections.noneYet": "None yet",
 

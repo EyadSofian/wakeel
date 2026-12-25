@@ -1,8 +1,6 @@
 /** Route-local catalogue for the Integrations settings screen (ADR-102 §3). */
 export const integrationsEn = {
   "integrations.loadMore": "Load more",
-  "integrations.connected.title": "Your connections",
-  "integrations.gallery.title": "Connect an app",
   "integrations.connect": "Connect",
   "integrations.connecting": "Checking with {provider}",
   "integrations.connectTitle": "Connect {provider}",
@@ -16,14 +14,10 @@ export const integrationsEn = {
   "integrations.status.error": "Cannot reach it",
   "integrations.status.expired.help": "Replace the Odoo credentials to reconnect.",
   "integrations.status.expired": "Needs new details",
-  "integrations.checkedAt": "Checked {when}",
   "integrations.action.check": "Check again",
   "integrations.action.replace": "Replace details",
   "integrations.action.rename": "Rename",
   "integrations.action.disconnect": "Disconnect",
-  "integrations.actions": "Connection actions",
-  "integrations.rename.title": "Rename this connection",
-  "integrations.rename.save": "Save",
   "integrations.disconnect.title": "Disconnect {name}?",
   "integrations.disconnect.detail": "Remove this saved {provider} connection from the workspace.",
   "integrations.forbidden.title": "Only builders and admins manage connections",

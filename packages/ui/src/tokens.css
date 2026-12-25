@@ -20,14 +20,10 @@
   --channel-instagram: #ff0069;
   --channel-telegram: #26a5e4;
   --channel-chatwoot: #1f93ff;
-  /* ADR-120 §4: app marks on connector cards. Used only on the mark's own
-     tile, solid behind a white mark; never an interface accent (ADR-118). */
+  /* ADR-140: apps' own logo colours, used only on the logo itself; never an interface accent. */
   --brand-mark-odoo: #714b67;
-  --brand-mark-google-sheets: #188038;
-  --brand-mark-zoho-crm: #ba1c2d;
-  /* ADR-130: a mailbox belongs to no brand, so its mark is neutral. */
-  --brand-mark-email: #535353;
-  --text-on-brand-mark: #ffffff;
+  --brand-mark-google-sheets: #34a853;
+  --brand-mark-zoho-crm: #e42527;
   --neutral-white: #ffffff;
   /* ADR-096: true neutrals (equal red, green and blue). The ADR-080 scale was zinc, which reads lilac
      next to the brand greys; each step keeps its old lightness, so every contrast pair holds. */
@@ -54,6 +50,9 @@
   --text-primary: var(--neutral-950);
   --text-secondary: var(--neutral-600);
   --text-tertiary: var(--neutral-500);
+  /* ADR-140: logos sit on white in both themes, as their owners drew them. */
+  --logo-tile: var(--neutral-white);
+  --logo-ink: var(--neutral-800);
   --text-on-accent: var(--neutral-950);
   --accent: var(--brand-turquoise);
   --accent-hover: color-mix(in srgb, var(--brand-turquoise) 82%, var(--neutral-950));

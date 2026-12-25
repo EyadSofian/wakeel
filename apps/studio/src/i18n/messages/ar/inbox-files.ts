@@ -33,7 +33,7 @@ export const inboxFilesAr: Record<keyof typeof inboxFilesEn, string> = {
   "templates.search": "البحث في القوالب",
   "templates.noMatch": "لا يوجد قالب بهذه الكلمات",
   "templates.empty.title": "لا توجد قوالب بعد",
-  "templates.empty.detail": "يمكن للمسؤول تحميلها من صفحة القنوات، من قائمة رقم واتساب هذا.",
+  "templates.empty.detail": "يمكن للمسؤول تحميلها من الإعدادات، من صفحة التكاملات، بفتح رقم واتساب هذا.",
   "templates.notSendable": "لا يمكن إرسالها من هنا",
   "templates.why.status": "حالته في واتساب: {status}",
   "templates.status.pending": "في انتظار الاعتماد",

@@ -13,6 +13,7 @@ const endSign = () => (typeof document !== "undefined" && document.documentEleme
  * Sheet (design system §4, §5.16): a full-height panel over the screen from the end edge, docked to
  * the window edge (radius 0), over a scrim. Radix behaviour: focus trap, `Esc`, focus restored.
  * Enters with a short travel from the end side on `spring.smooth`; exits with a fade.
+ * It has a layer of its own, above whatever sticks in the page and under a dialog opened from it.
  */
 export function Sheet({
   open,
@@ -39,7 +40,7 @@ export function Sheet({
             <RadixDialog.Portal forceMount>
               <RadixDialog.Overlay asChild forceMount>
                 <m.div
-                  className="fixed inset-0 bg-scrim"
+                  className="fixed inset-0 z-40 bg-scrim"
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1, transition: enterTransition(tokens, "smooth").opacity }}
                   exit={{ opacity: 0, transition: exitTransition(tokens, "smooth") }}
@@ -52,7 +53,7 @@ export function Sheet({
                 {...(onCloseAutoFocus ? { onCloseAutoFocus } : {})}
               >
                 <m.div
-                  className="fixed inset-y-0 end-0 flex w-inspector-max max-w-full flex-col border-s border-hairline bg-surface shadow-modal"
+                  className="fixed inset-y-0 end-0 z-40 flex w-inspector-max max-w-full flex-col border-s border-hairline bg-surface shadow-modal"
                   initial={{ opacity: 0, x: tokens.travel * endSign() }}
                   animate={{ opacity: 1, x: 0, transition: enterTransition(tokens, "smooth") }}
                   exit={{ opacity: 0, transition: exitTransition(tokens, "smooth") }}
@@ -113,13 +114,13 @@ export function PaletteFrame({
             <RadixDialog.Portal forceMount>
               <RadixDialog.Overlay asChild forceMount>
                 <m.div
-                  className="fixed inset-0 bg-scrim"
+                  className="fixed inset-0 z-50 bg-scrim"
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1, transition: enterTransition(tokens).opacity }}
                   exit={{ opacity: 0, transition: close }}
                 />
               </RadixDialog.Overlay>
-              <div className="pointer-events-none fixed inset-0 flex items-start justify-center px-6 pt-palette-top">
+              <div className="pointer-events-none fixed inset-0 z-50 flex items-start justify-center px-6 pt-palette-top">
                 <RadixDialog.Content
                   asChild
                   forceMount
