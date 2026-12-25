@@ -93,7 +93,7 @@ export function TicketsTable({
                   {x.assigneeMembershipId ? (owner?.name ?? owner?.email ?? "—") : t("tickets.nobody")}
                 </bdi>
               </td>
-              <td>
+              <td className="wk-grid__late">
                 <span className="wk-grid__muted">{when(new Date(x.createdAt))}</span>
               </td>
             </tr>

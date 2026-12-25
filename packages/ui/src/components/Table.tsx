@@ -82,7 +82,9 @@ export function Tr({ className, children, ...rest }: HTMLAttributes<HTMLTableRow
 export function Td({ className, children, ...rest }: TdHTMLAttributes<HTMLTableCellElement>) {
   return (
     <td
-      className={["h-row-table whitespace-nowrap px-7 align-middle tabular-nums", className].filter(Boolean).join(" ")}
+      className={["wk-cell h-row-table whitespace-nowrap px-7 align-middle tabular-nums", className]
+        .filter(Boolean)
+        .join(" ")}
       {...rest}
     >
       {children}

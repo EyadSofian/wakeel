@@ -95,7 +95,9 @@ export function AgentCard({
               ) : (
                 <Badge>{t("agentsHome.status.draft")}</Badge>
               )}
-              <span dir="auto">{t("agentsHome.edited", { when: ago(agent.updatedAt, locale) })}</span>
+              <span dir="auto" className="truncate">
+                {t("agentsHome.edited", { when: ago(agent.updatedAt, locale) })}
+              </span>
             </span>
           </span>
         </Link>
