@@ -75,7 +75,10 @@ test("a conversation takes the screen: read, see the customer, go back", async (
 
 test("a ticket is opened, taken care of and closed again", async ({ page }) => {
   await openPhone(page, "/tickets");
-  await page.getByRole("table", { name: "Tickets" }).getByText(/ORD-2026-45123/).click();
+  await page
+    .getByRole("table", { name: "Tickets" })
+    .getByText(/ORD-2026-45123/)
+    .click();
   const ticket = page.getByRole("dialog", { name: /Ticket 42/ });
   await expect(ticket).toBeInViewport({ ratio: 1 });
   await ticket.getByRole("button", { name: "Solve" }).click();

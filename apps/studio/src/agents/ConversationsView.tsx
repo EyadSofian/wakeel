@@ -259,7 +259,7 @@ export function ConversationPanel({
                   <button
                     type="button"
                     onClick={() => m.turnId && onOpenRun(m.turnId)}
-                    className="self-start rounded-sm px-2 py-1 text-small text-accent hover:bg-subtle"
+                    className="self-start rounded-sm px-2 py-1 text-small text-accent-text hover:bg-subtle"
                   >
                     {t("conversations.openRun")}
                   </button>
