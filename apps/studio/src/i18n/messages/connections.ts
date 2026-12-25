@@ -6,8 +6,6 @@ export const connectionsEn = {
   // List.
   "connections.channels.title": "Answer on a channel",
   "connections.developers.title": "Developer connections",
-  "connections.developers.subtitle":
-    "Systems that send messages to this agent and receive its replies by webhook, through the Bridge API.",
   "connections.title": "Integrations",
   "connections.channels.connect": "Connect",
   "connections.channels.answering": "This agent answers here",
@@ -16,7 +14,6 @@ export const connectionsEn = {
   "connections.empty.title": "No connections yet",
   "connections.empty.detail":
     "Create one for each bridge, such as your Chatwoot adapter, to give it a key and a webhook.",
-  "connections.table": "Connections",
   "connections.col.name": "Name",
   "connections.col.webhook": "Webhook",
   "connections.col.status": "Status",

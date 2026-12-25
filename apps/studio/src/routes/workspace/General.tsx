@@ -1,22 +1,25 @@
-import { Button, Field, Input, Skeleton } from "@wakeel/ui";
+import { Badge, Field, Input, Monogram, Skeleton } from "@wakeel/ui";
 import { fieldErrors } from "@wakeel/web/api";
+import { Building2, Code2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useUpdateWorkspace, useWorkspace } from "../../api/queries";
-import { useT } from "../../i18n";
+import { useQuota, useUpdateWorkspace, useWorkspace } from "../../api/queries";
+import { useLocale } from "../../i18n";
 import { useSettingsT } from "../../i18n/settings-copy";
 import { ProblemBanner } from "../../shell/ProblemBanner";
-import { SettingsLayout } from "./SettingsLayout";
+import { planLabel } from "../../shell/Sidebar";
+import { CopyBox, SetCard } from "./parts";
+import { ROLE_LABELS, SettingsLayout } from "./SettingsLayout";
 
 /** Settings → General: the workspace's name and address. Only owners and admins may change them. */
 export function General({ workspaceId }: { workspaceId: string }) {
-  const t = useT();
+  const { t, formatDate } = useLocale();
   const s = useSettingsT();
   const workspace = useWorkspace(workspaceId);
+  const quota = useQuota(workspaceId);
   const update = useUpdateWorkspace(workspaceId);
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [saved, setSaved] = useState(false);
-  const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (workspace.data) {
       setName(workspace.data.name);
@@ -40,20 +43,68 @@ export function General({ workspaceId }: { workspaceId: string }) {
     <SettingsLayout workspaceId={workspaceId} tab="general">
       {workspace.isError ? <ProblemBanner error={workspace.error} /> : null}
       {update.isError && Object.keys(errors).length === 0 ? <ProblemBanner error={update.error} /> : null}
-      <section className="wk-setting" aria-labelledby="settings-profile">
-        <div>
-          <h2 id="settings-profile" className="wk-hub__title">
-            {s("settings.profile")}
-          </h2>
-          <p className="wk-hub__about">{s("settings.profile.about")}</p>
-        </div>
+      {workspace.data ? (
+        <section className="wk-set wk-identity" aria-labelledby="workspace-name">
+          <div className="wk-set__body">
+            <div className="wk-who">
+              <Monogram name={workspace.data.name} />
+              <div className="min-w-0">
+                <p id="workspace-name" className="wk-identity__name">
+                  <bdi>{workspace.data.name}</bdi>
+                </p>
+                <span className="wk-who__line">
+                  <bdi dir="ltr">{workspace.data.slug}</bdi>
+                </span>
+              </div>
+            </div>
+          </div>
+          <dl className="wk-factrow">
+            <div>
+              <dt>{s("settings.fact.plan")}</dt>
+              <dd>{planLabel(quota.data?.planKey ?? workspace.data.plan, t) || "—"}</dd>
+            </div>
+            {workspace.data.role ? (
+              <div>
+                <dt>{s("settings.fact.role")}</dt>
+                <dd>{t(ROLE_LABELS[workspace.data.role])}</dd>
+              </div>
+            ) : null}
+            <div>
+              <dt>{s("settings.fact.created")}</dt>
+              <dd>{formatDate(new Date(workspace.data.createdAt), { dateStyle: "medium" })}</dd>
+            </div>
+          </dl>
+        </section>
+      ) : null}
+      <SetCard
+        title={s("settings.profile")}
+        about={s("settings.profile.about")}
+        icon={<Building2 />}
+        busy={workspace.isPending}
+        actions={saved && !update.isPending ? <Badge tone="success">{t("workspace.general.saved")}</Badge> : null}
+        foot={
+          workspace.data ? (
+            <p role="status">
+              {canEdit
+                ? t(
+                    update.isPending
+                      ? "workspace.general.saving"
+                      : saved
+                        ? "workspace.general.saved"
+                        : "workspace.general.autosave",
+                  )
+                : t("workspace.general.readOnly")}
+            </p>
+          ) : null
+        }
+      >
         {workspace.isPending ? (
-          <div className="flex flex-col gap-6" aria-busy="true">
-            <Skeleton className="h-control w-full" />
-            <Skeleton className="h-control w-full" />
+          <div className="wk-set__fields" aria-hidden="true">
+            <Skeleton className="h-control-lg w-full" />
+            <Skeleton className="h-control-lg w-full" />
           </div>
         ) : workspace.data ? (
-          <div className="flex flex-col gap-6">
+          <div className="wk-set__fields">
             <Field label={t("auth.newWorkspace.name")} error={errors["name"]}>
               {(p) => (
                 <Input
@@ -72,7 +123,6 @@ export function General({ workspaceId }: { workspaceId: string }) {
                 <Input
                   {...p}
                   dir="ltr"
-                  className="font-mono"
                   value={slug}
                   disabled={!canEdit}
                   onChange={(e) => setSlug(e.target.value)}
@@ -81,35 +131,13 @@ export function General({ workspaceId }: { workspaceId: string }) {
                 />
               )}
             </Field>
-            <p role="status" className="text-small text-secondary">
-              {canEdit
-                ? update.isPending
-                  ? t("workspace.general.saving")
-                  : saved
-                    ? t("workspace.general.saved")
-                    : t("workspace.general.autosave")
-                : t("workspace.general.readOnly")}
-            </p>
           </div>
         ) : null}
-      </section>
+      </SetCard>
       {workspace.data ? (
-        <section className="wk-setting" aria-labelledby="settings-identity">
-          <div>
-            <h2 id="settings-identity" className="wk-hub__title">
-              {s("settings.identity")}
-            </h2>
-            <p className="wk-hub__about">{s("settings.identity.about")}</p>
-          </div>
-          <div className="flex items-center gap-5">
-            <code dir="ltr" className="min-w-0 flex-1 truncate text-code-small text-secondary">
-              {workspaceId}
-            </code>
-            <Button onClick={() => void navigator.clipboard.writeText(workspaceId).then(() => setCopied(true))}>
-              {s(copied ? "settings.copied" : "settings.copy")}
-            </Button>
-          </div>
-        </section>
+        <SetCard title={s("settings.identity")} about={s("settings.identity.about")} icon={<Code2 />}>
+          <CopyBox text={workspaceId} />
+        </SetCard>
       ) : null}
     </SettingsLayout>
   );

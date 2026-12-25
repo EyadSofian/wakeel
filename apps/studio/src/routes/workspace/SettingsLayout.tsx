@@ -1,5 +1,6 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import {
+  ChevronDown,
   CreditCard,
   KeyRound,
   type LucideIcon,
@@ -14,7 +15,10 @@ import { useWorkspace } from "../../api/queries";
 import { type MessageKey, useT } from "../../i18n";
 import { useSettingsT } from "../../i18n/settings-copy";
 import { AppShell } from "../../shell/AppShell";
+import { Menu, MenuItem } from "../../shell/Menu";
 import { Page, PageHeader } from "../../shell/PageHeader";
+import { useBelow } from "../../shell/use-phone";
+import "../../styles/settings.css";
 
 export type SettingsTab = "general" | "members" | "api-keys" | "models" | "integrations" | "billing" | "audit";
 
@@ -49,7 +53,7 @@ const GROUPS: { id: "workspace" | "connections" | "security"; rows: SettingsRow[
  * Workspace settings (design system §5.13, ADR-140): the pages by group in a column of their own,
  * and the open one beside it under its own title. The rows are links, so each page has its own
  * address and the browser's back button works. Audit log shows only to people who may read it
- * (ADR-099 §5).
+ * (ADR-099 §5). Where the column has no room, the title itself opens the list of pages (ADR-143).
  */
 export function SettingsLayout({
   workspaceId,
@@ -64,6 +68,8 @@ export function SettingsLayout({
 }) {
   const t = useT();
   const s = useSettingsT();
+  const navigate = useNavigate();
+  const narrow = useBelow(1025);
   const permissions = useWorkspace(workspaceId).data?.permissions ?? [];
   const groups = GROUPS.map((g) => ({
     ...g,
@@ -73,29 +79,71 @@ export function SettingsLayout({
     <AppShell bar={false} active="Settings" workspaceId={workspaceId}>
       <Page>
         <div className="wk-settings">
-          <nav aria-label={t("workspace.settings.title")} className="wk-settings__nav">
-            {groups.map((g) => (
-              <div key={g.id} className="wk-settings__group">
-                <span className="wk-settings__label">{s(`settings.group.${g.id}`)}</span>
-                {g.rows.map(({ id, icon: Icon }) => (
-                  <Link
-                    key={id}
-                    to={`/w/$workspaceId/settings/${id}`}
-                    params={{ workspaceId }}
-                    aria-current={id === tab ? "page" : undefined}
-                    // On a phone the pages are a strip that scrolls: the open one starts in view.
-                    ref={id === tab ? (el) => el?.scrollIntoView?.({ block: "nearest", inline: "center" }) : undefined}
-                    className="wk-settings__row"
-                  >
-                    <Icon aria-hidden="true" />
-                    {s(`settings.${id}`)}
-                  </Link>
-                ))}
-              </div>
-            ))}
-          </nav>
+          {narrow ? null : (
+            <nav aria-label={t("workspace.settings.title")} className="wk-settings__nav">
+              {groups.map((g) => (
+                <div key={g.id} className="wk-settings__group">
+                  <span className="wk-settings__label">{s(`settings.group.${g.id}`)}</span>
+                  {g.rows.map(({ id, icon: Icon }) => (
+                    <Link
+                      key={id}
+                      to={`/w/$workspaceId/settings/${id}`}
+                      params={{ workspaceId }}
+                      aria-current={id === tab ? "page" : undefined}
+                      className="wk-settings__row wk-draws"
+                    >
+                      <span aria-hidden="true">
+                        <Icon />
+                      </span>
+                      {s(`settings.${id}`)}
+                    </Link>
+                  ))}
+                </div>
+              ))}
+            </nav>
+          )}
           <div className="wk-settings__body">
-            <PageHeader title={s(`settings.${tab}`)} description={s(`settings.${tab}.about`)} actions={actions} />
+            <PageHeader
+              title={
+                narrow ? (
+                  <Menu
+                    label={s("settings.pages", { page: s(`settings.${tab}`) })}
+                    triggerClassName="wk-settings__picker"
+                    trigger={
+                      <>
+                        {s(`settings.${tab}`)}
+                        <ChevronDown aria-hidden="true" />
+                      </>
+                    }
+                  >
+                    {(close) =>
+                      groups.map((g) => (
+                        <div key={g.id} className="wk-settings__group">
+                          <span className="wk-settings__label">{s(`settings.group.${g.id}`)}</span>
+                          {g.rows.map(({ id, icon: Icon }) => (
+                            <MenuItem
+                              key={id}
+                              icon={<Icon className="size-icon" aria-hidden="true" />}
+                              current={id === tab}
+                              onSelect={() => {
+                                close();
+                                void navigate({ to: `/w/$workspaceId/settings/${id}`, params: { workspaceId } });
+                              }}
+                            >
+                              {s(`settings.${id}`)}
+                            </MenuItem>
+                          ))}
+                        </div>
+                      ))
+                    }
+                  </Menu>
+                ) : (
+                  s(`settings.${tab}`)
+                )
+              }
+              description={s(`settings.${tab}.about`)}
+              actions={actions}
+            />
             {children}
           </div>
         </div>

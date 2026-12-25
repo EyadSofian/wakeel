@@ -1,0 +1,939 @@
+/* The settings pages and Integrations (ADR-120, ADR-140, ADR-143). Tokens only. Loaded with those
+   pages, not with the Studio: import it from each screen that uses a class below. */
+
+/* The frame: the pages by group in a column of their own, the open one beside it. */
+.wk-settings {
+  /* The tray's own edge: between the hairline inside it and the strong one. */
+  --tray-line: color-mix(in srgb, var(--border-strong) 45%, var(--border-hairline));
+
+  display: grid;
+  grid-template-columns: 13.5rem minmax(0, 1fr);
+  gap: var(--space-9);
+  align-items: start;
+}
+.wk-settings__nav {
+  position: sticky;
+  inset-block-start: var(--space-9);
+  display: flex;
+  margin-block-start: var(--space-9);
+  flex-direction: column;
+  gap: var(--space-6);
+}
+.wk-settings__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.wk-settings__group + .wk-settings__group {
+  padding-block-start: var(--space-4);
+  border-block-start: var(--size-hairline) solid var(--border-hairline);
+}
+.wk-settings__label {
+  padding: var(--space-3) var(--space-4) var(--space-2);
+  color: var(--text-tertiary);
+  font-size: var(--font-size-micro);
+}
+.wk-settings__row {
+  display: flex;
+  inline-size: 100%;
+  align-items: center;
+  gap: var(--space-5);
+  min-block-size: var(--size-control-lg);
+  padding-inline: var(--space-4);
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+  font-size: var(--font-size-body);
+  font-weight: var(--type-weight-medium);
+  text-align: start;
+  white-space: nowrap;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+.wk-settings__row > span:first-child {
+  display: grid;
+  flex: none;
+}
+.wk-settings__row svg {
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
+}
+.wk-settings__row:hover {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+.wk-settings__row[aria-current="page"] {
+  background: var(--bg-muted);
+  color: var(--text-primary);
+}
+.wk-settings__row:focus-visible,
+.wk-settings__picker:focus-visible {
+  outline: var(--size-focus-ring) solid var(--semantic-ring);
+}
+/* Without room for the panel the page's title opens it. */
+.wk-settings__picker {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  border-radius: var(--radius-sm);
+}
+.wk-settings__picker svg {
+  inline-size: var(--size-icon-lg);
+  block-size: var(--size-icon-lg);
+  color: var(--text-tertiary);
+}
+.wk-settings__body {
+  display: flex;
+  min-inline-size: 0;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+@media (max-width: 64rem) {
+  .wk-settings {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* The title and the utilities share a line; under it, what the page is for and its action. */
+  .wk-settings__body .wk-dash-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .wk-settings__body .wk-dash-header__lead {
+    display: contents;
+  }
+  .wk-settings__body .wk-dash-header__top {
+    grid-area: 1 / 2;
+    justify-self: end;
+  }
+  .wk-settings__body .wk-dash-header__title {
+    grid-area: 1 / 1;
+  }
+  .wk-settings__body .wk-dash-header__description {
+    grid-column: 1 / -1;
+  }
+  .wk-settings__body .wk-dash-header:has(.wk-dash-header__actions) .wk-dash-header__description {
+    grid-column: 1;
+  }
+  .wk-settings__body .wk-dash-header__actions {
+    justify-self: end;
+  }
+}
+
+/*
+ * A block of a settings page: a tray one shade down that carries the title and the foot, and the
+ * content on a panel set into it. Shade and line do the work: colour is for a state, an action and a
+ * company's own logo, never for an icon (ADR-143).
+ */
+.wk-set {
+  min-inline-size: 0;
+  padding: var(--space-2);
+  border: var(--size-hairline) solid var(--tray-line);
+  border-radius: var(--radius-xl);
+  background: var(--bg-subtle);
+}
+.wk-set__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-5);
+  padding: var(--space-5) var(--space-6);
+}
+.wk-set__icon {
+  display: grid;
+  flex: none;
+  color: var(--text-primary);
+}
+.wk-set__icon svg {
+  inline-size: var(--size-icon-lg);
+  block-size: var(--size-icon-lg);
+}
+.wk-set__words {
+  min-inline-size: 0;
+  flex: 1 1 12rem;
+}
+.wk-set__filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 11rem));
+  gap: var(--space-4);
+}
+.wk-set__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-5);
+  padding: var(--space-5) var(--space-6) var(--space-4);
+  color: var(--text-secondary);
+  font-size: var(--font-size-small);
+}
+.wk-set__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+  overflow: hidden;
+  padding: var(--space-7);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+.wk-set__body--flush {
+  gap: 0;
+  padding: 0;
+}
+.wk-set__body--flush > .wk-panel {
+  border: 0;
+  border-radius: calc(var(--radius-lg) - var(--size-hairline));
+  background: transparent;
+  box-shadow: none;
+}
+/* Wide enough for the longest choice, so the row's action keeps its place on a laptop. */
+.wk-set td .w-widget-min {
+  inline-size: 9rem;
+}
+.wk-set td + td + td .w-widget-min {
+  inline-size: 11rem;
+}
+.wk-set__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--space-7);
+}
+
+/* Who or what a page is about: its tile, its name, and its facts in a row of their own. */
+.wk-who {
+  display: flex;
+  min-inline-size: 0;
+  align-items: center;
+  gap: var(--space-5);
+}
+.wk-who__name {
+  display: block;
+  overflow: hidden;
+  color: var(--text-primary);
+  font-weight: var(--type-weight-medium);
+  text-overflow: ellipsis;
+}
+.wk-who__name--row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+.wk-who__line {
+  display: block;
+  overflow: hidden;
+  max-inline-size: 100%;
+  color: var(--text-secondary);
+  font-size: var(--font-size-small);
+  text-overflow: ellipsis;
+}
+.wk-identity .wk-monogram {
+  inline-size: var(--size-touch);
+  block-size: var(--size-touch);
+  border-radius: var(--radius-lg);
+  font-size: var(--font-size-title);
+}
+.wk-identity__name {
+  overflow-wrap: anywhere;
+  color: var(--text-primary);
+  font-size: var(--font-size-heading);
+  font-weight: var(--type-weight-semibold);
+  line-height: var(--line-height-heading);
+}
+.wk-factrow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  gap: var(--size-hairline);
+  border-block-start: var(--size-hairline) solid var(--border-hairline);
+  background: var(--border-hairline);
+}
+/* On the tray itself, where the panel above it already has an edge. */
+.wk-identity .wk-factrow {
+  gap: 0;
+  border: 0;
+  background: transparent;
+}
+.wk-identity .wk-factrow > div {
+  background: transparent;
+}
+.wk-identity .wk-factrow > div + div {
+  border-inline-start: var(--size-hairline) solid var(--tray-line);
+}
+.wk-factrow > div {
+  padding: var(--space-6) var(--space-7);
+  background: var(--bg-surface);
+}
+.wk-factrow dt {
+  color: var(--text-secondary);
+  font-size: var(--font-size-small);
+}
+.wk-factrow dd {
+  color: var(--text-primary);
+  font-weight: var(--type-weight-semibold);
+}
+/* People by their initials, in ink on grey; you are the one in ink. */
+.wk-who .wk-monogram--round {
+  inline-size: var(--size-row-card);
+  block-size: var(--size-row-card);
+  border: var(--size-hairline) solid var(--border-hairline);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+.wk-who .wk-monogram--round[data-tone="you"] {
+  border-color: transparent;
+  background: var(--text-primary);
+  color: var(--bg-surface);
+}
+/* A page's numbers side by side on one panel, divided by lines: what it counts, the count, its context. */
+.wk-tally {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: var(--size-hairline);
+  overflow: hidden;
+  border: var(--size-hairline) solid var(--tray-line);
+  border-radius: var(--radius-xl);
+  background: var(--border-hairline);
+}
+.wk-tally > div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-6) var(--space-7);
+  background: var(--bg-surface);
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+.wk-tally > div:hover {
+  background: var(--bg-canvas);
+}
+.wk-tally dt {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  color: var(--text-secondary);
+  font-size: var(--font-size-small);
+}
+.wk-tally svg {
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
+  flex: none;
+}
+.wk-tally dd {
+  color: var(--text-primary);
+  font-size: var(--font-size-heading);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--type-weight-semibold);
+  line-height: var(--line-height-heading);
+}
+/* A key, an ID, an address: something to copy, in a box of its own. */
+.wk-copy {
+  display: flex;
+  min-inline-size: 0;
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-4) var(--space-4) var(--space-4) var(--space-6);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--bg-subtle);
+}
+:where([dir="rtl"]) .wk-copy {
+  padding: var(--space-4) var(--space-6) var(--space-4) var(--space-4);
+}
+.wk-copy code {
+  min-inline-size: 0;
+  flex: 1;
+  overflow-x: auto;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-small);
+  text-align: left;
+  white-space: pre;
+}
+.wk-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-4);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-full);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: var(--font-size-small);
+  white-space: nowrap;
+}
+.wk-chip svg {
+  inline-size: var(--size-icon-sm);
+  block-size: var(--size-icon-sm);
+}
+/* The audit log: a day, then what happened in it on one line. */
+.wk-log__day {
+  padding: var(--space-4) var(--space-7);
+  border-block-end: var(--size-hairline) solid var(--border-hairline);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: var(--font-size-small);
+  font-weight: var(--type-weight-medium);
+}
+.wk-log__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-5) var(--space-7);
+  border-block-end: var(--size-hairline) solid var(--border-hairline);
+}
+.wk-log > li:last-child .wk-log__row:last-child {
+  border-block-end: 0;
+}
+.wk-log__row:hover {
+  background: var(--bg-subtle);
+}
+.wk-log__row > svg {
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
+  flex: none;
+  color: var(--text-secondary);
+}
+.wk-log__text {
+  min-inline-size: 0;
+  flex: 1;
+}
+.wk-log__what {
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.wk-log time {
+  flex: none;
+  color: var(--text-secondary);
+  font-size: var(--font-size-small);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Models: a line each under the company that makes them, so the same fact sits in the same place. */
+.wk-mrow {
+  display: grid;
+  grid-template-columns: minmax(15rem, 5fr) minmax(4.5rem, 6fr) 8rem 11rem;
+  align-items: center;
+  gap: var(--space-4) var(--space-6);
+  padding: var(--space-5) var(--space-7);
+  border-block-end: var(--size-hairline) solid var(--border-hairline);
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+.wk-mrow:last-child,
+.wk-role:last-child {
+  border-block-end: 0;
+}
+.wk-mrow:hover {
+  background: var(--bg-canvas);
+}
+.wk-mrow[data-locked] .wk-mark {
+  filter: grayscale(1);
+}
+.wk-mrow__can {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-6);
+  color: var(--text-secondary);
+  font-size: var(--font-size-small);
+}
+.wk-mrow__can li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  white-space: nowrap;
+}
+.wk-mrow__can svg {
+  inline-size: var(--size-icon-sm);
+  block-size: var(--size-icon-sm);
+}
+.wk-mrow__plan {
+  color: var(--text-secondary);
+  font-size: var(--font-size-small);
+}
+.wk-mrow__state {
+  justify-self: end;
+  white-space: nowrap;
+}
+.wk-role {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 18rem);
+  gap: var(--space-5) var(--space-8);
+  align-items: center;
+  padding: var(--space-6) var(--space-7);
+  border-block-end: var(--size-hairline) solid var(--border-hairline);
+}
+.wk-role__pick {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: center;
+}
+
+/* Plans. */
+.wk-plans {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--space-6);
+}
+.wk-plans .wk-card {
+  transition: border-color var(--duration-fast) var(--ease-out);
+}
+.wk-plans .wk-card:hover {
+  border-color: var(--border-strong);
+}
+.wk-plans li[data-current] .wk-card {
+  border-color: var(--text-primary);
+}
+.wk-plans__name {
+  display: flex;
+  min-inline-size: 0;
+  align-items: center;
+  gap: var(--space-4);
+}
+.wk-plans__name svg {
+  inline-size: var(--size-icon-lg);
+  block-size: var(--size-icon-lg);
+  flex: none;
+}
+.wk-plans__facts {
+  padding-block-start: var(--space-6);
+  border-block-start: var(--size-hairline) solid var(--border-hairline);
+}
+/* The plan in use, then what it has used on the tray under it. */
+.wk-usage {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  flex: 1;
+  gap: var(--space-5) var(--space-8);
+}
+
+/* Integrations: what the page is for beside the logos it is about, what is connected, the catalogue. */
+.wk-hub {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+.wk-hub__hero {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  align-items: center;
+  padding: var(--space-2);
+  border: var(--size-hairline) solid var(--tray-line);
+  border-radius: var(--radius-xl);
+  background: var(--bg-subtle);
+}
+.wk-hub__pitch {
+  padding: var(--space-7) var(--space-6);
+}
+.wk-hub__pitch h2 {
+  color: var(--text-primary);
+  font-size: var(--font-size-heading);
+  font-weight: var(--type-weight-semibold);
+  line-height: var(--line-height-heading);
+  text-wrap: balance;
+}
+.wk-hub__pitch p {
+  margin-block-start: var(--space-4);
+  color: var(--text-secondary);
+  text-wrap: pretty;
+}
+.wk-hub__stage {
+  min-inline-size: 0;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--frame-rail);
+}
+.wk-hub__wall {
+  display: flex;
+  min-inline-size: 0;
+  flex-direction: column;
+  gap: var(--space-5);
+  overflow: hidden;
+  padding-block: var(--space-7);
+  mask-image: linear-gradient(to right, transparent, currentcolor 12%, currentcolor 88%, transparent);
+}
+/* Each row is drawn twice and slides by one copy, so the loop has no seam. */
+.wk-hub__track {
+  display: flex;
+  inline-size: max-content;
+  animation: wk-hub-drift calc(2 * var(--auth-marquee-loop)) linear infinite;
+}
+.wk-hub__track + .wk-hub__track {
+  animation-direction: reverse;
+}
+.wk-hub__track > span {
+  display: flex;
+  flex: none;
+  gap: var(--space-5);
+  padding-inline-end: var(--space-5);
+}
+.wk-hub__hero:hover .wk-hub__track {
+  animation-play-state: paused;
+}
+@keyframes wk-hub-drift {
+  to {
+    translate: -50% 0;
+  }
+}
+:where([dir="rtl"]) .wk-hub__track {
+  animation-name: wk-hub-drift-rtl;
+}
+@keyframes wk-hub-drift-rtl {
+  to {
+    translate: 50% 0;
+  }
+}
+.wk-hub__tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 14rem;
+  gap: var(--space-4);
+}
+.wk-hub__tools select {
+  block-size: var(--size-control-lg);
+}
+.wk-hub__search {
+  position: relative;
+}
+.wk-hub__search svg {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: var(--space-5);
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
+  margin-block: auto;
+  color: var(--text-secondary);
+  pointer-events: none;
+}
+.wk-hub__search input {
+  block-size: var(--size-control-lg);
+  padding-inline-start: var(--space-9);
+}
+.wk-hub__search input::-webkit-search-cancel-button {
+  display: none;
+}
+.wk-grid td.wk-hub__detail {
+  max-inline-size: 16rem;
+}
+.wk-hub__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+.wk-hub__title {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--font-size-title);
+  font-weight: var(--type-weight-semibold);
+  line-height: var(--line-height-title);
+}
+.wk-hub__about,
+.wk-hub__kind {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--font-size-small);
+}
+.wk-hub__about a {
+  color: var(--accent-text);
+  font-weight: var(--type-weight-medium);
+}
+.wk-hub__kind-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  color: var(--text-secondary);
+  font-size: var(--font-size-body);
+  font-weight: var(--type-weight-medium);
+}
+.wk-hub__kind-title svg {
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
+}
+.wk-hub__who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  padding-block: var(--space-4);
+}
+.wk-hub__state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  color: var(--text-primary);
+}
+.wk-hub__problem {
+  margin: 0;
+  color: var(--text-secondary);
+}
+.wk-hub__rename {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-5);
+  align-items: end;
+}
+.wk-hub__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14.5rem), 1fr));
+  gap: var(--space-5);
+}
+.wk-app {
+  display: flex;
+  min-inline-size: 0;
+  flex-direction: column;
+  padding: var(--space-2);
+  border: var(--size-hairline) solid var(--tray-line);
+  border-radius: var(--radius-xl);
+  background: var(--bg-subtle);
+  transition: border-color var(--duration-fast) var(--ease-out);
+}
+.wk-app:hover {
+  border-color: var(--border-strong);
+}
+.wk-app__body {
+  flex: 1;
+  padding: var(--space-6);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+/* What is connected already, and the way to connect. */
+.wk-app__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-3) var(--space-1) var(--space-5);
+  color: var(--text-secondary);
+  font-size: var(--font-size-small);
+}
+:where([dir="rtl"]) .wk-app__foot {
+  padding: var(--space-3) var(--space-5) var(--space-1) var(--space-3);
+}
+:is(.wk-app, .wk-soon) .wk-mark {
+  transition: scale var(--duration-slower) var(--ease-settle);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :is(.wk-app, .wk-soon):hover .wk-mark {
+    scale: 1.08;
+  }
+}
+.wk-app__name {
+  margin-block-start: var(--space-5);
+  color: var(--text-primary);
+  font-size: var(--font-size-content);
+  font-weight: var(--type-weight-semibold);
+}
+.wk-app__about {
+  margin-block-start: var(--space-1);
+  color: var(--text-secondary);
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-body);
+  text-wrap: pretty;
+}
+.wk-app__count {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+/* Not built yet: named, quieter, and with nothing to press. */
+.wk-soon {
+  display: grid;
+  min-inline-size: 0;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-content: start;
+  align-items: center;
+  gap: var(--space-4) var(--space-5);
+  padding: var(--space-5) var(--space-6);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  color: var(--text-secondary);
+  font-size: var(--font-size-small);
+}
+.wk-soon__name {
+  color: var(--text-primary);
+  font-size: var(--font-size-body);
+  font-weight: var(--type-weight-medium);
+}
+/* Under the logo and the name, the whole width of the card: beside them it broke into three lines. */
+.wk-soon__about {
+  grid-column: 1 / -1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wk-hub__track {
+    animation: none;
+  }
+}
+@media (max-width: 767px) {
+  .wk-settings__body .wk-dash-header:has(.wk-dash-header__actions) .wk-dash-header__description,
+  .wk-settings__body .wk-dash-header__actions {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+  .wk-set :is(.wk-log__row, .wk-log__day, .wk-role, .wk-mrow),
+  .wk-factrow > div {
+    padding-inline: var(--space-6);
+  }
+  .wk-set__body:not(.wk-set__body--flush) {
+    padding: var(--space-6);
+  }
+  :is(.wk-factrow, .wk-tally) {
+    grid-template-columns: 1fr 1fr;
+  }
+  .wk-tally > div {
+    padding: var(--space-5) var(--space-6);
+  }
+  .wk-identity .wk-factrow > div:last-child:nth-child(odd) {
+    border-block-start: var(--size-hairline) solid var(--tray-line);
+    border-inline-start: 0;
+  }
+  /* The logo beside its words, so six cards are not six screens. */
+  .wk-app__body {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: var(--space-5);
+    padding: var(--space-5) var(--space-6);
+  }
+  .wk-app__body .wk-mark {
+    grid-row: span 2;
+    align-self: center;
+  }
+  .wk-app__name {
+    margin-block-start: 0;
+  }
+  .wk-mrow {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .wk-set td + td + td .w-widget-min {
+    inline-size: 12rem;
+  }
+  .wk-mrow__can {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  .wk-mrow__plan {
+    display: none;
+  }
+  .wk-hub__tools {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* An odd one takes the row, so no empty cell is left beside it. */
+  .wk-factrow > div:last-child:nth-child(odd),
+  .wk-tally > div:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .wk-role {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wk-hub__hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wk-hub__pitch {
+    padding: var(--space-6);
+  }
+  /* Two to a row, so the whole catalogue is a few flicks and not a mile. */
+  .wk-hub__grid--soon {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+  }
+  .wk-soon {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .wk-soon__name {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  .wk-soon__about {
+    display: none;
+  }
+}
+/* The connect dialog: the form, then the numbered steps in a quiet box. */
+.wk-int-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+.wk-int-form__row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-6);
+}
+.wk-int-steps {
+  padding: var(--space-6);
+  border-radius: var(--radius-lg);
+  background: var(--bg-subtle);
+}
+.wk-int-steps__title {
+  cursor: pointer;
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--font-size-small);
+  font-weight: var(--type-weight-semibold);
+}
+.wk-int-steps ol {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding-block: var(--space-4);
+  padding-inline-start: var(--space-7);
+  color: var(--text-secondary);
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-body);
+}
+.wk-int-steps a {
+  color: var(--accent-text);
+  font-size: var(--font-size-small);
+  font-weight: var(--type-weight-medium);
+}
+
+.wk-int-file {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+  gap: var(--space-4);
+}
+.wk-int-file__control {
+  position: relative;
+  flex: none;
+}
+.wk-int-file__control:focus-within {
+  outline: var(--size-focus-ring) solid var(--accent);
+  outline-offset: var(--size-focus-ring);
+}
+.wk-int-file__control .wk-int-file__input {
+  position: absolute;
+  inset: 0;
+  block-size: 100%;
+  cursor: pointer;
+  opacity: 0;
+}
+/* A fact worth having only where there is room for it. */
+@media (max-width: 1439px) {
+  .wk-set-late {
+    display: none;
+  }
+}
+/* A long name is cut at its own end: in an Arabic page an English one would lose its first letters. */
+.wk-who :is(.wk-who__name, .wk-who__line) > bdi {
+  display: inline-block;
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+/* Where the names of what a model can do do not fit, their icons stay and the names are read out. */
+@media (min-width: 768px) and (max-width: 1439px) {
+  .wk-mrow__can li > span {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+/* A tablet: closer columns, so the last one keeps clear of the edge. */
+@media (min-width: 48rem) and (max-width: 56rem) {
+  .wk-set :is(th, td) {
+    padding-inline: var(--space-4);
+  }
+  .wk-set :is(th, td):first-child {
+    padding-inline-start: var(--space-7);
+  }
+}

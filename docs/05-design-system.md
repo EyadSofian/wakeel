@@ -2,7 +2,7 @@
 
 Normative for everything in `apps/studio` and `packages/ui`. The bar: a pro tool that looks designed by people who use it eight hours a day. Calm surface, dense information, motion only where it explains something.
 
-Dashboard direction update, 30 November 2026: [ADR-065](adr/065-dashboard-shell-direction.md) supersedes the earlier English font, shell dimensions, chrome color restriction and Lucide-only shell icon rules for the dashboard rollout. Use Plus Jakarta Sans with IBM Plex Sans Arabic, a 72px dark rail, a 64px context bar, the custom Wakeelk icon family and the branded workspace overview. Existing editor-specific rules remain in force.
+Dashboard direction update, 30 November 2026: [ADR-065](adr/065-dashboard-shell-direction.md) supersedes the earlier English font, shell dimensions, chrome color restriction and Lucide-only shell icon rules for the dashboard rollout. Use Plus Jakarta Sans with IBM Plex Sans Arabic (the Studio itself went back to IBM Plex Sans: ADR-143), a 72px dark rail, a 64px context bar, the custom Wakeelk icon family and the branded workspace overview. Existing editor-specific rules remain in force.
 
 Botpress Studio is the functional reference. Its branding, colours, icons and layouts are **not** to be copied. Dify's layout is legally off limits (see `01-research-report.md` §5).
 
@@ -470,7 +470,7 @@ Four StatTiles (Conversations, Handoff rate, Turns with errors, Model spend) wit
 
 ### 5.13 Workspace settings
 
-A column of links in three groups beside the open page, each page under its own title (ADR-140): Workspace (General, Members, Billing), Connections (Integrations, Models, API keys), Security (Audit log). Integrations is everything the workspace connects: what is connected as rows, then what can be as cards by purpose, one search over both, and a side panel per connection.
+In settings (ADR-143) a block is a tray one shade down that carries the title and the foot, with the content on a panel set into it. Colour is only for a state, the main action and a company's own logo: icons are single-colour lines, without a tile, that draw themselves under the pointer. A column of links in three groups beside the open page, each page under its own title (ADR-140): Workspace (General, Members, Billing), Connections (Integrations, Models, API keys), Security (Audit log). Integrations is everything the workspace connects: what is connected as rows, what can be as cards, then what cannot be yet by purpose, marked "Soon" and without a button; one search over all of it, and a side panel per connection.
 
 ### 5.14 Sign in
 
@@ -500,7 +500,7 @@ A sheet from the right listing errors then warnings: title, fix, location. Click
 
 ### 5.17 On a phone (under 768 px, ADR-141)
 
-A bar at the bottom holds up to four pages of the open side and "More", which opens the whole column in a panel. One pane at a time: the inbox is the list or the conversation, and an open conversation takes the bar's place. A table is a list, each row's name on its own line, or scrolls inside its own box. Number cards are two across, the number over its caption, without the icon. Build shows the agent's settings without the drawing, and Test is a page. Fields use 16 px text. Every page is checked at 360 px in both directions. From 768 to 1100 px the column folds to icons on its own (ADR-142).
+A bar at the bottom holds up to four pages of the open side and "More", which opens the whole column as tiles in a panel over the bottom edge. One pane at a time: the inbox is the list or the conversation, and an open conversation takes the bar's place. A table is a list, each row's name on its own line, or scrolls inside its own box. Number cards are two across, the number over its caption, without the icon. Build shows the agent's settings without the drawing, and Test is a page. Fields use 16 px text. Every page is checked at 360 px in both directions. From 768 to 1100 px the column folds to icons on its own (ADR-142).
 
 ## 6. Right-to-left and mixed content
 

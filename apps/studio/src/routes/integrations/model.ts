@@ -1,5 +1,6 @@
 import type { Channel, ChannelKind, IntegrationConnection, IntegrationProvider } from "@wakeel/contracts/browser";
 import type { MessageKey } from "../../i18n";
+import type { COMING } from "./coming";
 
 /** Pure helpers for the Integrations page (ADR-140), kept apart so they are testable. */
 
@@ -20,7 +21,10 @@ export type CatalogEntry =
   | { type: "channel"; id: ChannelKind; soon?: boolean }
   | { type: "app"; id: IntegrationProvider };
 
-/** Everything a workspace can connect, by what it is for, in the order a customer usually wants it. */
+/**
+ * Everything the page lists, by what it is for, in the order a customer usually wants it: what can be
+ * connected today, then (from `coming.ts`) what cannot be yet.
+ */
 export const CATALOG = [
   {
     id: "channels",
@@ -32,24 +36,27 @@ export const CATALOG = [
       { type: "channel", id: "telegram", soon: true },
     ],
   },
+  { id: "crm", entries: [{ type: "app", id: "zoho_crm" }] },
+  { id: "erp", entries: [{ type: "app", id: "odoo" }] },
+  { id: "store", entries: [] },
+  { id: "payments", entries: [] },
+  { id: "shipping", entries: [] },
+  { id: "support", entries: [] },
+  { id: "calendar", entries: [] },
+  { id: "files", entries: [{ type: "app", id: "google_sheets" }] },
+  { id: "team", entries: [{ type: "app", id: "email" }] },
+  { id: "marketing", entries: [] },
   {
-    id: "apps",
-    entries: [
-      { type: "app", id: "odoo" },
-      { type: "app", id: "zoho_crm" },
-      { type: "app", id: "google_sheets" },
-      { type: "app", id: "email" },
-    ],
-  },
-  {
-    id: "developers",
+    id: "automation",
     entries: [
       { type: "app", id: "database" },
       { type: "channel", id: "custom" },
       { type: "channel", id: "simulator" },
     ],
   },
-] as const satisfies readonly { id: string; entries: readonly CatalogEntry[] }[];
+] as const satisfies readonly { id: keyof typeof COMING; entries: readonly CatalogEntry[] }[];
+
+export type GroupId = (typeof CATALOG)[number]["id"];
 
 export type Connected = { type: "channel"; item: Channel } | { type: "app"; item: IntegrationConnection };
 

@@ -8,6 +8,7 @@ import {
 import { Checkbox, Field, Input, Select, Textarea } from "@wakeel/ui";
 import { type ReactNode, useState } from "react";
 import { useDatabaseT } from "./copy";
+import "../styles/settings.css";
 
 export type FormValues = Record<string, string>;
 

@@ -5,6 +5,7 @@ import { useSettingsT } from "../../i18n/settings-copy";
 import { ChannelMark } from "../inbox/ChannelMark";
 import { useIntegrationMessages } from "../workspace/integration-provider-copy";
 import { APP_TONE, appAddress, type Connected, channelState, type Tone } from "./model";
+import "../../styles/settings.css";
 
 const COLUMNS = ["name", "status", "details", "last"] as const;
 
@@ -24,7 +25,11 @@ export function ConnectedTable({
   const tAll = useT();
   const tApp = useIntegrationMessages();
   const { locale } = useLocale();
-  const when = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }), [locale]);
+  // No year: these are recent, and with it the last column was cut on a laptop.
+  const when = useMemo(
+    () => new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }),
+    [locale],
+  );
   return (
     <table className="wk-grid" aria-label={t("hub.connected")}>
       <thead>

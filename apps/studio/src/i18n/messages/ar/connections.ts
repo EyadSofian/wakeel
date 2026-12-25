@@ -5,7 +5,6 @@ export const connectionsAr: Record<keyof typeof connectionsEn, string> = {
   // List.
   "connections.channels.title": "الإجابة على قناة",
   "connections.developers.title": "اتصالات المطورين",
-  "connections.developers.subtitle": "أنظمة ترسل الرسائل إلى هذا الوكيل وتستقبل ردوده عبر webhook، من خلال Bridge API.",
   "connections.title": "التكاملات",
   "connections.channels.connect": "ربط",
   "connections.channels.answering": "يجيب هذا الوكيل هنا",
@@ -13,7 +12,6 @@ export const connectionsAr: Record<keyof typeof connectionsEn, string> = {
   "connections.new": "اتصال جديد",
   "connections.empty.title": "لا توجد اتصالات بعد",
   "connections.empty.detail": "أنشئ اتصالًا لكل جسر، مثل محوّل Chatwoot، لتمنحه مفتاحًا وWebhook.",
-  "connections.table": "الاتصالات",
   "connections.col.name": "الاسم",
   "connections.col.webhook": "عنوان Webhook",
   "connections.col.status": "الحالة",
