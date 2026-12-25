@@ -48,8 +48,9 @@ No data changes: nothing is re-indexed and no migration runs.
 | Gulf | 0.78 | 0.83 |
 | Arabic mixed with English | 0.41 | 0.71 |
 | Questions exactly as typed, all | 0.57 | **0.68** |
+| Gulf questions exactly as typed | 0.66 | 0.63 |
 
-"Complete" means a follow-up is searched with the message before it. As typed, follow-ups stay at 0.16: "طب وبكام؟" names nothing to find.
+"Complete" means a follow-up is searched with the message before it. As typed, follow-ups stay at 0.16: "طب وبكام؟" names nothing to find. The Gulf row is one question lost of 41, and the only slice that went down.
 
 Both legs together, on the 240 short passages with stored real embeddings and no reranker: 0.983 before, 0.996 after. That set was already easy.
 
@@ -71,7 +72,7 @@ Time for the words query, with row-level security, on made-up text:
 
 ## Consequences
 
-- The gate's floors are not comparable with the earlier ones. Two follow-up floors are lower, because the old formula flattered them; the live query did not get worse on any slice.
+- The gate's floors are not comparable with the earlier ones. Two follow-up floors are lower, because the old formula flattered them; on the live query one stayed the same and the other doubled.
 - A question made only of rare words costs more than before.
 - Above about 100,000 chunks in one search, the words leg needs an index that works with row-level security. That is a security decision and gets its own ADR.
 - Next, with keys: measure Voyage and Cohere rerankers on these questions, then decide.
