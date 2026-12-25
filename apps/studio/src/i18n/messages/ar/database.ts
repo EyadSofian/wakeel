@@ -20,6 +20,8 @@ export const databaseAr: Record<DatabaseKey, string> = {
   "database.password": "كلمة المرور",
   "database.srv": "اعثر على الخوادم بالاسم (mongodb+srv)",
   "database.srv.help": "تعمل MongoDB Atlas بهذه الطريقة، ولا يُستخدم المنفذ عندها.",
+  "database.url.example": "postgres://user:password@db.example.com:5432/shop",
+  "database.certificate.example": "-----BEGIN CERTIFICATE-----",
   "database.certificate": "شهادة الخادم (اختياري)",
   "database.certificate.needed": "كتبت الخادم برقم، فنحتاج إلى شهادته. الصقها أو استخدم اسم الخادم.",
   "database.certificate.help": "فقط إذا كان الخادم يوقّع شهادته بنفسه. الصقها كاملة بصيغة PEM.",

@@ -76,7 +76,7 @@ export function DatabaseConnectionFields({
             type="password"
             autoComplete="off"
             spellCheck={false}
-            placeholder="postgres://user:password@db.example.com:5432/shop"
+            placeholder={t("database.url.example")}
             value={url}
             onChange={(e) => paste(e.target.value)}
           />
@@ -133,7 +133,7 @@ export function DatabaseConnectionFields({
             autoComplete="off"
             required={needsCertificate}
             className="max-h-picker-height font-mono text-code-small"
-            placeholder="-----BEGIN CERTIFICATE-----"
+            placeholder={t("database.certificate.example")}
             value={form["certificate"] ?? ""}
             onChange={(e) => set({ certificate: e.target.value })}
           />

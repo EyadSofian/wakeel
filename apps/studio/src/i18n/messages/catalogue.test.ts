@@ -57,6 +57,9 @@ describe("the Studio's catalogues", () => {
             "database.engine.postgres",
             "database.engine.sqlserver",
             "database.engine.mongodb",
+            // Example values, typed as they are.
+            "database.url.example",
+            "database.certificate.example",
             "brand.nameAr",
             "inspector.http.prefixPlaceholder",
             "inspector.http.secretPlaceholder",
@@ -77,6 +80,8 @@ describe("the Studio's catalogues", () => {
             "TLS",
             "PEM",
             "SELECT",
+            "BEGIN",
+            "CERTIFICATE",
           ],
         },
       ),

@@ -19,6 +19,8 @@ export const databaseEn = {
   "database.password": "Password",
   "database.srv": "Find the servers by name (mongodb+srv)",
   "database.srv.help": "MongoDB Atlas works this way. The port is then not used.",
+  "database.url.example": "postgres://user:password@db.example.com:5432/shop",
+  "database.certificate.example": "-----BEGIN CERTIFICATE-----",
   "database.certificate": "Server certificate (optional)",
   "database.certificate.needed":
     "This server is given by number, so its certificate is needed. Paste it, or use the server's name.",
