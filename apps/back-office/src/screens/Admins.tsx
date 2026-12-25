@@ -30,9 +30,12 @@ export function Admins() {
   const [roleKey, setRoleKey] = useState("support");
   const [note, setNote] = useState("");
 
+  // A refusal belongs to the attempt that caused it: closing the dialog clears it.
   const close = () => {
     setGranting(false);
     setRevokingUserId(null);
+    grant.reset();
+    revoke.reset();
   };
 
   if (admins.isPending) return <Loading />;
@@ -41,7 +44,6 @@ export function Admins() {
   const { admins: rows, roles } = admins.data;
   const canWrite = (me.data?.permissions ?? []).includes("admins.write");
   const busy = grant.isPending || revoke.isPending;
-  const failure = grant.error ?? revoke.error;
 
   return (
     <>
@@ -56,8 +58,6 @@ export function Admins() {
           ) : undefined
         }
       />
-
-      {failure === null || failure === undefined ? null : <ErrorState error={failure} />}
 
       <div className="flex flex-wrap items-center gap-3">
         <label className="flex items-center gap-2 text-body">
@@ -181,6 +181,8 @@ export function Admins() {
           </>
         }
       >
+        {/* Shown in the dialog, where the person is looking, not behind it (a role above their own). */}
+        {grant.isError ? <ErrorState error={grant.error} /> : null}
         <Field label={t("admins.userId")}>
           {(p) => <Input {...p} value={userId} onChange={(e) => setUserId(e.target.value)} />}
         </Field>
@@ -223,6 +225,7 @@ export function Admins() {
           </>
         }
       >
+        {revoke.isError ? <ErrorState error={revoke.error} /> : null}
         <p className="text-body text-secondary">{revokingUserId}</p>
       </Dialog>
     </>

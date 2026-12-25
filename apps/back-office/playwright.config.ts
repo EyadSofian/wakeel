@@ -1,8 +1,9 @@
 import { defineConfig, devices } from "@playwright/test";
 
 /**
- * Back Office screenshot review (design system §8, ADR-092). Not part of `pnpm check`: run through
- * `pnpm back-office:shots`, which builds the app and serves it with vite preview on a mock api.
+ * Back Office screenshot review (design system §8, ADR-092) and flows. Not part of `pnpm check`: run
+ * through `pnpm back-office:shots` and `pnpm back-office:flows`, which build the app and serve it with
+ * vite preview on a mock api (`tests/mock-api.ts`, and the stateful `tests/flow-api.ts` for flows).
  */
 const PORT = Number(process.env["BACK_OFFICE_SHOTS_PORT"] ?? 4184);
 

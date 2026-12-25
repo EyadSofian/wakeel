@@ -42,6 +42,18 @@ export function csrfHeaders(): Record<string, string> {
   return csrfToken === undefined ? {} : { [CSRF_HEADER]: csrfToken };
 }
 
+/**
+ * A request path with every interpolated value percent-encoded as one segment:
+ * `` apiPath`/v1/admin/users/${id}/suspend` ``. An id comes from a URL or a response, so it is
+ * text, not path: without encoding, `../admins` or `x?y` would change which route is called.
+ */
+export function apiPath(literals: TemplateStringsArray, ...values: (string | number)[]): string {
+  return literals.reduce(
+    (path, literal, i) => path + literal + (i < values.length ? encodeURIComponent(String(values[i])) : ""),
+    "",
+  );
+}
+
 /** An `If-Match` header for a document revision (architecture §3): a stale edit is refused. */
 export function ifMatch(revision: number | string): Record<string, string> {
   return { "if-match": typeof revision === "number" ? `"${revision}"` : revision };

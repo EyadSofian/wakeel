@@ -21,6 +21,7 @@
     "ui:contrast": "node tools/contrast.ts",
     "studio:shots": "pnpm --filter @wakeel/studio shots --",
     "back-office:shots": "pnpm --filter @wakeel/back-office shots --",
+    "back-office:flows": "pnpm --filter @wakeel/back-office flows --",
     "studio:motion": "pnpm --filter @wakeel/studio motion --",
     "studio:perf": "pnpm --filter @wakeel/studio perf",
     "dev": "turbo run dev",
