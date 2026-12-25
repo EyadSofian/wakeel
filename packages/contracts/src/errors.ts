@@ -1035,7 +1035,7 @@ export const ERRORS = {
   database_query_failed: {
     status: 422,
     title: "The database could not run the query",
-    fix: "Try the query in the Studio and correct what the database reports.",
+    fix: "Correct the query, then try it again.",
   },
   database_timeout: {
     status: 504,

@@ -2,7 +2,6 @@ import type { agentSettingsEn } from "../agent-settings";
 
 /** Arabic for `agentSettingsEn` (Modern Standard Arabic). Loaded only when the Studio is in Arabic. */
 export const agentSettingsAr: Record<keyof typeof agentSettingsEn, string> = {
-  "agentSettings.title": "إعدادات الوكيل",
   "agentSettings.description": "الأسرار التي تقرؤها أدوات هذا الوكيل، وملف تصديره.",
   "agentSettings.secrets": "الأسرار",
   "agentSettings.secretsHelp":

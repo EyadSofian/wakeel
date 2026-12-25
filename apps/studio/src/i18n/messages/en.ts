@@ -1,4 +1,3 @@
-import { agentSettingsEn } from "./agent-settings";
 import { agentsHomeEn } from "./agents-home";
 import { billingEn } from "./billing";
 import { buildEn } from "./build";
@@ -241,7 +240,7 @@ export const en = {
   "rail.collapse": "Collapse the sidebar",
   ...versionsEn,
   ...conversationsEn,
-  ...agentSettingsEn,
+  "agentSettings.title": "Agent settings",
   "webChat.nav": "Web chat",
   "webChat.nav.identity": "Identity",
   "webChat.nav.appearance": "Appearance",

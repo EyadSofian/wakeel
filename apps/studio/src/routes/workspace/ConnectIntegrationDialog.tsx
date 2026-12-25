@@ -1,5 +1,7 @@
 import {
   type CreateIntegrationRequest,
+  DATABASE_PORTS,
+  DatabaseEngine,
   type IntegrationConnection,
   type IntegrationProvider,
   SMTP_PORTS,
@@ -12,7 +14,7 @@ import { ExternalLink, Upload } from "lucide-react";
 import { type ChangeEvent, type FormEvent, useId, useState } from "react";
 import { AppMark } from "../../agents/cards/AppMark";
 import { useConnectIntegration, useUpdateIntegration } from "../../api/integrations";
-
+import { DatabaseConnectionFields } from "../../database/DatabaseConnectionFields";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 import { useIntegrationMessages, useIntegrationProviderCopy } from "./integration-provider-copy";
 
@@ -58,7 +60,9 @@ export function ConnectIntegrationDialog({
     login: replacing?.settings.login ?? "",
     dataCentre: replacing?.settings.dataCentre ?? "com",
     host: replacing?.settings.host ?? "",
-    port: String(replacing?.settings.port ?? 465),
+    engine: replacing?.settings.engine ?? "postgres",
+    srv: replacing?.settings.srv ? "yes" : "",
+    port: String(replacing?.settings.port ?? (provider === "database" ? DATABASE_PORTS.postgres : 465)),
     username: replacing?.settings.username ?? "",
     fromEmail: replacing?.settings.fromEmail ?? "",
     fromName: replacing?.settings.fromName ?? "",
@@ -130,6 +134,20 @@ export function ConnectIntegrationDialog({
           ...(value("fromName").trim() ? { fromName: value("fromName").trim() } : {}),
         };
         break;
+      case "database":
+        body = {
+          provider,
+          name: displayName,
+          engine: DatabaseEngine.parse(value("engine")),
+          host: value("host").trim(),
+          port: Number(value("port")),
+          srv: value("srv") === "yes",
+          database: value("database"),
+          username: value("username"),
+          password: value("password"),
+          ...(value("certificate").trim() ? { certificate: value("certificate").trim() } : {}),
+        };
+        break;
     }
     if (replacing) update.mutate({ connection: replacing, patch: { credentials: body } }, { onSuccess: close });
     else
@@ -171,6 +189,30 @@ export function ConnectIntegrationDialog({
     </Field>
   );
 
+  // Open and first for a database: without the firewall and a read-only user, connecting fails or risks too much.
+  const steps = (
+    <details className="wk-int-steps" open={provider === "database"}>
+      <summary className="wk-int-steps__title">
+        {provider === "database" ? labels.databaseSetup : setup ? labels.setupTitle : t("integrations.steps")}
+      </summary>
+      {setup ? (
+        <p className="mt-2 text-small text-secondary">{setup}</p>
+      ) : (
+        <ol>
+          {([1, 2, 3, 4] as const).map((n) => (
+            <li key={n}>{t(`integrations.steps.odoo.${n}`)}</li>
+          ))}
+        </ol>
+      )}
+      {guide ? (
+        <a href={guide} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2">
+          {t("integrations.openGuide", { provider: name })}
+          <ExternalLink className="size-icon" aria-hidden="true" />
+        </a>
+      ) : null}
+    </details>
+  );
+
   return (
     <Dialog
       open={open}
@@ -193,7 +235,9 @@ export function ConnectIntegrationDialog({
       title={
         replacing
           ? t("integrations.replaceTitle", { name: replacing.name })
-          : t("integrations.connectTitle", { provider: name })
+          : provider === "database"
+            ? labels.databaseTitle
+            : t("integrations.connectTitle", { provider: name })
       }
     >
       <form id={formId} onSubmit={(event) => void submit(event)} aria-busy={busy}>
@@ -203,6 +247,7 @@ export function ConnectIntegrationDialog({
             <p className="m-0 text-small text-secondary">{description}</p>
           </div>
 
+          {provider === "database" ? steps : null}
           <Field label={t("integrations.field.name")} error={errors["name"]}>
             {(p) => <Input {...p} dir="auto" maxLength={80} value={value("name")} onChange={set("name")} required />}
           </Field>
@@ -316,23 +361,17 @@ export function ConnectIntegrationDialog({
             </>
           )}
 
+          {provider === "database" && (
+            <DatabaseConnectionFields
+              form={form}
+              errors={errors}
+              secretNote={labels.secretNote}
+              set={(patch) => setForm((current) => ({ ...current, ...patch }))}
+            />
+          )}
+
           {error && Object.keys(errors).length === 0 ? <ProblemBanner error={error} /> : null}
-          <details className="wk-int-steps">
-            <summary className="wk-int-steps__title">{setup ? labels.setupTitle : t("integrations.steps")}</summary>
-            {setup ? (
-              <p className="text-small text-secondary">{setup}</p>
-            ) : (
-              <ol>
-                {([1, 2, 3, 4] as const).map((n) => (
-                  <li key={n}>{t(`integrations.steps.odoo.${n}`)}</li>
-                ))}
-              </ol>
-            )}
-            <a href={guide} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2">
-              {t("integrations.openGuide", { provider: name })}
-              <ExternalLink className="size-icon" aria-hidden="true" />
-            </a>
-          </details>
+          {provider === "database" ? null : steps}
         </div>
       </form>
     </Dialog>

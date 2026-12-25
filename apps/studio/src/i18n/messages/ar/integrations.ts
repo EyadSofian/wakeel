@@ -51,6 +51,7 @@ export const integrationsAr: Record<keyof typeof integrationsEn, string> = {
   "inspector.connector.choose": "اختر حسابًا",
   "inspector.connector.connect": "اربط حسابًا",
   "inspector.connector.none": "لا يوجد حساب {provider} مربوط بعد. اربط حسابًا لتستخدم هذه البطاقة.",
+  "inspector.connector.noDatabase": "لا توجد قاعدة بيانات مربوطة بعد. اربط واحدة لاستخدام هذه البطاقة.",
   "inspector.connector.action": "الإجراء",
   "inspector.connector.writes":
     "هذا الإجراء يغيّر بيانات في {provider}، لذلك يوافق شخص على كل استدعاء ما لم تُوقف الموافقة.",
@@ -68,6 +69,7 @@ export const integrationsAr: Record<keyof typeof integrationsEn, string> = {
   "inspector.connector.action.update_row": "تحديث صف",
   "inspector.connector.action.send_document": "إرسال ملف بالبريد",
   "inspector.connector.action.send_invite": "إرسال دعوة تقويم",
+  "inspector.connector.action.query_database": "البحث في قاعدة البيانات",
   "inspector.connector.fixed.recipient": "الإرسال إلى",
   "inspector.connector.fixed.timeZone": "المنطقة الزمنية",
   "inspector.connector.fixed.minutes": "المدة المعتادة بالدقائق",

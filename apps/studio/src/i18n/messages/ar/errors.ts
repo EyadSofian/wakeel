@@ -771,7 +771,7 @@ export const ERRORS_AR: Record<ErrorCode, { title: string; fix: string }> = {
   database_query_refused: { title: "لا يمكن استخدام هذا الاستعلام", fix: "اكتب استعلامًا واحدًا للقراءة فقط." },
   database_query_failed: {
     title: "لم تستطع قاعدة البيانات تنفيذ الاستعلام",
-    fix: "جرّب الاستعلام في الاستوديو وصحّح ما تذكره قاعدة البيانات.",
+    fix: "صحّح الاستعلام ثم جرّبه مرة أخرى.",
   },
   database_timeout: {
     title: "تأخرت قاعدة البيانات في الرد",

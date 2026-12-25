@@ -1,9 +1,8 @@
 /**
  * Agent → Settings (ADR-099 §2–3): the secrets its tools read, per environment, and export and
- * import. Spread into `en.ts` and `ar.ts`.
+ * import. The page loads them itself; only the title, which the rail shows, is shared.
  */
 export const agentSettingsEn = {
-  "agentSettings.title": "Agent settings",
   "agentSettings.description": "The secrets this agent's tools read, and its export file.",
   "agentSettings.secrets": "Secrets",
   "agentSettings.secretsHelp":

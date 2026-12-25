@@ -14,17 +14,18 @@ const base = {
 describe("the card library", () => {
   test("every ready card builds a tool the agent spec accepts", () => {
     for (const card of LIBRARY.filter((c) => c.ready)) {
-      const connections = (["odoo", "google_sheets", "zoho_crm", "email"] as const).map((provider) => ({
+      const connections = (["odoo", "google_sheets", "zoho_crm", "email", "database"] as const).map((provider) => ({
         id: newId("int"),
         provider,
       }));
       const tool = libraryTool(card.id, base as never, connections as never);
       expect(tool, card.id).toBeDefined();
       const parsed = AgentSpec.safeParse({ ...base, tools: [tool] });
-      // A sheet card leaves the spreadsheet, and the HTTP card the address, for the builder to paste.
+      // The builder fills these in: a sheet, an HTTP address, a database query.
       const left = parsed.success ? [] : parsed.error.issues.map((i) => i.path.join("."));
+      const blank = ["tools.0.fixed.spreadsheetId", "tools.0.url", "tools.0.fixed.query"];
       expect(
-        left.filter((p) => p !== "tools.0.fixed.spreadsheetId" && p !== "tools.0.url"),
+        left.filter((p) => !blank.includes(p)),
         `${card.id}: ${parsed.success ? "" : parsed.error.issues[0]?.message}`,
       ).toEqual([]);
     }

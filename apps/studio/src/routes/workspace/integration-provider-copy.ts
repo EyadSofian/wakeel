@@ -1,6 +1,8 @@
 import type { IntegrationProvider } from "@wakeel/contracts/browser";
 import { interpolate, type MessageParams, useLocale } from "../../i18n";
+import { databaseAr } from "../../i18n/messages/ar/database";
 import { integrationsAr } from "../../i18n/messages/ar/integrations";
+import { databaseEn } from "../../i18n/messages/database";
 import { type IntegrationMessageKey, integrationsEn } from "../../i18n/messages/integrations";
 
 export function useIntegrationMessages() {
@@ -14,6 +16,8 @@ const providers = {
   google_sheets: { guide: "https://console.cloud.google.com/iam-admin/serviceaccounts" },
   zoho_crm: { guide: "https://www.zoho.com/developer/oauth/self-client/overview.html" },
   email: { guide: "https://support.google.com/accounts/answer/185833" },
+  // Four products, four manuals: the dialog explains it itself.
+  database: { guide: null },
 } as const;
 
 const copy = {
@@ -36,9 +40,15 @@ const copy = {
       setup:
         "Your e-mail provider lists the outgoing (SMTP) server and port in its help pages. If the mailbox uses two-step sign-in, create an app password for Wakeelk and enter it here. Connect only signs in; it sends nothing.",
     },
+    database: {
+      name: databaseEn["database.name"],
+      description: databaseEn["database.about"],
+      setup: databaseEn["database.setup"],
+    },
     fromEmail: "Send from",
     fromName: "Sender name (optional)",
     host: "Outgoing server (SMTP)",
+    databaseHost: "Server",
     port: "Port",
     username: "Username",
     password: "Password",
@@ -54,6 +64,8 @@ const copy = {
     replaceKey: "Choose the new JSON key file.",
     secretNote: "Credentials are encrypted after you connect.",
     setupTitle: "Set up your account",
+    databaseSetup: "Before you connect",
+    databaseTitle: "Connect a database",
     checkHelp: "Check the account details and try again.",
   },
   ar: {
@@ -75,9 +87,15 @@ const copy = {
       setup:
         "ستجد خادم البريد الصادر (SMTP) والمنفذ في صفحات المساعدة لدى مزوّد بريدك. إذا كان الصندوق يستخدم التحقق بخطوتين، فأنشئ كلمة مرور تطبيق لوكيلك وأدخلها هنا. يسجّل الربط الدخول فقط ولا يرسل شيئًا.",
     },
+    database: {
+      name: databaseAr["database.name"],
+      description: databaseAr["database.about"],
+      setup: databaseAr["database.setup"],
+    },
     fromEmail: "الإرسال من",
     fromName: "اسم المرسل (اختياري)",
     host: "خادم البريد الصادر (SMTP)",
+    databaseHost: "الخادم",
     port: "المنفذ",
     username: "اسم المستخدم",
     password: "كلمة المرور",
@@ -93,6 +111,8 @@ const copy = {
     replaceKey: "اختر ملف مفتاح JSON الجديد.",
     secretNote: "تُشفّر بيانات الاعتماد بعد إتمام الربط.",
     setupTitle: "أعدّ حسابك",
+    databaseSetup: "قبل الربط",
+    databaseTitle: "اربط قاعدة بيانات",
     checkHelp: "راجع بيانات الحساب وحاول مرة أخرى.",
   },
 } as const;
@@ -112,4 +132,4 @@ export function useIntegrationProviderCopy() {
   };
 }
 
-export const integrationProviders = ["odoo", "google_sheets", "zoho_crm", "email"] as const;
+export const integrationProviders = ["database", "odoo", "google_sheets", "zoho_crm", "email"] as const;
