@@ -6,9 +6,9 @@ import { Badge, Button, EmptyState, Skeleton, Table, Td, THead, Th, Tr } from "@
 import { api } from "@wakeel/web/api";
 import { Plus } from "lucide-react";
 import { useState } from "react";
-import { useT } from "../../i18n";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 import { NewClient } from "./AgencyDialogs";
+import { useAgencyT } from "./copy";
 import { agencyKeys } from "./model";
 
 export function Clients({
@@ -24,7 +24,7 @@ export function Clients({
   error: unknown;
   manages: boolean;
 }) {
-  const t = useT();
+  const t = useAgencyT();
   const client = useQueryClient();
   const [adding, setAdding] = useState(false);
   const status = useMutation({

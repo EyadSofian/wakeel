@@ -3,8 +3,8 @@ import { type Column, ColumnType, newElementId, type TableSchema } from "@wakeel
 import { Button, Dialog, Field, Input, Select, Textarea } from "@wakeel/ui";
 import { api } from "@wakeel/web/api";
 import { useState } from "react";
-import { type MessageKey, useT } from "../../i18n";
 import { ProblemBanner } from "../../shell/ProblemBanner";
+import { type TablesKey, useTablesT } from "./copy";
 
 type Definition = Omit<TableSchema, "id">;
 type Current = TableSchema & { revision: string };
@@ -17,7 +17,7 @@ const newColumn = (): Column => ({
   searchable: false,
 });
 const identifier = "[A-Za-z_][A-Za-z0-9_]{0,47}";
-const TYPE_LABEL: Record<ColumnType, MessageKey> = {
+const TYPE_LABEL: Record<ColumnType, TablesKey> = {
   string: "tables.type.string",
   number: "tables.type.number",
   boolean: "tables.type.boolean",
@@ -29,7 +29,7 @@ const FLAGS = [
   { flag: "required", labelKey: "tables.flag.required" },
   { flag: "unique", labelKey: "tables.flag.unique" },
   { flag: "searchable", labelKey: "tables.flag.searchable" },
-] as const satisfies readonly { flag: string; labelKey: MessageKey }[];
+] as const satisfies readonly { flag: string; labelKey: TablesKey }[];
 
 export function TableEditor({
   path,
@@ -44,7 +44,7 @@ export function TableEditor({
   close(): void;
   saved(): void;
 }) {
-  const t = useT();
+  const t = useTablesT();
   const [confirmRemoval, setConfirmRemoval] = useState(false);
   const [name, setName] = useState(table?.name ?? "");
   const [draft, setDraft] = useState(column ?? newColumn);

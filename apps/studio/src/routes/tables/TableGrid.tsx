@@ -6,6 +6,7 @@ import { type FormEvent, type KeyboardEvent, useRef, useState } from "react";
 import { useLocale } from "../../i18n";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 import { CellField } from "./CellField";
+import { useTablesT } from "./copy";
 import { ImportDialog } from "./ImportDialog";
 import { TableFilter } from "./TableFilter";
 import { displayCell, parseCell } from "./value";
@@ -27,7 +28,8 @@ export function TableGrid({
   edit(column: Column): void;
   add(): void;
 }) {
-  const { t, formatNumber } = useLocale();
+  const t = useTablesT();
+  const { formatNumber } = useLocale();
   const client = useQueryClient();
   const [filter, setFilter] = useState<{ search?: string; where?: Json }>({});
   const [draft, setDraft] = useState<Record<string, string> | null>(null);

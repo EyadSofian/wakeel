@@ -1,9 +1,9 @@
 // One column's input in the row editor: a select for booleans and enums, a text area for JSON, else a text field.
 import type { Column } from "@wakeel/contracts/browser";
 import { Field, Input, Select, Textarea } from "@wakeel/ui";
-import { type MessageKey, useT } from "../../i18n";
+import { type TablesKey, useTablesT } from "./copy";
 
-const BOOLEAN_LABEL: Record<"true" | "false", MessageKey> = {
+const BOOLEAN_LABEL: Record<"true" | "false", TablesKey> = {
   true: "tables.grid.true",
   false: "tables.grid.false",
 };
@@ -19,7 +19,7 @@ export function CellField({
   change(text: string): void;
   focus: boolean;
 }) {
-  const t = useT();
+  const t = useTablesT();
   return (
     <Field label={column.name}>
       {(props) =>

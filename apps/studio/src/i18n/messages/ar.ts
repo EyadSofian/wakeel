@@ -7,7 +7,6 @@
  * (`i18n/catalogues.ts`), so English sessions never download it.
  */
 
-import { agencyAr } from "./ar/agency";
 import { agentSettingsAr } from "./ar/agent-settings";
 import { agentsHomeAr } from "./ar/agents-home";
 import { billingAr } from "./ar/billing";
@@ -19,7 +18,6 @@ import { crmAr } from "./ar/crm";
 import { inboxAr } from "./ar/inbox";
 import { inspectorAr } from "./ar/inspector";
 import { knowledgeAr } from "./ar/knowledge";
-import { tablesAr } from "./ar/tables";
 import { versionsAr } from "./ar/versions";
 import { workspaceAr } from "./ar/workspace";
 import { workspaceExtrasAr } from "./ar/workspace-extras";
@@ -239,13 +237,11 @@ export const ar: Record<MessageKey, string> = {
   ...workspaceExtrasAr,
   ...billingAr,
   ...workspaceAr,
-  ...agencyAr,
   ...connectionsAr,
   ...inboxAr,
   "integrations.tab": "التكاملات",
   ...crmAr,
   ...cardsAr,
-  ...tablesAr,
   ...knowledgeAr,
   ...buildAr,
   ...agentsHomeAr,

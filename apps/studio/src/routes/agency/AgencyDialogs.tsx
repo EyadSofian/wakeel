@@ -5,12 +5,12 @@ import { Button, Dialog, Field, Input, Select } from "@wakeel/ui";
 import { api } from "@wakeel/web/api";
 import { type ReactNode, useState } from "react";
 import type { z } from "zod";
-import { useT } from "../../i18n";
 import { ProblemBanner } from "../../shell/ProblemBanner";
+import { useAgencyT } from "./copy";
 import { agencyKeys } from "./model";
 
 export function NewClient({ agencyId, close }: { agencyId: string; close: () => void }) {
-  const t = useT();
+  const t = useAgencyT();
   const client = useQueryClient();
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
@@ -71,7 +71,7 @@ export function NewClient({ agencyId, close }: { agencyId: string; close: () => 
 }
 
 export function AddMember({ agencyId, close }: { agencyId: string; close: () => void }) {
-  const t = useT();
+  const t = useAgencyT();
   const client = useQueryClient();
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<Exclude<AgencyRole, "owner">>("developer");
@@ -155,7 +155,7 @@ export function RevokeAccess({
   clientName: string;
   close: () => void;
 }) {
-  const t = useT();
+  const t = useAgencyT();
   const client = useQueryClient();
   const revoke = useMutation({
     mutationFn: () => api("DELETE", `/v1/agencies/${agencyId}/clients/${workspaceId}/access/${member.id}`),
@@ -202,7 +202,7 @@ export function GrantAccess({
   clients: AgencyClientSummary[];
   close: () => void;
 }) {
-  const t = useT();
+  const t = useAgencyT();
   const client = useQueryClient();
   const [workspaceId, setWorkspaceId] = useState(clients.at(0)?.workspaceId ?? "");
   const [role, setRole] = useState<ClientAccessRole>("builder");

@@ -6,10 +6,11 @@ import { api } from "@wakeel/web/api";
 import { useState } from "react";
 import { useAgentCrumbs } from "../../agents/Breadcrumb";
 import { tablePath, useTableSchemas } from "../../api/tables";
-import { useLocale, useT } from "../../i18n";
+import { useLocale } from "../../i18n";
 import { AppShell } from "../../shell/AppShell";
 import { Page, PageHeader } from "../../shell/PageHeader";
 import { ProblemBanner } from "../../shell/ProblemBanner";
+import { useTablesT } from "./copy";
 import { TableEditor } from "./TableEditor";
 import { TableGrid } from "./TableGrid";
 
@@ -40,7 +41,8 @@ export function TablesScreen({
 }
 
 function TablesList({ workspaceId, botId }: { workspaceId: string; botId: string }) {
-  const { t, formatNumber } = useLocale();
+  const t = useTablesT();
+  const { formatNumber } = useLocale();
   const list = useTableSchemas(workspaceId, botId);
   const [creating, setCreating] = useState(false);
   const client = useQueryClient();
@@ -97,7 +99,7 @@ function TablesList({ workspaceId, botId }: { workspaceId: string; botId: string
 }
 
 function TableDetail({ workspaceId, botId, id }: { workspaceId: string; botId: string; id: string }) {
-  const t = useT();
+  const t = useTablesT();
   const root = tablePath(workspaceId, botId);
   const path = `${root}/${id}`;
   const client = useQueryClient();

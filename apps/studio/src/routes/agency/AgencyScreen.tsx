@@ -6,11 +6,12 @@ import { Activity, Building2, Users } from "lucide-react";
 import { useState } from "react";
 import { z } from "zod";
 import { keys, useAgencies, useQuota } from "../../api/queries";
-import { useLocale, useT } from "../../i18n";
+import { useLocale } from "../../i18n";
 import { AppShell } from "../../shell/AppShell";
 import { Page, PageHeader } from "../../shell/PageHeader";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 import { Clients } from "./Clients";
+import { useAgencyT } from "./copy";
 import { agencyKeys, YOU_ARE } from "./model";
 import { Team } from "./Team";
 
@@ -21,7 +22,7 @@ import { Team } from "./Team";
  */
 
 export function AgencyScreen({ workspaceId }: { workspaceId: string }) {
-  const t = useT();
+  const t = useAgencyT();
   const agencies = useAgencies();
   const quota = useQuota(workspaceId);
   // The agency this workspace is home to, or else the first agency the person belongs to.
@@ -46,7 +47,7 @@ export function AgencyScreen({ workspaceId }: { workspaceId: string }) {
 }
 
 function OpenAgency({ workspaceId, onAgencyPlan }: { workspaceId: string; onAgencyPlan: boolean }) {
-  const t = useT();
+  const t = useAgencyT();
   const client = useQueryClient();
   const [name, setName] = useState("");
   const open = useMutation({
@@ -84,7 +85,8 @@ function OpenAgency({ workspaceId, onAgencyPlan }: { workspaceId: string; onAgen
 }
 
 function Dashboard({ agency }: { agency: AgencySummary }) {
-  const { t, formatNumber } = useLocale();
+  const t = useAgencyT();
+  const { formatNumber } = useLocale();
   const [tab, setTab] = useState<"clients" | "team">("clients");
   const manages = agency.permissions.includes("clients.manage");
   const team = agency.permissions.includes("members.manage");

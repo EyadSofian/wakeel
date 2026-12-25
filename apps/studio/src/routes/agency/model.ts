@@ -1,13 +1,13 @@
 // The agency dashboard's query keys and the catalogue keys for roles and access levels.
 import type { AgencyRole, ClientAccessRole } from "@wakeel/contracts/browser";
-import type { MessageKey } from "../../i18n";
+import type { AgencyKey } from "./copy";
 
 export const agencyKeys = {
   clients: (id: string) => ["agencies", id, "clients"] as const,
   members: (id: string) => ["agencies", id, "members"] as const,
 };
 
-export const ROLE_LABEL: Record<AgencyRole, MessageKey> = {
+export const ROLE_LABEL: Record<AgencyRole, AgencyKey> = {
   owner: "agency.role.owner",
   admin: "agency.role.admin",
   developer: "agency.role.developer",
@@ -16,7 +16,7 @@ export const ROLE_LABEL: Record<AgencyRole, MessageKey> = {
 };
 
 /** "You are … of this agency.", one sentence per role so each language words it whole. */
-export const YOU_ARE: Record<AgencyRole, MessageKey> = {
+export const YOU_ARE: Record<AgencyRole, AgencyKey> = {
   owner: "agency.youAre.owner",
   admin: "agency.youAre.admin",
   developer: "agency.youAre.developer",
@@ -24,7 +24,7 @@ export const YOU_ARE: Record<AgencyRole, MessageKey> = {
   support: "agency.youAre.support",
 };
 
-export const ACCESS_LABEL: Record<ClientAccessRole, MessageKey> = {
+export const ACCESS_LABEL: Record<ClientAccessRole, AgencyKey> = {
   admin: "agency.access.admin",
   builder: "agency.access.builder",
   viewer: "agency.access.viewer",
