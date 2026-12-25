@@ -277,7 +277,8 @@ describe("lookups (ADR-015)", () => {
     // three; 0009 adds the webhook janitor's (ADR-028); 0017 the knowledge base re-sync's (ADR-042);
     // 0032 its successor with SharePoint sources (ADR-087 §6), as the migrator cannot replace the old one.
     // 0052 the one after it, with database sources (ADR-137 §4).
-    // 0035 adds the Back Office's three (ADR-098 §6); 0042 the inbox's six (ADR-114).
+    // 0035 adds the Back Office's three (ADR-098 §6); 0042 the inbox's six (ADR-114);
+    // 0054 the inbox's files: those to fetch, messages held for one, and those no message carries (ADR-133).
     expect(rows.map((r) => r.proname)).toEqual([
       "active_trials",
       "api_key_by_prefix",
@@ -285,6 +286,9 @@ describe("lookups (ADR-015)", () => {
       "conversation_workspace",
       "conversations_expired",
       "conversations_to_wake",
+      "inbox_files_unused",
+      "inbox_holds_due",
+      "inbox_media_due",
       "invitation_by_token_hash",
       "kb_sources_due",
       "kb_sources_due_v2",
@@ -337,9 +341,9 @@ describe("lookups (ADR-015)", () => {
     ]);
     expect(rows.filter((row) => maintenance.has(row.fn))).toHaveLength(2);
     // Nine lookups since 0032 added kb_sources_due_v2 (ADR-087 §6); twelve since 0035 (ADR-098 §6);
-    // twenty since 0052 added kb_sources_due_v3 (ADR-137);
-    // eighteen since 0042 (the inbox: channel, receipts, sends, agent output, snoozes, thread of a conversation); nineteen since 0043 (task reminders).
-    expect(rows.filter((row) => !maintenance.has(row.fn))).toHaveLength(20);
+    // eighteen since 0042 (the inbox: channel, receipts, sends, agent output, snoozes, thread of a conversation); nineteen since 0043 (task reminders);
+    // twenty since 0052 added kb_sources_due_v3 (ADR-137); twenty-three since 0054 (inbox files, ADR-133).
+    expect(rows.filter((row) => !maintenance.has(row.fn))).toHaveLength(23);
     for (const r of rows) {
       const ddl = maintenance.has(r.fn);
       expect(r, r.fn).toMatchObject({ owner: ddl ? "app_migrator" : "app_lookup", public_exec: false, rw_exec: true });

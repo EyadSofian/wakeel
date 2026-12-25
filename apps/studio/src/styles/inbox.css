@@ -510,7 +510,6 @@ li:first-child > .wk-thread-row {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
-.wk-msg__file,
 .wk-msg__label {
   display: flex;
   align-items: center;

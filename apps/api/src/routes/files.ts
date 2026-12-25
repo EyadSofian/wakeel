@@ -7,7 +7,7 @@ import {
   type FileResponse,
   type PresignedRequest,
 } from "@wakeel/contracts";
-import { assertWithinPlan, createFile, type FileRecord, getBot, getFile, markFileReady } from "@wakeel/db";
+import { assertWithinPlan, createFile, type FileRecord, getBot, getFile, markFileReady, type Tx } from "@wakeel/db";
 import { audit } from "@wakeel/telemetry";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -37,6 +37,13 @@ const invalid = (path: string, code: string, message: string) =>
 
 /** The declared type without parameters (`text/plain; charset=utf-8` → `text/plain`), lowercased. */
 const baseMime = (mime: string) => (mime.split(";")[0] ?? "").trim().toLowerCase();
+
+/** Inbox files have their own routes, where who may see the conversation is checked (ADR-133 §5). */
+async function getSourceFile(tx: Tx, fileId: string): Promise<FileRecord> {
+  const file = await getFile(tx, fileId);
+  if (file.purpose === "inbox_media") throw new AppError("not_found");
+  return file;
+}
 
 const fileParam = (request: FastifyRequest) => pathParams(z.object({ fileId: FileId }), request).fileId;
 
@@ -92,13 +99,13 @@ export async function fileRoutes(app: FastifyInstance, deps: StudioDeps): Promis
   app.get(`${base}/:fileId`, async (request, reply) => {
     const ctx = await requirePermission(deps, request, reply, "bot.read");
     const fileId = fileParam(request);
-    return toResponse(await deps.db.withWorkspace(ctx.workspaceId, (tx) => getFile(tx, fileId)));
+    return toResponse(await deps.db.withWorkspace(ctx.workspaceId, (tx) => getSourceFile(tx, fileId)));
   });
 
   app.post(`${base}/:fileId/complete`, async (request, reply) => {
     const ctx = await requirePermission(deps, request, reply, "bot.update");
     const fileId = fileParam(request);
-    const file = await deps.db.withWorkspace(ctx.workspaceId, (tx) => getFile(tx, fileId));
+    const file = await deps.db.withWorkspace(ctx.workspaceId, (tx) => getSourceFile(tx, fileId));
     if (file.status === "ready") return toResponse(file);
     const head = await deps.objectStore.head(file.key);
     if (!head || head.size !== file.size || (head.mime !== undefined && baseMime(head.mime) !== file.mime)) {
@@ -119,7 +126,7 @@ export async function fileRoutes(app: FastifyInstance, deps: StudioDeps): Promis
   app.get(`${base}/:fileId/download`, async (request, reply) => {
     const ctx = await requirePermission(deps, request, reply, "bot.read");
     const fileId = fileParam(request);
-    const file = await deps.db.withWorkspace(ctx.workspaceId, (tx) => getFile(tx, fileId));
+    const file = await deps.db.withWorkspace(ctx.workspaceId, (tx) => getSourceFile(tx, fileId));
     if (file.status !== "ready") throw new AppError("upload_incomplete");
     const ttl = FILE_LIMITS.downloadUrlSeconds;
     const res: PresignedRequest = {

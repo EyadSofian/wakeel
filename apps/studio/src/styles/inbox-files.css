@@ -1,0 +1,217 @@
+/* Files and templates in the inbox (ADR-133). Loaded with the inbox, not with every page. */
+.wk-file {
+  display: flex;
+  min-inline-size: 0;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.wk-file__open {
+  display: block;
+  min-block-size: var(--space-10);
+  border-radius: var(--radius-md);
+  background: var(--bg-muted);
+  overflow: hidden;
+}
+.wk-file__picture {
+  display: block;
+  max-inline-size: 100%;
+  max-block-size: 40vh;
+  border-radius: var(--radius-md);
+  object-fit: contain;
+}
+.wk-file__audio {
+  max-inline-size: 100%;
+}
+.wk-file__row,
+.wk-file__state {
+  display: flex;
+  min-inline-size: 0;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  font-size: var(--font-size-small);
+  text-align: start;
+}
+.wk-file__row {
+  padding: var(--space-3) var(--space-4);
+  border: var(--size-hairline) solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+.wk-file__row:hover:not(:disabled) {
+  background: var(--bg-subtle);
+}
+.wk-file__state {
+  color: var(--text-secondary);
+}
+.wk-file__state[data-failed] {
+  color: var(--error);
+}
+.wk-file__row svg,
+.wk-file__state svg,
+.wk-attached svg {
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
+  flex: none;
+}
+.wk-file__name {
+  overflow: hidden;
+  min-inline-size: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wk-file__size {
+  flex: none;
+  color: var(--text-secondary);
+}
+.wk-file__read {
+  color: var(--text-secondary);
+  font-size: var(--font-size-small);
+}
+.wk-file__read summary {
+  cursor: pointer;
+  font-weight: var(--type-weight-medium);
+}
+.wk-file__read p {
+  margin: var(--space-2) 0 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.wk-attached {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-4) var(--space-6) 0;
+  list-style: none;
+}
+.wk-attached__item {
+  display: flex;
+  max-inline-size: 100%;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: var(--size-hairline) solid var(--border-strong);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-small);
+}
+.wk-attached__item[data-failed] {
+  border-color: var(--error);
+}
+.wk-attached__text {
+  display: flex;
+  min-inline-size: 0;
+  flex-direction: column;
+}
+.wk-attached__state {
+  color: var(--text-secondary);
+  font-size: var(--font-size-micro);
+}
+.wk-attached__item[data-failed] .wk-attached__state {
+  color: var(--error);
+}
+.wk-attached__act {
+  display: inline-flex;
+  flex: none;
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+}
+.wk-attached__act:hover {
+  background: var(--bg-muted);
+  color: var(--text-primary);
+}
+.wk-composer__tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.wk-template__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wk-template {
+  display: flex;
+  inline-size: 100%;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-5);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  text-align: start;
+}
+button.wk-template:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-subtle);
+}
+.wk-template__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  color: var(--text-primary);
+  font-weight: var(--type-weight-medium);
+}
+.wk-template__name > span,
+.wk-template__why {
+  color: var(--text-secondary);
+  font-size: var(--font-size-micro);
+  font-weight: var(--type-weight-regular);
+}
+.wk-template__body {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: var(--font-size-small);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.wk-template__preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border: var(--size-hairline) solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+}
+.wk-template__preview h3 {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--font-size-small);
+  font-weight: var(--type-weight-medium);
+}
+.wk-template__preview ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wk-template__preview li {
+  padding: var(--space-2) var(--space-4);
+  border: var(--size-hairline) solid var(--border-strong);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-small);
+}
+
+/* Beside the customer panel on a small screen the name comes first; who holds the conversation is in that panel. */
+.wk-thread-head {
+  container-type: inline-size;
+}
+@container (max-width: 30rem) {
+  .wk-thread-head .wk-handler {
+    display: none;
+  }
+}

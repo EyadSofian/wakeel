@@ -1,8 +1,8 @@
-import { driverFor, egressHttp } from "@wakeel/channels";
+import { driverFor, egressDownload, egressHttp } from "@wakeel/channels";
 import type { InboxEvent } from "@wakeel/contracts";
 import { fireReminder } from "@wakeel/crm/store";
-import type { Database, Keyring } from "@wakeel/db";
-import { applyBatch, dispatchOutbound } from "@wakeel/inbox/pipeline";
+import type { Database, Keyring, ObjectStore } from "@wakeel/db";
+import { applyBatch, dispatchOutbound, type MediaDeps, processMedia, releaseThread } from "@wakeel/inbox/pipeline";
 import {
   consumeAgentOutput,
   finishReceipt,
@@ -26,6 +26,10 @@ export type InboxJob =
   | { kind: "agent-output"; workspaceId: string; threadId: string }
   | { kind: "outbound"; workspaceId: string; outboundId: string }
   | { kind: "wake"; workspaceId: string; cycleId: string }
+  /** A customer's file to fetch, store and read (ADR-133). */
+  | { kind: "media"; workspaceId: string; attachmentId: string }
+  /** Messages held for a file that never finished. */
+  | { kind: "hold-release"; workspaceId: string; threadId: string }
   | { kind: "task-reminder"; workspaceId: string; taskId: string };
 
 export interface InboxDeps {
@@ -35,6 +39,9 @@ export interface InboxDeps {
   egressUrl: string;
   egressToken: string;
   owner: string;
+  objectStore: ObjectStore;
+  /** Reads a picture or a recording for a waiting agent. */
+  understand: MediaDeps["understand"];
   /** Redis PUBLISH of a realtime event (ids only, ADR-114 §6). */
   publish: (workspaceId: string, event: InboxEvent) => Promise<void>;
   enqueueTurn: (conversationId: string) => Promise<void>;
@@ -56,7 +63,11 @@ export function inboxEnqueuer(queue: Queue): (job: InboxJob, delayMs?: number) =
             ? `outbound:${job.outboundId}`
             : job.kind === "wake"
               ? `wake:${job.cycleId}`
-              : `task-reminder:${job.taskId}`;
+              : job.kind === "media"
+                ? `media:${job.attachmentId}`
+                : job.kind === "hold-release"
+                  ? `hold-release:${job.threadId}`
+                  : `task-reminder:${job.taskId}`;
     await queue.add(job.kind, job, {
       jobId: delayMs ? `${id}:${Date.now()}` : id,
       ...(delayMs ? { delay: delayMs } : {}),
@@ -100,6 +111,7 @@ async function processReceipt(deps: InboxDeps, workspaceId: string, receiptId: s
       onError: (err) => deps.logger.error({ err, receiptId }, "a message in a webhook body failed"),
     });
     for (const conversationId of applied.turns) await deps.enqueueTurn(conversationId);
+    for (const attachmentId of applied.media) await deps.add({ kind: "media", workspaceId, attachmentId });
     await publishAll(deps, workspaceId, applied.events);
     await deps.db.withWorkspace(workspaceId, (tx) =>
       applied.failed > 0
@@ -131,6 +143,7 @@ async function processOutbound(deps: InboxDeps, workspaceId: string, outboundId:
       http: (ws) => egressHttp({ egressUrl: deps.egressUrl, egressToken: deps.egressToken, workspaceId: ws }),
       now: deps.now ?? (() => new Date()),
       owner: deps.owner,
+      objectStore: deps.objectStore,
     },
     workspaceId,
     outboundId,
@@ -140,6 +153,38 @@ async function processOutbound(deps: InboxDeps, workspaceId: string, outboundId:
     await deps.add({ kind: "outbound", workspaceId, outboundId }, 5_000);
   }
   await publishAll(deps, workspaceId, report.events);
+}
+
+async function processFile(deps: InboxDeps, workspaceId: string, attachmentId: string): Promise<void> {
+  const now = deps.now ?? (() => new Date());
+  const egress = (ws: string) => ({ egressUrl: deps.egressUrl, egressToken: deps.egressToken, workspaceId: ws });
+  const report = await processMedia(
+    {
+      db: deps.db,
+      keyring: deps.keyring,
+      objectStore: deps.objectStore,
+      http: (ws) => egressHttp(egress(ws)),
+      download: (ws) => egressDownload(egress(ws)),
+      understand: deps.understand,
+      now,
+      log: (message, fields) => deps.logger.warn(fields, message),
+    },
+    workspaceId,
+    attachmentId,
+  );
+  if (report.retryAt)
+    await deps.add(
+      { kind: "media", workspaceId, attachmentId },
+      Math.max(1, report.retryAt.getTime() - now().getTime()),
+    );
+  for (const conversationId of report.turns) await deps.enqueueTurn(conversationId);
+  await publishAll(deps, workspaceId, report.events);
+}
+
+async function processHold(deps: InboxDeps, workspaceId: string, threadId: string): Promise<void> {
+  const released = await releaseThread({ db: deps.db, now: deps.now ?? (() => new Date()) }, workspaceId, threadId);
+  for (const conversationId of released.turns) await deps.enqueueTurn(conversationId);
+  await publishAll(deps, workspaceId, released.events);
 }
 
 async function processWake(deps: InboxDeps, workspaceId: string, cycleId: string): Promise<void> {
@@ -159,19 +204,23 @@ async function processTaskReminder(deps: InboxDeps, workspaceId: string, taskId:
 
 /** Finds what is due and enqueues it. Runs every second; every enqueue is de-duplicated by id. */
 export async function sweepInbox(deps: InboxDeps): Promise<number> {
-  const [receipts, outbound, threads, snoozes, reminders] = await Promise.all([
+  const [receipts, outbound, threads, snoozes, reminders, media, holds] = await Promise.all([
     deps.db.lookup.inboxReceiptsDue(50),
     deps.db.lookup.inboxOutboundDue(50),
     deps.db.lookup.inboxThreadsWithAgentOutput(50),
     deps.db.lookup.inboxSnoozesDue(50),
     deps.db.lookup.crmTaskRemindersDue(50),
+    deps.db.lookup.inboxMediaDue(50),
+    deps.db.lookup.inboxHoldsDue(50),
   ]);
   for (const r of receipts) await deps.add({ kind: "receipt", ...r });
   for (const o of outbound) await deps.add({ kind: "outbound", ...o });
   for (const t of threads) await deps.add({ kind: "agent-output", ...t });
   for (const s of snoozes) await deps.add({ kind: "wake", ...s });
   for (const r of reminders) await deps.add({ kind: "task-reminder", ...r });
-  return receipts.length + outbound.length + threads.length + snoozes.length + reminders.length;
+  for (const m of media) await deps.add({ kind: "media", ...m });
+  for (const h of holds) await deps.add({ kind: "hold-release", ...h });
+  return [receipts, outbound, threads, snoozes, reminders, media, holds].reduce((n, due) => n + due.length, 0);
 }
 
 export function inboxProcessor(deps: InboxDeps): Processor {
@@ -187,6 +236,10 @@ export function inboxProcessor(deps: InboxDeps): Processor {
         return processOutbound(deps, data.workspaceId, data.outboundId);
       case "wake":
         return processWake(deps, data.workspaceId, data.cycleId);
+      case "media":
+        return processFile(deps, data.workspaceId, data.attachmentId);
+      case "hold-release":
+        return processHold(deps, data.workspaceId, data.threadId);
       case "task-reminder":
         return processTaskReminder(deps, data.workspaceId, data.taskId);
     }

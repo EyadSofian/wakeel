@@ -43,8 +43,8 @@ export const WIDGET_RUNTIME = String.raw`(cfg) => {
   const embedded = Boolean(mount);
   const rtl = cfg.lang === "ar";
   const T = rtl
-    ? { send: "إرسال", placeholder: "اكتب رسالتك", open: "افتح المحادثة", close: "إغلاق المحادثة", error: "تعذر الإرسال. حاول مرة أخرى.", typing: "يكتب…", staff: "فريق الدعم", preview: "هذه معاينة، ولا تُرسل الرسائل منها.", restart: "محادثة جديدة" }
-    : { send: "Send", placeholder: "Type your message", open: "Open chat", close: "Close chat", error: "Could not send. Try again.", typing: "Typing…", staff: "Support team", preview: "This is a preview. Messages are not sent.", restart: "New conversation" };
+    ? { send: "إرسال", placeholder: "اكتب رسالتك", open: "افتح المحادثة", close: "إغلاق المحادثة", error: "تعذر الإرسال. حاول مرة أخرى.", typing: "يكتب…", staff: "فريق الدعم", file: "ملف", preview: "هذه معاينة، ولا تُرسل الرسائل منها.", restart: "محادثة جديدة" }
+    : { send: "Send", placeholder: "Type your message", open: "Open chat", close: "Close chat", error: "Could not send. Try again.", typing: "Typing…", staff: "Support team", file: "File", preview: "This is a preview. Messages are not sent.", restart: "New conversation" };
   const store = "wakeel-chat-" + cfg.id;
   let session = null;
   try { session = JSON.parse(localStorage.getItem(store) || "null"); } catch (e) { session = null; }
@@ -247,7 +247,10 @@ export const WIDGET_RUNTIME = String.raw`(cfg) => {
     if (m.author === "staff" || m.author === "member") list.append(el("div", "wk-who", m.staffName || T.staff));
     if (m.text) bubble(m.text, mine);
     for (const url of m.images || []) if (/^https:\/\//.test(url)) list.append(picture(url, "wk-img"));
-    for (const f of m.files || []) if (/^https:\/\//.test(f.url)) bubble(f.name + "\n" + f.url, false);
+    for (const f of m.files || []) if (/^https:\/\//.test(f.url)) {
+      const b = bubble("", false); const a = el("a", "", f.name || T.file);
+      a.href = f.url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.dir = "auto"; b.append(a);
+    }
     if (m.cards && m.cards.length) cards(m.cards);
     if (m.choices && m.choices.length) lastPills = pills(m.choices, (it) => submit(it.value, it.label));
   };

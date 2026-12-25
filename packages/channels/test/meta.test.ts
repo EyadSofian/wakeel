@@ -1,5 +1,8 @@
 import { describe, expect, test } from "vitest";
 import {
+  type DownloadPort,
+  DownloadTooLarge,
+  egressDownload,
   type HttpRequest,
   type HttpResponse,
   hmacHex,
@@ -603,4 +606,123 @@ describe("Messenger and Instagram", () => {
     expect((await messengerDriver.health?.(ctx(recorder(ok({ name: "Page" })).http)))?.health).toBe("healthy");
     expect((await instagramDriver.health?.(ctx(recorder(fail(400, { code: 190 })).http)))?.health).toBe("error");
   });
+});
+
+describe("WhatsApp media", () => {
+  const link = "https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=1";
+  const run = (answer: { status: number; text: string }, file: Awaited<ReturnType<DownloadPort>>) => {
+    const downloads: Parameters<DownloadPort>[0][] = [];
+    const result = whatsappDriver.fetchMedia?.("media-1", {
+      secrets: { accessToken: "tok-canary" },
+      settings: { phoneNumberId: "109" },
+      http: async () => ({ headers: {}, ...answer }),
+      download: async (r) => {
+        downloads.push(r);
+        return file;
+      },
+    });
+    return { result, downloads };
+  };
+  const bytes = new Uint8Array([1, 2]);
+
+  test("the id becomes a short-lived link, downloaded with the token", async () => {
+    const { result, downloads } = run(
+      { status: 200, text: JSON.stringify({ url: link, mime_type: "audio/ogg; codecs=opus" }) },
+      { status: 200, mimeType: "application/octet-stream", bytes },
+    );
+    expect(await result).toEqual({ ok: true, bytes, mimeType: "audio/ogg; codecs=opus" });
+    expect(downloads).toEqual([{ url: link, headers: { authorization: "Bearer tok-canary" } }]);
+  });
+
+  test.each([
+    "https://evil.test/file",
+    "https://fbsbx.com.evil.test/file",
+    "http://lookaside.fbsbx.com/file",
+    "not a url",
+  ])("the token is never sent to %s", async (url) => {
+    const { result, downloads } = run(
+      { status: 200, text: JSON.stringify({ url }) },
+      { status: 200, mimeType: null, bytes },
+    );
+    expect(await result).toMatchObject({ ok: false, retry: false });
+    expect(downloads).toEqual([]);
+  });
+
+  test("an expired id is final, a busy provider is tried again, a dead token says so", async () => {
+    const error = (status: number, code: number) =>
+      run({ status, text: JSON.stringify({ error: { code } }) }, { status: 200, mimeType: null, bytes }).result;
+    expect(await error(400, 100)).toEqual({ ok: false, code: "expired", retry: false });
+    expect(await error(500, 2)).toEqual({ ok: false, code: "unavailable", retry: true });
+    expect(await error(401, 190)).toEqual({ ok: false, code: "not_configured", retry: false });
+  });
+});
+
+describe("WhatsApp templates", () => {
+  test("every page is read by cursor, and the token stays in the header", async () => {
+    const urls: string[] = [];
+    const page = (id: string, next?: string) =>
+      JSON.stringify({
+        data: [{ id, name: `t${id}`, language: "ar", category: "UTILITY", status: "APPROVED", components: [] }],
+        paging: next ? { next: "https://graph.facebook.com/x?access_token=leak", cursors: { after: next } } : {},
+      });
+    const result = await whatsappDriver.listTemplates?.({
+      secrets: { accessToken: "tok-canary" },
+      settings: { businessAccountId: "555" },
+      http: async (r) => {
+        urls.push(r.url);
+        return { status: 200, headers: {}, text: urls.length === 1 ? page("1", "CUR") : page("2") };
+      },
+    });
+    expect(result).toMatchObject({ ok: true, templates: [{ name: "t1", status: "approved" }, { name: "t2" }] });
+    expect(urls[1]).toContain("after=CUR");
+    expect(urls.join()).not.toMatch(/tok-canary|leak/);
+  });
+
+  test("without the account id nothing is called", async () => {
+    const result = await whatsappDriver.listTemplates?.({
+      secrets: { accessToken: "t" },
+      settings: {},
+      http: async () => {
+        throw new Error("must not be called");
+      },
+    });
+    expect(result).toMatchObject({ ok: false, code: "not_configured" });
+  });
+
+  test("named values are sent with their names", async () => {
+    let sent = "";
+    await whatsappDriver.send(
+      {
+        to: "2010",
+        clientKey: "k",
+        messageId: "m",
+        kind: "template",
+        body: "",
+        template: { name: "order", language: "en", params: ["A-1"], names: ["order_number"] },
+      },
+      {
+        secrets: { accessToken: "t" },
+        settings: { phoneNumberId: "109" },
+        http: async (r) => {
+          sent = r.body ?? "";
+          return { status: 200, headers: {}, text: "{}" };
+        },
+      },
+    );
+    expect(JSON.parse(sent).template.components[0].parameters).toEqual([
+      { type: "text", parameter_name: "order_number", text: "A-1" },
+    ]);
+  });
+});
+
+test("a file past the limit is told apart from a failed download", async () => {
+  const port = (title: string) =>
+    egressDownload({
+      egressUrl: "http://egress",
+      egressToken: "t",
+      workspaceId: "ws",
+      fetchImpl: async () => new Response(JSON.stringify({ code: "fetch_failed", title }), { status: 502 }),
+    })({ url: "https://x.test/f" });
+  await expect(port("x.test: the response is larger than 16 MB")).rejects.toBeInstanceOf(DownloadTooLarge);
+  await expect(port("x.test: the response ended early")).rejects.not.toBeInstanceOf(DownloadTooLarge);
 });

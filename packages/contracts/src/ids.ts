@@ -71,6 +71,8 @@ export const ENTITY_PREFIXES = [
   "imsg",
   "iout",
   "iatt",
+  // ADR-133: a WhatsApp template synced from the channel's business account.
+  "tmpl",
   "inote",
   "own",
   "rd",

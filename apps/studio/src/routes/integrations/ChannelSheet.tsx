@@ -8,6 +8,8 @@ import { useLocale, useT } from "../../i18n";
 import { useSettingsT } from "../../i18n/settings-copy";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 import { ChannelMark } from "../inbox/ChannelMark";
+import { ChannelTemplates } from "../inbox/ChannelTemplates";
+import { useFilesT } from "../inbox/files-copy";
 import { KIND_LABEL } from "../inbox/model";
 import { SimulatorDialog } from "./ChannelDialogs";
 import { State } from "./ConnectedTable";
@@ -51,6 +53,7 @@ function Body({
 }) {
   const t = useT();
   const s = useSettingsT();
+  const f = useFilesT();
   const { formatDate } = useLocale();
   const navigate = useNavigate();
   const update = useUpdateChannel(workspaceId);
@@ -60,6 +63,7 @@ function Body({
   const bots = useBots(workspaceId);
   const [confirming, setConfirming] = useState(false);
   const [trying, setTrying] = useState(false);
+  const [templates, setTemplates] = useState(false);
   const state = channelState(c);
   const paused = c.status === "paused";
   const error = check.error ?? update.error ?? setup.error;
@@ -108,6 +112,7 @@ function Body({
               {t("inbox.channels.action.customize")}
             </Button>
           ) : null}
+          {c.kind === "whatsapp" ? <Button onClick={() => setTemplates(true)}>{f("templates.manage")}</Button> : null}
           <Button disabled={check.isPending} onClick={() => check.mutate(c.id)}>
             {t("inbox.channels.action.check")}
           </Button>
@@ -179,6 +184,9 @@ function Body({
       >
         {del.isError ? <ProblemBanner error={del.error} /> : null}
       </Dialog>
+      {templates ? (
+        <ChannelTemplates workspaceId={workspaceId} channel={c} onClose={() => setTemplates(false)} />
+      ) : null}
       {trying ? <SimulatorDialog workspaceId={workspaceId} channel={c} onClose={() => setTrying(false)} /> : null}
     </div>
   );

@@ -69,6 +69,7 @@ export const CycleId = entityId("cyc");
 export const InboxMessageId = entityId("imsg");
 export const OutboundMessageId = entityId("iout");
 export const InboxAttachmentId = entityId("iatt");
+export const ChannelTemplateId = entityId("tmpl");
 export const InternalNoteId = entityId("inote");
 export const OwnershipChangeId = entityId("own");
 export const ReadStateId = entityId("rd");

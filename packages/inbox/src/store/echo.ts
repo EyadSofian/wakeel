@@ -5,6 +5,7 @@ import { responseClocks } from "../cycle";
 import { contactSearchText, previewText } from "../search";
 import { workspaceNow } from "./ids";
 import type { InboundCustomer, InboundMessageInput } from "./ingest";
+import { insertAttachments } from "./media";
 
 /**
  * Something the business sent from outside Wakeelk (a Business App echo, a message typed in
@@ -14,7 +15,7 @@ import type { InboundCustomer, InboundMessageInput } from "./ingest";
 export async function recordEcho(
   tx: Tx,
   input: { channelId: string; to: InboundCustomer; message: InboundMessageInput; now: Date },
-): Promise<{ threadId: string; messageId: string; duplicate: boolean } | null> {
+): Promise<{ threadId: string; messageId: string; duplicate: boolean; attachmentIds: string[] } | null> {
   await tx
     .insert(channelIdentities)
     .values({
@@ -54,7 +55,7 @@ export async function recordEcho(
         ),
       );
     // Our own sends come back as echoes carrying the id we stored: already ours, nothing to add.
-    if (dup) return { threadId: thread.id, messageId: dup.id, duplicate: true };
+    if (dup) return { threadId: thread.id, messageId: dup.id, duplicate: true, attachmentIds: [] };
   }
 
   const [live] = await tx
@@ -95,6 +96,7 @@ export async function recordEcho(
     payload: input.message.payload ?? {},
     createdAt: input.message.sentAt,
   });
+  const attachmentIds = await insertAttachments(tx, messageId, input.message.attachments ?? []);
   await tx
     .update(inboxThreads)
     .set({
@@ -105,7 +107,7 @@ export async function recordEcho(
       updatedAt: sql`now()`,
     })
     .where(eq(inboxThreads.id, thread.id));
-  return { threadId: thread.id, messageId, duplicate: false };
+  return { threadId: thread.id, messageId, duplicate: false, attachmentIds };
 }
 
 /** Everything we sent to this customer before `watermark` has been read (Messenger, Instagram). */

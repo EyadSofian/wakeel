@@ -30,7 +30,7 @@ afterAll(async () => {
   await started?.stop();
 });
 
-async function setup(options: { saved: boolean } = { saved: true }) {
+async function setup(options: { saved: boolean; anonymous?: boolean } = { saved: true }) {
   const userId = newId("usr");
   await bare("insert into users (id, email, name) values ($1, $2, 'Owner')", [userId, `${userId}@example.test`]);
   const { workspace } = await createWorkspace(db, {
@@ -62,7 +62,7 @@ async function setup(options: { saved: boolean } = { saved: true }) {
   const first = await db.withWorkspace(ws, (tx) =>
     recordInbound(tx, {
       channelId: channel.id,
-      from: { externalId: "visitor-1", name: "مي أحمد", phone: "+201012345678" },
+      from: { externalId: "visitor-1", name: "مي أحمد", ...(options.anonymous ? {} : { phone: "+201012345678" }) },
       message: { providerMessageId: "m1", kind: "text", body: "عايزة أحجز", sentAt: now() },
       now: now(),
     }),
@@ -181,9 +181,19 @@ describe("the agent's CRM port", () => {
     expect(await t.port.findDeals({ signal })).toEqual([]);
   });
 
-  test("without a saved contact every call says so and writes nothing", async () => {
+  test("a customer the channel knows by number gets a contact, and a deal can be made for them", async () => {
     const t = await setup({ saved: false });
-    // The customer's phone matches no contact, so the thread has none.
+    await t.port.createDeal({ title: "Course", signal });
+    expect(
+      await bare("select c.phone_e164 from deals d join contacts c on c.id = d.contact_id where d.workspace_id = $1", [
+        t.ws,
+      ]),
+    ).toEqual([{ phone_e164: "+201012345678" }]);
+  });
+
+  test("for an anonymous visitor every call says there is no contact and writes nothing", async () => {
+    const t = await setup({ saved: false, anonymous: true });
+    // The channel gives neither a number nor an address, so no contact is made (ADR-134).
     expect(await code(t.port.findDeals({ signal }))).toBe("not_found");
     expect(await code(t.port.createDeal({ title: "x", signal }))).toBe("not_found");
     expect(await bare("select count(*)::int as n from deals where workspace_id = $1", [t.ws])).toEqual([{ n: 0 }]);

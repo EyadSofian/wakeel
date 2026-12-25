@@ -19,7 +19,7 @@ export async function createFile(
   input: {
     workspaceId: string;
     botId: string | null;
-    purpose: "kb_source";
+    purpose: "kb_source" | "inbox_media";
     name: string;
     mime: string;
     size: number;
@@ -60,6 +60,11 @@ export async function markFileReady(tx: Tx, fileId: string): Promise<FileRecord>
     .returning();
   if (!row) throw new AppError("not_found");
   return row;
+}
+
+/** Removes the row; the caller deletes the object first, so a crash leaves something to find again. */
+export async function deleteFile(tx: Tx, fileId: string): Promise<void> {
+  await tx.delete(files).where(eq(files.id, fileId));
 }
 
 /** Recorded by the ingestion worker when it first reads the file (ADR-039 §2). */

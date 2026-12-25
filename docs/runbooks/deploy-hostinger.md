@@ -62,6 +62,10 @@ address. The connections are the rows of `integration_connections` with provider
 3. Migrations first when the release has any: `docker compose run --rm migrate`.
 4. `docker compose up -d <service>`; check `curl https://api.wakeelk.org/health/version`.
 
+The `channels` service signs links to files that staff send in the website chat (ADR-133 §2). Give
+`env/channels.env` the same `S3_*` values as `env/api.env`, `S3_PUBLIC_ENDPOINT` included. Without
+them it logs a warning at start and the visitor sees the file's name with no link.
+
 A variable change: edit `env/<service>.env`, then `docker compose up -d <service>`.
 
 ## Isolation of sandbox, parser and egress (security audit F-05)

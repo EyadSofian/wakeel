@@ -188,6 +188,14 @@ describe("size limit", () => {
     expect(reply.json.title).toContain("larger than 5 MB");
   });
 
+  test("a caller may ask for up to 16 MB, and no more", async () => {
+    const url = `http://public.test/bytes?n=${EGRESS_LIMITS.responseBytes + 1}`;
+    const reply = await callEgress(h, { url, maxResponseBytes: EGRESS_LIMITS.mediaResponseBytes });
+    expect(reply.json.status).toBe(200);
+    const over = await callEgress(h, { url, maxResponseBytes: EGRESS_LIMITS.mediaResponseBytes + 1 });
+    expect(over.json.code).toBe("validation_failed");
+  });
+
   test("a caller may ask for a lower limit", async () => {
     const reply = await callEgress(h, { url: "http://public.test/bytes?n=2000", maxResponseBytes: 1000 });
     expect(reply.json.code).toBe("fetch_failed");

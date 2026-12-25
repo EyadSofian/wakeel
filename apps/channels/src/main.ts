@@ -7,9 +7,10 @@ import {
   egressClientEnv,
   loadConfigOrExit,
   masterKeyEnv,
+  objectStoreEnv,
   redisEnv,
 } from "@wakeel/config";
-import { createDatabase } from "@wakeel/db";
+import { createDatabase, s3ObjectStore } from "@wakeel/db";
 import { createLogger } from "@wakeel/telemetry";
 import { Queue } from "bullmq";
 import { Redis } from "ioredis";
@@ -29,6 +30,24 @@ const channelsEnv = {
   },
 };
 
+/**
+ * The object store, only to sign links to files the staff sent (ADR-133 §2). Optional here: without
+ * it the chat still works, and a file is shown by its name.
+ */
+const fileLinksEnv = {
+  s3Endpoint: objectStoreEnv.s3Endpoint,
+  s3PublicEndpoint: objectStoreEnv.s3PublicEndpoint,
+  s3Region: objectStoreEnv.s3Region,
+  s3Bucket: { ...objectStoreEnv.s3Bucket, schema: objectStoreEnv.s3Bucket.schema.optional() },
+  s3AccessKeyId: { ...objectStoreEnv.s3AccessKeyId, schema: objectStoreEnv.s3AccessKeyId.schema.optional() },
+  s3SecretAccessKey: {
+    ...objectStoreEnv.s3SecretAccessKey,
+    schema: objectStoreEnv.s3SecretAccessKey.schema.optional(),
+  },
+};
+/** A visitor may come back to a chat the same day; reading it again makes new links. */
+const FILE_LINK_SECONDS = 12 * 60 * 60;
+
 const config = loadConfigOrExit({
   ...commonEnv,
   ...databaseEnv,
@@ -36,6 +55,7 @@ const config = loadConfigOrExit({
   ...masterKeyEnv,
   ...egressClientEnv,
   ...channelsEnv,
+  ...fileLinksEnv,
   // ADR-124 §3: the Studio frames the widget preview page; no other site may.
   studioOrigin: authEnv.studioOrigin,
 });
@@ -57,6 +77,19 @@ if (config) {
     current: { version: config.masterKeyVersion, key: config.masterKey.reveal() },
     previous: config.previousMasterKeys.reveal(),
   };
+  const secretAccessKey = config.s3SecretAccessKey.reveal();
+  const files =
+    config.s3Bucket && config.s3AccessKeyId && secretAccessKey
+      ? s3ObjectStore({
+          endpoint: config.s3Endpoint,
+          ...(config.s3PublicEndpoint ? { publicEndpoint: config.s3PublicEndpoint } : {}),
+          region: config.s3Region,
+          bucket: config.s3Bucket,
+          accessKeyId: config.s3AccessKeyId,
+          secretAccessKey,
+        })
+      : undefined;
+  if (!files) logger.warn("no object store settings: files staff send are shown to visitors by name only");
   const app = buildChannelsApp({
     db,
     studioOrigin: config.studioOrigin,
@@ -81,6 +114,9 @@ if (config) {
     // ADR-123: a desk channel's Chatwoot is a tenant address, so it is reached only through egress.
     deskHttp: (workspaceId) =>
       egressHttp({ egressUrl: config.egressUrl, egressToken: config.egressToken.reveal(), workspaceId }),
+    ...(files
+      ? { signFile: (key, name) => files.presignGet(key, { ttlSeconds: FILE_LINK_SECONDS, downloadName: name }) }
+      : {}),
     log: (code, data) => logger.warn({ code, ...data }, "web chat desk"),
   });
   await app.listen({ port: config.channelsPort, host: config.channelsHost });

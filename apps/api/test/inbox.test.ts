@@ -307,6 +307,92 @@ describe("a conversation from the simulator", () => {
     expect(res.body).toContain("attachmentIds");
   });
 
+  async function withThread() {
+    const t = await team();
+    const channelId = await simulator(t);
+    const sent = await t.owner.send("POST", `${t.base}/inbox/simulator/messages`, {
+      channelId,
+      customer: "v-1",
+      text: "hello",
+    });
+    return { ...t, channelId, thread: `${t.base}/inbox/threads/${sent.json().threadId}` };
+  }
+  const pdf = { fileName: "الجدول.pdf", mimeType: "application/pdf", sizeBytes: 4 };
+
+  test("a file is announced, uploaded, checked, then sent with the reply", async () => {
+    const t = await withThread();
+    expect((await t.viewer.send("POST", `${t.thread}/attachments`, pdf)).statusCode).toBe(403);
+    const refused = await t.agent.send("POST", `${t.thread}/attachments`, { ...pdf, mimeType: "text/html" });
+    expect(refused.statusCode).toBe(400);
+    const big = await t.agent.send("POST", `${t.thread}/attachments`, { ...pdf, sizeBytes: 11 * 1024 * 1024 });
+    expect(big.body).toContain("too_large");
+
+    const made = await t.agent.send("POST", `${t.thread}/attachments`, pdf);
+    expect(made.statusCode, made.body).toBe(201);
+    const { attachment, upload } = made.json();
+    const complete = `${t.base}/inbox/attachments/${attachment.id}/complete`;
+    expect((await t.agent.send("POST", complete)).json().code).toBe("upload_incomplete");
+    const reply = { clientKey: "key-file-0001", body: "", attachmentIds: [attachment.id] };
+    expect((await t.agent.send("POST", `${t.thread}/messages`, reply)).statusCode).toBe(400);
+
+    const key = new URL(upload.url).href.replace(/^memory:\/\/put\//, "").split("?")[0] as string;
+    await stack.objectStore.put(key, new Uint8Array(4), "application/pdf");
+    // Another member cannot finish or send what this one uploaded.
+    expect((await t.owner.send("POST", complete)).statusCode).toBe(404);
+    expect((await t.agent.send("POST", complete)).json()).toMatchObject({ status: "stored" });
+    const sent = await t.agent.send("POST", `${t.thread}/messages`, reply);
+    expect(sent.statusCode, sent.body).toBe(202);
+    const url = await t.agent.get(`${t.base}/inbox/attachments/${attachment.id}/url`);
+    expect(url.json().url).toContain(key);
+
+    // The knowledge base's file routes do not open a customer conversation's file.
+    const [file] = (await su("select file_id from inbox_attachments where id = $1", [attachment.id])) as {
+      file_id: string;
+    }[];
+    expect((await t.owner.get(`${t.base}/files/${file?.file_id}/download`)).statusCode).toBe(404);
+  });
+
+  test("templates are listed after a sync, which only an admin may run", async () => {
+    const t = await withThread();
+    const made = await t.owner.send("POST", `${t.base}/channels`, {
+      kind: "whatsapp",
+      name: "Line",
+      settings: { phoneNumberId: "109" },
+      secrets: { accessToken: "t", appSecret: "s" },
+    });
+    const templates = `${t.base}/channels/${made.json().channel.id}/templates`;
+    expect((await t.agent.get(templates)).json()).toEqual({ data: [], nextCursor: null });
+    expect((await t.agent.send("POST", `${templates}/sync`)).statusCode).toBe(403);
+    expect((await t.owner.send("POST", `${templates}/sync`)).json().code).toBe("template_account_missing");
+    // A channel without templates says so instead of showing an empty list as success.
+    const none = await t.owner.send("POST", `${t.base}/channels/${t.channelId}/templates/sync`);
+    expect(none.json().code).toBe("template_not_sendable");
+  });
+
+  test("a conversation is assigned only to someone who can reply", async () => {
+    const t = await withThread();
+    const members = (await su("select id, role from memberships where workspace_id = $1", [t.ws])) as {
+      id: string;
+      role: string;
+    }[];
+    const id = (role: string) => members.find((x) => x.role === role)?.id;
+    const assign = (membershipId: unknown) => t.owner.send("POST", `${t.thread}/assign`, { membershipId });
+    expect((await assign(id("agent"))).statusCode).toBe(200);
+    expect((await assign(id("viewer"))).statusCode).toBe(400);
+    expect((await assign(null)).statusCode).toBe(200);
+    // The same person, once they may open Studio only (ADR-136): nobody would see the conversation.
+    await su("update memberships set access = 'studio' where id = $1", [id("agent")]);
+    expect((await assign(id("agent"))).statusCode).toBe(400);
+    await su("update memberships set access = 'desk' where id = $1", [id("agent")]);
+    expect((await assign(id("agent"))).statusCode).toBe(200);
+    expect((await assign(null)).statusCode).toBe(200);
+    const other = await team();
+    const theirs = (await su("select id from memberships where workspace_id = $1 and role = 'agent'", [other.ws])) as {
+      id: string;
+    }[];
+    expect((await assign(theirs[0]?.id)).statusCode).toBe(400);
+  });
+
   test("another workspace's thread is not found, not forbidden", async () => {
     const a = await team();
     const b = await team();

@@ -5,6 +5,7 @@ import {
   findAgentDraft,
   getBot,
   getBridgeConversation,
+  inboxAttachments,
   inboxChannels,
   inboxMessages,
   inboxThreads,
@@ -15,7 +16,7 @@ import {
   upsertEndUser,
   workspaceBlock,
 } from "@wakeel/db";
-import { eq, sql } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import { toAgentPayload } from "../render";
 
 /**
@@ -81,6 +82,11 @@ export async function forwardToAgent(
     kind: message.kind as InboxMessageKind,
     body: message.body,
     payload: message.payload as Record<string, Json>,
+    files: await tx
+      .select({ fileName: inboxAttachments.fileName, understanding: inboxAttachments.understanding })
+      .from(inboxAttachments)
+      .where(eq(inboxAttachments.messageId, message.id))
+      .orderBy(asc(inboxAttachments.createdAt), asc(inboxAttachments.id)),
   });
   // The inbox gives the agent a message only when the agent has the conversation again. A step-built
   // bot stays silent after its handoff until it is told so; a written agent needs no telling.
