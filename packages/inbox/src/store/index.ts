@@ -9,4 +9,6 @@ export * from "./ingest";
 export * from "./ops";
 export * from "./queries";
 export * from "./receipts";
+export { ticketFromHandoff } from "./ticket-sync";
+export * from "./tickets";
 export * from "./webchat";

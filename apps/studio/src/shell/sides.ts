@@ -13,7 +13,7 @@ export const SIDE_HOME = {
   serve: "/w/$workspaceId/inbox",
 } as const satisfies Record<Side, string>;
 
-const SERVE = /^\/w\/[^/]+\/(inbox|contacts|deals|tasks|channels|pipelines)(\/|$)/;
+const SERVE = /^\/w\/[^/]+\/(inbox|contacts|deals|tasks|tickets|channels|pipelines)(\/|$)/;
 const SHARED = /^\/w\/[^/]+\/settings(\/|$)/;
 
 /** The side a page is on, or null for settings and the team, which belong to both. */

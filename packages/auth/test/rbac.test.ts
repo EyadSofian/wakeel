@@ -62,6 +62,8 @@ crm.configure       Y Y . . .
 task.read           Y Y Y Y Y
 task.write          Y Y Y Y .
 task.manage         Y Y . . .
+ticket.read         Y Y Y Y Y
+ticket.write        Y Y Y Y .
 `
   .trim()
   .split("\n")

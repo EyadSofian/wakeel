@@ -16,6 +16,7 @@ import {
   Settings,
   SlidersHorizontal,
   Table,
+  Ticket,
   TrendingUp,
   UserRound,
   Users,
@@ -40,6 +41,7 @@ export type NavTo =
   | "/w/$workspaceId/channels"
   | "/w/$workspaceId/deals"
   | "/w/$workspaceId/tasks"
+  | "/w/$workspaceId/tickets"
   | "/w/$workspaceId/pipelines"
   | "/w/$workspaceId/agency"
   | "/w/$workspaceId/usage"
@@ -169,23 +171,24 @@ function serveGroups(): NavGroup[] {
     {
       rows: [
         { labelKey: "inbox.nav.inbox", icon: Inbox, to: "/w/$workspaceId/inbox" },
-        { labelKey: "inbox.nav.contacts", icon: UserRound, to: "/w/$workspaceId/contacts" },
-        { labelKey: "crm.nav.deals", icon: Handshake, to: "/w/$workspaceId/deals" },
+        { labelKey: "inbox.nav.tickets", icon: Ticket, to: "/w/$workspaceId/tickets", needs: "ticket.read" },
         { labelKey: "crm.nav.tasks", icon: ListChecks, to: "/w/$workspaceId/tasks" },
+        { labelKey: "inbox.nav.contacts", icon: UserRound, to: "/w/$workspaceId/contacts" },
       ],
     },
     {
-      labelKey: "workspace.nav.setup",
+      labelKey: "workspace.nav.sales",
       rows: [
-        {
-          labelKey: "inbox.nav.channels",
-          icon: Plug,
-          to: "/w/$workspaceId/channels",
-          needs: "inbox.manage_channels",
-        },
+        { labelKey: "crm.nav.deals", icon: Handshake, to: "/w/$workspaceId/deals", needs: "crm.read" },
         { labelKey: "crm.nav.pipelines", icon: Workflow, to: "/w/$workspaceId/pipelines", needs: "crm.configure" },
       ],
     },
-    { labelKey: "workspace.nav.workspace", rows: SHARED_ROWS },
+    {
+      labelKey: "workspace.nav.workspace",
+      rows: [
+        { labelKey: "inbox.nav.channels", icon: Plug, to: "/w/$workspaceId/channels", needs: "inbox.manage_channels" },
+        ...SHARED_ROWS,
+      ],
+    },
   ];
 }

@@ -175,6 +175,7 @@ export const DETAIL = {
     },
   ],
   agent: { botId: BOT, conversationId: "conv_01m9es2j2qzp9vvvrfg07epa41" },
+  ticket: { id: id("tkt", 1), number: 42, status: "open" } as { id: string; number: number; status: string } | null,
   nextBeforeSeq: null,
   lastSeq: 10,
 };

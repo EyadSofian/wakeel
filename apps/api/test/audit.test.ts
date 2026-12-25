@@ -128,11 +128,12 @@ describe("every Phase 1 mutation route writes one entry", () => {
     // checked in bots.test.ts and versions.test.ts; config_var actions in config-vars.test.ts; file actions in files.test.ts;
     // connection.disabled is written by the delivery worker and checked in apps/worker/test/webhook.test.ts;
     // agency actions in agencies.test.ts; channel, contact, thread and message actions in inbox.test.ts.
+    // Ticket actions are covered in tickets.test.ts.
     // Integration connection actions are covered in integrations.test.ts.
     expect([...seen].sort()).toEqual(
       AUDIT_ACTIONS.filter(
         (a) =>
-          !/^(secret|bot|workflow|connection|config_var|file|agency|channel|contact|thread|message|pipeline|deal|task|crm_setting|card|integration)\./.test(
+          !/^(secret|bot|workflow|connection|config_var|file|agency|channel|contact|thread|message|pipeline|deal|task|ticket|crm_setting|card|integration)\./.test(
             a,
           ),
       ).sort(),

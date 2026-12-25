@@ -779,6 +779,8 @@ describe("two tenants", () => {
     "ownership_changes",
     "thread_read_states",
     "channel_receipts",
+    "tickets",
+    "ticket_events",
   ];
 
   test("every inbox table is invisible to the other workspace, both ways", async () => {
@@ -806,6 +808,7 @@ describe("two tenants", () => {
         }),
       );
       await db.withWorkspace(t.ws, (tx) => storeReceipt(tx, t.channel.id, `{"ws":"${t.ws}"}`));
+      await db.withWorkspace(t.ws, (tx) => store.createTicket(tx, { subject: "s" }, viewer(t)));
     }
     for (const [mine, theirs] of [
       [a, b],
@@ -837,5 +840,222 @@ describe("two tenants", () => {
     await expect(
       db.withWorkspace(b.ws, (tx) => getThreadDetail(tx, msg.threadId, viewer(b), { limit: 10 }, at(1))),
     ).rejects.toMatchObject({ code: "not_found" });
+  });
+});
+
+describe("tickets (ADR-139)", () => {
+  /** The agent hands the conversation over, as its outbox says it. */
+  async function handOver(t: Tenant, threadId: string, seq: number, data: { reason: string; summary: string }) {
+    const [known] = (
+      await bare.query("select agent_conversation_id as id from inbox_threads where id = $1", [threadId])
+    ).rows;
+    let conv = known?.id as string | null;
+    if (!conv) {
+      conv = newId("conv");
+      const eu = newId("eu");
+      await bare.query(
+        "insert into end_users (id, workspace_id, bot_id, connection_id, external_id) values ($1,$2,$3,$4,$5)",
+        [eu, t.ws, t.botId, t.channel.bridgeConnectionId, `u-${threadId}`],
+      );
+      await bare.query(
+        "insert into conversations (id, workspace_id, bot_id, connection_id, end_user_id, external_id, mode, status, state, state_bytes) values ($1,$2,$3,$4,$5,$6,'live','handed_off','{}',2)",
+        [conv, t.ws, t.botId, t.channel.bridgeConnectionId, eu, threadId],
+      );
+      await bare.query("update inbox_threads set agent_conversation_id = $1 where id = $2", [conv, threadId]);
+    }
+    await bare.query(
+      "insert into outbox_events (id, workspace_id, connection_id, conversation_id, seq, type, payload) values ($1,$2,$3,$4,$5,'handoff.requested',$6)",
+      [
+        newId("out"),
+        t.ws,
+        t.channel.bridgeConnectionId,
+        conv,
+        seq,
+        JSON.stringify({ turnId: newId("turn"), data: { ...data, variables: {} } }),
+      ],
+    );
+    await db.withWorkspace(t.ws, (tx) => consumeAgentOutput(tx, threadId, at(seq)));
+    return conv;
+  }
+  const list = (t: Tenant, view: "unsolved" | "mine" | "unassigned" | "solved" = "unsolved", who?: "owner" | "agent") =>
+    db.withWorkspace(t.ws, (tx) => store.listTickets(tx, { view, limit: 50 }, viewer(t, who)));
+  const read = (t: Tenant, id: string) => db.withWorkspace(t.ws, (tx) => store.getTicket(tx, id, viewer(t)));
+  const thread = (t: Tenant, id: string) =>
+    db.withWorkspace(t.ws, (tx) => getThreadDetail(tx, id, viewer(t), { limit: 50 }, at(60)));
+  /** Points the bot at a published version; what is in it does not matter here. */
+  async function publish(t: Tenant) {
+    const version = newId("ver");
+    await bare.query(
+      "insert into bot_versions (id, workspace_id, bot_id, number, label, definition, definition_hash) values ($1,$2,$3,1,'v1','{}',$4)",
+      [version, t.ws, t.botId, "0".repeat(64)],
+    );
+    await bare.query("update bots set published_version_id = $1 where id = $2", [version, t.botId]);
+  }
+  const complaint = { reason: "العميل يشتكي من تأخر الطلب", summary: "الطلب متأخر أسبوعًا." };
+
+  test("the whole cycle: complaint, handoff, taken, waiting, answered, solved, and the agent answers again", async () => {
+    const t = await tenant(true);
+    const msg = await inbound(t, "طلبي متأخر", "m1");
+    const conv = await handOver(t, msg.threadId, 1, complaint);
+
+    const [ticket] = await list(t, "unassigned", "agent");
+    expect(ticket).toMatchObject({
+      number: 1,
+      subject: complaint.reason,
+      summary: complaint.summary,
+      status: "open",
+      origin: "agent",
+      botId: t.botId,
+      threadId: msg.threadId,
+      customerName: "مي أحمد",
+      channelKind: "web_chat",
+      assigneeMembershipId: null,
+    });
+    const id = ticket!.id;
+    expect((await thread(t, msg.threadId)).ticket).toEqual({ id, number: 1, status: "open" });
+    const line = (
+      await bare.query("select payload from inbox_messages where thread_id = $1 and kind = 'system'", [msg.threadId])
+    ).rows[0];
+    expect(line.payload).toMatchObject({ event: "handoff", ticketId: id, ticketNumber: 1 });
+
+    // Taking the ticket takes the conversation.
+    await db.withWorkspace(t.ws, (tx) => store.assignTicket(tx, id, t.agent, viewer(t, "agent")));
+    expect((await thread(t, msg.threadId)).summary).toMatchObject({ handler: "member", ownerMembershipId: t.agent });
+    expect(await list(t, "mine", "agent")).toHaveLength(1);
+
+    // Waiting for the customer, whose next message opens both again.
+    const taken = await read(t, id);
+    const waiting = await db.withWorkspace(t.ws, (tx) =>
+      store.updateTicket(tx, id, { status: "waiting" }, taken.revision, viewer(t, "agent")),
+    );
+    expect(waiting.status).toBe("waiting");
+    expect((await thread(t, msg.threadId)).summary.status).toBe("pending");
+    await inbound(t, "رقم الطلب 55", "m2", 5);
+    expect((await read(t, id)).status).toBe("open");
+
+    // Solving it ends the conversation's cycle.
+    const solved = await db.withWorkspace(t.ws, (tx) =>
+      store.solveTicket(tx, id, "أُعيد إرسال الطلب", viewer(t, "agent"), at(6)),
+    );
+    expect(solved).toMatchObject({ status: "solved", solution: "أُعيد إرسال الطلب", assigneeMembershipId: t.agent });
+    expect(solved.events.map((e) => e.kind)).toEqual(["opened", "assigned", "waiting", "open", "solved"]);
+    const after = await thread(t, msg.threadId);
+    expect(after.cycles[0]).toMatchObject({ status: "resolved", closingSummary: "أُعيد إرسال الطلب" });
+    expect(after.ticket).toBeNull();
+
+    // The customer writes again: the agent has it, and a step-built bot is first told the handoff ended.
+    const next = await inbound(t, "شكرًا، عندي سؤال", "m3", 10);
+    expect(next).toMatchObject({ openedCycle: true, forwardToAgent: true });
+    const forward = (m: { threadId: string; messageId: string }) =>
+      db.withWorkspace(t.ws, (tx) =>
+        store.forwardToAgent(tx, { threadId: m.threadId, messageId: m.messageId, now: at(10) }),
+      );
+    const kinds = async () =>
+      (await bare.query("select kind from inbound_events where conversation_id = $1 order by seq", [conv])).rows.map(
+        (r) => r.kind,
+      );
+    await publish(t);
+    expect(await forward(next)).toMatchObject({ forwarded: true });
+    expect(await kinds()).toEqual(["handoff_release", "message"]);
+    await bare.query("update conversations set status = 'idle' where id = $1", [conv]);
+    await forward(await inbound(t, "?", "m4", 11));
+    expect(await kinds()).toEqual(["handoff_release", "message", "message"]);
+  });
+
+  test("a second handoff adds to the open ticket and frees it for anyone; a solved one is left alone", async () => {
+    const t = await tenant(true);
+    const msg = await inbound(t, "مشكلة", "m1");
+    await handOver(t, msg.threadId, 1, complaint);
+    const id = (await list(t))[0]!.id;
+    await db.withWorkspace(t.ws, (tx) => store.assignTicket(tx, id, t.agent, viewer(t, "agent")));
+    await db.withWorkspace(t.ws, (tx) => store.resumeAi(tx, { threadId: msg.threadId, actor: t.agent }));
+    // Giving the chat back to the agent leaves the ticket with its person.
+    expect(await read(t, id)).toMatchObject({ status: "open", assigneeMembershipId: t.agent });
+
+    await handOver(t, msg.threadId, 2, { reason: "سأل عن شخص مرة أخرى", summary: "" });
+    const again = await read(t, id);
+    expect(again).toMatchObject({ assigneeMembershipId: null, subject: complaint.reason, summary: complaint.summary });
+    expect(again.events.at(-1)).toMatchObject({ kind: "handed_over", detail: "سأل عن شخص مرة أخرى" });
+
+    await db.withWorkspace(t.ws, (tx) =>
+      resolveThread(tx, {
+        threadId: msg.threadId,
+        actor: t.owner,
+        category: "resolved",
+        summary: "تم",
+        summaryRequired: false,
+        now: at(3),
+      }),
+    );
+    expect(await read(t, id)).toMatchObject({ status: "solved", solution: "تم" });
+    await inbound(t, "مشكلة ثانية", "m2", 20);
+    await handOver(t, msg.threadId, 3, { reason: "", summary: "" });
+    const [second] = await list(t);
+    // Neither a reason nor a summary: the customer's own words name it.
+    expect(second).toMatchObject({ number: 2, subject: "مشكلة ثانية" });
+    await expect(db.withWorkspace(t.ws, (tx) => store.reopenTicket(tx, id, viewer(t)))).rejects.toMatchObject({
+      code: "ticket_already_open",
+    });
+  });
+
+  test("the inbox's own claim, assign and release move the ticket", async () => {
+    const t = await tenant(true);
+    const msg = await inbound(t, "hi", "m1");
+    await handOver(t, msg.threadId, 1, complaint);
+    const id = (await list(t))[0]!.id;
+    await db.withWorkspace(t.ws, (tx) => claimThread(tx, { threadId: msg.threadId, membershipId: t.agent }));
+    expect((await read(t, id)).assigneeMembershipId).toBe(t.agent);
+    await db.withWorkspace(t.ws, (tx) =>
+      assignThread(tx, { threadId: msg.threadId, toMembershipId: null, actorMembershipId: t.owner }),
+    );
+    expect((await read(t, id)).assigneeMembershipId).toBeNull();
+  });
+
+  test("a teammate's ticket is not found for staff, nor may they give one away", async () => {
+    const t = await tenant();
+    const mine = await db.withWorkspace(t.ws, (tx) => store.createTicket(tx, { subject: "Owner's" }, viewer(t)));
+    const staff = viewer(t, "agent");
+    expect(await list(t, "unsolved", "agent")).toEqual([]);
+    expect(await db.withWorkspace(t.ws, (tx) => store.ticketCounts(tx, staff))).toEqual({
+      unsolved: 0,
+      mine: 0,
+      unassigned: 0,
+      waiting: 0,
+    });
+    for (const act of [
+      () => db.withWorkspace(t.ws, (tx) => store.getTicket(tx, mine.id, staff)),
+      () => db.withWorkspace(t.ws, (tx) => store.updateTicket(tx, mine.id, { priority: "low" }, 0, staff)),
+      () => db.withWorkspace(t.ws, (tx) => store.assignTicket(tx, mine.id, t.agent, staff)),
+      () => db.withWorkspace(t.ws, (tx) => store.solveTicket(tx, mine.id, undefined, staff, at(1))),
+    ])
+      await expect(act()).rejects.toMatchObject({ code: "not_found" });
+    const theirs = await db.withWorkspace(t.ws, (tx) => store.createTicket(tx, { subject: "Mine" }, staff));
+    await expect(
+      db.withWorkspace(t.ws, (tx) => store.assignTicket(tx, theirs.id, t.owner, staff)),
+    ).rejects.toMatchObject({ code: "forbidden" });
+  });
+
+  test("numbers are counted per workspace and never clash when two open at once", async () => {
+    const [a, b] = [await tenant(), await tenant()];
+    const made = await Promise.all(
+      Array.from({ length: 6 }, (_, i) =>
+        db.withWorkspace(a.ws, (tx) => store.createTicket(tx, { subject: `n${i}` }, viewer(a))),
+      ),
+    );
+    expect(made.map((x) => x.number).sort()).toEqual([1, 2, 3, 4, 5, 6]);
+    expect((await db.withWorkspace(b.ws, (tx) => store.createTicket(tx, { subject: "b" }, viewer(b)))).number).toBe(1);
+    await expect(db.withWorkspace(b.ws, (tx) => store.getTicket(tx, made[0]!.id, viewer(b)))).rejects.toMatchObject({
+      code: "not_found",
+    });
+    const page = await db.withWorkspace(a.ws, (tx) => store.listTickets(tx, { view: "unsolved", limit: 2 }, viewer(a)));
+    expect(page).toHaveLength(3);
+  });
+
+  test("history is append-only for the application", async () => {
+    const t = await tenant();
+    await db.withWorkspace(t.ws, (tx) => store.createTicket(tx, { subject: "s" }, viewer(t)));
+    await expect(
+      db.withWorkspace(t.ws, (tx) => tx.execute(sql`update ticket_events set detail = 'x'`)),
+    ).rejects.toThrow();
   });
 });

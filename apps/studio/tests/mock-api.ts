@@ -72,6 +72,8 @@ const permissions = [
   "crm.write",
   "crm.override",
   "crm.configure",
+  "ticket.read",
+  "ticket.write",
   "task.read",
   "task.write",
   "task.manage",

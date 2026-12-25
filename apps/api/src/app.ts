@@ -32,6 +32,7 @@ import { portableRoutes } from "./routes/portable";
 import { subscriptionRoutes } from "./routes/subscriptions";
 import { tableRowRoutes } from "./routes/table-rows";
 import { tableRoutes } from "./routes/tables";
+import { ticketRoutes } from "./routes/tickets";
 import { traceRoutes } from "./routes/traces";
 import { usageRoutes } from "./routes/usage";
 import { versionRoutes } from "./routes/versions";
@@ -209,6 +210,8 @@ export function buildApp(options: AppOptions) {
     void app.register(conversationHistoryRoutes, deps);
     if (options.inbox) void app.register(inboxRoutes, { studio: deps, ...options.inbox });
     if (options.inbox) void app.register(crmRoutes, { studio: deps, db: options.inbox.db });
+    if (options.inbox)
+      void app.register(ticketRoutes, { studio: deps, db: options.inbox.db, publish: options.inbox.publish });
     void app.register(tableRoutes, deps);
     void app.register(tableRowRoutes, deps);
     void app.register(modelRoutes, {

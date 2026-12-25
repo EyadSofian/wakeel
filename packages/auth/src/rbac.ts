@@ -69,6 +69,10 @@ export const PERMISSIONS = {
   "task.read": ["owner", "admin", "builder", "agent", "viewer"],
   "task.write": ["owner", "admin", "builder", "agent"],
   "task.manage": ["owner", "admin"],
+
+  // ADR-139: tickets. Giving one to someone else is `inbox.assign`, as it moves the conversation too.
+  "ticket.read": ["owner", "admin", "builder", "agent", "viewer"],
+  "ticket.write": ["owner", "admin", "builder", "agent"],
 } as const satisfies Record<string, readonly WorkspaceRole[]>;
 
 export type Permission = keyof typeof PERMISSIONS;
@@ -91,7 +95,7 @@ export function permissionsOf(role: WorkspaceRole): Permission[] {
  */
 export const SIDE_AREAS = {
   studio: ["bot", "connection", "integration", "conversation", "eval", "usage"],
-  desk: ["inbox", "contact", "crm", "task"],
+  desk: ["inbox", "contact", "crm", "task", "ticket"],
   shared: ["workspace", "member", "api_key", "secret", "audit", "billing"],
 } as const;
 

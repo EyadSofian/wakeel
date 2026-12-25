@@ -23,9 +23,10 @@ import {
   outboundMessages,
   type Tx,
   threadCycles,
+  tickets,
 } from "@wakeel/db";
 import { normalizeArabic } from "@wakeel/retrieval/arabic";
-import { and, asc, desc, eq, inArray, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, lt, ne, sql } from "drizzle-orm";
 import { windowFor } from "../capabilities";
 import { searchQuery } from "../search";
 import { toContact } from "./contacts";
@@ -276,6 +277,7 @@ export interface ThreadDetailRows {
   attachmentFiles: Record<string, string>;
   notes: InternalNote[];
   agent: ThreadDetail["agent"];
+  ticket: ThreadDetail["ticket"];
   nextBeforeSeq: number | null;
   lastSeq: number;
 }
@@ -333,6 +335,10 @@ export async function getThreadDetail(
       ),
     )
     .where(eq(inboxThreads.id, threadId));
+  const [ticketRow] = await tx
+    .select({ id: tickets.id, number: tickets.number, status: tickets.status })
+    .from(tickets)
+    .where(and(eq(tickets.threadId, threadId), ne(tickets.status, "solved")));
   const [seqRow] = await tx
     .select({ last: sql<number>`coalesce(max(${inboxMessages.seq}), 0)::int` })
     .from(inboxMessages)
@@ -384,6 +390,7 @@ export async function getThreadDetail(
     messages,
     attachmentFiles,
     agent: agentRow ? (agentRow as ThreadDetail["agent"]) : null,
+    ticket: ticketRow ? (ticketRow as ThreadDetail["ticket"]) : null,
     notes: noteRows.map((n) => ({
       id: n.id as InternalNote["id"],
       threadId: n.threadId as InternalNote["threadId"],

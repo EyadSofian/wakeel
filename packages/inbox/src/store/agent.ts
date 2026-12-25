@@ -2,6 +2,7 @@ import { emptyState, type InboxMessageKind, type Json, newId } from "@wakeel/con
 import {
   channelIdentities,
   ensureConversation,
+  findAgentDraft,
   getBot,
   getBridgeConversation,
   inboxChannels,
@@ -81,6 +82,15 @@ export async function forwardToAgent(
     body: message.body,
     payload: message.payload as Record<string, Json>,
   });
+  // The inbox gives the agent a message only when the agent has the conversation again. A step-built
+  // bot stays silent after its handoff until it is told so; a written agent needs no telling.
+  if (conversation.status === "handed_off" && !(await findAgentDraft(tx, channel.botId))) {
+    await insertInbound(tx, {
+      conversationId: conversation.id,
+      kind: "handoff_release",
+      payload: { turnId: newId("turn"), note: "A person finished with the customer." },
+    });
+  }
   const turnId = newId("turn");
   const stored = await insertUserMessage(tx, {
     conversationId: conversation.id,

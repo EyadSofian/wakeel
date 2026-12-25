@@ -88,6 +88,9 @@ export const ENTITY_PREFIXES = [
   "dnt",
   "task",
   "acd",
+  // ADR-139: tickets and their history.
+  "tkt",
+  "tkv",
   // ADR-120: an integration connection (Odoo, Google Sheets, Zoho CRM).
   "int",
 ] as const;

@@ -7,6 +7,7 @@ import { useMe, useThread } from "../../api/inbox";
 import { useLocale, useT } from "../../i18n";
 import { CreateDealDialog } from "../crm/CreateDealDialog";
 import { CreateTaskDialog } from "../crm/CreateTaskDialog";
+import { ThreadTicket } from "../tickets/ThreadTicket";
 import { ChannelMark } from "./ChannelMark";
 import { HANDLER_LABEL, KIND_LABEL } from "./model";
 
@@ -131,6 +132,8 @@ function Loaded({ workspaceId, data }: { workspaceId: string; data: ThreadDetail
           </Link>
         ) : null}
       </section>
+
+      <ThreadTicket key={thread.id} workspaceId={workspaceId} threadId={thread.id} ticket={data.ticket} />
 
       <section className="wk-contact__section" aria-labelledby="ctx-crm">
         <h4 id="ctx-crm" className="wk-contact__heading">

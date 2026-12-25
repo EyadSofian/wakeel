@@ -17,6 +17,7 @@ import { getChannelRow, recordChannelReceived } from "./channels";
 import { findContactByEmail, findContactByPhone, setConsent } from "./contacts";
 import { recordOwnership, stateColumns, toState } from "./cycles";
 import { workspaceNow } from "./ids";
+import { ticketFollows } from "./ticket-sync";
 
 /**
  * An inbound customer message, from any channel, into the inbox (ADR-113, ADR-114 §2). One
@@ -202,6 +203,7 @@ export async function recordInbound(
         .update(threadCycles)
         .set({ ...stateColumns(state), updatedAt: sql`now()` })
         .where(eq(threadCycles.id, live.id));
+      await ticketFollows(tx, thread.id, state, null, { actor: null, at: input.now });
     }
   } else {
     // A returning customer goes back to the last owner while that person is still a member.
@@ -233,6 +235,7 @@ export async function recordInbound(
     live = row;
     opened = true;
     await recordOwnership(tx, row.id, open.change, null);
+    await ticketFollows(tx, thread.id, state, open.change, { actor: null, at: input.now });
   }
 
   const seq = thread.nextSeq;
