@@ -1,4 +1,5 @@
 import { AppError, CreateIntegrationRequest, type IntegrationProvider } from "@wakeel/contracts";
+import { type DatabasePort, databaseServer } from "./database";
 import { type HttpPort, isRecord, jsonOf } from "./http";
 import type { MailPort } from "./mail";
 import { type CredentialCheck, checkGoogleSheets, checkZoho, credentialsFailure } from "./oauth";
@@ -6,11 +7,18 @@ import { type CredentialCheck, checkGoogleSheets, checkZoho, credentialsFailure 
 /** Checks supplied credentials and identifies which fields to seal. */
 export async function checkCredentials(
   r: CreateIntegrationRequest,
-  { http, mail, now = () => new Date() }: { http: HttpPort; mail: MailPort; now?: () => Date },
+  {
+    http,
+    mail,
+    database,
+    now = () => new Date(),
+  }: { http: HttpPort; mail: MailPort; database: DatabasePort; now?: () => Date },
 ): Promise<CredentialCheck> {
   switch (r.provider) {
     case "email":
       return checkEmail(r, mail);
+    case "database":
+      return checkDatabase(r, database);
     case "google_sheets":
       return checkGoogleSheets(r, http, now());
     case "zoho_crm":
@@ -50,6 +58,41 @@ async function checkEmail(
       ...(r.fromName ? { fromName: r.fromName } : {}),
     },
     secrets: { password: r.password },
+  };
+}
+
+/** Signs in to the database and leaves, without reading anything (ADR-137 §1). */
+async function checkDatabase(
+  r: Extract<CreateIntegrationRequest, { provider: "database" }>,
+  database: DatabasePort,
+): Promise<CredentialCheck> {
+  try {
+    await database(databaseServer(r));
+  } catch (error) {
+    if (error instanceof AppError && error.code === "database_login_rejected")
+      return credentialsFailure(
+        "The database",
+        "integration_credentials_rejected",
+        "Check the username, the password and the database name.",
+      );
+    return credentialsFailure(
+      "The database",
+      "integration_unreachable",
+      (error instanceof AppError && error.detail) || "Check the address and the port.",
+    );
+  }
+  return {
+    ok: true,
+    settings: {
+      engine: r.engine,
+      host: r.host,
+      port: r.port,
+      ...(r.srv ? { srv: true } : {}),
+      database: r.database,
+      username: r.username,
+      ...(r.certificate ? { ownCertificate: true } : {}),
+    },
+    secrets: { password: r.password, ...(r.certificate ? { certificate: r.certificate } : {}) },
   };
 }
 
@@ -116,23 +159,35 @@ export function storedRequest(
           fromEmail: settings["fromEmail"],
           ...(settings["fromName"] ? { fromName: settings["fromName"] } : {}),
         }
-      : provider === "google_sheets"
-        ? { ...fields, serviceAccountJson: secrets["serviceAccountJson"] }
-        : provider === "zoho_crm"
-          ? {
-              ...fields,
-              dataCentre: settings["dataCentre"],
-              clientId: secrets["clientId"],
-              clientSecret: secrets["clientSecret"],
-              refreshToken: secrets["refreshToken"],
-            }
-          : {
-              ...fields,
-              url: settings["url"],
-              database: settings["database"],
-              login: settings["login"],
-              apiKey: secrets["apiKey"],
-            };
+      : provider === "database"
+        ? {
+            ...fields,
+            engine: settings["engine"],
+            host: settings["host"],
+            port: settings["port"],
+            srv: settings["srv"] ?? false,
+            database: settings["database"],
+            username: settings["username"],
+            password: secrets["password"],
+            ...(secrets["certificate"] ? { certificate: secrets["certificate"] } : {}),
+          }
+        : provider === "google_sheets"
+          ? { ...fields, serviceAccountJson: secrets["serviceAccountJson"] }
+          : provider === "zoho_crm"
+            ? {
+                ...fields,
+                dataCentre: settings["dataCentre"],
+                clientId: secrets["clientId"],
+                clientSecret: secrets["clientSecret"],
+                refreshToken: secrets["refreshToken"],
+              }
+            : {
+                ...fields,
+                url: settings["url"],
+                database: settings["database"],
+                login: settings["login"],
+                apiKey: secrets["apiKey"],
+              };
   const parsed = CreateIntegrationRequest.safeParse(input);
   return parsed.success ? parsed.data : null;
 }

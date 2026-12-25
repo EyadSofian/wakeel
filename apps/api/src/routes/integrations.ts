@@ -1,10 +1,22 @@
-import { checkCredentials, type HttpPort, type MailPort, revokeZohoToken, storedRequest } from "@wakeel/connectors";
+import {
+  checkCredentials,
+  type DatabasePort,
+  databaseServer,
+  type HttpPort,
+  type MailPort,
+  prepareLookup,
+  revokeZohoToken,
+  storedRequest,
+} from "@wakeel/connectors";
 import {
   AppError,
   CreateIntegrationRequest,
+  DatabaseRows,
+  DatabaseTables,
   IntegrationConnectionId,
   IntegrationList,
   IntegrationListQuery,
+  TryDatabaseQuery,
   UpdateIntegrationRequest,
 } from "@wakeel/contracts";
 import {
@@ -31,6 +43,10 @@ export interface IntegrationRoutesDeps {
   http: (workspaceId: string) => HttpPort;
   /** The same for a mailbox's sign-in check (ADR-130). */
   mail: (workspaceId: string) => MailPort;
+  /** The same for a customer's database (ADR-137). */
+  database: (workspaceId: string) => DatabasePort;
+  /** The address our calls leave from, for a customer's firewall. */
+  outboundAddress?: string | undefined;
   now?: () => Date;
 }
 
@@ -44,8 +60,28 @@ export async function integrationRoutes(app: FastifyInstance, deps: IntegrationR
   const { db } = deps.studio;
   const now = deps.now ?? (() => new Date());
 
+  const ports = (workspaceId: string) => ({
+    http: deps.http(workspaceId),
+    mail: deps.mail(workspaceId),
+    database: deps.database(workspaceId),
+    now,
+  });
+
+  /** The stored database behind a connection, for the builder's own use of it. */
+  const openDatabase = async (workspaceId: string, integrationId: string) => {
+    const { connection, opened } = await db.withWorkspace(workspaceId, async (tx) => {
+      const connection = await getIntegration(tx, integrationId);
+      if (connection.provider !== "database") throw new AppError("not_found");
+      return { connection, opened: await openIntegrationSecrets(tx, deps.studio.keyring, integrationId) };
+    });
+    const creds = storedRequest(connection.provider, connection.name, opened.settings, opened.secrets);
+    if (creds?.provider !== "database")
+      throw new AppError("integration_credentials_rejected", { provider: "The database" });
+    return databaseServer(creds);
+  };
+
   const check = async (workspaceId: string, request: CreateIntegrationRequest) => {
-    const result = await checkCredentials(request, { http: deps.http(workspaceId), mail: deps.mail(workspaceId), now });
+    const result = await checkCredentials(request, ports(workspaceId));
     if (!result.ok) throw new AppError(result.code, { provider: result.provider, detail: result.detail });
     return result;
   };
@@ -55,7 +91,11 @@ export async function integrationRoutes(app: FastifyInstance, deps: IntegrationR
     const { cursor, limit } = IntegrationListQuery.parse(request.query);
     const rows = await db.withWorkspace(m.workspaceId, (tx) => listIntegrations(tx, { cursor, limit: limit + 1 }));
     const data = rows.slice(0, limit);
-    return IntegrationList.parse({ data, nextCursor: rows.length > limit ? data.at(-1)?.id : null });
+    return IntegrationList.parse({
+      data,
+      nextCursor: rows.length > limit ? data.at(-1)?.id : null,
+      outboundAddress: deps.outboundAddress ?? null,
+    });
   });
 
   app.post(root, async (request, reply) => {
@@ -130,7 +170,7 @@ export async function integrationRoutes(app: FastifyInstance, deps: IntegrationR
       stored.opened.secrets,
     );
     const result = original
-      ? await checkCredentials(original, { http: deps.http(m.workspaceId), mail: deps.mail(m.workspaceId), now })
+      ? await checkCredentials(original, ports(m.workspaceId))
       : {
           ok: false as const,
           code: "integration_credentials_rejected" as const,
@@ -143,6 +183,45 @@ export async function integrationRoutes(app: FastifyInstance, deps: IntegrationR
       setIntegrationStatus(tx, integrationId, stored.connection.revision, status, detail, now()),
     );
     return reply.header("etag", etag(c.revision)).send(c);
+  });
+
+  /** ADR-137 §5: what a query can read, so a builder can write it without leaving the page. */
+  app.get(`${root}/:integrationId/tables`, async (request, reply) => {
+    const m = await requireMember(deps.studio, request, reply, "integration.manage");
+    const { integrationId } = pathParams(IntegrationP, request);
+    const server = await openDatabase(m.workspaceId, integrationId);
+    const { rows, more } = await deps.database(m.workspaceId)(server, {
+      tables: true,
+      maxRows: 3_000,
+      maxBytes: 2_000_000,
+    });
+    const tables = new Map<string, { name: string; type: string }[]>();
+    for (const [table, column, type] of rows) {
+      const name = String(table);
+      const columns = tables.get(name) ?? [];
+      columns.push({ name: String(column), type: String(type ?? "") });
+      tables.set(name, columns);
+    }
+    return reply
+      .header("cache-control", "no-store")
+      .send(DatabaseTables.parse({ tables: [...tables].map(([name, columns]) => ({ name, columns })), more }));
+  });
+
+  /** Runs a lookup with sample values and answers its first rows. Nothing is saved or logged. */
+  app.post(`${root}/:integrationId/query`, async (request, reply) => {
+    const m = await requireMember(deps.studio, request, reply, "integration.manage");
+    const { integrationId } = pathParams(IntegrationP, request);
+    const { query, parameters, values } = TryDatabaseQuery.parse(request.body);
+    const server = await openDatabase(m.workspaceId, integrationId);
+    // The builder stands in for both the model and the customer, so every value comes from the form.
+    const lookup = prepareLookup(
+      server.engine,
+      { query, parameters: parameters.map(({ endUser: _, ...p }) => p) },
+      values,
+      undefined,
+    );
+    const rows = await deps.database(m.workspaceId)(server, { query: lookup, maxRows: 5, maxCell: 500 });
+    return reply.header("cache-control", "no-store").send(DatabaseRows.parse(rows));
   });
 
   app.delete(`${root}/:integrationId`, async (request, reply) => {

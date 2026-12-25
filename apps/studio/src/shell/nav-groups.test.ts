@@ -29,12 +29,12 @@ describe("Studio's column", () => {
 describe("Desk's column", () => {
   const groups = navGroups({ side: "serve", inAgent: false, agencyMissing: false });
 
-  test("has the day's work first, then its setup, then what both sides share", () => {
-    expect(groups.map((g) => g.labelKey ?? null)).toEqual([null, "workspace.nav.setup", "workspace.nav.workspace"]);
+  test("has the day's work first, then sales, then the workspace", () => {
+    expect(groups.map((g) => g.labelKey ?? null)).toEqual([null, "workspace.nav.sales", "workspace.nav.workspace"]);
     expect(groups.map((g) => g.rows.map((r) => r.to))).toEqual([
-      ["/w/$workspaceId/inbox", "/w/$workspaceId/contacts", "/w/$workspaceId/deals", "/w/$workspaceId/tasks"],
-      ["/w/$workspaceId/channels", "/w/$workspaceId/pipelines"],
-      ["/w/$workspaceId/settings/members", "/w/$workspaceId/settings/general"],
+      ["/w/$workspaceId/inbox", "/w/$workspaceId/tickets", "/w/$workspaceId/tasks", "/w/$workspaceId/contacts"],
+      ["/w/$workspaceId/deals", "/w/$workspaceId/pipelines"],
+      ["/w/$workspaceId/channels", "/w/$workspaceId/settings/members", "/w/$workspaceId/settings/general"],
     ]);
   });
 

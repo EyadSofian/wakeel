@@ -966,6 +966,20 @@ export const ERRORS = {
   task_reminder_not_due: { status: 400, title: "The reminder is not due yet", fix: "Nothing to send." },
   task_reminder_already_fired: { status: 409, title: "The reminder was already sent", fix: "Nothing to send." },
 
+  // ADR-139: tickets.
+  ticket_already_open: {
+    status: 409,
+    title: "This conversation already has an open ticket",
+    fix: "Use that ticket, or solve it first.",
+  },
+  ticket_already_owned: {
+    status: 409,
+    title: "Someone else has this ticket",
+    fix: "Ask a manager to assign it to you.",
+  },
+  ticket_solved: { status: 409, title: "This ticket is solved", fix: "Reopen it to change it." },
+  ticket_not_solved: { status: 409, title: "This ticket is not solved", fix: "Nothing to reopen." },
+
   // ADR-116: cards.
   card_name_taken: { status: 409, title: "A card with this name already exists", fix: "Choose a different name." },
 
@@ -1040,6 +1054,32 @@ export const ERRORS = {
     status: 422,
     title: "The mail server refused the sign-in",
     fix: "Check the password, or use an app password.",
+  },
+  // ADR-137: a customer's own database.
+  database_login_rejected: {
+    status: 422,
+    title: "The database refused the sign-in",
+    fix: "Check the username, the password and the database name.",
+  },
+  database_query_refused: {
+    status: 422,
+    title: "This query cannot be used",
+    fix: "Write one query that only reads.",
+  },
+  database_query_failed: {
+    status: 422,
+    title: "The database could not run the query",
+    fix: "Correct the query, then try it again.",
+  },
+  database_timeout: {
+    status: 504,
+    title: "The database took too long to answer",
+    fix: "Make the query narrower, or add an index for what it looks up.",
+  },
+  database_customer_value_missing: {
+    status: 422,
+    title: "This customer's record has no {key}",
+    fix: "Ask the customer to sign in, or take this value from the conversation instead.",
   },
   integration_credentials_rejected: {
     status: 422,

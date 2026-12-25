@@ -7,7 +7,6 @@
  * (`i18n/catalogues.ts`), so English sessions never download it.
  */
 
-import { agentSettingsAr } from "./ar/agent-settings";
 import { agentsHomeAr } from "./ar/agents-home";
 import { billingAr } from "./ar/billing";
 import { buildAr } from "./ar/build";
@@ -228,7 +227,7 @@ export const ar: Record<MessageKey, string> = {
   "rail.collapse": "طي الشريط الجانبي",
   ...versionsAr,
   ...conversationsAr,
-  ...agentSettingsAr,
+  "agentSettings.title": "إعدادات الوكيل",
   "webChat.nav": "دردشة الموقع",
   "webChat.nav.identity": "الهوية",
   "webChat.nav.appearance": "المظهر",

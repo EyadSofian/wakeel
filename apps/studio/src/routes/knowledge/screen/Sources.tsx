@@ -64,7 +64,7 @@ export function Sources({ path, workspaceId, botId }: { path: string; workspaceI
       )}
       <More next={sources.hasNextPage} busy={sources.isFetchingNextPage} load={() => void sources.fetchNextPage()} />
       <IngestActivity activity={sources.data ? activity(rows) : undefined} />
-      {adding && <NewSource path={path} close={() => setAdding(false)} />}
+      {adding && <NewSource path={path} workspaceId={workspaceId} close={() => setAdding(false)} />}
       {remove && (
         <Dialog
           open

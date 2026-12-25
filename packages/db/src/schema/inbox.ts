@@ -230,3 +230,38 @@ export const messageTemplates = pgTable("message_templates", {
   unsupported: text("unsupported"),
   syncedAt: at("synced_at").notNull().defaultNow(),
 });
+
+/** ADR-139 (migration 0053). */
+export const tickets = pgTable("tickets", {
+  id: text("id").primaryKey(),
+  workspaceId: text("workspace_id").notNull(),
+  revision: integer("revision").notNull().default(0),
+  number: integer("number").notNull(),
+  subject: text("subject").notNull(),
+  summary: text("summary"),
+  status: text("status").notNull().default("open"),
+  priority: text("priority").notNull().default("normal"),
+  origin: text("origin").notNull(),
+  assigneeMemberId: text("assignee_member_id"),
+  threadId: text("thread_id"),
+  contactId: text("contact_id"),
+  botId: text("bot_id"),
+  solution: text("solution"),
+  createdBy: text("created_by"),
+  createdAt: at("created_at").notNull().defaultNow(),
+  updatedAt: at("updated_at").notNull().defaultNow(),
+  solvedAt: at("solved_at"),
+  solvedBy: text("solved_by"),
+});
+
+export const ticketEvents = pgTable("ticket_events", {
+  id: text("id").primaryKey(),
+  workspaceId: text("workspace_id").notNull(),
+  ticketId: text("ticket_id").notNull(),
+  seq: bigint("seq", { mode: "number" }).generatedAlwaysAsIdentity(),
+  kind: text("kind").notNull(),
+  actorMemberId: text("actor_member_id"),
+  toMemberId: text("to_member_id"),
+  detail: text("detail"),
+  at: at("at").notNull().defaultNow(),
+});

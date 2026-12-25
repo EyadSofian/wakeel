@@ -46,6 +46,7 @@ import {
   pipelinesRoute,
   settingsIndexRoute,
   tasksRoute,
+  ticketsRoute,
   usageRoute,
   workspaceRoute,
 } from "./routes/route-tree/workspace";
@@ -140,6 +141,7 @@ export const router = createRouter({
       channelsRoute,
       dealsRoute,
       tasksRoute,
+      ticketsRoute,
       pipelinesRoute,
     ]),
     ...(REVIEW ? reviewRoutes() : []),

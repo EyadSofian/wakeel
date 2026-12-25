@@ -42,7 +42,8 @@ export const workspaceEn = {
   "workspace.access.desk": "Desk only",
   "workspace.members.col.access": "Can open",
   "workspace.members.accessOf": "What {name} can open",
-  "workspace.members.accessHelp": "Studio is where agents are built. Desk is the inbox, contacts, deals and tasks.",
+  "workspace.members.accessHelp":
+    "Studio is where agents are built. Desk is the inbox, tickets, contacts, deals and tasks.",
   "workspace.members.invite": "Invite member",
   "workspace.members.col.joined": "Joined",
   "workspace.members.col.expires": "Expires",
@@ -141,7 +142,7 @@ export const workspaceEn = {
   "workspace.nav.build": "Build",
   "workspace.nav.goLive": "Go live",
   "workspace.nav.watch": "Watch",
-  "workspace.nav.setup": "Setup",
+  "workspace.nav.sales": "Sales",
   "workspace.nav.agentFallback": "Agent",
   "workspace.nav.workspace": "Workspace",
   "workspace.nav.knowledge": "Knowledge",

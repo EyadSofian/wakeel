@@ -446,6 +446,14 @@
 .wk-grid__wide {
   max-inline-size: var(--size-grid-cell);
 }
+.wk-grid td.wk-grid__fill {
+  inline-size: 100%;
+  min-inline-size: var(--size-grid-cell);
+  max-inline-size: 0;
+}
+.wk-card .wk-grid tr:last-child td {
+  border-block-end: 0;
+}
 .wk-grid__stage {
   display: inline-flex;
   align-items: baseline;

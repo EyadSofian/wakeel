@@ -45,7 +45,7 @@ Code scope name: `@wakeel/*` (matches the repo folder). The user-facing brand is
 | `apps/worker` | Node 22, BullMQ | yes (`app_rw`) | All asynchronous work. `QUEUES=` selects which queues a replica consumes. |
 | `apps/sandbox` | Node 22, QuickJS-WASM | **no** | Runs tenant and model-generated JavaScript. Internal network only. |
 | `apps/parser` | Python 3.12, FastAPI, Docling | **no** | Converts documents to structured Markdown. Internal network only. |
-| `apps/egress` | Node 22 forward proxy | no | The only route from sandbox, crawler and webhook delivery to the internet. |
+| `apps/egress` | Node 22 forward proxy | no | The only route from sandbox, crawler and webhook delivery to the internet. Also runs read-only queries against a customer's own database, each in its own thread (ADR-137). |
 | `apps/studio` | Vite, React 19 | — | Static SPA served by any static host. |
 
 Infra: Postgres 17 with `pgvector` ≥ 0.8, Redis 7, S3-compatible object store. Local development uses `docker-compose.yml` with MinIO.

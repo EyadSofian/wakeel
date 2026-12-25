@@ -565,6 +565,7 @@ export async function mockAgents(
       return json(route, 200, {
         data: opts.email ? [MAILBOX] : opts.connector === "connected" ? [ODOO_CONNECTION] : [],
         nextCursor: null,
+        outboundAddress: null,
       });
     if (path === agentBase && method === "GET") {
       if (state === "loading") return;

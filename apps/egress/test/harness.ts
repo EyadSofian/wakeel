@@ -46,6 +46,12 @@ export class TestResolver implements Resolver {
     return this.calls.filter((c) => c === name.toLowerCase()).length;
   }
 
+  /** Service records by name, for MongoDB's `mongodb+srv`. */
+  readonly srv = new Map<string, { name: string; port: number }[]>();
+  async resolveSrv(record: string) {
+    return this.srv.get(record) ?? [];
+  }
+
   async resolve(hostname: string): Promise<ResolvedAddress[]> {
     const name = hostname.toLowerCase();
     this.calls.push(name);

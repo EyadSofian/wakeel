@@ -373,5 +373,9 @@ export function renameReference(
 export function specIssues(candidate: AgentSpecInput): { path: string; message: string }[] {
   const result = AgentSpec.safeParse(candidate);
   if (result.success) return [];
-  return result.error.issues.map((i) => ({ path: i.path.join("."), message: i.message }));
+  return result.error.issues.map((i) => ({
+    path: i.path.join("."),
+    // A card with no account yet: say what to do, not what an id looks like.
+    message: i.path.at(-1) === "connectionId" ? "Choose an account." : i.message,
+  }));
 }

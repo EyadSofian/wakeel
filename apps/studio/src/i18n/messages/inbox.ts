@@ -4,6 +4,7 @@
  */
 export const inboxEn = {
   "inbox.nav.inbox": "Inbox",
+  "inbox.nav.tickets": "Tickets",
   "inbox.nav.contacts": "Contacts",
   "inbox.nav.channels": "Channels",
 

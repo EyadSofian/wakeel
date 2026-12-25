@@ -53,11 +53,12 @@ test("Each side shows its own pages, and the switch says which one is open", asy
   await expect(page).toHaveURL(new RegExp(`/w/${WS}/inbox$`));
   await expect(rows(page)).toHaveText([
     "Inbox",
+    "Tickets",
+    "Tasks",
     "Contacts",
     "Deals",
-    "Tasks",
-    "Channels",
     "Pipelines",
+    "Channels",
     "Team",
     "Settings",
   ]);

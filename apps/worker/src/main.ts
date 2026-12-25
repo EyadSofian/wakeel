@@ -15,7 +15,7 @@ import {
   WORKER_LIMITS,
   workerEnv,
 } from "@wakeel/config";
-import { egressMailPort } from "@wakeel/connectors";
+import { egressDatabasePort, egressMailPort } from "@wakeel/connectors";
 import { AppError, mintCapabilityToken } from "@wakeel/contracts";
 import {
   createDatabase,
@@ -121,6 +121,8 @@ if (config) {
   const enqueueSync = syncEnqueuer(syncQueue);
   const egressFor = (workspaceId: string) =>
     egressGet({ egressUrl: config.egressUrl, egressToken: config.egressToken.reveal(), workspaceId });
+  const databasesFor = (workspaceId: string) =>
+    egressDatabasePort({ egressUrl: config.egressUrl, egressToken: config.egressToken.reveal(), workspaceId });
   const mailFor = (workspaceId: string) =>
     egressMailPort({ egressUrl: config.egressUrl, egressToken: config.egressToken.reveal(), workspaceId });
   // LangChain can send traces to LangSmith when these are set; our traces stay in our database (ADR-079).
@@ -233,6 +235,7 @@ if (config) {
       egress: agentEgress({ egressUrl: config.egressUrl, egressToken: config.egressToken.reveal() }),
       images: objectStore,
       mail: mailFor,
+      databases: databasesFor,
       enqueueAlert: staffAlertEnqueuer(maintenanceQueue),
     },
     // AI cards and the handoff summary use the same client: workspace keys, one usage event per call.
@@ -358,6 +361,7 @@ if (config) {
         enqueueIngest,
         logger,
         sharepoint,
+        databases: { keyring, objectStore, open: databasesFor },
       }),
       webhook: webhookProcessor({
         db,

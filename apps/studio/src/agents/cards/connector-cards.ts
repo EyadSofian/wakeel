@@ -25,6 +25,16 @@ export interface ConnectorCard {
 
 export const CONNECTOR_CARDS: readonly ConnectorCard[] = [
   {
+    id: "database_find",
+    provider: "database",
+    action: "query_database",
+    name: "find_in_database",
+    description:
+      "Looks something up in the company's own database, such as an order or a price, and returns the real rows. Use it instead of guessing.",
+    // The builder writes the query, so the card starts empty and the inspector says what is missing.
+    fixed: { query: "", parameters: [], limit: 5 },
+  },
+  {
     id: "odoo_find",
     provider: "odoo",
     action: "search_records",

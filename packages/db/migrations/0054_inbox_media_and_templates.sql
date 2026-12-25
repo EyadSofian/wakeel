@@ -1,4 +1,4 @@
--- 0052 Inbox files both ways, reading them for the agent, and WhatsApp templates (ADR-133). Runs as
+-- 0054 Inbox files both ways, reading them for the agent, and WhatsApp templates (ADR-133). Runs as
 -- app_migrator.
 --
 -- Safety: additive. `message_id` becomes optional because a file is uploaded before the reply that

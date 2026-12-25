@@ -780,7 +780,28 @@ export const ERRORS_AR: Record<ErrorCode, { title: string; fix: string }> = {
     title: "لم يُرجع واتساب القوالب: {message}",
     fix: "راجع معرّف الحساب وصلاحيات رمز الوصول، ثم حدّث القائمة مرة أخرى.",
   },
+  database_login_rejected: {
+    title: "رفضت قاعدة البيانات تسجيل الدخول",
+    fix: "تأكد من اسم المستخدم وكلمة المرور واسم القاعدة.",
+  },
+  database_query_refused: { title: "لا يمكن استخدام هذا الاستعلام", fix: "اكتب استعلامًا واحدًا للقراءة فقط." },
+  database_query_failed: {
+    title: "لم تستطع قاعدة البيانات تنفيذ الاستعلام",
+    fix: "صحّح الاستعلام ثم جرّبه مرة أخرى.",
+  },
+  database_timeout: {
+    title: "تأخرت قاعدة البيانات في الرد",
+    fix: "ضيّق الاستعلام، أو أضف فهرسًا لما يبحث عنه.",
+  },
+  database_customer_value_missing: {
+    title: "لا توجد قيمة {key} في سجل هذا العميل",
+    fix: "اطلب من العميل تسجيل الدخول، أو خذ هذه القيمة من المحادثة.",
+  },
   integration_name_taken: { title: "يوجد اتصال بهذا الاسم", fix: "اختر اسمًا مختلفًا." },
+  ticket_already_open: { title: "لهذه المحادثة تذكرة مفتوحة", fix: "استخدم تلك التذكرة، أو حلّها أولًا." },
+  ticket_already_owned: { title: "هذه التذكرة لدى شخص آخر", fix: "اطلب من المدير أن يسندها إليك." },
+  ticket_solved: { title: "هذه التذكرة محلولة", fix: "أعد فتحها لتعديلها." },
+  ticket_not_solved: { title: "هذه التذكرة غير محلولة", fix: "لا يوجد ما يُعاد فتحه." },
 
   internal_error: {
     title: "حدث خطأ من جهتنا",

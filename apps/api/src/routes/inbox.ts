@@ -398,6 +398,7 @@ export async function inboxRoutes(app: FastifyInstance, deps: InboxRoutesDeps): 
       notes: detail.notes,
       // The agent's side is not named to someone who may not open it (ADR-136).
       agent: holds(m.membership, "conversation.read") ? detail.agent : null,
+      ticket: detail.ticket,
       nextBeforeSeq: detail.nextBeforeSeq,
       lastSeq: detail.lastSeq,
     };

@@ -29,6 +29,7 @@ import { previewText } from "../search";
 import { recordOwnership, stateColumns, toState } from "./cycles";
 import { workspaceNow } from "./ids";
 import { attachToMessage, uploadsForReply } from "./media";
+import { ticketFollows } from "./ticket-sync";
 
 /**
  * What a member can do to a thread (ADR-113). Each action locks the thread row, applies the pure
@@ -118,6 +119,7 @@ async function applyToCycle(
   result: Extract<CycleResult, { ok: true }>,
   actor: string | null,
   extra: Partial<typeof threadCycles.$inferInsert> = {},
+  now: Date = new Date(),
 ): Promise<CycleState> {
   if (!locked.cycle) throw new AppError("cycle_resolved");
   await tx
@@ -125,6 +127,11 @@ async function applyToCycle(
     .set({ ...stateColumns(result.cycle), ...extra, updatedAt: sql`now()` })
     .where(eq(threadCycles.id, locked.cycle.id));
   await recordOwnership(tx, locked.cycle.id, result.change, actor);
+  await ticketFollows(tx, locked.thread.id, result.cycle, result.change, {
+    actor,
+    at: now,
+    solution: extra.closingSummary,
+  });
   return result.cycle;
 }
 
@@ -192,6 +199,8 @@ export async function beginReply(tx: Tx, locked: Locked, membershipId: string, n
     if (!row) throw new Error("insert returned no row");
     cycleRow = row;
     await recordOwnership(tx, row.id, r.change, membershipId);
+    // A ticket reopened after its conversation ended goes to whoever writes to the customer again.
+    await ticketFollows(tx, locked.thread.id, r.cycle, r.change, { actor: membershipId, at: now });
   }
   const clocks = rules.responseClocks(
     { firstResponseAt: cycleRow.firstResponseAt, firstHumanReplyAt: cycleRow.firstHumanReplyAt },
@@ -438,13 +447,20 @@ export async function resolveThread(
       summaryRequired: input.summaryRequired,
     }),
   );
-  const state = await applyToCycle(tx, locked, result, input.actor, {
-    resolvedAt: input.now,
-    resolvedByMemberId: input.actor,
-    resolvedBySystem: input.actor === null,
-    closingCategory: input.category,
-    closingSummary: input.summary?.trim() || null,
-  });
+  const state = await applyToCycle(
+    tx,
+    locked,
+    result,
+    input.actor,
+    {
+      resolvedAt: input.now,
+      resolvedByMemberId: input.actor,
+      resolvedBySystem: input.actor === null,
+      closingCategory: input.category,
+      closingSummary: input.summary?.trim() || null,
+    },
+    input.now,
+  );
   await insertSystemMessage(tx, locked.thread, locked.cycle.id, "resolved", {
     event: "resolve",
     category: input.category,

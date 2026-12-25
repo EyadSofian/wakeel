@@ -1,5 +1,5 @@
 import { EGRESS_LIMITS } from "@wakeel/config";
-import { SmtpHost, SmtpPort, WorkspaceId } from "@wakeel/contracts";
+import { DatabaseEngine, DatabaseHost, SmtpHost, SmtpPort, WorkspaceId } from "@wakeel/contracts";
 import { z } from "zod";
 
 /**
@@ -89,3 +89,33 @@ export type MailRequest = z.infer<typeof MailRequest>;
 
 export const MailResult = z.object({ accepted: z.int().nonnegative(), rejected: z.int().nonnegative() });
 export type MailResult = z.infer<typeof MailResult>;
+
+/**
+ * Wire format of `POST /v1/query` (ADR-137): one lookup in a customer's database. With neither `query`
+ * nor `tables` it only signs in. The values travel apart from the query and are bound by the driver.
+ */
+export const QueryRequest = z.strictObject({
+  workspaceId: WorkspaceId,
+  server: z.strictObject({
+    engine: DatabaseEngine,
+    host: DatabaseHost,
+    port: z.int().min(1).max(65_535),
+    srv: z.boolean().default(false),
+    database: z.string().min(1).max(120),
+    username: z.string().min(1).max(200),
+    password: z.string().min(1).max(500),
+    certificate: z.string().max(20_000).optional(),
+  }),
+  query: z
+    .strictObject({
+      text: z.string().max(8_000),
+      values: z.record(z.string(), z.union([z.string().max(2_000), z.number(), z.boolean(), z.null()])).default({}),
+    })
+    .optional(),
+  tables: z.boolean().default(false),
+  maxRows: z.int().min(1).max(5_000).default(50),
+  maxBytes: z.int().min(1_000).max(20_000_000).default(200_000),
+  maxCell: z.int().min(100).max(100_000).default(4_000),
+  timeoutMs: z.int().min(1_000).max(60_000).default(10_000),
+});
+export type QueryRequest = z.infer<typeof QueryRequest>;

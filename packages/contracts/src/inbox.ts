@@ -15,6 +15,7 @@ import {
   MembershipId,
   OutboundMessageId,
   ThreadId,
+  TicketId,
 } from "./common";
 
 /**
@@ -381,6 +382,13 @@ export const CycleSummary = z.object({
 });
 export type CycleSummary = z.infer<typeof CycleSummary>;
 
+/** A ticket's state (ADR-139). `waiting` waits for the customer; their next message opens it again. */
+export const TicketStatus = z.enum(["open", "waiting", "solved"]);
+export type TicketStatus = z.infer<typeof TicketStatus>;
+
+export const ThreadTicket = z.object({ id: TicketId, number: z.number().int().positive(), status: TicketStatus });
+export type ThreadTicket = z.infer<typeof ThreadTicket>;
+
 export const ThreadDetail = z.object({
   thread: ThreadSummary,
   contact: Contact.nullable(),
@@ -389,6 +397,8 @@ export const ThreadDetail = z.object({
   notes: z.array(InternalNote),
   /** The agent that answered here and its own copy of the conversation (ADR-135 §5). */
   agent: z.object({ botId: BotId, conversationId: ConversationId }).nullable(),
+  /** The ticket about it that is not solved yet (ADR-139). */
+  ticket: ThreadTicket.nullable(),
   nextBeforeSeq: z.number().int().positive().nullable(),
   /** Whether a message arrived since the member opened it: the send-time check (ADR-113 §4). */
   lastSeq: z.number().int().nonnegative(),

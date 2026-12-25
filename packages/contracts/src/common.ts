@@ -89,6 +89,9 @@ export const DealNoteId = entityId("dnt");
 export const AgentCardId = entityId("acd");
 export type AgentCardId = z.infer<typeof AgentCardId>;
 export const TaskId = entityId("task");
+/** ADR-139: a customer problem a person looks into, and its history. */
+export const TicketId = entityId("tkt");
+export const TicketEventId = entityId("tkv");
 
 export const WorkflowId = elementId("wf");
 export const NodeId = elementId("node");

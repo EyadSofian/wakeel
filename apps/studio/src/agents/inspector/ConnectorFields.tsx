@@ -4,6 +4,7 @@ import {
   type ConnectorToolSpec,
   connectorActionWrites,
   connectorInputSchema,
+  type DatabaseParameter,
   type ToolSpec,
   ZohoModule,
 } from "@wakeel/contracts/browser";
@@ -12,6 +13,7 @@ import { Plug, Plus } from "lucide-react";
 import { useState } from "react";
 import type { z } from "zod";
 import { useIntegrations } from "../../api/integrations";
+import { QueryEditor } from "../../database/QueryEditor";
 import type { IntegrationMessageKey as MessageKey } from "../../i18n/messages/integrations";
 import { ConnectIntegrationDialog } from "../../routes/workspace/ConnectIntegrationDialog";
 import { useIntegrationMessages, useIntegrationProviderCopy } from "../../routes/workspace/integration-provider-copy";
@@ -69,7 +71,10 @@ export function ConnectorFields({
   const accounts = (integrations.data?.pages.flatMap((p) => p.data) ?? []).filter((c) => c.provider === provider);
   const fixed = (tool.fixed ?? {}) as Record<string, unknown>;
   const schema = (CONNECTOR_FIXED[provider] as Record<string, { shape: Record<string, unknown> }>)[tool.action];
-  const keys = schema ? Object.keys(schema.shape) : [];
+  // The query and its values have an editor of their own (ADR-137 §5).
+  const isQuery = tool.action === "query_database";
+  const keys = (schema ? Object.keys(schema.shape) : []).filter((k) => !isQuery || k === "limit");
+  const account = accounts.find((a) => a.id === tool.connectionId);
 
   const apply = (action: string, nextFixed: Record<string, unknown>) =>
     set({
@@ -88,7 +93,10 @@ export function ConnectorFields({
     <Section title={t("inspector.connector.title")} icon={Plug} actions={<AppMark provider={provider} />}>
       <div className="flex flex-col gap-5">
         {accounts.length === 0 && !integrations.isPending ? (
-          <Banner tone="info" title={t("inspector.connector.none", { provider: name })}>
+          <Banner
+            tone="info"
+            title={isQuery ? t("inspector.connector.noDatabase") : t("inspector.connector.none", { provider: name })}
+          >
             <Button
               variant="primary"
               icon={<Plus className="size-icon" aria-hidden="true" />}
@@ -130,29 +138,44 @@ export function ConnectorFields({
             )}
           </Field>
         )}
-        <Field label={t("inspector.connector.action")} error={actionIssue}>
-          {(c) => (
-            <Select
-              {...c}
-              value={tool.action}
-              onChange={(e) => {
-                const action = e.target.value;
-                const keep = (CONNECTOR_FIXED[provider] as Record<string, { shape: Record<string, unknown> }>)[action];
-                const carried = Object.fromEntries(
-                  Object.entries(fixed).filter(([k]) => (keep ? k in keep.shape : false)),
-                );
-                set({ approval: connectorActionWrites(action) ? "confirm" : "never" } as Partial<ToolSpec>);
-                apply(action, carried);
-              }}
-            >
-              {CONNECTOR_ACTIONS[provider].map((a) => (
-                <option key={a} value={a}>
-                  {t(`inspector.connector.action.${a}` as MessageKey)}
-                </option>
-              ))}
-            </Select>
-          )}
-        </Field>
+        {CONNECTOR_ACTIONS[provider].length > 1 ? (
+          <Field label={t("inspector.connector.action")} error={actionIssue}>
+            {(c) => (
+              <Select
+                {...c}
+                value={tool.action}
+                onChange={(e) => {
+                  const action = e.target.value;
+                  const keep = (CONNECTOR_FIXED[provider] as Record<string, { shape: Record<string, unknown> }>)[
+                    action
+                  ];
+                  const carried = Object.fromEntries(
+                    Object.entries(fixed).filter(([k]) => (keep ? k in keep.shape : false)),
+                  );
+                  set({ approval: connectorActionWrites(action) ? "confirm" : "never" } as Partial<ToolSpec>);
+                  apply(action, carried);
+                }}
+              >
+                {CONNECTOR_ACTIONS[provider].map((a) => (
+                  <option key={a} value={a}>
+                    {t(`inspector.connector.action.${a}` as MessageKey)}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+        ) : null}
+        {isQuery ? (
+          <QueryEditor
+            workspaceId={workspaceId}
+            connectionId={account?.id ?? ""}
+            engine={account?.settings.engine ?? "postgres"}
+            query={String(fixed["query"] ?? "")}
+            error={fixedIssue}
+            parameters={(fixed["parameters"] ?? []) as DatabaseParameter[]}
+            onChange={(query, parameters) => apply(tool.action, { ...fixed, query, parameters })}
+          />
+        ) : null}
         {keys.map((key) => {
           const label = t(`inspector.connector.fixed.${key}` as MessageKey);
           const help = HELP[key] ? t(HELP[key]) : LIST_KEYS.has(key) ? t("inspector.connector.listHelp") : undefined;
@@ -222,7 +245,7 @@ export function ConnectorFields({
             </Field>
           );
         })}
-        {fixedIssue ? <p className="text-small text-danger">{fixedIssue}</p> : null}
+        {fixedIssue && !isQuery ? <p className="text-small text-error">{fixedIssue}</p> : null}
         {connectorActionWrites(tool.action) ? (
           <p className="text-small text-secondary">
             {provider === "email"

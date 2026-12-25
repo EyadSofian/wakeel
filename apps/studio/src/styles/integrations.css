@@ -13,7 +13,9 @@
 .wk-app-mark[data-provider="zoho_crm"] {
   background: var(--brand-mark-zoho-crm);
 }
-.wk-app-mark[data-provider="email"] {
+/* A mailbox and a database belong to no brand, so their mark is neutral (ADR-130, ADR-137). */
+.wk-app-mark[data-provider="email"],
+.wk-app-mark[data-provider="database"] {
   background: var(--brand-mark-email);
 }
 .wk-app-mark svg {

@@ -1,5 +1,6 @@
 import { type ChannelKind, type Json, newId } from "@wakeel/contracts";
 import {
+  channelIdentities,
   inboxChannels,
   inboxMessages,
   inboxThreads,
@@ -16,6 +17,7 @@ import { type RenderedBotMessage, renderBotMessage } from "../render";
 import { previewText } from "../search";
 import { recordOwnership, stateColumns, toState } from "./cycles";
 import { workspaceNow } from "./ids";
+import { ticketFromHandoff, ticketPayload } from "./ticket-sync";
 
 /**
  * Turns what the agent said into inbox messages (ADR-114 §3). The agent's `outbox_events` are the
@@ -129,6 +131,19 @@ export async function consumeAgentOutput(tx: Tx, threadId: string, now: Date): P
         .set({ ...stateColumns(r.cycle), updatedAt: sql`now()` })
         .where(eq(threadCycles.id, cycle.id));
       await recordOwnership(tx, cycle.id, r.change, null);
+      const [identity] = await tx
+        .select({ contactId: channelIdentities.contactId })
+        .from(channelIdentities)
+        .where(eq(channelIdentities.id, thread.identityId));
+      const ticket = await ticketFromHandoff(tx, {
+        threadId: thread.id,
+        contactId: identity?.contactId ?? null,
+        botId: channel.botId,
+        reason: handedOff.reason,
+        summary: handedOff.summary,
+        lastWords: thread.lastDirection === "inbound" ? thread.preview : null,
+        channelName: channel.name,
+      });
       await tx.insert(inboxMessages).values({
         id: newId("imsg"),
         workspaceId: workspaceNow,
@@ -140,7 +155,12 @@ export async function consumeAgentOutput(tx: Tx, threadId: string, now: Date): P
         authorType: "system",
         kind: "system",
         body: handedOff.summary || handedOff.reason || "handoff",
-        payload: { event: "handoff", reason: handedOff.reason, summary: handedOff.summary },
+        payload: {
+          event: "handoff",
+          reason: handedOff.reason,
+          summary: handedOff.summary,
+          ...ticketPayload(ticket),
+        },
       });
       seq += 1;
       result.handedOff = handedOff;

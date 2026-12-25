@@ -24,6 +24,8 @@ const states = [
   "zoho-rtl",
   "email",
   "email-rtl",
+  "database",
+  "database-rtl",
 ] as const;
 const row = {
   id: "int_01m9es2j2qzp9vvvrfg07epa01",
@@ -69,7 +71,7 @@ if (!selected || screen.startsWith(selected)) {
           connected = true;
           return json(route, 201, saved);
         }
-        return json(route, 200, { data: connected ? [saved] : [], nextCursor: null });
+        return json(route, 200, { data: connected ? [saved] : [], nextCursor: null, outboundAddress: null });
       });
       await page.goto(`/w/${WS}/settings/integrations`);
       await page.getByRole("article", { name: appName }).getByRole("button", { name: "Connect" }).click();
@@ -136,7 +138,7 @@ if (!selected || screen.startsWith(selected)) {
                 : state === "empty"
                   ? []
                   : [row];
-            return json(route, 200, { data: rows, nextCursor: null });
+            return json(route, 200, { data: rows, nextCursor: null, outboundAddress: "203.0.113.10" });
           });
           await page.goto(`/w/${WS}/settings/integrations`);
           const odoo = page.getByRole("article", { name: rtl ? "أودو" : "Odoo", exact: true });
@@ -150,7 +152,8 @@ if (!selected || screen.startsWith(selected)) {
             state === "rejected" ||
             state.startsWith("google") ||
             state.startsWith("zoho") ||
-            state.startsWith("email")
+            state.startsWith("email") ||
+            state.startsWith("database")
           ) {
             const app = state.startsWith("google")
               ? page.getByRole("article", { name: rtl ? "جداول Google" : "Google Sheets" })
@@ -158,7 +161,9 @@ if (!selected || screen.startsWith(selected)) {
                 ? page.getByRole("article", { name: rtl ? "زوهو CRM" : "Zoho CRM" })
                 : state.startsWith("email")
                   ? page.getByRole("article", { name: rtl ? "البريد الإلكتروني" : "E-mail", exact: true })
-                  : odoo;
+                  : state.startsWith("database")
+                    ? page.getByRole("article", { name: rtl ? "قاعدة بيانات" : "Database", exact: true })
+                    : odoo;
             await app.getByRole("button", { name: /^(Connect|اربط)$/ }).click();
             const dialog = page.getByRole("dialog");
             await expect(dialog).toHaveCSS("opacity", "1");
