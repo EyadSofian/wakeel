@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { loadEnvFile } from "node:process";
@@ -65,7 +67,10 @@ async function main() {
     options: {
       "env-file": { type: "string", multiple: true },
       embedding: { type: "string" },
+      /** A reranker id, or "none" to measure the fused order, which is what production runs (ADR-138). */
       reranker: { type: "string" },
+      /** A file of vectors already paid for: a before-and-after pair embeds each text once. */
+      vectors: { type: "string" },
       /** "synthetic" (8.7, the default) or "realistic" (8.9). */
       set: { type: "string", default: "synthetic" },
       /** A chat model id: rewrite realistic follow-ups with ADR-055's prompt before searching them. */
@@ -85,30 +90,35 @@ async function main() {
   const embedding = values.embedding
     ? registry.get(values.embedding)
     : registry.models().find((m) => m.kind === "embedding");
-  const reranker = values.reranker
-    ? registry.get(values.reranker)
-    : registry.models().find((m) => m.kind === "rerank" && m.provider === "tei");
+  const fusedOnly = values.reranker === "none";
+  const reranker = fusedOnly
+    ? undefined
+    : values.reranker
+      ? registry.get(values.reranker)
+      : registry.models().find((m) => m.kind === "rerank" && m.provider === "tei");
   if (
     embedding?.kind !== "embedding" ||
     embedding.provider !== "openai" ||
-    reranker?.kind !== "rerank" ||
-    reranker.provider !== "tei"
+    (!fusedOnly && (reranker?.kind !== "rerank" || reranker.provider !== "tei"))
   )
     throw new AppError("model_not_configured");
   const openai = process.env["OPENAI_API_KEY"];
   const tei = process.env["TEI_API_KEY"];
   const baseURL = process.env["TEI_BASE_URL"];
-  if (!openai || !tei || !baseURL) throw new AppError("model_key_missing", { provider: "OpenAI and TEI" });
-  const endpoint = new URL(baseURL);
-  // CI publishes its disposable TEI container only on the runner's loopback interface.
-  if (endpoint.protocol !== "https:" && !(endpoint.protocol === "http:" && endpoint.hostname === "127.0.0.1"))
-    throw new AppError("validation_failed");
+  if (!openai || (!fusedOnly && (!tei || !baseURL)))
+    throw new AppError("model_key_missing", { provider: fusedOnly ? "OpenAI" : "OpenAI and TEI" });
+  if (baseURL && !fusedOnly) {
+    const endpoint = new URL(baseURL);
+    // CI publishes its disposable TEI container only on the runner's loopback interface.
+    if (endpoint.protocol !== "https:" && !(endpoint.protocol === "http:" && endpoint.hostname === "127.0.0.1"))
+      throw new AppError("validation_failed");
+  }
   const usage: UsageEvent[] = [];
   // The eval operator selects this authenticated server. Only authored synthetic fixtures reach it.
   const llm = createLlm({
     credentials: {
       workspaceKey: async (_ws, p) =>
-        p === "openai" ? { apiKey: openai } : p === "tei" ? { apiKey: tei, baseURL } : undefined,
+        p === "openai" ? { apiKey: openai } : p === "tei" && tei && baseURL ? { apiKey: tei, baseURL } : undefined,
       platformKey: async () => undefined,
     },
     onUsage: async (event) => void usage.push(event),
@@ -151,8 +161,28 @@ async function main() {
     });
     const { bot, kb, ids } = fixture;
     const context = { workspaceId: ws, botId: bot.id, mode: "eval" as const };
-    const embed = async (values: string[], purpose: string) =>
-      (await llm.embed({ model: embedding.id, values, purpose, context })).embeddings;
+    const vectorFile = values.vectors ? resolve(values.vectors) : undefined;
+    const known = new Map<string, number[]>(
+      vectorFile && existsSync(vectorFile)
+        ? Object.entries(JSON.parse(readFileSync(vectorFile, "utf8")) as Record<string, number[]>)
+        : [],
+    );
+    const keyOf = (text: string) => createHash("sha256").update(`${embedding.id}\n${text}`).digest("hex");
+    const embed = async (texts: string[], purpose: string) => {
+      const missing = [...new Set(texts)].filter((text) => !known.has(keyOf(text)));
+      if (missing.length) {
+        const fresh = (await llm.embed({ model: embedding.id, values: missing, purpose, context })).embeddings;
+        for (const [i, text] of missing.entries()) {
+          const vector = fresh[i];
+          if (vector) known.set(keyOf(text), [...vector]);
+        }
+      }
+      return texts.map((text) => {
+        const vector = known.get(keyOf(text));
+        if (!vector) throw new AppError("model_unavailable", { model: embedding.id });
+        return vector;
+      });
+    };
     const inputs = documents.flatMap((doc) => doc.items.map((item) => item.input));
     const vectors = await embedAll((texts) => embed(texts, "kb_index"), inputs);
     let next = 0;
@@ -200,14 +230,17 @@ async function main() {
           }
           return found;
         },
-        rerank: (text, candidates) =>
-          llm.rerank({
+        rerank: async (text, candidates) => {
+          // The search answers from the fused order, exactly as for a workspace with no reranker.
+          if (!reranker) throw new AppError("model_unavailable", { model: "rerank" });
+          return llm.rerank({
             model: reranker.id,
             query: text,
             documents: candidates.map((c) => [...c.headingPath, c.text].join("\n")),
             purpose: "kb_rerank",
             context,
-          }),
+          });
+        },
         trace: (record) => {
           trace = record;
         },
@@ -220,7 +253,7 @@ async function main() {
           if (!key) throw new Error("A result did not match the synthetic corpus");
           return key;
         });
-      return { dense: asKeys(trace.dense), hybrid: asKeys(trace.reranked) };
+      return { dense: asKeys(trace.dense), hybrid: asKeys(reranker ? trace.reranked : trace.fused) };
     };
     const onProgress = (done: number, total: number) => {
       if (done % 20 === 0) console.log(`Evaluated ${done}/${total}`);
@@ -257,6 +290,7 @@ async function main() {
       }),
       { calls: 0, inputTokens: 0, rerankUnits: 0, costMicroUsd: 0 },
     );
+    if (vectorFile) await writeFile(vectorFile, JSON.stringify(Object.fromEntries(known)));
     const output = resolve(values.output ?? defaultOutput);
     await mkdir(dirname(output), { recursive: true });
     await writeFile(
@@ -266,7 +300,7 @@ async function main() {
           ...report,
           models: {
             embedding: embedding.id,
-            reranker: reranker.id,
+            reranker: reranker?.id ?? null,
             ...(rewriteModel ? { rewrite: rewriteModel.id } : {}),
             rerankerRevision: process.env["TEI_MODEL_REVISION"] ?? null,
           },
