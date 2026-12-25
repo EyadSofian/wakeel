@@ -8,14 +8,17 @@ import {
   type InboxView,
   type InternalNote,
   type Json,
+  type ThreadDetail,
   type ThreadListQuery,
   type ThreadSummary,
 } from "@wakeel/contracts";
 import {
   contacts,
+  conversations,
   files,
   inboxAttachments,
   inboxMessages,
+  inboxThreads,
   internalNotes,
   outboundMessages,
   type Tx,
@@ -272,6 +275,7 @@ export interface ThreadDetailRows {
   /** Attachment id → stored file id, for the API to sign (never a URL from here). */
   attachmentFiles: Record<string, string>;
   notes: InternalNote[];
+  agent: ThreadDetail["agent"];
   nextBeforeSeq: number | null;
   lastSeq: number;
 }
@@ -318,6 +322,17 @@ export async function getThreadDetail(
     .where(eq(internalNotes.threadId, threadId))
     .orderBy(asc(internalNotes.createdAt), asc(internalNotes.id))
     .limit(200);
+  const [agentRow] = await tx
+    .select({ botId: conversations.botId, conversationId: conversations.id })
+    .from(inboxThreads)
+    .innerJoin(
+      conversations,
+      and(
+        eq(conversations.id, inboxThreads.agentConversationId),
+        eq(conversations.workspaceId, inboxThreads.workspaceId),
+      ),
+    )
+    .where(eq(inboxThreads.id, threadId));
   const [seqRow] = await tx
     .select({ last: sql<number>`coalesce(max(${inboxMessages.seq}), 0)::int` })
     .from(inboxMessages)
@@ -368,6 +383,7 @@ export async function getThreadDetail(
     cycles: cycles.map(toCycle),
     messages,
     attachmentFiles,
+    agent: agentRow ? (agentRow as ThreadDetail["agent"]) : null,
     notes: noteRows.map((n) => ({
       id: n.id as InternalNote["id"],
       threadId: n.threadId as InternalNote["threadId"],

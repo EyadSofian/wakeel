@@ -5,6 +5,7 @@ import {
   ChannelIdentityId,
   ConnectionId,
   ContactId,
+  ConversationId,
   CycleId,
   InboxAttachmentId,
   InboxMessageId,
@@ -324,6 +325,8 @@ export const ThreadDetail = z.object({
   cycles: z.array(CycleSummary),
   messages: z.array(InboxMessage),
   notes: z.array(InternalNote),
+  /** The agent that answered here and its own copy of the conversation (ADR-135 §5). */
+  agent: z.object({ botId: BotId, conversationId: ConversationId }).nullable(),
   nextBeforeSeq: z.number().int().positive().nullable(),
   /** Whether a message arrived since the member opened it: the send-time check (ADR-113 §4). */
   lastSeq: z.number().int().nonnegative(),

@@ -340,6 +340,7 @@ export async function inboxRoutes(app: FastifyInstance, deps: InboxRoutesDeps): 
       cycles: detail.cycles,
       messages: detail.messages,
       notes: detail.notes,
+      agent: detail.agent,
       nextBeforeSeq: detail.nextBeforeSeq,
       lastSeq: detail.lastSeq,
     };
