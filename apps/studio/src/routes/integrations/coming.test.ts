@@ -7,7 +7,7 @@ const all: readonly Coming[] = Object.values(COMING).flat();
 
 test("every integration that is not ready has a logo, both languages, and is named once", () => {
   for (const c of all) {
-    expect(existsSync(`public/logos/${c.id}.svg`), c.id).toBe(true);
+    expect(existsSync(`public/product-logos/${c.id}.svg`), c.id).toBe(true);
     expect(c.about.ar, c.id).toMatch(/\p{Script=Arabic}/u);
   }
   expect(new Set(all.map((c) => c.id)).size).toBe(all.length);

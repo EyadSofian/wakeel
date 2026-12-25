@@ -18,7 +18,7 @@
       "!examples/bridge-receiver-node/src/verify.mjs",
       "!**/__snapshots__",
       "!apps/marketing/public/logos",
-      "!apps/studio/public/logos",
+      "!apps/studio/public/product-logos",
       "!apps/marketing/tests/.shots",
       "!apps/marketing/test-results"
     ]
