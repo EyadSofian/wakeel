@@ -36,7 +36,8 @@ export const workspaceAr: Record<keyof typeof workspaceEn, string> = {
   "workspace.access.desk": "ديسك فقط",
   "workspace.members.col.access": "يمكنه فتح",
   "workspace.members.accessOf": "ما يمكن لـ {name} فتحه",
-  "workspace.members.accessHelp": "الاستوديو لبناء الوكلاء. وديسك لصندوق الوارد وجهات الاتصال والصفقات والمهام.",
+  "workspace.members.accessHelp":
+    "الاستوديو لبناء الوكلاء. وديسك لصندوق الوارد والتذاكر وجهات الاتصال والصفقات والمهام.",
   "workspace.members.invite": "دعوة عضو",
   "workspace.members.col.joined": "تاريخ الانضمام",
   "workspace.members.col.expires": "تاريخ الانتهاء",
@@ -131,7 +132,7 @@ export const workspaceAr: Record<keyof typeof workspaceEn, string> = {
   "workspace.nav.build": "البناء",
   "workspace.nav.goLive": "النشر",
   "workspace.nav.watch": "المتابعة",
-  "workspace.nav.setup": "الإعداد",
+  "workspace.nav.sales": "المبيعات",
   "workspace.nav.agentFallback": "الوكيل",
   "workspace.nav.workspace": "مساحة العمل",
   "workspace.nav.knowledge": "المعرفة",

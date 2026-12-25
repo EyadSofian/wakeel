@@ -11,11 +11,13 @@ import { cardItemsAr } from "./ar/card-items";
 import { databaseAr } from "./ar/database";
 import { integrationsAr } from "./ar/integrations";
 import { tablesAr } from "./ar/tables";
+import { ticketsAr } from "./ar/tickets";
 import { cardItemsEn } from "./card-items";
 import { databaseEn } from "./database";
 import { en } from "./en";
 import { integrationsEn } from "./integrations";
 import { tablesEn } from "./tables";
+import { ticketsEn } from "./tickets";
 
 /**
  * The Studio's two catalogues stay in step (ADR-066 WP3). The locale rules themselves (detection,
@@ -36,6 +38,7 @@ describe("the Studio's catalogues", () => {
           ...agencyEn,
           ...tablesEn,
           ...databaseEn,
+          ...ticketsEn,
           ...agentSettingsEn,
         },
         {
@@ -46,6 +49,7 @@ describe("the Studio's catalogues", () => {
           ...agencyAr,
           ...tablesAr,
           ...databaseAr,
+          ...ticketsAr,
           ...agentSettingsAr,
         },
         {

@@ -31,6 +31,7 @@ export const ConnectionsScreen = lazyRouteComponent(
 export const InboxScreen = lazyRouteComponent(() => import("../inbox/InboxScreen"), "InboxScreen");
 export const ContactsScreen = lazyRouteComponent(() => import("../inbox/ContactsScreen"), "ContactsScreen");
 export const DealsScreen = lazyRouteComponent(() => import("../crm/DealsScreen"), "DealsScreen");
+export const TicketsScreen = lazyRouteComponent(() => import("../tickets/TicketsScreen"), "TicketsScreen");
 export const TasksScreen = lazyRouteComponent(() => import("../crm/TasksScreen"), "TasksScreen");
 export const PipelinesScreen = lazyRouteComponent(() => import("../crm/PipelinesScreen"), "PipelinesScreen");
 export const WebChatScreen = lazyRouteComponent(() => import("../web-chat/WebChatScreen"), "WebChatScreen");

@@ -946,6 +946,20 @@ export const ERRORS = {
   task_reminder_not_due: { status: 400, title: "The reminder is not due yet", fix: "Nothing to send." },
   task_reminder_already_fired: { status: 409, title: "The reminder was already sent", fix: "Nothing to send." },
 
+  // ADR-139: tickets.
+  ticket_already_open: {
+    status: 409,
+    title: "This conversation already has an open ticket",
+    fix: "Use that ticket, or solve it first.",
+  },
+  ticket_already_owned: {
+    status: 409,
+    title: "Someone else has this ticket",
+    fix: "Ask a manager to assign it to you.",
+  },
+  ticket_solved: { status: 409, title: "This ticket is solved", fix: "Reopen it to change it." },
+  ticket_not_solved: { status: 409, title: "This ticket is not solved", fix: "Nothing to reopen." },
+
   // ADR-116: cards.
   card_name_taken: { status: 409, title: "A card with this name already exists", fix: "Choose a different name." },
 

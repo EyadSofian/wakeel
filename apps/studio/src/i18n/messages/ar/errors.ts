@@ -782,6 +782,10 @@ export const ERRORS_AR: Record<ErrorCode, { title: string; fix: string }> = {
     fix: "اطلب من العميل تسجيل الدخول، أو خذ هذه القيمة من المحادثة.",
   },
   integration_name_taken: { title: "يوجد اتصال بهذا الاسم", fix: "اختر اسمًا مختلفًا." },
+  ticket_already_open: { title: "لهذه المحادثة تذكرة مفتوحة", fix: "استخدم تلك التذكرة، أو حلّها أولًا." },
+  ticket_already_owned: { title: "هذه التذكرة لدى شخص آخر", fix: "اطلب من المدير أن يسندها إليك." },
+  ticket_solved: { title: "هذه التذكرة محلولة", fix: "أعد فتحها لتعديلها." },
+  ticket_not_solved: { title: "هذه التذكرة غير محلولة", fix: "لا يوجد ما يُعاد فتحه." },
 
   internal_error: {
     title: "حدث خطأ من جهتنا",

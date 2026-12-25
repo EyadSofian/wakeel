@@ -138,7 +138,7 @@ if (!selected || screen.startsWith(selected)) {
                 : state === "empty"
                   ? []
                   : [row];
-            return json(route, 200, { data: rows, nextCursor: null, outboundAddress: null });
+            return json(route, 200, { data: rows, nextCursor: null, outboundAddress: "203.0.113.10" });
           });
           await page.goto(`/w/${WS}/settings/integrations`);
           const odoo = page.getByRole("article", { name: rtl ? "أودو" : "Odoo", exact: true });

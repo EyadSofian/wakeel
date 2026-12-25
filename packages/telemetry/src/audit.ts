@@ -80,6 +80,12 @@ export const AUDIT_ACTIONS = [
   "task.cancelled",
   "task.reassigned",
   "crm_setting.changed",
+  // ADR-139: tickets. Meta holds ids, the status and the priority, never the subject or the solution.
+  "ticket.created",
+  "ticket.updated",
+  "ticket.assigned",
+  "ticket.solved",
+  "ticket.reopened",
   // ADR-116: cards a workspace made. Meta holds the card id, name and version, never its definition.
   "card.created",
   "card.updated",

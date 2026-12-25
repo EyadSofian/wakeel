@@ -43,6 +43,7 @@ export * from "./runtime";
 export * from "./seed";
 export * from "./subscriptions";
 export * from "./table";
+export * from "./ticket";
 export * from "./trace";
 export * from "./typings";
 export * from "./usage";

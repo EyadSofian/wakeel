@@ -8,10 +8,13 @@ const WS = "ws_01m7a256m0a13warwhczsjhx9g";
 const at = (path: string) => `/w/${WS}${path}`;
 
 describe("which side a page is on", () => {
-  test.each(["/inbox", "/contacts", "/deals", "/tasks", "/channels", "/pipelines"])("%s is Desk's", (path) => {
-    expect(sideOf(at(path))).toBe("serve");
-    expect(sideOf(at(`${path}/`))).toBe("serve");
-  });
+  test.each(["/inbox", "/contacts", "/deals", "/tasks", "/tickets", "/channels", "/pipelines"])(
+    "%s is Desk's",
+    (path) => {
+      expect(sideOf(at(path))).toBe("serve");
+      expect(sideOf(at(`${path}/`))).toBe("serve");
+    },
+  );
 
   test.each(["", "/", "/new-agent", "/usage", "/agency", "/b/bot_1", "/b/bot_1/runs", "/b/bot_1/settings"])(
     "%s is Studio's",

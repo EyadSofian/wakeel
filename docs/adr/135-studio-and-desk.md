@@ -25,7 +25,7 @@ The workspace column shows eleven pages for two different jobs. One person build
 | Side | Pages |
 |---|---|
 | **Studio** | Agents and everything inside an agent; Usage, Workspaces |
-| **Desk** | Inbox, Contacts, Deals, Tasks; under "Setup", Channels and Pipelines |
+| **Desk** | Inbox, Tickets, Tasks, Contacts; under "Sales", Deals and Pipelines; with the workspace, Channels (ADR-139 §6) |
 | Both | Team, Settings |
 
 - Desk is short and names the place where the team works its customers. Botpress and Zoho also sell products called Desk, which Eyad was told before he chose it. Ours always appears as one side of Wakeelk, never as a product name of its own.

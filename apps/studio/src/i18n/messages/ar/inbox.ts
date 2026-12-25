@@ -3,6 +3,7 @@ import type { inboxEn } from "../inbox";
 /** Arabic for `inboxEn` (Modern Standard Arabic). Loaded only when the Studio is in Arabic. */
 export const inboxAr: Record<keyof typeof inboxEn, string> = {
   "inbox.nav.inbox": "صندوق الوارد",
+  "inbox.nav.tickets": "التذاكر",
   "inbox.nav.contacts": "جهات الاتصال",
   "inbox.nav.channels": "القنوات",
 

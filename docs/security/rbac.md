@@ -53,6 +53,8 @@
 | `task.read` | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `task.write` | ✓ | ✓ | ✓ | ✓ |  |
 | `task.manage` | ✓ | ✓ |  |  |  |
+| `ticket.read` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `ticket.write` | ✓ | ✓ | ✓ | ✓ |  |
 
 ## Access to Studio and Desk (ADR-136)
 
@@ -61,7 +63,7 @@ Every member also has an access: both sides (the default), Studio only or Desk o
 | Side | Permissions |
 |---|---|
 | Studio | `bot.*`, `connection.*`, `integration.*`, `conversation.*`, `eval.*`, `usage.*` |
-| Desk | `inbox.*`, `contact.*`, `crm.*`, `task.*` |
+| Desk | `inbox.*`, `contact.*`, `crm.*`, `task.*`, `ticket.*` |
 | Neither, so the role decides alone | `workspace.*`, `member.*`, `api_key.*`, `secret.*`, `audit.*`, `billing.*` |
 
 One exception: `GET /bots` (names and ids) also accepts `inbox.manage_channels`, because whoever connects a channel chooses the agent that answers on it.

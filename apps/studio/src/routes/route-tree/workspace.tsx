@@ -22,6 +22,7 @@ import {
   PipelinesScreen,
   preloadScreens,
   TasksScreen,
+  TicketsScreen,
   UsageScreen,
 } from "./screens";
 
@@ -237,6 +238,39 @@ export const dealsRoute = createRoute({
             dealId={deal}
             onOpen={(id) =>
               void navigate({ to: "/w/$workspaceId/deals", params: { workspaceId }, search: id ? { deal: id } : {} })
+            }
+          />
+        )}
+      </RequireSession>
+    );
+  },
+});
+
+/** Tickets (ADR-139): `?ticket=` keeps the open ticket in the address, as deals do. */
+export const ticketsRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: "/tickets",
+  validateSearch: (search: Record<string, unknown>): { ticket?: string } => ({
+    ...(typeof search["ticket"] === "string" && /^tkt_[0-9a-hjkmnp-tv-z]{26}$/.test(search["ticket"])
+      ? { ticket: search["ticket"] }
+      : {}),
+  }),
+  component: function TicketsRoute() {
+    const { workspaceId } = workspaceRoute.useParams();
+    const { ticket } = ticketsRoute.useSearch();
+    const navigate = useNavigate();
+    return (
+      <RequireSession>
+        {() => (
+          <TicketsScreen
+            workspaceId={workspaceId}
+            ticketId={ticket}
+            onOpen={(id) =>
+              void navigate({
+                to: "/w/$workspaceId/tickets",
+                params: { workspaceId },
+                search: id ? { ticket: id } : {},
+              })
             }
           />
         )}
