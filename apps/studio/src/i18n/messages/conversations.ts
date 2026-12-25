@@ -36,6 +36,7 @@ export const conversationsEn = {
   "conversations.resizeRun": "Resize the run",
   "conversations.earlier": "Show earlier messages",
   "conversations.noMessages": "No messages in this conversation.",
+  "conversations.openInInbox": "Open in the inbox",
   "conversations.openRun": "Open run",
   "conversations.backToConversation": "Back to the conversation",
   "conversations.run": "Run",

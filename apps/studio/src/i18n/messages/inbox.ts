@@ -134,6 +134,7 @@ export const inboxEn = {
   "inbox.context.crm": "Follow up",
   "inbox.context.newDeal": "New deal",
   "inbox.context.newTask": "New task",
+  "inbox.context.openAgent": "See what the agent did",
   "inbox.context.openDeal": "Open the deal you created",
   "inbox.context.openedOn": "Opened {date}",
   "inbox.context.createContact": "Create a contact",

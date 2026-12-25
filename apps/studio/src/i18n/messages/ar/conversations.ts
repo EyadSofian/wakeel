@@ -35,6 +35,7 @@ export const conversationsAr: Record<keyof typeof conversationsEn, string> = {
   "conversations.resizeRun": "تغيير حجم التشغيل",
   "conversations.earlier": "عرض الرسائل الأقدم",
   "conversations.noMessages": "لا رسائل في هذه المحادثة.",
+  "conversations.openInInbox": "افتح في صندوق الوارد",
   "conversations.openRun": "فتح التشغيل",
   "conversations.backToConversation": "العودة إلى المحادثة",
   "conversations.run": "التشغيل",

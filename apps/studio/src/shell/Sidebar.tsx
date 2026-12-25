@@ -9,6 +9,8 @@ import { type LocaleContextValue, useT } from "../i18n";
 import { Menu, MenuItem } from "./Menu";
 import { type NavTo, navGroups } from "./nav-groups";
 import { isWorkbench, useRail } from "./rail-state";
+import { SideSwitch } from "./SideSwitch";
+import { SIDE_HOME, type Side, useSide } from "./sides";
 
 /** Where an agent's web chat pages live, to open its sub-rows there (ADR-125). */
 const webChatPath = (workspaceId: string, botId: string | undefined) => `/w/${workspaceId}/b/${botId ?? ""}/web-chat`;
@@ -16,7 +18,8 @@ const webChatPath = (workspaceId: string, botId: string | undefined) => `/w/${wo
 /**
  * ADR-092: the dark labelled column of the shared dashboard frame, with the active row cut into the
  * content. ADR-125: it shows one level at a time (`navGroups`): the workspace's pages in short
- * labelled groups, or, with an agent open, that agent's pages under a way back to every agent. A
+ * labelled groups, or, with an agent open, that agent's pages under a way back to every agent.
+ * ADR-135: the workspace's pages are split into Studio and Diwan, and the switch is on top. A
  * row with no screen behind it is left out rather than linked to nothing.
  *
  * ADR-101: the person, the theme and the language moved to the top bar (`StudioUtilities`), and the
@@ -73,7 +76,7 @@ function NavItem({
   );
 }
 
-function WorkspaceMenu({ workspaceId, collapsed }: { workspaceId: string; collapsed: boolean }) {
+function WorkspaceMenu({ workspaceId, side, collapsed }: { workspaceId: string; side: Side; collapsed: boolean }) {
   const t = useT();
   const navigate = useNavigate();
   const workspace = useWorkspace(workspaceId);
@@ -112,7 +115,7 @@ function WorkspaceMenu({ workspaceId, collapsed }: { workspaceId: string; collap
               icon={w.id === workspaceId ? <Check /> : <span />}
               onSelect={() => {
                 close();
-                void navigate({ to: "/w/$workspaceId", params: { workspaceId: w.id } });
+                void navigate({ to: SIDE_HOME[side], params: { workspaceId: w.id } });
               }}
             >
               <span dir="auto">{w.name}</span>
@@ -156,7 +159,9 @@ export function Sidebar({ workspaceId, botId }: { workspaceId?: string; botId?: 
   const workspace = useWorkspace(workspaceId ?? "");
   const t = useT();
   const agentName = bots.data?.find((b) => b.id === botId)?.name ?? t("workspace.nav.agentFallback");
+  const side = useSide(path, workspace.data?.role);
   const groups = navGroups({
+    side,
     inAgent: botId !== undefined,
     agencyMissing,
     permissions: workspace.data?.permissions,
@@ -178,7 +183,21 @@ export function Sidebar({ workspaceId, botId }: { workspaceId?: string; botId?: 
           collapseIcon={<PanelLeft />}
         />
       }
-      top={workspaceId ? <WorkspaceMenu workspaceId={workspaceId} collapsed={collapsed} /> : undefined}
+      top={
+        workspaceId ? (
+          <>
+            <WorkspaceMenu workspaceId={workspaceId} side={side} collapsed={collapsed} />
+            {workspace.data?.permissions?.includes("inbox.read") === false ? null : (
+              <SideSwitch
+                workspaceId={workspaceId}
+                side={side}
+                place={{ pathname: path, search }}
+                collapsed={collapsed}
+              />
+            )}
+          </>
+        ) : undefined
+      }
     >
       {workspaceId
         ? groups.map((group, index) => (

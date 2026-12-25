@@ -112,6 +112,11 @@ export const workspaceAr: Record<keyof typeof workspaceEn, string> = {
   "workspace.models.save": "حفظ الإعدادات الافتراضية",
   "workspace.models.choose": "اختر نموذجًا",
 
+  "workspace.side.build": "الاستوديو",
+  "workspace.side.serve": "الديوان",
+  "workspace.side.label": "التبديل بين الاستوديو والديوان",
+  "workspace.side.waiting":
+    "{count, plural, one {محادثة واحدة لم يستلمها أحد} two {محادثتان لم يستلمهما أحد} few {# محادثات لم يستلمها أحد} other {# محادثة لم يستلمها أحد}}",
   "workspace.nav.label": "الاستوديو",
   "workspace.nav.switch": "تبديل مساحة العمل",
   "workspace.nav.plan": "باقة {plan}",
@@ -120,8 +125,7 @@ export const workspaceAr: Record<keyof typeof workspaceEn, string> = {
   "workspace.nav.build": "البناء",
   "workspace.nav.goLive": "النشر",
   "workspace.nav.watch": "المتابعة",
-  "workspace.nav.customers": "العملاء",
-  "workspace.nav.sales": "المبيعات",
+  "workspace.nav.setup": "الإعداد",
   "workspace.nav.agentFallback": "الوكيل",
   "workspace.nav.workspace": "مساحة العمل",
   "workspace.nav.knowledge": "المعرفة",

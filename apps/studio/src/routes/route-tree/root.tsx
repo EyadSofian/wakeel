@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { useBillingClaim } from "../../api/billing";
 import { useSession, useWorkspaces } from "../../api/queries";
 import { ErrorState, NotFoundState } from "../../shell/States";
+import { landingSide, lastSide, SIDE_HOME } from "../../shell/sides";
 
 /** One boundary for every lazily-loaded screen. Blank, because a flash of spinner is worse. */
 export const rootRoute = createRootRoute({
@@ -20,7 +21,8 @@ export const rootRoute = createRootRoute({
 
 /**
  * `/`: signed out → sign in; a purchase paid in this browser and not yet given to a workspace → the
- * welcome page that finishes it; no workspace yet → create one; otherwise the first workspace.
+ * welcome page that finishes it; no workspace yet → create one; otherwise the first workspace, on
+ * the side the person used last (ADR-135 §4).
  *
  * The purchase check is here, not only behind a redirect parameter, because Google sign-in and the
  * email-confirmation link both come back to `/` (ADR-106 amendment 9). A failed check is ignored:
@@ -42,7 +44,7 @@ function Landing() {
   if (workspaces.isError) return <ErrorState />;
   const first = workspaces.data[0];
   if (!first) return <Navigate to="/new" replace />;
-  return <Navigate to="/w/$workspaceId" params={{ workspaceId: first.id }} replace />;
+  return <Navigate to={SIDE_HOME[landingSide(lastSide(), first.role)]} params={{ workspaceId: first.id }} replace />;
 }
 
 export const indexRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: Landing });
