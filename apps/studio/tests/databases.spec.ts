@@ -52,9 +52,10 @@ test("a connection string fills the form, and Connect sends the parts and nothin
   await expect(dialog.getByLabel("Server", { exact: true })).toHaveValue("db.shop.example");
   await dialog.getByRole("button", { name: "Connect", exact: true }).click();
   await expect(dialog).toBeHidden();
-  const card = page.getByRole("article", { name: DATABASE.name });
-  await expect(card).toContainText("wakeelk_reader");
-  await expect(card).toContainText("db.shop.example");
+  await page.getByRole("row").filter({ hasText: DATABASE.name }).click();
+  const sheet = page.getByRole("dialog", { name: DATABASE.name });
+  await expect(sheet).toContainText("wakeelk_reader");
+  await expect(sheet).toContainText("db.shop.example");
 });
 
 test("MongoDB may be found by name, and a server given by number asks for its certificate", async ({ page }) => {

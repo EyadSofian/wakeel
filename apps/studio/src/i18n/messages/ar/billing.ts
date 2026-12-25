@@ -2,8 +2,6 @@ import type { billingEn } from "../billing";
 
 /** Arabic for `billingEn` (Modern Standard Arabic). Loaded only when the Studio is in Arabic. */
 export const billingAr: Record<keyof typeof billingEn, string> = {
-  "billing.tab": "الفوترة",
-  "billing.description": "باقتك وطريقة الدفع لها. تتم المدفوعات عبر Polar، مزوّد الدفع لدينا.",
   "billing.loading": "جارٍ تحميل الفوترة",
 
   "billing.current.title": "الباقة الحالية",

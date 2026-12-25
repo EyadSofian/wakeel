@@ -78,7 +78,7 @@ export function InboxScreen({
             title={t("inbox.noChannels.title")}
             detail={t("inbox.noChannels.detail")}
             action={
-              <Link to="/w/$workspaceId/channels" params={{ workspaceId }}>
+              <Link to="/w/$workspaceId/settings/integrations" params={{ workspaceId }}>
                 <Button variant="primary">{t("inbox.noChannels.action")}</Button>
               </Link>
             }

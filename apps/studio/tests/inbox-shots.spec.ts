@@ -6,7 +6,7 @@ import { THEMES } from "./screens";
 
 /**
  * The inbox screens (ADR-112 to 114) for the screenshot review (design system §8): the list with a
- * conversation open, contacts and channels, light and dark at both desktop sizes, with empty,
+ * conversation open, contacts, light and dark at both desktop sizes, with empty,
  * loading, error and `rtl` (the Arabic interface over Arabic data).
  */
 type ShotState = InboxState | "rtl";
@@ -36,19 +36,6 @@ const SHOTS: {
     },
   },
   { screen: "contacts", route: `/w/${WS}/contacts`, states: ["default", "empty", "loading", "error", "rtl"] },
-  { screen: "channels", route: `/w/${WS}/channels`, states: ["default", "empty", "loading", "error", "rtl"] },
-  {
-    screen: "channels-create",
-    route: `/w/${WS}/channels`,
-    states: ["default", "rtl"],
-    prepare: async (page) => {
-      await page
-        .getByRole("region", { name: /Connect a channel|اربط قناة/ })
-        .getByRole("button", { name: /Website chat|محادثة الموقع/ })
-        .click();
-      await expect(page.getByRole("dialog")).toBeVisible();
-    },
-  },
 ];
 
 const only = process.env["REVIEW_SCREEN"];

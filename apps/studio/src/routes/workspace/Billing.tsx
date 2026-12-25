@@ -99,7 +99,6 @@ const icon = "size-icon shrink-0";
  * says which; then it offers the new payment's invoice as soon as Polar lists the order.
  */
 export function Billing({ workspaceId }: { workspaceId: string }) {
-  const t = useT();
   const { locale } = useLocale();
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -159,7 +158,6 @@ export function Billing({ workspaceId }: { workspaceId: string }) {
   return (
     <SettingsLayout workspaceId={workspaceId} tab="billing">
       <div className="flex flex-col gap-7">
-        <p className="text-body text-secondary">{t("billing.description")}</p>
         <CheckoutNotice
           phase={phase}
           planName={subscription ? name(subscription.planKey) : ""}

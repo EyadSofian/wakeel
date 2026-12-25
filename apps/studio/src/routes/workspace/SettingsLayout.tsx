@@ -1,26 +1,55 @@
 import { Link } from "@tanstack/react-router";
-import { tabClasses } from "@wakeel/ui";
+import {
+  CreditCard,
+  KeyRound,
+  type LucideIcon,
+  PlugZap,
+  ScrollText,
+  SlidersHorizontal,
+  Sparkles,
+  Users,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { useWorkspace } from "../../api/queries";
 import { type MessageKey, useT } from "../../i18n";
+import { useSettingsT } from "../../i18n/settings-copy";
 import { AppShell } from "../../shell/AppShell";
 import { Page, PageHeader } from "../../shell/PageHeader";
 
 export type SettingsTab = "general" | "members" | "api-keys" | "models" | "integrations" | "billing" | "audit";
 
-const TABS: { id: SettingsTab; label: MessageKey }[] = [
-  { id: "general", label: "workspace.settings.tab.general" },
-  { id: "members", label: "workspace.settings.tab.members" },
-  { id: "api-keys", label: "workspace.settings.tab.apiKeys" },
-  { id: "models", label: "workspace.settings.tab.models" },
-  { id: "integrations", label: "integrations.tab" },
-  { id: "billing", label: "billing.tab" },
-  { id: "audit", label: "audit.tab" },
+interface SettingsRow {
+  id: SettingsTab;
+  icon: LucideIcon;
+  /** Shown to a member who holds any of these; without it, to everyone. */
+  needs?: readonly string[];
+}
+
+const GROUPS: { id: "workspace" | "connections" | "security"; rows: SettingsRow[] }[] = [
+  {
+    id: "workspace",
+    rows: [
+      { id: "general", icon: SlidersHorizontal },
+      { id: "members", icon: Users },
+      { id: "billing", icon: CreditCard },
+    ],
+  },
+  {
+    id: "connections",
+    rows: [
+      { id: "integrations", icon: PlugZap, needs: ["integration.read", "inbox.manage_channels"] },
+      { id: "models", icon: Sparkles },
+      { id: "api-keys", icon: KeyRound },
+    ],
+  },
+  { id: "security", rows: [{ id: "audit", icon: ScrollText, needs: ["audit.read"] }] },
 ];
 
 /**
- * Workspace settings (design system §5.13). Tabs are links, so each has its own address and the
- * browser's back button works. Audit log shows only to people who may read it (ADR-099 §5).
+ * Workspace settings (design system §5.13, ADR-140): the pages by group in a column of their own,
+ * and the open one beside it under its own title. The rows are links, so each page has its own
+ * address and the browser's back button works. Audit log shows only to people who may read it
+ * (ADR-099 §5).
  */
 export function SettingsLayout({
   workspaceId,
@@ -34,37 +63,40 @@ export function SettingsLayout({
   children: ReactNode;
 }) {
   const t = useT();
+  const s = useSettingsT();
   const permissions = useWorkspace(workspaceId).data?.permissions ?? [];
-  const canAudit = permissions.includes("audit.read");
-  const canReadIntegrations = permissions.includes("integration.read");
+  const groups = GROUPS.map((g) => ({
+    ...g,
+    rows: g.rows.filter((r) => r.id === tab || !r.needs || r.needs.some((p) => permissions.includes(p))),
+  })).filter((g) => g.rows.length > 0);
   return (
     <AppShell bar={false} active="Settings" workspaceId={workspaceId}>
       <Page>
-        <div className="flex flex-col gap-6">
-          <PageHeader
-            title={t("workspace.settings.title")}
-            description={t("workspace.settings.description")}
-            actions={actions}
-          />
-          <nav aria-label={t("workspace.settings.title")} className="flex gap-7 border-b border-hairline">
-            {TABS.filter(
-              (item) =>
-                item.id === tab ||
-                ((item.id !== "audit" || canAudit) && (item.id !== "integrations" || canReadIntegrations)),
-            ).map((item) => (
-              <Link
-                key={item.id}
-                to={`/w/$workspaceId/settings/${item.id}`}
-                params={{ workspaceId }}
-                aria-current={item.id === tab ? "page" : undefined}
-                className={tabClasses(item.id === tab)}
-              >
-                {t(item.label)}
-              </Link>
+        <div className="wk-settings">
+          <nav aria-label={t("workspace.settings.title")} className="wk-settings__nav">
+            {groups.map((g) => (
+              <div key={g.id} className="wk-settings__group">
+                <span className="wk-settings__label">{s(`settings.group.${g.id}`)}</span>
+                {g.rows.map(({ id, icon: Icon }) => (
+                  <Link
+                    key={id}
+                    to={`/w/$workspaceId/settings/${id}`}
+                    params={{ workspaceId }}
+                    aria-current={id === tab ? "page" : undefined}
+                    className="wk-settings__row"
+                  >
+                    <Icon aria-hidden="true" />
+                    {s(`settings.${id}`)}
+                  </Link>
+                ))}
+              </div>
             ))}
           </nav>
+          <div className="wk-settings__body">
+            <PageHeader title={s(`settings.${tab}`)} description={s(`settings.${tab}.about`)} actions={actions} />
+            {children}
+          </div>
         </div>
-        {children}
       </Page>
     </AppShell>
   );

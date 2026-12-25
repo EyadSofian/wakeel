@@ -16,7 +16,6 @@ export const workspaceExtrasEn = {
   "securityExtras.signingOut": "Signing out…",
   "securityExtras.signedOut": "Every other device is signed out.",
 
-  "audit.tab": "Audit log",
   "audit.description": "Who changed what in this workspace, newest first.",
   "audit.filter": "Kind of change",
   "audit.filter.all": "All changes",

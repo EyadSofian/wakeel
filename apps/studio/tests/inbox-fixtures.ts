@@ -180,7 +180,7 @@ export const DETAIL = {
   lastSeq: 10,
 };
 
-const CHANNELS = [
+export const CHANNELS = [
   {
     id: id("chn", 1),
     kind: "whatsapp",

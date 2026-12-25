@@ -194,7 +194,7 @@ export function CardLibrary({
                           {t("cards.suggest.erpAction")}
                         </Button>
                       ) : (
-                        <Link to="/w/$workspaceId/channels" params={{ workspaceId }} onClick={onClose}>
+                        <Link to="/w/$workspaceId/settings/integrations" params={{ workspaceId }} onClick={onClose}>
                           <Button variant="primary">{t("cards.suggest.channelsAction")}</Button>
                         </Link>
                       )}

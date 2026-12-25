@@ -251,7 +251,6 @@ export const en = {
   ...workspaceEn,
   ...connectionsEn,
   ...inboxEn,
-  "integrations.tab": "Integrations",
   ...crmEn,
   ...cardsEn,
   ...knowledgeEn,

@@ -10,12 +10,14 @@ import { aiCardsAr } from "./ar/ai-cards";
 import { cardItemsAr } from "./ar/card-items";
 import { databaseAr } from "./ar/database";
 import { integrationsAr } from "./ar/integrations";
+import { settingsAr } from "./ar/settings";
 import { tablesAr } from "./ar/tables";
 import { ticketsAr } from "./ar/tickets";
 import { cardItemsEn } from "./card-items";
 import { databaseEn } from "./database";
 import { en } from "./en";
 import { integrationsEn } from "./integrations";
+import { settingsEn } from "./settings";
 import { tablesEn } from "./tables";
 import { ticketsEn } from "./tickets";
 
@@ -39,6 +41,7 @@ describe("the Studio's catalogues", () => {
           ...tablesEn,
           ...databaseEn,
           ...ticketsEn,
+          ...settingsEn,
           ...agentSettingsEn,
         },
         {
@@ -50,6 +53,7 @@ describe("the Studio's catalogues", () => {
           ...tablesAr,
           ...databaseAr,
           ...ticketsAr,
+          ...settingsAr,
           ...agentSettingsAr,
         },
         {

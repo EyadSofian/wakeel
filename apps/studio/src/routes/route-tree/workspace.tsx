@@ -10,13 +10,12 @@ import {
   ApiKeys,
   AuditLog,
   Billing,
-  ChannelsScreen,
   ContactsScreen,
   CreateAgent,
   DealsScreen,
   General,
   InboxScreen,
-  Integrations,
+  IntegrationsHub,
   Members,
   ModelsSettings,
   PipelinesScreen,
@@ -53,6 +52,13 @@ export const newAgentRoute = createRoute({
     const { workspaceId } = workspaceRoute.useParams();
     return <RequireSession>{() => <CreateAgent workspaceId={workspaceId} />}</RequireSession>;
   },
+});
+
+const connectSearch = (search: Record<string, unknown>): { connect?: string; agent?: string } => ({
+  ...(typeof search["connect"] === "string" ? { connect: search["connect"] } : {}),
+  ...(typeof search["agent"] === "string" && /^bot_[0-9a-hjkmnp-tv-z]{26}$/.test(search["agent"])
+    ? { agent: search["agent"] }
+    : {}),
 });
 
 export const settingsIndexRoute = createRoute({
@@ -130,13 +136,22 @@ export const modelsRoute = createRoute({
   },
 });
 
-/** Settings → Integrations (ADR-120): accounts of other apps that connector cards use. */
+/**
+ * Settings → Integrations (ADR-140): the channels and the apps of other systems.
+ * `?connect=whatsapp&agent=bot_…` opens the connect dialog at once (a link from an agent's page).
+ */
 export const integrationsRoute = createRoute({
   getParentRoute: () => workspaceRoute,
   path: "/settings/integrations",
+  validateSearch: connectSearch,
   component: function IntegrationsRoute() {
     const { workspaceId } = workspaceRoute.useParams();
-    return <RequireSession>{() => <Integrations workspaceId={workspaceId} />}</RequireSession>;
+    const { connect, agent } = integrationsRoute.useSearch();
+    return (
+      <RequireSession>
+        {() => <IntegrationsHub workspaceId={workspaceId} connect={connect as ChannelKind | undefined} agent={agent} />}
+      </RequireSession>
+    );
   },
 });
 
@@ -196,24 +211,13 @@ export const contactsRoute = createRoute({
   },
 });
 
-/** `?connect=whatsapp&agent=bot_…` opens the connect dialog at once (a link from an agent's Integrations page). */
+/** Channels moved into Settings → Integrations (ADR-140); saved addresses still arrive there. */
 export const channelsRoute = createRoute({
   getParentRoute: () => workspaceRoute,
   path: "/channels",
-  validateSearch: (search: Record<string, unknown>): { connect?: string; agent?: string } => ({
-    ...(typeof search["connect"] === "string" ? { connect: search["connect"] } : {}),
-    ...(typeof search["agent"] === "string" && /^bot_[0-9a-hjkmnp-tv-z]{26}$/.test(search["agent"])
-      ? { agent: search["agent"] }
-      : {}),
-  }),
-  component: function ChannelsRoute() {
-    const { workspaceId } = workspaceRoute.useParams();
-    const { connect, agent } = channelsRoute.useSearch();
-    return (
-      <RequireSession>
-        {() => <ChannelsScreen workspaceId={workspaceId} connect={connect as ChannelKind | undefined} agent={agent} />}
-      </RequireSession>
-    );
+  validateSearch: connectSearch,
+  beforeLoad: ({ params, search }) => {
+    throw redirect({ to: "/w/$workspaceId/settings/integrations", params, search, replace: true });
   },
 });
 
