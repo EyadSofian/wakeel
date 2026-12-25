@@ -243,6 +243,8 @@ export const IntegrationListQuery = z.object({
 export const IntegrationList = z.object({
   data: z.array(IntegrationConnection),
   nextCursor: IntegrationConnectionId.nullable(),
+  /** The address our calls leave from, for a customer's firewall (ADR-137 §1); null when not set. */
+  outboundAddress: z.string().nullable(),
 });
 export type IntegrationList = z.infer<typeof IntegrationList>;
 

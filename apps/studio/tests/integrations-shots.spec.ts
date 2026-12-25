@@ -71,7 +71,7 @@ if (!selected || screen.startsWith(selected)) {
           connected = true;
           return json(route, 201, saved);
         }
-        return json(route, 200, { data: connected ? [saved] : [], nextCursor: null });
+        return json(route, 200, { data: connected ? [saved] : [], nextCursor: null, outboundAddress: null });
       });
       await page.goto(`/w/${WS}/settings/integrations`);
       await page.getByRole("article", { name: appName }).getByRole("button", { name: "Connect" }).click();
@@ -138,7 +138,7 @@ if (!selected || screen.startsWith(selected)) {
                 : state === "empty"
                   ? []
                   : [row];
-            return json(route, 200, { data: rows, nextCursor: null });
+            return json(route, 200, { data: rows, nextCursor: null, outboundAddress: null });
           });
           await page.goto(`/w/${WS}/settings/integrations`);
           const odoo = page.getByRole("article", { name: rtl ? "أودو" : "Odoo", exact: true });

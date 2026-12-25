@@ -14,6 +14,7 @@ import { ExternalLink, Upload } from "lucide-react";
 import { type ChangeEvent, type FormEvent, useId, useState } from "react";
 import { AppMark } from "../../agents/cards/AppMark";
 import { useConnectIntegration, useUpdateIntegration } from "../../api/integrations";
+import { DatabaseAddress } from "../../database/DatabaseAddress";
 import { DatabaseConnectionFields } from "../../database/DatabaseConnectionFields";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 import { useIntegrationMessages, useIntegrationProviderCopy } from "./integration-provider-copy";
@@ -196,7 +197,10 @@ export function ConnectIntegrationDialog({
         {provider === "database" ? labels.databaseSetup : setup ? labels.setupTitle : t("integrations.steps")}
       </summary>
       {setup ? (
-        <p className="mt-2 text-small text-secondary">{setup}</p>
+        <>
+          <p className="mt-2 text-small text-secondary">{setup}</p>
+          {provider === "database" ? <DatabaseAddress workspaceId={workspaceId} /> : null}
+        </>
       ) : (
         <ol>
           {([1, 2, 3, 4] as const).map((n) => (

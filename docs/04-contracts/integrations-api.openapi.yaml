@@ -313,7 +313,7 @@ components:
         updatedAt: { type: string, format: date-time }
     IntegrationList:
       type: object
-      required: [data, nextCursor]
+      required: [data, nextCursor, outboundAddress]
       properties:
         data:
           type: array
@@ -322,3 +322,6 @@ components:
           anyOf:
             - { $ref: "#/components/schemas/IntegrationId" }
             - { type: "null" }
+        outboundAddress:
+          description: The address our calls leave from, for a customer's firewall (ADR-137). Null when the deployment has not set it.
+          type: [string, "null"]

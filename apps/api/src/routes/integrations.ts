@@ -45,6 +45,8 @@ export interface IntegrationRoutesDeps {
   mail: (workspaceId: string) => MailPort;
   /** The same for a customer's database (ADR-137). */
   database: (workspaceId: string) => DatabasePort;
+  /** The address our calls leave from, for a customer's firewall. */
+  outboundAddress?: string | undefined;
   now?: () => Date;
 }
 
@@ -89,7 +91,11 @@ export async function integrationRoutes(app: FastifyInstance, deps: IntegrationR
     const { cursor, limit } = IntegrationListQuery.parse(request.query);
     const rows = await db.withWorkspace(m.workspaceId, (tx) => listIntegrations(tx, { cursor, limit: limit + 1 }));
     const data = rows.slice(0, limit);
-    return IntegrationList.parse({ data, nextCursor: rows.length > limit ? data.at(-1)?.id : null });
+    return IntegrationList.parse({
+      data,
+      nextCursor: rows.length > limit ? data.at(-1)?.id : null,
+      outboundAddress: deps.outboundAddress ?? null,
+    });
   });
 
   app.post(root, async (request, reply) => {

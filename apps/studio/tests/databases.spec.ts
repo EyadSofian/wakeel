@@ -41,6 +41,7 @@ test("a connection string fills the form, and Connect sends the parts and nothin
   await page.goto(`/w/${WS}/settings/integrations`);
   await page.getByRole("article", { name: "Database" }).getByRole("button", { name: "Connect" }).click();
   const dialog = page.getByRole("dialog");
+  await expect(dialog.getByTestId("outbound-address")).toHaveText("203.0.113.10");
   await dialog.getByLabel("Name", { exact: true }).fill("Shop");
   const paste = dialog.getByLabel("Connection string (optional)");
   await paste.fill("not a database");

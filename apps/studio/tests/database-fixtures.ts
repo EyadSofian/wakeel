@@ -103,7 +103,11 @@ export async function mockDatabases(page: Page, mock: DatabaseMock = {}): Promis
     if (path.endsWith("/tables")) return mock.tables ? mock.tables(route) : json(route, 200, TABLES);
     if (path.endsWith("/query")) return mock.query ? mock.query(route) : json(route, 200, ORDER_ROWS);
     if (method === "GET")
-      return json(route, 200, { data: mock.connections ? mock.connections() : [DATABASE], nextCursor: null });
+      return json(route, 200, {
+        data: mock.connections ? mock.connections() : [DATABASE],
+        nextCursor: null,
+        outboundAddress: "203.0.113.10",
+      });
     return route.fallback();
   });
 }

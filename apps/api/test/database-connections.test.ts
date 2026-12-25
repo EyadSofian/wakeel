@@ -184,3 +184,8 @@ test("a query becomes a scheduled source of knowledge, if it can run without any
   expect(code(await add({ query: "select * from products where id = :id" }))).toBe("database_query_refused");
   expect(code(await add({ query: "drop table products" }))).toBe("database_query_refused");
 });
+
+test("the list says which address a firewall must allow", async () => {
+  const t = await team();
+  expect((await t.owner.get(t.base)).json()).toEqual({ data: [], nextCursor: null, outboundAddress: "203.0.113.10" });
+});

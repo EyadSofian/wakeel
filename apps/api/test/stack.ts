@@ -213,6 +213,7 @@ export async function startStack(
     ...(options.integrationsHttp
       ? {
           integrations: {
+            outboundAddress: "203.0.113.10",
             http: options.integrationsHttp,
             mail: options.integrationsMail ?? noMail,
             database: options.integrationsDatabase ?? noDatabase,

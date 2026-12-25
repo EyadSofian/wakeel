@@ -248,6 +248,7 @@ if (config) {
       auditIpKey: auditIpKey(config.adminAuditIpKey?.reveal(), config.authSecret.reveal()),
     },
     integrations: {
+      outboundAddress: config.outboundAddress,
       http: (workspaceId) =>
         egressHttpPort({ egressUrl: config.egressUrl, egressToken: config.egressToken.reveal(), workspaceId }),
       database: (workspaceId) =>

@@ -51,7 +51,7 @@ The connection form takes a pasted connection string. The card and the source fo
 ## Consequences
 
 - Four drivers join the egress service: `pg`, `mysql2` and `tedious` (MIT) and `mongodb` (Apache-2.0). `mongodb` stays on version 7 until our Node reaches 22.24.
-- A customer with a firewall must allow the address of our server. The form says so; the address itself is in the runbook.
+- A customer with a firewall must allow the address of our server. The connect form shows the address with a copy button. It comes from the api's `OUTBOUND_ADDRESS` through the connections list, so moving servers is one setting. Without the setting the form sends people to support.
 - Text from a database is as untrusted as a web page. It reaches the model as a tool result or a passage, never as an instruction.
 - Writing to a database is not offered. It would need approvals and receipts like the other write actions, and its own decision.
 - One thread and one connection per lookup cost a start and a handshake. If it shows in the latency numbers, a small pool per connection is the next step.

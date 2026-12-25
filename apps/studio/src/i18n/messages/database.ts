@@ -3,7 +3,13 @@ export const databaseEn = {
   "database.name": "Database",
   "database.about": "Read orders, stock or prices from your own PostgreSQL, MySQL, SQL Server or MongoDB.",
   "database.setup":
-    "Create a user that can only read, and only the tables your agent needs. If the server has a firewall, allow Wakeelk's server; support gives you its address. The server must offer a secure (TLS) connection. Connect only signs in; it reads nothing.",
+    "Create a user that can only read, and only the tables your agent needs. The server must offer a secure (TLS) connection. Connect only signs in; it reads nothing.",
+  "database.address": "Our server's address",
+  "database.address.help":
+    "If your server has a firewall, allow this address on the database's port. Every query comes from it.",
+  "database.address.unknown": "If your server has a firewall, it must allow our server. Support gives you its address.",
+  "database.address.copy": "Copy",
+  "database.address.copied": "Copied",
   "database.url": "Connection string (optional)",
   "database.url.help": "Paste it and the fields below fill in. It is not kept.",
   "database.url.unknown": "This is not a connection string we know. Fill in the fields below instead.",
