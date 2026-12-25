@@ -16,8 +16,3 @@ html,
 body {
   background: var(--bg-canvas);
 }
-
-/* Keep authentication usable on narrow screens without shrinking the approved brand mark. */
-.wk-auth-form {
-  max-width: 100%;
-}

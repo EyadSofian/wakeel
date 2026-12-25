@@ -1,12 +1,15 @@
 import { Navigate, Outlet, useLocation, useParams } from "@tanstack/react-router";
 import { DashboardFrame, DashboardPage, FrameUtilitiesProvider, Skeleton, useIdleCallback } from "@wakeel/ui";
-import { createContext, type ReactNode, Suspense, useContext, useSyncExternalStore } from "react";
+import { createContext, lazy, type ReactNode, Suspense, useContext, useSyncExternalStore } from "react";
 import { useWorkspace } from "../api/queries";
 import { useT } from "../i18n";
 import { RequireSession } from "./RequireSession";
 import { Sidebar } from "./Sidebar";
 import { SIDE_HOME, sideOf, sidesOpen } from "./sides";
 import { StudioUtilities } from "./Utilities";
+import { usePhone } from "./use-phone";
+
+const PhoneNav = lazy(() => import("./PhoneNav").then((m) => ({ default: m.PhoneNav })));
 
 /**
  * The workspace's frame, mounted once for every page under `/w/$workspaceId` (ADR-092; Eyad,
@@ -82,14 +85,20 @@ function OpenSide({ workspaceId, children }: { workspaceId: string; children: Re
 export function WorkspaceFrame({ workspaceId, preload }: { workspaceId: string; preload?: () => void }) {
   const params = useParams({ strict: false }) as { botId?: string };
   const hidden = useNavHidden();
+  const phone = usePhone();
+  const at = { workspaceId, ...(params.botId === undefined ? {} : { botId: params.botId }) };
   useIdleCallback(preload);
   return (
     <RequireSession>
       {() => (
         <DashboardFrame
           nav={
-            hidden ? undefined : (
-              <Sidebar workspaceId={workspaceId} {...(params.botId === undefined ? {} : { botId: params.botId })} />
+            hidden ? undefined : phone ? (
+              <Suspense fallback={<div className="wk-phone-bar" />}>
+                <PhoneNav {...at} />
+              </Suspense>
+            ) : (
+              <Sidebar {...at} />
             )
           }
         >

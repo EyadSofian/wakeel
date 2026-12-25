@@ -156,6 +156,7 @@ export function KnowledgeDrop({
           <input
             ref={picker}
             type="file"
+            aria-label={t("inspector.drop.choose")}
             multiple
             accept={ACCEPT}
             className="sr-only"

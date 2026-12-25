@@ -11,6 +11,7 @@ import {
   PaneHeader,
   PaneScroll,
   Select,
+  Sheet,
   Skeleton,
   useDebounced,
 } from "@wakeel/ui";
@@ -31,6 +32,7 @@ import { type MessageKey, useLocale, useT } from "../../i18n";
 import { AppShell } from "../../shell/AppShell";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 import { usePane } from "../../shell/use-pane";
+import { useBelow } from "../../shell/use-phone";
 import { ChannelMark } from "./ChannelMark";
 import { ContextPanel } from "./ContextPanel";
 import { HANDLER_LABEL, KIND_LABEL, VIEWS } from "./model";
@@ -68,6 +70,10 @@ export function InboxScreen({
   const context = usePane("inbox-context", PANES.appContext);
   const [viewsFolded, setViewsFolded] = useState(false);
   const [contextFolded, setContextFolded] = useState(false);
+  // Under 1280 px the contact has no column of its own: the same button opens it as a panel (ADR-141).
+  const narrow = useBelow(1280);
+  const [contextSheet, setContextSheet] = useState(false);
+  const contextHidden = narrow ? !contextSheet : contextFolded;
   const viewName = t(VIEWS.find((v) => v.id === view)?.key ?? "inbox.view.all");
 
   if (noChannels) {
@@ -254,10 +260,10 @@ export function InboxScreen({
               onBack={() => onOpen(undefined)}
               tools={
                 <IconButton
-                  label={t(contextFolded ? "inbox.openContext" : "inbox.closeContext")}
-                  onClick={() => setContextFolded((f) => !f)}
+                  label={t(contextHidden ? "inbox.openContext" : "inbox.closeContext")}
+                  onClick={() => (narrow ? setContextSheet(true) : setContextFolded((f) => !f))}
                 >
-                  {contextFolded ? (
+                  {contextHidden ? (
                     <PanelRightOpen className="wk-flip-rtl" />
                   ) : (
                     <PanelRightClose className="wk-flip-rtl" />
@@ -270,7 +276,7 @@ export function InboxScreen({
           )}
         </AppPane>
 
-        {threadId && !contextFolded ? (
+        {threadId && !contextFolded && !narrow ? (
           <AppPane
             id="inbox-context"
             label={t("inbox.context.title")}
@@ -288,6 +294,11 @@ export function InboxScreen({
           </AppPane>
         ) : null}
       </AppPanes>
+      {threadId ? (
+        <Sheet open={narrow && contextSheet} onOpenChange={setContextSheet} title={t("inbox.context.title")}>
+          <ContextPanel key={`ctx-${threadId}`} workspaceId={workspaceId} threadId={threadId} />
+        </Sheet>
+      ) : null}
     </AppShell>
   );
 }

@@ -143,9 +143,19 @@ export function planLabel(plan: string | null | undefined, t: LocaleContextValue
   return t("workspace.nav.plan", { plan: `${plan.charAt(0).toUpperCase()}${plan.slice(1)}` });
 }
 
-export function Sidebar({ workspaceId, botId }: { workspaceId?: string; botId?: string }) {
+export function Sidebar({
+  workspaceId,
+  botId,
+  inSheet = false,
+}: {
+  workspaceId?: string;
+  botId?: string;
+  /** Inside a phone's panel (ADR-141): always unfolded, and the panel's header stands for the brand. */
+  inSheet?: boolean;
+}) {
   const path = useLocation({ select: (l) => l.pathname });
-  const [collapsed, toggle] = useRail(path);
+  const [folded, toggle] = useRail(path);
+  const collapsed = folded && !inSheet;
   const inSettings = path.includes("/settings/") && !/\/settings\/(members|integrations)/.test(path);
   // Build and Test belong to the agent's own row: the open agent's other pages have rows of their own.
   // New agent belongs to Agents: it is where an agent starts.
@@ -173,15 +183,17 @@ export function Sidebar({ workspaceId, botId }: { workspaceId?: string; botId?: 
       label={t("workspace.nav.label")}
       collapsed={collapsed}
       brand={
-        <FrameBrand
-          mark={<img src={BRAND.logo.mark} alt="" />}
-          name={BRAND.name}
-          collapsed={collapsed}
-          onToggle={toggle}
-          labels={{ expand: t("rail.expand"), collapse: t("rail.collapse") }}
-          expandIcon={<PanelLeft />}
-          collapseIcon={<PanelLeft />}
-        />
+        inSheet ? undefined : (
+          <FrameBrand
+            mark={<img src={BRAND.logo.mark} alt="" />}
+            name={BRAND.name}
+            collapsed={collapsed}
+            onToggle={toggle}
+            labels={{ expand: t("rail.expand"), collapse: t("rail.collapse") }}
+            expandIcon={<PanelLeft />}
+            collapseIcon={<PanelLeft />}
+          />
+        )
       }
       top={
         workspaceId ? (

@@ -137,6 +137,7 @@ export const workspaceEn = {
   "workspace.nav.agents": "Agents",
   "workspace.nav.allAgents": "All agents",
   "workspace.nav.build": "Build",
+  "workspace.nav.more": "More",
   "workspace.nav.goLive": "Go live",
   "workspace.nav.watch": "Watch",
   "workspace.nav.sales": "Sales",

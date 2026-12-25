@@ -1,0 +1,257 @@
+/* A phone (ADR-141): the open side's pages in a bar under the thumb, one pane at a time, and lists
+   instead of wide tables. Last in the cascade, and the same limit as `shell/use-phone.ts`. */
+@media (max-width: 767px) {
+  .wk-frame:has(> .wk-phone-bar) {
+    flex-direction: column-reverse;
+  }
+  .wk-phone-bar {
+    display: flex;
+    min-block-size: var(--size-topbar);
+    flex: none;
+    padding-block-end: env(safe-area-inset-bottom);
+    color: var(--frame-rail-text);
+  }
+  .wk-phone-tab {
+    position: relative;
+    display: flex;
+    min-inline-size: 0;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    font-size: var(--font-size-micro);
+  }
+  .wk-phone-tab > svg {
+    inline-size: var(--size-icon-lg);
+    block-size: var(--size-icon-lg);
+  }
+  .wk-phone-tab[aria-current="page"] {
+    color: var(--accent);
+    font-weight: var(--type-weight-semibold);
+  }
+  .wk-phone-tab:focus-visible {
+    outline: var(--size-focus-ring) solid var(--accent);
+    outline-offset: calc(-1 * var(--size-focus-ring));
+  }
+  .wk-phone-tab__label {
+    max-inline-size: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .wk-phone-tab__count {
+    position: absolute;
+    inset-block-start: var(--space-4);
+    inset-inline-start: 55%;
+    min-inline-size: var(--size-icon);
+    border-radius: var(--radius-full);
+    background: var(--highlight);
+    color: var(--text-on-highlight);
+    line-height: var(--size-icon);
+    text-align: center;
+  }
+
+  /* The whole column, inside the panel "More" opens. */
+  [role="dialog"]:has(> div > .wk-frame-nav) {
+    background: var(--frame-rail);
+  }
+  [role="dialog"]:has(> div > .wk-frame-nav) :is(h2, header > button) {
+    color: var(--frame-rail-text-strong);
+  }
+  [role="dialog"] .wk-frame-nav {
+    inline-size: 100%;
+    padding-block-start: var(--space-6);
+  }
+  .wk-frame-item {
+    min-block-size: var(--size-control-lg);
+  }
+
+  /* Pages: the edges and gaps a small screen can spare. */
+  .wk-dash-page {
+    gap: var(--space-6);
+    padding: var(--space-7) var(--space-6) var(--space-8);
+  }
+  .wk-dash-page > .wk-dash-header:first-child:has(> .wk-dash-header__top) {
+    margin-block-start: 0;
+  }
+  .wk-dash-header__lead {
+    flex-basis: 100%;
+  }
+  .wk-dash-header__title {
+    font-size: var(--font-size-heading);
+    line-height: var(--line-height-heading);
+  }
+  .wk-widgets {
+    gap: var(--space-5);
+  }
+  .wk-widgets--stats:has(> .wk-stat) {
+    grid-template-columns: 1fr 1fr;
+  }
+  .wk-switcher {
+    max-inline-size: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .wk-switcher__title {
+    display: none;
+  }
+  .wk-switcher__option {
+    flex: none;
+  }
+
+  /* A wide table becomes a list: the row's name on its own line, its facts under it. */
+  .wk-frame :is(.wk-grid, .wk-table-stack),
+  .wk-frame :is(.wk-grid, .wk-table-stack) tbody {
+    display: block;
+  }
+  .wk-frame :is(.wk-grid, .wk-table-stack) thead {
+    display: none;
+  }
+  .wk-frame :is(.wk-grid, .wk-table-stack) tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3) var(--space-5);
+    padding: var(--space-5) var(--space-6);
+    border-block-end: var(--size-hairline) solid var(--border-hairline);
+  }
+  .wk-frame :is(.wk-grid, .wk-table-stack) tbody tr td {
+    inline-size: auto;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    block-size: auto;
+    padding: 0;
+    border: 0;
+  }
+  .wk-frame :is(.wk-grid, .wk-table-stack) tbody tr td:is(:first-child, .wk-grid__fill) {
+    flex: 1 0 100%;
+  }
+  .wk-frame :is(.wk-grid, .wk-table-stack) td:is(:empty, :has(> bdi:empty)) {
+    display: none;
+  }
+  .wk-panel,
+  .wk-dashboard-table,
+  .wk-card:has(table) {
+    overflow-x: auto;
+  }
+
+  /* Numbers over a list: the list is what a phone is opened for, so they stay short. */
+  .wk-widgets--stats > .wk-stat {
+    flex-flow: row wrap;
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-5);
+    border-radius: var(--radius-lg);
+  }
+  .wk-stat .wk-stat__text {
+    flex: 1;
+  }
+  .wk-stat .wk-stat__caption {
+    font-size: var(--font-size-small);
+    line-height: var(--line-height-small);
+  }
+  .wk-stat .wk-stat__trend {
+    flex-basis: 100%;
+  }
+  .wk-stat .wk-stat__value {
+    font-size: var(--font-size-heading);
+    line-height: var(--line-height-heading);
+  }
+
+  /* The inbox: the list, or the conversation. */
+  #inbox-list {
+    inline-size: 100%;
+    max-inline-size: none;
+    flex: 1;
+  }
+  #inbox-thread:has(> .wk-inbox-overview) {
+    display: none;
+  }
+  .wk-thread-head {
+    padding-inline: var(--space-5);
+  }
+  .wk-thread-head__row {
+    flex-wrap: wrap;
+  }
+  .wk-thread-head__who {
+    flex-basis: 60%;
+  }
+  .wk-thread-head__row > .wk-handler {
+    margin-inline-end: auto;
+  }
+
+  .wk-msg__failure,
+  .wk-msg__failure-text {
+    flex-wrap: wrap;
+    white-space: normal;
+  }
+  .wk-msg__failure-text {
+    flex: 1 1 60%;
+  }
+
+  /* A record opened beside a list covers it instead; its own Close leads back. */
+  .wk-pane-end {
+    position: fixed;
+    z-index: 30;
+    inset: 0;
+    inline-size: auto;
+    max-inline-size: none;
+  }
+
+  .wk-deals__bar {
+    flex-wrap: wrap;
+    padding-inline: var(--space-6);
+  }
+  .wk-deals__bar .wk-seg {
+    max-inline-size: 100%;
+    overflow-x: auto;
+  }
+  .wk-seg__item {
+    flex: none;
+    white-space: nowrap;
+  }
+  .wk-header-search,
+  .wk-deals__search {
+    flex: 1 0 50%;
+  }
+  .wk-drop-compact,
+  .wk-source-card > header {
+    flex-wrap: wrap;
+  }
+  .wk-drop-compact > div,
+  .wk-source-card > header > div:nth-child(2) {
+    flex-basis: 60%;
+  }
+  .wk-hub__search {
+    max-inline-size: none;
+  }
+  .wk-widgets--stats:not(:has(> .wk-stat)),
+  .wk-plans,
+  .wk-setting {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wk-setting {
+    gap: var(--space-6);
+    padding: var(--space-6);
+  }
+
+  /* Typing: iOS zooms the page into any field under 16 px. */
+  :is(input, textarea, select) {
+    font-size: var(--font-size-title);
+  }
+
+  /* Build: the agent's settings alone; the drawing needs a wider screen. */
+  .wk-build-canvas,
+  #test-run,
+  .wk-topbar :is([role="status"], .wk-utilities, .wk-utilities-rule, nav > :is(a, :not([aria-current="page"]))) {
+    display: none;
+  }
+  .wk-topbar {
+    padding-inline: var(--space-6);
+  }
+  .wk-inspector {
+    max-inline-size: none;
+    flex: 1;
+  }
+}

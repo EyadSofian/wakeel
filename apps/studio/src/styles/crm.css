@@ -96,23 +96,12 @@
   block-size: var(--size-icon);
 }
 .wk-column__chance {
-  color: var(--text-tertiary);
-  font-size: var(--font-size-micro);
-}
-.wk-seg__count {
-  color: var(--text-tertiary);
-  font-variant-numeric: tabular-nums;
-}
-.wk-seg__item[aria-checked="true"] .wk-seg__item svg {
-  inline-size: var(--size-icon);
-  block-size: var(--size-icon);
-}
-.wk-column__chance {
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
   font-size: var(--font-size-micro);
 }
 .wk-seg__count {
   color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
 }
 .wk-seg__item:hover {
   color: var(--text-primary);

@@ -65,7 +65,7 @@ export function Members({ workspaceId }: { workspaceId: string }) {
             <ProblemBanner error={members.error} />
           </div>
         ) : (
-          <Table label={t("workspace.settings.tab.members")}>
+          <Table stack label={t("workspace.settings.tab.members")}>
             <THead>
               <tr>
                 <Th>{t("workspace.col.name")}</Th>
@@ -162,7 +162,7 @@ export function Members({ workspaceId }: { workspaceId: string }) {
             ) : invitations.data && invitations.data.length === 0 ? (
               <p className="text-body text-secondary">{t("workspace.members.noPending")}</p>
             ) : (
-              <Table label={t("workspace.members.pending")}>
+              <Table stack label={t("workspace.members.pending")}>
                 <THead>
                   <tr>
                     <Th>{t("workspace.col.email")}</Th>

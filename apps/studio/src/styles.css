@@ -28,6 +28,7 @@
 @import "./styles/integrations.css";
 @import "./styles/narrow.css";
 @import "./styles/account.css";
+@import "./styles/phone.css";
 
 /* Tailwind scans these for class names; the shared UI package lives outside this folder. */
 @source "../../../packages/ui/src";

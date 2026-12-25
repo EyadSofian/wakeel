@@ -95,13 +95,7 @@
   background: var(--bg-muted);
   color: var(--text-primary);
 }
-/* ADR-090: Agents / Archived on the Agents page; labelled segments size to their text. */
-.wk-segmented.wk-segmented-text > button {
-  width: auto;
-  padding-inline: var(--space-5);
-  font-size: var(--text-body);
-  font-weight: 500;
-}
+
 .wk-menu-enter {
   animation: wk-section-enter var(--duration-fast) var(--ease-out) both;
 }
@@ -125,13 +119,6 @@
   -webkit-backdrop-filter: none;
 }
 
-/* CSS section entrance never remounts an editor or changes its document state. */
-.wk-section-enter {
-  animation: wk-section-enter var(--duration-slow) var(--ease-out) both;
-}
-.wk-content-reveal {
-  animation: wk-content-reveal var(--duration-base) var(--ease-out) both;
-}
 @keyframes wk-content-reveal {
   from {
     opacity: 0;
@@ -148,13 +135,6 @@
   to {
     opacity: 1;
     translate: 0 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .wk-section-enter,
-  .wk-content-reveal {
-    animation: none;
   }
 }
 
@@ -1138,7 +1118,7 @@
   overflow-wrap: anywhere;
 }
 .wk-stat__trend {
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
   font-size: var(--font-size-small);
   font-weight: var(--type-weight-medium);
   line-height: var(--line-height-small);

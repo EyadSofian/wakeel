@@ -53,7 +53,7 @@ function Stat({
     <div className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-col gap-1">
         <span className="text-content font-semibold tabular-nums text-primary">{t(total, { count: stat.total })}</span>
-        <span className="text-small text-tertiary">{changeLabel(stat, t, locale)}</span>
+        <span className="text-small text-secondary">{changeLabel(stat, t, locale)}</span>
       </div>
       <Sparkline values={stat.series} tone={tone} label={t(spark)} />
     </div>
@@ -89,7 +89,7 @@ export function AgentCard({
             <span dir="auto" className="truncate text-title font-semibold text-primary group-hover:text-accent-text">
               {agent.name}
             </span>
-            <span className="flex items-center gap-3 text-small text-tertiary">
+            <span className="flex items-center gap-3 text-small text-secondary">
               {agent.publishedVersionId ? (
                 <Badge tone="success">{t("agentsHome.status.live")}</Badge>
               ) : (

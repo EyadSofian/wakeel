@@ -105,7 +105,7 @@ export function AgentsTable({
 }) {
   const { t, locale, formatNumber } = useLocale();
   return (
-    <Table label={t("agentsHome.table.label")}>
+    <Table stack label={t("agentsHome.table.label")}>
       <THead>
         <tr>
           <Th>{t("agentsHome.table.agent")}</Th>

@@ -74,7 +74,11 @@ function TablesList({ workspaceId, botId }: { workspaceId: string; botId: string
             {list.data.map((table) => (
               <Tr key={table.id}>
                 <Td>
-                  <Link className="text-accent" to={detailRoute} params={{ workspaceId, botId, tableId: table.id }}>
+                  <Link
+                    className="text-accent-text"
+                    to={detailRoute}
+                    params={{ workspaceId, botId, tableId: table.id }}
+                  >
                     {table.name}
                   </Link>
                 </Td>
@@ -118,7 +122,7 @@ function TableDetail({ workspaceId, botId, id }: { workspaceId: string; botId: s
   const table = query.data;
   return (
     <>
-      <Link to={listRoute} params={{ workspaceId, botId }} className="text-accent">
+      <Link to={listRoute} params={{ workspaceId, botId }} className="text-accent-text">
         {t("tables.all")}
       </Link>
       {query.isPending ? (
