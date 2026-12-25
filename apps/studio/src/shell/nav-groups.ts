@@ -72,7 +72,7 @@ export interface NavGroup {
 
 /**
  * ADR-125: the column shows one level at a time, and ADR-135 one side at a time. Studio (`build`):
- * the agents. Diwan (`serve`): the customers' work, then its setup. Both end with what they share,
+ * the agents. Desk (`serve`): the customers' work, then its setup. Both end with what they share,
  * the team and the settings. With an agent open: the way back, the agent, then what
  * building, going live and watching it need, and its settings last. No group holds more than four
  * rows, so the column reads at a glance.

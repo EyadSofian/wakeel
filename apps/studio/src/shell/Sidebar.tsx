@@ -19,7 +19,7 @@ const webChatPath = (workspaceId: string, botId: string | undefined) => `/w/${wo
  * ADR-092: the dark labelled column of the shared dashboard frame, with the active row cut into the
  * content. ADR-125: it shows one level at a time (`navGroups`): the workspace's pages in short
  * labelled groups, or, with an agent open, that agent's pages under a way back to every agent.
- * ADR-135: the workspace's pages are split into Studio and Diwan, and the switch is on top. A
+ * ADR-135: the workspace's pages are split into Studio and Desk, and the switch is on top. A
  * row with no screen behind it is left out rather than linked to nothing.
  *
  * ADR-101: the person, the theme and the language moved to the top bar (`StudioUtilities`), and the

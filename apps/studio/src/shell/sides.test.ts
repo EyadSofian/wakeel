@@ -2,13 +2,13 @@ import { describe, expect, test } from "vitest";
 import { navGroups } from "./nav-groups";
 import { landingSide, placeOf, rememberPlace, sideOf } from "./sides";
 
-/** ADR-135: Studio (`build`) and Diwan (`serve`), two sides of one workspace. */
+/** ADR-135: Studio (`build`) and Desk (`serve`), two sides of one workspace. */
 
 const WS = "ws_01m7a256m0a13warwhczsjhx9g";
 const at = (path: string) => `/w/${WS}${path}`;
 
 describe("which side a page is on", () => {
-  test.each(["/inbox", "/contacts", "/deals", "/tasks", "/channels", "/pipelines"])("%s is Diwan's", (path) => {
+  test.each(["/inbox", "/contacts", "/deals", "/tasks", "/channels", "/pipelines"])("%s is Desk's", (path) => {
     expect(sideOf(at(path))).toBe("serve");
     expect(sideOf(at(`${path}/`))).toBe("serve");
   });
@@ -39,7 +39,7 @@ describe("where a person lands", () => {
     expect(landingSide("build", "agent")).toBe("build");
   });
 
-  test("with none yet, staff who answer customers start in Diwan and everyone else in Studio", () => {
+  test("with none yet, staff who answer customers start in Desk and everyone else in Studio", () => {
     expect(landingSide(null, "agent")).toBe("serve");
     for (const role of ["owner", "admin", "builder", "viewer", undefined] as const)
       expect(landingSide(null, role)).toBe("build");

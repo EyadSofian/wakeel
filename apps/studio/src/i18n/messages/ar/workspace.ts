@@ -113,8 +113,8 @@ export const workspaceAr: Record<keyof typeof workspaceEn, string> = {
   "workspace.models.choose": "اختر نموذجًا",
 
   "workspace.side.build": "الاستوديو",
-  "workspace.side.serve": "الديوان",
-  "workspace.side.label": "التبديل بين الاستوديو والديوان",
+  "workspace.side.serve": "ديسك",
+  "workspace.side.label": "التبديل بين الاستوديو وديسك",
   "workspace.side.waiting":
     "{count, plural, one {محادثة واحدة لم يستلمها أحد} two {محادثتان لم يستلمهما أحد} few {# محادثات لم يستلمها أحد} other {# محادثة لم يستلمها أحد}}",
   "workspace.nav.label": "الاستوديو",

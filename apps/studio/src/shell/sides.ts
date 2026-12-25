@@ -3,7 +3,7 @@ import { useEffect } from "react";
 
 /**
  * The two sides of a workspace (ADR-135): building the agents (`build`, shown as Studio) and serving
- * the customers (`serve`, shown as Diwan). The names people read live in the messages only. A side is
+ * the customers (`serve`, shown as Desk). The names people read live in the messages only. A side is
  * navigation, never permission: the API decides what a member may do.
  */
 export type Side = "build" | "serve";
@@ -22,7 +22,7 @@ export function sideOf(path: string): Side | null {
   return SERVE.test(path) ? "serve" : "build";
 }
 
-/** Where to start: the side used last; with none yet, Diwan for staff who answer customers. */
+/** Where to start: the side used last; with none yet, Desk for staff who answer customers. */
 export function landingSide(last: Side | null, role: WorkspaceRole | null | undefined): Side {
   return last ?? (role === "agent" ? "serve" : "build");
 }

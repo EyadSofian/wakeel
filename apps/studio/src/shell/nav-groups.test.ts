@@ -26,7 +26,7 @@ describe("Studio's column", () => {
   });
 });
 
-describe("Diwan's column", () => {
+describe("Desk's column", () => {
   const groups = navGroups({ side: "serve", inAgent: false, agencyMissing: false });
 
   test("has the day's work first, then its setup, then what both sides share", () => {

@@ -1,6 +1,6 @@
-# ADR-135: Two sides of one workspace, Studio and Diwan
+# ADR-135: Two sides of one workspace, Studio and Desk
 
-**Status:** accepted (Eyad, 2026-12-25, in chat: "start the implementation and finish everything"). The name Diwan was left to us; it is two message keys, so it can still change.
+**Status:** accepted (Eyad, 2026-12-25, in chat: "start the implementation and finish everything"). He chose the name Desk the same day, after turning down Diwan. It is two message keys, so it can still change.
 **Changes:** ADR-125 §3 (the workspace column's groups), ADR-112's place for the inbox in the Studio. Adds one field to `ThreadDetail` and one to `ConversationHistoryItem`.
 **Builds on:** ADR-086 and ADR-092 (the frame), ADR-113 §6 (the `agent` role), ADR-119 (inbox panes)
 
@@ -25,10 +25,10 @@ The workspace column shows eleven pages for two different jobs. One person build
 | Side | Pages |
 |---|---|
 | **Studio** | Agents and everything inside an agent; Usage, Workspaces |
-| **Diwan** | Inbox, Contacts, Deals, Tasks; under "Setup", Channels and Pipelines |
+| **Desk** | Inbox, Contacts, Deals, Tasks; under "Setup", Channels and Pipelines |
 | Both | Team, Settings |
 
-- A diwan is the room where a house receives people and settles its business. The name is short, works in both languages (Diwan, الديوان), and is not a competitor's product name.
+- Desk is short and names the place where the team works its customers. Botpress and Zoho also sell products called Desk, which Eyad was told before he chose it. Ours always appears as one side of Wakeelk, never as a product name of its own.
 - The code calls the sides `build` and `serve`, so a new name changes only messages.
 - The workspace, sign-in, data, permissions and every address stay the same. This is navigation, not access control: the API still decides what a member may do.
 
@@ -40,14 +40,14 @@ The workspace column shows eleven pages for two different jobs. One person build
 - In the folded column the two parts stack as icons with their names as tooltips.
 - A member who may not read the inbox gets no switch.
 
-### 3. The count on Diwan
+### 3. The count on Desk
 
-Diwan carries the number of open conversations nobody has taken (`InboxCounts.unassigned`, already limited to what the viewer may see). It is orange, the colour ADR-118 gives to what waits for a person. It is read once a minute while the tab is visible, and live while the inbox is open. The link's name says it in words. In the folded column it becomes a dot.
+Desk carries the number of open conversations nobody has taken (`InboxCounts.unassigned`, already limited to what the viewer may see). It is orange, the colour ADR-118 gives to what waits for a person. It is read once a minute while the tab is visible, and live while the inbox is open. The link's name says it in words. In the folded column it becomes a dot.
 
 ### 4. Where a person lands
 
 1. The side they used last in this browser.
-2. With none yet, Diwan's inbox for the `agent` role and Studio for everyone else.
+2. With none yet, Desk's inbox for the `agent` role and Studio for everyone else.
 
 Team and Settings belong to both sides, so they keep the column the person came from. Changing workspace keeps the side.
 

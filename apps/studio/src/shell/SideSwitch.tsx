@@ -12,8 +12,8 @@ const SIDES: { side: Side; name: MessageKey; icon: LucideIcon }[] = [
 ];
 
 /**
- * The switch between Studio and Diwan (ADR-135 §2). The other side opens where it was left in this
- * tab; the current side's link goes to its first page. Diwan carries the conversations nobody took.
+ * The switch between Studio and Desk (ADR-135 §2). The other side opens where it was left in this
+ * tab; the current side's link goes to its first page. Desk carries the conversations nobody took.
  */
 export function SideSwitch({
   workspaceId,

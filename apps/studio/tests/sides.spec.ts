@@ -3,7 +3,7 @@ import { BOT, json, mockAgents, SHOT_TIME, WS } from "./agents-fixtures";
 import { CONVERSATION, mockConversations } from "./features-fixtures";
 import { COUNTS, mockInbox, OPEN_THREAD } from "./inbox-fixtures";
 
-/** ADR-135: moving between Studio and Diwan, where a person lands, and the links between the two. */
+/** ADR-135: moving between Studio and Desk, where a person lands, and the links between the two. */
 async function open(page: Page, route: string, { role = "owner", permissions }: Access = {}) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await mockAgents(page, "default");
@@ -40,7 +40,7 @@ const WORKSPACE: Json = {
 };
 const STAFF = ["workspace.read", "member.read", "bot.read", "conversation.read", "inbox.read", "inbox.reply"];
 
-const sides = (page: Page) => page.getByRole("navigation", { name: "Switch between Studio and Diwan" });
+const sides = (page: Page) => page.getByRole("navigation", { name: "Switch between Studio and Desk" });
 const side = (page: Page, name: string) => sides(page).getByRole("link", { name });
 const rows = (page: Page) => page.getByRole("navigation", { name: "Studio", exact: true }).getByRole("link");
 
@@ -48,7 +48,7 @@ test("Each side shows its own pages, and the switch says which one is open", asy
   await open(page, `/w/${WS}`);
   await expect(side(page, "Studio")).toHaveAttribute("aria-current", /page|true/);
   await expect(rows(page)).toHaveText(["Agents", "Usage", "Workspaces", "Team", "Settings"]);
-  await side(page, "Diwan").click();
+  await side(page, "Desk").click();
   await expect(page).toHaveURL(new RegExp(`/w/${WS}/inbox$`));
   await expect(rows(page)).toHaveText([
     "Inbox",
@@ -60,18 +60,18 @@ test("Each side shows its own pages, and the switch says which one is open", asy
     "Team",
     "Settings",
   ]);
-  await expect(side(page, "Diwan")).toHaveAttribute("aria-current", /page|true/);
+  await expect(side(page, "Desk")).toHaveAttribute("aria-current", /page|true/);
   await expect(side(page, "Studio")).not.toHaveAttribute("aria-current", /.*/);
 });
 
 test("The other side opens where it was left: the agent's page and the open conversation", async ({ page }) => {
   await open(page, `/w/${WS}/b/${BOT}/runs`);
-  await side(page, "Diwan").click();
+  await side(page, "Desk").click();
   await page.locator(".wk-thread-row").first().click();
   await expect(page).toHaveURL(new RegExp(`thread=${OPEN_THREAD}`));
   await side(page, "Studio").click();
   await expect(page).toHaveURL(new RegExp(`/b/${BOT}/runs$`));
-  await side(page, "Diwan").click();
+  await side(page, "Desk").click();
   await expect(page).toHaveURL(new RegExp(`/inbox\\?thread=${OPEN_THREAD}`));
 });
 
@@ -84,7 +84,7 @@ test("Settings keep the column of the side they were opened from", async ({ page
   await expect(rows(page).first()).toHaveText("Inbox");
 });
 
-test("The start page opens the side used last, and staff start in Diwan", async ({ page }) => {
+test("The start page opens the side used last, and staff start in Desk", async ({ page }) => {
   await open(page, `/w/${WS}`, { role: "agent", permissions: STAFF });
   await page.evaluate(() => localStorage.removeItem("wakeel-studio-side"));
   await page.goto("/");
@@ -101,19 +101,19 @@ test("An owner's first visit opens Studio", async ({ page }) => {
   await expect(page).toHaveURL(new RegExp(`/w/${WS}$`));
 });
 
-test("Diwan says how many conversations nobody has taken, and says nothing at zero", async ({ page }) => {
+test("Desk says how many conversations nobody has taken, and says nothing at zero", async ({ page }) => {
   await open(page, `/w/${WS}`);
-  await expect(sides(page).getByRole("link", { name: /Diwan.*1 conversation nobody has taken/ })).toBeVisible();
+  await expect(sides(page).getByRole("link", { name: /Desk.*1 conversation nobody has taken/ })).toBeVisible();
   await page.route(`**/v1/workspaces/${WS}/inbox/counts`, (route) => json(route, 200, { ...COUNTS, unassigned: 0 }));
   await page.reload();
-  await expect(side(page, "Diwan")).toBeVisible();
+  await expect(side(page, "Desk")).toBeVisible();
   await expect(sides(page).locator(".wk-frame-side__count")).toHaveCount(0);
 });
 
 test("The folded column keeps both sides, by icon and by name", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("wakeel-studio-sidebar", "collapsed"));
   await open(page, `/w/${WS}`);
-  await side(page, "Diwan").focus();
+  await side(page, "Desk").focus();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/inbox$/);
 });

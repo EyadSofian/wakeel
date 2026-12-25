@@ -1,6 +1,6 @@
-# Design review: Studio and Diwan (p56-1, ADR-135)
+# Design review: Studio and Desk (p56-1, ADR-135)
 
-Screens: rail (Studio and Diwan, open and folded, en and ar), inbox-thread, agent-conversations, tables, agency.
+Screens: rail (Studio and Desk, open and folded, en and ar), inbox-thread, agent-conversations, tables, agency.
 Taken in light and dark, at 1440 and 1280. Opened and looked at: both sides of the column in five combinations of language, theme and width; inbox-thread (light en 1440, dark ar 1280); agent-conversations (light en, dark ar); tables; agency in Arabic; and the switch with keyboard focus and "99+". Not every file was opened.
 
 ## Pass 1
@@ -13,15 +13,15 @@ Taken in light and dark, at 1440 and 1280. Opened and looked at: both sides of t
 | 4 | Dark hierarchy | pass | The column keeps the same order: workspace, side, page |
 | 5 | Weights and sizes | pass | Existing sizes and tokens |
 | 6 | Sentence case | pass | "Setup", "See what the agent did", "Open in the inbox" |
-| 7 | Clipped or overlapping | **fail** | With the keyboard on Diwan, the focus ring ran over the edge of the Studio half beside it |
+| 7 | Clipped or overlapping | **fail** | With the keyboard on Desk, the focus ring ran over the edge of the Studio half beside it |
 | 8 | Radii | pass | The switch's halves sit inside its own border |
 | 9 | Shadows | pass | None added |
 | 10 | Spacing | pass | The switch lines up with the workspace card's edges |
 | 11 | Card grid | pass | Not used |
 | 12 | Icons | pass | Lucide; each side uses its first page's icon |
 | 13 | Selected and primary | pass | One filled side and one current page |
-| 14 | Empty or cramped | pass | "99+" fits beside "Diwan" in the open column |
-| 15 | RTL | pass | Order, count and folded dot mirror; «الاستوديو» and «الديوان» both fit |
+| 14 | Empty or cramped | pass | "99+" fits beside "Desk" in the open column |
+| 15 | RTL | pass | Order, count and folded dot mirror; «الاستوديو» and «ديسك» both fit |
 | 16 | Names and errors | pass | The link's name says the count in words |
 | 17 | States | pass | Before the count arrives, or if it fails, the switch shows without a badge. A member without inbox access gets no switch |
 | 18 | Focus ring | pass | Visible on the focused half; its position is check 7 |
@@ -31,17 +31,17 @@ Fix made: the ring is drawn inside the half, as on the column's rows.
 
 ## Pass 2
 
-7 passes: the ring stays inside the Diwan half and no longer touches Studio, checked with "99+" on the rebuilt styles. The rest is unchanged.
+7 passes: the ring stays inside the Desk half and no longer touches Studio, checked with "99+" on the rebuilt styles. The rest is unchanged.
 
 ## Behaviour checked in a browser
 
-`tests/sides.spec.ts`, 10 flows: each side's rows; the other side opens where it was left; Settings keeps the side, also after a reload; staff land in Diwan and owners in Studio; the last side wins; the count and its absence at zero; the folded column by keyboard; no switch without inbox access; the link to a conversation in both directions; closing it, and a wrong id.
+`tests/sides.spec.ts`, 10 flows: each side's rows; the other side opens where it was left; Settings keeps the side, also after a reload; staff land in Desk and owners in Studio; the last side wins; the count and its absence at zero; the folded column by keyboard; no switch without inbox access; the link to a conversation in both directions; closing it, and a wrong id.
 
 ## Pictures
 
 The saved pictures were already out of date (see `fix-inbox-deals-dead-ends.md`). Refreshed here: rail, inbox, contacts, channels, deals, tasks, pipelines, agent-conversations, agency and tables. Every other screen with a column still has its old picture and will differ by the switch. They were taken with Chromium headless shell 1259, because the version Playwright pins (1254) is not installed on this computer.
 
-## Studio and Diwan
+## Studio and Desk
 
 - Scope: the workspace column, the start page, the inbox context panel, the agent's conversations.
 - What was changed: two sides and a switch; landing by last side, then role; links between the two copies of a conversation.

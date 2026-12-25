@@ -123,8 +123,8 @@ export const workspaceEn = {
   // Sidebar and frame.
   // ADR-135: the names of the workspace's two sides. Change them here and in ar/workspace.ts only.
   "workspace.side.build": "Studio",
-  "workspace.side.serve": "Diwan",
-  "workspace.side.label": "Switch between Studio and Diwan",
+  "workspace.side.serve": "Desk",
+  "workspace.side.label": "Switch between Studio and Desk",
   "workspace.side.waiting":
     "{count, plural, one {# conversation nobody has taken} other {# conversations nobody has taken}}",
   "workspace.nav.label": "Studio",
