@@ -1,4 +1,3 @@
-import { agencyEn } from "./agency";
 import { agentSettingsEn } from "./agent-settings";
 import { agentsHomeEn } from "./agents-home";
 import { billingEn } from "./billing";
@@ -10,7 +9,6 @@ import { crmEn } from "./crm";
 import { inboxEn } from "./inbox";
 import { inspectorEn } from "./inspector";
 import { knowledgeEn } from "./knowledge";
-import { tablesEn } from "./tables";
 import { versionsEn } from "./versions";
 import { workspaceEn } from "./workspace";
 import { workspaceExtrasEn } from "./workspace-extras";
@@ -252,13 +250,11 @@ export const en = {
   ...workspaceExtrasEn,
   ...billingEn,
   ...workspaceEn,
-  ...agencyEn,
   ...connectionsEn,
   ...inboxEn,
   "integrations.tab": "Integrations",
   ...crmEn,
   ...cardsEn,
-  ...tablesEn,
   ...knowledgeEn,
   ...buildEn,
   ...agentsHomeEn,

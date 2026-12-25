@@ -1,5 +1,5 @@
 // One agent's routes: Build, Test, Runs, Versions, Settings, Knowledge, Tables and Connections.
-import { createRoute, useParams } from "@tanstack/react-router";
+import { createRoute, useNavigate, useParams } from "@tanstack/react-router";
 import { z } from "zod";
 import { RequireSession } from "../../shell/RequireSession";
 import type { ConnectionTab } from "../connections/ConnectionDetail";
@@ -51,11 +51,34 @@ export const testRoute = createRoute({
 export const runsRoute = createRoute({
   getParentRoute: () => botRoute,
   path: "/runs",
-  validateSearch: z.object({ view: z.enum(["conversations", "runs"]).optional() }),
+  // A conversation id that is not one opens the list, not an error.
+  validateSearch: z.object({
+    view: z.enum(["conversations", "runs"]).optional(),
+    conversation: z
+      .string()
+      .regex(/^conv_[0-9a-hjkmnp-tv-z]{26}$/)
+      .optional()
+      .catch(undefined),
+  }),
   component: function RunsRoute() {
     const { workspaceId, botId } = botRoute.useParams();
-    const { view } = runsRoute.useSearch();
-    return <RunsScreen workspaceId={workspaceId} botId={botId} view={view ?? "conversations"} />;
+    const { view, conversation } = runsRoute.useSearch();
+    const navigate = useNavigate();
+    return (
+      <RunsScreen
+        workspaceId={workspaceId}
+        botId={botId}
+        view={view ?? "conversations"}
+        conversationId={conversation}
+        onOpenConversation={(id) =>
+          void navigate({
+            to: "/w/$workspaceId/b/$botId/runs",
+            params: { workspaceId, botId },
+            search: { ...(view ? { view } : {}), ...(id ? { conversation: id } : {}) },
+          })
+        }
+      />
+    );
   },
 });
 

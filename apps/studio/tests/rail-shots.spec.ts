@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { BOT, mockAgents, SHOT_TIME, SHOTS_DIR, WS } from "./agents-fixtures";
+import { mockInbox } from "./inbox-fixtures";
 import { THEMES } from "./screens";
 
 /**
@@ -14,6 +15,8 @@ const ROWS: { name: string; route: string }[] = [
   { name: "tables", route: `/w/${WS}/b/${BOT}/tables` },
   { name: "integrations", route: `/w/${WS}/b/${BOT}/connections` },
   { name: "conversations", route: `/w/${WS}/b/${BOT}/runs` },
+  { name: "inbox", route: `/w/${WS}/inbox` },
+  { name: "pipelines", route: `/w/${WS}/pipelines` },
   { name: "team", route: `/w/${WS}/settings/members` },
   { name: "workspaces", route: `/w/${WS}/agency` },
   { name: "settings", route: `/w/${WS}/settings/general` },
@@ -36,12 +39,13 @@ for (const row of ROWS)
           );
           await page.setViewportSize({ width: 1280, height: 720 });
           await mockAgents(page, "default");
+          await mockInbox(page, "default");
           await page.clock.setFixedTime(SHOT_TIME);
           await page.goto(row.route);
           await page.waitForLoadState("networkidle");
           await page.evaluate(() => document.fonts.ready);
           const nav = page.locator(".wk-frame-nav");
-          await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
+          await expect(nav.locator('.wk-frame-nav__rows [aria-current="page"]')).toHaveCount(1);
           const box = await nav.boundingBox();
           if (!box) throw new Error("No column on the page");
           // The column and 48 px of the content it cuts into, on whichever side the content is.

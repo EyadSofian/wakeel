@@ -7,7 +7,6 @@ import type {
   Contact,
   CreateChannelRequest,
   CreateContactRequest,
-  InboxCounts,
   InboxView,
   ResolveRequest,
   SendReplyRequest,
@@ -19,6 +18,7 @@ import type {
 } from "@wakeel/contracts/browser";
 import { api } from "@wakeel/web/api";
 import { useEffect } from "react";
+import { inboxCountsKey } from "./inbox-counts";
 import { keepLive } from "./live";
 import { useMembers, useSession } from "./queries";
 
@@ -30,17 +30,10 @@ export const inboxKeys = {
   threads: (ws: string, view: InboxView, search: string, channelId: string | undefined) =>
     ["inbox", ws, "threads", view, search, channelId ?? ""] as const,
   thread: (ws: string, id: string) => ["inbox", ws, "thread", id] as const,
-  counts: (ws: string) => ["inbox", ws, "counts"] as const,
+  counts: inboxCountsKey,
   channels: (ws: string) => ["inbox", ws, "channels"] as const,
   contacts: (ws: string, search: string) => ["inbox", ws, "contacts", search] as const,
 };
-
-export function useInboxCounts(ws: string) {
-  return useQuery({
-    queryKey: inboxKeys.counts(ws),
-    queryFn: () => api<InboxCounts>("GET", `${base(ws)}/inbox/counts`),
-  });
-}
 
 export type ThreadSort = "newest" | "waiting_longest";
 

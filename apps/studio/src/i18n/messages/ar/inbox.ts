@@ -132,6 +132,7 @@ export const inboxAr: Record<keyof typeof inboxEn, string> = {
   "inbox.context.crm": "المتابعة",
   "inbox.context.newDeal": "صفقة جديدة",
   "inbox.context.newTask": "مهمة جديدة",
+  "inbox.context.openAgent": "اعرض ما فعله الوكيل",
   "inbox.context.openDeal": "افتح الصفقة التي أنشأتها",
   "inbox.context.openedOn": "فُتحت {date}",
   "inbox.context.createContact": "إنشاء جهة اتصال",

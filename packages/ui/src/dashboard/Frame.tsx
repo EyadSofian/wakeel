@@ -100,6 +100,52 @@ export function useGlidingNotch(
   }, [rowsRef, notchRef]);
 }
 
+/**
+ * The switch between an app's sides (ADR-135), under the workspace card: links the app owns, each
+ * with `FRAME_SIDE` and a `FrameSideBody`, the current one marked with `aria-current`.
+ */
+export function FrameSides({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <nav className="wk-frame-sides" aria-label={label}>
+      {children}
+    </nav>
+  );
+}
+
+/** Class for one side's link in `FrameSides`. */
+export const FRAME_SIDE = "wk-frame-side";
+
+/** A side's icon, name and what waits there: a number, or a dot when the column is collapsed. */
+export function FrameSideBody({
+  icon,
+  label,
+  collapsed = false,
+  count,
+}: {
+  icon: ReactNode;
+  label: string;
+  collapsed?: boolean;
+  /** `shown` is the number as drawn; `words` says it to a screen reader. */
+  count?: { shown: string; words: string };
+}) {
+  return (
+    <>
+      <span className="wk-frame-side__icon" aria-hidden="true">
+        {icon}
+      </span>
+      <span className={collapsed ? "sr-only" : "wk-frame-side__label"}>{label}</span>
+      {count ? (
+        <>
+          <span className={collapsed ? "wk-frame-side__dot" : "wk-frame-side__count"} aria-hidden="true">
+            {collapsed ? null : count.shown}
+          </span>
+          <span className="sr-only">{count.words}</span>
+        </>
+      ) : null}
+    </>
+  );
+}
+
 /** A labelled group of rows. Collapsed, the label becomes a short rule so groups stay apart. */
 export function FrameGroup({ label, children }: { label?: string; children: ReactNode }) {
   return (

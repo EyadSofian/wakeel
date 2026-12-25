@@ -6,9 +6,9 @@ import { api } from "@wakeel/web/api";
 import { UserPlus, X } from "lucide-react";
 import { useState } from "react";
 import type { z } from "zod";
-import { useT } from "../../i18n";
 import { ProblemBanner } from "../../shell/ProblemBanner";
 import { AddMember, GrantAccess, RevokeAccess } from "./AgencyDialogs";
+import { useAgencyT } from "./copy";
 import { ACCESS_LABEL, ROLE_LABEL } from "./model";
 
 export function Team({
@@ -22,7 +22,7 @@ export function Team({
   clients: AgencyClientSummary[];
   error: unknown;
 }) {
-  const t = useT();
+  const t = useAgencyT();
   const client = useQueryClient();
   const [adding, setAdding] = useState(false);
   const [granting, setGranting] = useState<string>();

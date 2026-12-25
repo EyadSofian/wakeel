@@ -1,6 +1,6 @@
 /**
  * Agency workspace (p33-3). Kept in its own file so screens translated in parallel do not collide in one
- * catalogue; `en.ts` and `ar.ts` spread these in. Arabic is Modern Standard Arabic.
+ * catalogue, and loaded with the agency page only (`routes/agency/copy.ts`). Arabic is Modern Standard Arabic.
  */
 export const agencyEn = {
   "agency.title": "Agency",

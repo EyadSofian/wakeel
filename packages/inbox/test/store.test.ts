@@ -1,6 +1,14 @@
 import { randomBytes } from "node:crypto";
 import { newId } from "@wakeel/contracts";
-import { createBot, createDatabase, createWorkspace, type Database, type Keyring, sql } from "@wakeel/db";
+import {
+  conversationTranscript,
+  createBot,
+  createDatabase,
+  createWorkspace,
+  type Database,
+  type Keyring,
+  sql,
+} from "@wakeel/db";
 import { type StartedTestDatabase, startTestDatabase, superuserQuery } from "@wakeel/db/testing";
 import { normalizeArabic } from "@wakeel/retrieval/arabic";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
@@ -665,6 +673,10 @@ describe("the agent seam", () => {
       store.forwardToAgent(tx, { threadId: msg.threadId, messageId: msg.messageId, now: at(0) }),
     );
     expect(skipped).toEqual({ forwarded: false, skipped: "bot_not_published" });
+    const before = await db.withWorkspace(t.ws, (tx) =>
+      getThreadDetail(tx, msg.threadId, viewer(t), { limit: 50 }, at(0)),
+    );
+    expect(before.agent).toBeNull();
 
     // Stand in for a turn: a runtime conversation with a reply and a handoff in its outbox.
     const conv = newId("conv");
@@ -719,6 +731,10 @@ describe("the agent seam", () => {
     );
     const agentMsg = detail.messages.find((m) => m.authorType === "agent");
     expect(agentMsg?.body).toBe("تحب نكمل؟\n\n1. أيوه\n2. لا");
+    // ADR-135 §5: each side links to the other's copy of the same conversation.
+    expect(detail.agent).toEqual({ botId: t.botId, conversationId: conv });
+    const history = await db.withWorkspace(t.ws, (tx) => conversationTranscript(tx, t.botId!, conv, 10));
+    expect(history.conversation.inboxThreadId).toBe(msg.threadId);
     expect(detail.summary).toMatchObject({ handler: "unassigned", aiPaused: true, status: "open" });
 
     // The dispatcher refuses an agent reply once a person has the thread.

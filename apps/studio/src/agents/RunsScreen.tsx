@@ -29,26 +29,35 @@ const STATUS: Record<AgentRun["status"], { label: MessageKey; tone?: "success" |
 
 const WHEN: Intl.DateTimeFormatOptions = { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" };
 
-type Panel = { kind: "conversation"; id: string } | { kind: "run"; turnId: string; from?: string };
+/** The open run, and the conversation it was opened from. */
+interface OpenRun {
+  turnId: string;
+  from?: string;
+}
 
 /**
  * Agent → Conversations (ADR-099 §5): two views of the same traffic. Conversations lists live
  * threads with their transcripts; Runs lists every answer, live and test, with its timeline. A
- * transcript's "Open run" moves the panel to that answer's run and back.
+ * transcript's "Open run" moves the panel to that answer's run and back. The open conversation is in
+ * the address, so the inbox can link to it (ADR-135 §5).
  */
 export function RunsScreen({
   workspaceId,
   botId,
   view,
+  conversationId,
+  onOpenConversation,
 }: {
   workspaceId: string;
   botId: string;
   view: "conversations" | "runs";
+  conversationId: string | undefined;
+  onOpenConversation: (conversationId: string | undefined) => void;
 }) {
   const t = useT();
-  const [panel, setPanel] = useState<Panel | undefined>(undefined);
+  const [run, setRun] = useState<OpenRun | undefined>(undefined);
   const crumbs = useAgentCrumbs(workspaceId, botId);
-  const close = () => setPanel(undefined);
+  const closeRun = () => setRun(undefined);
   const viewLink = (to: "conversations" | "runs", key: MessageKey) => (
     <Link
       to="/w/$workspaceId/b/$botId/runs"
@@ -56,7 +65,7 @@ export function RunsScreen({
       search={{ view: to }}
       className={SEGMENT_ITEM}
       aria-current={view === to ? "page" : undefined}
-      onClick={close}
+      onClick={closeRun}
     >
       {t(key)}
     </Link>
@@ -67,22 +76,25 @@ export function RunsScreen({
       workspaceId={workspaceId}
       botId={botId}
       inspector={
-        panel?.kind === "conversation" ? (
-          <ConversationPanel
-            key={panel.id}
-            workspaceId={workspaceId}
-            botId={botId}
-            conversationId={panel.id}
-            onClose={close}
-            onOpenRun={(turnId) => setPanel({ kind: "run", turnId, from: panel.id })}
-          />
-        ) : panel?.kind === "run" ? (
+        run ? (
           <RunPanel
             workspaceId={workspaceId}
             botId={botId}
-            turnId={panel.turnId}
-            onClose={close}
-            {...(panel.from ? { onBack: () => panel.from && setPanel({ kind: "conversation", id: panel.from }) } : {})}
+            turnId={run.turnId}
+            onClose={() => {
+              closeRun();
+              if (run.from) onOpenConversation(undefined);
+            }}
+            {...(run.from ? { onBack: closeRun } : {})}
+          />
+        ) : conversationId ? (
+          <ConversationPanel
+            key={conversationId}
+            workspaceId={workspaceId}
+            botId={botId}
+            conversationId={conversationId}
+            onClose={() => onOpenConversation(undefined)}
+            onOpenRun={(turnId) => setRun({ turnId, from: conversationId })}
           />
         ) : undefined
       }
@@ -102,18 +114,16 @@ export function RunsScreen({
           }
         />
         {view === "runs" ? (
-          <RunList
-            workspaceId={workspaceId}
-            botId={botId}
-            open={panel?.kind === "run" ? panel.turnId : undefined}
-            onOpen={(turnId) => setPanel({ kind: "run", turnId })}
-          />
+          <RunList workspaceId={workspaceId} botId={botId} open={run?.turnId} onOpen={(turnId) => setRun({ turnId })} />
         ) : (
           <ConversationList
             workspaceId={workspaceId}
             botId={botId}
-            open={panel?.kind === "conversation" ? panel.id : panel?.kind === "run" ? panel.from : undefined}
-            onOpen={(id) => setPanel({ kind: "conversation", id })}
+            open={conversationId}
+            onOpen={(id) => {
+              closeRun();
+              onOpenConversation(id);
+            }}
           />
         )}
       </Page>

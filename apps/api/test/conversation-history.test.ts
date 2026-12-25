@@ -35,7 +35,7 @@ test("lists scoped live conversations, filters by mixed-direction text, and retu
   const found = await owner.get(`${path}?handedOff=true&search=${encodeURIComponent("فاتورة ord-12")}`);
   expect(found.statusCode, found.body).toBe(200);
   expect(ConversationHistoryPage.parse(found.json()).data).toMatchObject([
-    { id: first.conversationId, status: "handed_off", user: { name: "منى" }, hasError: false },
+    { id: first.conversationId, status: "handed_off", user: { name: "منى" }, hasError: false, inboxThreadId: null },
   ]);
   expect(ConversationHistoryPage.parse((await owner.get(path)).json()).data).toHaveLength(1);
   expect(ConversationHistoryPage.parse((await owner.get(`${path}?hasError=true`)).json()).data).toEqual([]);

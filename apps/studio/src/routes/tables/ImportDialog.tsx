@@ -3,11 +3,11 @@ import { useMutation } from "@tanstack/react-query";
 import { Button, Dialog, Field, Input } from "@wakeel/ui";
 import { ApiError, api, networkProblem } from "@wakeel/web/api";
 import { useState } from "react";
-import { useT } from "../../i18n";
 import { ProblemBanner } from "../../shell/ProblemBanner";
+import { useTablesT } from "./copy";
 
 export function ImportDialog({ path, close, saved }: { path: string; close(): void; saved(): Promise<void> }) {
-  const t = useT();
+  const t = useTablesT();
   const [file, setFile] = useState<File | undefined>();
   const mutation = useMutation({
     mutationFn: async (input: File) => {

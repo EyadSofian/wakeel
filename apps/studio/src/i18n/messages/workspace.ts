@@ -121,6 +121,12 @@ export const workspaceEn = {
   "workspace.models.choose": "Choose a model",
 
   // Sidebar and frame.
+  // ADR-135: the names of the workspace's two sides. Change them here and in ar/workspace.ts only.
+  "workspace.side.build": "Studio",
+  "workspace.side.serve": "Desk",
+  "workspace.side.label": "Switch between Studio and Desk",
+  "workspace.side.waiting":
+    "{count, plural, one {# conversation nobody has taken} other {# conversations nobody has taken}}",
   "workspace.nav.label": "Studio",
   "workspace.nav.switch": "Switch workspace",
   "workspace.nav.plan": "{plan} plan",
@@ -129,8 +135,7 @@ export const workspaceEn = {
   "workspace.nav.build": "Build",
   "workspace.nav.goLive": "Go live",
   "workspace.nav.watch": "Watch",
-  "workspace.nav.customers": "Customers",
-  "workspace.nav.sales": "Sales",
+  "workspace.nav.setup": "Setup",
   "workspace.nav.agentFallback": "Agent",
   "workspace.nav.workspace": "Workspace",
   "workspace.nav.knowledge": "Knowledge",

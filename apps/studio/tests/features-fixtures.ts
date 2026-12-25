@@ -85,7 +85,7 @@ export async function mockVersions(page: Page, state: FeatureState) {
   });
 }
 
-const CONVERSATION = "conv_01m9es2j2qzp9vvvrfg07epa41";
+export const CONVERSATION = "conv_01m9es2j2qzp9vvvrfg07epa41";
 const RUN_TURN = "turn_01m9es2j2qzp9vvvrfg07epa03";
 const person = (id: string, externalId: string, name: string | null) => ({
   id: `eu_01m9es2j2qzp9vvvrfg07epa${id}`,
@@ -102,6 +102,7 @@ export const CONVERSATIONS = [
     lastActivityAt: ago(2),
     hasError: false,
     user: person("61", "+201001234567", "مي عبد الله"),
+    inboxThreadId: "thr_01m9es2j2qzp9vvvrfg07epa11",
   },
   {
     id: "conv_01m9es2j2qzp9vvvrfg07epa42",
@@ -110,6 +111,7 @@ export const CONVERSATIONS = [
     lastActivityAt: ago(35),
     hasError: false,
     user: person("62", "+966501112233", "Khalid Al-Harbi"),
+    inboxThreadId: null,
   },
   {
     id: "conv_01m9es2j2qzp9vvvrfg07epa43",
@@ -119,6 +121,7 @@ export const CONVERSATIONS = [
     lastActivityAt: ago(60 * 5),
     hasError: true,
     user: person("63", "visitor-8841", null),
+    inboxThreadId: null,
   },
   {
     id: "conv_01m9es2j2qzp9vvvrfg07epa44",
@@ -127,6 +130,7 @@ export const CONVERSATIONS = [
     lastActivityAt: ago(60 * 26),
     hasError: false,
     user: person("64", "+201229876543", "أحمد سمير"),
+    inboxThreadId: null,
   },
 ];
 

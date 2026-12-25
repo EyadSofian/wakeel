@@ -1,10 +1,10 @@
 import type { Column, Json } from "@wakeel/contracts/browser";
 import { Button, Field, Input, Select } from "@wakeel/ui";
 import { useState } from "react";
-import { type MessageKey, useT } from "../../i18n";
+import { type TablesKey, useTablesT } from "./copy";
 import { parseCell } from "./value";
 
-type Operator = { id: string; labelKey: MessageKey };
+type Operator = { id: string; labelKey: TablesKey };
 
 const equality: readonly Operator[] = [
   { id: "eq", labelKey: "tables.filter.eq" },
@@ -31,7 +31,7 @@ export function TableFilter({
   columns: Column[];
   onApply(input: { search?: string; where?: Json }): void;
 }) {
-  const t = useT();
+  const t = useTablesT();
   const [search, setSearch] = useState("");
   const [columnId, setColumnId] = useState("");
   const [operator, setOperator] = useState("eq");
