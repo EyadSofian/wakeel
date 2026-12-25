@@ -380,7 +380,7 @@ A model is "supported" for the Autonomous Node only if it passes the adherence s
 `kb.search({ query, kbIds, topK = 5, filters? })`:
 
 1. Dense: top 30 by cosine with `hnsw.iterative_scan = relaxed_order`, filtered by KB and `index_version`.
-2. Lexical: top 30 by `ts_rank_cd` on `lex` using the same normalisation on the query.
+2. Lexical: top 30 by each query word's `ts_rank` on `lex` times how rare the word is among the chunks searched (ADR-138), using the same normalisation on the query.
 3. Fuse with reciprocal rank fusion (k = 60).
 4. Rerank the top 30 with the configured cross-encoder; return `topK` with scores, heading path, document title and URI, and citation tokens.
 

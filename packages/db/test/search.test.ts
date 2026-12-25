@@ -175,6 +175,46 @@ describe("hybrid candidates on real Postgres", () => {
     expect((await run(["revit", "autocad"])).lexical).toEqual([]);
   });
 
+  /** ADR-138: live ranking once counted "price" as much as the course's own name. */
+  test("a word few chunks hold outranks one that most hold, however often it is repeated", async () => {
+    const { lexical } = await db.withWorkspace(a.workspace.id, async (tx) => {
+      const kb = await createKnowledgeBase(tx, { botId: a.bot.id, name: "أسعار", embeddingModel: "openai:fixture" });
+      const source = await createSource(tx, { kbId: kb.id, kind: "text", config: {} });
+      const chunks = ["سعر سعر سعر سعر سعر", "سعر revit", "سعر autocad سعر", "سعر عام", "حضور"];
+      for (const [i, lexTokens] of chunks.entries()) {
+        const doc = await upsertDocument(tx, { kbId: kb.id, sourceId: source.id, uri: `${i}`, title: `${i}` });
+        await updateDocument(tx, doc.id, { status: "ready", tags: i === 1 ? ["one"] : [] });
+        await replaceChunks(tx, {
+          kbId: kb.id,
+          documentId: doc.id,
+          indexVersion: 1,
+          rows: [
+            {
+              ordinal: 0,
+              headingPath: [],
+              text: lexTokens,
+              textNorm: lexTokens,
+              lexTokens,
+              embedding: vector,
+              tokenCount: 5,
+              meta: {},
+            },
+          ],
+        });
+      }
+      const search = (tokens: string[], filters?: { tags: string[] }) =>
+        searchCandidates(tx, a.bot.id, { kbIds: [kb.id], vector, tokens, ...(filters ? { filters } : {}) });
+      // A word every visible chunk holds still finds them: it is worth little, never nothing.
+      expect((await search(["سعر"], { tags: ["one"] })).lexical.map((c) => c.title)).toEqual(["1"]);
+      // Two words in one token match together or not at all.
+      expect((await search(["revit حضور"])).lexical).toEqual([]);
+      return search(["سعر", "revit"]);
+    });
+    expect(lexical[0]?.title).toBe("1");
+    expect(lexical.map((c) => c.title).sort()).toEqual(["0", "1", "2", "3"]);
+    expect(lexical.every((c) => c.score > 0)).toBe(true);
+  });
+
   test("tenant query text remains parameters and cannot broaden a search", async () => {
     const own = a.rows[0];
     if (!own) throw new Error("missing fixture");

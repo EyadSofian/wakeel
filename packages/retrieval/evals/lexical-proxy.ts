@@ -10,9 +10,9 @@ import { LOCALES, SLICES } from "./realistic/questions";
  * leg with our Arabic normaliser, follow-up handling, and neighbour expansion. It is a proxy for
  * the lexical leg only. A change that helps here still has to hold on the model-backed suite.
  *
- * Scoring is Okapi BM25 (k1 1.2, b 0.75) over the same tokens the production index stores.
- * Postgres's ts_rank_cd is not BM25, so absolute numbers differ from production; deltas between
- * index variants are what the gate compares.
+ * Scoring is the live query's own (ADR-138, `lexicalQuery` in packages/db): each word's `ts_rank`
+ * times its rarity, over the same tokens the production index stores. The worker's
+ * `search-ranking.test.ts` runs both over this set and holds them to the same scores.
  */
 
 export interface ProxyOptions {
@@ -26,30 +26,36 @@ export interface ProxyOptions {
 
 export interface ProxyRow {
   key: string;
+  /** The text searched: the question, with its conversation's opener when asked for. */
+  searched: string;
   slice: LabelledQuestion["slice"];
   locale: LabelledQuestion["locale"];
   relevant: readonly string[];
   /** The chunk keys the top five passages put in front of the model. */
   covered: readonly string[];
+  /** The scores of the best five, on Postgres's scale. */
+  scores: readonly number[];
   firstHit: number;
 }
 
-const K1 = 1.2;
-const B = 0.75;
+/** Postgres's `ts_rank` for one word found `count` times: repeats add less and less, up to 0.1. */
+const tsRank = (count: number) => {
+  let sum = 0;
+  for (let i = 1; i <= count; i++) sum += 1 / (i * i);
+  return (0.1 * sum) / (Math.PI ** 2 / 6);
+};
 
-/** Builds an in-memory BM25 index over the realistic chunks. */
-function bm25(chunks: readonly RealisticChunk[], input: ProxyOptions["input"]) {
+/** Builds an in-memory index over the realistic chunks. */
+function index(chunks: readonly RealisticChunk[], input: ProxyOptions["input"]) {
   const docs = chunks.map((c) => {
     const tf = new Map<string, number>();
-    const tokens = indexTokens(input(c));
-    for (const t of tokens) tf.set(t, (tf.get(t) ?? 0) + 1);
-    return { chunk: c, tf, length: tokens.length };
+    for (const t of indexTokens(input(c))) tf.set(t, (tf.get(t) ?? 0) + 1);
+    return { chunk: c, tf };
   });
   const df = new Map<string, number>();
   for (const d of docs) for (const t of d.tf.keys()) df.set(t, (df.get(t) ?? 0) + 1);
-  const avg = docs.reduce((n, d) => n + d.length, 0) / Math.max(1, docs.length);
   const n = docs.length;
-  return (query: string): RealisticChunk[] => {
+  return (query: string): { chunk: RealisticChunk; score: number }[] => {
     const terms = [...new Set(queryTokens(query))];
     return docs
       .map((d) => {
@@ -57,14 +63,13 @@ function bm25(chunks: readonly RealisticChunk[], input: ProxyOptions["input"]) {
         for (const t of terms) {
           const f = d.tf.get(t);
           if (!f) continue;
-          const idf = Math.log(1 + (n - (df.get(t) ?? 0) + 0.5) / ((df.get(t) ?? 0) + 0.5));
-          score += (idf * (f * (K1 + 1))) / (f + K1 * (1 - B + (B * d.length) / avg));
+          const held = df.get(t) ?? 0;
+          score += tsRank(f) * Math.log(1 + (n - held + 0.5) / (held + 0.5));
         }
         return { chunk: d.chunk, score };
       })
       .filter((r) => r.score > 0)
-      .sort((a, b) => b.score - a.score || (a.chunk.key < b.chunk.key ? -1 : 1))
-      .map((r) => r.chunk);
+      .sort((a, b) => b.score - a.score || (a.chunk.key < b.chunk.key ? -1 : 1));
   };
 }
 
@@ -73,7 +78,7 @@ const samePath = (a: readonly string[], b: readonly string[]) => a.length === b.
 /** Runs the realistic set through the proxy and reports recall@5 and MRR per slice and locale. */
 export function lexicalProxy(options: ProxyOptions) {
   const set = realisticSet();
-  const search = bm25(set.chunks, options.input);
+  const search = index(set.chunks, options.input);
   const byPage = new Map<string, RealisticChunk[]>();
   for (const c of set.chunks) byPage.set(c.page.key, [...(byPage.get(c.page.key) ?? []), c]);
   const rows: ProxyRow[] = [];
@@ -83,15 +88,24 @@ export function lexicalProxy(options: ProxyOptions) {
     const ranked = search(query);
     const top = ranked.slice(0, 5);
     const covered = new Set<string>();
-    for (const c of top) {
+    for (const { chunk: c } of top) {
       covered.add(c.key);
       if (!options.expand) continue;
       for (const other of byPage.get(c.page.key) ?? [])
         if (Math.abs(other.ordinal - c.ordinal) === 1 && samePath(other.headingPath, c.headingPath))
           covered.add(other.key);
     }
-    const firstHit = ranked.findIndex((c) => q.relevant.includes(c.key));
-    rows.push({ key: q.key, slice: q.slice, locale: q.locale, relevant: q.relevant, covered: [...covered], firstHit });
+    const firstHit = ranked.findIndex((r) => q.relevant.includes(r.chunk.key));
+    rows.push({
+      key: q.key,
+      searched: query,
+      slice: q.slice,
+      locale: q.locale,
+      relevant: q.relevant,
+      covered: [...covered],
+      scores: top.map((r) => r.score),
+      firstHit,
+    });
   }
   const score = (cases: readonly ProxyRow[]) => {
     const n = Math.max(1, cases.length);
