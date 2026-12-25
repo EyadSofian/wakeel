@@ -24,9 +24,9 @@ describe("a model's name", () => {
 
 test("every maker has a logo file, and Claude wears its own", () => {
   for (const p of ["anthropic", "openai", "google", "cohere", "openai-compatible", "tei"] as const)
-    expect(existsSync(`public/logos/${providerLogo(p)}.svg`), p).toBe(true);
+    expect(existsSync(`public/product-logos/${providerLogo(p)}.svg`), p).toBe(true);
   expect(modelLogo({ id: "claude-opus-5-5", provider: "anthropic" })).toBe("claude");
-  expect(existsSync("public/logos/claude.svg")).toBe(true);
+  expect(existsSync("public/product-logos/claude.svg")).toBe(true);
 });
 
 test("models are grouped by maker, strongest first", () => {

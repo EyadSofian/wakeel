@@ -1,7 +1,7 @@
 /**
  * Integrations the catalogue names but nobody can connect yet (ADR-143). Each is shown with "Soon" and
  * without a button. When one is built it moves to `CATALOG` in `model.ts` and leaves this list.
- * `also` holds the names people type for it in Arabic, for the search. Logos: `public/logos/<id>.svg`.
+ * `also` holds the names people type for it in Arabic, for the search. Logos: `public/product-logos/<id>.svg`.
  */
 export interface Coming {
   id: string;
