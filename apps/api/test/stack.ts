@@ -28,6 +28,10 @@ const noMail: IntegrationRoutesDeps["mail"] = () => async () => {
   throw new Error("This test sends no mail.");
 };
 
+const noDatabase: IntegrationRoutesDeps["database"] = () => async () => {
+  throw new Error("This test reads no customer database.");
+};
+
 /** The api on real Postgres (app_rw) and Redis, as main.ts wires it, for Studio API tests. */
 export const REDIS_IMAGE =
   "redis:7.2.17-alpine@sha256:2f66de68111e64c3927859f158f8e666066dae2b97d9f82770a6f37a5aa1c335";
@@ -104,6 +108,7 @@ export async function startStack(
     /** Mounts the integration routes (ADR-120) with this network in place of egress. */
     integrationsHttp?: IntegrationRoutesDeps["http"];
     integrationsMail?: IntegrationRoutesDeps["mail"];
+    integrationsDatabase?: IntegrationRoutesDeps["database"];
   } = {},
 ): Promise<Stack> {
   const [pg, redisContainer]: [StartedTestDatabase, StartedRedisContainer] = await Promise.all([
@@ -206,7 +211,14 @@ export async function startStack(
     models: { offeredProviders: () => options.platformProviders ?? [] },
     ...(options.billing ? { billing: options.billing } : {}),
     ...(options.integrationsHttp
-      ? { integrations: { http: options.integrationsHttp, mail: options.integrationsMail ?? noMail } }
+      ? {
+          integrations: {
+            outboundAddress: "203.0.113.10",
+            http: options.integrationsHttp,
+            mail: options.integrationsMail ?? noMail,
+            database: options.integrationsDatabase ?? noDatabase,
+          },
+        }
       : {}),
     ...(subscriber && work
       ? {

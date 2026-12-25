@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DatabaseParameter } from "./database-query";
 import type { IntegrationProvider } from "./integrations";
 
 /**
@@ -13,6 +14,7 @@ export const CONNECTOR_ACTIONS = {
   google_sheets: ["read_range", "find_rows", "append_row", "update_row"],
   zoho_crm: ["search_records", "get_record", "create_record", "update_record", "add_note"],
   email: ["send_document", "send_invite"],
+  database: ["query_database"],
 } as const satisfies Record<IntegrationProvider, readonly string[]>;
 
 export const ConnectorAction = z.enum([
@@ -27,6 +29,7 @@ export const ConnectorAction = z.enum([
   "update_row",
   "send_document",
   "send_invite",
+  "query_database",
 ]);
 export type ConnectorAction = z.infer<typeof ConnectorAction>;
 
@@ -159,6 +162,18 @@ export const CONNECTOR_FIXED = {
       minutes: z.number().int().min(5).max(480).default(60),
     }),
   },
+  database: {
+    /** ADR-137 §3: the builder's query and the values it needs. The model never sees either the query or the values the platform fills. */
+    query_database: z.strictObject({
+      query: z.string().trim().min(1, "Write a query.").max(8_000),
+      parameters: z
+        .array(DatabaseParameter)
+        .max(10)
+        .default([])
+        .refine((list) => new Set(list.map((p) => p.name)).size === list.length, "Use each name once."),
+      limit,
+    }),
+  },
 } as const;
 
 /** Parses the pinned values of one action, or says why the pair is not offered. */
@@ -255,6 +270,27 @@ export function connectorInputSchema(provider: IntegrationProvider, action: stri
         "recordId",
         "content",
       ]);
+  }
+  if (provider === "database") {
+    const asked = ((fixed["parameters"] ?? []) as DatabaseParameter[]).filter((p) => p.endUser === undefined);
+    const kinds = {
+      text: { type: "string", maxLength: 500 },
+      number: { type: "number" },
+      boolean: { type: "boolean" },
+      date: { type: "string" },
+    } as const;
+    return obj(
+      Object.fromEntries(
+        asked.map((p) => [
+          p.name,
+          {
+            ...kinds[p.type],
+            description: `${p.description || p.name.replaceAll("_", " ")}${p.type === "date" ? " As YYYY-MM-DD." : ""}`,
+          },
+        ]),
+      ),
+      asked.map((p) => p.name),
+    );
   }
   if (provider === "email") {
     const given = fixed["recipient"] === "given";

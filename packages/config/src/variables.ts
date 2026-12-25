@@ -157,6 +157,12 @@ export const apiEnv = defineEnv({
     schema: z.string().min(1).default("127.0.0.1"),
     description: "Interface to listen on. 127.0.0.1 by default; containers set 0.0.0.0.",
   },
+  outboundAddress: {
+    env: "OUTBOUND_ADDRESS",
+    schema: z.union([z.ipv4(), z.ipv6()]).optional(),
+    description:
+      "The public address egress calls leave from. The Studio shows it to customers whose firewall must allow us (ADR-137).",
+  },
 });
 
 /** Studio sign-in (task 1.2, ADR-015). */

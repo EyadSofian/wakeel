@@ -49,6 +49,7 @@ export const integrationsEn = {
   "inspector.connector.choose": "Choose an account",
   "inspector.connector.connect": "Connect an account",
   "inspector.connector.none": "No {provider} account is connected yet. Connect one to use this card.",
+  "inspector.connector.noDatabase": "No database is connected yet. Connect one to use this card.",
   "inspector.connector.action": "Action",
   "inspector.connector.writes":
     "This action changes data in {provider}, so a person approves each call unless you turn approval off.",
@@ -66,6 +67,7 @@ export const integrationsEn = {
   "inspector.connector.action.update_row": "Update a row",
   "inspector.connector.action.send_document": "Send a file by e-mail",
   "inspector.connector.action.send_invite": "Send a calendar invitation",
+  "inspector.connector.action.query_database": "Look up in the database",
   "inspector.connector.fixed.recipient": "Send to",
   "inspector.connector.fixed.timeZone": "Time zone",
   "inspector.connector.fixed.minutes": "Usual length in minutes",

@@ -155,6 +155,8 @@ export interface AgentWorkerDeps {
   images?: AgentTurnRun["ports"]["images"];
   /** ADR-130: sends mail through egress. */
   mail?: AgentTurnRun["ports"]["mail"];
+  /** ADR-137: reads a customer's database through egress. */
+  databases?: AgentTurnRun["ports"]["databases"];
   /** ADR-130 §3: adds the job that e-mails the team. */
   enqueueAlert?(job: StaffAlertJob): Promise<void>;
 }
@@ -680,6 +682,7 @@ class ConversationRun {
           knowledge: agents.knowledge(ctx),
           code: agents.code(ctx),
           egress: agents.egress,
+          ...(agents.databases ? { databases: agents.databases } : {}),
           ...(agents.images ? { images: agents.images } : {}),
           ...(agents.mail ? { mail: agents.mail } : {}),
           ...(this.deps.keyring ? { keyring: this.deps.keyring } : {}),

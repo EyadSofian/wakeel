@@ -27,11 +27,28 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 
 <!-- BEGIN GENERATED: pnpm licences --write -->
 
-517 packages installed by `pnpm install` (runtime and development), not counting platform builds.
+588 packages installed by `pnpm install` (runtime and development), not counting platform builds.
 
-### MIT (362)
+### MIT (425)
 
 - @acemir/cssom 0.9.33
+- @azure-rest/core-client 2.9.0 — https://github.com/Azure/azure-sdk-for-js/blob/main/sdk/core/core-client-rest/
+- @azure/abort-controller 2.2.0 — https://github.com/Azure/azure-sdk-for-js/tree/main/sdk/core/abort-controller/README.md
+- @azure/core-auth 1.11.0 — https://github.com/Azure/azure-sdk-for-js/tree/main/sdk/core/core-auth/README.md
+- @azure/core-client 1.11.2 — https://github.com/Azure/azure-sdk-for-js/blob/main/sdk/core/core-client/
+- @azure/core-lro 2.7.2 — https://github.com/Azure/azure-sdk-for-js/blob/main/sdk/core/core-lro/README.md
+- @azure/core-paging 1.7.0 — https://github.com/Azure/azure-sdk-for-js/tree/main/sdk/core/core-paging/README.md
+- @azure/core-process 1.0.0 — https://github.com/Azure/azure-sdk-for-js/tree/main/sdk/core/core-process
+- @azure/core-rest-pipeline 1.25.1 — https://github.com/Azure/azure-sdk-for-js/tree/main/sdk/core/core-rest-pipeline/README.md
+- @azure/core-tracing 1.4.0 — https://github.com/Azure/azure-sdk-for-js/blob/main/sdk/core/core-tracing/README.md
+- @azure/core-util 1.14.0 — https://github.com/Azure/azure-sdk-for-js/blob/main/sdk/core/core-util/
+- @azure/identity 4.14.1 — https://github.com/Azure/azure-sdk-for-js/tree/main/sdk/identity/identity/README.md
+- @azure/keyvault-common 2.1.1 — https://github.com/Azure/azure-sdk-for-js/tree/main/sdk/keyvault/keyvault-common/README.md
+- @azure/keyvault-keys 4.11.0 — https://github.com/Azure/azure-sdk-for-js/tree/main/sdk/keyvault/keyvault-keys/README.md
+- @azure/logger 1.4.0 — https://github.com/Azure/azure-sdk-for-js/tree/main/sdk/core/logger/README.md
+- @azure/msal-browser 5.32.0
+- @azure/msal-common 16.18.1
+- @azure/msal-node 7.2.5
 - @babel/helper-string-parser 7.29.14 — https://babel.dev/docs/en/next/babel-helper-string-parser
 - @babel/helper-validator-identifier 7.29.7
 - @babel/parser 7.29.14 — https://babel.dev/docs/en/next/babel-parser
@@ -77,6 +94,7 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - @langchain/langgraph-sdk 1.17.0
 - @langchain/openai 1.8.7 — https://github.com/langchain-ai/langchainjs/tree/main/libs/providers/langchain-openai/
 - @langchain/protocol 0.0.21
+- @mongodb-js/saslprep 1.6.7 — https://github.com/mongodb-js/devtools-shared/tree/main/packages/saslprep
 - @noble/ciphers 2.4.0 — https://paulmillr.com/noble/
 - @noble/hashes 2.4.0 — https://paulmillr.com/noble/
 - @oxc-project/types 0.156.0 — https://oxc.rs
@@ -143,11 +161,15 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - @types/pg 8.23.1 — https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/pg
 - @types/react 19.3.0 — https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/react
 - @types/react-dom 19.3.0 — https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/react-dom
+- @types/readable-stream 4.0.25 — https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/readable-stream
 - @types/ssh2 0.5.52 — https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/ssh2
 - @types/ssh2 1.15.6 — https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/ssh2
 - @types/ssh2-streams 0.1.13 — https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/ssh2-streams
 - @types/trusted-types 2.0.7 — https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/trusted-types
 - @types/turndown 5.0.6 — https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/turndown
+- @types/webidl-conversions 7.0.3 — https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/webidl-conversions
+- @types/whatwg-url 13.0.0 — https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/whatwg-url
+- @typespec/ts-http-runtime 0.3.11 — https://github.com/Azure/azure-sdk-for-js/tree/main/sdk/core/ts-http-runtime/README.md
 - @vitejs/plugin-react 6.3.0 — https://github.com/vitejs/vite-plugin-react/tree/main/packages/plugin-react#readme
 - @vitest/coverage-v8 5.1.0 — https://vitest.dev/guide/coverage
 - @vitest/istanbul-lib-coverage 2.1.0 — https://vitest.dev/
@@ -159,6 +181,7 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - abort-controller 3.0.0 — https://github.com/mysticatea/abort-controller#readme
 - abstract-logging 2.0.1 — https://github.com/jsumners/abstract-logging#readme
 - acorn 8.19.0 — https://github.com/acornjs/acorn
+- agent-base 7.1.4
 - ajv 8.20.0 — https://ajv.js.org
 - ajv-formats 3.0.1 — https://github.com/ajv-validator/ajv-formats#readme
 - ansi-regex 5.0.1
@@ -175,11 +198,13 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - async-lock 1.5.0 — https://github.com/rogierschouten/async-lock
 - atomic-sleep 1.0.0 — https://github.com/davidmarkclements/atomic-sleep#readme
 - avvio 9.3.1 — https://github.com/fastify/avvio#readme
+- aws-ssl-profiles 1.1.2
 - balanced-match 1.0.2 — https://github.com/juliangruber/balanced-match
 - base64-js 1.5.1 — https://github.com/beatgammit/base64-js
 - better-auth 1.7.23 — https://better-auth.com
 - better-call 1.4.5
 - bl 4.1.0 — https://github.com/rvagg/bl
+- bl 6.1.6 — https://github.com/rvagg/bl
 - bowser 2.15.0 — https://github.com/bowser-js/bowser
 - brace-expansion 2.1.8 — https://github.com/juliangruber/brace-expansion
 - buffer 5.7.1 — https://github.com/feross/buffer
@@ -187,6 +212,7 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - buffer-crc32 1.0.0 — https://github.com/brianloveswords/buffer-crc32
 - buildcheck 0.0.7
 - bullmq 6.7.6 — https://bullmq.io/
+- bundle-name 4.1.1
 - byline 5.0.0 — https://github.com/jahewson/node-byline
 - chai 6.3.0 — http://chaijs.com
 - classcat 5.0.5
@@ -202,6 +228,9 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - cross-spawn 7.0.6 — https://github.com/moxystudio/node-cross-spawn
 - csstype 3.2.3
 - debug 4.4.3
+- default-browser 5.5.1
+- default-browser-id 5.0.1
+- define-lazy-prop 3.0.0
 - defu 6.1.7
 - dequal 2.0.3
 - detect-node-es 1.1.0 — https://github.com/thekashey/detect-node
@@ -232,35 +261,57 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - find-my-way 9.10.0 — https://github.com/delvedor/find-my-way#readme
 - framer-motion 14.13.0
 - fs-constants 1.0.0 — https://github.com/mafintosh/fs-constants
+- generate-function 2.3.1 — https://github.com/mafintosh/generate-function
 - get-nonce 1.0.1 — https://github.com/theKashey/get-nonce
 - get-port 5.1.1
 - html-escaper 3.0.3 — https://github.com/WebReflection/html-escaper
 - htmlparser2 10.1.0
+- http-proxy-agent 7.0.2
+- https-proxy-agent 7.0.6
+- iconv-lite 0.7.3 — https://github.com/pillarjs/iconv-lite
 - ioredis 6.0.0
 - ipaddr.js 2.5.0
+- is-docker 3.0.0
 - is-extglob 2.1.1 — https://github.com/jonschlinkert/is-extglob
 - is-fullwidth-code-point 3.0.0
 - is-glob 4.0.3 — https://github.com/micromatch/is-glob
+- is-in-ssh 1.0.0
+- is-inside-container 1.0.0
 - is-network-error 1.3.2
+- is-property 1.0.2
 - is-stream 2.0.1
+- is-wsl 3.1.1
 - isarray 1.0.0 — https://github.com/juliangruber/isarray
 - jiti 2.7.0
 - jose 6.2.17 — https://github.com/panva/jose
+- js-md4 0.3.2 — https://github.com/emn178/js-md4
 - js-tiktoken 1.0.21
 - js-tokens 10.0.0
 - json-schema-ref-resolver 3.0.1 — https://github.com/fastify/json-schema-ref-resolver#readme
 - json-schema-to-ts 3.1.1 — https://github.com/ThomasAribart/json-schema-to-ts#readme
 - json-schema-traverse 1.0.0 — https://github.com/epoberezkin/json-schema-traverse#readme
+- jsonwebtoken 9.0.3
+- jwa 2.0.2
+- jws 4.0.1
 - kysely 0.29.9 — https://kysely.dev
 - langchain 1.6.11 — https://github.com/langchain-ai/langchainjs/tree/main/libs/langchain/
 - langsmith 0.14.6
 - lazystream 1.0.1 — https://github.com/jpommerening/node-lazystream
 - lodash 4.18.1 — https://lodash.com/
 - lodash.camelcase 4.3.0 — https://lodash.com/
+- lodash.includes 4.3.0 — https://lodash.com/
+- lodash.isboolean 3.0.3 — https://lodash.com/
+- lodash.isinteger 4.0.4 — https://lodash.com/
+- lodash.isnumber 3.0.3 — https://lodash.com/
+- lodash.isplainobject 4.0.6 — https://lodash.com/
+- lodash.isstring 4.0.1 — https://lodash.com/
+- lodash.once 4.1.1 — https://lodash.com/
+- lru.min 1.1.5
 - luxon 3.7.2
 - magic-string 1.4.5
 - magicast 0.5.5
 - marked 14.0.0 — https://marked.js.org
+- memory-pager 1.5.0 — https://github.com/mafintosh/memory-pager
 - mkdirp 3.0.1
 - mkdirp-classic 0.5.3 — https://github.com/mafintosh/mkdirp-classic
 - monaco-editor 0.57.0 — https://github.com/microsoft/monaco-editor
@@ -272,15 +323,18 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - msgpackr 2.1.4
 - msgpackr-extract 3.0.7
 - mustache 4.2.0 — https://github.com/janl/mustache.js
+- mysql2 3.27.0 — https://sidorares.github.io/node-mysql2/docs
 - nan 2.30.0
 - nanoid 3.3.20
 - nanostores 1.5.5
+- native-duplexpair 1.0.0 — https://github.com/tediousjs/native-duplexpair#readme
 - node-abort-controller 3.1.1 — https://github.com/southpolesteve/node-abort-controller#readme
 - node-addon-api 7.1.1 — https://github.com/nodejs/node-addon-api
 - node-gyp-build-optional-packages 5.2.2 — https://github.com/prebuild/node-gyp-build
 - normalize-path 3.0.0 — https://github.com/jonschlinkert/normalize-path
 - obug 3.0.0 — https://github.com/sxzz/obug#readme
 - on-exit-leak-free 2.1.2 — https://github.com/mcollina/on-exit-or-gc#readme
+- open 11.0.4
 - p-finally 1.0.0
 - p-queue 6.6.2
 - p-queue 9.3.5
@@ -304,12 +358,14 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - postgres-bytea 1.0.1
 - postgres-date 1.0.7
 - postgres-interval 1.2.0
+- powershell-utils 0.2.1
 - process 0.11.10
 - process-nextick-args 2.0.1 — https://github.com/calvinmetcalf/process-nextick-args
 - process-warning 5.1.1 — https://github.com/fastify/fastify-warning#readme
 - proper-lockfile 4.1.2 — https://github.com/moxystudio/node-proper-lockfile
 - properties-reader 3.0.1
 - pump 3.0.4
+- punycode 2.3.1 — https://mths.be/punycode
 - quick-format-unescaped 4.0.4 — https://github.com/davidmarkclements/quick-format#readme
 - quickjs-emscripten-core 0.32.0
 - react 19.3.1 — https://react.dev/
@@ -330,6 +386,7 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - rfdc 1.4.1 — https://github.com/davidmarkclements/rfdc#readme
 - rolldown 1.2.19 — https://rolldown.rs/
 - rou3 0.9.2
+- run-applescript 7.1.0
 - safe-buffer 5.1.2 — https://github.com/feross/safe-buffer
 - safe-buffer 5.2.1 — https://github.com/feross/safe-buffer
 - safe-regex2 5.1.2 — https://github.com/fastify/safe-regex2
@@ -342,6 +399,8 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - shebang-command 2.0.0
 - shebang-regex 3.0.0
 - sonic-boom 4.2.1 — https://github.com/pinojs/sonic-boom#readme
+- sparse-bitfield 3.0.3 — https://github.com/mafintosh/sparse-bitfield
+- sql-escaper 1.10.6
 - ssh-remote-port-forward 1.0.4 — https://github.com/cristianrgreco/ssh-remote-port-forward#readme
 - ssh2 1.17.0
 - standard-as-callback 2.1.0 — https://github.com/luin/asCallback#readme
@@ -360,6 +419,7 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - tar-fs 3.1.3 — https://github.com/mafintosh/tar-fs
 - tar-stream 2.2.0 — https://github.com/mafintosh/tar-stream
 - tar-stream 3.2.2 — https://github.com/mafintosh/tar-stream
+- tedious 20.0.0 — https://github.com/tediousjs/tedious
 - teex 1.0.1 — https://github.com/mafintosh/teex
 - testcontainers 12.2.1 — https://github.com/testcontainers/testcontainers-node#readme
 - thread-stream 4.2.1 — https://github.com/mcollina/thread-stream#readme
@@ -369,6 +429,7 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - tinyrainbow 3.2.0 — https://github.com/tinylibs/tinyrainbow#readme
 - tmp 0.2.7 — http://github.com/raszi/node-tmp
 - toad-cache 3.7.4 — https://github.com/kibertoad/toad-cache
+- tr46 6.0.0
 - ts-algebra 2.0.0 — https://github.com/ThomasAribart/ts-algebra#readme
 - tsx 4.23.15 — https://tsx.hirok.io
 - turbo 2.11.11 — https://turborepo.dev
@@ -384,9 +445,11 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - util-deprecate 1.0.2 — https://github.com/TooTallNate/util-deprecate
 - vite 8.3.8 — https://vite.dev
 - vitest 5.1.0 — https://vitest.dev
+- whatwg-url 15.1.0
 - why-is-node-running 3.2.1 — https://github.com/mafintosh/why-is-node-running
 - wrap-ansi 7.0.0
 - wrap-ansi 8.1.0
+- wsl-utils 1.0.1
 - xtend 4.0.2 — https://github.com/Raynos/xtend
 - yargs 17.7.3 — https://yargs.js.org/
 - zip-stream 6.0.1 — https://github.com/archiverjs/node-zip-stream
@@ -394,7 +457,7 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - zustand 4.5.7 — https://github.com/pmndrs/zustand
 - zustand 5.0.16 — https://github.com/pmndrs/zustand
 
-### Apache-2.0 (67)
+### Apache-2.0 (71)
 
 - @ai-sdk/anthropic 4.0.105 — https://ai-sdk.dev/docs
 - @ai-sdk/gateway 4.0.146 — https://ai-sdk.dev/docs
@@ -447,6 +510,7 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - bare-path 3.1.3 — https://github.com/holepunchto/bare-path#readme
 - bare-stream 2.13.4 — https://github.com/holepunchto/bare-stream#readme
 - bare-url 2.5.7 — https://github.com/holepunchto/bare-url
+- bson 7.4.0
 - cluster-key-slot 1.1.1 — https://github.com/Salakar/cluster-key-slot#readme
 - crc-32 1.2.2 — https://sheetjs.com/
 - denque 2.1.0 — https://docs.page/invertase/denque
@@ -454,9 +518,12 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - docker-modem 5.0.7
 - dockerode 5.0.1
 - drizzle-orm 0.45.4 — https://orm.drizzle.team
+- ecdsa-sig-formatter 1.0.11 — https://github.com/Brightspace/node-ecdsa-sig-formatter#readme
 - events-universal 1.0.1 — https://github.com/holepunchto/events-universal#readme
 - expect-type 1.4.0 — https://github.com/mmkal/expect-type#readme
 - long 5.3.2
+- mongodb 7.10.1 — https://github.com/mongodb/node-mongodb-native
+- mongodb-connection-string-url 7.0.3 — https://github.com/mongodb-js/mongodb-connection-string-url
 - openai 7.72.0
 - playwright 1.65.0 — https://playwright.dev
 - playwright-core 1.65.0 — https://playwright.dev
@@ -504,8 +571,9 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - yaml 2.9.1 — https://eemeli.org/yaml/
 - yargs-parser 21.1.1
 
-### BSD-3-Clause (18)
+### BSD-3-Clause (21)
 
+- @js-joda/core 6.3.2 — https://js-joda.github.io/js-joda
 - @protobufjs/aspromise 1.1.2
 - @protobufjs/base64 1.1.2
 - @protobufjs/codegen 2.0.5
@@ -516,6 +584,7 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - @protobufjs/pool 1.1.0
 - @protobufjs/utf8 1.1.2
 - bcrypt-pbkdf 1.0.2
+- buffer-equal-constant-time 1.0.1
 - d3-ease 3.0.2 — https://d3js.org/d3-ease/
 - fast-uri 3.1.9 — https://github.com/fastify/fast-uri
 - fast-uri 4.2.3 — https://github.com/fastify/fast-uri
@@ -524,8 +593,9 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - protobufjs 7.6.6 — https://protobufjs.github.io/protobuf.js/
 - secure-json-parse 4.1.1 — https://github.com/fastify/secure-json-parse#readme
 - source-map-js 1.2.2 — https://github.com/7rulnik/source-map-js
+- sprintf-js 1.1.3
 
-### BSD-2-Clause (13)
+### BSD-2-Clause (14)
 
 - @mixmark-io/domino 2.2.0
 - css-select 7.0.0
@@ -540,6 +610,7 @@ GitHub, Inc. and contributors. Its source is executed as a pinned CI action, not
 - entities 7.0.1
 - entities 8.1.0
 - nth-check 3.0.1 — https://github.com/fb55/nth-check
+- webidl-conversions 8.0.1
 
 ### BlueOak-1.0.0 (5)
 

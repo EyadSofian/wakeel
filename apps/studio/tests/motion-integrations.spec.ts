@@ -19,7 +19,7 @@ if (!selected || selected === "integrations") {
       await page.setViewportSize({ width: 1280, height: 720 });
       await mockApi(page, "default", "typical", "conversation", { integrations: true });
       await page.route(`**/v1/workspaces/${WS}/integrations`, (route) =>
-        json(route, 200, { data: [], nextCursor: null }),
+        json(route, 200, { data: [], nextCursor: null, outboundAddress: null }),
       );
       await page.goto(`/w/${WS}/settings/integrations`);
       const connect = page

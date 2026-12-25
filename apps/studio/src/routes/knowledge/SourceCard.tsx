@@ -5,6 +5,7 @@ import {
   Check,
   CircleAlert,
   CircleCheck,
+  Database,
   Download,
   Globe,
   LoaderCircle,
@@ -30,6 +31,8 @@ function kindOf(s: KnowledgeSourceSummary, t: T): { icon: LucideIcon; label: str
   if (s.kind === "file") return fileKind(s.label, t);
   if (s.kind === "text")
     return { icon: CaseSensitive, label: t("knowledge.kind.text"), tone: "bg-cat-ai-subtle text-cat-ai" };
+  if (s.kind === "database")
+    return { icon: Database, label: t("knowledge.kind.database"), tone: "bg-cat-tool-subtle text-cat-tool" };
   if (s.kind === "sitemap")
     return { icon: Workflow, label: t("knowledge.kind.sitemap"), tone: "bg-cat-flow-subtle text-cat-flow" };
   if (s.kind === "url")

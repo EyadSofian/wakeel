@@ -13,10 +13,17 @@
     "@wakeel/config": "workspace:*",
     "@wakeel/contracts": "workspace:*",
     "@wakeel/telemetry": "workspace:*",
+    "mongodb": "7.10.1",
+    "mysql2": "3.27.0",
     "nodemailer": "10.6.7",
+    "pg": "8.23.1",
+    "tedious": "20.0.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@wakeel/testing": "workspace:*"
+    "@types/pg": "8.23.1",
+    "@wakeel/connectors": "workspace:*",
+    "@wakeel/testing": "workspace:*",
+    "testcontainers": "12.2.1"
   }
 }

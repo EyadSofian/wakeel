@@ -22,6 +22,9 @@ import { Download, Key, Upload } from "lucide-react";
 import { type ChangeEvent, type FormEvent, useMemo, useRef, useState } from "react";
 import { useWorkspace } from "../api/queries";
 import { useLocale, useT } from "../i18n";
+import { agentSettingsEn } from "../i18n/messages/agent-settings";
+import { agentSettingsAr } from "../i18n/messages/ar/agent-settings";
+import { usePageCopy } from "../i18n/page-copy";
 import { slugFrom } from "../lib/slug";
 import { AppShell } from "../shell/AppShell";
 import { Page, PageHeader } from "../shell/PageHeader";
@@ -32,19 +35,23 @@ import { fetchAgentExport, useAgentSecrets, useImportAgent, useSecretActions } f
 import { type AgentFile, exportFileName, MAX_IMPORT_BYTES, readAgentFile } from "./settings-model";
 import { useAgent } from "./store";
 
+/** This page's own words, loaded with it (ADR-102 §2). */
+const useAgentSettingsT = () => usePageCopy(agentSettingsEn, agentSettingsAr);
+
 /**
  * Agent → Settings (ADR-099 §2–3). The secrets its tools name, with a write-only value per
  * environment (test chats read `draft`, live conversations `production`), and the agent as a file:
  * download its export, or import a file as a new agent.
  */
 export function AgentSettings({ workspaceId, botId }: { workspaceId: string; botId: string }) {
-  const t = useT();
+  const shared = useT();
+  const t = useAgentSettingsT();
   const crumbs = useAgentCrumbs(workspaceId, botId);
   return (
     <AppShell bar={false} workspaceId={workspaceId} botId={botId}>
       <Page crumbs={crumbs}>
         <PageHeader
-          title={t("agentSettings.title")}
+          title={shared("agentSettings.title")}
           description={t("agentSettings.description")}
           actions={<AgentActions workspaceId={workspaceId} botId={botId} />}
         />
@@ -63,7 +70,7 @@ export function AgentSettings({ workspaceId, botId }: { workspaceId: string; bot
 type Pending = { action: "set" | "remove"; key: string; env: ConfigEnv };
 
 function Secrets({ workspaceId, botId }: { workspaceId: string; botId: string }) {
-  const t = useT();
+  const t = useAgentSettingsT();
   const { locale } = useLocale();
   const secrets = useAgentSecrets(workspaceId, botId);
   const canWrite = useWorkspace(workspaceId).data?.permissions.includes("secret.write") ?? false;
@@ -174,7 +181,7 @@ function SecretDialog({
   pending: Pending;
   onClose: () => void;
 }) {
-  const t = useT();
+  const t = useAgentSettingsT();
   const actions = useSecretActions(workspaceId, botId);
   // The value lives only in this dialog: it is gone when the dialog closes.
   const [value, setValue] = useState("");
@@ -243,7 +250,7 @@ function SecretDialog({
 }
 
 function Export({ workspaceId, botId }: { workspaceId: string; botId: string }) {
-  const t = useT();
+  const t = useAgentSettingsT();
   const name = useAgent((s) => s.spec.name);
   const flush = useAgent((s) => s.flush);
   const [busy, setBusy] = useState(false);
@@ -281,7 +288,7 @@ function Export({ workspaceId, botId }: { workspaceId: string; botId: string }) 
 }
 
 function Import({ workspaceId }: { workspaceId: string }) {
-  const t = useT();
+  const t = useAgentSettingsT();
   const navigate = useNavigate();
   const canCreate = useWorkspace(workspaceId).data?.permissions.includes("bot.create") ?? false;
   const importAgent = useImportAgent(workspaceId);

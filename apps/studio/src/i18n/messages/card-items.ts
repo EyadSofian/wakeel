@@ -2,6 +2,9 @@
 export const cardItemsEn = {
   "cards.item.summarize_text.title": "Summarise text",
   "cards.item.summarize_text.detail": "Shorten a long text, such as a conversation or a document, to a few sentences.",
+  "cards.item.database_find.title": "Look up in a database",
+  "cards.item.database_find.detail":
+    "Answer from your own PostgreSQL, MySQL, SQL Server or MongoDB with a query you write.",
   "cards.item.odoo_find.title": "Find in Odoo",
   "cards.item.odoo_find.detail": "Look a product, course or customer up in Odoo and answer from the real record.",
   "cards.item.odoo_create.title": "Create in Odoo",

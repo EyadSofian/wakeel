@@ -1,15 +1,19 @@
+import { randomBytes } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { Writable } from "node:stream";
+import type { DatabaseAsk, DatabasePort } from "@wakeel/connectors";
 import { newId } from "@wakeel/contracts";
 import {
   createBot,
   createDatabase,
+  createIntegration,
   createKnowledgeBase,
   createSource,
   createWorkspace,
   type Database,
   getSource,
+  type Keyring,
   listDocuments,
   memoryObjectStore,
   sql,
@@ -545,5 +549,133 @@ describe("ADR-087 §6 SharePoint source (8.20)", () => {
     const queued: string[] = [];
     await enqueueDueSyncs({ db, enqueueSync: async (j) => void queued.push(j.sourceId) }, new Date(), 1000);
     expect(queued).toContain(source.id);
+  });
+});
+
+/** ADR-137 §4: rows of a customer's database, one document each. */
+describe("database source", () => {
+  const PASSWORD = "db-password-canary-kb";
+  const keyring: Keyring = { current: { version: 1, key: new Uint8Array(randomBytes(32)) } };
+  type Row = [id: number, title: string, body: string | null, price: number];
+  const COLUMNS = ["id", "title", "body", "price"];
+
+  async function setup(change: Record<string, unknown> = {}) {
+    const t = await tenant();
+    const h = harness();
+    let rows: Row[] = [
+      [1, "شاي أخضر", "شاي طبيعي من الصين.\nيقدم ساخنا أو باردا.", 120],
+      [2, "قهوة تركي", "بن محوج.", 90],
+    ];
+    let more = false;
+    const asked: DatabaseAsk[] = [];
+    const open = (): DatabasePort => async (server, ask) => {
+      expect(server.password).toBe(PASSWORD);
+      asked.push(ask ?? {});
+      return { columns: COLUMNS, rows, more };
+    };
+    const connection = await db.withWorkspace(t.ws, async (tx) =>
+      createIntegration(tx, keyring, {
+        provider: "database",
+        name: "المتجر",
+        settings: { engine: "mysql", host: "db.example.com", port: 3306, database: "shop", username: "reader" },
+        secrets: { password: PASSWORD },
+        userId: (await listWorkspaceOwner(t.ws)) as string,
+        checkedAt: new Date(h.clock()),
+      }),
+    );
+    const source = await db.withWorkspace(t.ws, (tx) =>
+      createSource(tx, {
+        kbId: t.kb.id,
+        kind: "database",
+        schedule: "1 hour",
+        config: {
+          name: "المنتجات",
+          connectionId: connection.id,
+          query: "select id, title, body, price from products",
+          keyColumn: "ID",
+          titleColumn: "title",
+          ...change,
+        },
+      }),
+    );
+    const sync = { ...h.sync, databases: { keyring, open, objectStore: h.ingest.objectStore } };
+    const run = async () => {
+      const result = await syncSource(sync, t.ws, source.id);
+      const started = h.outcomes.length;
+      await h.drain();
+      return { result, stages: h.outcomes.slice(started) };
+    };
+    const titles = async () =>
+      (await db.withWorkspace(t.ws, (tx) => listDocuments(tx, { sourceId: source.id })))
+        .map((d) => `${d.uri} ${d.title} ${d.status}`)
+        .sort();
+    const set = (next: Row[], cut = false) => {
+      rows = next;
+      more = cut;
+    };
+    return { t, run, titles, set, asked, source, rows: () => rows };
+  }
+
+  const listWorkspaceOwner = async (ws: string) =>
+    (await superuserQuery(database.urls, "select user_id from memberships where workspace_id = $1", [ws]))[0]?.[
+      "user_id"
+    ];
+
+  test("each row becomes a searchable document that keeps its column names", async () => {
+    const s = await setup();
+    expect((await s.run()).result).toEqual({ documents: 2, removed: 0, skipped: [] });
+    expect(await s.titles()).toEqual(["row:1 شاي أخضر ready", "row:2 قهوة تركي ready"]);
+    const text = (await chunkTexts(s.t.ws)).join("\n");
+    expect(text).toContain("price: 120");
+    expect(text).toContain("يقدم ساخنا أو باردا.");
+    expect(s.asked[0]).toMatchObject({ query: { values: {} }, maxRows: 1_000 });
+  });
+
+  test("the next sync reads only what changed, and drops rows that are gone", async () => {
+    const s = await setup();
+    await s.run();
+    expect((await s.run()).stages).toEqual([]);
+    s.set([[1, "شاي أخضر", "الوصف الجديد.", 150]]);
+    const again = await s.run();
+    expect(again.result.removed).toBe(1);
+    expect(again.stages[0]).toBe("fetch:done");
+    expect(await s.titles()).toEqual(["row:1 شاي أخضر ready"]);
+    const text = (await chunkTexts(s.t.ws)).join("\n");
+    expect(text).toContain("price: 150");
+    expect(text).not.toContain("بن محوج");
+  });
+
+  test("an empty answer, a missing column or a repeated key fails without losing what we have", async () => {
+    const s = await setup();
+    await s.run();
+    const before = await s.titles();
+    s.set([]);
+    await expect(s.run()).rejects.toMatchObject({ code: "source_fetch_failed" });
+    s.set([
+      [1, "أ", null, 1],
+      [1, "ب", null, 2],
+    ]);
+    await expect(s.run()).rejects.toMatchObject({ code: "source_fetch_failed" });
+    expect(await s.titles()).toEqual(before);
+    const wrong = await setup({ keyColumn: "sku" });
+    await expect(wrong.run()).rejects.toThrow(/sku/);
+  });
+
+  test("past the row limit it says so and deletes nothing", async () => {
+    const s = await setup();
+    await s.run();
+    s.set([[1, "شاي أخضر", null, 1]], true);
+    const cut = await s.run();
+    expect(cut.result).toMatchObject({ removed: 0, skipped: [{ reason: "limit" }] });
+    expect(await s.titles()).toHaveLength(2);
+  });
+
+  test("is part of the scheduled re-sync", async () => {
+    const s = await setup();
+    await s.run();
+    const later = new Date(Date.parse("2026-11-15T10:00:00Z") + 2 * 3_600_000);
+    const queued: string[] = [];
+    await enqueueDueSyncs({ db, enqueueSync: async (j) => void queued.push(j.sourceId) }, later, 1000);
+    expect(queued).toContain(s.source.id);
   });
 });

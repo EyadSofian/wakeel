@@ -418,8 +418,8 @@ export function prepareConnectorAction(
     throw new AppError("validation_failed", {}, { detail: "Choose a connector action supported by this provider." });
   }
   const prepared =
-    // E-mail has no HTTP API: its cards are prepared by `prepareEmailAction` and leave as mail.
-    spec.connector === "email"
+    // Neither has an HTTP API: `prepareEmailAction` and `prepareLookup` prepare theirs.
+    spec.connector === "email" || spec.connector === "database"
       ? undefined
       : spec.connector === "odoo"
         ? odooAction(spec.action, fixed.data, input)

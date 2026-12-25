@@ -71,6 +71,39 @@ paths:
       responses:
         "200": { $ref: "#/components/responses/Connection" }
         default: { $ref: "./bridge-api.openapi.yaml#/components/responses/Problem" }
+  /v1/workspaces/{workspaceId}/integrations/{integrationId}/tables:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+      - $ref: "#/components/parameters/IntegrationId"
+    get:
+      operationId: listDatabaseTables
+      description: ADR-137 §5. Database connections only.
+      responses:
+        "200":
+          description: Tables and columns the connection's user can read
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DatabaseTables" }
+        default: { $ref: "./bridge-api.openapi.yaml#/components/responses/Problem" }
+  /v1/workspaces/{workspaceId}/integrations/{integrationId}/query:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+      - $ref: "#/components/parameters/IntegrationId"
+    post:
+      operationId: tryDatabaseQuery
+      description: Runs one read with sample values and answers at most five rows. Database connections only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TryDatabaseQuery" }
+      responses:
+        "200":
+          description: The first rows
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DatabaseRows" }
+        default: { $ref: "./bridge-api.openapi.yaml#/components/responses/Problem" }
 components:
   parameters:
     WorkspaceId:
@@ -103,6 +136,7 @@ components:
         - { $ref: "#/components/schemas/GoogleConnectionRequest" }
         - { $ref: "#/components/schemas/ZohoConnectionRequest" }
         - { $ref: "#/components/schemas/EmailConnectionRequest" }
+        - { $ref: "#/components/schemas/DatabaseConnectionRequest" }
       discriminator:
         propertyName: provider
         mapping:
@@ -110,6 +144,7 @@ components:
           google_sheets: "#/components/schemas/GoogleConnectionRequest"
           zoho_crm: "#/components/schemas/ZohoConnectionRequest"
           email: "#/components/schemas/EmailConnectionRequest"
+          database: "#/components/schemas/DatabaseConnectionRequest"
     OdooConnectionRequest:
       type: object
       additionalProperties: false
@@ -164,6 +199,79 @@ components:
         password: { type: string, minLength: 1, maxLength: 500, writeOnly: true }
         fromEmail: { type: string, format: email, maxLength: 200 }
         fromName: { type: string, maxLength: 80 }
+    DatabaseEngine:
+      type: string
+      enum: [postgres, mysql, sqlserver, mongodb]
+    DatabaseConnectionRequest:
+      type: object
+      additionalProperties: false
+      required: [provider, name, engine, host, port, database, username, password]
+      properties:
+        provider: { type: string, const: database }
+        name: { type: string, minLength: 1, maxLength: 80 }
+        engine: { $ref: "#/components/schemas/DatabaseEngine" }
+        host: { type: string, minLength: 1, maxLength: 253, description: The server's public name or address }
+        port: { type: integer, minimum: 1, maximum: 65535 }
+        srv: { type: boolean, default: false, description: "MongoDB only: find the servers through DNS" }
+        database: { type: string, minLength: 1, maxLength: 120 }
+        username: { type: string, minLength: 1, maxLength: 200 }
+        password: { type: string, minLength: 1, maxLength: 500, writeOnly: true }
+        certificate: { type: string, maxLength: 20000, writeOnly: true, description: "The server's own certificate authority, in PEM" }
+    DatabaseParameter:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: { type: string, pattern: "^[a-z][a-z0-9_]{0,39}$" }
+        type: { type: string, enum: [text, number, boolean, date], default: text }
+        description: { type: string, maxLength: 300, default: "" }
+        endUser: { type: string, minLength: 1, maxLength: 100, description: "Taken from this field of the customer's record; never from the model" }
+    TryDatabaseQuery:
+      type: object
+      additionalProperties: false
+      required: [query]
+      properties:
+        query: { type: string, maxLength: 8000 }
+        parameters:
+          type: array
+          maxItems: 10
+          default: []
+          items: { $ref: "#/components/schemas/DatabaseParameter" }
+        values:
+          type: object
+          default: {}
+          additionalProperties: { type: string, maxLength: 500 }
+    DatabaseRows:
+      type: object
+      required: [columns, rows, more]
+      properties:
+        columns: { type: array, items: { type: string } }
+        rows:
+          type: array
+          items:
+            type: array
+            items: { type: [string, number, boolean, "null"] }
+        more: { type: boolean, description: The limit cut the answer }
+    DatabaseTables:
+      type: object
+      required: [tables, more]
+      properties:
+        tables:
+          type: array
+          items:
+            type: object
+            required: [name, columns]
+            properties:
+              name: { type: string }
+              columns:
+                type: array
+                items:
+                  type: object
+                  required: [name, type]
+                  properties:
+                    name: { type: string }
+                    type: { type: string }
+        more: { type: boolean }
     UpdateIntegrationRequest:
       type: object
       additionalProperties: false
@@ -179,7 +287,10 @@ components:
         accountEmail: { type: string, format: email }
         dataCentre: { $ref: "#/components/schemas/ZohoDataCentre" }
         host: { type: string }
-        port: { $ref: "#/components/schemas/SmtpPort" }
+        port: { type: integer }
+        engine: { $ref: "#/components/schemas/DatabaseEngine" }
+        srv: { type: boolean }
+        ownCertificate: { type: boolean, description: A certificate was pasted; it is never returned }
         username: { type: string }
         fromEmail: { type: string, format: email }
         fromName: { type: string }
@@ -189,7 +300,7 @@ components:
       properties:
         id: { $ref: "#/components/schemas/IntegrationId" }
         revision: { type: integer, minimum: 0 }
-        provider: { type: string, enum: [odoo, google_sheets, zoho_crm, email] }
+        provider: { type: string, enum: [odoo, google_sheets, zoho_crm, email, database] }
         name: { type: string }
         settings: { $ref: "#/components/schemas/IntegrationSettings" }
         status: { type: string, enum: [connected, error, expired] }
@@ -202,7 +313,7 @@ components:
         updatedAt: { type: string, format: date-time }
     IntegrationList:
       type: object
-      required: [data, nextCursor]
+      required: [data, nextCursor, outboundAddress]
       properties:
         data:
           type: array
@@ -211,3 +322,6 @@ components:
           anyOf:
             - { $ref: "#/components/schemas/IntegrationId" }
             - { type: "null" }
+        outboundAddress:
+          description: The address our calls leave from, for a customer's firewall (ADR-137). Null when the deployment has not set it.
+          type: [string, "null"]

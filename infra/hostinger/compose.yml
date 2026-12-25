@@ -150,6 +150,9 @@ services:
     <<: *app
     image: wakeel/api:${REV_API}
     env_file: env/api.env
+    environment:
+      # This server's own address, which egress calls leave from. Studio shows it to customers.
+      OUTBOUND_ADDRESS: "191.45.2.99"
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }

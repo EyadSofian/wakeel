@@ -7,9 +7,10 @@ import type { Logger } from "@wakeel/telemetry";
 import { METRICS_CONTENT_TYPE, renderMetrics } from "@wakeel/telemetry";
 import type { ZodError } from "zod";
 import type { Clock } from "./clock";
+import { performQuery, type QueryLog } from "./database";
 import { type Dial, directDial, type FetchLog, formatBytes, performFetch } from "./fetch";
 import { type MailLog, performMail } from "./mail";
-import { FetchRequest, MailRequest } from "./protocol";
+import { FetchRequest, MailRequest, QueryRequest } from "./protocol";
 import { RateLimiter, type RateSettings } from "./rate-limit";
 import type { Resolver } from "./resolver";
 
@@ -39,9 +40,10 @@ const MAX_JSON_BYTES = Math.ceil(EGRESS_LIMITS.requestBodyBytes / 3) * 4 + 64 * 
 const digest = (value: string) => createHash("sha256").update(value).digest();
 
 /**
- * The egress service (task 3.1, ADR-020): `GET /health`, `POST /v1/fetch` and `POST /v1/mail`
- * (ADR-130). It is the only path from the sandbox, crawler and webhook delivery to tenant URLs
- * (CLAUDE.md §9). Tenant code can fetch but never mail: `/v1/mail` refuses capability tokens.
+ * The egress service (task 3.1, ADR-020): `GET /health`, `POST /v1/fetch`, `POST /v1/mail`
+ * (ADR-130) and `POST /v1/query` (ADR-137). It is the only path from the sandbox, crawler and webhook delivery to tenant URLs
+ * (CLAUDE.md §9). Tenant code can fetch and nothing else: the other two refuse
+ * capability tokens.
  */
 export function createEgressServer(options: EgressOptions): Server {
   const limiter = new RateLimiter(options.clock, options.rate);
@@ -81,11 +83,29 @@ export function createEgressServer(options: EgressOptions): Server {
         return sendJson(res, 200, { status: "ok" });
       }
       const mail = path === "/v1/mail";
-      if ((!mail && path !== "/v1/fetch") || req.method !== "POST") throw new AppError("not_found");
+      const query = path === "/v1/query";
+      if ((!mail && !query && path !== "/v1/fetch") || req.method !== "POST") throw new AppError("not_found");
       const caller = await authorise(req);
       if (!caller) throw new AppError("unauthenticated");
+      if ((mail || query) && caller.workspaceId !== undefined) throw new AppError("forbidden");
+      if (query) {
+        const request = QueryRequest.safeParse(await readJson(req));
+        // The issues name fields, never their values: the body holds a password.
+        if (!request.success) throw invalid(request.error);
+        const { engine, host } = request.data.server;
+        const log: QueryLog = { engine, host };
+        const about = { requestId, workspaceId: request.data.workspaceId };
+        try {
+          const result = await performQuery(request.data, deps, log);
+          logger.info({ ...about, ...log }, request.data.query ? "queried" : "database checked");
+          return sendJson(res, 200, result);
+        } catch (error) {
+          const code = error instanceof AppError ? error.code : "internal_error";
+          logger.info({ ...about, ...log, code }, "query refused or failed");
+          throw error;
+        }
+      }
       if (mail) {
-        if (caller.workspaceId !== undefined) throw new AppError("forbidden");
         const request = MailRequest.safeParse(await readJson(req));
         // The issues name fields, never their values: the body holds a password.
         if (!request.success) throw invalid(request.error);

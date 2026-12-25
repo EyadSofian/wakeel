@@ -121,7 +121,7 @@ test("a card bound to the account's address refuses one from the model", () => {
 describe("connecting a mailbox", () => {
   test("signs in without a message, and keeps the password only among the secrets", async () => {
     const mail = vi.fn(async () => ({ accepted: 0, rejected: 0 }));
-    const result = await checkCredentials(request, { http, mail });
+    const result = await checkCredentials(request, { http, mail, database: http });
     expect(mail).toHaveBeenCalledWith({
       host: request.host,
       port: 465,
@@ -140,7 +140,7 @@ describe("connecting a mailbox", () => {
     const mail = async () => {
       throw error;
     };
-    expect(await checkCredentials(request, { http, mail })).toMatchObject({ ok: false, code });
+    expect(await checkCredentials(request, { http, mail, database: http })).toMatchObject({ ok: false, code });
   });
 });
 
@@ -229,7 +229,7 @@ describe("a card from its settings to the message", () => {
 
   test("a sender name is kept with the connection", async () => {
     const mail = async () => ({ accepted: 0, rejected: 0 });
-    const result = await checkCredentials({ ...request, fromName: "Support team" }, { http, mail });
+    const result = await checkCredentials({ ...request, fromName: "Support team" }, { http, mail, database: http });
     expect(result).toMatchObject({ ok: true, settings: { fromName: "Support team" } });
   });
 });

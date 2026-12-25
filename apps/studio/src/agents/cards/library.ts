@@ -71,6 +71,14 @@ export const LIBRARY: readonly LibraryCard[] = [
   { id: "hand_over", category: "inbox_crm", icon: Headset, ready: true, pack: null },
   { id: "chatwoot_note", category: "inbox_crm", icon: MessageSquareText, ready: true, pack: "Chatwoot" },
   { id: "chatwoot_assign", category: "inbox_crm", icon: UserCheck, ready: true, pack: "Chatwoot" },
+  {
+    id: "database_find",
+    category: "apps_data",
+    icon: Database,
+    ready: true,
+    pack: "Database",
+    provider: "database",
+  },
   { id: "odoo_find", category: "apps_data", icon: Database, ready: true, pack: "Odoo", provider: "odoo" },
   { id: "odoo_create", category: "apps_data", icon: Database, ready: true, pack: "Odoo", provider: "odoo" },
   {

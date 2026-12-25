@@ -42,7 +42,10 @@ describe("chunkOptionsFor", () => {
     expect(chunkOptionsFor("tei:bge-m3")).toMatchObject({ targetTokens: 350, maxTokens: 500 });
   });
 
-  test("every chunk is within the maximum in the model's tokens, and records the exact count", () => {
+  // Real tokenising of a long text: about a second here, over five on GitHub's small runner.
+  test("every chunk is within the maximum in the model's tokens, and records the exact count", {
+    timeout: 30_000,
+  }, () => {
     const options = chunkOptionsFor("openai:text-embedding-3-large");
     const count = tokenCounter("openai:text-embedding-3-large").count;
     const markdown = `# الاسترجاع\n\n${Array.from({ length: 80 }, () => arabic).join(" ")}\n\n## Revit 2024\n\n${arabic} Revit Structure ${arabic}`;

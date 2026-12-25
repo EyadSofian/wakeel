@@ -157,7 +157,8 @@ function ConnectionCard({
     [labels.accountEmail, c.settings.accountEmail],
     [labels.region, c.settings.dataCentre],
     [labels.fromEmail, c.settings.fromEmail],
-    [labels.host, c.settings.host],
+    [c.provider === "database" ? labels.databaseHost : labels.host, c.settings.host],
+    [labels.username, c.provider === "database" ? c.settings.username : undefined],
   ].filter(([, value]) => value !== undefined);
   return (
     <article className="wk-int-card" aria-labelledby={`int-${c.id}`}>

@@ -113,6 +113,8 @@ test("every successful operation in the integrations API conforms to OpenAPI", a
   let id: string | undefined;
   const methods = ["POST", "GET", "PATCH", "DELETE"] as const;
   for (const [path, item] of Object.entries(document.paths)) {
+    // These two answer for a database only; `database-connections.test.ts` checks them.
+    if (/\/(tables|query)$/.test(path)) continue;
     for (const method of methods) {
       const operation = item[method.toLowerCase()];
       if (operation?.responses === undefined) continue;

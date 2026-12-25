@@ -44,6 +44,14 @@ certificates on its own.
 Do not add a name to the `Caddyfile` before its DNS record points here: each failed certificate
 attempt counts against Let's Encrypt's limit of 5 failures per name per hour.
 
+## The address customers allow in their firewall
+
+A customer who connects their own database (ADR-137) and has a firewall must allow connections from
+`191.45.2.99`. Every query leaves from there, through `egress`. Studio shows it in the connect form
+from `OUTBOUND_ADDRESS` on the `api` service in `compose.yml`; change it there when it moves. If production moves to another
+server, tell those customers before the move: their agents lose the database until they allow the new
+address. The connections are the rows of `integration_connections` with provider `database`.
+
 ## Release a service
 
 1. Merge to `main`. Push the tree:

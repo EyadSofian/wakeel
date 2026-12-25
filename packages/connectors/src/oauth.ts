@@ -22,7 +22,7 @@ type Failure = { ok: false; code: ErrorCode; provider: string; detail: string };
 type Exchanged = { ok: true; accessToken: string; expiresIn: number };
 export type CredentialCheck =
   | Failure
-  | { ok: true; settings: Record<string, string | number>; secrets: Record<string, string> };
+  | { ok: true; settings: Record<string, string | number | boolean>; secrets: Record<string, string> };
 type SheetsRequest = Extract<CreateIntegrationRequest, { provider: "google_sheets" }>;
 type ZohoRequest = Extract<CreateIntegrationRequest, { provider: "zoho_crm" }>;
 

@@ -1021,6 +1021,32 @@ export const ERRORS = {
     title: "The mail server refused the sign-in",
     fix: "Check the password, or use an app password.",
   },
+  // ADR-137: a customer's own database.
+  database_login_rejected: {
+    status: 422,
+    title: "The database refused the sign-in",
+    fix: "Check the username, the password and the database name.",
+  },
+  database_query_refused: {
+    status: 422,
+    title: "This query cannot be used",
+    fix: "Write one query that only reads.",
+  },
+  database_query_failed: {
+    status: 422,
+    title: "The database could not run the query",
+    fix: "Correct the query, then try it again.",
+  },
+  database_timeout: {
+    status: 504,
+    title: "The database took too long to answer",
+    fix: "Make the query narrower, or add an index for what it looks up.",
+  },
+  database_customer_value_missing: {
+    status: 422,
+    title: "This customer's record has no {key}",
+    fix: "Ask the customer to sign in, or take this value from the conversation instead.",
+  },
   integration_credentials_rejected: {
     status: 422,
     title: "{provider} did not accept these details",

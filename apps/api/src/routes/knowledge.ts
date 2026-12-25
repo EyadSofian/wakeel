@@ -4,6 +4,8 @@ import {
   AppError,
   BotId,
   ChunkId,
+  type DatabaseEngine,
+  DatabaseQueryError,
   DocumentId,
   ERRORS,
   KbSourceConfig,
@@ -19,6 +21,7 @@ import {
   NewKnowledgeSource,
   PatchKnowledgeBase,
   PatchKnowledgeDocument,
+  queryValues,
   type RetrievalRecord,
   TestKnowledgeResult,
   TestKnowledgeSearch,
@@ -31,6 +34,7 @@ import {
   getBot,
   getDocument,
   getFile,
+  getIntegration,
   getKnowledgeBase,
   getSource,
   getVersion,
@@ -125,6 +129,23 @@ function failure(f: { code: string; title: string }): { code: string; title: str
   if (!(f.code in ERRORS)) return { code: "internal_error", title: "Ingestion failed" };
   return { code: f.code, title: maskSecrets(f.title).slice(0, 300) };
 }
+/** A sync has no one to fill a value, so the query must stand alone; a mistake is caught before saving. */
+function lookupValuesMustBeNone(query: string, engine: DatabaseEngine): void {
+  let names: string[];
+  try {
+    names = queryValues(query, engine);
+  } catch (error) {
+    if (error instanceof DatabaseQueryError)
+      throw new AppError("database_query_refused", {}, { detail: error.message, cause: error });
+    throw error;
+  }
+  if (names.length > 0)
+    throw new AppError(
+      "database_query_refused",
+      {},
+      { detail: `Remove :${names[0]}. A synced query runs without anyone to fill it.` },
+    );
+}
 const sourceRevision = (s: KbSource) => revision([s.id, s.kind, s.config, s.schedule]);
 async function sourceSummary(tx: Tx, s: KbSource) {
   const c = KbSourceConfig.parse({ kind: s.kind, ...(s.config as object) });
@@ -135,7 +156,9 @@ async function sourceSummary(tx: Tx, s: KbSource) {
         ? c.title
         : c.kind === "sharepoint"
           ? `${c.siteUrl} · ${c.library}${c.folder ? ` / ${c.folder}` : ""}`
-          : c.url;
+          : c.kind === "database"
+            ? c.name
+            : c.url;
   const counts = await tx.execute(sql`select count(*)::int as documents,
     count(*) filter(where status='ready')::int as ready,
     count(*) filter(where status='failed')::int as failed from kb_documents where source_id=${s.id}`);
@@ -303,6 +326,11 @@ export async function knowledgeRoutes(
         const f = await getFile(tx, config.fileId);
         if (f.botId !== b.botId || f.purpose !== "kb_source") throw new AppError("not_found");
         if (f.status !== "ready") throw new AppError("upload_incomplete");
+      }
+      if (config.kind === "database") {
+        const connection = await getIntegration(tx, config.connectionId);
+        if (connection.provider !== "database" || !connection.settings.engine) throw new AppError("not_found");
+        lookupValuesMustBeNone(config.query, connection.settings.engine);
       }
       const { kind, ...data } = config;
       const s = await createSource(tx, { kbId: b.id, kind, config: data, schedule: schedule ?? null });
