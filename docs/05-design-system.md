@@ -497,6 +497,10 @@ Two halves (ADR-017). Start: the brand at the top, then a 380 px column centred 
 
 A sheet from the right listing errors then warnings: title, fix, location. Click jumps to the node or field and focuses it. `F8` / `⇧F8` step through issues.
 
+### 5.17 On a phone (under 768 px, ADR-141)
+
+A bar at the bottom holds up to four pages of the open side and "More", which opens the whole column in a panel. One pane at a time: the inbox is the list or the conversation, and an open conversation takes the bar's place. A table is a list, each row's name on its own line, or scrolls inside its own box. Number cards are two across with the number beside its icon. Build shows the agent's settings without the drawing, and Test is a page. Fields use 16 px text. Every page is checked at 360 px in both directions.
+
 ## 6. Right-to-left and mixed content
 
 - Bot text fields (TemplateInput), emulator bubbles, transcripts, KB previews, table cells and trace payload strings use `dir="auto"` so direction follows the first strong character.

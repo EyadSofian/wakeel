@@ -57,6 +57,8 @@ export interface NavRow {
   agent?: boolean;
   /** The permissions the page is for; with none of them the row is left out rather than linked to a refusal. */
   needs?: readonly string[];
+  /** In a phone's bar (ADR-141), under a shorter name where its own is too long; the rest are in the whole column. */
+  phone?: true | MessageKey;
   /** Pages of this row, shown under it while it is open (ADR-125: Web chat). */
   children?: NavChild[];
 }
@@ -96,14 +98,25 @@ export function navGroups({
     return [
       {
         rows: [
-          { labelKey: "workspace.nav.allAgents", icon: ArrowLeft, to: "/w/$workspaceId", back: true },
-          { labelKey: "workspace.nav.agentFallback", icon: PencilRuler, to: "/w/$workspaceId/b/$botId", agent: true },
+          { labelKey: "workspace.nav.allAgents", icon: ArrowLeft, to: "/w/$workspaceId", back: true, phone: true },
+          {
+            labelKey: "workspace.nav.agentFallback",
+            icon: PencilRuler,
+            to: "/w/$workspaceId/b/$botId",
+            agent: true,
+            phone: "workspace.nav.build",
+          },
         ],
       },
       {
         labelKey: "workspace.nav.build",
         rows: [
-          { labelKey: "workspace.nav.knowledge", icon: BookOpenText, to: "/w/$workspaceId/b/$botId/knowledge" },
+          {
+            labelKey: "workspace.nav.knowledge",
+            icon: BookOpenText,
+            to: "/w/$workspaceId/b/$botId/knowledge",
+            phone: true,
+          },
           { labelKey: "workspace.nav.tables", icon: Table, to: "/w/$workspaceId/b/$botId/tables" },
           { labelKey: "workspace.nav.integrations", icon: PlugZap, to: "/w/$workspaceId/b/$botId/connections" },
         ],
@@ -127,7 +140,14 @@ export function navGroups({
       },
       {
         labelKey: "workspace.nav.watch",
-        rows: [{ labelKey: "conversations.title", icon: MessagesSquare, to: "/w/$workspaceId/b/$botId/runs" }],
+        rows: [
+          {
+            labelKey: "conversations.title",
+            icon: MessagesSquare,
+            to: "/w/$workspaceId/b/$botId/runs",
+            phone: "workspace.nav.watch",
+          },
+        ],
       },
       {
         rows: [{ labelKey: "agentSettings.title", icon: SlidersHorizontal, to: "/w/$workspaceId/b/$botId/settings" }],
@@ -139,6 +159,11 @@ export function navGroups({
   return groups.map((g) => ({ ...g, rows: g.rows.filter(allowed) })).filter((g) => g.rows.length > 0);
 }
 
+/** The rows of a phone's bar, at most four: with "More" they keep the width of a thumb. */
+export function phoneRows(groups: NavGroup[]): NavRow[] {
+  return groups.flatMap((g) => g.rows.filter((r) => r.phone)).slice(0, 4);
+}
+
 /** What both sides end with. */
 const SHARED_ROWS: NavRow[] = [
   {
@@ -146,8 +171,9 @@ const SHARED_ROWS: NavRow[] = [
     icon: PlugZap,
     to: "/w/$workspaceId/settings/integrations",
     needs: ["integration.read", "inbox.manage_channels"],
+    phone: true,
   },
-  { labelKey: "workspace.nav.team", icon: Users, to: "/w/$workspaceId/settings/members" },
+  { labelKey: "workspace.nav.team", icon: Users, to: "/w/$workspaceId/settings/members", phone: true },
   {
     labelKey: "workspace.settings.title",
     icon: Settings,
@@ -161,8 +187,8 @@ function buildGroups(agencyMissing: boolean): NavGroup[] {
   return [
     {
       rows: [
-        { labelKey: "workspace.nav.agents", icon: Bot, to: "/w/$workspaceId" },
-        { labelKey: "usage.title", icon: TrendingUp, to: "/w/$workspaceId/usage", needs: ["usage.read"] },
+        { labelKey: "workspace.nav.agents", icon: Bot, to: "/w/$workspaceId", phone: true },
+        { labelKey: "usage.title", icon: TrendingUp, to: "/w/$workspaceId/usage", needs: ["usage.read"], phone: true },
       ],
     },
     {
@@ -176,10 +202,16 @@ function serveGroups(): NavGroup[] {
   return [
     {
       rows: [
-        { labelKey: "inbox.nav.inbox", icon: Inbox, to: "/w/$workspaceId/inbox" },
-        { labelKey: "inbox.nav.tickets", icon: Ticket, to: "/w/$workspaceId/tickets", needs: ["ticket.read"] },
-        { labelKey: "crm.nav.tasks", icon: ListChecks, to: "/w/$workspaceId/tasks" },
-        { labelKey: "inbox.nav.contacts", icon: UserRound, to: "/w/$workspaceId/contacts" },
+        { labelKey: "inbox.nav.inbox", icon: Inbox, to: "/w/$workspaceId/inbox", phone: true },
+        {
+          labelKey: "inbox.nav.tickets",
+          icon: Ticket,
+          to: "/w/$workspaceId/tickets",
+          needs: ["ticket.read"],
+          phone: true,
+        },
+        { labelKey: "crm.nav.tasks", icon: ListChecks, to: "/w/$workspaceId/tasks", phone: true },
+        { labelKey: "inbox.nav.contacts", icon: UserRound, to: "/w/$workspaceId/contacts", phone: true },
       ],
     },
     {

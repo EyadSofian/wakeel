@@ -333,17 +333,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.wk-panel-card {
-  display: flex;
-  min-block-size: 0;
-  min-inline-size: 0;
-  flex-direction: column;
-  overflow: hidden;
-  border: var(--size-hairline) solid var(--border-hairline);
-  border-radius: var(--radius-xl);
-  background: var(--bg-surface);
-}
-
 .wk-thread-row {
   display: flex;
   inline-size: 100%;

@@ -5,6 +5,7 @@ import { type DragEvent, useCallback, useEffect, useRef, useState } from "react"
 import { useT } from "../i18n";
 import { AppShell } from "../shell/AppShell";
 import { usePane } from "../shell/use-pane";
+import { usePhone } from "../shell/use-phone";
 import { type AddTab, ComponentsList, PART_DRAG_TYPE, useComponentChoices } from "./AddComponent";
 import { AgentBreadcrumb } from "./AgentBreadcrumb";
 import { AgentGraph } from "./AgentGraph";
@@ -52,6 +53,8 @@ function Build({ workspaceId, botId }: { workspaceId: string; botId: string }) {
   const undo = useAgent((s) => s.undo);
   const redo = useAgent((s) => s.redo);
   const chat = useTestChat(workspaceId, botId);
+  // ADR-141: a phone shows the agent's settings, and its test is a page of its own.
+  const phone = usePhone();
   const choices = useComponentChoices({ workspaceId, botId, spec });
 
   // ADR-089: at 1280 the canvas needs the room, so the panel starts closed there.
@@ -215,7 +218,7 @@ function Build({ workspaceId, botId }: { workspaceId: string; botId: string }) {
       workspaceId={workspaceId}
       botId={botId}
       active="Build"
-      actions={<AgentActions workspaceId={workspaceId} botId={botId} onTest={openTest} />}
+      actions={<AgentActions workspaceId={workspaceId} botId={botId} {...(phone ? {} : { onTest: openTest })} />}
       panel={startPanel}
       sidebar={!fullscreen}
     >

@@ -37,13 +37,6 @@
   background: var(--scrollbar-thumb-hover);
 }
 
-/* The app backdrop: two faint accent tints that give glass something to show. Never moves. */
-.wk-ambient {
-  background-color: var(--bg-canvas);
-  background-image: var(--ambient-a), var(--ambient-b), var(--ambient-c);
-  background-attachment: fixed;
-}
-
 /* A floating surface: menus, pickers, popovers, the canvas toolbar and zoom, the minimap. */
 .wk-glass {
   background-color: var(--glass-surface);
@@ -78,21 +71,13 @@
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
 }
 
-/* A bar docked over the ambient backdrop: the top bar and the rail. */
-.wk-glass-bar {
-  background-color: var(--glass-surface);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-}
-
 .wk-scrim-blur {
   -webkit-backdrop-filter: blur(var(--scrim-blur));
   backdrop-filter: blur(var(--scrim-blur));
 }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .wk-glass,
-  .wk-glass-bar {
+  .wk-glass {
     background-color: var(--bg-surface);
   }
   .wk-glass-strong,
@@ -123,20 +108,8 @@
   translate: 0 0;
 }
 
-/* Cards that can be picked up or opened lift toward the pointer. */
-.wk-lift {
-  transition-property: translate, box-shadow, border-color, background-color;
-  transition-duration: var(--duration-base);
-  transition-timing-function: var(--ease-out);
-}
-.wk-lift:hover {
-  translate: 0 var(--lift);
-  box-shadow: var(--shadow-lift);
-}
-
 /* The selected node: the accent halo next to its outline. */
-.wk-halo,
-.wk-lift.wk-halo:hover {
+.wk-halo {
   box-shadow: var(--shadow-halo);
 }
 
@@ -148,11 +121,6 @@
   will-change: transform;
 }
 
-/* The run overlay: transitions the last test followed flow in the direction they were taken. */
-.wk-edge-ran {
-  stroke-dasharray: var(--run-dash) var(--run-dash);
-  animation: wk-flow var(--run-loop) linear infinite;
-}
 @keyframes wk-flow {
   to {
     stroke-dashoffset: calc(-2 * var(--run-dash));
@@ -165,31 +133,7 @@
   inherits: false;
   initial-value: 0deg;
 }
-.wk-ran-node {
-  position: relative;
-  border-color: var(--accent-border);
-}
-.wk-ran-node::after {
-  content: "";
-  position: absolute;
-  inset: calc(-1 * var(--size-hairline));
-  padding: var(--size-focus-ring);
-  border-radius: inherit;
-  background: conic-gradient(
-    from var(--wk-sweep-angle),
-    transparent 0turn,
-    transparent 0.7turn,
-    var(--run-sweep) 0.9turn,
-    transparent 1turn
-  );
-  mask:
-    linear-gradient(black 0 0) content-box,
-    linear-gradient(black 0 0);
-  mask-composite: exclude;
-  pointer-events: none;
-  opacity: 0;
-  animation: wk-sweep var(--sweep-duration) var(--ease-out) 1;
-}
+
 @keyframes wk-sweep {
   0% {
     --wk-sweep-angle: 0deg;
@@ -204,11 +148,6 @@
   }
 }
 
-/* Lists that enter: each item rises in, staggered by --wk-index (set by the list, capped at 8). */
-.wk-enter {
-  animation: wk-rise var(--duration-slower) var(--ease-out) both;
-  animation-delay: calc(min(var(--wk-index, 0), 8) * var(--stagger-each));
-}
 @keyframes wk-rise {
   from {
     opacity: 0;
@@ -217,17 +156,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .wk-edge-ran {
-    animation: none;
-  }
-  .wk-ran-node::after {
-    animation: none;
-  }
   .wk-tilt {
     transform: none;
-  }
-  .wk-enter {
-    animation: none;
   }
 }
 

@@ -99,7 +99,7 @@ export function ConversationList({
         </div>
       ) : (
         <div className="wk-dashboard-table">
-          <Table label={t("conversations.table")} fixed>
+          <Table stack label={t("conversations.table")} fixed>
             <THead>
               <tr>
                 <Th>{t("conversations.col.person")}</Th>
@@ -170,7 +170,7 @@ function PersonName({ conversation }: { conversation: ConversationHistoryItem })
       <span dir="auto" className="truncate text-body text-primary">
         {name || externalId}
       </span>
-      <span className="truncate text-small text-tertiary">
+      <span className="truncate text-small text-secondary">
         {name ? <bdi>{externalId}</bdi> : null}
         {name ? " · " : null}
         <bdi dir="auto">{conversation.connectionName}</bdi>

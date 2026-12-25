@@ -83,6 +83,8 @@ export function SettingsLayout({
                     to={`/w/$workspaceId/settings/${id}`}
                     params={{ workspaceId }}
                     aria-current={id === tab ? "page" : undefined}
+                    // On a phone the pages are a strip that scrolls: the open one starts in view.
+                    ref={id === tab ? (el) => el?.scrollIntoView?.({ block: "nearest", inline: "center" }) : undefined}
                     className="wk-settings__row"
                   >
                     <Icon aria-hidden="true" />
