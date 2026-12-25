@@ -17,6 +17,12 @@ export const TLS_KEY = readFileSync(new URL("../fixtures/secure-test.key", impor
 export { TLS_CERT };
 export const PASSWORD = "fixture-Db-password-9";
 export const HOST = "secure.test";
+/**
+ * Four real servers start at once, and on a small runner a lookup that takes 0.2 s took over 2 s. Tests that ask
+ * several things need more than the 10 s the rest of the service gets. The service's own deadlines
+ * are tested separately and do not change.
+ */
+const REAL_SERVER = { timeout: 30_000 };
 
 export interface Fixture {
   engine: "postgres" | "mysql" | "sqlserver" | "mongodb";
@@ -126,7 +132,7 @@ export function databaseSuite(fixture: Fixture) {
   const query = (text: string, values: Body = {}, body: Body = {}) => ask({ query: { text, values }, ...body });
   const { queries } = fixture;
 
-  describe(`${fixture.engine}: signing in`, () => {
+  describe(`${fixture.engine}: signing in`, REAL_SERVER, () => {
     test("the right details are accepted, and nothing is read", async () => {
       expect(await ask()).toEqual({ status: 200, body: { columns: [], rows: [], more: false } });
     });
@@ -155,7 +161,7 @@ export function databaseSuite(fixture: Fixture) {
     });
   });
 
-  describe(`${fixture.engine}: reading`, () => {
+  describe(`${fixture.engine}: reading`, REAL_SERVER, () => {
     const cell = (body: { columns: string[]; rows: unknown[][] }, row: number, name: string) =>
       body.rows[row]?.[body.columns.findIndex((c) => c.toLowerCase() === name)];
 
