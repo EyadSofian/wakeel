@@ -84,7 +84,8 @@ Why Plex: it is one superfamily drawn to work together across Latin, Arabic and 
 
 Rules:
 - Sentence case everywhere: "Add card", "Search knowledge". No all-caps, no tracking adjustments, no italics for emphasis.
-- Three weights. 600 is for titles and the selected item; 500 for labels and buttons; 400 for everything else.
+- Three weights, one job each (ADR-142). 600: a title, a number that is the point of its card, the selected item. 500: the name that leads a row, a label, a button. 400: everything else, in the secondary colour when it explains or details something above it.
+- Text keeps a readable line. A box moves to the next line before its words stack one under another; a page title wraps and is never cut.
 - Numbers in tables, meters and traces use `font-variant-numeric: tabular-nums`.
 - Arabic content: an element whose resolved direction is RTL gets `line-height: 1.75` and `letter-spacing: 0`. Truncation uses `text-overflow: ellipsis` on a block with `dir="auto"`; never slice strings in code.
 - Maximum line length for prose: 72 characters.
@@ -499,7 +500,7 @@ A sheet from the right listing errors then warnings: title, fix, location. Click
 
 ### 5.17 On a phone (under 768 px, ADR-141)
 
-A bar at the bottom holds up to four pages of the open side and "More", which opens the whole column in a panel. One pane at a time: the inbox is the list or the conversation, and an open conversation takes the bar's place. A table is a list, each row's name on its own line, or scrolls inside its own box. Number cards are two across with the number beside its icon. Build shows the agent's settings without the drawing, and Test is a page. Fields use 16 px text. Every page is checked at 360 px in both directions.
+A bar at the bottom holds up to four pages of the open side and "More", which opens the whole column in a panel. One pane at a time: the inbox is the list or the conversation, and an open conversation takes the bar's place. A table is a list, each row's name on its own line, or scrolls inside its own box. Number cards are two across, the number over its caption, without the icon. Build shows the agent's settings without the drawing, and Test is a page. Fields use 16 px text. Every page is checked at 360 px in both directions. From 768 to 1100 px the column folds to icons on its own (ADR-142).
 
 ## 6. Right-to-left and mixed content
 

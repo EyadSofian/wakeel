@@ -749,22 +749,22 @@
 .wk-dash-header__lead {
   display: flex;
   min-width: 0;
-  /* Keeps three tenths of the row before the actions move under it, so a narrow page (an open
-     side panel at 1280) wraps the actions instead of cutting its title to an ellipsis. */
-  flex: 1 1 30%;
+  /* A readable line, or the whole row: the actions move under it before its words stack (ADR-142). */
+  flex: 1 1 min(100%, 22rem);
   flex-direction: column;
   gap: var(--space-2);
 }
 .wk-dash-header__title {
-  overflow: hidden;
+  overflow-wrap: anywhere;
   color: var(--text-primary);
   font-size: var(--font-size-display);
   font-weight: var(--type-weight-semibold);
   line-height: var(--line-height-display);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  text-wrap: balance;
 }
 .wk-dash-header__description {
+  max-width: 72ch;
+  text-wrap: pretty;
   color: var(--text-secondary);
   font-size: var(--font-size-body);
   line-height: var(--line-height-body);
@@ -910,6 +910,10 @@
 }
 .wk-widgets--stats {
   grid-template-columns: repeat(auto-fit, minmax(var(--size-widget-min), 1fr));
+}
+/* Four in a row while a caption fits, then two by two: never three and one left over. */
+.wk-widgets--stats:has(> :nth-child(4):last-child) {
+  grid-template-columns: repeat(auto-fit, minmax(max(8.5rem, 22%), 1fr));
 }
 .wk-widgets--split {
   grid-template-columns: minmax(0, 1fr);
@@ -1946,5 +1950,27 @@
 @media (max-width: 959px) {
   .wk-app-pane[data-hide-below="medium"] {
     display: none;
+  }
+}
+
+/* ADR-142: in a row the name leads and its facts step back. */
+.wk-cell {
+  color: var(--text-secondary);
+}
+.wk-cell:first-child {
+  color: var(--text-primary);
+  font-weight: var(--type-weight-medium);
+}
+.wk-cell:first-child .text-small {
+  font-weight: var(--type-weight-normal);
+}
+/* A cut name keeps its own direction and starts where the line above it starts. */
+:is(.truncate, .wk-views__label, .wk-deal__title, .wk-sheet__who-text > bdi)[dir="auto"] {
+  text-align: -webkit-match-parent;
+}
+/* Firefox knows only the standard name, Chrome only the prefixed one. */
+@supports (text-align: match-parent) {
+  :is(.truncate, .wk-views__label, .wk-deal__title, .wk-sheet__who-text > bdi)[dir="auto"] {
+    text-align: match-parent;
   }
 }

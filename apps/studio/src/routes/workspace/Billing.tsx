@@ -224,7 +224,7 @@ function BillingSkeleton() {
 
 function PlanSkeletons() {
   return (
-    <div className="grid grid-cols-3 gap-6 wk-plans" aria-hidden="true">
+    <div className="wk-plans" aria-hidden="true">
       {[0, 1, 2].map((i) => (
         <Card key={i}>
           <div className="flex flex-col gap-5">
@@ -471,7 +471,7 @@ function Plans({
       ) : plans.data.length === 0 ? (
         <EmptyCard title={t("billing.empty.title")} detail={t("billing.empty.detail", { email: BRAND.contactEmail })} />
       ) : (
-        <ul className="grid grid-cols-3 gap-6 wk-plans">
+        <ul className="wk-plans">
           {plans.data.map((plan) => (
             <li key={plan.key} className="flex">
               <PlanCard
@@ -540,7 +540,7 @@ function PlanCard({
                 <span dir="ltr" className="text-stat text-primary tabular-nums">
                   {formatMoney(price.amountCents, plan.prices.currency)}
                 </span>
-                <span className="text-body text-secondary">
+                <span className="whitespace-nowrap text-body text-secondary">
                   {t(price.per === "month" ? "billing.price.perMonth" : "billing.price.perYear")}
                 </span>
               </p>

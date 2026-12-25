@@ -83,7 +83,7 @@ function Secrets({ workspaceId, botId }: { workspaceId: string; botId: string })
   const cell = (row: ConfigVariableResponse, env: ConfigEnv) => {
     const state = row[env];
     return (
-      <span className="flex flex-wrap items-center gap-3">
+      <span className="flex items-center gap-3">
         {state.set ? (
           <Badge tone="success">
             {state.updatedAt

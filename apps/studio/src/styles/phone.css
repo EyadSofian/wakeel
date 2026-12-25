@@ -75,8 +75,10 @@
   .wk-dash-page > .wk-dash-header:first-child:has(> .wk-dash-header__top) {
     margin-block-start: 0;
   }
-  .wk-dash-header__lead {
-    flex-basis: 100%;
+  /* The last step alone: the bar at the bottom already leads back to the rest. */
+  .wk-crumbs > li:not(:last-child),
+  .wk-crumbs > li::before {
+    display: none;
   }
   .wk-dash-header__title {
     font-size: var(--font-size-heading);
@@ -144,8 +146,8 @@
     padding: var(--space-5);
     border-radius: var(--radius-lg);
   }
-  .wk-stat .wk-stat__text {
-    flex: 1;
+  .wk-stat .wk-type-tile {
+    display: none;
   }
   .wk-stat .wk-stat__caption {
     font-size: var(--font-size-small);
@@ -200,16 +202,11 @@
   }
 
   .wk-deals__bar {
-    flex-wrap: wrap;
     padding-inline: var(--space-6);
   }
   .wk-deals__bar .wk-seg {
     max-inline-size: 100%;
     overflow-x: auto;
-  }
-  .wk-seg__item {
-    flex: none;
-    white-space: nowrap;
   }
   .wk-header-search,
   .wk-deals__search {
@@ -227,7 +224,6 @@
     max-inline-size: none;
   }
   .wk-widgets--stats:not(:has(> .wk-stat)),
-  .wk-plans,
   .wk-setting {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -244,7 +240,7 @@
   /* Build: the agent's settings alone; the drawing needs a wider screen. */
   .wk-build-canvas,
   #test-run,
-  .wk-topbar :is([role="status"], .wk-utilities, .wk-utilities-rule, nav > :is(a, :not([aria-current="page"]))) {
+  .wk-topbar :is([role="status"], .wk-utilities, .wk-utilities-rule) {
     display: none;
   }
   .wk-topbar {
@@ -253,5 +249,17 @@
   .wk-inspector {
     max-inline-size: none;
     flex: 1;
+  }
+}
+@media (min-width: 768px) and (max-width: 1099px) {
+  .wk-grid__late,
+  .wk-grid:has(.wk-grid__late) th:last-child {
+    display: none;
+  }
+}
+/* The bar's trail keeps only where you are, so the agent's name is read and not "م…" (ADR-142). */
+@media (max-width: 1099px) {
+  .wk-topbar nav > :is(a, :not([aria-current="page"])) {
+    display: none;
   }
 }

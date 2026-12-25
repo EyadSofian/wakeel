@@ -167,7 +167,7 @@ function PersonName({ conversation }: { conversation: ConversationHistoryItem })
   const { name, externalId } = conversation.user;
   return (
     <span className="flex min-w-0 flex-col">
-      <span dir="auto" className="truncate text-body text-primary">
+      <span dir="auto" className="truncate text-body font-medium text-primary">
         {name || externalId}
       </span>
       <span className="truncate text-small text-secondary">

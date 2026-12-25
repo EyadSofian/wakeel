@@ -70,8 +70,9 @@ export function InboxScreen({
   const context = usePane("inbox-context", PANES.appContext);
   const [viewsFolded, setViewsFolded] = useState(false);
   const [contextFolded, setContextFolded] = useState(false);
-  // Under 1280 px the contact has no column of its own: the same button opens it as a panel (ADR-141).
-  const narrow = useBelow(1280);
+  // Under 1440 px a fourth column would leave the conversation 180 px: the same button opens the
+  // contact as a panel over the page (ADR-141, ADR-142).
+  const narrow = useBelow(1440);
   const [contextSheet, setContextSheet] = useState(false);
   const contextHidden = narrow ? !contextSheet : contextFolded;
   const viewName = t(VIEWS.find((v) => v.id === view)?.key ?? "inbox.view.all");
@@ -280,7 +281,6 @@ export function InboxScreen({
           <AppPane
             id="inbox-context"
             label={t("inbox.context.title")}
-            hideBelow="wide"
             sized={{
               ...context,
               edge: "inline-start",
