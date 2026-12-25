@@ -469,7 +469,7 @@ Four StatTiles (Conversations, Handoff rate, Turns with errors, Model spend) wit
 
 ### 5.13 Workspace settings
 
-Tabs: General, Members (table; invite; role select), API keys, Models (provider keys, default and utility model), Usage (meters against quotas, hard-cap controls, daily table), Audit log.
+A column of links in three groups beside the open page, each page under its own title (ADR-140): Workspace (General, Members, Billing), Connections (Integrations, Models, API keys), Security (Audit log). Integrations is everything the workspace connects: what is connected as rows, then what can be as cards by purpose, one search over both, and a side panel per connection.
 
 ### 5.14 Sign in
 

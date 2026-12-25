@@ -146,7 +146,7 @@ export function planLabel(plan: string | null | undefined, t: LocaleContextValue
 export function Sidebar({ workspaceId, botId }: { workspaceId?: string; botId?: string }) {
   const path = useLocation({ select: (l) => l.pathname });
   const [collapsed, toggle] = useRail(path);
-  const inSettings = path.includes("/settings/") && !path.includes("/settings/members");
+  const inSettings = path.includes("/settings/") && !/\/settings\/(members|integrations)/.test(path);
   // Build and Test belong to the agent's own row: the open agent's other pages have rows of their own.
   // New agent belongs to Agents: it is where an agent starts.
   const onWorkbench = botId !== undefined && isWorkbench(path);

@@ -52,10 +52,7 @@ export const PAIRS: { text: string; background: string; min: number }[] = [
   { text: "--highlight-text", background: "--bg-canvas", min: 4.5 },
   { text: "--highlight-text", background: "--highlight-subtle", min: 4.5 },
   { text: "--chart-series-2", background: "--bg-surface", min: 3 },
-  { text: "--text-on-brand-mark", background: "--brand-mark-odoo", min: 3 },
-  { text: "--text-on-brand-mark", background: "--brand-mark-google-sheets", min: 3 },
-  { text: "--text-on-brand-mark", background: "--brand-mark-zoho-crm", min: 3 },
-  { text: "--text-on-brand-mark", background: "--brand-mark-email", min: 3 },
+  { text: "--logo-ink", background: "--logo-tile", min: 4.5 },
   // ADR-118: blue for people and records, the tinted card surfaces, and the stage ramp (text on its
   // tint and on surfaces at 4.5:1; the strip against the surface at 3:1).
   { text: "--text-on-info", background: "--info", min: 4.5 },

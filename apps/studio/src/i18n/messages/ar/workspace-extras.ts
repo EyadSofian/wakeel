@@ -13,7 +13,6 @@ export const workspaceExtrasAr: Record<keyof typeof workspaceExtrasEn, string> =
   "securityExtras.signingOut": "جارٍ تسجيل الخروج…",
   "securityExtras.signedOut": "سُجّل الخروج من كل الأجهزة الأخرى.",
 
-  "audit.tab": "سجل التدقيق",
   "audit.description": "من غيّر ماذا في مساحة العمل هذه، الأحدث أولًا.",
   "audit.filter": "نوع التغيير",
   "audit.filter.all": "كل التغييرات",

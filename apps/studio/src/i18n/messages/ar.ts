@@ -238,7 +238,6 @@ export const ar: Record<MessageKey, string> = {
   ...workspaceAr,
   ...connectionsAr,
   ...inboxAr,
-  "integrations.tab": "التكاملات",
   ...crmAr,
   ...cardsAr,
   ...knowledgeAr,

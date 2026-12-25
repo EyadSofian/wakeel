@@ -159,7 +159,6 @@ export function Billing({ workspaceId }: { workspaceId: string }) {
   return (
     <SettingsLayout workspaceId={workspaceId} tab="billing">
       <div className="flex flex-col gap-7">
-        <p className="text-body text-secondary">{t("billing.description")}</p>
         <CheckoutNotice
           phase={phase}
           planName={subscription ? name(subscription.planKey) : ""}

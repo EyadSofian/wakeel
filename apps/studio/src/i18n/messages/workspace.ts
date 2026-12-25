@@ -7,9 +7,6 @@ export const workspaceEn = {
   "workspace.state.reload": "Reload page",
   // Settings frame and tabs.
   "workspace.settings.title": "Settings",
-  "workspace.settings.description":
-    "The workspace's name, who can work in it, the keys that call its API, and the models its bots use.",
-  "workspace.settings.tab.general": "General",
   "workspace.settings.tab.members": "Members",
   "workspace.settings.tab.apiKeys": "API keys",
   "workspace.settings.tab.models": "Models",

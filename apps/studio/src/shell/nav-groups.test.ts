@@ -10,10 +10,10 @@ describe("Studio's column", () => {
 
   test("has the agents, then the workspace, and nothing of the customers' side", () => {
     expect(groups.map((g) => g.rows.map((r) => r.to))).toEqual([
-      ["/w/$workspaceId"],
+      ["/w/$workspaceId", "/w/$workspaceId/usage"],
       [
-        "/w/$workspaceId/usage",
         "/w/$workspaceId/agency",
+        "/w/$workspaceId/settings/integrations",
         "/w/$workspaceId/settings/members",
         "/w/$workspaceId/settings/general",
       ],
@@ -34,7 +34,7 @@ describe("Desk's column", () => {
     expect(groups.map((g) => g.rows.map((r) => r.to))).toEqual([
       ["/w/$workspaceId/inbox", "/w/$workspaceId/tickets", "/w/$workspaceId/tasks", "/w/$workspaceId/contacts"],
       ["/w/$workspaceId/deals", "/w/$workspaceId/pipelines"],
-      ["/w/$workspaceId/channels", "/w/$workspaceId/settings/members", "/w/$workspaceId/settings/general"],
+      ["/w/$workspaceId/settings/integrations", "/w/$workspaceId/settings/members", "/w/$workspaceId/settings/general"],
     ]);
   });
 
@@ -44,9 +44,16 @@ describe("Desk's column", () => {
 });
 
 describe("what a member may open", () => {
+  test("Integrations shows to whoever manages channels or apps, not only to both", () => {
+    for (const permission of ["integration.read", "inbox.manage_channels"]) {
+      const groups = navGroups({ side: "build", inAgent: false, agencyMissing: true, permissions: [permission] });
+      expect(rows(groups).map((r) => r.to)).toContain("/w/$workspaceId/settings/integrations");
+    }
+  });
+
   const gated = {
-    build: ["/w/$workspaceId/usage", "/w/$workspaceId/settings/general"],
-    serve: ["/w/$workspaceId/channels", "/w/$workspaceId/pipelines", "/w/$workspaceId/settings/general"],
+    build: ["/w/$workspaceId/usage", "/w/$workspaceId/settings/integrations", "/w/$workspaceId/settings/general"],
+    serve: ["/w/$workspaceId/settings/integrations", "/w/$workspaceId/pipelines", "/w/$workspaceId/settings/general"],
   };
   const tos = (side: "build" | "serve", permissions?: string[]) =>
     rows(navGroups({ side, inAgent: false, agencyMissing: false, permissions })).map((r) => r.to);

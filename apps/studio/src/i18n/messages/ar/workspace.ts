@@ -5,9 +5,6 @@ export const workspaceAr: Record<keyof typeof workspaceEn, string> = {
   "workspace.state.openHome": "فتح الصفحة الرئيسية",
   "workspace.state.reload": "إعادة تحميل الصفحة",
   "workspace.settings.title": "الإعدادات",
-  "workspace.settings.description":
-    "اسم مساحة العمل، ومن يعمل فيها، والمفاتيح التي تستدعي واجهة API الخاصة بها، والنماذج التي يستخدمها وكلاؤها.",
-  "workspace.settings.tab.general": "عام",
   "workspace.settings.tab.members": "الأعضاء",
   "workspace.settings.tab.apiKeys": "مفاتيح API",
   "workspace.settings.tab.models": "النماذج",

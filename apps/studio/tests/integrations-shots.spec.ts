@@ -3,6 +3,8 @@ import { expect, test } from "@playwright/test";
 import axe from "axe-core";
 import { SCREENSHOT_FIXTURES } from "../../../packages/testing/fixtures/rtl";
 import { json, problem, SHOT_TIME, SHOTS_DIR, SIZES, WS } from "./agents-fixtures";
+import { BOT } from "./canvas-fixtures";
+import { CHANNELS } from "./inbox-fixtures";
 import { mockApi } from "./mock-api";
 import { THEMES } from "./screens";
 
@@ -26,6 +28,14 @@ const states = [
   "email-rtl",
   "database",
   "database-rtl",
+  "app",
+  "app-rtl",
+  "channel",
+  "channel-rtl",
+  "channel-new",
+  "channel-new-rtl",
+  "search",
+  "no-match",
 ] as const;
 const row = {
   id: "int_01m9es2j2qzp9vvvrfg07epa01",
@@ -38,6 +48,15 @@ const row = {
   lastCheckedAt: SHOT_TIME.toISOString(),
   createdAt: SHOT_TIME.toISOString(),
   updatedAt: SHOT_TIME.toISOString(),
+};
+const unreachable = {
+  ...row,
+  id: "int_01m9es2j2qzp9vvvrfg07epa09",
+  provider: "database",
+  name: "Online shop",
+  settings: { engine: "postgres", host: "db.shop.example", port: 5432, database: "shop", username: "wakeelk_reader" },
+  status: "error",
+  statusDetail: "timeout",
 };
 
 if (!selected || screen.startsWith(selected)) {
@@ -91,10 +110,10 @@ if (!selected || screen.startsWith(selected)) {
       }
       await dialog.getByRole("button", { name: "Connect", exact: true }).click();
       await expect(dialog).toBeHidden();
-      const card = page.getByRole("article", { name });
-      await expect(card).toBeVisible();
-      await expect(card).toContainText(google ? "fixture@project.iam.gserviceaccount.com" : "eu");
-      await expect(card).not.toContainText(/client-secret|refresh-token|service_account/);
+      await page.getByRole("row").filter({ hasText: name }).click();
+      const sheet = page.getByRole("dialog", { name });
+      await expect(sheet).toContainText(google ? "fixture@project.iam.gserviceaccount.com" : "eu");
+      await expect(page.locator("body")).not.toContainText(/client-secret|refresh-token|service_account/);
     });
   }
 
@@ -137,12 +156,18 @@ if (!selected || screen.startsWith(selected)) {
                   }))
                 : state === "empty"
                   ? []
-                  : [row];
+                  : [row, unreachable];
             return json(route, 200, { data: rows, nextCursor: null, outboundAddress: "203.0.113.10" });
+          });
+          await page.route(`**/v1/workspaces/${WS}/channels`, (route) => {
+            if (state === "loading") return;
+            const [first, ...others] = CHANNELS;
+            const data = state === "empty" || state === "error" ? [] : [{ ...first, botId: BOT }, ...others];
+            return json(route, 200, { data, nextCursor: null });
           });
           await page.goto(`/w/${WS}/settings/integrations`);
           const odoo = page.getByRole("article", { name: rtl ? "أودو" : "Odoo", exact: true });
-          const connect = odoo.getByRole("button", { name: /^(Connect|اربط)$/ });
+          const connect = odoo.getByRole("button", { name: /^(Connect|ربط)$/ });
           await expect(connect).toBeVisible();
           if (state !== "loading") await page.waitForLoadState("networkidle");
           if (state === "error") await expect(page.getByText(problem.title)).toBeVisible();
@@ -153,7 +178,8 @@ if (!selected || screen.startsWith(selected)) {
             state.startsWith("google") ||
             state.startsWith("zoho") ||
             state.startsWith("email") ||
-            state.startsWith("database")
+            state.startsWith("database") ||
+            state.startsWith("channel-new")
           ) {
             const app = state.startsWith("google")
               ? page.getByRole("article", { name: rtl ? "جداول Google" : "Google Sheets" })
@@ -163,8 +189,10 @@ if (!selected || screen.startsWith(selected)) {
                   ? page.getByRole("article", { name: rtl ? "البريد الإلكتروني" : "E-mail", exact: true })
                   : state.startsWith("database")
                     ? page.getByRole("article", { name: rtl ? "قاعدة بيانات" : "Database", exact: true })
-                    : odoo;
-            await app.getByRole("button", { name: /^(Connect|اربط)$/ }).click();
+                    : state.startsWith("channel-new")
+                      ? page.getByRole("article", { name: rtl ? "محادثة الموقع" : "Website chat" })
+                      : odoo;
+            await app.getByRole("button", { name: /^(Connect|ربط)$/ }).click();
             const dialog = page.getByRole("dialog");
             await expect(dialog).toHaveCSS("opacity", "1");
             if (state === "rejected") {
@@ -175,6 +203,17 @@ if (!selected || screen.startsWith(selected)) {
               await dialog.getByRole("button", { name: "Connect" }).click();
               await expect(dialog.getByText("Odoo did not accept these details")).toBeVisible();
             }
+          }
+          if (state === "app" || state === "app-rtl" || state === "channel" || state === "channel-rtl") {
+            await page
+              .getByRole("row")
+              .filter({ hasText: state.startsWith("app") ? unreachable.name : CHANNELS[0]?.name })
+              .first()
+              .click();
+            await expect(page.getByRole("dialog")).toHaveCSS("opacity", "1");
+          }
+          if (state === "search" || state === "no-match") {
+            await page.getByRole("searchbox").fill(state === "search" ? "sales" : "SAP");
           }
           await page.evaluate(() => document.fonts.ready);
           mkdirSync(`${SHOTS_DIR}/${screen}`, { recursive: true });

@@ -1,173 +1,202 @@
-/* ADR-120: app marks, the Integrations settings page and its connect dialog. Tokens only. */
-.wk-app-mark {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
+/* Settings and Integrations (ADR-120, ADR-140). Tokens only. */
+/* The settings frame: the pages by group in their own column, the open one beside it. */
+.wk-settings {
+  display: grid;
+  grid-template-columns: 12.5rem minmax(0, 1fr);
+  gap: var(--space-10);
+  align-items: start;
+}
+.wk-settings__nav {
+  position: sticky;
+  inset-block-start: var(--space-9);
+  display: flex;
+  padding-block-start: var(--space-9);
+  flex-direction: column;
+  gap: var(--space-7);
+}
+.wk-settings__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.wk-settings__label {
+  padding: var(--space-3) var(--space-5);
+  color: var(--text-secondary);
+  font-size: var(--font-size-small);
+}
+.wk-settings__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  min-block-size: var(--size-control-lg);
+  padding-inline: var(--space-5);
   border-radius: var(--radius-md);
-  background: var(--brand-mark-odoo);
-  color: var(--text-on-brand-mark);
+  color: var(--text-secondary);
+  font-weight: var(--type-weight-medium);
+  white-space: nowrap;
 }
-.wk-app-mark[data-provider="google_sheets"] {
-  background: var(--brand-mark-google-sheets);
+.wk-settings__row svg {
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
+  flex: none;
 }
-.wk-app-mark[data-provider="zoho_crm"] {
-  background: var(--brand-mark-zoho-crm);
+.wk-settings__row:hover {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
 }
-/* A mailbox and a database belong to no brand, so their mark is neutral (ADR-130, ADR-137). */
-.wk-app-mark[data-provider="email"],
-.wk-app-mark[data-provider="database"] {
-  background: var(--brand-mark-email);
+.wk-settings__row[aria-current="page"] {
+  background: var(--bg-muted);
+  color: var(--text-primary);
 }
-.wk-app-mark svg {
-  inline-size: 56%;
-  block-size: 56%;
+.wk-settings__row:focus-visible {
+  outline: var(--size-focus-ring) solid var(--semantic-ring);
 }
-.wk-app-mark--md {
-  inline-size: var(--size-tile-lg);
-  block-size: var(--size-tile-lg);
+.wk-settings__body {
+  display: flex;
+  min-inline-size: 0;
+  flex-direction: column;
+  gap: var(--space-9);
 }
-.wk-app-mark--lg {
-  inline-size: var(--size-stat-tile);
-  block-size: var(--size-stat-tile);
+/* One setting: what it is at the start, its fields beside it. */
+.wk-setting {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: var(--space-9);
+  padding: var(--space-8);
+  border: var(--size-hairline) solid var(--border-hairline);
   border-radius: var(--radius-lg);
+  background: var(--bg-surface);
 }
-/* The page: connected accounts as cards, then the gallery of apps to connect. */
-.wk-int {
+@media (max-width: 64rem) {
+  .wk-settings {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-7);
+  }
+  .wk-settings__nav {
+    position: static;
+    flex-direction: row;
+    padding-block-start: 0;
+    overflow-x: auto;
+  }
+  .wk-settings__group {
+    flex-direction: row;
+  }
+  .wk-settings__label {
+    display: none;
+  }
+}
+
+/* The Integrations page: what is connected as rows, then what can be, as cards. */
+.wk-hub {
   display: flex;
   flex-direction: column;
   gap: var(--space-9);
 }
-.wk-int__section {
+.wk-hub__search {
+  position: relative;
+  max-inline-size: var(--size-resource-panel);
+}
+.wk-hub__search svg {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: var(--space-5);
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
+  margin-block: auto;
+  color: var(--text-secondary);
+  pointer-events: none;
+}
+.wk-hub__search input {
+  padding-inline-start: var(--space-9);
+}
+.wk-hub__search input::-webkit-search-cancel-button {
+  display: none;
+}
+.wk-grid td.wk-hub__detail {
+  max-inline-size: 16rem;
+}
+.wk-hub__section {
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
 }
-.wk-int__title {
+.wk-hub__title {
   margin: 0;
   color: var(--text-primary);
   font-size: var(--font-size-title);
   font-weight: var(--type-weight-semibold);
+  line-height: var(--line-height-title);
 }
-.wk-int__grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--size-resource-panel)), 1fr));
-  gap: var(--space-6);
+.wk-hub__about,
+.wk-hub__kind {
   margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* A connected account. */
-.wk-int-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-  padding: var(--space-7);
-  border: var(--size-hairline) solid var(--border-hairline);
-  border-radius: var(--radius-xl);
-  background: var(--bg-surface);
-}
-.wk-int-card__head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-5);
-}
-.wk-int-card__who {
-  display: flex;
-  min-inline-size: 0;
-  flex: 1;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-.wk-int-card__name {
-  margin: 0;
-  overflow: hidden;
-  color: var(--text-primary);
-  font-size: var(--font-size-title);
-  font-weight: var(--type-weight-semibold);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.wk-int-card__provider {
   color: var(--text-secondary);
   font-size: var(--font-size-small);
 }
-.wk-int-status {
+.wk-hub__who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  padding-block: var(--space-4);
+}
+.wk-hub__state {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-3);
-  color: var(--text-secondary);
-  font-size: var(--font-size-small);
-}
-.wk-int-status::before {
-  inline-size: var(--space-4);
-  block-size: var(--space-4);
-  border-radius: var(--radius-full);
-  background: var(--success);
-  content: "";
-}
-.wk-int-status[data-status="error"]::before {
-  background: var(--warning);
-}
-.wk-int-status[data-status="expired"]::before {
-  background: var(--error);
-}
-.wk-int-status__label {
+  gap: var(--space-4);
   color: var(--text-primary);
-  font-weight: var(--type-weight-medium);
 }
-.wk-int-card__problem {
+.wk-hub__problem {
   margin: 0;
   color: var(--text-secondary);
-  font-size: var(--font-size-small);
 }
-.wk-int-card .wk-props {
+.wk-hub__rename {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: var(--space-2) var(--space-5);
-  margin: 0;
-  font-size: var(--font-size-small);
-  padding-block-start: var(--space-5);
-  border-block-start: var(--size-hairline) solid var(--border-hairline);
-}
-
-.wk-int-card dt {
-  color: var(--text-secondary);
-}
-.wk-int-card dd {
-  min-inline-size: 0;
-  margin: 0;
-}
-.wk-int-card dd bdi {
-  display: block;
-}
-
-/* An app to connect: its mark, name, one line, and Connect. */
-.wk-int-app {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--space-5);
+  align-items: end;
+}
+.wk-hub__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: var(--space-6);
+}
+.wk-app {
+  display: flex;
+  min-inline-size: 0;
+  flex-direction: column;
   padding: var(--space-7);
   border: var(--size-hairline) solid var(--border-hairline);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   background: var(--bg-surface);
 }
-.wk-int-app > div {
-  flex: 1;
+.wk-app__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
 }
-.wk-int-app__name {
+.wk-app__name {
   margin: 0;
+  margin-block-start: var(--space-6);
   color: var(--text-primary);
-  font-size: var(--font-size-title);
+  font-size: var(--font-size-body);
   font-weight: var(--type-weight-semibold);
 }
-.wk-int-app__about {
-  flex: 1;
+.wk-app__about {
   margin: 0;
+  margin-block-start: var(--space-2);
   color: var(--text-secondary);
   font-size: var(--font-size-small);
   line-height: var(--line-height-body);
+}
+.wk-app__count {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin: 0;
+  margin-block-start: auto;
+  padding-block-start: var(--space-6);
+  color: var(--text-primary);
+  font-size: var(--font-size-small);
 }
 /* The connect dialog: the form, then the numbered steps in a quiet box. */
 .wk-int-form {

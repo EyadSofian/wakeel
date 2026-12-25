@@ -113,8 +113,9 @@ export const useRetrySend = (ws: string, threadId: string) =>
     api("POST", `${base(ws)}/inbox/outbound/${outboundId}/retry`, { confirmUnknown }),
   );
 
-export function useChannels(ws: string) {
+export function useChannels(ws: string, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: inboxKeys.channels(ws),
     queryFn: () => api<{ data: Channel[] }>("GET", `${base(ws)}/channels`).then((p) => p.data),
   });

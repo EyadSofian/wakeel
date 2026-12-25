@@ -45,7 +45,7 @@ The customer's next message starts a new round and the agent answers. If it hand
 Numbers count from 1 in each workspace. The history is append-only: the application role cannot change it. The audit log gets ids, status and priority, never text.
 
 ### 6. Desk's column
-Inbox, Tickets, Tasks, Contacts; then "Sales" with Deals and Pipelines; then the workspace with Channels, Team and Settings. No group holds more than four rows.
+Inbox, Tickets, Tasks, Contacts; then "Sales" with Deals and Pipelines; then the workspace with Channels, Team and Settings (ADR-140 puts Integrations in the place of Channels). No group holds more than four rows.
 
 ## Not in this version
 Search, deadlines (SLA), custom statuses, tags, merging and notifications by email. Agents connected through the Bridge keep sending their handoff webhook and open no ticket, because their conversations are not in our inbox.

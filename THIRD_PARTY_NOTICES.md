@@ -14,6 +14,7 @@ None. Concepts studied in other projects (research report §5) were reimplemente
 | Almarai (weights 400, 700, 800), Plus Jakarta Sans (weights 400, 500, 600) | SIL Open Font License 1.1 | https://fonts.google.com/specimen/Almarai, https://github.com/tokotype/PlusJakartaSans, packaged by @fontsource | Engosoft's brand type on the demo chat page |
 | Lucide icons | ISC | https://lucide.dev | Studio icons (design system §2.3) |
 | Channel marks: WhatsApp, Instagram, Messenger, Telegram, Viber, Chatwoot (path data only, in `apps/studio/src/routes/auth/channel-marks.ts`) | CC0-1.0 (icon data); each mark is a trademark of its owner | https://github.com/simple-icons/simple-icons, tag 16.39.0, commit `bc45c48635e9d453cae891be6f68c1cd665a383b`, `icons/<name>.svg` | The channel strip on the sign-in brand panel (ADR-100) |
+| App marks: Odoo, Google Sheets, Zoho (path data only, in `apps/studio/src/agents/cards/app-paths.ts`) | CC0-1.0 (icon data); each mark is a trademark of its owner | https://github.com/simple-icons/simple-icons, tag 16.39.0, commit `bc45c48635e9d453cae891be6f68c1cd665a383b`, `icons/<name>.svg` | The logos on the Integrations page and connector cards (ADR-140) |
 
 ## Development infrastructure (not distributed)
 

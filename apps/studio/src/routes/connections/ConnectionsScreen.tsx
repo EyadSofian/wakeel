@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { BRIDGE_EVENT_TYPES, type ChannelKind, type StudioConnection } from "@wakeel/contracts/browser";
 import { Badge, Button, buttonClasses, Card, Dialog, EmptyState, Field, Input, Select, Skeleton } from "@wakeel/ui";
 import { fieldErrors } from "@wakeel/web/api";
@@ -6,6 +6,8 @@ import { Plus } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { useAgentCrumbs } from "../../agents/Breadcrumb";
 import { useConnections, useCreateConnection } from "../../api/connections";
+import { useChannels } from "../../api/inbox";
+import { useWorkspace } from "../../api/queries";
 import { type MessageKey, useLocale, useT } from "../../i18n";
 import { AppShell } from "../../shell/AppShell";
 import { Page, PageHeader } from "../../shell/PageHeader";
@@ -38,12 +40,14 @@ function markFor(name: string): ChannelKind | "chatwoot" {
 
 /**
  * Integrations of one agent (design system §5.11, task 5.5): where it answers customers (the
- * channels of ADR-114, offered as tiles with their marks) and the developer connections that talk
- * to it over the Bridge API, each as a card with its state and its last webhook delivery.
+ * channels of ADR-114) and the developer connections that talk to it over the Bridge API, a row each
+ * with its state and its last webhook delivery. Laid out as Settings → Integrations is (ADR-140).
  */
 export function ConnectionsScreen({ workspaceId, botId }: { workspaceId: string; botId: string }) {
   const t = useT();
   const connections = useConnections(workspaceId, botId);
+  const mayReadInbox = useWorkspace(workspaceId).data?.permissions.includes("inbox.read") ?? false;
+  const channels = useChannels(workspaceId, mayReadInbox);
   const [creating, setCreating] = useState(false);
   const icon = <Plus className="size-icon" strokeWidth={1.5} aria-hidden="true" />;
 
@@ -53,29 +57,43 @@ export function ConnectionsScreen({ workspaceId, botId }: { workspaceId: string;
       <Page crumbs={crumbs}>
         <PageHeader title={t("connections.title")} description={t("connections.description")} />
 
-        <section className="wk-section" aria-labelledby="int-channels">
-          <h2 id="int-channels" className="wk-section__title">
+        <section className="wk-hub__section" aria-labelledby="int-channels">
+          <h2 id="int-channels" className="wk-hub__title">
             {t("connections.channels.title")}
           </h2>
-          <div className="wk-tiles">
-            {OFFERED.map((o) => (
-              <Link
-                key={o.kind}
-                to="/w/$workspaceId/channels"
-                params={{ workspaceId }}
-                search={{ connect: o.kind, agent: botId }}
-                className="wk-tile wk-tile--button"
-              >
-                <ChannelMark kind={o.kind} size="md" />
-                <span className="wk-tile__name">{t(KIND_LABEL[o.kind])}</span>
-              </Link>
-            ))}
+          <div className="wk-hub__grid">
+            {OFFERED.map((o) => {
+              const answering = channels.data?.filter((c) => c.kind === o.kind && c.botId === botId).length ?? 0;
+              return (
+                <article key={o.kind} className="wk-app" aria-label={t(KIND_LABEL[o.kind])}>
+                  <div className="wk-app__head">
+                    <ChannelMark kind={o.kind} size="lg" />
+                    <Link
+                      to="/w/$workspaceId/settings/integrations"
+                      params={{ workspaceId }}
+                      search={{ connect: o.kind, agent: botId }}
+                      className={buttonClasses("secondary", "compact")}
+                    >
+                      {t("connections.channels.connect")}
+                    </Link>
+                  </div>
+                  <h3 className="wk-app__name">{t(KIND_LABEL[o.kind])}</h3>
+                  <p className="wk-app__about">{t(o.about)}</p>
+                  {answering > 0 ? (
+                    <p className="wk-app__count">
+                      <span className="wk-dot" data-tone="success" aria-hidden="true" />
+                      {t("connections.channels.answering")}
+                    </p>
+                  ) : null}
+                </article>
+              );
+            })}
           </div>
         </section>
 
-        <section className="wk-section" aria-labelledby="int-developers">
+        <section className="wk-hub__section" aria-labelledby="int-developers">
           <div className="flex items-center justify-between gap-6">
-            <h2 id="int-developers" className="wk-section__title">
+            <h2 id="int-developers" className="wk-hub__title">
               {t("connections.developers.title")}
             </h2>
             <Button icon={icon} onClick={() => setCreating(true)}>
@@ -85,24 +103,17 @@ export function ConnectionsScreen({ workspaceId, botId }: { workspaceId: string;
           {connections.isError ? (
             <ProblemBanner error={connections.error} />
           ) : connections.isPending ? (
-            <div className="wk-connected" aria-hidden="true">
-              {[0, 1].map((i) => (
-                <div key={i} className="wk-tile">
-                  <Skeleton className="h-9 w-9" />
-                  <Skeleton className="h-3 w-1/2" />
-                  <Skeleton className="h-3 w-2/3" />
-                </div>
-              ))}
-            </div>
+            <Card label={t("connections.developers.title")} busy>
+              <Skeleton className="h-9 w-full" />
+              <Skeleton className="h-9 w-full" />
+            </Card>
           ) : connections.data.length === 0 ? (
             <Card>
               <EmptyState title={t("connections.empty.title")} detail={t("connections.empty.detail")} />
             </Card>
           ) : (
-            <div className="wk-connected">
-              {connections.data.map((c) => (
-                <ConnectionCard key={c.id} workspaceId={workspaceId} botId={botId} connection={c} />
-              ))}
+            <div className="wk-dashboard-table">
+              <DeveloperTable workspaceId={workspaceId} botId={botId} rows={connections.data} />
             </div>
           )}
         </section>
@@ -117,60 +128,82 @@ export function ConnectionsScreen({ workspaceId, botId }: { workspaceId: string;
   );
 }
 
-function ConnectionCard({
+const COLUMNS = [
+  "connections.col.name",
+  "connections.col.status",
+  "connections.col.webhook",
+  "connections.col.lastDelivery",
+] as const;
+
+/** The developer connections, one row each: which version it runs, where its webhooks go, how the last one went. */
+function DeveloperTable({
   workspaceId,
   botId,
-  connection: c,
+  rows,
 }: {
   workspaceId: string;
   botId: string;
-  connection: StudioConnection;
+  rows: StudioConnection[];
 }) {
   const { t, formatDate } = useLocale();
-  const status = connectionStatus(c);
-  const last = c.lastDelivery ? deliveryStatus(c.lastDelivery) : undefined;
-  const tone =
-    status.tone === "success"
-      ? last?.tone === "error" || last?.tone === "warning"
-        ? "warning"
-        : "success"
-      : status.tone;
+  const navigate = useNavigate();
   return (
-    <Link
-      to="/w/$workspaceId/b/$botId/connections/$connectionId"
-      params={{ workspaceId, botId, connectionId: c.id }}
-      className="wk-tile wk-tile--button wk-tile--stacked"
-    >
-      <div className="flex items-start gap-3">
-        <ChannelMark kind={markFor(c.name)} size="md" />
-        <div className="flex min-w-0 flex-1 flex-col">
-          {/* bdi, not dir="auto": an Arabic name keeps its direction but stays at the card's start. */}
-          <h3 className="truncate text-title text-primary">
-            <bdi dir="auto">{c.name}</bdi>
-          </h3>
-          <p className="text-small text-secondary">{t(TARGET_LABELS[c.target])}</p>
-        </div>
-        <Badge tone={status.tone}>{t(status.label)}</Badge>
-      </div>
-      {c.webhookUrl ? (
-        <span dir="ltr" className="truncate font-mono text-code-small text-secondary">
-          {webhookHost(c.webhookUrl)}
-        </span>
-      ) : (
-        <span className="text-small text-tertiary">{t("connections.none")}</span>
-      )}
-      <p className="flex items-center gap-2 text-small text-secondary">
-        <span className="wk-dot" data-tone={tone} aria-hidden="true" />
-        {c.lastDelivery && last ? (
-          <>
-            <span className="text-primary">{t(last.label)}</span>
-            <span>{formatDate(new Date(c.lastDelivery.at), DATE_TIME)}</span>
-          </>
-        ) : (
-          t("connections.noneYet")
-        )}
-      </p>
-    </Link>
+    <table className="wk-grid" aria-label={t("connections.developers.title")}>
+      <thead>
+        <tr>
+          {COLUMNS.map((c) => (
+            <th key={c} scope="col">
+              {t(c)}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((c) => {
+          const status = connectionStatus(c);
+          const last = c.lastDelivery ? deliveryStatus(c.lastDelivery) : undefined;
+          const to = {
+            to: "/w/$workspaceId/b/$botId/connections/$connectionId",
+            params: { workspaceId, botId, connectionId: c.id },
+          } as const;
+          return (
+            <tr key={c.id} onClick={() => void navigate(to)}>
+              <td className="wk-grid__fill">
+                <span className="wk-hub__who">
+                  <ChannelMark kind={markFor(c.name)} />
+                  <span className="flex min-w-0 flex-col">
+                    {/* bdi, not dir="auto": an Arabic name keeps its direction but stays at the row's start. */}
+                    <Link {...to} className="wk-grid__title truncate" onClick={(e) => e.stopPropagation()}>
+                      <bdi dir="auto">{c.name}</bdi>
+                    </Link>
+                    <span className="wk-hub__kind">{t(TARGET_LABELS[c.target])}</span>
+                  </span>
+                </span>
+              </td>
+              <td>
+                <Badge tone={status.tone}>{t(status.label)}</Badge>
+              </td>
+              <td className="wk-grid__muted">
+                {c.webhookUrl ? <bdi dir="ltr">{webhookHost(c.webhookUrl)}</bdi> : t("connections.none")}
+              </td>
+              <td>
+                {c.lastDelivery && last ? (
+                  <span className="flex flex-col">
+                    <span className="wk-hub__state">
+                      <span className="wk-dot" data-tone={last.tone} aria-hidden="true" />
+                      {t(last.label)}
+                    </span>
+                    <span className="wk-hub__kind">{formatDate(new Date(c.lastDelivery.at), DATE_TIME)}</span>
+                  </span>
+                ) : (
+                  <span className="wk-grid__muted">{t("connections.noneYet")}</span>
+                )}
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
   );
 }
 

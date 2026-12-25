@@ -83,7 +83,7 @@ His answers on the question card:
 ### 4. What the cards look like
 
 - **Each connector card carries its provider's mark in the provider's colour**, the way channel marks already do (ADR-112, `--channel-*`): Odoo violet, Zoho red, Google Sheets green, OpenAI ink, Google Imagen blue, HTTP neutral.
-- The marks are drawn as recognisable symbols, never copied logos. Their colours live in `tokens.css` as `--brand-mark-<provider>` and are used only on the mark's tile, never as an interface accent (ADR-118 jobs unchanged).
+- *Replaced by ADR-140 §4: the owner's own logo on a white tile.* The marks are drawn as recognisable symbols, never copied logos. Their colours live in `tokens.css` as `--brand-mark-<provider>` and are used only on the mark's tile, never as an interface accent (ADR-118 jobs unchanged).
 - **The library is a grid of cards grouped by category:** Apps and data, AI, Media, Messages, Utilities. Each card has its mark, title, one line, a "Needs: Odoo connection" line when not connected, and "Connect" inline.
 
 ### 5. Kept from ADR-116
